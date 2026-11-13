@@ -2,7 +2,7 @@
 # array.rmdups NAME   remove duplicate elements in place, keeping the first of each (so the
 # order is kept).  Empty strings are ordinary elements.  Quadratic, so for short lists.
 __array_rmdups() {
-    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    shlibs.isvarname "$1" || return 2
     local -a __array_rmdups_a __array_rmdups_b
     local __array_rmdups_i __array_rmdups_j __array_rmdups_seen
     eval "__array_rmdups_a=(\"\${$1[@]}\")"

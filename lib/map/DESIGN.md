@@ -8,8 +8,10 @@ Code that needs a map uses `map.*` so it runs in every shell. Indexed arrays are
 
 | function | meaning |
 |---|---|
-| `map.declare NAME` | create an empty map and the aliases `NAME.get`, `NAME.set`, `NAME.delete`, `NAME.keys`, `NAME.values`, `NAME.has`, `NAME.undeclare` (each calls the function with NAME filled in) |
+| `map.declare NAME` | create an empty map and the aliases `NAME.get`, `NAME.set`, `NAME.delete`, `NAME.keys`, `NAME.values`, `NAME.has`, `NAME.undeclare` (each calls the function with NAME filled in); status 1 when NAME is already taken, by a map or any other variable: `map.undeclare` it first |
 | `map.undeclare NAME` | remove the map and its aliases |
+| `map.copy SRC DST` | copy SRC into a new map DST (declared with its aliases; a copy of a read-only map is writable); status 1 when SRC is not a map or DST is taken |
+| `map.readonly NAME` | make the map read-only until the shell ends: reads work, `set`, `delete`, `clear`, `undeclare` return 1 and change nothing; status 1 when NAME is not a map |
 | `map.clear NAME` | remove every key, keep the map |
 | `map.get NAME KEY [OUTVAR]` | the value; a missing key gives an empty string |
 | `map.set NAME KEY VALUE` | store; an existing key is overwritten |
@@ -17,7 +19,8 @@ Code that needs a map uses `map.*` so it runs in every shell. Indexed arrays are
 | `map.delete NAME KEY` | remove one key; a missing key is harmless |
 | `map.keys NAME [OUTVAR]` / `map.values NAME [OUTVAR]` | one per line, in no defined order |
 
-Status: 0 ok, 1 not found (`has`), 2 bad name. Keys and values may be any text (spaces, `$(...)`,
+Status: 0 ok, 1 not found (`has`), name taken (`declare`), read-only map (writes), not a map
+(`readonly`, `copy`) or taken (`copy`'s DST), 2 bad name. Keys and values may be any text (spaces, `$(...)`,
 quotes, `]`, `*`, `@`, leading dashes, ...). One exception in the default implementation: a key must not
 contain the control characters 0x1E or 0x1F. An empty key cannot be stored.
 
@@ -51,6 +54,44 @@ those names.
 Speed depends on how fast the shell does pattern matching on a long string. At 50 keys: about 100 us
 per operation in bash 3.2, 15 us in ksh93, 400 us in dash. Hashing the key into a variable name would
 make it constant in dash too; it has not been needed yet. The native variants take a few us.
+
+## Declaring a taken name
+
+`map.declare` refuses a name that is already in use rather than reusing or emptying it, so a typo or a
+second declaration cannot silently wipe someone else's data. The native version asks `typeset -p NAME`,
+which sees every kind of variable in bash and zsh, even one declared without a value. The default can
+only test `${NAME+x}` and `${NAME__tab+x}` (the emulated map's key table), so it misses a variable
+declared without a value and an empty bash 3 array. The declare perf test declares a new name per call.
+
+## Copying
+
+`map.copy` declares DST first, so it refuses a taken name the way `map.declare` does. The default
+copies the emulation's variables as they are (key table, counter, each `NAME__itemN_v`), so the copy
+keeps SRC's item ids and needs no key lookups; bash copies key by key through namerefs; zsh assigns
+`"${(@kv)SRC}"` in one go. Measured on macOS, 13 keys: about 67 us in zsh, 97 us in bash 5.3, 190-245
+us in `sh` and bash 3.2. `lib/sys` uses it for `sys.archinfo map VAR`.
+
+## Read-only maps
+
+`map.readonly` works in two layers. The first is a marker variable, `NAME__ro`, that every write
+(`set`, `delete`, `clear`, `undeclare`) checks first and returns 1 for: one expansion, a few
+microseconds, and the same result in every shell. The second is the shell's own `readonly` on the map
+(`typeset -gr` on the native array; `readonly` on each variable of an emulated map) and on the
+marker, which catches direct writes that bypass `map.*`. The marker is needed because the shell's own
+error is not an API (measured on macOS, `map.set` on a readonly map without the marker):
+
+| shell | what a write to a readonly variable did |
+|---|---|
+| bash 5.3 | "readonly variable", then the rest of the calling function and of the caller's line were skipped |
+| bash 3.2 (emulated) | "readonly variable", and `map.set` returned 0: a silent failure |
+| zsh 5.9 | "read-only variable", status 1, carries on |
+| `sh` (bash --posix) | the shell exited: fatal in a non-interactive POSIX shell (dash and ksh too) |
+
+So a direct write like `M[k]=x` to a read-only map still behaves like that; writes through `map.*` do
+not. `readonly` cannot be undone, so a read-only map lives until the shell ends, and calling
+`map.readonly` again returns 0. The native version reads `typeset -p` in a command substitution to
+check that NAME is an associative array (a fork, about 0.7-0.9 ms, once per map). `lib/sys` uses it
+for `SYS_ARCHINFO`.
 
 ## Native variants: things that bit us
 

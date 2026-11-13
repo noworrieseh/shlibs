@@ -1,7 +1,7 @@
 
 # Portable default: see declare.
 __array_undeclare() {
-    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
-    __array_declare "$1"
+    shlibs.isvarname "$1" || return 2
+    __array_fill "$1"
     eval "unset ${1}__a_n"
 }

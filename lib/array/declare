@@ -4,10 +4,10 @@
 # Only POSIX features are used (no arrays, local, [[ ]], printf -v), so this runs in dash, ksh,
 # bash and zsh alike.  There is no "local" in POSIX sh, so the functions use temporary
 # variables that start with __ar_ ; do not use those names in code that calls them.
-#
-# array.declare NAME [VALUE...]   create the array (emptying it if it exists) with these elements
-__array_declare() {
-    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+
+# __array_fill NAME [VALUE...]   make NAME hold exactly these elements, whether or not it exists.
+# Internal: array.declare (after its check), clear, undeclare and str.words use it. No name check.
+__array_fill() {
     __ar_name=$1
     shift
     eval "__ar_n=\${${__ar_name}__a_n:-0}"
@@ -23,4 +23,15 @@ __array_declare() {
         shift
     done
     eval "${__ar_name}__a_n=$__ar_n"
+}
+
+# array.declare NAME [VALUE...]   create the array with these elements.
+# Status 0; 1 when NAME is already taken (a variable, or an array: undeclare it first, or use
+# array.clear to empty it); 2 for a bad name. NAME is taken when NAME or NAME__a_n is set (POSIX sh
+# cannot see a variable that is declared but has no value).
+__array_declare() {
+    shlibs.isvarname "$1" || return 2
+    eval "__ar_name=\${$1+x}\${${1}__a_n+x}"
+    [ -n "$__ar_name" ] && return 1
+    __array_fill "$@"
 }

@@ -28,6 +28,7 @@ test_bad_name_is_rejected() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    array.declare a 1 2 3
-    assert_perf 100 50 'array.declare a 1 2 3; array.clear a' 'declare 3 + clear'
+    array.declare a
+    # declared once: declaring an existing name fails, so the loop refills it instead
+    assert_perf 100 50 'array.push a 1 2 3; array.clear a' 'push 3 + clear'
 }

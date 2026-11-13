@@ -1,7 +1,7 @@
 
 # array.unshift NAME VALUE...   insert the elements at the front, in the order given
 __array_unshift() {
-    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    shlibs.isvarname "$1" || return 2
     local __array_unshift_n=$1
     shift
     [ $# -gt 0 ] || return 0

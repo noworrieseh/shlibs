@@ -2,7 +2,7 @@
 # See shift.
 __array_shift() {
     emulate -L zsh
-    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    shlibs.isvarname "$1" || return 2
     local __array_shift_v
     if (( ${(P)#1} == 0 )); then
         [[ -n $2 ]] && __shlibs_retvar "$2" ""

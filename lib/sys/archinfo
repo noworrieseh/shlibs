@@ -1,0 +1,129 @@
+
+# sys.archinfo                  load the read-only map SYS_ARCHINFO (lib/map), once
+# sys.archinfo KEY [OUTVAR]     one value, in OUTVAR or printed; KEY is name, bits or endian
+# sys.archinfo map MAPVAR       copy SYS_ARCHINFO into a new map MAPVAR (a writable copy)
+#
+# Keys:
+#   name     sys.arch: amd64, arm64, 386, armv7, ppc, ppc64, ppc64le, or the uname -m name as is
+#   bits     sys.bits: 64, 32
+#   endian   sys.endian: little, big
+# A value that cannot be worked out is "unknown". SYS_ARCHINFO can also be read directly, after a
+# call, with map.get SYS_ARCHINFO KEY [OUTVAR].
+#
+# Status 0; 1 when the value asked for (KEY), or any value (no argument, map), is unknown; 2 for a
+# first argument that is not name, bits, endian or map, a bad OUTVAR, a missing, bad or taken MAPVAR
+# (map.declare refuses a taken name), or more than two arguments.
+#
+# The first call reads uname -m (plus getconf LONG_BIT or od(1) only for a name the tables below do
+# not know), fills SYS_ARCHINFO and makes it read-only with map.readonly: map.set and the other
+# writes return 1 and change nothing. Later calls only read it. SYS_ARCHINFO is reserved for this.
+# sys.arch, sys.bits, sys.endian and the predicates sys.bit64, sys.bit32, sys.little and sys.big
+# are sys.archinfo KEY.
+
+shlibs.import map
+
+# __sys_arch_norm RAW   map a uname -m string to a sys.arch name in __sys_arch_n.
+# Status 0, or 1 for "unknown".
+__sys_arch_norm() {
+    case $1 in
+        x86_64|amd64)            __sys_arch_n=amd64 ;;
+        aarch64|arm64)           __sys_arch_n=arm64 ;;
+        i[3456]86|x86)           __sys_arch_n=386 ;;
+        armv7*)                  __sys_arch_n=armv7 ;;
+        Power*|ppc|powerpc)      __sys_arch_n=ppc ;;
+        ppc64|powerpc64)         __sys_arch_n=ppc64 ;;
+        ppc64le|powerpc64le)     __sys_arch_n=ppc64le ;;
+        '')                      __sys_arch_n=unknown; return 1 ;;
+        *)                       __sys_arch_n=$1 ;;
+    esac
+    return 0
+}
+
+# __sys_bits_norm NAME   64 or 32 for a sys.arch name, in __sys_bits_n; status 1 (and empty) if unknown
+__sys_bits_norm() {
+    case $1 in
+        amd64|arm64|aarch64*|*64|*64le|*64el|*64be|s390x|alpha)
+            __sys_bits_n=64 ;;
+        386|armv*|arm|armel|ppc|powerpc|mips|mipsel|mipseb|s390|sparc|riscv32|m68k|sh4|hppa)
+            __sys_bits_n=32 ;;
+        *)  __sys_bits_n=; return 1 ;;
+    esac
+    return 0
+}
+
+# __sys_endian_norm NAME   little or big for a sys.arch name, in __sys_endian_n; status 1 (and empty)
+# if unknown. The explicit big-endian suffixes come first: armeb would otherwise match armv*.
+__sys_endian_norm() {
+    case $1 in
+        *_be|*eb|armv*b|ppc|powerpc|ppc64|powerpc64|s390|s390x|sparc*|mips|mips64|m68k|hppa*|parisc*)
+            __sys_endian_n=big ;;
+        amd64|386|arm64|aarch64|armv*|arm|armel|*le|*el|riscv*|loongarch*|alpha|ia64|sh4)
+            __sys_endian_n=little ;;
+        *)  __sys_endian_n=; return 1 ;;
+    esac
+    return 0
+}
+
+# __sys_archinfo_load [RAW]   fill SYS_ARCHINFO, once, and make it read-only. With RAW (a uname -m
+# string, possibly empty) it reloads from RAW instead of uname. Tests set __sys_archinfo_rw first so
+# the map stays writable and can be reloaded (a read-only map cannot be).
+__sys_archinfo_load() {
+    if [ $# -eq 0 ]; then
+        [ -n "$__sys_archinfo_ok" ] && return 0
+        __sys_arch_norm "$(uname -m 2>/dev/null)"
+    else
+        __sys_arch_norm "$1"
+    fi
+    __sys_bits_norm "$__sys_arch_n" || __sys_bits_n=$(getconf LONG_BIT 2>/dev/null)
+    case $__sys_bits_n in
+        32|64) ;;
+        *)     __sys_bits_n=unknown ;;
+    esac
+    if ! __sys_endian_norm "$__sys_arch_n"; then
+        # od -t x2 reads two bytes in native order: 0001 little-endian, 0100 big-endian
+        case $(printf '\001\000' | od -An -tx2 2>/dev/null) in
+            *0001*) __sys_endian_n=little ;;
+            *0100*) __sys_endian_n=big ;;
+            *)      __sys_endian_n=unknown ;;
+        esac
+    fi
+    if [ -z "$__sys_archinfo_made" ]; then
+        map.declare SYS_ARCHINFO
+        __sys_archinfo_made=1
+    fi
+    map.set SYS_ARCHINFO name "$__sys_arch_n"
+    map.set SYS_ARCHINFO bits "$__sys_bits_n"
+    map.set SYS_ARCHINFO endian "$__sys_endian_n"
+    __sys_archinfo_rc=0
+    case " $__sys_arch_n $__sys_bits_n $__sys_endian_n " in
+        *' unknown '*) __sys_archinfo_rc=1 ;;
+    esac
+    [ -n "$__sys_archinfo_rw" ] || map.readonly SYS_ARCHINFO
+    __sys_archinfo_ok=1
+}
+
+__sys_archinfo() {
+    __sys_archinfo_load
+    [ $# -le 2 ] || return 2
+    case $1 in
+        '')
+            [ $# -eq 0 ] || return 2
+            return "$__sys_archinfo_rc"
+            ;;
+        name|bits|endian)
+            [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+            map.get SYS_ARCHINFO "$1" __sys_archinfo_v
+            if [ -n "$2" ]; then
+                eval "$2=\$__sys_archinfo_v"
+            else
+                printf '%s\n' "$__sys_archinfo_v"
+            fi
+            [ "$__sys_archinfo_v" != unknown ]
+            ;;
+        map)
+            map.copy SYS_ARCHINFO "$2" || return 2   # also refuses a missing, bad or taken name
+            return "$__sys_archinfo_rc"
+            ;;
+        *)  return 2 ;;
+    esac
+}

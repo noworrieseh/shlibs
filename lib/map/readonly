@@ -1,0 +1,28 @@
+
+# map.readonly NAME   make the map NAME read-only for the rest of the shell's life: map.get, map.has,
+# map.keys and map.values still work; map.set, map.delete, map.clear and map.undeclare return 1 and
+# change nothing. Status 0 (also when it already is); 1 when NAME is not a map; 2 for a bad name.
+#
+# Two layers. The marker NAME__ro, which every map.* write checks first, so a write through the API
+# fails the same way in every shell. Under it the shell's own readonly, which stops a direct write
+# (M[k]=x, or the emulation's variables) but reacts differently per shell: bash 5 aborts the rest of
+# the calling function and line, bash 3 carries on, zsh returns 1, and a POSIX shell (sh, dash) exits.
+# readonly cannot be undone, so a read-only map lives until the shell ends.
+#
+# Portable default: every variable of the map (NAME__tab, NAME__n, NAME__ro and each NAME__itemN_v)
+# is made readonly.
+__map_readonly() {
+    __map_check "$1" || return 2
+    eval "__as_rest=\${${1}__tab+x}"
+    [ -n "$__as_rest" ] || return 1
+    eval "[ -z \"\${${1}__ro+x}\" ]" || return 0   # already read-only
+    eval "__as_n=\${${1}__n:-0}"
+    __as_i=0
+    while [ "$__as_i" -lt "$__as_n" ]; do
+        eval "__as_rest=\${${1}__item${__as_i}_v+x}"
+        [ -n "$__as_rest" ] && readonly "${1}__item${__as_i}_v"
+        __as_i=$((__as_i + 1))
+    done
+    eval "${1}__ro=1"
+    readonly "${1}__tab" "${1}__n" "${1}__ro"
+}

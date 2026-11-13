@@ -1,6 +1,7 @@
 
 __map_set() {
-    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    shlibs.isvarname "$1" || return 2
+    [[ -v ${1}__ro ]] && return 1   # map.readonly
     # name[$2]=$3 inside eval: the key and value are expanded once and used as they are.
     # (typeset -g "${1}[$2]=$3" would evaluate the key a second time.)
     eval "${1}[\$2]=\$3"

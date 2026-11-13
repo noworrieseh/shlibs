@@ -21,12 +21,7 @@ __as_RS=$(printf '\036')
 __as_US=$(printf '\037')
 
 # __map_check NAME   return 2 unless NAME is a valid variable name
-__map_check() {
-    case $1 in
-        ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;;
-    esac
-    return 0
-}
+__map_check() { shlibs.isvarname "$1" || return 2; }
 
 # __map_assign VAR VALUE   set the caller's variable VAR
 __map_assign() {

@@ -1,0 +1,11 @@
+
+# sys.bits [OUTVAR]   word size of the machine: 64, 32, or unknown; in OUTVAR or printed.
+# Status 0; 1 for "unknown"; 2 for a bad OUTVAR name.
+#
+# sys.archinfo bits (see there): classified from the sys.arch name, getconf LONG_BIT for a
+# name it does not know. The kernel's view, like sys.arch: a 32-bit userland on a 64-bit Linux kernel
+# says 64, and Mac OS X on a G5 says 32.
+
+shlibs.import sys.archinfo
+
+__sys_bits() { sys.archinfo bits "$1"; }

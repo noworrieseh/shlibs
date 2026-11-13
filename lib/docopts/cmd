@@ -91,8 +91,8 @@ _docopt_cli_shell_quote() {
 _docopt_cli_sorted_keys() {
     local key i n
     _docopt_keys __docopt_cli_keys DOCOPT
-    array.declare __docopt_plain
-    array.declare __docopt_counts
+    array.clear __docopt_plain
+    array.clear __docopt_counts
     array.length __docopt_cli_keys n
     for ((i=0; i<n; i++)); do
         array.get __docopt_cli_keys "$i" key
@@ -103,7 +103,7 @@ _docopt_cli_sorted_keys() {
     done
     array.sort __docopt_plain
     array.sort __docopt_counts
-    array.declare _DOCOPT_SORTED_KEYS
+    array.clear _DOCOPT_SORTED_KEYS
     array.length __docopt_plain n
     for ((i=0; i<n; i++)); do array.get __docopt_plain "$i" key; array.push _DOCOPT_SORTED_KEYS "$key"; done
     array.length __docopt_counts n
@@ -133,7 +133,7 @@ _docopt_cli_mangle() {
     fi
     result=${result//-/_}
     [[ -n $prefix ]] && result="${prefix}_${result}"
-    if ! str.regex "$result" '^[A-Za-z_][A-Za-z0-9_]*$' REPLY; then
+    if ! shlibs.isvarname "$result"; then
         printf "docopt.bash: cannot transform '%s' into a Bash identifier ('%s')\n" "$key" "$result" >&2
         return 1
     fi
@@ -152,7 +152,7 @@ _docopt_cli_repeated_value_array() {
 
 _docopt_cli_emit_assoc() {
     local name=$1 no_declare=$2 key qkey qvalue value s ns
-    str.regex "$name" '^[A-Za-z_][A-Za-z0-9_]*$' REPLY || { printf "docopt.bash: invalid Bash identifier: '%s'\n" "$name" >&2; return 1; }
+    shlibs.isvarname "$name" || { printf "docopt.bash: invalid Bash identifier: '%s'\n" "$name" >&2; return 1; }
     ((no_declare)) || printf 'declare -A %s\n' "$name"
     _docopt_cli_sorted_keys
     array.length _DOCOPT_SORTED_KEYS ns

@@ -4,7 +4,7 @@ __map_keys() {
     # ${(kP)1} gives the first value instead of the keys under ksh_arrays
     setopt localoptions noksharrays
     if [[ -n "$2" ]]; then
-        case $2 in [0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+        shlibs.isvarname "$2" || return 2
         eval "$2=(\"\${(@kP)1}\")"
     else
         print -rl -- "${(@kP)1}"

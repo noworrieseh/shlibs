@@ -2,7 +2,7 @@
 # array.randelement NAME [OUTVAR]   a random element, in OUTVAR or printed; returns 1 for an
 # empty array.
 __array_randelement() {
-    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    shlibs.isvarname "$1" || return 2
     local -a __array_rand_a
     eval "__array_rand_a=(\"\${$1[@]}\")"
     if [ "${#__array_rand_a[@]}" -eq 0 ]; then

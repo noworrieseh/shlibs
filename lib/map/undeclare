@@ -2,6 +2,7 @@
 # Portable default: empty the map, drop its variables and its aliases.
 __map_undeclare() {
     __map_check "$1" || return 2
+    eval "[ -z \"\${${1}__ro+x}\" ]" || return 1   # map.readonly
     __map_clear "$1"
     eval "unset ${1}__tab ${1}__n"
     for __as_item in get set delete keys values has undeclare; do

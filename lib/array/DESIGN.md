@@ -11,9 +11,10 @@ assign; without it the result is printed (a subshell costs about 750 us, an outp
 
 | function | meaning |
 |---|---|
-| `array.declare NAME [VALUE...]` | create NAME (emptying it if it exists), with these elements |
+| `array.declare NAME [VALUE...]` | create NAME with these elements; status 1 if NAME is already taken, by an array or any other variable (`array.undeclare` it first, or `array.clear` to empty it) |
 | `array.undeclare NAME` | remove it |
-| `array.clear NAME` | remove every element, keep the array |
+| `array.copy SRC DST` | copy SRC into a new array DST; status 1 when SRC is not an array or DST is taken (it is created with `array.declare`) |
+| `array.clear NAME` | remove every element, keep the array; an absent NAME becomes an empty array, so this is the way to (re)initialise a working array that may already exist |
 | `array.length NAME [OUTVAR]` | number of elements (0 for an array that was never declared) |
 | `array.get NAME INDEX [OUTVAR]` | element at INDEX; a negative INDEX counts from the end (`-1` is the last) |
 | `array.set NAME INDEX VALUE` | store at INDEX; INDEX equal to the length appends |
@@ -25,7 +26,7 @@ assign; without it the result is printed (a subshell costs about 750 us, an outp
 | `array.randelement NAME [OUTVAR]` | a random element |
 | `array.sort NAME` | sort in place, in byte order (the same in every shell and locale) |
 
-Status: 0 ok; 1 index out of range, or `pop`/`shift`/`randelement` on an empty array (OUTVAR is left
+Status: 0 ok; 1 name taken (`declare`, `copy`'s DST), no such array (`copy`'s SRC), index out of range, or `pop`/`shift`/`randelement` on an empty array (OUTVAR is left
 empty); 2 bad array name, variable name or index. Elements may hold any text: spaces, newlines,
 empty strings, glob characters, `$(...)`, quotes. There are no holes: `set` beyond the end fails.
 
@@ -51,6 +52,14 @@ All variants define the same function, `__array_NAME`.
   copied between variables, never put in `eval` text.
 
 ## Decisions and limits
+
+- **`declare` refuses a taken name**, like `map.declare`, so a typo or a second declaration cannot
+  silently wipe someone else's data. The native version asks `typeset -p NAME`, which sees every kind
+  of variable, even one declared without a value or `local` to a calling function (so
+  `local a; array.declare a` fails: use `array.clear a`). The default tests `${NAME+x}` and
+  `${NAME__a_n+x}`, so it misses a variable declared without a value. Code that resets a working
+  array on every call (docopts) uses `array.clear`. Internally the default's `clear`, `undeclare` and
+  `str.words` use `__array_fill` (in `declare`), which creates or replaces without the check.
 
 - **Why an API at all:** POSIX has no arrays, and zsh arrays start at 1. Hiding both behind
   `array.*` is what lets one caller run everywhere.

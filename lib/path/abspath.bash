@@ -22,7 +22,7 @@ __path_abspath() {
     optiondone
 
     if [[ -n "$2" ]]; then
-        [[ "$2" =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]] || return 2
+        shlibs.isvarname "$2" || return 2
         printf -v "$2" '%s' "$__shlibs_path"
     else
         printf '%s\n' "$__shlibs_path"

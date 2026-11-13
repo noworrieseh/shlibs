@@ -1,11 +1,14 @@
 
-# map.declare NAME   create an empty map and the NAME.get, NAME.set, ... aliases
+# map.declare NAME   create an empty map and the NAME.get, NAME.set, ... aliases.
+# Status 0; 1 when NAME is already taken (a variable, or a map: undeclare it first); 2 for a bad name.
+#
+# Portable default: a map is the variables NAME__tab, NAME__n and NAME__itemN_v, so NAME is taken when
+# NAME or NAME__tab is set. (POSIX sh cannot see a variable that is declared but has no value, nor an
+# empty bash 3 array: those are not detected.)
 __map_declare() {
     __map_check "$1" || return 2
-    eval "__as_rest=\$${1}__tab"
-    if [ -n "$__as_rest" ]; then
-        __map_clear "$1"
-    fi
+    eval "__as_rest=\${$1+x}\${${1}__tab+x}"
+    [ -n "$__as_rest" ] && return 1
     eval "${1}__tab="
     eval "${1}__n=0"
     for __as_item in get set delete keys values has; do

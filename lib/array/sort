@@ -2,7 +2,7 @@
 # Portable default: see declare.  POSIX has no string comparison in test(1), so this uses sort(1)
 # (one process) in the C locale; elements must not contain newlines.
 __array_sort() {
-    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    shlibs.isvarname "$1" || return 2
     eval "__ar_n=\${${1}__a_n:-0}"
     [ "$__ar_n" -gt 1 ] || return 0
     __ar_sorted=$(

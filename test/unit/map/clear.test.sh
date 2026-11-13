@@ -47,5 +47,7 @@ test_perf() {
         bash3) _budget=500 ;;
         *) _budget=500 ;;
     esac
-    assert_perf "$_budget" 50 'map.declare T; map.set T a 1; map.set T b 2; map.clear T' 'declare + 2 sets + clear'
+    map.declare T
+    # declared once: declaring an existing name fails, so the loop refills it instead
+    assert_perf "$_budget" 50 'map.set T a 1; map.set T b 2; map.clear T' '2 sets + clear'
 }

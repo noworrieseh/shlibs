@@ -1,0 +1,12 @@
+
+# sys.bit32   status 0 when sys.bits is 32, else 1 (also when it is unknown, so
+# "! sys.bit32" does not mean 64-bit: use sys.bit64 for that). Prints nothing.
+#
+# Reads sys.archinfo bits.
+
+shlibs.import sys.archinfo
+
+__sys_bit32() {
+    sys.archinfo bits __sys_bit32_v
+    [ "$__sys_bit32_v" = 32 ]
+}

@@ -1,7 +1,7 @@
 
 # array.join NAME SEPARATOR [OUTVAR]   the elements joined with SEPARATOR, in OUTVAR or printed
 __array_join() {
-    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    shlibs.isvarname "$1" || return 2
     local -a __array_join_a
     local __array_join_s=$2 __array_join_r= __array_join_e __array_join_first=1
     eval "__array_join_a=(\"\${$1[@]}\")"

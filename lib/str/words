@@ -4,10 +4,11 @@
 # Split STRING on white space (spaces, tabs and newlines) into the array ARRAYVAR, which is an
 # array.* array (see lib/array).  Returns 2 for a bad ARRAYVAR name.
 #
-# Portable default: it builds the array with array.declare (lib/array is imported by str/__init__).  The .bash, .bash3 and .zsh versions
+# Portable default: it builds the array with __array_fill from lib/array/declare, which replaces an
+# existing array (lib/array is imported by str/__init__).  The .bash, .bash3 and .zsh versions
 # make the native array directly, which is the same thing in those shells.
 __str_words() {
-    case $2 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    shlibs.isvarname "$2" || return 2
     __str_words_name=$2
     __str_words_ifs=$IFS
     case $- in *f*) __str_words_noglob=1 ;; *) __str_words_noglob=0; set -f ;; esac
@@ -16,5 +17,5 @@ __str_words() {
     set -- $1
     IFS=$__str_words_ifs
     [ "$__str_words_noglob" = 1 ] || set +f
-    __array_declare "$__str_words_name" "$@"
+    __array_fill "$__str_words_name" "$@"
 }

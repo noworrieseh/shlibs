@@ -1,37 +1,42 @@
 
-__os_vendor() {
-
-    # 1. macOS (Darwin) Detection
-    if [ "$(uname -s)" = "Darwin" ]; then
-        # On macOS, the hardware vendor is always Apple
-        echo "apple"
-        return
-    fi
-
-    # 2. Linux - Privileged Check (Authoritative)
-    if [ "$EUID" -eq 0 ] && command -v dmidecode >/dev/null 2>&1; then
-        dmidecode -s system-manufacturer 2>/dev/null | tr '[:upper:]' '[:lower:]'
-        return
-    fi
-
-    # 3. Linux - Unprivileged Check (Reads DMI directly from sysfs)
-    if [ -f /sys/class/dmi/id/sys_vendor ]; then
-        cat /sys/class/dmi/id/sys_vendor | tr '[:upper:]' '[:lower:]'
-        return
-    elif [ -f /sys/class/dmi/id/board_vendor ]; then
-        cat /sys/class/dmi/id/board_vendor | tr '[:upper:]' '[:lower:]'
-        return
-    fi
-
-    # 4. Fallback for Virtualization / Containers
-    if command -v systemd-detect-virt >/dev/null 2>&1; then
-        VIRT=$(systemd-detect-virt)
-        if [ "$VIRT" != "none" ]; then
-            echo "virtual ($VIRT)"
-            return
+# sys.vendor [OUTVAR]   hardware vendor in lower case, in OUTVAR or printed: "apple" on macOS;
+#   on Linux the DMI system vendor ("dell inc.", "lenovo", "qemu", ...); on FreeBSD the SMBIOS
+#   maker; else "unknown".
+# Status 0; 1 for "unknown"; 2 for a bad OUTVAR name.
+#
+# Sources, first that answers: $OSTYPE or uname -s (Darwin is apple); /sys/class/dmi/id/sys_vendor,
+# then board_vendor (read with the read builtin, no root needed); dmidecode when root; kenv on
+# FreeBSD. A virtual machine reports its hypervisor's DMI vendor. The answer is cached in
+# __sys_vendor_v; tr(1) runs once, only when the value has capitals.
+__sys_vendor() {
+    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    if [ -z "$__sys_vendor_v" ]; then
+        __sys_vendor_rc=0
+        case ${OSTYPE:-$(uname -s 2>/dev/null)} in
+            [Dd]arwin*) __sys_vendor_v=apple ;;
+        esac
+        if [ -z "$__sys_vendor_v" ] && [ -r /sys/class/dmi/id/sys_vendor ]; then
+            read -r __sys_vendor_v < /sys/class/dmi/id/sys_vendor
         fi
+        if [ -z "$__sys_vendor_v" ] && [ -r /sys/class/dmi/id/board_vendor ]; then
+            read -r __sys_vendor_v < /sys/class/dmi/id/board_vendor
+        fi
+        if [ -z "$__sys_vendor_v" ] && [ "$(id -u 2>/dev/null)" = 0 ]; then
+            # dmidecode can print "# ..." notices before the value
+            __sys_vendor_v=$(dmidecode -s system-manufacturer 2>/dev/null | sed -n '/^#/!{p;q;}')
+        fi
+        if [ -z "$__sys_vendor_v" ]; then
+            __sys_vendor_v=$(kenv -q smbios.system.maker 2>/dev/null)
+        fi
+        case $__sys_vendor_v in
+            '') __sys_vendor_v=unknown __sys_vendor_rc=1 ;;
+            *[A-Z]*) __sys_vendor_v=$(printf '%s\n' "$__sys_vendor_v" | tr '[:upper:]' '[:lower:]') ;;
+        esac
     fi
-
-    echo "unknown"
+    if [ -n "$1" ]; then
+        eval "$1=\$__sys_vendor_v"
+    else
+        printf '%s\n' "$__sys_vendor_v"
+    fi
+    return "$__sys_vendor_rc"
 }
-

@@ -6,9 +6,7 @@
 # Portable default (bash 3.2 to 4.4, dash, ksh): perl's Time::HiRes, one process per call.
 # Without it, date +%s: whole seconds only.  bash 5 and zsh read a clock variable instead.
 __time_now() {
-    case $1 in
-        [!a-zA-Z_]*|*[!a-zA-Z0-9_]*) return 2 ;;
-    esac
+    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
     __tn_rc=0
     __tn_v=$(perl -MTime::HiRes=time -e 'printf "%.0f", time() * 1e6' 2>/dev/null)
     case $__tn_v in

@@ -1,6 +1,6 @@
 
-# array.clear NAME   remove every element, keeping the array
+# array.clear NAME   remove every element, keeping the array (an absent NAME becomes an empty array)
 __array_clear() {
-    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    shlibs.isvarname "$1" || return 2
     eval "$1=()"
 }

@@ -2,6 +2,7 @@
 # Portable default: remove every item (its value variable), the key table and the counter.
 __map_clear() {
     __map_check "$1" || return 2
+    eval "[ -z \"\${${1}__ro+x}\" ]" || return 1   # map.readonly
     eval "__as_rest=\$${1}__tab"
     while [ -n "$__as_rest" ]; do
         __as_rest=${__as_rest#"$__as_RS"}

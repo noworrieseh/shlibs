@@ -1,0 +1,24 @@
+
+# map.copy SRC DST   copy the map SRC into a new map DST (declared here, with its aliases).
+# Status 0; 1 when SRC is not a map or DST is already taken (map.declare refuses it); 2 for a bad
+# name. The copy is an ordinary, writable map even when SRC is read-only (map.readonly).
+#
+# Portable default: the key table, the counter and each item's value variable are copied as they are,
+# so the copy keeps SRC's item ids.
+__map_copy() {
+    __map_check "$1" || return 2
+    __map_check "$2" || return 2
+    eval "__as_rest=\${${1}__tab+x}"
+    [ -n "$__as_rest" ] || return 1
+    __map_declare "$2" || return
+    eval "__as_rest=\$${1}__tab"
+    eval "${2}__tab=\$__as_rest"
+    eval "${2}__n=\$${1}__n"
+    while [ -n "$__as_rest" ]; do
+        __as_rest=${__as_rest#"$__as_RS"}
+        __as_entry=${__as_rest%%"$__as_RS"*}
+        __as_rest=${__as_rest#"$__as_entry"}
+        __as_id=${__as_entry#*"$__as_US"}
+        eval "${2}__${__as_id}_v=\$${1}__${__as_id}_v"
+    done
+}

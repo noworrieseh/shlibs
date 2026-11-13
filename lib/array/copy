@@ -1,0 +1,20 @@
+
+# array.copy SRC DST   copy the array SRC into a new array DST.
+# Status 0; 1 when SRC is not an array or DST is already taken (array.declare refuses it); 2 for a
+# bad name.
+#
+# Portable default: element by element (see declare for the representation). __ar_cn and __ar_ci,
+# because __array_declare uses __ar_n and __ar_i.
+__array_copy() {
+    shlibs.isvarname "$1" || return 2
+    shlibs.isvarname "$2" || return 2
+    eval "__ar_cn=\${${1}__a_n-}"
+    [ -n "$__ar_cn" ] || return 1
+    __array_declare "$2" || return
+    __ar_ci=0
+    while [ "$__ar_ci" -lt "$__ar_cn" ]; do
+        eval "${2}__a_$__ar_ci=\$${1}__a_$__ar_ci"
+        __ar_ci=$((__ar_ci + 1))
+    done
+    eval "${2}__a_n=$__ar_cn"
+}

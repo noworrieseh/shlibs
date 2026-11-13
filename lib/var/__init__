@@ -1,0 +1,14 @@
+
+# Variables by name: read or assign a variable whose name is in another variable, without each
+# caller writing its own eval.
+#
+# Usage:
+#   var.get <name> [<outvar>]   the value of <name>; status 1 when it is unset
+#   var.set <name> <value>      assign <value> to <name>
+
+shlibs.log "Entered"
+
+shlibs.import var.get
+shlibs.import var.set
+
+shlibs.log "Done"

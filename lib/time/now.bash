@@ -4,7 +4,7 @@
 if [[ -n "${EPOCHREALTIME:-}" ]]; then
     __time_now() {
         if [[ -n "$1" ]]; then
-            [[ "$1" =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]] || return 2
+            shlibs.isvarname "$1" || return 2
             # the decimal separator follows the locale: keep the digits only
             printf -v "$1" '%s' "${EPOCHREALTIME//[!0-9]/}"
         else

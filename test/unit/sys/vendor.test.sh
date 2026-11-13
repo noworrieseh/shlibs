@@ -1,22 +1,48 @@
 # import: sys.vendor
 
 test_names_a_vendor() {
-    xfail_on "all" "the function is named __os_vendor, so the sys.vendor alias points at nothing"
     run 'sys.vendor'
-    assert_eq 0 "$RC"
     assert_nonempty "$OUTL"
+    case $OUTL in
+        unknown) assert_eq 1 "$RC" ;;
+        *)       assert_eq 0 "$RC" ;;
+    esac
+}
+
+test_lower_case() {
+    sys.vendor _v
+    case $_v in *[A-Z]*) fail "not lower case: $_v" ;; esac
 }
 
 test_apple_on_macos() {
-    xfail_on "all" "the function is named __os_vendor, so the sys.vendor alias points at nothing"
     [ "$(uname -s)" = Darwin ] || return 0
     assert_out apple 'sys.vendor'
 }
 
+test_into_variable() {
+    sys.vendor _v
+    assert_eq "$(sys.vendor)" "$_v"
+}
+
+test_cached() {
+    sys.vendor _a
+    __sys_vendor_v=sentinel
+    sys.vendor _b
+    assert_eq sentinel "$_b"
+}
+
+test_bad_variable_name() {
+    assert_rc 2 'sys.vendor 1bad'
+    assert_rc 2 'sys.vendor "a-b"'
+}
+
 # ---- performance ------------------------------------------------------------
 
-# Budget is a guess until the alias works.
 test_perf() {
-    xfail_on "all" "the function is named __os_vendor, so the sys.vendor alias points at nothing"
-    assert_perf 5000 10 'sys.vendor'
+    assert_perf 100 50 'sys.vendor _v'   # cached: no process
+}
+
+# The first call: $OSTYPE or a sysfs read on macOS and Linux, so usually no process.
+test_perf_first_call() {
+    assert_perf 10000 10 'unset __sys_vendor_v; sys.vendor _v'
 }

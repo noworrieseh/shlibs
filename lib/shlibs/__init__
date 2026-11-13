@@ -2,6 +2,7 @@
 shlibs.log "Entered"
 
 shlibs.import shlibs.log
+shlibs.import shlibs.isvarname   # first: every other module checks names with it
 shlibs.import shlibs.hasfunc
 shlibs.import shlibs.install
 shlibs.import shlibs.import

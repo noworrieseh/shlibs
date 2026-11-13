@@ -4,9 +4,10 @@
 # passed by name and indexed from 0.  Associative arrays (key/value maps) are in lib/map.
 #
 # Usage:
-#   array.declare <name> [<value>...]    create (or empty) an array with these elements
+#   array.declare <name> [<value>...]    create an array with these elements (fails if <name> is taken)
 #   array.undeclare <name>               remove it
 #   array.clear <name>                   remove every element
+#   array.copy <src> <dst>               copy <src> into a new array <dst>
 #   array.length <name> [<outvar>]       number of elements
 #   array.get <name> <index> [<outvar>]  element at <index>; -1 is the last
 #   array.set <name> <index> <value>     store at <index>; <index> == length appends
@@ -25,8 +26,9 @@
 
 shlibs.log "Entered"
 
-for item in declare undeclare clear length get set push pop unshift shift join reverse rmdups randelement sort; do
-    shlibs.import array.${item}
+for __array_init_i in declare undeclare clear length get set push pop unshift shift join reverse rmdups randelement sort copy; do
+    shlibs.import array.${__array_init_i}
 done
+unset __array_init_i   # a top-level loop variable would leak into the caller (and take the name "item")
 
 shlibs.log "Done"

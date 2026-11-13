@@ -65,6 +65,24 @@ __shlibs_import() {
 	while [ $# -gt 0 ]; do
 	    #echo "LIB=$LIB"
 		local LIB=$1
+		# Loaded already when its alias exists: a module is sourced once, however many modules
+		# import it. The exception is the functions the shlibs bootstrap defined before the library
+		# existed (log, install, import; listed in __shlibs_bootstrapped): the first import replaces
+		# them, and from then on they are skipped like any other. A library directory has no alias
+		# of its own: its __init__ is sourced each time, and imports only what is missing.
+		if alias "${LIB}" >/dev/null 2>&1; then
+		    case $__shlibs_bootstrapped in
+		        *" ${LIB} "*)
+		            shlibs.log "Replacing bootstrapped ${LIB}"
+		            __shlibs_bootstrapped=${__shlibs_bootstrapped/ ${LIB} / }
+		            ;;
+		        *)
+		            shlibs.log "Already imported: ${LIB}"
+		            shift
+		            continue
+		            ;;
+		    esac
+		fi
 		shlibs.install "${LIB}"
 		local LIBCHK="${LIB//.//}"
         local LIBFN="${LIB//./_}"

@@ -1,0 +1,12 @@
+
+# sys.little   status 0 when sys.endian is little, else 1 (also when it is unknown, so
+# "! sys.little" does not mean big-endian: use sys.big for that). Prints nothing.
+#
+# Reads sys.archinfo endian.
+
+shlibs.import sys.archinfo
+
+__sys_little() {
+    sys.archinfo endian __sys_little_v
+    [ "$__sys_little_v" = little ]
+}

@@ -3,7 +3,7 @@
 # returns 1, and leaves OUTVAR empty, when the array is empty.  The array is compacted, so
 # a sparse array comes back with indexes 0..n-2.
 __array_pop() {
-    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    shlibs.isvarname "$1" || return 2
     local -a __array_pop_a
     local __array_pop_n __array_pop_v
     eval "__array_pop_a=(\"\${$1[@]}\")"

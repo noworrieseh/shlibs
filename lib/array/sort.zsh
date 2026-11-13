@@ -3,7 +3,7 @@
 # options the caller (for example shlibs.compat) has set, and restores them on return.
 __array_sort() {
     emulate -L zsh
-    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    shlibs.isvarname "$1" || return 2
     local LC_ALL=C
     eval "$1=(\"\${(@o)$1}\")"
 }

@@ -39,6 +39,48 @@ test_array_names_sharing_a_prefix_do_not_collide() {
     assert_eq two "$v2" "array A_B"
 }
 
+test_existing_map_is_status_1() {
+    map.declare T
+    map.set T k v
+    assert_rc 1 'map.declare T'
+    map.get T k r
+    assert_eq v "$r" "the map is untouched"
+}
+
+test_existing_variable_is_status_1() {
+    T=scalar
+    assert_rc 1 'map.declare T'
+    assert_eq scalar "$T" "the variable is untouched"
+}
+
+test_undeclare_frees_the_name() {
+    map.declare T
+    map.undeclare T
+    assert_ok 'map.declare T'
+}
+
+test_bad_name_is_status_2() {
+    assert_rc 2 'map.declare 1bad'
+    assert_rc 2 'map.declare "a-b"'
+    assert_rc 2 'map.declare ""'
+}
+
+# Maps named like the locals map.* once had (declare: name, item; undeclare: item; readonly: decl,
+# word): an unprefixed local would hide the caller's map.
+test_names_of_old_locals() {
+    for _m in name item decl word; do
+        assert_ok "map.declare $_m" "declare $_m"
+        map.set "$_m" k "v$_m"
+        map.get "$_m" k _r
+        assert_eq "v$_m" "$_r" "get $_m"
+        assert_ok "map.undeclare $_m" "undeclare $_m"
+        assert_rc 1 "map.has $_m k" "$_m is gone"
+    done
+    map.declare decl; map.set decl k v
+    assert_ok 'map.readonly decl'
+    assert_rc 1 'map.set decl k z'
+}
+
 # ---- performance ------------------------------------------------------------
 
 # bash3 has no associative arrays: the portable emulation is slower (lib/map/DESIGN.md).
@@ -47,5 +89,7 @@ test_perf() {
         bash3) _budget=250 ;;
         *) _budget=100 ;;
     esac
-    assert_perf "$_budget" 200 'map.declare T'
+    # a fresh name each call: declaring a name twice now fails
+    _i=0
+    assert_perf "$_budget" 200 'map.declare "T$_i"; _i=$((_i + 1))' 'map.declare'
 }

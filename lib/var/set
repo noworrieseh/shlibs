@@ -1,0 +1,15 @@
+
+# var.set NAME VALUE   assign VALUE to the variable NAME, in the caller's scope (so a local of the
+# calling function is assigned, as with a plain NAME=VALUE).
+# Status 0; 1 when NAME is read-only (see below); 2 for a bad NAME or not exactly two arguments.
+# For ordinary (scalar) variables: arrays and maps have array.* and map.*.
+#
+# Portable default (bash 3.2, sh): eval "NAME=\$2", so VALUE is copied, never evaluated. POSIX has no
+# cheap way to see that NAME is read-only (only readonly -p in a command substitution, a process per
+# call), so a read-only NAME gets the shell's own error: bash 3.2 prints "readonly variable" and returns
+# 1; a POSIX shell (sh, dash) exits. The bash and zsh versions check first and return 1.
+__var_set() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    eval "$1=\$2"
+}

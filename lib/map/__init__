@@ -13,6 +13,8 @@
 #   map.has <name> <key>
 #   map.clear <name>
 #   map.undeclare <name>
+#   map.readonly <name>
+#   map.copy <src> <dst>
 #
 
 shlibs.log "Entered"
@@ -25,8 +27,9 @@ esac
 
 SHLIBS_MAP_CORE=(get set delete keys values has )
 
-for item in "${SHLIBS_MAP_CORE[@]}" declare undeclare clear; do
-    shlibs.import map.${item}
+for __map_init_i in "${SHLIBS_MAP_CORE[@]}" declare undeclare clear readonly copy; do
+    shlibs.import map.${__map_init_i}
 done
+unset __map_init_i   # a top-level loop variable would leak into the caller (and take the name "item")
 
 shlibs.log "Done"

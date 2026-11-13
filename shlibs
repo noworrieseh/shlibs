@@ -141,9 +141,13 @@ shlibs_install() {
     return 1
 }
 shlibs_install shlibs
+# The bootstrap: just enough of the library to import the rest. Each alias made here is listed in
+# __shlibs_bootstrapped, so that shlibs.import replaces it (it skips any other alias that exists).
+__shlibs_bootstrapped=' '
 shlibs_load() {
         . $SHLIBS_LIB/shlibs/$1
         alias shlibs.$1="__shlibs_$1"
+        __shlibs_bootstrapped="${__shlibs_bootstrapped}shlibs.$1 "
 }
 for module in log install import; do
         shlibs_load $module

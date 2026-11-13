@@ -2,7 +2,7 @@
 # See randelement.
 __array_randelement() {
     emulate -L zsh
-    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    shlibs.isvarname "$1" || return 2
     local -a __array_rand_a
     eval "__array_rand_a=(\"\${(@)$1}\")"
     if (( ${#__array_rand_a} == 0 )); then

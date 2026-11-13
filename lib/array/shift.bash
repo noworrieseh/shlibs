@@ -2,7 +2,7 @@
 # array.shift NAME [OUTVAR]   remove the first element and put it in OUTVAR (or print it);
 # returns 1, and leaves OUTVAR empty, when the array is empty.
 __array_shift() {
-    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    shlibs.isvarname "$1" || return 2
     local -a __array_shift_a
     local __array_shift_v
     eval "__array_shift_a=(\"\${$1[@]}\")"

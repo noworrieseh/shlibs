@@ -101,8 +101,9 @@ shlibs.import array path str.trim     # a whole library, or one module
   print the value. Use the output variable on hot paths: `$(fn)` forks a subshell
   (about 750 us) while an output variable costs a few microseconds.
 - Validate output-variable names before assigning (letters, digits, underscore, not
-  starting with a digit) and return 2 on a bad one. In zsh an invalid `typeset` name
-  aborts the whole script.
+  starting with a digit) and return 2 on a bad one: `shlibs.isvarname NAME || return 2`, or
+  `[ -z "$OUTVAR" ] || shlibs.isvarname "$OUTVAR" || return 2` for an optional OUTVAR. Do
+  not write the `case` check inline. In zsh an invalid `typeset` name aborts the whole script.
 - Do not leak globals. Prefix locals in functions that take caller-supplied variable
   names (`__map_ref`, not `_arr`), so a caller's variable cannot collide with them.
 - Library code outside the per-shell files (`*.bash`, `*.bash3`, `*.zsh`) must not test

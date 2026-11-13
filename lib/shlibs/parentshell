@@ -11,9 +11,7 @@ __shlibs_parentshell() {
     [ -n "${_shlibs_shell}" ] || return 1
 
     if [ -n "$1" ]; then
-        case "$1" in
-            [!a-zA-Z_]*|*[!a-zA-Z0-9_]*) return 2 ;;
-        esac
+        shlibs.isvarname "$1" || return 2
         eval "$1=\"\${_shlibs_shell}\""
     else
         printf '%s\n' "${_shlibs_shell}"

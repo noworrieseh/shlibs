@@ -1,0 +1,20 @@
+
+# var.get NAME [OUTVAR]   the value of the variable NAME, in OUTVAR or printed.
+# Status 0 when NAME is set (also to an empty string); 1 when it is unset (the value is then empty);
+# 2 for a bad NAME or OUTVAR. For ordinary (scalar) variables: arrays and maps have array.* and map.*.
+#
+# Portable, for every shell: one eval that reads ${NAME-} and ${NAME+x}, so NAME is expanded exactly
+# once and its value is never evaluated as code; then OUTVAR is assigned the same way (eval of a fixed
+# text: the value is copied, not evaluated). Written out rather than through shlibs.retvar, which
+# would add a second function call to a call that is mostly calls.
+__var_get() {
+    shlibs.isvarname "$1" || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    eval "__var_get_v=\${$1-} __var_get_set=\${$1+x}"
+    if [ -n "$2" ]; then
+        eval "$2=\$__var_get_v"
+    else
+        printf '%s\n' "$__var_get_v"
+    fi
+    [ -n "$__var_get_set" ]
+}

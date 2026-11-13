@@ -2,6 +2,7 @@
 # map.set NAME KEY VALUE
 __map_set() {
     __map_check "$1" || return 2
+    eval "[ -z \"\${${1}__ro+x}\" ]" || return 1   # map.readonly
     __as_val=$3
     if __map_find "$1" "$2"; then
         eval "${1}__${__as_id}_v=\$__as_val"

@@ -99,8 +99,8 @@ _docopt_opt() {
 }
 
 _docopt_read_options() {
-    array.declare _DO_NAMES; array.declare _DO_ALIASES; array.declare _DO_TAKES
-    array.declare _DO_DEFAULTS; array.declare _DO_REPEAT; map.clear _DO_INDEX
+    array.clear _DO_NAMES; array.clear _DO_ALIASES; array.clear _DO_TAKES
+    array.clear _DO_DEFAULTS; array.clear _DO_REPEAT; map.clear _DO_INDEX
     local line opt_aliases canonical takes default token in_options=0
     while IFS= read -r line || [[ -n $line ]]; do
         if str.regex "$line" '^[[:space:]]*Options:[[:space:]]*$' REPLY; then in_options=1; continue; fi
@@ -352,7 +352,7 @@ _docopt_count_value() {
 
 _docopt_parse_argv() {
     local end_options=0 token name value idx short rest key count
-    array.declare DOCOPT_POSITIONALS; map.clear DOCOPT_SEEN
+    array.clear DOCOPT_POSITIONALS; map.clear DOCOPT_SEEN
     while (($#)); do
         token=$1; shift
         if ((end_options)); then array.push DOCOPT_POSITIONALS "$token"; continue; fi
@@ -590,7 +590,7 @@ _docopt_parse() {
         expanded=$(_docopt_expand_pattern "$pattern")
         all_expanded+=$expanded$'\n'
     done <<< "$usage_body"
-    array.declare _DO_PATTERNS
+    array.clear _DO_PATTERNS
     while IFS= read -r pattern; do [[ -n $pattern ]] && array.push _DO_PATTERNS "$pattern"; done <<< "$all_expanded"
     _docopt_add_implicit_options
 

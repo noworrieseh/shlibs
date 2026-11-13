@@ -1,0 +1,16 @@
+
+# shlibs.isvarname NAME   status 0 when NAME is a valid shell variable name, else 1.
+#
+# A valid name is not empty, starts with a letter or an underscore, and holds only letters, digits and
+# underscores. Every function that assigns to a caller-supplied variable (an OUTVAR, an array or map
+# name) checks it with this before the name gets near eval, so text like 'x;rm -rf ~' is never run.
+# An optional OUTVAR is checked as [ -z "$OUTVAR" ] || shlibs.isvarname "$OUTVAR" || return 2.
+#
+# POSIX: one case statement, no process, the same in every shell. Bracket ranges (a-z) can take in
+# non-ASCII letters in some locales and shells; such a name then fails later, in the eval.
+__shlibs_isvarname() {
+    case $1 in
+        ''|[!a-zA-Z_]*|*[!a-zA-Z0-9_]*) return 1 ;;
+    esac
+    return 0
+}

@@ -1,6 +1,7 @@
 
 # bash 4.3+: assigning () empties the whole array at once.
 __map_clear() {
-    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    shlibs.isvarname "$1" || return 2
+    [[ -v ${1}__ro ]] && return 1   # map.readonly
     eval "$1=()"
 }
