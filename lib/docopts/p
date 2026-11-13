@@ -1,14 +1,28 @@
-#!/opt/homebrew/bin/bash
-# Pure shell docopt parser foundation (Bash 4+ or zsh 5+).
-# Source this file, then call: docopt_parse "$usage" "$@"
-# Results are stored in the global associative array DOCOPT.
+# docopt parser, a shlibs module (shlibs.import docopts; docopts.parse "$usage" "$@").
+# This file only parses.  Running docopts as a command is lib/docopts/cmd, which sources
+# this file.
 # Uses shell builtins only; it never invokes the docopts executable or utilities.
 #
-# Portability: everything that differs between bash and zsh lives in the
-# _docopt_sh_* functions defined just below. The rest of the file sticks to the
-# syntax both shells share, so it must not use bash- or zsh-only constructs
-# directly (BASH_SOURCE, BASH_REMATCH, ${!array[@]}, read -a, ...); add a
-# _docopt_sh_* function for the bash and zsh branches instead.
+# Results are stored in the associative array DOCOPT, managed by lib/array so the
+# parser works wherever lib/array does (bash 3.2, bash 4.3+, zsh).  Read a result with
+#     array.get DOCOPT KEY outvar
+# On bash 4.3+ and zsh DOCOPT is also a native array, so ${DOCOPT[KEY]} works there.
+#
+# Parser options (variables, normally set as locals by the caller):
+#   DOCOPT_OPTIONS_FIRST=1   the first positional argument ends option parsing
+#   DOCOPT_NO_HELP=1         do not treat -h/--help/--version specially
+#   DOCOPT_VERSION=TEXT      enables --version, which prints TEXT and exits
+#   DOCOPT_CLI_MODE=1        return instead of printing and exiting: help sets
+#                            DOCOPT_HELP_REQUESTED and DOCOPT_HELP_OUTPUT, --version sets
+#                            DOCOPT_VERSION_REQUESTED (this is how lib/docopts/cmd uses it)
+# lib/docopts/cmd also reads the option table (_DO_NAMES, _DO_TAKES, _DO_REPEAT,
+# _docopt_option_index) and the DOCOPT_ARG_KEYS, DOCOPT_ARG_REPEAT and DOCOPT_SEEN arrays.
+#
+# This file does not know which shell it runs in; that is shlibs' job.  Shell
+# differences come from shlibs: shlibs.compat (bash-style array and word-splitting
+# semantics), array.* (associative arrays), str.regex and str.words.  Keep it that way:
+# do not test for a shell here, and use those functions instead of BASH_REMATCH,
+# read -a, ${!array[@]} and similar.
 
 #shlibs.import docopts
 
@@ -35,118 +49,25 @@
 
 
 
-# ---------------------------------------------------------------------------
-# Shell abstraction layer: the only place with bash- or zsh-specific code.
-#
-#   _docopt_sh_run CMD [ARG...]     run CMD with shell options the parser needs
-#   _docopt_sh_source_file          REPLY = path of this file
-#   _docopt_sh_is_sourced           status 0 when this file is being sourced
-#   _docopt_sh_match STR REGEX      ERE match; REPLY = first capture group
-#   _docopt_sh_split ARRAY STR      split STR on whitespace into array ARRAY
-#   _docopt_sh_keys ARRAY ASSOC     copy the keys of ASSOC into array ARRAY
-#   _docopt_sh_unset_key ASSOC KEY  remove one element from ASSOC
-#
-# The generic code below assumes 0-based arrays, word splitting of unquoted
-# expansions, and silent repeated 'local' declarations, as in bash. zsh gets
-# those through _docopt_sh_run, so every entry point must go through it.
-# ---------------------------------------------------------------------------
-if [[ -n ${ZSH_VERSION-} ]]; then
-    _docopt_sh_run() {
-        emulate -L zsh
-        setopt ksh_arrays sh_word_split typeset_silent
-        "$@"
-    }
-    _docopt_sh_source_file() { REPLY=${(%):-%x}; }
-    _docopt_sh_is_sourced() { [[ $ZSH_EVAL_CONTEXT == *:file* ]]; }
-    # With ksh_arrays the first capture group is match[0].
-    _docopt_sh_match() { [[ $1 =~ $2 ]] || return 1; REPLY=${match[0]-}; }
-    # read -A leaves an empty last element when the input ends in whitespace.
-    _docopt_sh_split() { set -A "$1" ${=2}; }
-    _docopt_sh_keys() { eval "$1=(\"\${(@k)$2[@]}\")"; }
-    # zsh keeps quotes inside a literal subscript as part of the key.
-    _docopt_sh_unset_key() { unset "$1[$2]"; }
-else
-    _docopt_sh_run() { "$@"; }
-    _docopt_sh_source_file() { REPLY=${BASH_SOURCE[0]}; }
-    _docopt_sh_is_sourced() { [[ ${BASH_SOURCE[0]} != "$0" ]]; }
-    _docopt_sh_match() { [[ $1 =~ $2 ]] || return 1; REPLY=${BASH_REMATCH[1]-}; }
-    _docopt_sh_split() { read -r -a "$1" <<< "$2"; }
-    _docopt_sh_keys() { eval "$1=(\"\${!$2[@]}\")"; }
-    _docopt_sh_unset_key() { unset "$1[\"$2\"]"; }
+# A copy of this file may be sourced a second time (lib/docopts/parse can be a copy of it,
+# and shlibs imports that), which must not redefine everything.
+[[ -n ${_DOCOPT_LOADED-} ]] && return 0
+_DOCOPT_LOADED=1
+
+# This is a library: it needs the aliases shlibs creates (array.*, str.*, shlibs.compat)
+# to exist before the functions below are defined.
+if ! alias shlibs.import >/dev/null 2>&1; then
+    echo "docopts/p is a shlibs library: use shlibs.import docopts, or run lib/docopts/cmd" >&2
+    return 2 2>/dev/null || exit 2
 fi
+shlibs.import shlibs.compat array str.regex str.words
 
-_docopt_sh_source_file; _docopt_src_file=$REPLY
-_docopt_src_dir=${_docopt_src_file%/*}
-[[ $_docopt_src_dir == "$_docopt_src_file" ]] && _docopt_src_dir=.
-_DOCOPT_BASH_VERSION=unknown
-if [[ -r $_docopt_src_dir/VERSION ]]; then IFS= read -r _DOCOPT_BASH_VERSION < "$_docopt_src_dir/VERSION"; fi
-_DOCOPT_BASH_HELP_TEXT=$(printf '%s\n' \
-'docopt.bash - pure shell (Bash 4+ or zsh) docopt argument parser' \
-'' \
-'Usage:' \
-'  docopt.bash [options] -h <msg> : [<argv>...]' \
-'  docopt.bash [options] [--no-declare] -A <name> -h <msg> : [<argv>...]' \
-'  docopt.bash [options] -G <prefix> -h <msg> : [<argv>...]' \
-'  docopt.bash [options] --no-mangle -h <msg> : [<argv>...]' \
-'' \
-'Description:' \
-'  Parse argv according to docopt Usage text. This file can also be sourced as' \
-'  a library; the parser results are stored in the associative array DOCOPT.' \
-'' \
-'Options:' \
-'  -h <msg>, --help=<msg>   The help message in docopt format. With no message,' \
-'                           display this help. If - is given, read from stdin.' \
-'  -V <msg>, --version=<msg>' \
-'                           Version text. With no message, display parser version.' \
-'  -s <str>, --separator=<str>' \
-'                           Separator for help and version text read from stdin.' \
-'                           [default: ----]' \
-'  -O, --options-first      Treat all arguments after the first positional as' \
-'                           positional arguments.' \
-'  -H, --no-help            Do not handle --help and --version specially.' \
-'  -A <name>                Emit a Bash 4+/zsh associative array named <name>.' \
-'  -G <prefix>              Emit mangled global variables with this prefix.' \
-'  --no-mangle              Keep full names in global output (not eval-safe).' \
-'  --no-declare             Omit the declare -A line; use with -A.' \
-'  --debug                  Print parsed values and generated output.' \
-'' \
-'Library API:' \
-'  source path/to/docopt.bash' \
-'  docopt_parse USAGE [ARG...]' \
-'  docopt_parse_options_first USAGE [ARG...]' \
-'' \
-'Docopt syntax:' \
-'  Supports alternatives, optional and required groups, commands, positional' \
-'  arguments in <lowercase> or UPPERCASE form, repeating terms, short option' \
-'  bundles, option aliases, defaults, [options], and [--].' \
-'' \
-'Results:' \
-'  Boolean options and commands are true or false. Valued options and' \
-'  positionals are strings. Repeated values use KEY,# and KEY,index entries.' \
-'' \
-'Requirements:' \
-'  Parsing requires Bash 4 or newer, or zsh. Direct --help and --version work on older' \
-'  system Bash versions as well.')
-
-# The library API needs Bash 4 associative arrays. Keep direct help usable even
-# when /usr/bin/env bash resolves to the older Bash shipped with macOS.
-#echo $BASH_VERSINFO $BASH_VERSION $ZSH_VERSION
-#if ((BASH_VERSINFO[0] < 4)); then
-#    if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
-#        if [[ ${1-} == --version ]]; then
-#            printf 'docopt.bash %s\n' "$_DOCOPT_BASH_VERSION"
-#            exit 0
-#        fi
-#        if (($# == 0)) || [[ $1 == -h || $1 == --help ]]; then
-#            printf '%s\n' "$_DOCOPT_BASH_HELP_TEXT"
-#            exit 0
-#        fi
-#        printf 'docopt.bash: 1 parsing requires Bash 4 or newer\n' >&2
-#        exit 2
-#    fi
-#    printf 'docopt.bash: 2 parsing requires Bash 4 or newer\n' >&2
-#    return 2
-#fi
+# The keys of an array.* associative array, as a real array.  array.keys stores a
+# string or an array depending on the shell; "${var[*]}" is the keys either way.
+_docopt_keys() {
+    array.keys "$2" __docopt_keys
+    str.words "${__docopt_keys[*]}" "$1"
+}
 
 docopt_usage_error() { printf 'docopt: %s\n' "$1" >&2; return 64; }
 
@@ -154,10 +75,10 @@ _docopt_read_options() {
     _DO_NAMES=() _DO_ALIASES=() _DO_TAKES=() _DO_DEFAULTS=() _DO_REPEAT=()
     local line opt_aliases canonical takes default token in_options=0
     while IFS= read -r line || [[ -n $line ]]; do
-        if _docopt_sh_match "$line" '^[[:space:]]*Options:[[:space:]]*$'; then in_options=1; continue; fi
+        if str.regex "$line" '^[[:space:]]*Options:[[:space:]]*$' REPLY; then in_options=1; continue; fi
         ((in_options)) || continue
-        _docopt_sh_match "$line" '^[[:space:]]*$' && continue
-        _docopt_sh_match "$line" '^[[:space:]]*[^[:space:]-]' && break
+        str.regex "$line" '^[[:space:]]*$' REPLY && continue
+        str.regex "$line" '^[[:space:]]*[^[:space:]-]' REPLY && break
         line=${line#"${line%%[![:space:]]*}"}
         opt_aliases=${line%%  *}
         canonical=''; takes=0; default=false
@@ -170,8 +91,8 @@ _docopt_read_options() {
             canonical=${canonical#"${canonical%%[![:space:]]*}"}
             canonical=${canonical%%[[:space:]]*}
         fi
-        if [[ $opt_aliases == *'<'*'>'* || $opt_aliases == *'='* ]] || _docopt_sh_match "$opt_aliases" '[[:space:]][A-Z][A-Z0-9_-]*'; then takes=1; fi
-        if _docopt_sh_match "$line" '\[default:[[:space:]]*([^]]*)\]'; then default=$REPLY; fi
+        if [[ $opt_aliases == *'<'*'>'* || $opt_aliases == *'='* ]] || str.regex "$opt_aliases" '[[:space:]][A-Z][A-Z0-9_-]*' REPLY; then takes=1; fi
+        if str.regex "$line" '\[default:[[:space:]]*([^]]*)\]' REPLY; then default=$REPLY; fi
         _DO_NAMES+=("$canonical") _DO_ALIASES+=("$opt_aliases") _DO_TAKES+=("$takes") _DO_DEFAULTS+=("$default") _DO_REPEAT+=(0)
     done <<< "$1"
 }
@@ -192,11 +113,11 @@ _docopt_option_index() {
 _docopt_read_usage() {
     local line active=0 body=''
     while IFS= read -r line || [[ -n $line ]]; do
-        if (( ! active )) && _docopt_sh_match "$line" '^[[:space:]]*Usage:[[:space:]]*(.*)$'; then
+        if (( ! active )) && str.regex "$line" '^[[:space:]]*Usage:[[:space:]]*(.*)$' REPLY; then
             active=1; line=$REPLY
-        elif (( active )) && _docopt_sh_match "$line" '^[[:space:]]*$'; then
+        elif (( active )) && str.regex "$line" '^[[:space:]]*$' REPLY; then
             break
-        elif (( active )) && _docopt_sh_match "$line" '^[^[:space:]]'; then
+        elif (( active )) && str.regex "$line" '^[^[:space:]]' REPLY; then
             break
         fi
         if ((active)); then
@@ -238,7 +159,7 @@ _docopt_expand_pattern() {
     prefix=${pattern:0:$start}; inner=${pattern:$((start+1)):$((end-start-1))}; suffix=${pattern:$((end+1))}
     if [[ $open == '[' ]]; then
         # [ARG] ... is docopt shorthand for zero or more occurrences.
-        if _docopt_sh_match "$suffix" '^[[:space:]]*\.\.\.'; then
+        if str.regex "$suffix" '^[[:space:]]*\.\.\.' REPLY; then
             local repeat_tail=$suffix
             repeat_tail=${repeat_tail#"${repeat_tail%%[![:space:]]*}"}
             repeat_tail=${repeat_tail#...}
@@ -247,7 +168,7 @@ _docopt_expand_pattern() {
             return 0
         fi
         # A short option bundle in brackets makes each option independently optional.
-        if _docopt_sh_match "$inner" '^[[:space:]]*-[[:alpha:]]{2,}[[:space:]]*$'; then
+        if str.regex "$inner" '^[[:space:]]*-[[:alpha:]]{2,}[[:space:]]*$' REPLY; then
             local cluster=${inner//[[:space:]]/} char cluster_groups='' cluster_ok=1 cluster_idx
             cluster=${cluster#-}
             while [[ -n $cluster ]]; do
@@ -315,9 +236,9 @@ _docopt_tokenize_pattern() {
     normalized=${normalized//.../ ... }
     local -a raw_tokens=() normalized_tokens=()
     local token
-    _docopt_sh_split raw_tokens "$normalized"
+    str.words "$normalized" raw_tokens
     for token in "${raw_tokens[@]}"; do
-        if _docopt_sh_match "$token" '^[A-Z][A-Z0-9_-]*$'; then token="{$token}"; fi
+        if str.regex "$token" '^[A-Z][A-Z0-9_-]*$' REPLY; then token="{$token}"; fi
         normalized_tokens+=("$token")
     done
     REPLY_ARRAY=("${normalized_tokens[@]}")
@@ -362,8 +283,8 @@ _docopt_add_implicit_options() {
 }
 
 _docopt_parse_argv() {
-    local end_options=0 token name value idx short rest key
-    DOCOPT_POSITIONALS=(); DOCOPT_SEEN=()
+    local end_options=0 token name value idx short rest key count
+    DOCOPT_POSITIONALS=(); array.clear DOCOPT_SEEN
     while (($#)); do
         token=$1; shift
         if ((end_options)); then DOCOPT_POSITIONALS+=("$token"); continue; fi
@@ -375,7 +296,7 @@ _docopt_parse_argv() {
         fi
         if [[ $token == -- ]]; then
             end_options=1
-            if _docopt_option_index --; then DOCOPT[--]=true; DOCOPT_SEEN[--]=1; fi
+            if _docopt_option_index --; then array.set DOCOPT -- true; array.set DOCOPT_SEEN -- 1; fi
             continue
         fi
         if [[ $token == --*=* ]]; then
@@ -384,10 +305,10 @@ _docopt_parse_argv() {
             idx=$REPLY; key=${_DO_NAMES[idx]}
             [[ ${_DO_TAKES[idx]} == 1 ]] || { docopt_usage_error "option does not take a value: $name"; return 64; }
             if [[ ${_DO_REPEAT[idx]} == 1 ]]; then
-                local count=${DOCOPT[$key,#]:-0}
-                DOCOPT[$key,$count]=$value; DOCOPT[$key,#]=$((count+1))
-            else DOCOPT[$key]=$value; fi
-            DOCOPT_SEEN[$key]=1; continue
+                array.get DOCOPT "$key,#" count; count=${count:-0}
+                array.set DOCOPT "$key,$count" "$value"; array.set DOCOPT "$key,#" $((count+1))
+            else array.set DOCOPT "$key" "$value"; fi
+            array.set DOCOPT_SEEN "$key" 1; continue
         fi
         if [[ $token == --* ]]; then
             name=$token
@@ -396,13 +317,13 @@ _docopt_parse_argv() {
             if [[ ${_DO_TAKES[idx]} == 1 ]]; then
                 (($#)) || { docopt_usage_error "option requires a value: $name"; return 64; }
                 if [[ ${_DO_REPEAT[idx]} == 1 ]]; then
-                    local count=${DOCOPT[$key,#]:-0}
-                    DOCOPT[$key,$count]=$1; DOCOPT[$key,#]=$((count+1))
-                else DOCOPT[$key]=$1; fi
+                    array.get DOCOPT "$key,#" count; count=${count:-0}
+                    array.set DOCOPT "$key,$count" "$1"; array.set DOCOPT "$key,#" $((count+1))
+                else array.set DOCOPT "$key" "$1"; fi
                 shift
-            elif [[ ${_DO_REPEAT[idx]} == 1 ]]; then DOCOPT[$key]=$(( ${DOCOPT[$key]:-0} + 1 ))
-            else DOCOPT[$key]=true; fi
-            DOCOPT_SEEN[$key]=1; continue
+            elif [[ ${_DO_REPEAT[idx]} == 1 ]]; then array.get DOCOPT "$key" count; array.set DOCOPT "$key" $(( ${count:-0} + 1 ))
+            else array.set DOCOPT "$key" true; fi
+            array.set DOCOPT_SEEN "$key" 1; continue
         fi
         if [[ $token == -?* && $token != - ]]; then
             rest=${token#-}
@@ -421,13 +342,13 @@ _docopt_parse_argv() {
                     else (($#)) || { docopt_usage_error "option requires a value: $short"; return 64; }; value=$1; shift
                     fi
                     if [[ ${_DO_REPEAT[idx]} == 1 ]]; then
-                        local count=${DOCOPT[$key,#]:-0}
-                        DOCOPT[$key,$count]=$value; DOCOPT[$key,#]=$((count+1))
-                    else DOCOPT[$key]=$value; fi
+                        array.get DOCOPT "$key,#" count; count=${count:-0}
+                        array.set DOCOPT "$key,$count" "$value"; array.set DOCOPT "$key,#" $((count+1))
+                    else array.set DOCOPT "$key" "$value"; fi
                     rest=''
-                elif [[ ${_DO_REPEAT[idx]} == 1 ]]; then DOCOPT[$key]=$(( ${DOCOPT[$key]:-0} + 1 ))
-                else DOCOPT[$key]=true; fi
-                DOCOPT_SEEN[$key]=1
+                elif [[ ${_DO_REPEAT[idx]} == 1 ]]; then array.get DOCOPT "$key" count; array.set DOCOPT "$key" $(( ${count:-0} + 1 ))
+                else array.set DOCOPT "$key" true; fi
+                array.set DOCOPT_SEEN "$key" 1
             done
             continue
         fi
@@ -441,7 +362,7 @@ _docopt_try_candidate() {
     local pattern=$1; shift
     local -a tokens=()
     local positional_tokens=0
-    local -A allowed_options=()
+    local allowed=' '
     local -a seen_keys=()
     local i=0 token next idx key value repeat=0
     _docopt_tokenize_pattern "$pattern"; tokens=("${REPLY_ARRAY[@]}")
@@ -451,7 +372,7 @@ _docopt_try_candidate() {
         token=${tokens[i]}; next=${tokens[i+1]-}
         [[ $token == '(' || $token == ')' || $token == '|' ]] && continue
         if [[ $token == 'options' ]]; then
-            for ((idx=0; idx<${#_DO_NAMES[@]}; idx++)); do key=${_DO_NAMES[idx]}; allowed_options[$key]=1; done
+            for ((idx=0; idx<${#_DO_NAMES[@]}; idx++)); do key=${_DO_NAMES[idx]}; allowed+="$key "; done
             continue
         fi
         if [[ $token == -* && $token != '-' ]]; then
@@ -462,15 +383,15 @@ _docopt_try_candidate() {
                     char=-${cluster:0:1}; cluster=${cluster:1}
                     _docopt_option_index "$char" || return 1
                     idx=$REPLY; key=${_DO_NAMES[idx]}
-                    [[ -n ${DOCOPT_SEEN[$key]+yes} ]] || return 1
-                    allowed_options[$key]=1
+                    array.has DOCOPT_SEEN "$key" || return 1
+                    allowed+="$key "
                 done
                 continue
             fi
             _docopt_option_index "$key" || continue
             idx=$REPLY; key=${_DO_NAMES[idx]}
-            [[ -n ${DOCOPT_SEEN[$key]+yes} ]] || return 1
-            allowed_options[$key]=1
+            array.has DOCOPT_SEEN "$key" || return 1
+            allowed+="$key "
             if [[ ${_DO_TAKES[idx]} == 1 && $token != *=* && ( $next == '<'*'>' || $next == '{'*'}' ) ]]; then ((i+=1)); fi
             [[ ${_DO_REPEAT[idx]} == 1 && ${tokens[i+1]-} == '...' ]] && ((i+=1))
             continue
@@ -481,44 +402,45 @@ _docopt_try_candidate() {
                 ((i+=1)); repeat=1
                 local remaining=$((${#DOCOPT_POSITIONALS[@]} - positional_tokens))
                 ((remaining > 0)) || return 1
-                DOCOPT[$key,#]=$remaining
+                array.set DOCOPT "$key,#" "$remaining"
                 local j
-                for ((j=0; j<remaining; j++)); do DOCOPT[$key,$j]=${DOCOPT_POSITIONALS[positional_tokens+j]}; done
+                for ((j=0; j<remaining; j++)); do array.set DOCOPT "$key,$j" "${DOCOPT_POSITIONALS[positional_tokens+j]}"; done
                 ((positional_tokens+=remaining))
                 break
             fi
             if ((positional_tokens >= ${#DOCOPT_POSITIONALS[@]})); then return 1; fi
-            if [[ -n ${DOCOPT_ARG_REPEAT[$key]+yes} ]]; then
-                local arg_count=${DOCOPT[$key,#]:-0}
-                DOCOPT[$key,$arg_count]=${DOCOPT_POSITIONALS[positional_tokens]}
-                DOCOPT[$key,#]=$((arg_count+1))
-            else DOCOPT[$key]=${DOCOPT_POSITIONALS[positional_tokens]}; fi
+            if array.has DOCOPT_ARG_REPEAT "$key"; then
+                local arg_count; array.get DOCOPT "$key,#" arg_count; arg_count=${arg_count:-0}
+                array.set DOCOPT "$key,$arg_count" "${DOCOPT_POSITIONALS[positional_tokens]}"
+                array.set DOCOPT "$key,#" $((arg_count+1))
+            else array.set DOCOPT "$key" "${DOCOPT_POSITIONALS[positional_tokens]}"; fi
             ((positional_tokens+=1)); continue
         fi
         # Remaining non-option words are command names.
         if ((positional_tokens >= ${#DOCOPT_POSITIONALS[@]})) || [[ ${DOCOPT_POSITIONALS[positional_tokens]} != "$token" ]]; then return 1; fi
-        DOCOPT[$token]=true
+        array.set DOCOPT "$token" true
         ((positional_tokens+=1))
     done
     ((positional_tokens == ${#DOCOPT_POSITIONALS[@]})) || return 1
-    _docopt_sh_keys seen_keys DOCOPT_SEEN
-    for key in "${seen_keys[@]}"; do [[ -n ${allowed_options[$key]+yes} ]] || return 1; done
+    _docopt_keys seen_keys DOCOPT_SEEN
+    for key in "${seen_keys[@]}"; do [[ $allowed == *" $key "* ]] || return 1; done
     return 0
 }
 
-declare -gA DOCOPT DOCOPT_SEEN DOCOPT_ARG_REPEAT DOCOPT_ARG_KEYS
+array.declare DOCOPT
+array.declare DOCOPT_SEEN
+array.declare DOCOPT_ARG_REPEAT
+array.declare DOCOPT_ARG_KEYS
 
 # API: docopt_parse USAGE_STRING ARG...
 # Populates associative array DOCOPT. Returns 64 on malformed usage or no match.
 # __docopts_parse is the shlibs entry point (docopts.parse); docopt_parse is the
-# standalone name. Both run the parser under the options _docopt_sh_run sets up.
-__docopts_parse() { _docopt_sh_run _docopt_parse "$@"; }
+# standalone name. Both run the parser under the options shlibs.compat sets up.
+__docopts_parse() { shlibs.compat _docopt_parse "$@"; }
 docopt_parse() { __docopts_parse "$@"; }
 
 _docopt_parse() {
-    #echo "ARGS: ${BASH_VERSION} ${@}" >&2
-    #CNT=$(shopt | grep off | wc -l)
-    #echo "CNT: $CNT" >&2
+    shlibs.log "docopt parse: $# argument(s)"
     (($# >= 1)) || { docopt_usage_error 'usage string required'; return 64; }
     local usage=$1; shift
     local i key token
@@ -541,7 +463,7 @@ _docopt_parse() {
     while IFS= read -r pattern; do [[ -n $pattern ]] && _DO_PATTERNS+=("$pattern"); done <<< "$all_expanded"
     _docopt_add_implicit_options
 
-    DOCOPT_ARG_REPEAT=(); DOCOPT_ARG_KEYS=()
+    array.clear DOCOPT_ARG_REPEAT; array.clear DOCOPT_ARG_KEYS
     for pattern in "${_DO_PATTERNS[@]}"; do
         _docopt_tokenize_pattern "$pattern"
         for ((i=1; i<${#REPLY_ARRAY[@]}; i++)); do
@@ -555,21 +477,20 @@ _docopt_parse() {
                     fi
                 fi
                 _docopt_arg_key "$token"; key=$REPLY
-                DOCOPT_ARG_KEYS[$key]=1
-                if [[ ${REPLY_ARRAY[i+1]-} == '...' ]]; then DOCOPT_ARG_REPEAT[$key]=1; fi
+                array.set DOCOPT_ARG_KEYS "$key" 1
+                if [[ ${REPLY_ARRAY[i+1]-} == '...' ]]; then array.set DOCOPT_ARG_REPEAT "$key" 1; fi
             fi
         done
     done
-    DOCOPT=(); DOCOPT_SEEN=()
+    array.clear DOCOPT; array.clear DOCOPT_SEEN
     for ((i=0; i<${#_DO_NAMES[@]}; i++)); do
         key=${_DO_NAMES[i]}
-        if [[ ${_DO_REPEAT[i]} == 1 && ${_DO_TAKES[i]} == 1 ]]; then DOCOPT[$key,#]=0
-        elif [[ ${_DO_REPEAT[i]} == 1 ]]; then DOCOPT[$key]=0
-        elif [[ ${_DO_TAKES[i]} == 1 ]]; then DOCOPT[$key]=${_DO_DEFAULTS[i]}
-        else DOCOPT[$key]=false; fi
+        if [[ ${_DO_REPEAT[i]} == 1 && ${_DO_TAKES[i]} == 1 ]]; then array.set DOCOPT "$key,#" 0
+        elif [[ ${_DO_REPEAT[i]} == 1 ]]; then array.set DOCOPT "$key" 0
+        elif [[ ${_DO_TAKES[i]} == 1 ]]; then array.set DOCOPT "$key" "${_DO_DEFAULTS[i]}"
+        else array.set DOCOPT "$key" false; fi
     done
     # Set command names false and positional placeholders empty before matching.
-    local -A _initialized=()
     for pattern in "${_DO_PATTERNS[@]}"; do
         _docopt_tokenize_pattern "$pattern"
         for ((i=1; i<${#REPLY_ARRAY[@]}; i++)); do
@@ -583,8 +504,8 @@ _docopt_parse() {
                     fi
                 fi
                 _docopt_arg_key "$token"; key=$REPLY
-                if [[ -n ${DOCOPT_ARG_REPEAT[$key]+yes} ]]; then DOCOPT[$key,#]=0
-                else DOCOPT[$key]=''; fi
+                if array.has DOCOPT_ARG_REPEAT "$key"; then array.set DOCOPT "$key,#" 0
+                else array.set DOCOPT "$key" ''; fi
             elif [[ $token != -* && $token != '...' && $token != 'options' && $token != '(' && $token != ')' && $token != '|' ]]; then
                 if ((i > 1)); then
                     local previous=${REPLY_ARRAY[i-1]} previous_idx
@@ -593,7 +514,7 @@ _docopt_parse() {
                         [[ ${_DO_TAKES[previous_idx]} == 1 ]] && continue
                     fi
                 fi
-                DOCOPT[$token]=false
+                array.set DOCOPT "$token" false
             fi
         done
     done
@@ -608,29 +529,29 @@ _docopt_parse() {
 
     local -a arg_keys=() repeat_keys=() doc_keys=() bindings=()
     local matched=0
-    _docopt_sh_keys repeat_keys DOCOPT_ARG_REPEAT
+    _docopt_keys repeat_keys DOCOPT_ARG_REPEAT
     for pattern in "${_DO_PATTERNS[@]}"; do
         # Restore positional/command defaults between failed candidate attempts.
-        _docopt_sh_keys arg_keys DOCOPT_ARG_KEYS
+        _docopt_keys arg_keys DOCOPT_ARG_KEYS
         for key in "${arg_keys[@]}"; do
-            if [[ -n ${DOCOPT_ARG_REPEAT[$key]+yes} ]]; then
-                DOCOPT[$key,#]=0
+            if array.has DOCOPT_ARG_REPEAT "$key"; then
+                array.set DOCOPT "$key,#" 0
                 local binding
-                _docopt_sh_keys bindings DOCOPT
+                _docopt_keys bindings DOCOPT
                 for binding in "${bindings[@]}"; do
-                    if [[ $binding == "$key,"* && $binding != "$key,#" ]]; then _docopt_sh_unset_key DOCOPT "$binding"; fi
+                    if [[ $binding == "$key,"* && $binding != "$key,#" ]]; then array.delete DOCOPT "$binding"; fi
                 done
-            else DOCOPT[$key]=''; fi
+            else array.set DOCOPT "$key" ''; fi
         done
-        _docopt_sh_keys doc_keys DOCOPT
+        _docopt_keys doc_keys DOCOPT
         for key in "${doc_keys[@]}"; do
             [[ $key == -* ]] && continue
-            [[ -n ${DOCOPT_ARG_KEYS[$key]+yes} ]] && continue
+            array.has DOCOPT_ARG_KEYS "$key" && continue
             local is_arg_array=0 arg_key
             for arg_key in "${repeat_keys[@]}"; do
                 [[ $key == "$arg_key,"* ]] && { is_arg_array=1; break; }
             done
-            ((is_arg_array)) || DOCOPT[$key]=false
+            ((is_arg_array)) || array.set DOCOPT "$key" false
         done
         if _docopt_try_candidate "$pattern"; then matched=1; break; fi
     done
@@ -645,228 +566,3 @@ docopt_parse_options_first() {
     local DOCOPT_OPTIONS_FIRST=1
     __docopts_parse "$@"
 }
-
-_docopt_cli_read_stdin() {
-    local line data='' first=1
-    while IFS= read -r line || [[ -n $line ]]; do
-        if ((first)); then first=0; else data+=$'\n'; fi
-        data+=$line
-    done
-    REPLY=$data
-}
-
-_docopt_cli_shell_quote() {
-    local input=$1 output="'" i char
-    for ((i=0; i<${#input}; i++)); do
-        char=${input:$i:1}
-        if [[ $char == "'" ]]; then output+="'\\''"; else output+=$char; fi
-    done
-    output+="'"
-    REPLY=$output
-}
-
-_docopt_cli_sorted_keys() {
-    _DOCOPT_SORTED_KEYS=()
-    local candidate i
-    local -a doc_keys=()
-    _docopt_sh_keys doc_keys DOCOPT
-    for candidate in "${doc_keys[@]}"; do
-        _DOCOPT_SORTED_KEYS+=("$candidate")
-        i=$((${#_DOCOPT_SORTED_KEYS[@]} - 1))
-        while ((i > 0)) && { [[ ${_DOCOPT_SORTED_KEYS[i-1]} == *",#" ]] && [[ ${_DOCOPT_SORTED_KEYS[i]} != *",#" ]] || { [[ ${_DOCOPT_SORTED_KEYS[i-1]} != *",#" || ${_DOCOPT_SORTED_KEYS[i]} == *",#" ]] && [[ ${_DOCOPT_SORTED_KEYS[i]} < ${_DOCOPT_SORTED_KEYS[i-1]} ]]; }; }; do
-            candidate=${_DOCOPT_SORTED_KEYS[i]}
-            _DOCOPT_SORTED_KEYS[i]=${_DOCOPT_SORTED_KEYS[i-1]}
-            _DOCOPT_SORTED_KEYS[i-1]=$candidate
-            ((i-=1))
-        done
-    done
-}
-
-_docopt_cli_mangle() {
-    local key=$1 prefix=$2 no_mangle=$3 result
-    if ((no_mangle)); then REPLY=$key; return 0; fi
-    if [[ $key == -- && -z $prefix ]]; then REPLY=''; return 0; fi
-    if [[ $key == - && -z $prefix ]]; then
-        printf "docopt.bash: cannot mangle '-' without -G prefix\n" >&2
-        return 1
-    fi
-    if [[ $key == '<'*'>' ]]; then result=${key#<}; result=${result%>}
-    elif _docopt_sh_match "$key" '^-[^-]$'; then result=${key#-}
-    elif [[ $key == --* ]]; then result=${key#--}
-    else result=$key
-    fi
-    result=${result//-/_}
-    [[ -n $prefix ]] && result="${prefix}_${result}"
-    if ! _docopt_sh_match "$result" '^[A-Za-z_][A-Za-z0-9_]*$'; then
-        printf "docopt.bash: cannot transform '%s' into a Bash identifier ('%s')\n" "$key" "$result" >&2
-        return 1
-    fi
-    REPLY=$result
-}
-
-_docopt_cli_repeated_value_array() {
-    local base=$1 i
-    if [[ -n ${DOCOPT_ARG_REPEAT[$base]+yes} ]]; then return 0; fi
-    if _docopt_option_index "$base"; then
-        i=$REPLY
-        [[ ${_DO_REPEAT[i]} == 1 && ${_DO_TAKES[i]} == 1 ]] && return 0
-    fi
-    return 1
-}
-
-_docopt_cli_emit_assoc() {
-    local name=$1 no_declare=$2 key qkey qvalue value
-    _docopt_sh_match "$name" '^[A-Za-z_][A-Za-z0-9_]*$' || { printf "docopt.bash: invalid Bash identifier: '%s'\n" "$name" >&2; return 1; }
-    ((no_declare)) || printf 'declare -A %s\n' "$name"
-    _docopt_cli_sorted_keys
-    for key in "${_DOCOPT_SORTED_KEYS[@]}"; do
-        _docopt_cli_shell_quote "$key"; qkey=$REPLY
-        value=${DOCOPT[$key]}
-        if [[ $key == *",#" ]]; then qvalue=$value
-        elif _docopt_sh_match "$key" ',[0-9]+$'; then _docopt_cli_shell_quote "$value"; qvalue=$REPLY
-        elif _docopt_option_index "$key" && [[ ${_DO_TAKES[REPLY]} == 1 && $value == false && -z ${DOCOPT_SEEN[$key]+yes} ]]; then qvalue=''
-        elif [[ $value == true || $value == false ]] && _docopt_cli_is_boolean "$key"; then qvalue=$value
-        else _docopt_cli_shell_quote "$value"; qvalue=$REPLY
-        fi
-        # name+=([key]=value) assigns the same way in bash and zsh; a quoted
-        # name[key]=value would keep the quotes as part of the key in zsh.
-        printf '%s+=([%s]=%s)\n' "$name" "$qkey" "$qvalue"
-    done
-}
-
-_docopt_cli_is_boolean() {
-    local key=$1 i
-    for ((i=0; i<${#_DO_NAMES[@]}; i++)); do
-        [[ ${_DO_NAMES[i]} == "$key" && ${_DO_TAKES[i]} == 0 ]] && return 0
-    done
-    [[ -n ${DOCOPT_ARG_KEYS[$key]+yes} && $key != '<'*'>' ]] && return 0
-    return 1
-}
-
-_docopt_cli_emit_globals() {
-    local prefix=$1 no_mangle=$2 key base value name qvalue count i array_value
-    local -A used_names=()
-    _docopt_cli_sorted_keys
-    for key in "${_DOCOPT_SORTED_KEYS[@]}"; do
-        # Repeat-value elements are emitted with their count entry.
-        [[ $key == *,[0-9]* ]] && continue
-        base=$key; value=${DOCOPT[$key]}; array_value=0
-        if [[ $key == *",#" ]]; then
-            base=${key%",#"}; count=$value
-            if _docopt_cli_repeated_value_array "$base"; then array_value=1; fi
-        fi
-        _docopt_cli_mangle "$base" "$prefix" "$no_mangle" || return 1
-        name=$REPLY
-        [[ -z $name ]] && continue
-        if [[ -n ${used_names[$name]+yes} ]]; then
-            printf "docopt.bash: elements collide at global name '%s'\n" "$name" >&2
-            return 1
-        fi
-        used_names[$name]=1
-        if ((array_value)); then
-            printf '%s=(' "$name"
-            for ((i=0; i<count; i++)); do
-                _docopt_cli_shell_quote "${DOCOPT[$base,$i]}"; printf '%s' "$REPLY"
-                ((i+1<count)) && printf ' '
-            done
-            printf ')\n'
-        else
-            if _docopt_option_index "$base" && [[ ${_DO_TAKES[REPLY]} == 1 && $value == false && -z ${DOCOPT_SEEN[$base]+yes} ]]; then qvalue=''
-            elif [[ $key == *",#" || ( $value == true || $value == false ) ]] && _docopt_cli_is_boolean "$base"; then qvalue=$value
-            else _docopt_cli_shell_quote "$value"; qvalue=$REPLY
-            fi
-            printf '%s=%s\n' "$name" "$qvalue"
-        fi
-    done
-}
-
-_docopt_cli_main() {
-    local help_msg='' version_msg='' separator='----' assoc_name='' prefix=''
-    local no_declare=0 no_mangle=0 no_help=0 options_first=0 debug=0 colon_seen=0
-    local token next input rest key
-    local -a target_argv=() debug_keys=()
-    while (($#)); do
-        token=$1; shift
-        if [[ $token == : ]]; then colon_seen=1; target_argv=("$@"); break; fi
-        case $token in
-            -h|--help)
-                if (($#)) && [[ $1 != : && ( $1 == - || $1 != -* ) ]]; then help_msg=$1; shift
-                else printf '%s\n' "$_DOCOPT_BASH_HELP_TEXT"; return 0; fi ;;
-            -h=*) help_msg=${token#-h=} ;;
-            --help=*) help_msg=${token#--help=} ;;
-            -V|--version)
-                if (($#)) && [[ $1 != : && ( $1 == - || $1 != -* ) ]]; then version_msg=$1; shift
-                else printf 'docopt.bash %s\n' "$_DOCOPT_BASH_VERSION"; return 0; fi ;;
-            -V=*) version_msg=${token#-V=} ;;
-            --version=*) version_msg=${token#--version=} ;;
-            -s|--separator)
-                (($#)) || { docopt_usage_error "missing value for $token"; return 64; }
-                separator=$1; shift ;;
-            -s=*) separator=${token#-s=} ;;
-            --separator=*) separator=${token#--separator=} ;;
-            -O|--options-first) options_first=1 ;;
-            -H|--no-help) no_help=1 ;;
-            -A)
-                (($#)) || { docopt_usage_error 'missing value for -A'; return 64; }
-                assoc_name=$1; shift ;;
-            -A=*) assoc_name=${token#-A=} ;;
-            -G)
-                (($#)) || { docopt_usage_error 'missing value for -G'; return 64; }
-                prefix=$1; shift ;;
-            -G=*) prefix=${token#-G=} ;;
-            --no-declare) no_declare=1 ;;
-            --no-mangle) no_mangle=1 ;;
-            --debug) debug=1 ;;
-            *) docopt_usage_error "unknown docopt.bash option: $token"; return 64 ;;
-        esac
-    done
-    ((colon_seen)) || { docopt_usage_error "expected ':' before target arguments"; return 64; }
-    [[ -n $help_msg ]] || { printf '%s\n' "$_DOCOPT_BASH_HELP_TEXT"; return 0; }
-    if [[ -n $assoc_name && -n $prefix ]]; then docopt_usage_error '-A and -G cannot be used together'; return 64; fi
-
-    if [[ $help_msg == - && $version_msg == - ]]; then
-        [[ -n $separator ]] || { docopt_usage_error 'separator cannot be empty'; return 64; }
-        _docopt_cli_read_stdin; input=$REPLY
-        [[ $input == *"$separator"* ]] || { docopt_usage_error 'help and version separator not found on stdin'; return 64; }
-        help_msg=${input%%"$separator"*}; rest=${input#*"$separator"}
-        [[ $rest != *"$separator"* ]] || { docopt_usage_error 'too many help/version sections on stdin'; return 64; }
-        version_msg=$rest
-    elif [[ $help_msg == - || $version_msg == - ]]; then
-        _docopt_cli_read_stdin; input=$REPLY
-        [[ $help_msg == - ]] && help_msg=$input
-        [[ $version_msg == - ]] && version_msg=$input
-    fi
-
-    local DOCOPT_NO_HELP=$no_help DOCOPT_VERSION=$version_msg DOCOPT_CLI_MODE=1
-    DOCOPT_VERSION_REQUESTED=0 DOCOPT_HELP_OUTPUT=''
-    if ((options_first)); then
-        docopt_parse_options_first "$help_msg" "${target_argv[@]}" || return $?
-    else
-        docopt_parse "$help_msg" "${target_argv[@]}" || return $?
-    fi
-    if ((DOCOPT_HELP_REQUESTED)) && [[ -n $DOCOPT_HELP_OUTPUT ]]; then
-        _docopt_cli_shell_quote "$DOCOPT_HELP_OUTPUT"
-        printf 'echo %s\nexit 0\n' "$REPLY"
-        return 0
-    fi
-    if ((DOCOPT_VERSION_REQUESTED)); then
-        _docopt_cli_shell_quote "$version_msg"
-        printf 'echo %s\nexit 0\n' "$REPLY"
-        return 0
-    fi
-    if ((debug)); then
-        printf 'docopt.bash debug: parsed arguments\n'
-        _docopt_sh_keys debug_keys DOCOPT
-        for key in "${debug_keys[@]}"; do printf '  %s = %s\n' "$key" "${DOCOPT[$key]}"; done
-    fi
-    if [[ -n $assoc_name ]]; then _docopt_cli_emit_assoc "$assoc_name" "$no_declare"
-    else _docopt_cli_emit_globals "$prefix" "$no_mangle"
-    fi
-}
-
-# The file is a sourceable library and a docopts-compatible command-line parser.
-if ! _docopt_sh_is_sourced; then
-    if (($# == 0)); then printf '%s\n' "$_DOCOPT_BASH_HELP_TEXT"; exit 0; fi
-    _docopt_sh_run _docopt_cli_main "$@"
-    exit $?
-fi

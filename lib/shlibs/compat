@@ -1,0 +1,12 @@
+
+# shlibs.compat CMD [ARG...]
+#
+# Run CMD with bash-style semantics: arrays start at 0, unquoted expansions are
+# word-split, and declaring a local twice is silent.  Code written once for bash can
+# then run unchanged in every supported shell, so a library does not have to know which
+# shell it is in.  This is a plain call in bash; see compat.zsh for what zsh needs.
+#
+# Functions called from CMD (array.*, str.*, ...) must work in this mode too.
+__shlibs_compat() {
+    "$@"
+}

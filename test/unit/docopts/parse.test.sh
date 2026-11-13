@@ -1,4 +1,5 @@
 # import: docopts
+# import: array
 . "$TEST_ROOT/test/unit/docopts/_usage.sh"
 
 test_command_with_repeated_argument() {

@@ -1,5 +1,6 @@
 
 __array_zsh_values() {
+    setopt localoptions noksharrays
     [[ -n "$2" ]] && typeset -g "$2=${(vP)1}" || print -l ${(vP)1}
 }
 

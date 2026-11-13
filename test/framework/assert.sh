@@ -22,7 +22,8 @@
 #   xfail_on "SHELLS" REASON  expected failure on those shells (reported, not an error;
 #                             reported as XPASS if it unexpectedly passes)
 #   fixture NAME CONTENT      create $TEST_DIR/NAME and print its path
-# Variables: TEST_SHELL (bash, bash3, zsh, ...), TEST_DIR (per-test scratch dir,
+# Variables: TEST_SHELL (bash, bash3, zsh, ...), TEST_SHELL_CMD (path of that shell,
+# for tests that run a script with it), TEST_DIR (per-test scratch dir,
 # also the working directory), TEST_ROOT (repository root).
 
 __t_nl='

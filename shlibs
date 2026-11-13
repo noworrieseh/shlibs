@@ -61,16 +61,17 @@ elif [ -n "${BASH_VERSION}" ]; then
         is_sourced=true
     fi
 
-elif [ -n "$KSH_VERSION" ] || (eval 'test -n "${.sh.version}"') 2>/dev/null; then
-    SHLIBS_SHELL='bash'
-    if command -v typeset >/dev/null 2>&1; then
-        alias local='typeset'
-    else
-        local() { :; }
-    fi
+#lif [ -n "$KSH_VERSION" ] || (eval 'test -n "${.sh.version}"') 2>/dev/null; then
+#    SHLIBS_SHELL='bash'
+#    if command -v typeset >/dev/null 2>&1; then
+#        alias local='typeset'
+#    else
+#        local() { :; }
+#    fi
 
 else
     SHLIBS_SHELL='sh'
+    SHLIBS_SHELL_INT='sh'
 
 fi
 #SHLIBS_LIB=${SHLIBS_DIR}/lib

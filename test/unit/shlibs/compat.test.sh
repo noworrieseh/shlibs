@@ -1,0 +1,55 @@
+# import: shlibs.compat
+# import: array
+# import: str.words
+
+# Inside shlibs.compat the code runs with bash-style semantics in every shell.
+
+test_arrays_are_zero_based() {
+    f() { local -a a=(x y z); echo "${a[0]}${a[2]}"; }
+    assert_out "xz" 'shlibs.compat f'
+}
+
+test_unquoted_expansion_is_split_into_words() {
+    f() { local s="a b c" n=0 w; for w in $s; do n=$((n+1)); done; echo $n; }
+    assert_out 3 'shlibs.compat f'
+}
+
+test_unquoted_array_name_is_the_first_element() {
+    # $a is element 0, as in bash; ${a[@]} is every element
+    f() { local -a a=(x y z); echo "$a ${#a[@]}"; }
+    assert_out "x 3" 'shlibs.compat f'
+}
+
+test_declaring_a_local_twice_is_silent() {
+    f() { local i; i=1; local i; local i; echo done; }
+    assert_out "done" 'shlibs.compat f'
+}
+
+test_arguments_and_status_are_passed_through() {
+    f() { echo "$1|$2"; return 7; }
+    run "shlibs.compat f 'a b' c"
+    assert_eq "a b|c" "$OUTL"
+    assert_eq 7 "$RC"
+}
+
+test_caller_options_are_restored() {
+    skip_on "bash bash3" "only zsh changes options" && return 0
+    f() { :; }
+    setopt localoptions noksharrays nosh_word_split
+    shlibs.compat f
+    [[ -o ksh_arrays ]] && fail "ksh_arrays leaked out of shlibs.compat"
+    [[ -o sh_word_split ]] && fail "sh_word_split leaked out of shlibs.compat"
+    return 0
+}
+
+test_array_functions_work_inside() {
+    f() {
+        local -a keys keys2
+        array.declare T; array.set T a 1; array.set T b 2
+        array.keys T K;  str.words "${K[*]}" keys
+        array.clear T
+        array.keys T K2; str.words "${K2[*]-}" keys2
+        echo "${#keys[@]} ${#keys2[@]}"
+    }
+    assert_out "2 0" 'shlibs.compat f'
+}

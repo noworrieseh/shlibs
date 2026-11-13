@@ -35,3 +35,19 @@ test_prints_without_output_variable() {
     array.set T only 1
     assert_out only 'array.keys T'
 }
+
+test_works_when_ksh_arrays_is_set() {
+    skip_on "bash bash3" "ksh_arrays is a zsh option" && return 0
+    array.declare T
+    array.set T alpha 1
+    array.set T beta 2
+    setopt localoptions ksh_arrays
+    array.keys T K
+    assert_contains " ${K[*]} " " alpha "
+    assert_contains " ${K[*]} " " beta "
+    array.values T V
+    assert_contains " ${V[*]} " " 1 "
+    array.clear T
+    array.keys T K2
+    assert_eq 0 "${#K2[@]}" "keys after clear"
+}

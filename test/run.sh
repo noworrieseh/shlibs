@@ -87,7 +87,7 @@ while [ "$i" -lt "${#SHELL_NAMES[@]}" ]; do
 
     for file in "${FILES[@]}"; do
         label=${file#test/unit/}; label=${label%.test.sh}; label=${label//\//.}
-        TEST_SHELL=$sname "$scmd" test/framework/harness.sh "$ROOT/$file" > "$TMP/out" 2> "$TMP/err" < /dev/null
+        TEST_SHELL=$sname TEST_SHELL_CMD=$scmd "$scmd" test/framework/harness.sh "$ROOT/$file" > "$TMP/out" 2> "$TMP/err" < /dev/null
 
         if ! grep -q '^@@ END' "$TMP/out"; then
             fail=$((fail + 1))

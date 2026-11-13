@@ -2,6 +2,8 @@
 
 
 __array_zsh_keys() {
+    # ${(kP)1} returns the first value instead of the keys under ksh_arrays
+    setopt localoptions noksharrays
     [[ -n "$2" ]] && {
         typeset -a -g "$2"
         set -A "$2" ${(kP)1}

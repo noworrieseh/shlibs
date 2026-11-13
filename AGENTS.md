@@ -65,6 +65,11 @@ shlibs.import array path str.trim     # a whole library, or one module
   aborts the whole script.
 - Do not leak globals. Prefix locals in functions that take caller-supplied variable
   names (`__array_ref`, not `_arr`), so a caller's variable cannot collide with them.
+- Library code outside the per-shell files (`*.bash`, `*.zsh`, `bash/`, `zsh/`) must not test
+  for a shell or use shell-only syntax. Put the difference in shlibs: a per-shell file
+  variant, or `shlibs.compat` for code written in bash style. Functions that `shlibs.compat`
+  code calls (`array.*`, `str.*`) must work under its zsh options too: use
+  `setopt localoptions noksharrays` in zsh implementations that expand arrays.
 - Never `eval` caller-supplied text (keys, values). Pass data through variables.
 - Missing key: assign an empty string to the output variable, as the bash and zsh
   backends do. Return status: 0 found, 1 not found, 2 usage error.
@@ -83,6 +88,8 @@ shlibs.import array path str.trim     # a whole library, or one module
   namerefs (`local -n`) 4.3. `shopt -q` returns 1 for both an off option and an
   unknown one; `shopt -s` fails only for an unknown one.
 - bash 3.2 has no associative arrays: lib/array/bash3 emulates them with variables.
+- zsh `set -A name --foo bar` drops a first word that starts with `-` when `ksh_arrays` is on;
+  assign with `name=(...)` instead.
 - Unquoted `$@` in a generated function (see lib/shlibs/map) splits arguments.
 
 ## Testing
@@ -132,10 +139,30 @@ where bash 3 support is needed. Do not add per-call `eval` dispatch or subshells
 
 ## docopts
 
-`lib/docopts/p` is the bash 4+ and zsh version of the parser (all shell-specific
-code lives in its `_docopt_sh_*` functions). `lib/docopts/parse` is the older bash-only
-file that `shlibs.import docopts` actually loads. Until `p` replaces `parse`, docopts
-does not work on zsh or bash 3.
+`lib/docopts/p` is the shlibs version of the parser and is **not shell aware**: it has no
+shell tests and no shell-only syntax. Everything shell-specific comes from shlibs:
+
+- `shlibs.compat CMD...` runs CMD with bash-style semantics (0-based arrays, word splitting,
+  silent repeated `local`). It is a plain call in bash and sets zsh options in `compat.zsh`.
+  p runs its entry points through it.
+- `array.*` holds the results (`DOCOPT` and the internal tables), so it works on bash 3.2,
+  bash 4.3+ and zsh. Read a result with `array.get DOCOPT KEY outvar`; where `DOCOPT` is a
+  native array (bash 4.3+, zsh) `${DOCOPT[KEY]}` also works.
+- `str.regex STRING REGEX [OUTVAR]` and `str.words STRING ARRAYVAR` replace `BASH_REMATCH`
+  and `read -a`.
+
+`lib/docopts/p` only parses and is a library: run directly it prints a message and exits 2.
+`lib/docopts/cmd` is the docopts-compatible command (`cmd -h USAGE : ARGS`, `-A`, `-G`, `-V`,
+`--debug`); it loads `shlibs` from the repository root, sources `p`, and holds the command-line
+options, help/version text and the code it emits. The parser exposes a few variables for it
+(`DOCOPT_CLI_MODE`, `DOCOPT_NO_HELP`, `DOCOPT_VERSION`, `DOCOPT_OPTIONS_FIRST`; see p's header).
+A guard (`_DOCOPT_LOADED`) stops a copy of p that shlibs imports as `lib/docopts/parse` from
+running twice. cmd sources p directly, so it works whatever `parse` is.
+
+`lib/docopts/parse` is the older bash-only file that `shlibs.import docopts` still loads.
+Replacing it with `p` is a plain copy; afterwards remove the `xfail_on` markers in
+`test/unit/docopts/parse.test.sh`. Callers that read `${DOCOPT[...]}` natively
+(lib/shlibs/cmdline) do not work on bash 3.
 
 ## Working in this repository
 

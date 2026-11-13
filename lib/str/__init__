@@ -13,6 +13,7 @@ shlibs.import str.trimquotes
 shlibs.import str.upper
 shlibs.import str.urlencode
 shlibs.import str.urldecode
+shlibs.import str.words
 
 shlibs.log "Done"
 

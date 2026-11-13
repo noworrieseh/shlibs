@@ -9,6 +9,9 @@ shlibs.import shlibs.map
 shlibs.import shlibs.basename
 shlibs.import shlibs.register
 shlibs.import shlibs.hasmodule
+# retvar and compat come before cmdline: cmdline imports docopts, which needs them
+shlibs.import shlibs.retvar
+shlibs.import shlibs.compat
 shlibs.import shlibs.cmdline
 shlibs.import shlibs.dirname
 shlibs.import shlibs.getfunc
@@ -18,7 +21,6 @@ shlibs.import shlibs.optionuse
 shlibs.import shlibs.realpath
 shlibs.import shlibs.running
 shlibs.import shlibs.which
-shlibs.import shlibs.retvar
 shlibs.import shlibs.optiondone
 
 shlibs.log "Done"

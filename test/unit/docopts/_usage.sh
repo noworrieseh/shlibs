@@ -12,5 +12,5 @@ Options:
   --drifting    Drifting mine.
 '
 
-# dv KEY: DV = DOCOPT[KEY]
-dv() { DV=${DOCOPT[$1]-}; }
+# dv KEY: DV = DOCOPT[KEY], read with array.get so it works where DOCOPT is not a native array
+dv() { array.get DOCOPT "$1" DV; }
