@@ -1,0 +1,35 @@
+
+__path_dirname() {
+    __var=""
+    OPTIND=1
+
+    while getopts ":v:" __opt; do
+        case "$__opt" in
+            v) __var="$OPTARG" ;;
+            *) unset __var __opt; return 2 ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+
+    if [ -z "$1" ]; then
+        unset __var __opt
+        return 1
+    fi
+
+    path.trimslash "$1" __path
+
+    case "$__path" in
+        /)   __out="/" ;;
+        */*) __out="${__path%/*}"
+             # a//b leaves "a/": drop every trailing slash left by the split
+             while [ "${__out%/}" != "$__out" ] && [ "$__out" != "/" ]; do __out="${__out%/}"; done
+             [ -z "$__out" ] && __out="/" ;;
+        *)   __out="." ;;
+    esac
+
+    shlibs.retvar "$__var" "$__out"
+    __rc=$?
+
+    unset __var __opt __path __out
+    return $__rc
+}

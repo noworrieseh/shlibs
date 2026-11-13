@@ -1,0 +1,6 @@
+
+__array_length() { 
+	eval set -- "${1}"
+	return $# 
+}
+

@@ -1,0 +1,18 @@
+
+shlibs.log "Entered"
+
+shlibs.import str.lower
+shlibs.import str.lstrip
+shlibs.import str.regex
+shlibs.import str.rstrip
+shlibs.import str.split
+shlibs.import str.strip
+shlibs.import str.stripall
+shlibs.import str.trim
+shlibs.import str.trimquotes
+shlibs.import str.upper
+shlibs.import str.urlencode
+shlibs.import str.urldecode
+
+shlibs.log "Done"
+

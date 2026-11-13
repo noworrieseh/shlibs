@@ -1,0 +1,8 @@
+
+shlibs.import shlibs.log
+
+__str_regex() {
+	shlibs.log "TEST"
+    # Usage: regex "string" "regex"
+    [[ $1 =~ $2 ]] && printf '%s\n' "${BASH_REMATCH[1]}"
+}

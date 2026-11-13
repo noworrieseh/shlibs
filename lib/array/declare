@@ -1,0 +1,4 @@
+
+#shlibs.map "__array_declare" "array.${SHLIBS_SHELL_INT}.declare"
+
+SHLIBS_ALIAS="__array_${SHLIBS_SHELL_INT}_declare"

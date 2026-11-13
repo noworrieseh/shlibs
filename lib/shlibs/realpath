@@ -1,0 +1,10 @@
+
+__shlibs_realpath() {(
+        if test -d "${1}"; then
+                cd "${1}" >/dev/null 2>&1 && shlibs.pwd
+        elif test -d "${1%/*}"; then
+                cd "${1%/*}" >/dev/null 2>&1 && echo "$(shlibs.pwd)/${1##*/}"
+        else
+                print "directory does not exist '${1%/*}'"
+        fi
+)}

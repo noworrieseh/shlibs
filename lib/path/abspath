@@ -1,0 +1,49 @@
+
+__path_abspath() {
+    local __shlibs_path __shlibs_prefix __shlibs_suffix
+
+    [ -n "$1" ] || return 1
+    __shlibs_path="$1"
+
+    case "$__shlibs_path" in
+        /*) ;;
+        *)  __shlibs_path="$PWD/$__shlibs_path" ;;
+    esac
+
+    while :; do
+        case "$__shlibs_path" in
+            */./*) __shlibs_path="${__shlibs_path%%/./*}/${__shlibs_path#*/./}" ;;
+            */.)   __shlibs_path="${__shlibs_path%/.}" ;;
+            *)     break ;;
+        esac
+    done
+
+    while :; do
+        case "$__shlibs_path" in
+            */../*)
+                __shlibs_prefix="${__shlibs_path%%/../*}"
+                __shlibs_suffix="${__shlibs_path#*/../}"
+                __shlibs_path="${__shlibs_prefix%/*}/${__shlibs_suffix}"
+                ;;
+            */..)
+                __shlibs_prefix="${__shlibs_path%/..}"
+                __shlibs_path="${__shlibs_prefix%/*}"
+                ;;
+            *)
+                break
+                ;;
+        esac
+    done
+
+    case "$__shlibs_path" in
+        /) ;;
+        */) __shlibs_path="${__shlibs_path%/}" ;;
+    esac
+    [ -z "$__shlibs_path" ] && __shlibs_path="/"
+
+    if [ -n "$2" ]; then
+        printf -v "$2" '%s' "${__shlibs_path}" 2>/dev/null || return 2
+    else
+        printf '%s\n' "${__shlibs_path}"
+    fi
+}

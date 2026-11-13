@@ -1,0 +1,37 @@
+
+__os_vendor() {
+
+    # 1. macOS (Darwin) Detection
+    if [ "$(uname -s)" = "Darwin" ]; then
+        # On macOS, the hardware vendor is always Apple
+        echo "apple"
+        return
+    fi
+
+    # 2. Linux - Privileged Check (Authoritative)
+    if [ "$EUID" -eq 0 ] && command -v dmidecode >/dev/null 2>&1; then
+        dmidecode -s system-manufacturer 2>/dev/null | tr '[:upper:]' '[:lower:]'
+        return
+    fi
+
+    # 3. Linux - Unprivileged Check (Reads DMI directly from sysfs)
+    if [ -f /sys/class/dmi/id/sys_vendor ]; then
+        cat /sys/class/dmi/id/sys_vendor | tr '[:upper:]' '[:lower:]'
+        return
+    elif [ -f /sys/class/dmi/id/board_vendor ]; then
+        cat /sys/class/dmi/id/board_vendor | tr '[:upper:]' '[:lower:]'
+        return
+    fi
+
+    # 4. Fallback for Virtualization / Containers
+    if command -v systemd-detect-virt >/dev/null 2>&1; then
+        VIRT=$(systemd-detect-virt)
+        if [ "$VIRT" != "none" ]; then
+            echo "virtual ($VIRT)"
+            return
+        fi
+    fi
+
+    echo "unknown"
+}
+

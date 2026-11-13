@@ -1,0 +1,4 @@
+
+__shlibs_running() {
+	echo $SHLIBS_CALLER
+}

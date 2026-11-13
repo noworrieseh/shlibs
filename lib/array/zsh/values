@@ -1,0 +1,23 @@
+
+__array_zsh_values() {
+    [[ -n "$2" ]] && typeset -g "$2=${(vP)1}" || print -l ${(vP)1}
+}
+
+__array_zsh_values_old2() {
+    local name=$1
+    local out_var=$2
+    local values=( ${(vP)name} )
+
+    if [[ -n "$out_var" ]]; then
+        # Assign space-separated values globally so unquoted loops work
+        typeset -g "${out_var}=${values[*]}"
+    else
+        print -l "${values[@]}"
+    fi
+}
+
+__array_zsh_values_old() {
+    local name=$1
+    local values=( ${(vP)name} )
+    print -l "${values[@]}"
+}

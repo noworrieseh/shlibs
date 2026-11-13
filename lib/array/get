@@ -1,0 +1,16 @@
+#shlibs.map "__array_get" "__array_${SHLIBS_SHELL_INT}_get"
+
+#alias array.get="__array_${SHLIBS_SHELL_INT}_get"
+
+SHLIBS_ALIAS="__array_${SHLIBS_SHELL_INT}_get"
+
+#if [ -n "${ZSH_VERSION}" ]; then
+#    alias array.get="__array_zsh_get"
+#
+#elif [ -n "${BASH_VERSION}" ]; then
+#    if [ "${BASH_VERSINFO[0]}" -eq 3 ]; then
+#        alias array.get="__array_bash3_get"
+#    else
+#        alias array.get="__array_bash_get"
+#    fi
+#fi

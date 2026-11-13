@@ -1,0 +1,6 @@
+
+__str_trimquotes() {
+    # Usage: trim_quotes "string"
+    : "${1//\'}"
+    printf '%s\n' "${_//\"}"
+}

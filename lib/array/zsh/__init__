@@ -1,0 +1,8 @@
+
+shlibs.log "Entered"
+
+for item in "${SHLIBS_ARRAY_CORE[@]}" "declare"; do
+    shlibs.import array.zsh.${item}
+done
+
+shlibs.log "Done"

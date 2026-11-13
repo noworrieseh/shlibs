@@ -1,0 +1,9 @@
+
+__env_isbash() {
+
+    if [ "$SHLIBS_SHELL" = "bash" ]; then
+        return 0
+    fi
+    return 1
+
+}

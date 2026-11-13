@@ -1,0 +1,136 @@
+#shlibs.import shlibs.hasfunc
+
+
+
+__shlibs_import_register() {
+    shlibs.log "Arg $*"
+    local FILE=$1
+    local LIBN=$2
+    local FN=$3
+    shlibs.log "REGISTER check ${LIBN}"
+    #alias "${LIBN}" > /dev/null 2>&1
+    #if [ $? -eq 0 ]; then
+    #    shlibs.log "Already exists: $LIBN"
+    #    return
+    #fi
+#    if [ "${LIBN}" != "shlibs.hasfunc" ] &&
+#       [ "${LIBN}" != "shlibs.import" ] &&
+#       [ "${LIBN}" != "docopts.parse" ] &&
+#       [ "${LIBN}" != "shlibs.cmdline" ]; then
+#        shlibs.log "DEFER ${LIBN}=${FN} in ${FILE}"
+#        alias "${LIBN}"="__shlibs_import_load ${LIBN} ${FN} ${FILE}"
+#    else
+
+        shlibs.log "SOURCE ${FILE}"
+        unset SHLIBS_ALIAS
+
+        source "${FILE}"
+        if [[ -n "$SHLIBS_ALIAS" ]]; then
+            FN="$SHLIBS_ALIAS"
+        fi
+
+        #shlibs.log "SHLIBS_ALIAS $SHLIBS_ALIAS"
+        #alias "${LIBN}" > /dev/null 2>&1
+        #if [ $? -eq 0 ]; then
+        #    shlibs.log "Already exists: $LIBN"
+        #    return
+        #fi
+
+        shlibs.log "CREATE ${LIBN}=${FN}"
+        alias "${LIBN}"="${FN}"
+#    fi
+}
+
+__shlibs_import_load() {
+    shlibs.log "Args $*"
+    local LIB=$1
+    local FN=$2
+    local FILE=$3
+    if ! shlibs.hasfunc "${FILE}" "${FN}"; then
+        shlibs.log "Missing ${FN} in ${FILE}"
+        unalias "${LIB}"
+        return 1
+    fi
+    shlibs.log "LOAD ${LIB}=${FN}"
+    . "${FILE}"
+    alias "${LIB}"="${FN}"
+    shift
+    shift
+    shift
+    ${FN} "$@"
+}
+
+__shlibs_import() {
+    shlibs.log "Arg $*"
+	while [ $# -gt 0 ]; do
+	    #echo "LIB=$LIB"
+		local LIB=$1
+		shlibs.install "${LIB}"
+		local LIBCHK="${LIB//.//}"
+        local LIBFN="${LIB//./_}"
+		local LIBPATH="$SHLIBS_LIB/${LIBCHK}"
+		#if shlibs.hasmodule $LIB; then
+		#    shlibs.log "Already imported $LIB"
+		#	shift
+		#    continue
+		#else
+		#    shlibs.log "Not imported yet $LIB"
+		#fi
+		#echo "LIBPATH=$LIBPATH"
+        if [ -e "${LIBPATH}" ] && [ -d "${LIBPATH}" ]; then
+            if [ -e "${LIBPATH}/__init__" ]; then
+			    . "${LIBPATH}/__init__"
+			else
+			    shlibs.log "Missing __init__: ${LIBPATH}"
+			fi
+			shift
+			continue
+		fi
+	    if [ -e "${LIBPATH}.${SHLIBS_SHELL_INT}" ]; then
+		    LIBPATH="${LIBPATH}.${SHLIBS_SHELL_INT}"
+		    shlibs.log "Found shell specific impl: ${LIBPATH}"
+		fi
+		if [ ! -e "${LIBPATH}" ] && [ -e "${LIBPATH}.sh" ]; then
+		    LIBPATH="${LIBPATH}.sh"
+			shlibs.log "Found posix impl: ${LIBPATH}"
+		fi
+		if [ ! -e "${LIBPATH}" ]; then
+            shlibs.log "Unknown library: $LIB"
+            shift
+            continue
+		fi
+
+		__shlibs_import_register "${LIBPATH}" "${LIB}" "__${LIBFN}"
+		shift
+
+
+
+
+#		if [ -e "${LIBPATH}" ] || [ -e "${LIBPATH}.*" ] ; then
+#			if [ -d "${LIBPATH}" ]; then
+#			    if [ -e "${LIBPATH}/__init__" ]; then
+#				    . "${LIBPATH}/__init__"
+#				else
+#				    shlibs.log "Missing __init__: ${LIBPATH}"
+#				fi
+
+#			else
+#			    if [ -e "${LIBPATH}.${SHLIBS_SHELL_INT}" ]; then
+#				    LIBPATH="${LIBPATH}.${SHLIBS_SHELL_INT}"
+#				    shlibs.log "Found shell specific impl: ${LIBPATH}"
+#				fi
+#				if [ ! -e "${LIBPATH}" ] && [ -e "${LIBPATH}.sh" ]; then
+#				    LIBPATH="${LIBPATH}.sh"
+#					shlibs.log "Found posix impl: ${LIBPATH}"
+
+#				fi
+#				__shlibs_import_register "${LIBPATH}" "${LIB}" "__${LIBFN}"
+
+#			fi
+#		else
+#			shlibs.log "Unknown library: $LIB"
+#		fi
+#		shift
+	done
+
+}

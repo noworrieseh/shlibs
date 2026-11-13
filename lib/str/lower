@@ -1,0 +1,5 @@
+
+__str_lower() {
+    # Usage: lower "string"
+    printf '%s\n' "${1,,}"
+}

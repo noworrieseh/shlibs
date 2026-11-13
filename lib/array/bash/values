@@ -1,0 +1,27 @@
+
+__array_bash_values() {
+    local -n __array_ref=$1
+    [[ -n "$2" ]] && { local -n __array_dest=$2; __array_dest="${__array_ref[*]}"; } || echo "${__array_ref[@]}"
+}
+
+__array_bash_values_old2() {
+    local name=$1
+    local out_var=$2
+    local val_query="${name}[@]"
+    local values=("${!val_query}")
+
+    if [[ -n "$out_var" ]]; then
+        local -n dest_var=$out_var
+        # Assign as a space-separated string so unquoted loops work
+        dest_var="${values[*]}"
+    else
+        echo "${values[@]}"
+    fi
+}
+
+__array_bash_values_old() {
+    local name=$1
+    local val_query="${name}[@]"
+    local values=("${!val_query}")
+    echo "${values[@]}"
+}

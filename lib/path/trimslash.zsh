@@ -1,0 +1,8 @@
+
+__path_trimslash() {
+    setopt localoptions extendedglob
+    local __p="$1"
+    [[ "$__p" != "/" ]] && __p="${__p%%(/##)}"
+    [[ -z "$__p" && "$1" == /* ]] && __p="/"
+    __shlibs_retvar "$2" "$__p"
+}

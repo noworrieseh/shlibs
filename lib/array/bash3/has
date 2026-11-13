@@ -1,0 +1,15 @@
+
+__array_bash3_has() {
+    local _name=$1
+    local _key=$2
+    local _has_keys _k
+
+    array.keys "${_name}" _has_keys
+    while IFS= read -r _k; do
+        [[ "$_k" == "$_key" ]] && {
+            return 0
+        }
+    done <<< "$_has_keys"
+    return 1
+
+}

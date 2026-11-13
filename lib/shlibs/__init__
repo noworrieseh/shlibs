@@ -1,0 +1,24 @@
+
+shlibs.log "Entered"
+
+shlibs.import shlibs.log
+shlibs.import shlibs.hasfunc
+shlibs.import shlibs.install
+shlibs.import shlibs.import
+shlibs.import shlibs.map
+shlibs.import shlibs.basename
+shlibs.import shlibs.register
+shlibs.import shlibs.hasmodule
+shlibs.import shlibs.cmdline
+shlibs.import shlibs.dirname
+shlibs.import shlibs.getfunc
+shlibs.import shlibs.pwd
+shlibs.import shlibs.parentshell
+shlibs.import shlibs.optionuse
+shlibs.import shlibs.realpath
+shlibs.import shlibs.running
+shlibs.import shlibs.which
+shlibs.import shlibs.retvar
+shlibs.import shlibs.optiondone
+
+shlibs.log "Done"

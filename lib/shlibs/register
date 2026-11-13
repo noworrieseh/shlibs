@@ -1,0 +1,18 @@
+
+
+__shlibs_register() {
+    shlibs.log "Arg $*"
+    local NAME=$1
+    local MODULE=$2
+    if shlibs.hasmodule "${NAME}"; then
+        shlibs.log "Already exists: $NAME"
+        return 1
+    elif ! shlibs.hasmodule "${MODULE}"; then
+        shlibs.log "Doesnt exist: $MODULE"
+        return 2
+    fi
+    shlibs.log "Register ${NAME}=${MODULE}"
+    alias "${NAME}"="${MODULE}"
+
+
+}

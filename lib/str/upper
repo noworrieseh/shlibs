@@ -1,0 +1,5 @@
+
+__str_upper() {
+    # Usage: upper "string"
+    printf '%s\n' "${1^^}"
+}

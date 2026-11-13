@@ -1,0 +1,31 @@
+
+__sys_nproc() {
+
+    # 1. POSIX standard check (Most reliable cross-platform method)
+    if command -v getconf >/dev/null 2>&1; then
+        getconf _NPROCESSORS_ONLN
+        return
+    fi
+
+    # 2. Linux fallback tools
+    if command -v nproc >/dev/null 2>&1; then
+        nproc
+        return
+    fi
+
+    # 3. macOS/Darwin fallback
+    if command -v sysctl >/dev/null 2>&1; then
+        sysctl -n hw.ncpu 2>/dev/null
+        return
+    fi
+
+    # 4. Ultimate fallback (parse procfs manually for minimal Linux)
+    if [ -f /proc/cpuinfo ]; then
+        grep -c ^processor /proc/cpuinfo
+        return
+    fi
+
+    # Fallback to a safe default if everything else fails
+    echo "1"
+
+}

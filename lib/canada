@@ -1,0 +1,4 @@
+
+__canada() {
+	echo canada
+}

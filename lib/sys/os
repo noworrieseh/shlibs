@@ -1,0 +1,31 @@
+
+__sys_os() {
+
+# 1. Fetch OS name using uname (fallback to built-in $OSTYPE if uname fails)
+RAW_OS=$(uname -s 2>/dev/null || echo "$OSTYPE")
+
+# 2. Convert to lowercase for clean matching
+RAW_OS=$(echo "$RAW_OS" | tr '[:upper:]' '[:lower:]')
+
+# 3. Normalize to standard OS types
+case "$RAW_OS" in
+    linux*)
+        OS="linux"
+        ;;
+    darwin*)
+        OS="macos"
+        ;;
+    msys*|cygwin*|mingw*|nt*)
+        OS="windows"
+        ;;
+    freebsd*|openbsd*|netbsd*)
+        OS="bsd"
+        ;;
+    *)
+        OS="unknown"
+        ;;
+esac
+
+echo "$OS"
+
+}

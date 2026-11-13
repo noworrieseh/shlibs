@@ -1,0 +1,63 @@
+
+shlibs.import docopts
+#shlibs.import docopts.read
+#shlibs.import docopts.parse
+#shlibs.import docopts.docopts
+
+__shlibs_cmdline() {
+    shlibs.log "$*"
+
+    #docopts.docopts "$0" "$@"
+    USAGE=$(__docopts_read "$0")
+    docopts.parse "$USAGE" "$@"
+
+    #for key in "${!DOCOPT[@]}"; do
+    #    printf '%20s = %s\n' "$key" "${DOCOPT["$key"]}"
+    #done
+
+    if [ "${DOCOPT[list]}" = "true" ]; then
+        for _lib in $(ls "${SHLIBS_LIB}"); do
+            echo "Library: $_lib"
+        done
+    elif [ "${DOCOPT[info]}" = "true" ]; then
+        echo info
+
+    elif [ "${DOCOPT[add]}" = "true" ]; then
+        local _name="${DOCOPT[<url>]}"
+        shlibs.import "${_name}"
+
+    elif [ "${DOCOPT[remove]}" = "true" ]; then
+        local _name="${DOCOPT[<name>]}"
+        if [ -e "${SHLIBS_LIB}/${_name}" ]; then
+            rm -fr "${SHLIBS_LIB}/${_name}"
+            echo "Package ${_name} removed"
+        else
+            echo "Package ${_name} not installed"
+        fi
+    elif [ "${DOCOPT[help]}" = "true" ]; then
+        local _name="${DOCOPT[<package>]}"
+        local _pkg="${SHLIBS_LIB}/${_name}/__init__"
+        USAGE=$(__docopts_read "${_pkg}")
+        docopts.parse "$USAGE" "--help"
+
+    elif [ "${DOCOPT[clean]}" = "true" ]; then
+        echo "Clean installation ${SHLIBS_LIB}"
+        rm -fr "${SHLIBS_LIB}"
+
+    fi
+
+}
+
+
+#          <nameinfo> =
+#               <url> =
+#           --verbose = false
+#                 add = false
+#           --version = false
+#                info = false
+#            --import = false
+#              remove = false
+#            --libdir = false
+#              --help = false
+#            <naming> =
+#                list = true

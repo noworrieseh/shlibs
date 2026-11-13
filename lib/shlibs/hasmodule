@@ -1,0 +1,6 @@
+
+__shlibs_hasmodule() {
+    local MODULE=$1
+    alias "${MODULE}" > /dev/null 2>&1
+    return $?
+}

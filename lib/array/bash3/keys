@@ -1,0 +1,62 @@
+
+# array.bash3.keys <arrayname> [<outputvar>]
+__array_bash3_keys() {
+    local _name=$1
+    local _keys _k _key_name _res=""
+
+    # Directly expand the tracking array elements (which are the keys) into a string
+    eval "_keys=\"\${$1[@]}\""
+    for _k in $_keys; do
+        _key_name="${_name}_${_k}_name"
+        if [[ -z "$2" ]]; then
+            printf "${!_key_name}\n"
+        fi
+        _res+="${_res+$'\n'}${!_key_name}"
+    done
+
+    # If an output variable is provided, assign it; otherwise, echo them
+    if [[ -n "$2" ]]; then
+        eval "$2=\"\$_res\""
+    #else
+    #    for _k in $_res; do
+    #        echo "$_k"
+    #    done
+    fi
+}
+
+
+__array_bash3_keys_old2() {
+    local _name=$1
+    local _out_var=$2
+    local _local_keys _k _key_query
+    local _res=()
+
+    # Get the keys
+    eval "_local_keys=(\"\${!${_name}[@]}\")"
+
+    # Collect the values/keys into an array first
+    for _k in "${_local_keys[@]}"; do
+        _key_query="${_name}[$_k]"
+        _res+=("${!_key_query}")
+    done
+
+    # If an output variable is provided, assign it; otherwise, echo them
+    if [[ -n "$_out_var" ]]; then
+        # Join with spaces into a scalar string so unquoted loops work
+        eval "$_out_var=\"\${_res[*]}\""
+    else
+        for _k in "${_res[@]}"; do
+            echo "$_k"
+        done
+    fi
+}
+
+__array_bash3_keys_old() {
+    local _name=$1
+    local _local_keys _k _key_query
+    eval "_local_keys=(\"\${!${_name}[@]}\")"
+    for _k in "${_local_keys[@]}"; do
+        _key_query="${_name}[$_k]"
+        echo "${!_key_query}"
+    done
+}

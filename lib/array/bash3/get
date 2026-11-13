@@ -1,0 +1,35 @@
+
+__array_bash3_get() {
+    local _name=$1
+    local _key=$2
+    local _k _keys
+
+    eval "_keys=\"\${$1[@]}\""
+    for _k in $_keys; do
+        local _key_name="${_name}_${_k}_name"
+        if [[ "$_key" == "${!_key_name}" ]]; then
+            local _var_name="${_name}_${_k}_value"
+            [[ -n "$3" ]] && printf -v "$3" '%s' "${!_var_name}" || echo "${!_var_name}"
+            return 0
+        fi
+    done
+
+}
+
+
+__array_bash3_get_current() {
+    local _var_name="${1}_${2}"
+    [[ -n "$3" ]] && printf -v "$3" '%s' "${!_var_name}" || echo "${!_var_name}"
+}
+
+__array_bash3_get_old() {
+        local _name=$1
+        local _key=$2
+        local _var_name="${_name}_${_key}"
+        local result="${!_var_name}"
+        if [[ -n "$3" ]]; then
+            eval "$3=\"\$result\""
+        else
+            echo "$result"
+        fi
+}

@@ -1,0 +1,8 @@
+
+__shlibs_pwd() {
+	if pwd -P > /dev/null 2>&1; then
+		pwd -P
+	else
+		pwd
+	fi
+}

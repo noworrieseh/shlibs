@@ -1,0 +1,31 @@
+# Pure Bash docopt parser foundation (Bash 4+).
+# Source this file, then call: docopt_parse "$usage" "$@"
+# Results are stored in the global associative array DOCOPT.
+# Uses Bash builtins only; it never invokes the docopts executable or utilities.
+
+#shlibs.import docopts
+
+
+__docopts_docopts() {
+	shlibs.log "Arg $SHLIBS_SHELL $SHLIBS_SHELL_VERSION $# $*"
+	FILE=$1
+	shift
+	#USAGE=$(docopts.read "$FILE")
+	docopts.read "$FILE"
+	USAGE=$DOCOPT_READ
+	if [ -z "${USAGE}" ]; then
+	    return 1
+	elif [ $# -eq 0 ]; then
+	    echo HERE
+		echo "${USAGE}"
+		return 1
+	fi
+	echo Process
+	#compgen -A function
+	echo "USAGE $USAGE"
+	echo "args $@"
+	docopts.parse "${USAGE}" "$@"
+	#__docopts_parse "${USAGE}" "$@"
+	echo 2 ${DOCOPT[@]}
+	return $?
+}

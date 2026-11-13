@@ -1,0 +1,23 @@
+
+
+
+__array_zsh_keys() {
+    [[ -n "$2" ]] && {
+        typeset -a -g "$2"
+        set -A "$2" ${(kP)1}
+    } ||print -l ${(kP)1}
+}
+
+
+__array_zsh_keys_old() {
+    local name=$1
+    #local keys=( ${(kP)name} )
+    if [[ -n "$2" ]]; then
+        typeset -a -g "$2"
+        set -A "$2" ${(kP)name}
+        #set -A "$2" "${keys[@]}"
+    else
+        print -l ${(kP)name}
+        #print -l "${keys[@]}"
+    fi
+}

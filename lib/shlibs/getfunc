@@ -1,0 +1,10 @@
+
+
+__shlibs_getfunc() {
+	local FILE=$1
+	if [ "${SHLIBS_SHELL}" = "bash" ]; then
+		bash --norc --noprofile -c "source $FILE; compgen -A function"
+	else
+        zsh -f -c 'source "$1"; print -l ${(ok)functions}' zsh "$FILE"
+	fi
+}

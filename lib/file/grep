@@ -1,0 +1,126 @@
+
+__file_grep() {
+    __old_optind="$OPTIND"
+    __icase=0
+    __invert=0
+    __quiet=0
+    __count_mode=0
+    __linenum=0
+    __fixed=0
+    __var=""
+    __out=""
+    OPTIND=1
+
+    while getopts ":iVqcnFv:" __opt; do
+        case "$__opt" in
+            i) __icase=1 ;;
+            V) __invert=1 ;;
+            q) __quiet=1 ;;
+            c) __count_mode=1 ;;
+            n) __linenum=1 ;;
+            F) __fixed=1 ;;
+            v) __var="$OPTARG" ;;
+            *)
+                OPTIND="$__old_optind"
+                unset __old_optind __icase __invert __quiet __count_mode __linenum __fixed __var __out __opt
+                return 2
+                ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+    OPTIND="$__old_optind"
+
+    if [ -z "$1" ]; then
+        unset __old_optind __icase __invert __quiet __count_mode __linenum __fixed __var __out __opt
+        return 2
+    fi
+    __pattern="$1"
+    shift
+
+    if [ -n "$1" ] && [ ! -r "$1" ]; then
+        unset __old_optind __icase __invert __quiet __count_mode __linenum __fixed __var __out __opt __pattern
+        return 2
+    fi
+
+    # Pure POSIX zero-fork path for case-sensitive fixed-string (-F) matching
+    if [ "$__fixed" -eq 1 ] && [ "$__icase" -eq 0 ]; then
+        if [ -n "$1" ]; then
+            exec 3<"$1"
+        else
+            exec 3<&0
+        fi
+
+        __nl='
+'
+        __matches=0
+        __lno=0
+
+        while IFS= read -r __line || [ -n "$__line" ]; do
+            __lno=$((__lno + 1))
+            case "$__line" in
+                *"$__pattern"*) __matched=1 ;;
+                *)              __matched=0 ;;
+            esac
+
+            [ "$__invert" -eq 1 ] && __matched=$((1 - __matched))
+
+            if [ "$__matched" -eq 1 ]; then
+                __matches=$((__matches + 1))
+                if [ "$__quiet" -eq 1 ]; then
+                    exec 3<&-
+                    unset __old_optind __icase __invert __quiet __count_mode __linenum __fixed __var __out __opt __pattern __nl __matches __lno __line __matched
+                    return 0
+                fi
+                if [ "$__count_mode" -eq 0 ]; then
+                    [ "$__linenum" -eq 1 ] && __out="${__out}${__lno}:"
+                    __out="${__out}${__line}${__nl}"
+                fi
+            fi
+        done <&3
+
+        exec 3<&-
+
+        if [ "$__count_mode" -eq 1 ]; then
+            shlibs.retvar "$__var" "$__matches"
+        else
+            shlibs.retvar "$__var" "$__out" 1
+        fi
+
+        __rc=1
+        [ "$__matches" -gt 0 ] && __rc=0
+        unset __old_optind __icase __invert __quiet __count_mode __linenum __fixed __var __out __opt __pattern __nl __matches __lno __line __matched
+        return $__rc
+    fi
+
+    # Fallback to external POSIX grep for regex or case-insensitive matching
+    __flags="-E"
+    [ "$__fixed" -eq 1 ] && __flags="-F"
+    [ "$__icase" -eq 1 ] && __flags="$__flags -i"
+    [ "$__invert" -eq 1 ] && __flags="$__flags -v"
+    [ "$__quiet" -eq 1 ] && __flags="$__flags -q"
+    [ "$__count_mode" -eq 1 ] && __flags="$__flags -c"
+    [ "$__linenum" -eq 1 ] && __flags="$__flags -n"
+
+    if [ -n "$1" ]; then
+        __out="$(grep $__flags -- "$__pattern" "$1")"
+    else
+        __out="$(grep $__flags -- "$__pattern")"
+    fi
+    __rc=$?
+
+    if [ "$__quiet" -eq 0 ]; then
+        if [ "$__count_mode" -eq 1 ]; then
+            shlibs.retvar "$__var" "$__out"
+        elif [ -n "$__out" ]; then
+            __nl='
+'
+            shlibs.retvar "$__var" "${__out}${__nl}" 1
+            unset __nl
+        else
+            shlibs.retvar "$__var" "" 1
+        fi
+    fi
+
+    unset __old_optind __icase __invert __quiet __count_mode __linenum __fixed __var __out __opt __pattern __flags
+    return $__rc
+}

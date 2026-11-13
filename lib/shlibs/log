@@ -1,0 +1,13 @@
+
+__shlibs_log() {
+    if (( SHLIBS_DEBUG )); then
+        local calling=""
+        if [ "$SHLIBS_SHELL" = "bash" ]; then
+            calling=${FUNCNAME[1]}
+        elif [ "$SHLIBS_SHELL" = "zsh" ]; then
+            calling=${funcstack[2]}
+        fi
+        echo "LOG ${calling}: $@" >&2
+    fi
+}
+

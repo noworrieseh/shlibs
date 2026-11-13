@@ -1,0 +1,11 @@
+
+shlibs.log "Entered"
+
+# trimslash first: basename and dirname call path.trimslash, and an alias must
+# exist before the functions that use it are defined.
+shlibs.import path.trimslash
+shlibs.import path.abspath
+shlibs.import path.basename
+shlibs.import path.dirname
+
+shlibs.log "Done"

@@ -1,0 +1,11 @@
+
+__env_isbash3() {
+
+    if [ "$SHLIBS_SHELL" = "bash" ]; then
+        if [ "${BASH_VERSINFO[0]}" -eq 3 ]; then
+            return 0
+        fi
+    fi
+    return 1
+
+}

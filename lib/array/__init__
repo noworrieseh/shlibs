@@ -1,0 +1,21 @@
+# Usage:
+#   array.declare <name>
+#   array.get <name> <key>
+#   array.set <name> <key> <value>
+#   array.delete <name> <key>
+#   array.keys <name>
+#   array.values <name>
+#   array.has <name> <key>
+#   array.undeclare <name>
+#
+
+shlibs.log "Entered"
+
+SHLIBS_ARRAY_CORE=(get set delete keys values has )
+SHLIBS_ARRAY_OTHER=(bash3 bash zsh bash3compat declare undeclare clear  )
+
+for item in "${SHLIBS_ARRAY_CORE[@]}" "${SHLIBS_ARRAY_OTHER[@]}"; do
+    shlibs.import array.${item}
+done
+
+shlibs.log "Done"

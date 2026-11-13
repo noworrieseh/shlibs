@@ -1,0 +1,9 @@
+
+__env_iszsh() {
+
+    if [ "$SHLIBS_SHELL" = "zsh" ]; then
+        return 0
+    fi
+    return 1
+
+}

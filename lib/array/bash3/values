@@ -1,0 +1,122 @@
+
+__array_bash3_values_new() {
+    local _keys _k _var_query _res=""
+
+    eval "_keys=\"\${$1[@]}\""
+    for _k in $_keys; do
+        _var_query="${1}_${_k}"
+        _res+="${!_var_query}"
+
+        #_res+="${_res+$'\n'}${!_var_query}"
+        #echo RES $_res
+    done
+    #_vals=${_keys// /\}$'\n'\${OPT_}
+    #_text="_res=\"\${OPT_${_vals}}\""
+    #eval "$_text"
+    #_res=$_keys
+    if [[ -n "$2" ]]; then
+        eval "$2=\"\$_res\""
+    else
+        echo "$_res"
+    fi
+}
+
+__array_bash3_values() {
+    local _name=$1
+    local _keys _k _var_name _res=""
+
+    # Expand key stream
+    eval "_keys=\"\${$1[@]}\""
+
+    for _k in $_keys; do
+        _var_name="${_name}_${_k}_value"
+        _res+="${_res+$'\n'}${!_var_name}"
+    done
+
+    # If an output variable is provided, assign it; otherwise, echo it
+    if [[ -n "$2" ]]; then
+        eval "$2=\"\$_res\""
+    else
+        echo "$_res"
+    fi
+}
+
+__array_bash3_values_old5() {
+    local _keys _k _var_query _res=""
+
+    # Expand array elements into a raw string stream
+    eval "_keys=\"\${$1[@]}\""
+
+    for _k in $_keys; do
+        _var_query="${1}_${_k}"
+        # Accumulate with a space separator only if _res is already populated
+        _res+="${_res:+ }${!_var_query}"
+    done
+
+    # If an output variable is provided, assign it; otherwise, echo it
+    if [[ -n "$2" ]]; then
+        eval "$2=\"\$_res\""
+    else
+        echo "$_res"
+    fi
+}
+
+__array_bash3_values_old3() {
+    local _keys _k _var_query
+
+    # Expand array elements into a raw string stream
+    eval "_keys=\"\${$1[@]}\""
+
+    if [[ -n "$2" ]]; then
+        # Output variable provided: we still need an array to safely build and join results
+        local _res=()
+        for _k in $_keys; do
+            _var_query="${1}_${_k}"
+            _res+=("${!_var_query}")
+        done
+        eval "$2=\"\${_res[*]}\""
+    else
+        # No output variable: stream directly to stdout without allocating arrays
+        for _k in $_keys; do
+            _var_query="${1}_${_k}"
+            echo "${!_var_query}"
+        done
+    fi
+}
+
+
+__array_bash3_values_old2() {
+    local _name=$1
+    local _out_var=$2
+    local _local_keys _k _var_query
+    local _res=()
+
+    # Get the array values
+    eval "_local_keys=(\"\${${_name}[@]}\")"
+
+    # Collect the evaluated values into an array first
+    for _k in "${_local_keys[@]}"; do
+        _var_query="${_name}_${_k}"
+        _res+=("${!_var_query}")
+    done
+
+    # If an output variable is provided, assign it; otherwise, echo them
+    if [[ -n "$_out_var" ]]; then
+        # Join with spaces into a scalar string so unquoted loops work
+        eval "$_out_var=\"\${_res[*]}\""
+    else
+        for _k in "${_res[@]}"; do
+            echo "$_k"
+        done
+    fi
+}
+
+__array_bash3_values_old() {
+    local _name=$1
+    local _local_keys _k _var_query
+    eval "_local_keys=(\"\${${_name}[@]}\")"
+    for _k in "${_local_keys[@]}"; do
+        _var_query="${_name}_${_k}"
+        echo "${!_var_query}"
+    done
+}

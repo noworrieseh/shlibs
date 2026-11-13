@@ -1,0 +1,16 @@
+
+
+__shlibs_hasfunc() {
+    shlibs.log "$*"
+	local FILE=$1
+	local FN=$2
+	if [ "${SHLIBS_SHELL}" = "bash" ]; then
+		bash --norc --noprofile -c "source $FILE; compgen -A function ${FN}" > /dev/null 2>&1
+		local CODE=$?
+	else
+        zsh -f -c 'source "$1"; [[ -n ${(k)functions[$2]} ]]' zsh "$FILE" "$FN"
+        local CODE=$?
+	fi
+	shlibs.log "Return $CODE"
+	return $CODE
+}

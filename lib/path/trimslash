@@ -1,0 +1,13 @@
+
+__path_trimslash() {
+    __p="$1"
+    while [ "$__p" != "/" ]; do
+        case "$__p" in
+            */) __p="${__p%/}" ;;
+            *)  break ;;
+        esac
+    done
+    __shlibs_retvar "$2" "$__p"
+    unset __p
+}
+

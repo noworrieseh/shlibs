@@ -1,0 +1,11 @@
+
+__shlibs_map() {
+    local fn=$1
+    local destfn=$2
+    shlibs.log "Mapping $fn to $destfn"
+    if [[ "$destfn" == *"unknown"* ]]; then
+        eval "${fn}() { shlibs.log "Unknown function" ; }"
+    else
+        eval "${fn}() { ${destfn} \$@ ; }"
+    fi
+}

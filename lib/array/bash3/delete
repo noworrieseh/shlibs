@@ -1,0 +1,200 @@
+
+__array_bash3_delete() {
+    local _name=$1
+    local _key=$2
+    local _keys _k _key_name _var_name
+    local -i _i=0
+
+    eval "_keys=\"\${$1[@]}\""
+    for _k in $_keys; do
+        _key_name="${_name}_${_k}_name"
+        if [[ "$_key" == "${!_key_name}" ]]; then
+            _var_name="${_name}_${_k}_value"
+            eval "unset '${_name}[$_i]' ${_key_name} ${_var_name}"
+            eval "$1=(\"\${$1[@]}\")"
+
+            eval "size=\${#$_name[@]}"
+            if [ $size -eq 0 ]; then
+                eval "unset ${_name}_id"
+            fi
+
+            return 0
+        fi
+        (( _i++ ))
+    done
+
+}
+
+__array_bash3_delete_current() {
+    local keys item
+    local -i _i=0
+
+    eval "keys=\"\${$1[@]}\""
+    for item in $keys; do
+        [[ "$item" == "$2" ]] && {
+            eval "unset '${1}[$_i]' '${1}_${2}'"
+            eval "$1=(\"\${$1[@]}\")"
+            return 0
+        }
+        (( _i++ ))
+    done
+}
+
+__array_bash3_delete_old9() {
+    eval "keys=\"\${$1[@]}\""
+    _i=0
+    for item in $keys; do
+        if [[ "$item" == "$2" ]]; then
+            eval "unset '${1}[$_i]' '${1}_${2}'"
+            eval "$1=(\"\${$1[@]}\")"
+            return 0
+        else
+            (( _i++ ))
+        fi
+    done
+}
+
+
+__array_bash3_delete_old8() {
+    eval "test=\"\${$1[@]}\""
+    echo TEST $test
+    local _i
+    eval "local _all_values=(\"\${$1[@]}\")"
+
+    for _i in "${!_all_values[@]}"; do
+        if [[ "${_all_values[_i]}" == "$2" ]]; then
+            # Unset both the array index and the value variable in one eval, then re-index and exit
+            eval "unset '${1}[$_i]' '${1}_${2}'"
+            eval "$1=(\"\${$1[@]}\")"
+            return 0
+        fi
+    done
+}
+
+__array_bash3_delete_old7() {
+    local _i
+    eval "local _all_values=(\"\${$1[@]}\")"
+
+    for _i in "${!_all_values[@]}"; do
+        if [[ "${_all_values[_i]}" == "$2" ]]; then
+            eval "unset '${1}[$_i]'"
+            eval "$1=(\"\${$1[@]}\")"
+            eval "unset ${1}_${2}" # Moved inside
+            break
+        fi
+    done
+}
+
+__array_bash3_delete_old6() {
+    local _i
+
+    # 1. Fetch current keys into a local snapshot via eval
+    eval "local _all_values=(\"\${$1[@]}\")"
+
+    # 2. Scan for the key, mutate the global array, and exit the loop immediately
+    for _i in "${!_all_values[@]}"; do
+        if [[ "${_all_values[_i]}" == "$2" ]]; then
+            eval "unset '${1}[$_i]'"
+            eval "$1=(\"\${$1[@]}\")"
+            break
+        fi
+    done
+
+    # 3. Safely destroy the suffixed value variable
+    eval "unset ${1}_${2}"
+}
+
+__array_bash3_delete_old5() {
+    local _i _idx=-1
+
+    # 1. Fetch current keys into a local array via eval
+    eval "local _all_values=(\"\${$1[@]}\")"
+
+    # 2. Scan for the index of the target key (allows early exit)
+    for _i in "${!_all_values[@]}"; do
+        if [[ "${_all_values[_i]}" == "$2" ]]; then
+            _idx=$_i
+            break
+        fi
+    done
+
+    # 3. If found, unset by index and re-index to close the sparse array gap
+    if (( _idx >= 0 )); then
+        eval "unset '${1}[$_idx]'"
+        eval "$1=(\"\${$1[@]}\")"
+    fi
+
+    # 4. Safely destroy the suffixed value variable
+    eval "unset ${1}_${2}"
+}
+
+__array_bash3_delete_old4() {
+    local _k _new_values=()
+
+    # Fetch current keys into a local array via eval
+    eval "local _all_values=(\"\${$1[@]}\")"
+
+    # Optimized loop: filter out the target key
+    for _k in "${_all_values[@]}"; do
+        [[ "$_k" == "$2" ]] || _new_values+=("$_k")
+    done
+
+    # Reassign the filtered array and destroy the value variable in one go
+    eval "$1=(\"\${_new_values[@]}\")"
+    eval "unset ${1}_${2}"
+}
+
+__array_bash3_delete_old3() {
+    local _all_values _k
+    local _new_values=()
+
+    # 1. Fetch current keys across scopes
+    eval "_all_values=(\"\${$1[@]}\")"
+
+    # 2. Filter out the target key natively without eval in the loop
+    for _k in "${_all_values[@]}"; do
+        [[ "$_k" != "$2" ]] && _new_values+=("$_k")
+    done
+
+    # 3. Update the emulated array tracker with the filtered keys
+    eval "$1=(\"\${_new_values[@]}\")"
+
+    # 4. Safely destroy the suffixed value variable
+    eval "unset ${1}_${2}"
+}
+
+
+__array_bash3_delete_old2() {
+    local _all_values _k
+    local _new_values=()
+
+    eval "_all_values=(\"\${$1[@]}\")"
+
+    for _k in "${_all_values[@]}"; do
+        [[ "$_k" != "$2" ]] && _new_values+=("$_k")
+    done
+
+    eval "$1=(\"\${_new_values[@]}\")"
+    eval "unset ${1}_${2}"
+}
+
+__array_bash3_delete_old() {
+        local _name=$1
+        local _key=$2
+        local _all_values _k
+
+        # Pull tracking values across scopes safely
+        eval "_all_values=(\"\${${_name}[@]}\")"
+
+        # Wipe the index array tracker to rebuild without the target key
+        eval "${_name}=()"
+
+        for _k in "${_all_values[@]}"; do
+                if [ "$_k" != "$_key" ]; then
+                        eval "${_name}+=(\"\$_k\")"
+                fi
+        done
+
+        # Completely drop the suffixed variable string
+        eval "unset ${_name}_${_key}"
+}

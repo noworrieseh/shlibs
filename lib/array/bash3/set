@@ -1,0 +1,72 @@
+
+__array_bash3_set() {
+    local _name=$1
+    local _key=$2
+    local _value=$3
+    local _k _keys _key_name _var_name _num _id_name
+
+    eval "_keys=\"\${$1[@]}\""
+    for _k in $_keys; do
+        _key_name="${_name}_${_k}_name"
+        if [[ "$_key" == "${!_key_name}" ]]; then
+            _var_name="${_name}_${_k}_value"
+            eval "${_var_name}=\"\$_value\""
+            return 0
+        fi
+    done
+
+    _id_name="${_name}_id"
+    _num="${!_id_name}"
+    if [[ -z "$_num" ]]; then
+        _num=0
+    fi
+    _k="item${_num}"
+    (( _num++ ))
+    eval "$_name+=(\"\$_k\")"
+    _key_name="${_name}_${_k}_name"
+    _var_name="${_name}_${_k}_value"
+    eval "${_key_name}=\"\$_key\""
+    eval "${_var_name}=\"\$_value\""
+    eval "${_id_name}=\"\$_num\""
+
+}
+
+
+
+__array_bash3_set_current() {
+    local _check_var="${1}_${2}"
+
+    # The key becomes part of a variable name that is passed to eval, so only
+    # letters, digits and underscores are allowed.
+    #case $2 in
+    #    ''|*[!A-Za-z0-9_]*)
+    #        echo "array.set: invalid key '$2': bash 3 keys may only contain letters, digits and underscores" >&2
+    #        return 1 ;;
+    #esac
+
+    # ${!var+x} is non-empty when the variable is set, even to an empty value,
+    # so a key with an empty value is not added to the key list twice.
+    [[ -z "${!_check_var+x}" ]] && eval "$1+=(\"\$2\")"
+    eval "${_check_var}=\"\$3\""
+}
+
+__array_bash3_set_old() {
+        local _name=$1
+        local _key=$2
+        local _value=$3
+        local _check_var="${_name}_${_key}"
+
+        # 1. Enforce strict character validation for Bash 3 variable names
+        if [[ ! "$_key" =~ ^[a-zA-Z0-9_]+$ ]]; then
+                echo "Error: Key '$_key' contains invalid characters. Only alphanumeric and underscores allowed." >&2
+                return 1
+        fi
+
+        # 2. Only append to the tracking array if the key doesn't already exist
+        if [ -z "${!_check_var}" ]; then
+                eval "${_name}+=(\"\$_key\")"
+        fi
+
+        # 3. Store the value safely wrapped in escaped quotes to handle spaces
+        eval "${_name}_${_key}=\"\$_value\""
+}

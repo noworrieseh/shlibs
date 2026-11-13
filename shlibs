@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+current_shell="${BASH:-${ZSH_ARGZERO:-$_}}"
+# Usage:
+#   shlibs list
+#   shlibs info <name>
+#   shlibs add <url>
+#   shlibs remove <name>
+#   shlibs help <package>
+#   shlibs clean
+#
+# Options:
+#   -L, --libdir=LIBDIR          Path to SHLIB libraries
+#   -I, --import=LIB             Import specified lib(s)
+#   -v, --verbose                Enable verbose execution
+#   -V, --version                Display shlib version
+#   -h, --help                   Display this help
+#
+
+SHLIBS_NAME=shlibs
+SHLIBS_LBL=SHLIBS
+SOURCED=0
+is_sourced=false
+
+: ${SHLIBS_DEBUG:=0}
+
+#if [ "${SHLIBS_DEBUG}" -eq 1 ]; then
+#    rm -fr /Users/andrew/.local/shlibs
+#fi
+
+#SHLIBS_LIB="$HOME/.local/shlibs"
+SHLIBS_LIB="$HOME/Projects/shlibs/lib"
+SHLIBS_SOURCES=""
+#SHLIBS_SOURCES="http://localhost:8000"
+#SHLIBS_SOURCES="$HOME/Projects/shlibs/lib"
+
+if [ -n "${ZSH_VERSION}" ]; then
+    setopt aliases
+    SHLIBS_SHELL='zsh'
+    SHLIBS_SHELL_VERSION="${ZSH_VERSION}"
+    SHLIBS_SHELL_INT='zsh'
+    SHLIBS_SRC=${${(%):-%x}:A}
+    if [[ "$ZSH_EVAL_CONTEXT" == *":file"* ]]; then
+        is_sourced=true
+    fi
+    setopt posixargzero
+    SHLIBS_CALLER="${0:A}"
+    unsetopt posixargzero
+
+elif [ -n "${BASH_VERSION}" ]; then
+    shopt -s expand_aliases
+    SHLIBS_SHELL='bash'
+    SHLIBS_SHELL_VERSION="${BASH_VERSION}"
+    SHLIBS_SRC=${BASH_SOURCE[0]}
+    SHLIBS_CALLER=${BASH_SOURCE[1]}
+    if [ "${BASH_VERSINFO[0]}" -lt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -lt 3 ]; }; then
+        SHLIBS_SHELL_INT='bash3'
+    else
+        SHLIBS_SHELL_INT='bash'
+    fi
+    if [ "$BASH_SOURCE" != "$0" ]; then
+        is_sourced=true
+    fi
+
+elif [ -n "$KSH_VERSION" ] || (eval 'test -n "${.sh.version}"') 2>/dev/null; then
+    SHLIBS_SHELL='bash'
+    if command -v typeset >/dev/null 2>&1; then
+        alias local='typeset'
+    else
+        local() { :; }
+    fi
+
+else
+    SHLIBS_SHELL='sh'
+
+fi
+#SHLIBS_LIB=${SHLIBS_DIR}/lib
+
+#. ${SHLIBS_LIB}/${SHLIBS_SHELL}.init
+#. ${SHLIBS_LIB}/bootstrap.init
+
+#if [ "$SHLIBS_SHELL" = "zsh" ]; then
+
+#    setopt aliases
+#    SHLIBS_SHELL_INT='zsh'
+#    SHLIBS_SHELL_VERSION="${ZSH_VERSION}"#
+
+#    SHLIBS_SRC=${${(%):-%x}:A}
+#    SHLIBS_DIR=$SHLIBS_SRC:h
+
+#    setopt posixargzero
+#    SHLIBS_CALLER="${0:A}"
+#    unsetopt posixargzero
+
+#    if [[ "$ZSH_EVAL_CONTEXT" == *":file"* ]]; then
+#        is_sourced=true
+#        #SOURCED=1
+#    fi
+
+#fi
+
+# Bootstrap loader
+shlibs_install() {
+    local _pkg=$1
+    local _pkgdir="${_pkg//.//}"
+
+    if [ ! -e "${SHLIBS_LIB}" ]; then
+        mkdir -p "${SHLIBS_LIB}"
+    fi
+    #echo shlibs_install ${_pkg}
+    if [ -e "${SHLIBS_LIB}/${_pkg}" ]; then
+        return 0
+    fi
+    if [ ! -e "${SHLIBS_LIB}/${_pkgdir}" ]; then
+        while IFS=: read -r src || [ -n "$src" ]; do
+            #echo "CHECK $src"
+            case "$src" in
+                http*)
+                    wget --recursive --no-parent --no-host-directories \
+                        --cut-dirs=0 -P "${SHLIBS_LIB}" \
+                        ${src}/${_pkgdir}
+                    if [ $? -eq 0 ]; then
+                        echo "Found library ${_pkg}: ${src}"
+                        return 0
+                    fi
+                    ;;
+                *)
+                    if [ -e "${src}/${_pkgdir}" ]; then
+                        echo "Found library ${_pkg}: ${src}"
+                        cp -a "${src}/${_pkgdir}" "${SHLIBS_LIB}/"
+                        return 0
+                    fi
+                    ;;
+            esac
+        done <<< "$SHLIBS_SOURCES"
+    fi
+
+    return 1
+}
+shlibs_install shlibs
+shlibs_load() {
+        . $SHLIBS_LIB/shlibs/$1
+        alias shlibs.$1="__shlibs_$1"
+}
+for module in log install import; do
+        shlibs_load $module
+done
+
+# Import shlibs library
+shlibs.import shlibs
+
+# Mode: Sourced
+if $is_sourced; then
+    return 0 2>/dev/null
+fi
+
+# Mode: shebang
+if [ -n "$1" ] && [ -f "$1" ] && [ "$(head -n 1 "$1" 2>/dev/null | cut -c1-2)" = "#!" ]; then
+    if head -n 1 "$1" | grep -q "shlibs.sh"; then
+        target_script="$1"
+        shift # Align $@ to the child script's arguments
+
+        # Clean up internal shlibs variables so they don't pollute the child script
+        unset is_sourced
+
+        # Source the target script directly in the current shell
+        source "$target_script"
+        exit $?
+    fi
+fi
+
+# Mode: Tool
+shlibs.log "Run cmdline"
+shlibs.cmdline "$@"
+
+#exit 0

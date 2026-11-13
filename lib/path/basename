@@ -1,0 +1,38 @@
+
+__path_basename() {
+    __var=""
+    __suffix=""
+    OPTIND=1
+
+    while getopts ":s:v:" __opt; do
+        case "$__opt" in
+            s) __suffix="$OPTARG" ;;
+            v) __var="$OPTARG" ;;
+            *) unset __var __suffix __opt; return 2 ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+
+    if [ -z "$1" ]; then
+        unset __var __suffix __opt
+        return 1
+    fi
+
+    [ -z "$__suffix" ] && [ -n "$2" ] && __suffix="$2"
+    path.trimslash "$1" __path
+
+    if [ "$__path" = "/" ]; then
+        __out="/"
+    else
+        __out="${__path##*/}"
+        if [ -n "$__suffix" ] && [ "$__out" != "$__suffix" ]; then
+            __out="${__out%"$__suffix"}"
+        fi
+    fi
+
+    shlibs.retvar "$__var" "$__out"
+    __rc=$?
+
+    unset __var __suffix __opt __path __out
+    return $__rc
+}

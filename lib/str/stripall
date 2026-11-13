@@ -1,0 +1,5 @@
+
+__str_stripall() {
+    # Usage: strip_all "string" "pattern"
+    printf '%s\n' "${1//$2}"
+}

@@ -1,0 +1,8 @@
+
+shlibs.log "Entered"
+
+shlibs.import env.isbash
+shlibs.import env.iszsh
+shlibs.import env.isbash3
+
+shlibs.log "Done"

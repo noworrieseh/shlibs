@@ -1,0 +1,13 @@
+
+__shlibs_which() {
+	local CMD=${1}
+	if which sh > /dev/null 2>&1; then
+		which "${CMD}"
+	elif whence -p sh > /dev/null 2>&1; then
+		whence -p "${CMD}"
+	elif type -P sh > /dev/null 2>&1; then
+		type -P "${CMD}"
+	else
+		command -v "${CMD}"
+	fi
+}

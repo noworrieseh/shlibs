@@ -1,0 +1,91 @@
+__file_tail() {
+    __old_optind="$OPTIND"
+    __mode="n"
+    __count=10
+    __var=""
+    __out=""
+    OPTIND=1
+
+    while getopts ":n:c:v:" __opt; do
+        case "$__opt" in
+            n) __mode="n"; __count="$OPTARG" ;;
+            c) __mode="c"; __count="$OPTARG" ;;
+            v) __var="$OPTARG" ;;
+            *)
+                OPTIND="$__old_optind"
+                unset __old_optind __mode __count __var __out __opt
+                return 2
+                ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+    OPTIND="$__old_optind"
+
+    if [ -n "$1" ] && [ ! -r "$1" ]; then
+        unset __old_optind __mode __count __var __out __opt
+        return 1
+    fi
+
+    if [ "$__count" -gt 0 ] 2>/dev/null; then
+        if [ "$__mode" = "n" ]; then
+            if [ -n "$1" ]; then
+                exec 3<"$1"
+            else
+                exec 3<&0
+            fi
+
+            __nl='
+'
+            __total=0
+            __has_nl=1
+
+            while IFS= read -r __line <&3; do
+                __slot=$((__total % __count))
+                eval "__shlibs_tbuf_${__slot}=\"\$__line\""
+                __total=$((__total + 1))
+            done
+
+            if [ -n "$__line" ]; then
+                __slot=$((__total % __count))
+                eval "__shlibs_tbuf_${__slot}=\"\$__line\""
+                __total=$((__total + 1))
+                __has_nl=0
+            fi
+
+            exec 3<&-
+
+            if [ "$__total" -lt "$__count" ]; then
+                __limit="$__total"
+                __start=0
+            else
+                __limit="$__count"
+                __start=$((__total % __count))
+            fi
+
+            __i=0
+            while [ "$__i" -lt "$__limit" ]; do
+                __pos=$(( (__start + __i) % __count ))
+                eval "__val=\"\$__shlibs_tbuf_${__pos}\""
+                __out="${__out}${__val}"
+                if [ "$__i" -lt $((__limit - 1)) ] || [ "$__has_nl" -eq 1 ]; then
+                    __out="${__out}${__nl}"
+                fi
+                unset "__shlibs_tbuf_${__pos}"
+                __i=$((__i + 1))
+            done
+            unset __nl __total __has_nl __line __slot __limit __start __i __pos __val
+        else
+            if [ -n "$1" ]; then
+                __out="$(tail -c "$__count" -- "$1")"
+            else
+                __out="$(tail -c "$__count")"
+            fi
+        fi
+    fi
+
+    shlibs.retvar "$__var" "$__out" 1
+    __rc=$?
+
+    unset __old_optind __mode __count __var __out __opt
+    return $__rc
+}

@@ -1,0 +1,9 @@
+
+__array_zsh_declare() {
+    local name=$1
+    typeset -gA "$name"
+    for item in "${SHLIBS_ARRAY_CORE[@]}"; do
+        alias "${name}.${item}"="__array_zsh_${item} ${name}"
+    done
+    alias "${name}.undeclare"="__array_undeclare ${name}"
+}
