@@ -17,7 +17,7 @@ test_line_count() {
 }
 
 test_byte_count() {
-    xfail_on "bash3" "generic tail -c drops the final newline when the file ends with one"
+    xfail_on "bash3 sh" "generic tail -c drops the final newline when the file ends with one"
     for f in nl.txt nonl.txt; do
         same_out "tail -c 5 $f" "file.tail -c 5 $f"
     done

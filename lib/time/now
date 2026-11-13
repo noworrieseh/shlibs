@@ -1,0 +1,23 @@
+
+# time.now [OUTVAR]   microseconds since the epoch (1970-01-01 UTC), in OUTVAR or printed.
+# Status 0; 1 when the clock only has whole seconds (the value is still set, in microseconds);
+# 2 for a bad OUTVAR name.
+#
+# Portable default (bash 3.2 to 4.4, dash, ksh): perl's Time::HiRes, one process per call.
+# Without it, date +%s: whole seconds only.  bash 5 and zsh read a clock variable instead.
+__time_now() {
+    case $1 in
+        [!a-zA-Z_]*|*[!a-zA-Z0-9_]*) return 2 ;;
+    esac
+    __tn_rc=0
+    __tn_v=$(perl -MTime::HiRes=time -e 'printf "%.0f", time() * 1e6' 2>/dev/null)
+    case $__tn_v in
+        ''|*[!0-9]*) __tn_v=$(date +%s)000000; __tn_rc=1 ;;
+    esac
+    if [ -n "$1" ]; then
+        eval "$1=\$__tn_v"
+    else
+        printf '%s\n' "$__tn_v"
+    fi
+    return "$__tn_rc"
+}

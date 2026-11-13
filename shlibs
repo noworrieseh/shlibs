@@ -57,6 +57,9 @@ elif [ -n "${BASH_VERSION}" ]; then
     else
         SHLIBS_SHELL_INT='bash'
     fi
+    # bash in POSIX mode (/bin/sh on macOS, bash --posix) is the "sh" target: it gets the
+    # portable defaults, not the bash variants
+    case ":${SHELLOPTS}:" in *:posix:*) SHLIBS_SHELL_INT='sh' ;; esac
     if [ "$BASH_SOURCE" != "$0" ]; then
         is_sourced=true
     fi

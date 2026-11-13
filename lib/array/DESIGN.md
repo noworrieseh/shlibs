@@ -33,7 +33,7 @@ empty strings, glob characters, `$(...)`, quotes. There are no holes: `set` beyo
 
 | file | used when | what it is |
 |---|---|---|
-| `NAME` (no extension) | `sh`: dash, ksh, ... | POSIX emulation (below) |
+| `NAME` (no extension) | `sh`: `/bin/sh` (bash in POSIX mode) today, dash and ksh later | POSIX emulation (below) |
 | `NAME.bash` | bash 4.3+ | native arrays |
 | `NAME.bash3` | bash 3.2 to 4.2 | one line that sources `NAME.bash`: bash 3 has native indexed arrays |
 | `NAME.zsh` | zsh | native arrays, 1-based, so `get`, `set`, `shift`, `pop`, `reverse`, `rmdups`, `randelement`, `sort` are written out; for `declare`, `undeclare`, `clear`, `length`, `push`, `unshift`, `join` it sources `NAME.bash` |
@@ -70,6 +70,5 @@ All variants define the same function, `__array_NAME`.
 
 ## Tests
 
-`test/unit/array/*.test.sh` (all shells; they use only `array.*` through `_helpers.sh`) and
-`test/posix/array.sh`, which sources the default files and is run by `test/unit/array/posix.test.sh`
-under dash, ksh, the system sh, `bash --posix` and zsh in sh emulation.
+`test/unit/array/*.test.sh` (all shells; they use only `array.*` through `_helpers.sh`). The `sh` shell
+in `test/shells.conf` runs them against the default files.

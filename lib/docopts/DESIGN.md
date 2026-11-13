@@ -23,30 +23,42 @@ repeated element has `KEY,#` (the count) and `KEY,0`, `KEY,1`, ...
 ## How `parse` works
 
 `docopt_parse` runs `_docopt_parse` through `shlibs.compat`. Steps: `_docopt_read_options` reads the
-`Options:` section into the tables `_DO_NAMES`, `_DO_ALIASES`, `_DO_TAKES`, `_DO_DEFAULTS`, `_DO_REPEAT`;
-`_docopt_read_usage` extracts the usage patterns; `_docopt_expand_pattern` expands optional groups,
-alternatives and parentheses into a list of flat candidate patterns; `_docopt_add_implicit_options` handles
-`[options]`; the maps `DOCOPT_ARG_KEYS` and `DOCOPT_ARG_REPEAT` record which keys are positional or
-repeated; `_docopt_parse_argv` sorts `ARGV` into options and positionals; `_docopt_try_candidate` tries each
-candidate in turn and the first that matches wins. Exit status 64 (with `docopt: ...` on stderr) when
-nothing matches or there is no `Usage:` section.
+`Options:` section into the option table (the `array.*` arrays `_DO_NAMES`, `_DO_ALIASES`, `_DO_TAKES`,
+`_DO_DEFAULTS`, `_DO_REPEAT`, one entry per option, added by `_docopt_add_option`, which also records every
+spelling in the map `_DO_INDEX`, so `_docopt_option_index` is one map lookup and `_docopt_opt IDX` reads an
+entry); `_docopt_read_usage` extracts the usage patterns; `_docopt_expand_pattern` expands optional groups,
+alternatives and parentheses into a list of flat candidate patterns (`_DO_PATTERNS`);
+`_docopt_add_implicit_options` handles options that appear only in Usage and `[options]`; the maps
+`DOCOPT_ARG_KEYS` and `DOCOPT_ARG_REPEAT` record which keys are positional or repeated;
+`_docopt_parse_argv` sorts `ARGV` into options and positionals (`DOCOPT_POSITIONALS`);
+`_docopt_try_candidate` tries each candidate in turn and the first that matches wins. Exit status 64 (with
+`docopt: ...` on stderr) when nothing matches or there is no `Usage:` section.
+
+`_docopt_tokenize_pattern` returns a pattern's tokens as one space-separated string in `REPLY`, not an
+array: a token never contains white space, so the loops walk the tokens as positional parameters
+(`set -f; set -- $REPLY`, then `shift`, with `$2`/`$3` as look-ahead). That needs no array, and is native
+speed in every shell; `_docopt_parse` needs its own `"$@"`, so its token loops are separate functions
+(`_docopt_note_args`, `_docopt_default_args`) called by `_docopt_each_pattern`.
 
 Variables the caller may set (usually as locals): `DOCOPT_OPTIONS_FIRST=1` (the first positional ends
 option parsing), `DOCOPT_NO_HELP=1`, `DOCOPT_VERSION=TEXT` (enables `--version`), `DOCOPT_CLI_MODE=1` (return
 instead of printing and exiting: `DOCOPT_HELP_REQUESTED`, `DOCOPT_HELP_OUTPUT`, `DOCOPT_VERSION_REQUESTED`).
-`cmd` also reads the option tables, `_docopt_option_index`, `DOCOPT_ARG_KEYS`, `DOCOPT_ARG_REPEAT` and
-`DOCOPT_SEEN`.
+`cmd` also reads the option table (through `_docopt_option_index` and `_docopt_opt`), `DOCOPT_ARG_KEYS`,
+`DOCOPT_ARG_REPEAT` and `DOCOPT_SEEN`.
 
 ## Shell neutrality
 
-`parse` has no shell tests and no shell-only syntax. What differs between shells comes from shlibs:
-`shlibs.compat` (bash-style 0-based arrays, word splitting and silent repeated `local`; a plain call
-in bash, options set in `compat.zsh`), `map.*` for every associative array, `str.regex` instead of
-`BASH_REMATCH`, and `str.words`. Its own indexed tables (`_DO_NAMES`, tokens, ...) are native arrays that
-it indexes directly: that is the one shell-specific assumption, and it is why docopt needs a shell with
-native indexed arrays (bash, bash 3, zsh) and cannot run in dash. Arrays that come back from shlibs
-(`str.words`, via `_docopt_keys`) are `array.*` arrays, which are native in those three shells. A guard,
-`_DOCOPT_LOADED`, makes sourcing `parse` a second time a no-op.
+`parse` has no shell tests. What differs between shells comes from shlibs: `shlibs.compat` (bash-style
+word splitting and silent repeated `local`; a plain call in bash, options set in `compat.zsh`), `array.*`
+for every indexed array, `map.*` for every associative array, `str.regex` instead of `BASH_REMATCH`, and
+`str.words`. It never indexes an array itself (`${a[i]}`, `a+=(...)`, `local -a`): `array.*` arrays are
+native in bash and zsh but ordinary variables in `sh`, so code that reads them directly breaks in `sh`
+(that was the bug when `sh` became a target). `array.*` arrays are global variables in `sh`, so
+`_docopt_expand_pattern`, which recurses in the current shell, keeps its lists of alternatives in
+newline-separated local strings instead. Process substitution (`<(...)`) is not used: bash turns it off in
+POSIX mode, so `_docopt_expand_each` reads from a here-document. The code is still bash-style otherwise
+(`[[ ]]`, `(( ))`, `${x:i:n}`, `local`): it runs in bash, bash 3, zsh and bash's POSIX mode (`sh`), not
+yet in dash. A guard, `_DOCOPT_LOADED`, makes sourcing `parse` a second time a no-op.
 
 ## `cmd`
 
@@ -60,10 +72,13 @@ Names are mangled to valid variable names (`--dry-run` gives `dry_run`, `<name>`
 
 ## Performance
 
-About 50 ms per parse in bash 5, 38 ms in zsh and 68 ms in bash 3.2 (a small usage text, measured with 30
-parses in one process; the cost is mostly pattern expansion and the map calls). On bash 3 each `map.*` call
-is the variable emulation and `str.regex` is the native `.bash3` version; the portable `str.regex` (sed)
-would add about 3 ms per call, which is why bash 3 has its own `.bash3` files for `str.regex` and `str.words`.
+Per parse of the Naval Fate usage on macOS (20 parses in one process): 37 ms in bash 5.3, 45 ms in bash 3.2,
+28 ms in zsh, about 300 ms in `sh`. Moving the tables to `array.*` cost nothing measurable: the alias index
+and the token strings saved as much as the `array.*` calls added (before: 36, 47 and 30 ms). In `sh` the
+cost is mostly the portable `str.regex`, one `sed` process per call (about 3 ms) in `_docopt_read_options`,
+`_docopt_read_usage` and `_docopt_expand_pattern`; the per-token check in `_docopt_tokenize_pattern` is a
+`case` pattern for that reason (with the letters spelled out, since `[A-Z]` can match lower case outside the
+C locale). bash 3 has its own `.bash3` files for `str.regex` and `str.words` for the same reason.
 
 ## Known bugs (marked `xfail_on` in test/unit/docopts)
 

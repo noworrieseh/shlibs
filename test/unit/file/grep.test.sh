@@ -57,7 +57,7 @@ test_reads_standard_input() {
 
 test_perf() {
     case $TEST_SHELL in
-        bash3) _budget=10000 ;;  # no native version: runs grep (about 2.4 ms on macOS)
+        bash3|sh) _budget=10000 ;;  # no native version: runs grep (about 2.4 ms on macOS)
         *) _budget=500 ;;
     esac
     assert_perf "$_budget" 50 'file.grep -v v foo g.txt'

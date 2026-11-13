@@ -59,6 +59,7 @@ test_works_under_shlibs_compat() {
 test_perf() {
     case $TEST_SHELL in
         bash3) _budget=1000 ;;   # about 180 us on macOS, against 6 to 12 us in bash 5 and zsh
+        sh) _budget=500 ;;      # portable default (array.* array): about 70 us on macOS
         *) _budget=50 ;;
     esac
     assert_perf "$_budget" 200 "str.words 'a b  c' w"

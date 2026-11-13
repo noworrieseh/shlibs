@@ -90,11 +90,12 @@ _docopt_cli_shell_quote() {
 # lists are array.* arrays, so array.sort works the same in every shell.
 _docopt_cli_sorted_keys() {
     local key i n
-    local -a doc_keys=()
-    _docopt_keys doc_keys DOCOPT
+    _docopt_keys __docopt_cli_keys DOCOPT
     array.declare __docopt_plain
     array.declare __docopt_counts
-    for key in "${doc_keys[@]}"; do
+    array.length __docopt_cli_keys n
+    for ((i=0; i<n; i++)); do
+        array.get __docopt_cli_keys "$i" key
         case $key in
             *",#") array.push __docopt_counts "$key" ;;
             *)     array.push __docopt_plain "$key" ;;
@@ -102,11 +103,19 @@ _docopt_cli_sorted_keys() {
     done
     array.sort __docopt_plain
     array.sort __docopt_counts
-    _DOCOPT_SORTED_KEYS=()
+    array.declare _DOCOPT_SORTED_KEYS
     array.length __docopt_plain n
-    for ((i=0; i<n; i++)); do array.get __docopt_plain "$i" key; _DOCOPT_SORTED_KEYS+=("$key"); done
+    for ((i=0; i<n; i++)); do array.get __docopt_plain "$i" key; array.push _DOCOPT_SORTED_KEYS "$key"; done
     array.length __docopt_counts n
-    for ((i=0; i<n; i++)); do array.get __docopt_counts "$i" key; _DOCOPT_SORTED_KEYS+=("$key"); done
+    for ((i=0; i<n; i++)); do array.get __docopt_counts "$i" key; array.push _DOCOPT_SORTED_KEYS "$key"; done
+}
+
+# _docopt_cli_unset_value KEY VALUE: status 0 for an option that takes a value, was not given,
+# and has no default (its value is still false): it is printed as an empty string
+_docopt_cli_unset_value() {
+    _docopt_option_index "$1" || return 1
+    _docopt_opt "$REPLY"
+    [[ $_do_takes == 1 && $2 == false ]] && ! map.has DOCOPT_SEEN "$1"
 }
 
 _docopt_cli_mangle() {
@@ -135,23 +144,25 @@ _docopt_cli_repeated_value_array() {
     local base=$1 i
     if map.has DOCOPT_ARG_REPEAT "$base"; then return 0; fi
     if _docopt_option_index "$base"; then
-        i=$REPLY
-        [[ ${_DO_REPEAT[i]} == 1 && ${_DO_TAKES[i]} == 1 ]] && return 0
+        _docopt_opt "$REPLY"
+        [[ $_do_repeat == 1 && $_do_takes == 1 ]] && return 0
     fi
     return 1
 }
 
 _docopt_cli_emit_assoc() {
-    local name=$1 no_declare=$2 key qkey qvalue value
+    local name=$1 no_declare=$2 key qkey qvalue value s ns
     str.regex "$name" '^[A-Za-z_][A-Za-z0-9_]*$' REPLY || { printf "docopt.bash: invalid Bash identifier: '%s'\n" "$name" >&2; return 1; }
     ((no_declare)) || printf 'declare -A %s\n' "$name"
     _docopt_cli_sorted_keys
-    for key in "${_DOCOPT_SORTED_KEYS[@]}"; do
+    array.length _DOCOPT_SORTED_KEYS ns
+    for ((s=0; s<ns; s++)); do
+        array.get _DOCOPT_SORTED_KEYS "$s" key
         _docopt_cli_shell_quote "$key"; qkey=$REPLY
         map.get DOCOPT "$key" value
         if [[ $key == *",#" ]]; then qvalue=$value
         elif str.regex "$key" ',[0-9]+$' REPLY; then _docopt_cli_shell_quote "$value"; qvalue=$REPLY
-        elif _docopt_option_index "$key" && [[ ${_DO_TAKES[REPLY]} == 1 && $value == false ]] && ! map.has DOCOPT_SEEN "$key"; then qvalue=''
+        elif _docopt_cli_unset_value "$key" "$value"; then qvalue=''
         elif [[ $value == true || $value == false ]] && _docopt_cli_is_boolean "$key"; then qvalue=$value
         else _docopt_cli_shell_quote "$value"; qvalue=$REPLY
         fi
@@ -162,19 +173,23 @@ _docopt_cli_emit_assoc() {
 }
 
 _docopt_cli_is_boolean() {
-    local key=$1 i
-    for ((i=0; i<${#_DO_NAMES[@]}; i++)); do
-        [[ ${_DO_NAMES[i]} == "$key" && ${_DO_TAKES[i]} == 0 ]] && return 0
+    local key=$1 i n
+    array.length _DO_NAMES n
+    for ((i=0; i<n; i++)); do
+        _docopt_opt "$i"
+        [[ $_do_name == "$key" && $_do_takes == 0 ]] && return 0
     done
     map.has DOCOPT_ARG_KEYS "$key" && [[ $key != '<'*'>' ]] && return 0
     return 1
 }
 
 _docopt_cli_emit_globals() {
-    local prefix=$1 no_mangle=$2 key base value name qvalue count i array_value elem
+    local prefix=$1 no_mangle=$2 key base value name qvalue count i array_value elem s ns
     local used=' '
     _docopt_cli_sorted_keys
-    for key in "${_DOCOPT_SORTED_KEYS[@]}"; do
+    array.length _DOCOPT_SORTED_KEYS ns
+    for ((s=0; s<ns; s++)); do
+        array.get _DOCOPT_SORTED_KEYS "$s" key
         # Repeat-value elements are emitted with their count entry.
         [[ $key == *,[0-9]* ]] && continue
         base=$key; map.get DOCOPT "$key" value; array_value=0
@@ -198,7 +213,7 @@ _docopt_cli_emit_globals() {
             done
             printf ')\n'
         else
-            if _docopt_option_index "$base" && [[ ${_DO_TAKES[REPLY]} == 1 && $value == false ]] && ! map.has DOCOPT_SEEN "$base"; then qvalue=''
+            if _docopt_cli_unset_value "$base" "$value"; then qvalue=''
             elif [[ $key == *",#" || ( $value == true || $value == false ) ]] && _docopt_cli_is_boolean "$base"; then qvalue=$value
             else _docopt_cli_shell_quote "$value"; qvalue=$REPLY
             fi
@@ -211,11 +226,11 @@ _docopt_cli_main() {
     local help_msg='' version_msg='' separator='----' assoc_name='' prefix=''
     local no_declare=0 no_mangle=0 no_help=0 options_first=0 debug=0 colon_seen=0
     local token next input rest key
-    local debug_value
-    local -a target_argv=() debug_keys=()
+    local debug_value i n
+    # after the ':' the rest of "$@" are the arguments to parse (nothing below shifts them)
     while (($#)); do
         token=$1; shift
-        if [[ $token == : ]]; then colon_seen=1; target_argv=("$@"); break; fi
+        if [[ $token == : ]]; then colon_seen=1; break; fi
         case $token in
             -h|--help)
                 if (($#)) && [[ $1 != : && ( $1 == - || $1 != -* ) ]]; then help_msg=$1; shift
@@ -268,9 +283,9 @@ _docopt_cli_main() {
     local DOCOPT_NO_HELP=$no_help DOCOPT_VERSION=$version_msg DOCOPT_CLI_MODE=1
     DOCOPT_VERSION_REQUESTED=0 DOCOPT_HELP_OUTPUT=''
     if ((options_first)); then
-        docopt_parse_options_first "$help_msg" "${target_argv[@]}" || return $?
+        docopt_parse_options_first "$help_msg" "$@" || return $?
     else
-        docopt_parse "$help_msg" "${target_argv[@]}" || return $?
+        docopt_parse "$help_msg" "$@" || return $?
     fi
     if ((DOCOPT_HELP_REQUESTED)) && [[ -n $DOCOPT_HELP_OUTPUT ]]; then
         _docopt_cli_shell_quote "$DOCOPT_HELP_OUTPUT"
@@ -284,8 +299,12 @@ _docopt_cli_main() {
     fi
     if ((debug)); then
         printf 'docopt.bash debug: parsed arguments\n'
-        _docopt_keys debug_keys DOCOPT
-        for key in "${debug_keys[@]}"; do map.get DOCOPT "$key" debug_value; printf '  %s = %s\n' "$key" "$debug_value"; done
+        _docopt_keys __docopt_debug_keys DOCOPT
+        array.length __docopt_debug_keys n
+        for ((i=0; i<n; i++)); do
+            array.get __docopt_debug_keys "$i" key
+            map.get DOCOPT "$key" debug_value; printf '  %s = %s\n' "$key" "$debug_value"
+        done
     fi
     if [[ -n $assoc_name ]]; then _docopt_cli_emit_assoc "$assoc_name" "$no_declare"
     else _docopt_cli_emit_globals "$prefix" "$no_mangle"

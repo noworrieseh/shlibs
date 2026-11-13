@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the shlibs unit tests in every configured shell.
 #
-#   test/run.sh [-s "SHELLS"] [-p SCALE] [-v] [-x] [-l] [SELECTOR...]
+#   test/run.sh [-s "SHELLS"] [-p SCALE] [-P] [-v] [-x] [-l] [SELECTOR...]
 #   test/run.sh -b [-s "SHELLS"] [LIBRARY...]
 #
 #   SELECTOR   a module (map) or one function (map.get); default: everything
@@ -10,6 +10,8 @@
 #   -s SHELLS  shells to use, e.g. "zsh bash" (default: all in test/shells.conf)
 #   -p SCALE   multiply every performance budget by SCALE (default 1, or
 #              $TEST_PERF_SCALE): 4 on a slow machine, 0 skips performance tests
+#   -P         do not run the performance tests (test_perf*) at all; they are reported as
+#              skipped (faster than -p 0, which still runs each test's setup)
 #   -v         list every test, not just failures, with measured performance
 #   -x         also list expected failures (xfail) and skips with their reasons
 #   -l         list the test files that would run, then exit
@@ -23,11 +25,12 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd) || exit 1
 cd "$ROOT" || exit 1
 
 VERBOSE=0 SHOWX=0 LIST=0 BENCH=0 WANT_SHELLS=""
-PERF_SCALE=${TEST_PERF_SCALE:-1}
-while getopts "s:p:bvxlh" opt; do
+PERF_SCALE=${TEST_PERF_SCALE:-1} NO_PERF=0
+while getopts "s:p:Pbvxlh" opt; do
     case $opt in
         s) WANT_SHELLS=$OPTARG ;;
         p) PERF_SCALE=$OPTARG ;;
+        P) NO_PERF=1 ;;
         b) BENCH=1 VERBOSE=1 ;;
         v) VERBOSE=1 ;;
         x) SHOWX=1 ;;
@@ -110,7 +113,7 @@ while [ "$i" -lt "${#SHELL_NAMES[@]}" ]; do
     for file in "${FILES[@]}"; do
         label=${file#test/unit/}; label=${label#test/}
         label=${label%.test.sh}; label=${label%.bench.sh}; label=${label//\//.}
-        TEST_SHELL=$sname TEST_SHELL_CMD=$scmd TEST_PERF_SCALE=$PERF_SCALE "$scmd" test/framework/harness.sh "$ROOT/$file" > "$TMP/out" 2> "$TMP/err" < /dev/null
+        TEST_SHELL=$sname TEST_SHELL_CMD=$scmd TEST_PERF_SCALE=$PERF_SCALE TEST_NO_PERF=$NO_PERF "$scmd" test/framework/harness.sh "$ROOT/$file" > "$TMP/out" 2> "$TMP/err" < /dev/null
 
         if ! grep -q '^@@ END' "$TMP/out"; then
             fail=$((fail + 1))

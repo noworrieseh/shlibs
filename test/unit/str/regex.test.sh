@@ -33,5 +33,9 @@ test_works_under_shlibs_compat() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    assert_perf 100 500 "str.regex abc123 '([0-9]+)' v"
+    case $TEST_SHELL in
+        sh) _budget=25000 _n=20 ;;   # portable default runs a process: about 2.8 ms on macOS
+        *) _budget=100 _n=500 ;;
+    esac
+    assert_perf "$_budget" "$_n" "str.regex abc123 '([0-9]+)' v"
 }

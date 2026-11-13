@@ -1,0 +1,28 @@
+
+# optionuse OPT...   turn shell options on, remembering how to put each one back;
+# optiondone restores the last group.  Status 1 (nothing changed) for an unknown option.
+#
+# Portable default (POSIX sh): only `set -o` options (errexit, noglob, nounset, ...), since POSIX
+# sh has no shopt; a shopt name such as extglob is unknown here.  Reading the options costs one
+# subshell per call ($(set +o)), so the .bash and .zsh versions are used where they exist.
+# The stack is a string with one entry (restore commands) per line, not an array.
+__shlibs_optionuse() {
+    __ou_state="$(set +o)
+"
+    __ou_saved=
+    for __ou_opt in "$@"; do
+        case $__ou_state in
+            *"set -o $__ou_opt
+"*) __ou_saved="${__ou_saved}set -o $__ou_opt;" ;;
+            *"set +o $__ou_opt
+"*) __ou_saved="${__ou_saved}set +o $__ou_opt;" ;;
+            *) eval "$__ou_saved"; return 1 ;;   # not a set -o option: undo what changed
+        esac
+        set -o "$__ou_opt" 2>/dev/null || { eval "$__ou_saved"; return 1; }
+    done
+    __SHLIBS_OPT_STACK="${__SHLIBS_OPT_STACK:-}${__ou_saved}
+"
+}
+
+# Same name as the bash version, so code shared between shells can call it.
+optionuse() { __shlibs_optionuse "$@"; }

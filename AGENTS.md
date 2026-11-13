@@ -14,10 +14,11 @@ avoid forking a subshell on hot paths.
 | `bash` | bash 4.3+ |
 | `bash3` | bash 3.2 and 4.0 to 4.2: native indexed arrays, `[[ =~ ]]` and `printf -v`, but no namerefs, no associative arrays, no `${x,,}` |
 | `zsh` | zsh 5.9 |
-| `sh` | reserved for dash, ksh and other POSIX shells, once shlibs itself loads there |
+| `sh` | POSIX sh: today `/bin/sh` (on macOS bash 3.2 in POSIX mode, or any bash started with `--posix`); dash and ksh later. Only the default files load (and any `name.sh`) |
 
-`SHLIBS_SHELL` is the shell's real name (`bash`, `zsh`). The test framework labels its shells the same
-way (`bash`, `bash3`, `zsh`; see `test/shells.conf`).
+`SHLIBS_SHELL` is the shell's real name (`bash`, `zsh`): it stays `bash` in bash's POSIX mode, where
+`SHLIBS_SHELL_INT` is `sh`. The test framework labels its shells the same way (`bash`, `bash3`, `zsh`,
+`sh`; see `test/shells.conf`), and every unit test runs under `sh` too.
 
 **File naming rule.** A function's implementation is a file in `lib/<library>/`. The file with no
 extension is the default and must work in every shell, including POSIX sh (no arrays, `local`,
@@ -30,10 +31,11 @@ code also works in bash 3. A variant that would only repeat another one sources 
 per-shell subdirectories, and keep every variant defining the same function name (`__lib_func`) and
 behaving the same.
 
-ksh and dash are planned but not supported: shlibs itself (the loader, `local`, `[[ ]]`, aliases) does not
-load in them yet. The defaults in `lib/array`, `lib/map`, `lib/str` and `lib/time` are already POSIX sh:
-`test/posix/{array,map,str}.sh` source them directly and are run by `test/unit/<library>/posix.test.sh`
-under every POSIX shell that is installed. Do not add syntax that only one shell accepts outside a per-shell
+The `sh` target runs the defaults, but in bash: bash's POSIX mode still accepts `local`, `[[ ]]` and
+arrays, so it shows that a default behaves correctly, not that it is strictly POSIX. ksh and dash are
+planned but not supported: shlibs itself (the loader, `local`, `[[ ]]`, aliases) does not load in them yet,
+and nothing tests them, so keep bash-only syntax out of the default files by review. Under `sh`, bash's POSIX mode also turns off process substitution (`<(...)`): read a command's
+output from a here-document instead. Do not add syntax that only one shell accepts outside a per-shell
 file.
 
 ## Layout
@@ -140,6 +142,7 @@ test/run.sh map.get         # one function
 test/run.sh -s "zsh bash"   # choose shells (options go before the selector)
 test/run.sh -v              # list each test with measured performance;  -x  list expected failures and skips
 test/run.sh -p 4            # multiply every performance budget by 4 (slow machine); -p 0 skips them
+test/run.sh -P              # do not run the performance tests at all (reported as skipped)
 test/run.sh -b map          # benchmark lib/map against native associative arrays (test/bench)
 ```
 
@@ -196,8 +199,8 @@ test_perf() {
   budget with a `case $TEST_SHELL` and say why in a comment. When a function gets faster, lower its budget.
 - `TEST_PERF_SCALE` (`run.sh -p`) multiplies every budget: use it on slow hardware (a G5) rather than
   raising budgets in the tests.
-- Clock: `$EPOCHREALTIME` in bash 5+, `zsh/datetime` in zsh, `perl -MTime::HiRes` in bash 3 and 4
-  (in `test/framework/compat.sh`). Without one, the perf tests are skipped.
+- Clock: `time.now` (`lib/time/now*`): `$EPOCHREALTIME` in bash 5+, `zsh/datetime` in zsh, perl's
+  `Time::HiRes` elsewhere (one process per reading). Without a sub-second clock the perf tests are skipped.
 
 ### Benchmarks
 

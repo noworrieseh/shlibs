@@ -37,7 +37,7 @@ test_prints_without_output_variable() {
 }
 
 test_works_when_ksh_arrays_is_set() {
-    skip_on "bash bash3" "ksh_arrays is a zsh option" && return 0
+    skip_on "bash bash3 sh" "ksh_arrays is a zsh option" && return 0
     map.declare T
     map.set T alpha 1
     map.set T beta 2
@@ -58,7 +58,7 @@ test_works_when_ksh_arrays_is_set() {
 test_perf() {
     map.declare T; i=0; while [ "$i" -lt 50 ]; do map.set T "k$i" "v$i"; i=$((i + 1)); done
     case $TEST_SHELL in
-        bash3) _budget=5000 ;;
+        bash3|sh) _budget=5000 ;;
         *) _budget=100 ;;
     esac
     assert_perf "$_budget" 50 'map.keys T K' 'keys of 50'

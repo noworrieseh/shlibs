@@ -158,6 +158,12 @@ fixture() {
 
 # ---- performance -------------------------------------------------------------
 
+# __t_clock: set __T_NOW to the current time in microseconds, with time.now (imported by
+# harness.sh; called by its function name, since aliases defined after this file is read
+# would not expand here).  Fails when the clock only has whole seconds, so the
+# performance tests are skipped rather than measured with it.
+__t_clock() { __time_now __T_NOW; }
+
 # __t_centi VALUE: "2.5" -> __T_CENTI=250 (hundredths; at most two decimals kept)
 __t_centi() {
     case $1 in

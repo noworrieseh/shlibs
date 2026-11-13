@@ -16,7 +16,7 @@ test_symlinked_directory_is_resolved() {
 }
 
 test_missing_directory_is_reported() {
-    xfail_on "bash bash3" "realpath calls print, which only exists in zsh"
+    xfail_on "bash bash3 sh" "realpath calls print, which only exists in zsh"
     run 'shlibs.realpath nosuchdir/x'
     assert_contains "$OUT" "does not exist"
 }

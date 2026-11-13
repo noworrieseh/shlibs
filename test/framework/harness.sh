@@ -21,6 +21,7 @@ trap 'rm -rf "$TEST_TMP"' EXIT
 
 . ./test/framework/compat.sh
 . ./shlibs
+shlibs.import time.now      # the clock for perf / assert_perf (test/framework/assert.sh)
 
 sed -n 's/^# *import: *//p' "$TEST_FILE" > "$TEST_TMP/imports"
 while IFS= read -r __t_mod; do
@@ -73,6 +74,14 @@ __t_exec() {
 }
 
 for __t_name in $(__t_functions test_); do
+    # run.sh -P: report the performance tests as skipped without running them
+    case $__t_name in
+        test_perf*)
+            if [ "${TEST_NO_PERF:-0}" = 1 ]; then
+                printf '@@ SKIP %s\n  performance tests not run (test/run.sh -P)\n' "$__t_name"
+                continue
+            fi ;;
+    esac
     __t_exec "$__t_name"
 done
 

@@ -19,7 +19,7 @@ test_literal_text_and_several_fields() {
 # bash3 has no printf %(fmt)T: the portable default runs date(1), one fork.
 test_perf() {
     case $TEST_SHELL in
-        bash3) _budget=10000 ;;  # no printf %()T in bash 3: runs date (about 2 ms on macOS)
+        bash3|sh) _budget=10000 ;;  # no printf %()T in bash 3: runs date (about 2 ms on macOS)
         *) _budget=1000 ;;   # printf %()T / strftime: about 220 us on macOS
     esac
     assert_perf "$_budget" 200 'time.date %Y'

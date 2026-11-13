@@ -1,0 +1,21 @@
+
+# optiondone   undo the last optionuse (see lib/shlibs/optionuse).  Status 1 if there is none.
+#
+# Portable default (POSIX sh): the stack is a string with one entry per line.
+__shlibs_optiondone() {
+    [ -n "${__SHLIBS_OPT_STACK:-}" ] || return 1
+    __od_rest=${__SHLIBS_OPT_STACK%"
+"}
+    __od_last=${__od_rest##*"
+"}
+    case $__od_rest in
+        *"
+"*) __SHLIBS_OPT_STACK="${__od_rest%"
+"*}
+" ;;
+        *) __SHLIBS_OPT_STACK= ;;
+    esac
+    eval "$__od_last"
+}
+
+optiondone() { __shlibs_optiondone "$@"; }

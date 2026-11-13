@@ -34,5 +34,4 @@ process. When two variants exist they must behave identically.
 
 ## Tests
 
-`test/unit/str/*.test.sh` (all shells) and `test/posix/str.sh` (the defaults, plus `time.date`), run by
-`test/unit/str/posix.test.sh` under dash, ksh, the system sh, `bash --posix` and zsh in sh emulation.
+`test/unit/str/*.test.sh` (all shells; `sh` runs them against the default files).

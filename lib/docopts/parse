@@ -15,14 +15,16 @@
 #   DOCOPT_CLI_MODE=1        return instead of printing and exiting: help sets
 #                            DOCOPT_HELP_REQUESTED and DOCOPT_HELP_OUTPUT, --version sets
 #                            DOCOPT_VERSION_REQUESTED (this is how lib/docopts/cmd uses it)
-# lib/docopts/cmd also reads the option table (_DO_NAMES, _DO_TAKES, _DO_REPEAT,
-# _docopt_option_index) and the DOCOPT_ARG_KEYS, DOCOPT_ARG_REPEAT and DOCOPT_SEEN arrays.
+# lib/docopts/cmd also reads the option table (the array.* arrays _DO_NAMES, _DO_TAKES,
+# _DO_REPEAT, and _docopt_option_index / _docopt_opt) and the maps DOCOPT_ARG_KEYS,
+# DOCOPT_ARG_REPEAT and DOCOPT_SEEN.
 #
 # This file does not know which shell it runs in; that is shlibs' job.  Shell
 # differences come from shlibs: shlibs.compat (bash-style array and word-splitting
-# semantics), array.* (associative arrays), str.regex and str.words.  Keep it that way:
-# do not test for a shell here, and use those functions instead of BASH_REMATCH,
-# read -a, ${!array[@]} and similar.
+# semantics), array.* (indexed arrays), map.* (associative arrays), str.regex and str.words.
+# Keep it that way: do not test for a shell here, never index an array directly (${a[i]},
+# a+=(...), local -a), and use those functions instead of BASH_REMATCH, read -a,
+# ${!array[@]} and similar.
 
 #shlibs.import docopts
 
@@ -60,10 +62,11 @@ if ! alias shlibs.import >/dev/null 2>&1; then
     echo "docopts/parse is a shlibs library: use shlibs.import docopts, or run lib/docopts/cmd" >&2
     return 2 2>/dev/null || exit 2
 fi
-shlibs.import shlibs.compat map str.regex str.words
+# array: the portable str.words (POSIX sh) builds an array.* array
+shlibs.import shlibs.compat map array str.regex str.words
 
-# The keys of an array.* associative array, as a real array.  map.keys stores a
-# string or an array depending on the shell; "${var[*]}" is the keys either way.
+# The keys of a map.* map, as an array.* array.  map.keys stores a string or an array
+# depending on the shell; "${var[*]}" is the keys either way.
 _docopt_keys() {
     map.keys "$2" __docopt_keys
     str.words "${__docopt_keys[*]}" "$1"
@@ -71,8 +74,33 @@ _docopt_keys() {
 
 docopt_usage_error() { printf 'docopt: %s\n' "$1" >&2; return 64; }
 
+# The option table: one entry per option, in the array.* arrays _DO_NAMES (canonical name),
+# _DO_ALIASES (the spellings, comma separated), _DO_TAKES (1 if it takes a value),
+# _DO_DEFAULTS and _DO_REPEAT (1 if it may repeat).  The map _DO_INDEX gives the entry of
+# every spelling, so a lookup is one map.get rather than a walk over the table.
+
+# _docopt_add_option NAME ALIASES TAKES DEFAULT: append an entry and index its spellings.
+_docopt_add_option() {
+    local __ao_i __ao_a
+    array.length _DO_NAMES __ao_i
+    array.push _DO_NAMES "$1"; array.push _DO_ALIASES "$2"; array.push _DO_TAKES "$3"
+    array.push _DO_DEFAULTS "$4"; array.push _DO_REPEAT 0
+    for __ao_a in ${2//,/ }; do
+        __ao_a=${__ao_a%%=*}; __ao_a=${__ao_a%%\[*}
+        # the first entry that has a spelling keeps it, as the old walk over the table did
+        map.has _DO_INDEX "$__ao_a" || map.set _DO_INDEX "$__ao_a" "$__ao_i"
+    done
+}
+
+# _docopt_opt IDX: entry IDX of the table in _do_name, _do_takes, _do_repeat, _do_default
+_docopt_opt() {
+    array.get _DO_NAMES "$1" _do_name; array.get _DO_TAKES "$1" _do_takes
+    array.get _DO_REPEAT "$1" _do_repeat; array.get _DO_DEFAULTS "$1" _do_default
+}
+
 _docopt_read_options() {
-    _DO_NAMES=() _DO_ALIASES=() _DO_TAKES=() _DO_DEFAULTS=() _DO_REPEAT=()
+    array.declare _DO_NAMES; array.declare _DO_ALIASES; array.declare _DO_TAKES
+    array.declare _DO_DEFAULTS; array.declare _DO_REPEAT; map.clear _DO_INDEX
     local line opt_aliases canonical takes default token in_options=0
     while IFS= read -r line || [[ -n $line ]]; do
         if str.regex "$line" '^[[:space:]]*Options:[[:space:]]*$' REPLY; then in_options=1; continue; fi
@@ -93,21 +121,15 @@ _docopt_read_options() {
         fi
         if [[ $opt_aliases == *'<'*'>'* || $opt_aliases == *'='* ]] || str.regex "$opt_aliases" '[[:space:]][A-Z][A-Z0-9_-]*' REPLY; then takes=1; fi
         if str.regex "$line" '\[default:[[:space:]]*([^]]*)\]' REPLY; then default=$REPLY; fi
-        _DO_NAMES+=("$canonical") _DO_ALIASES+=("$opt_aliases") _DO_TAKES+=("$takes") _DO_DEFAULTS+=("$default") _DO_REPEAT+=(0)
+        _docopt_add_option "$canonical" "$opt_aliases" "$takes" "$default"
     done <<< "$1"
 }
 
+# _docopt_option_index SPELLING: the table entry of an option in REPLY (-1 and status 1 if none)
 _docopt_option_index() {
-    local wanted=$1 i alias a
-    REPLY=-1
-    for ((i=0; i<${#_DO_NAMES[@]}; i++)); do
-        alias=${_DO_ALIASES[i]//,/ }
-        for a in $alias; do
-            a=${a%%=*}; a=${a%%\[*}
-            if [[ $a == "$wanted" ]]; then REPLY=$i; return 0; fi
-        done
-    done
-    return 1
+    # map.get gives an empty string for a missing key, with status 0: map.has is the test
+    map.has _DO_INDEX "$1" || { REPLY=-1; return 1; }
+    map.get _DO_INDEX "$1" REPLY
 }
 
 _docopt_read_usage() {
@@ -127,6 +149,33 @@ _docopt_read_usage() {
     done <<< "$1"
     [[ -n $body ]] || return 1
     printf '%s\n' "$body"
+}
+
+# _docopt_expand_each PATTERN: expand PATTERN, then expand each line of the result again.
+# Reads the lines from a here-document, not process substitution (<(...)), which POSIX sh and
+# bash in POSIX mode do not have.
+_docopt_expand_each() {
+    local __dx_out __dx_item
+    __dx_out=$(_docopt_expand_pattern "$1")
+    [ -n "$__dx_out" ] || return 0
+    while IFS= read -r __dx_item; do
+        _docopt_expand_pattern "$__dx_item"
+    done <<__DX_EOF__
+$__dx_out
+__DX_EOF__
+}
+
+# _docopt_expand_list PREFIX SUFFIX LIST: _docopt_expand_each "PREFIX ITEM SUFFIX" for each
+# line of LIST.  _docopt_expand_pattern recurses in the current shell, so its lists of
+# alternatives are newline-separated strings in locals, not array.* arrays (which are global
+# variables in POSIX sh and would be overwritten by the recursion).
+_docopt_expand_list() {
+    local __dl_item
+    while IFS= read -r __dl_item; do
+        _docopt_expand_each "$1 $__dl_item $2"
+    done <<__DL_EOF__
+$3
+__DL_EOF__
 }
 
 # Recursively expand one optional group or one parenthesized alternative.
@@ -163,32 +212,31 @@ _docopt_expand_pattern() {
             local repeat_tail=$suffix
             repeat_tail=${repeat_tail#"${repeat_tail%%[![:space:]]*}"}
             repeat_tail=${repeat_tail#...}
-            while IFS= read -r item; do _docopt_expand_pattern "$item"; done < <(_docopt_expand_pattern "$prefix $repeat_tail")
-            while IFS= read -r item; do _docopt_expand_pattern "$item"; done < <(_docopt_expand_pattern "$prefix $inner ... $repeat_tail")
+            _docopt_expand_each "$prefix $repeat_tail"
+            _docopt_expand_each "$prefix $inner ... $repeat_tail"
             return 0
         fi
         # A short option bundle in brackets makes each option independently optional.
         if str.regex "$inner" '^[[:space:]]*-[[:alpha:]]{2,}[[:space:]]*$' REPLY; then
-            local cluster=${inner//[[:space:]]/} char cluster_groups='' cluster_ok=1 cluster_idx
+            local cluster=${inner//[[:space:]]/} char cluster_groups='' cluster_ok=1 cluster_takes
             cluster=${cluster#-}
             while [[ -n $cluster ]]; do
                 char=-${cluster:0:1}; cluster=${cluster:1}
                 if _docopt_option_index "$char"; then
-                    cluster_idx=$REPLY
-                    [[ ${_DO_TAKES[cluster_idx]} == 0 ]] || cluster_ok=0
+                    array.get _DO_TAKES "$REPLY" cluster_takes
+                    [[ $cluster_takes == 0 ]] || cluster_ok=0
                 else cluster_ok=0
                 fi
                 cluster_groups+=" [$char]"
             done
             if ((cluster_ok)); then
-                while IFS= read -r item; do _docopt_expand_pattern "$item"; done < <(_docopt_expand_pattern "$prefix $cluster_groups $suffix")
+                _docopt_expand_each "$prefix $cluster_groups $suffix"
                 return 0
             fi
         fi
-        while IFS= read -r item; do _docopt_expand_pattern "$item"; done < <(_docopt_expand_pattern "$prefix$suffix")
+        _docopt_expand_each "$prefix$suffix"
         # A choice inside an optional group means zero or one of the branches.
-        local -a optional_alternatives=()
-        local optional_part='' optional_depth=0 optional_char
+        local optional_alternatives='' optional_part='' optional_depth=0 optional_char
         for ((i=0; i<${#inner}; i++)); do
             optional_char=${inner:$i:1}
             if [[ $optional_char == '<' ]]; then
@@ -198,33 +246,32 @@ _docopt_expand_pattern() {
             fi
             [[ $optional_char == '[' || $optional_char == '(' ]] && ((optional_depth+=1))
             [[ $optional_char == ']' || $optional_char == ')' ]] && ((optional_depth-=1))
-            if [[ $optional_char == '|' && $optional_depth == 0 ]]; then optional_alternatives+=("$optional_part"); optional_part=''
+            if [[ $optional_char == '|' && $optional_depth == 0 ]]; then optional_alternatives+=$optional_part$'\n'; optional_part=''
             else optional_part+=$optional_char; fi
         done
-        optional_alternatives+=("$optional_part")
-        for optional_part in "${optional_alternatives[@]}"; do
-            while IFS= read -r item; do _docopt_expand_pattern "$item"; done < <(_docopt_expand_pattern "$prefix $optional_part $suffix")
-        done
+        optional_alternatives+=$optional_part
+        _docopt_expand_list "$prefix" "$suffix" "$optional_alternatives"
         return 0
     fi
     # Split alternatives at top-level bars, preserving nested groups.
-    local -a alternatives=()
-    local alt='' d=0 c
+    local alternatives='' alt='' d=0 c
     for ((i=0; i<${#inner}; i++)); do
         c=${inner:$i:1}
         if [[ $c == '<' ]]; then alt+=$c; while ((i+1<${#inner})); do ((i+=1)); c=${inner:$i:1}; alt+=$c; [[ $c == '>' ]] && break; done; continue; fi
         if [[ $c == '[' || $c == '(' ]]; then ((d+=1)); fi
         if [[ $c == ']' || $c == ')' ]]; then ((d-=1)); fi
-        if [[ $c == '|' && $d == 0 ]]; then alternatives+=("$alt"); alt=''; else alt+=$c; fi
+        if [[ $c == '|' && $d == 0 ]]; then alternatives+=$alt$'\n'; alt=''; else alt+=$c; fi
     done
-    alternatives+=("$alt")
-    for alt in "${alternatives[@]}"; do
-        while IFS= read -r item; do _docopt_expand_pattern "$item"; done < <(_docopt_expand_pattern "$prefix $alt $suffix")
-    done
+    alternatives+=$alt
+    _docopt_expand_list "$prefix" "$suffix" "$alternatives"
 }
 
+# _docopt_tokenize_pattern PATTERN: its tokens in REPLY, separated by single spaces.  A token
+# never contains white space, so callers walk them as positional parameters (set -f, then
+# set -- $REPLY, then shift), which is native speed in every shell and needs no array.  An
+# upper-case word becomes {WORD}.
 _docopt_tokenize_pattern() {
-    local pattern=$1 normalized='' i c
+    local pattern=$1 normalized='' tokens='' i c token
     for ((i=0; i<${#pattern}; i++)); do
         c=${pattern:$i:1}
         if [[ $c == '<' ]]; then
@@ -234,14 +281,25 @@ _docopt_tokenize_pattern() {
         fi
     done
     normalized=${normalized//.../ ... }
-    local -a raw_tokens=() normalized_tokens=()
-    local token
-    str.words "$normalized" raw_tokens
-    for token in "${raw_tokens[@]}"; do
-        if str.regex "$token" '^[A-Z][A-Z0-9_-]*$' REPLY; then token="{$token}"; fi
-        normalized_tokens+=("$token")
+    local __tk_opts=$- IFS=' 	
+'
+    set -f
+    set -- $normalized
+    case $__tk_opts in *f*) ;; *) set +f ;; esac
+    for token in "$@"; do
+        # an upper-case word (^[A-Z][A-Z0-9_-]*$) is an argument: a case pattern, not str.regex,
+        # since this runs for every token and the portable str.regex costs a process
+        # (letters spelled out: a range like [A-Z] can match lower case outside the C locale)
+        case $token in
+            [ABCDEFGHIJKLMNOPQRSTUVWXYZ]*)
+                case ${token#?} in
+                    *[!ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-]*) ;;
+                    *) token="{$token}" ;;
+                esac ;;
+        esac
+        tokens+=" $token"
     done
-    REPLY_ARRAY=("${normalized_tokens[@]}")
+    REPLY=${tokens# }
 }
 
 _docopt_arg_key() {
@@ -251,11 +309,17 @@ _docopt_arg_key() {
 }
 
 _docopt_add_implicit_options() {
-    local pattern token i canonical takes next nextnext cluster char idx
-    for pattern in "${_DO_PATTERNS[@]}"; do
+    local pattern token p np canonical takes next nextnext cluster char idx idx_takes __w
+    local IFS=' 	
+'
+    array.length _DO_PATTERNS np
+    for ((p=0; p<np; p++)); do
+        array.get _DO_PATTERNS "$p" pattern
         _docopt_tokenize_pattern "$pattern"
-        for ((i=1; i<${#REPLY_ARRAY[@]}; i++)); do
-            token=${REPLY_ARRAY[i]}; next=${REPLY_ARRAY[i+1]-}; nextnext=${REPLY_ARRAY[i+2]-}
+        __w=$-; set -f; set -- $REPLY; case $__w in *f*) ;; *) set +f ;; esac
+        shift    # the program name
+        while (($#)); do
+            token=$1; next=${2-}; nextnext=${3-}; shift
             [[ $token == -* && $token != '-' && $token != '...' ]] || continue
             canonical=${token%%=*}; takes=0
             [[ $token == *=* ]] && takes=1
@@ -265,29 +329,33 @@ _docopt_add_implicit_options() {
                 cluster=${canonical#-}
                 while [[ -n $cluster ]]; do
                     char=-${cluster:0:1}; cluster=${cluster:1}
-                    if ! _docopt_option_index "$char"; then
-                        _DO_NAMES+=("$char") _DO_ALIASES+=("$char") _DO_TAKES+=(0) _DO_DEFAULTS+=(false) _DO_REPEAT+=(0)
-                    fi
+                    _docopt_option_index "$char" || _docopt_add_option "$char" "$char" 0 false
                 done
                 continue
             fi
-            if ! _docopt_option_index "$canonical"; then
-                _DO_NAMES+=("$canonical") _DO_ALIASES+=("$canonical") _DO_TAKES+=("$takes") _DO_DEFAULTS+=(false) _DO_REPEAT+=(0)
-            fi
+            _docopt_option_index "$canonical" || _docopt_add_option "$canonical" "$canonical" "$takes" false
             _docopt_option_index "$canonical" && idx=$REPLY
-            if [[ $next == '...' || ( ${_DO_TAKES[idx]} == 1 && ( $next == '<'*'>' || $next == '{'*'}' ) && $nextnext == '...' ) ]]; then
-                _DO_REPEAT[idx]=1
+            array.get _DO_TAKES "$idx" idx_takes
+            if [[ $next == '...' || ( $idx_takes == 1 && ( $next == '<'*'>' || $next == '{'*'}' ) && $nextnext == '...' ) ]]; then
+                array.set _DO_REPEAT "$idx" 1
             fi
         done
     done
 }
 
+# _docopt_count_value KEY VALUE: append VALUE to the repeated option KEY (KEY,0 KEY,1 ... KEY,#)
+_docopt_count_value() {
+    local __cv_n
+    map.get DOCOPT "$1,#" __cv_n; __cv_n=${__cv_n:-0}
+    map.set DOCOPT "$1,$__cv_n" "$2"; map.set DOCOPT "$1,#" $((__cv_n+1))
+}
+
 _docopt_parse_argv() {
     local end_options=0 token name value idx short rest key count
-    DOCOPT_POSITIONALS=(); map.clear DOCOPT_SEEN
+    array.declare DOCOPT_POSITIONALS; map.clear DOCOPT_SEEN
     while (($#)); do
         token=$1; shift
-        if ((end_options)); then DOCOPT_POSITIONALS+=("$token"); continue; fi
+        if ((end_options)); then array.push DOCOPT_POSITIONALS "$token"; continue; fi
         if [[ ${DOCOPT_NO_HELP:-0} != 1 && ( $token == --help || $token == -h ) ]]; then DOCOPT_HELP_REQUESTED=1; return 0; fi
         if [[ ${DOCOPT_NO_HELP:-0} != 1 && -n ${DOCOPT_VERSION:-} && $token == --version ]]; then
             if [[ ${DOCOPT_CLI_MODE:-0} == 1 ]]; then DOCOPT_VERSION_REQUESTED=1; return 0; fi
@@ -302,26 +370,22 @@ _docopt_parse_argv() {
         if [[ $token == --*=* ]]; then
             name=${token%%=*}; value=${token#*=}
             _docopt_option_index "$name" || { docopt_usage_error "unknown option: $name"; return 64; }
-            idx=$REPLY; key=${_DO_NAMES[idx]}
-            [[ ${_DO_TAKES[idx]} == 1 ]] || { docopt_usage_error "option does not take a value: $name"; return 64; }
-            if [[ ${_DO_REPEAT[idx]} == 1 ]]; then
-                map.get DOCOPT "$key,#" count; count=${count:-0}
-                map.set DOCOPT "$key,$count" "$value"; map.set DOCOPT "$key,#" $((count+1))
+            _docopt_opt "$REPLY"; key=$_do_name
+            [[ $_do_takes == 1 ]] || { docopt_usage_error "option does not take a value: $name"; return 64; }
+            if [[ $_do_repeat == 1 ]]; then _docopt_count_value "$key" "$value"
             else map.set DOCOPT "$key" "$value"; fi
             map.set DOCOPT_SEEN "$key" 1; continue
         fi
         if [[ $token == --* ]]; then
             name=$token
             _docopt_option_index "$name" || { docopt_usage_error "unknown option: $name"; return 64; }
-            idx=$REPLY; key=${_DO_NAMES[idx]}
-            if [[ ${_DO_TAKES[idx]} == 1 ]]; then
+            _docopt_opt "$REPLY"; key=$_do_name
+            if [[ $_do_takes == 1 ]]; then
                 (($#)) || { docopt_usage_error "option requires a value: $name"; return 64; }
-                if [[ ${_DO_REPEAT[idx]} == 1 ]]; then
-                    map.get DOCOPT "$key,#" count; count=${count:-0}
-                    map.set DOCOPT "$key,$count" "$1"; map.set DOCOPT "$key,#" $((count+1))
+                if [[ $_do_repeat == 1 ]]; then _docopt_count_value "$key" "$1"
                 else map.set DOCOPT "$key" "$1"; fi
                 shift
-            elif [[ ${_DO_REPEAT[idx]} == 1 ]]; then map.get DOCOPT "$key" count; map.set DOCOPT "$key" $(( ${count:-0} + 1 ))
+            elif [[ $_do_repeat == 1 ]]; then map.get DOCOPT "$key" count; map.set DOCOPT "$key" $(( ${count:-0} + 1 ))
             else map.set DOCOPT "$key" true; fi
             map.set DOCOPT_SEEN "$key" 1; continue
         fi
@@ -331,48 +395,51 @@ _docopt_parse_argv() {
                 short=-${rest:0:1}; rest=${rest:1}
                 if [[ ${DOCOPT_NO_HELP:-0} != 1 && $short == -h ]]; then DOCOPT_HELP_REQUESTED=1; return 0; fi
                 _docopt_option_index "$short" || { docopt_usage_error "unknown option: $short"; return 64; }
-                idx=$REPLY; key=${_DO_NAMES[idx]}
+                idx=$REPLY
                 if [[ ${DOCOPT_NO_HELP:-0} != 1 && -n ${DOCOPT_VERSION:-} ]] && _docopt_option_index --version && ((REPLY == idx)); then
                     if [[ ${DOCOPT_CLI_MODE:-0} == 1 ]]; then DOCOPT_VERSION_REQUESTED=1; return 0; fi
                     printf '%s\n' "$DOCOPT_VERSION"
                     exit 0
                 fi
-                if [[ ${_DO_TAKES[idx]} == 1 ]]; then
+                _docopt_opt "$idx"; key=$_do_name
+                if [[ $_do_takes == 1 ]]; then
                     if [[ -n $rest ]]; then value=$rest
                     else (($#)) || { docopt_usage_error "option requires a value: $short"; return 64; }; value=$1; shift
                     fi
-                    if [[ ${_DO_REPEAT[idx]} == 1 ]]; then
-                        map.get DOCOPT "$key,#" count; count=${count:-0}
-                        map.set DOCOPT "$key,$count" "$value"; map.set DOCOPT "$key,#" $((count+1))
+                    if [[ $_do_repeat == 1 ]]; then _docopt_count_value "$key" "$value"
                     else map.set DOCOPT "$key" "$value"; fi
                     rest=''
-                elif [[ ${_DO_REPEAT[idx]} == 1 ]]; then map.get DOCOPT "$key" count; map.set DOCOPT "$key" $(( ${count:-0} + 1 ))
+                elif [[ $_do_repeat == 1 ]]; then map.get DOCOPT "$key" count; map.set DOCOPT "$key" $(( ${count:-0} + 1 ))
                 else map.set DOCOPT "$key" true; fi
                 map.set DOCOPT_SEEN "$key" 1
             done
             continue
         fi
-        DOCOPT_POSITIONALS+=("$token")
+        array.push DOCOPT_POSITIONALS "$token"
         [[ ${DOCOPT_OPTIONS_FIRST:-0} == 1 ]] && end_options=1
     done
     return 0
 }
 
 _docopt_try_candidate() {
-    local pattern=$1; shift
-    local -a tokens=()
-    local positional_tokens=0
+    local pattern=$1
+    local positional_tokens=0 npos nopt n i
     local allowed=' '
-    local -a seen_keys=()
-    local i=0 token next idx key value repeat=0
-    _docopt_tokenize_pattern "$pattern"; tokens=("${REPLY_ARRAY[@]}")
-    ((${#tokens[@]})) || return 1
+    local token next idx key value repeat=0 positional __w
+    local IFS=' 	
+'
+    _docopt_tokenize_pattern "$pattern"
+    __w=$-; set -f; set -- $REPLY; case $__w in *f*) ;; *) set +f ;; esac
+    (($#)) || return 1
+    array.length DOCOPT_POSITIONALS npos
     # Ignore the executable name at the start of each Usage pattern.
-    for ((i=1; i<${#tokens[@]}; i++)); do
-        token=${tokens[i]}; next=${tokens[i+1]-}
+    shift
+    while (($#)); do
+        token=$1; next=${2-}; shift
         [[ $token == '(' || $token == ')' || $token == '|' ]] && continue
         if [[ $token == 'options' ]]; then
-            for ((idx=0; idx<${#_DO_NAMES[@]}; idx++)); do key=${_DO_NAMES[idx]}; allowed+="$key "; done
+            array.length _DO_NAMES nopt
+            for ((idx=0; idx<nopt; idx++)); do array.get _DO_NAMES "$idx" key; allowed+="$key "; done
             continue
         fi
         if [[ $token == -* && $token != '-' ]]; then
@@ -382,48 +449,56 @@ _docopt_try_candidate() {
                 while [[ -n $cluster ]]; do
                     char=-${cluster:0:1}; cluster=${cluster:1}
                     _docopt_option_index "$char" || return 1
-                    idx=$REPLY; key=${_DO_NAMES[idx]}
+                    array.get _DO_NAMES "$REPLY" key
                     map.has DOCOPT_SEEN "$key" || return 1
                     allowed+="$key "
                 done
                 continue
             fi
             _docopt_option_index "$key" || continue
-            idx=$REPLY; key=${_DO_NAMES[idx]}
+            _docopt_opt "$REPLY"; key=$_do_name
             map.has DOCOPT_SEEN "$key" || return 1
             allowed+="$key "
-            if [[ ${_DO_TAKES[idx]} == 1 && $token != *=* && ( $next == '<'*'>' || $next == '{'*'}' ) ]]; then ((i+=1)); fi
-            [[ ${_DO_REPEAT[idx]} == 1 && ${tokens[i+1]-} == '...' ]] && ((i+=1))
+            # skip the option's <value>, then a ... after it
+            if [[ $_do_takes == 1 && $token != *=* && ( $next == '<'*'>' || $next == '{'*'}' ) ]]; then shift; fi
+            [[ $_do_repeat == 1 && ${1-} == '...' ]] && shift
             continue
         fi
         if [[ $token == '<'*'>' || $token == '{'*'}' ]]; then
             _docopt_arg_key "$token"; key=$REPLY
-            if [[ ${tokens[i+1]-} == '...' ]]; then
-                ((i+=1)); repeat=1
-                local remaining=$((${#DOCOPT_POSITIONALS[@]} - positional_tokens))
+            if [[ $next == '...' ]]; then
+                shift; repeat=1
+                local remaining=$((npos - positional_tokens))
                 ((remaining > 0)) || return 1
                 map.set DOCOPT "$key,#" "$remaining"
                 local j
-                for ((j=0; j<remaining; j++)); do map.set DOCOPT "$key,$j" "${DOCOPT_POSITIONALS[positional_tokens+j]}"; done
+                for ((j=0; j<remaining; j++)); do
+                    array.get DOCOPT_POSITIONALS $((positional_tokens+j)) positional
+                    map.set DOCOPT "$key,$j" "$positional"
+                done
                 ((positional_tokens+=remaining))
                 break
             fi
-            if ((positional_tokens >= ${#DOCOPT_POSITIONALS[@]})); then return 1; fi
-            if map.has DOCOPT_ARG_REPEAT "$key"; then
-                local arg_count; map.get DOCOPT "$key,#" arg_count; arg_count=${arg_count:-0}
-                map.set DOCOPT "$key,$arg_count" "${DOCOPT_POSITIONALS[positional_tokens]}"
-                map.set DOCOPT "$key,#" $((arg_count+1))
-            else map.set DOCOPT "$key" "${DOCOPT_POSITIONALS[positional_tokens]}"; fi
+            if ((positional_tokens >= npos)); then return 1; fi
+            array.get DOCOPT_POSITIONALS "$positional_tokens" positional
+            if map.has DOCOPT_ARG_REPEAT "$key"; then _docopt_count_value "$key" "$positional"
+            else map.set DOCOPT "$key" "$positional"; fi
             ((positional_tokens+=1)); continue
         fi
         # Remaining non-option words are command names.
-        if ((positional_tokens >= ${#DOCOPT_POSITIONALS[@]})) || [[ ${DOCOPT_POSITIONALS[positional_tokens]} != "$token" ]]; then return 1; fi
+        ((positional_tokens < npos)) || return 1
+        array.get DOCOPT_POSITIONALS "$positional_tokens" positional
+        [[ $positional == "$token" ]] || return 1
         map.set DOCOPT "$token" true
         ((positional_tokens+=1))
     done
-    ((positional_tokens == ${#DOCOPT_POSITIONALS[@]})) || return 1
-    _docopt_keys seen_keys DOCOPT_SEEN
-    for key in "${seen_keys[@]}"; do [[ $allowed == *" $key "* ]] || return 1; done
+    ((positional_tokens == npos)) || return 1
+    _docopt_keys __docopt_seen DOCOPT_SEEN
+    array.length __docopt_seen n
+    for ((i=0; i<n; i++)); do
+        array.get __docopt_seen "$i" key
+        [[ $allowed == *" $key "* ]] || return 1
+    done
     return 0
 }
 
@@ -431,6 +506,7 @@ map.declare DOCOPT
 map.declare DOCOPT_SEEN
 map.declare DOCOPT_ARG_REPEAT
 map.declare DOCOPT_ARG_KEYS
+map.declare _DO_INDEX
 
 # API: docopt_parse USAGE_STRING ARG...
 # Populates associative array DOCOPT. Returns 64 on malformed usage or no match.
@@ -439,85 +515,99 @@ map.declare DOCOPT_ARG_KEYS
 __docopts_parse() { shlibs.compat _docopt_parse "$@"; }
 docopt_parse() { __docopts_parse "$@"; }
 
+# _docopt_is_option_value PREV: status 0 when PREV, the token before a <arg> or {ARG}, is an
+# option that takes a value: the <arg> is that value, not a positional argument
+_docopt_is_option_value() {
+    local __iv_takes
+    _docopt_option_index "$1" || return 1
+    array.get _DO_TAKES "$REPLY" __iv_takes
+    [[ $__iv_takes == 1 ]]
+}
+
+# _docopt_note_args PROGRAM TOKEN...: record the <arg>s of one pattern in DOCOPT_ARG_KEYS and,
+# when ... follows, DOCOPT_ARG_REPEAT
+_docopt_note_args() {
+    local token prev='' key
+    shift
+    while (($#)); do
+        token=$1; shift
+        if [[ $token == '<'*'>' || $token == '{'*'}' ]] && ! _docopt_is_option_value "$prev"; then
+            _docopt_arg_key "$token"; key=$REPLY
+            map.set DOCOPT_ARG_KEYS "$key" 1
+            [[ ${1-} == '...' ]] && map.set DOCOPT_ARG_REPEAT "$key" 1
+        fi
+        prev=$token
+    done
+}
+
+# _docopt_default_args PROGRAM TOKEN...: before matching, set the pattern's command names
+# false and its positional placeholders empty (or a 0 count)
+_docopt_default_args() {
+    local token prev='' key
+    shift
+    while (($#)); do
+        token=$1; shift
+        if [[ $token == '<'*'>'* || $token == '{'*'}'* ]]; then
+            if ! _docopt_is_option_value "$prev"; then
+                _docopt_arg_key "$token"; key=$REPLY
+                if map.has DOCOPT_ARG_REPEAT "$key"; then map.set DOCOPT "$key,#" 0
+                else map.set DOCOPT "$key" ''; fi
+            fi
+        elif [[ $token != -* && $token != '...' && $token != 'options' && $token != '(' && $token != ')' && $token != '|' ]]; then
+            _docopt_is_option_value "$prev" || map.set DOCOPT "$token" false
+        fi
+        prev=$token
+    done
+}
+
+# _docopt_each_pattern FUNCTION: FUNCTION PROGRAM TOKEN... for every expanded pattern (the
+# tokens are passed as words, with globbing off)
+_docopt_each_pattern() {
+    local __ep_p __ep_np __ep_pattern __ep_w
+    local IFS=' 	
+'
+    array.length _DO_PATTERNS __ep_np
+    for ((__ep_p=0; __ep_p<__ep_np; __ep_p++)); do
+        array.get _DO_PATTERNS "$__ep_p" __ep_pattern
+        _docopt_tokenize_pattern "$__ep_pattern"
+        __ep_w=$-; set -f
+        "$1" $REPLY
+        case $__ep_w in *f*) ;; *) set +f ;; esac
+    done
+}
+
 _docopt_parse() {
     shlibs.log "docopt parse: $# argument(s)"
     (($# >= 1)) || { docopt_usage_error 'usage string required'; return 64; }
     local usage=$1; shift
-    local i key token
-    #echo "arg length: $# " >&2
-    #echo "Usage length: ${#usage}" >&2
+    local i n p np key token next
     _docopt_read_options "$usage"
     local usage_body=''
     usage_body=$(_docopt_read_usage "$usage") || { docopt_usage_error 'no Usage: section found'; return 64; }
-    local pattern
-    _DO_PATTERNS=()
+    local pattern expanded all_expanded=''
     while IFS= read -r pattern; do
-        [[ -n $pattern ]] && _DO_PATTERNS+=("$pattern")
-    done <<< "$usage_body"
-    local expanded all_expanded=''
-    for pattern in "${_DO_PATTERNS[@]}"; do
+        [[ -n $pattern ]] || continue
         expanded=$(_docopt_expand_pattern "$pattern")
         all_expanded+=$expanded$'\n'
-    done
-    _DO_PATTERNS=()
-    while IFS= read -r pattern; do [[ -n $pattern ]] && _DO_PATTERNS+=("$pattern"); done <<< "$all_expanded"
+    done <<< "$usage_body"
+    array.declare _DO_PATTERNS
+    while IFS= read -r pattern; do [[ -n $pattern ]] && array.push _DO_PATTERNS "$pattern"; done <<< "$all_expanded"
     _docopt_add_implicit_options
 
+    array.length _DO_PATTERNS np
     map.clear DOCOPT_ARG_REPEAT; map.clear DOCOPT_ARG_KEYS
-    for pattern in "${_DO_PATTERNS[@]}"; do
-        _docopt_tokenize_pattern "$pattern"
-        for ((i=1; i<${#REPLY_ARRAY[@]}; i++)); do
-            token=${REPLY_ARRAY[i]}
-            if [[ $token == '<'*'>' || $token == '{'*'}' ]]; then
-                if ((i > 1)); then
-                    local previous=${REPLY_ARRAY[i-1]} previous_idx
-                    if _docopt_option_index "$previous"; then
-                        previous_idx=$REPLY
-                        [[ ${_DO_TAKES[previous_idx]} == 1 ]] && continue
-                    fi
-                fi
-                _docopt_arg_key "$token"; key=$REPLY
-                map.set DOCOPT_ARG_KEYS "$key" 1
-                if [[ ${REPLY_ARRAY[i+1]-} == '...' ]]; then map.set DOCOPT_ARG_REPEAT "$key" 1; fi
-            fi
-        done
-    done
+    _docopt_each_pattern _docopt_note_args
     map.clear DOCOPT; map.clear DOCOPT_SEEN
-    for ((i=0; i<${#_DO_NAMES[@]}; i++)); do
-        key=${_DO_NAMES[i]}
-        if [[ ${_DO_REPEAT[i]} == 1 && ${_DO_TAKES[i]} == 1 ]]; then map.set DOCOPT "$key,#" 0
-        elif [[ ${_DO_REPEAT[i]} == 1 ]]; then map.set DOCOPT "$key" 0
-        elif [[ ${_DO_TAKES[i]} == 1 ]]; then map.set DOCOPT "$key" "${_DO_DEFAULTS[i]}"
+    array.length _DO_NAMES n
+    for ((i=0; i<n; i++)); do
+        _docopt_opt "$i"; key=$_do_name
+        if [[ $_do_repeat == 1 && $_do_takes == 1 ]]; then map.set DOCOPT "$key,#" 0
+        elif [[ $_do_repeat == 1 ]]; then map.set DOCOPT "$key" 0
+        elif [[ $_do_takes == 1 ]]; then map.set DOCOPT "$key" "$_do_default"
         else map.set DOCOPT "$key" false; fi
     done
     # Set command names false and positional placeholders empty before matching.
-    for pattern in "${_DO_PATTERNS[@]}"; do
-        _docopt_tokenize_pattern "$pattern"
-        for ((i=1; i<${#REPLY_ARRAY[@]}; i++)); do
-            token=${REPLY_ARRAY[i]}
-            if [[ $token == '<'*'>'* || $token == '{'*'}'* ]]; then
-                if ((i > 1)); then
-                    local previous=${REPLY_ARRAY[i-1]} previous_idx
-                    if _docopt_option_index "$previous"; then
-                        previous_idx=$REPLY
-                        [[ ${_DO_TAKES[previous_idx]} == 1 ]] && continue
-                    fi
-                fi
-                _docopt_arg_key "$token"; key=$REPLY
-                if map.has DOCOPT_ARG_REPEAT "$key"; then map.set DOCOPT "$key,#" 0
-                else map.set DOCOPT "$key" ''; fi
-            elif [[ $token != -* && $token != '...' && $token != 'options' && $token != '(' && $token != ')' && $token != '|' ]]; then
-                if ((i > 1)); then
-                    local previous=${REPLY_ARRAY[i-1]} previous_idx
-                    if _docopt_option_index "$previous"; then
-                        previous_idx=$REPLY
-                        [[ ${_DO_TAKES[previous_idx]} == 1 ]] && continue
-                    fi
-                fi
-                map.set DOCOPT "$token" false
-            fi
-        done
-    done
+    _docopt_each_pattern _docopt_default_args
     DOCOPT_HELP_REQUESTED=0
     _docopt_parse_argv "$@" || return $?
     if ((DOCOPT_HELP_REQUESTED)) && [[ ${DOCOPT_NO_HELP:-0} != 1 ]]; then
@@ -527,35 +617,42 @@ _docopt_parse() {
     fi
     [[ ${DOCOPT_VERSION_REQUESTED:-0} == 1 ]] && return 0
 
-    local -a arg_keys=() repeat_keys=() doc_keys=() bindings=()
-    local matched=0
-    _docopt_keys repeat_keys DOCOPT_ARG_REPEAT
-    for pattern in "${_DO_PATTERNS[@]}"; do
+    local matched=0 k nk b nb r nr binding arg_key is_arg_array
+    _docopt_keys __docopt_repk DOCOPT_ARG_REPEAT
+    array.length __docopt_repk nr
+    for ((p=0; p<np; p++)); do
+        array.get _DO_PATTERNS "$p" pattern
         # Restore positional/command defaults between failed candidate attempts.
-        _docopt_keys arg_keys DOCOPT_ARG_KEYS
-        for key in "${arg_keys[@]}"; do
+        _docopt_keys __docopt_argk DOCOPT_ARG_KEYS
+        array.length __docopt_argk nk
+        for ((k=0; k<nk; k++)); do
+            array.get __docopt_argk "$k" key
             if map.has DOCOPT_ARG_REPEAT "$key"; then
                 map.set DOCOPT "$key,#" 0
-                local binding
-                _docopt_keys bindings DOCOPT
-                for binding in "${bindings[@]}"; do
+                _docopt_keys __docopt_bind DOCOPT
+                array.length __docopt_bind nb
+                for ((b=0; b<nb; b++)); do
+                    array.get __docopt_bind "$b" binding
                     if [[ $binding == "$key,"* && $binding != "$key,#" ]]; then map.delete DOCOPT "$binding"; fi
                 done
             else map.set DOCOPT "$key" ''; fi
         done
-        _docopt_keys doc_keys DOCOPT
-        for key in "${doc_keys[@]}"; do
+        _docopt_keys __docopt_dock DOCOPT
+        array.length __docopt_dock nk
+        for ((k=0; k<nk; k++)); do
+            array.get __docopt_dock "$k" key
             [[ $key == -* ]] && continue
             map.has DOCOPT_ARG_KEYS "$key" && continue
-            local is_arg_array=0 arg_key
-            for arg_key in "${repeat_keys[@]}"; do
+            is_arg_array=0
+            for ((r=0; r<nr; r++)); do
+                array.get __docopt_repk "$r" arg_key
                 [[ $key == "$arg_key,"* ]] && { is_arg_array=1; break; }
             done
             ((is_arg_array)) || map.set DOCOPT "$key" false
         done
         if _docopt_try_candidate "$pattern"; then matched=1; break; fi
     done
-    unset DOCOPT_POSITIONALS
+    array.undeclare DOCOPT_POSITIONALS
     ((matched)) || { docopt_usage_error 'arguments do not match Usage patterns'; return 64; }
     return 0
 }

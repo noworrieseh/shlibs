@@ -1,7 +1,8 @@
 # lib/shlibs: the core
 
 The loader (`./shlibs`) sets `SHLIBS_SHELL` (`bash`, `zsh`), `SHLIBS_SHELL_INT` (which implementation files to
-use: `bash`, `bash3`, `zsh`; see AGENTS.md), `SHLIBS_SHELL_VERSION`, `SHLIBS_SRC`, `SHLIBS_CALLER` and
+use: `bash`, `bash3`, `zsh`, and `sh` when bash runs in POSIX mode, detected from `$SHELLOPTS`, as
+`/bin/sh` does on macOS; see AGENTS.md), `SHLIBS_SHELL_VERSION`, `SHLIBS_SRC`, `SHLIBS_CALLER` and
 `SHLIBS_LIB`, defines `shlibs.import`, and imports this library. Run as a command it is the `shlibs` tool
 (`list`, `info`, `add`, `remove`, `help`, `clean`; no arguments prints the usage, the same as `--help`).
 
@@ -18,7 +19,7 @@ ksh yet. Making it POSIX is a separate job from the libraries.
 | `shlibs.log MSG...` | debug output to stderr when `SHLIBS_DEBUG` is set |
 | `shlibs.retvar VAR VALUE [FLAG]` | assign VAR (validated name; status 2 if invalid), or print the value when VAR is empty; the helper every output-variable function uses. Default is POSIX; `.bash` uses `printf -v`, `.zsh` `typeset -g` |
 | `shlibs.compat CMD...` | run CMD with bash-style semantics (see below) |
-| `shlibs.optionuse OPT...` / `shlibs.optiondone` | turn shell options on and put them back; per-shell files (`.bash`, `.zsh`, `.ksh`; `.bash3` sources `.bash`), no default |
+| `shlibs.optionuse OPT...` / `shlibs.optiondone` | turn shell options on and put them back; per-shell files (`.bash`, `.zsh`, `.ksh`; `.bash3` sources `.bash`) and a POSIX default that handles `set -o` options only (no shopt in sh; one subshell per call) |
 | `shlibs.pwd`, `shlibs.realpath`, `shlibs.dirname`, `shlibs.basename`, `shlibs.which`, `shlibs.parentshell`, `shlibs.running` | small helpers used by the loader and the command line |
 | `shlibs.cmdline` | the command line of `./shlibs`: parses the usage in the `shlibs` header with docopts and dispatches |
 

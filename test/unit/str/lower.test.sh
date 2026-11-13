@@ -10,7 +10,7 @@ test_digits_and_punctuation_unchanged() { assert_out "a1-b_2" "str.lower 'A1-B_2
 # bash3 has no ${x,,}: the portable default pipes through tr, one fork.
 test_perf() {
     case $TEST_SHELL in
-        bash3) _budget=5000 ;;
+        bash3|sh) _budget=5000 ;;
         *) _budget=50 ;;
     esac
     assert_perf "$_budget" 200 "str.lower 'HeLLo WORLD'"

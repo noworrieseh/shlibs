@@ -35,7 +35,7 @@ test_value_follows_overwrite() {
 test_perf() {
     map.declare T; i=0; while [ "$i" -lt 50 ]; do map.set T "k$i" "v$i"; i=$((i + 1)); done
     case $TEST_SHELL in
-        bash3) _budget=5000 ;;
+        bash3|sh) _budget=5000 ;;
         *) _budget=100 ;;
     esac
     assert_perf "$_budget" 50 'map.values T V' 'values of 50'

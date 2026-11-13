@@ -71,8 +71,7 @@ reads `DOCOPT` with `map.get`.
 ## Tests and benchmark
 
 `test/unit/map/*.test.sh` (all shells, including a 20-key hostile-key round trip that also checks that
-no key was executed) and `test/posix/map.sh`, run by `test/unit/map/posix.test.sh` under every POSIX
-shell that is installed. `test/run.sh -b map` (`test/bench/map.bench.sh`) compares `map.*` with native arrays.
+no key was executed; `bash3` and `sh` run them against the default files). `test/run.sh -b map` (`test/bench/map.bench.sh`) compares `map.*` with native arrays.
 
 Figures from `test/run.sh -b map` on the owner's Mac (macOS, 50 keys, microseconds per call;
 `map.*` called through its alias, native in brackets):

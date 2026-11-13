@@ -93,5 +93,9 @@ test_help_prints_usage_and_exits() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    assert_perf 250000 5 'docopts.parse "$USAGE_NAVAL" ship new Guardian Titanic' 'parse naval ship new'
+    case $TEST_SHELL in
+        sh) _budget=2500000 _n=2 ;;   # portable str.regex runs sed for each call: about 0.3 s on macOS
+        *) _budget=250000 _n=5 ;;
+    esac
+    assert_perf "$_budget" "$_n" 'docopts.parse "$USAGE_NAVAL" ship new Guardian Titanic' 'parse naval ship new'
 }

@@ -49,7 +49,7 @@ test_prefix_for_variable_names() {
 }
 
 test_associative_array_output() {
-    skip_on "bash3" "-A emits an associative array, which the consuming shell must support natively" && return 0
+    skip_on "bash3 sh" "-A emits an associative array, which the consuming shell must support natively" && return 0
     run '"$TEST_SHELL_CMD" "$P" -A arr -h "$CLI_USAGE" : run -n ls "a b"'
     assert_eq 0 "$RC"
     eval "$OUT"
@@ -112,5 +112,9 @@ arr+=(['<args>,#']=2)"
 
 # Starts a shell, loads shlibs and parses: process start-up dominates.
 test_perf() {
-    assert_perf 250000 2 '"$TEST_SHELL_CMD" "$P" -h "$CLI_USAGE" : run -n ls' 'run as a command'
+    case $TEST_SHELL in
+        sh) _budget=2500000 _n=1 ;;   # start-up plus one parse with the portable defaults: about 0.6 s on macOS
+        *) _budget=250000 _n=2 ;;
+    esac
+    assert_perf "$_budget" "$_n" '"$TEST_SHELL_CMD" "$P" -h "$CLI_USAGE" : run -n ls' 'run as a command'
 }

@@ -1,22 +1,27 @@
 # import: shlibs.optionuse shlibs.optiondone
 
-# an option that is off by default, and how to read it, per shell
-opt_name() { case $TEST_SHELL in zsh) echo extendedglob ;; *) echo extglob ;; esac; }
+# an option that is off by default, and how to read it, per shell.  POSIX sh has only set -o
+# options: notify is off by default and, unlike noclobber or noglob, does not change how the
+# harness's own redirections and word lists behave.
+opt_name() { case $TEST_SHELL in zsh) echo extendedglob ;; sh) echo notify ;; *) echo extglob ;; esac; }
 opt_on() {
     case $TEST_SHELL in
         zsh) [[ -o extendedglob ]] ;;
+        sh)  case "$(set +o)" in *"set -o notify"*) return 0 ;; esac; return 1 ;;
         *)   shopt -q extglob ;;
     esac
 }
 opt_off_now() {
     case $TEST_SHELL in
         zsh) unsetopt extendedglob ;;
+        sh)  set +o notify ;;
         *)   shopt -u extglob ;;
     esac
 }
 opt_on_now() {
     case $TEST_SHELL in
         zsh) setopt extendedglob ;;
+        sh)  set -o notify ;;
         *)   shopt -s extglob ;;
     esac
 }
@@ -52,5 +57,26 @@ test_unknown_option_fails() {
 
 test_perf() {
     o=$(opt_name)
-    assert_perf 250 500 'optionuse $o; optiondone' 'optionuse + optiondone'
+    case $TEST_SHELL in
+        sh) _budget=2500 _n=50 ;;   # portable default: one subshell for $(set +o), about 630 us on macOS
+        *) _budget=250 _n=500 ;;
+    esac
+    assert_perf "$_budget" "$_n" 'optionuse $o; optiondone' 'optionuse + optiondone'
+}
+
+test_shopt_names_are_unknown_in_posix_sh() {
+    case $TEST_SHELL in sh) ;; *) skip_on all "only POSIX sh lacks shopt" && return 0 ;; esac
+    assert_rc 1 'optionuse extglob'
+    assert_rc 1 'optiondone'                 # nothing was pushed
+}
+
+test_nested_groups_restore_in_order() {
+    opt_off_now
+    optionuse "$(opt_name)"
+    optionuse "$(opt_name)"
+    optiondone
+    opt_on || fail "the outer optionuse must still be in force"
+    optiondone
+    opt_on && fail "option should be off after both optiondone"
+    return 0
 }

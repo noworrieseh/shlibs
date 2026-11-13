@@ -54,5 +54,9 @@ test_works_under_shlibs_compat() {
 
 test_perf() {
     array.declare a red green blue
-    assert_perf 250 500 'array.randelement a v'
+    case $TEST_SHELL in
+        sh) _budget=25000 _n=20 ;;   # portable default: about 3 ms on macOS
+        *) _budget=250 _n=500 ;;
+    esac
+    assert_perf "$_budget" "$_n" 'array.randelement a v'
 }
