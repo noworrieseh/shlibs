@@ -103,7 +103,7 @@ arr+=(['-k']='none')
 arr+=(['<args>,0']='a')
 arr+=(['<args>,1']='b')
 arr+=(['<cmd>']='ls')
-arr+=(['run']='true')
+arr+=(['run']=true)
 arr+=(['<args>,#']=2)"
     assert_eq "$_expect" "$OUTL"
 }
@@ -112,9 +112,6 @@ arr+=(['<args>,#']=2)"
 
 # Starts a shell, loads shlibs and parses: process start-up dominates.
 test_perf() {
-    case $TEST_SHELL in
-        sh) _budget=2500000 _n=1 ;;   # start-up plus one parse with the portable defaults: about 0.6 s on macOS
-        *) _budget=250000 _n=2 ;;
-    esac
-    assert_perf "$_budget" "$_n" '"$TEST_SHELL_CMD" "$P" -h "$CLI_USAGE" : run -n ls' 'run as a command'
+    # 26 to 58 ms (sh starts the slowest)
+    assert_perf 250000 2 '"$TEST_SHELL_CMD" "$P" -h "$CLI_USAGE" : run -n ls' 'run as a command'
 }

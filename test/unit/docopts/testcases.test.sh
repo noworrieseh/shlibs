@@ -1,0 +1,52 @@
+# import: docopts
+# import: array
+#
+# docopt's own language-agnostic test suite (testcases.docopt from github.com/docopt/docopt,
+# the reference Python implementation): every case must give what Python docopt gives,
+# values and types.  _testcases.sh is generated from it by gen_testcases.py; regenerate it
+# when the suite changes.
+. "$TEST_ROOT/test/unit/docopts/_testcases.sh"
+
+# tc N EXPECTED DOC ARG...: one case; failures are collected in TC_FAILS
+tc() {
+    _tc_n=$1 _tc_exp=$2 _tc_doc=$3
+    shift 3
+    DOCOPT_NO_HELP=1 docopts.parse "$_tc_doc" "$@" 2>/dev/null
+    _tc_rc=$?
+    if [ "$_tc_exp" = user-error ]; then
+        [ "$_tc_rc" != 0 ] || TC_FAILS="$TC_FAILS $_tc_n"
+        return 0
+    fi
+    [ "$_tc_rc" = 0 ] || { TC_FAILS="$TC_FAILS $_tc_n"; return 0; }
+    array.clear _tc_lines
+    array.length DOCOPT_NAMES _tc_nn
+    _tc_i=0
+    while [ "$_tc_i" -lt "$_tc_nn" ]; do
+        array.get DOCOPT_NAMES "$_tc_i" _tc_k
+        map.get DOCOPT_TYPE "$_tc_k" _tc_t
+        if [ "$_tc_t" = list ]; then
+            map.get DOCOPT "$_tc_k,#" _tc_c
+            array.push _tc_lines "$_tc_k,#	list	$_tc_c"
+            _tc_j=0
+            while [ "$_tc_j" -lt "$_tc_c" ]; do
+                map.get DOCOPT "$_tc_k,$_tc_j" _tc_v
+                array.push _tc_lines "$_tc_k,$_tc_j	list	$_tc_v"
+                _tc_j=$((_tc_j + 1))
+            done
+        else
+            map.get DOCOPT "$_tc_k" _tc_v
+            array.push _tc_lines "$_tc_k	$_tc_t	$_tc_v"
+        fi
+        _tc_i=$((_tc_i + 1))
+    done
+    array.sort _tc_lines
+    array.join _tc_lines "$TC_NL" _tc_got
+    [ "$_tc_got" = "$_tc_exp" ] || TC_FAILS="$TC_FAILS $_tc_n"
+}
+
+test_python_docopt_testcases() {
+    TC_FAILS='' TC_NL='
+'
+    tc_all
+    assert_eq "" "$TC_FAILS" "failing cases (numbered in order in _testcases.sh)"
+}

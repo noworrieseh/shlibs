@@ -2,7 +2,6 @@
 shlibs.import docopts
 #shlibs.import docopts.read
 #shlibs.import docopts.parse
-#shlibs.import docopts.docopts
 
 # __shlibs_cmdline_is KEY: is the parsed value of KEY "true"?  Reads DOCOPT through
 # map.get, which works wherever lib/map does (a native ${DOCOPT[KEY]} would not on bash 3).
@@ -15,7 +14,6 @@ __shlibs_cmdline_is() {
 __shlibs_cmdline() {
     shlibs.log "$*"
 
-    #docopts.docopts "$0" "$@"
     # The usage text is in the shlibs script itself.  $0 is the function name in zsh.
     USAGE=$(__docopts_read "${SHLIBS_SRC:-$0}")
     # No arguments matches none of the usage patterns: show the usage, as --help does.

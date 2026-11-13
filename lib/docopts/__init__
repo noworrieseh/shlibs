@@ -3,10 +3,6 @@ shlibs.log "docopts/__init__" "Entered"
 
 shlibs.import docopts.read
 shlibs.import docopts.parse
-shlibs.import docopts.docopts
-
-#alias docopts="docopts.docopts"
-#shlibs.register docopts docopts.docopts
 
 shlibs.log "docopts/__init__" "Done"
 
