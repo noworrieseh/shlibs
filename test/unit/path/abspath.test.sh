@@ -40,3 +40,9 @@ test_name_with_spaces() {
 test_invalid_variable_name_rejected() {
     assert_rc 2 "path.abspath x 'bad name'"
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 10000 50 'path.abspath a/./b/../c v'
+}

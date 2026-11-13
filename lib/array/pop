@@ -1,24 +1,15 @@
 
-# array.pop <array>
-# Drop the last element and publish the remaining array in SHLIB_RESULT (the
-# complement of array.shift, which drops the first).  Peek the dropped value
-# with array.tail beforehand.  An empty array is an error.
-__array_pop()
-{
-        eval set -- "${1}"
-        test "$#" -gt '0' || return 1
-
-        # Drop the last element: rotate the leading N-1 elements to the back so
-        # the last one lands in front, then shift it off.  What remains is the
-        # original order minus its final entry.
-        __array_pop_n=$(($# - 1))
-        while test "${__array_pop_n}" -gt '0'; do
-                set -- "$@" "${1}"
-                shift
-                __array_pop_n=$((__array_pop_n - 1))
-        done
-        shift
-        unset __array_pop_n
-
-        __array "$@"
+# Portable default: see declare.
+__array_pop() {
+    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    eval "__ar_n=\${${1}__a_n:-0}"
+    if [ "$__ar_n" -eq 0 ]; then
+        [ -n "$2" ] && __shlibs_retvar "$2" ""
+        return 1
+    fi
+    __ar_n=$((__ar_n - 1))
+    eval "__ar_v=\$${1}__a_$__ar_n"
+    eval "unset ${1}__a_$__ar_n"
+    eval "${1}__a_n=$__ar_n"
+    __shlibs_retvar "$2" "$__ar_v"
 }

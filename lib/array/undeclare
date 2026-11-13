@@ -1,13 +1,7 @@
 
+# Portable default: see declare.
 __array_undeclare() {
-    local name=$1
-
-    for item in `array.keys $name`; do
-        array.delete $name $item
-    done
-
-    unset "$name"
-    for item in "${SHLIBS_ARRAY_CORE[@]}" "undeclare"; do
-        unalias "${name}.${item}"
-    done
+    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    __array_declare "$1"
+    eval "unset ${1}__a_n"
 }

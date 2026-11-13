@@ -1,5 +1,5 @@
 
+# str.rstrip STRING PATTERN   remove the longest match of the glob PATTERN from the end
 __str_rstrip() {
-    # Usage: rstrip "string" "pattern"
     printf '%s\n' "${1%%$2}"
 }

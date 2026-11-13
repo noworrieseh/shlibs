@@ -1,9 +1,20 @@
 
 # str.words STRING ARRAYVAR
 #
-# Split STRING on whitespace (spaces, tabs and newlines) into the array ARRAYVAR.
-# Returns 2 for a bad ARRAYVAR name.
+# Split STRING on white space (spaces, tabs and newlines) into the array ARRAYVAR, which is an
+# array.* array (see lib/array).  Returns 2 for a bad ARRAYVAR name.
+#
+# Portable default: it builds the array with array.declare (lib/array is imported by str/__init__).  The .bash, .bash3 and .zsh versions
+# make the native array directly, which is the same thing in those shells.
 __str_words() {
     case $2 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
-    IFS=$' \t\n' read -r -d '' -a "$2" <<< "$1" || :
+    __str_words_name=$2
+    __str_words_ifs=$IFS
+    case $- in *f*) __str_words_noglob=1 ;; *) __str_words_noglob=0; set -f ;; esac
+    IFS=' 	
+'
+    set -- $1
+    IFS=$__str_words_ifs
+    [ "$__str_words_noglob" = 1 ] || set +f
+    __array_declare "$__str_words_name" "$@"
 }

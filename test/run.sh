@@ -1,25 +1,34 @@
 #!/usr/bin/env bash
 # Run the shlibs unit tests in every configured shell.
 #
-#   test/run.sh [-s "SHELLS"] [-v] [-x] [-l] [SELECTOR...]
+#   test/run.sh [-s "SHELLS"] [-p SCALE] [-v] [-x] [-l] [SELECTOR...]
+#   test/run.sh -b [-s "SHELLS"] [LIBRARY...]
 #
-#   SELECTOR   a module (array) or one function (array.get); default: everything
+#   SELECTOR   a module (map) or one function (map.get); default: everything
+#   -b         run the benchmarks in test/bench/<library>.bench.sh instead of the
+#              unit tests, and show their figures (implies -v)
 #   -s SHELLS  shells to use, e.g. "zsh bash" (default: all in test/shells.conf)
-#   -v         list every test, not just failures
+#   -p SCALE   multiply every performance budget by SCALE (default 1, or
+#              $TEST_PERF_SCALE): 4 on a slow machine, 0 skips performance tests
+#   -v         list every test, not just failures, with measured performance
 #   -x         also list expected failures (xfail) and skips with their reasons
 #   -l         list the test files that would run, then exit
 #
-# Tests live in test/unit/<module>/<function>.test.sh; see test/README.md.
+# Tests live in test/unit/<module>/<function>.test.sh, benchmarks in test/bench;
+# see "Testing" in AGENTS.md.
 # Exit status: 0 when nothing failed (expected failures do not count), 1 otherwise.
 # Written for bash 3.2+ so it runs under the system bash.
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd) || exit 1
 cd "$ROOT" || exit 1
 
-VERBOSE=0 SHOWX=0 LIST=0 WANT_SHELLS=""
-while getopts "s:vxlh" opt; do
+VERBOSE=0 SHOWX=0 LIST=0 BENCH=0 WANT_SHELLS=""
+PERF_SCALE=${TEST_PERF_SCALE:-1}
+while getopts "s:p:bvxlh" opt; do
     case $opt in
         s) WANT_SHELLS=$OPTARG ;;
+        p) PERF_SCALE=$OPTARG ;;
+        b) BENCH=1 VERBOSE=1 ;;
         v) VERBOSE=1 ;;
         x) SHOWX=1 ;;
         l) LIST=1 ;;
@@ -27,6 +36,9 @@ while getopts "s:vxlh" opt; do
     esac
 done
 shift $((OPTIND - 1))
+case $PERF_SCALE in
+    ''|*[!0-9.]*|*.*.*) echo "-p: SCALE must be a number, got '$PERF_SCALE'" >&2; exit 2 ;;
+esac
 
 if [ -t 1 ]; then
     RED=$'\033[31m' GREEN=$'\033[32m' YELLOW=$'\033[33m' DIM=$'\033[2m' OFF=$'\033[0m'
@@ -36,7 +48,17 @@ fi
 
 # ---- which test files ------------------------------------------------------
 FILES=()
-if [ $# -eq 0 ]; then
+if [ "$BENCH" -eq 1 ]; then
+    if [ $# -eq 0 ]; then set -- test/bench/*.bench.sh; else
+        for sel in "$@"; do
+            [ -f "test/bench/$sel.bench.sh" ] || { echo "no benchmark for '$sel' (test/bench/$sel.bench.sh)" >&2; exit 2; }
+        done
+    fi
+    for sel in "$@"; do
+        case $sel in */*) f=$sel ;; *) f=test/bench/$sel.bench.sh ;; esac
+        [ -f "$f" ] && FILES+=("$f")
+    done
+elif [ $# -eq 0 ]; then
     for f in test/unit/*/*.test.sh; do [ -f "$f" ] && FILES+=("$f"); done
 else
     for sel in "$@"; do
@@ -86,8 +108,9 @@ while [ "$i" -lt "${#SHELL_NAMES[@]}" ]; do
     : > "$TMP/vlist"
 
     for file in "${FILES[@]}"; do
-        label=${file#test/unit/}; label=${label%.test.sh}; label=${label//\//.}
-        TEST_SHELL=$sname TEST_SHELL_CMD=$scmd "$scmd" test/framework/harness.sh "$ROOT/$file" > "$TMP/out" 2> "$TMP/err" < /dev/null
+        label=${file#test/unit/}; label=${label#test/}
+        label=${label%.test.sh}; label=${label%.bench.sh}; label=${label//\//.}
+        TEST_SHELL=$sname TEST_SHELL_CMD=$scmd TEST_PERF_SCALE=$PERF_SCALE "$scmd" test/framework/harness.sh "$ROOT/$file" > "$TMP/out" 2> "$TMP/err" < /dev/null
 
         if ! grep -q '^@@ END' "$TMP/out"; then
             fail=$((fail + 1))
@@ -102,7 +125,7 @@ while [ "$i" -lt "${#SHELL_NAMES[@]}" ]; do
         flush() {
             [ -n "$status" ] || return 0
             case $status in
-                PASS)  pass=$((pass + 1)); [ "$VERBOSE" -eq 1 ] && echo "  ${GREEN}PASS${OFF}  $label $name" >> "$TMP/vlist" ;;
+                PASS)  pass=$((pass + 1)); [ "$VERBOSE" -eq 1 ] && { echo "  ${GREEN}PASS${OFF}  $label $name"; printf '%s' "$detail"; } >> "$TMP/vlist" ;;
                 FAIL)  fail=$((fail + 1)); { echo "${RED}FAIL${OFF} $label $name"; printf '%s' "$detail"; } >> "$TMP/flist" ;;
                 XFAIL) xfail=$((xfail + 1)); [ "$VERBOSE" -eq 1 ] && echo "  ${YELLOW}XFAIL${OFF} $label $name" >> "$TMP/vlist"
                        printf 'XFAIL %s %s\n%s' "$label" "$name" "$detail" >> "$TMP/xlist" ;;

@@ -1,0 +1,13 @@
+
+# map.delete NAME KEY
+__map_delete() {
+    __map_check "$1" || return 2
+    __map_find "$1" "$2" || return 0
+    __as_del=$__as_id
+    eval "unset ${1}__${__as_del}_v"
+    # cut "RS key US id" out of the table
+    __as_before=${__as_tab%%"$__as_RS$2$__as_US"*}
+    __as_after=${__as_tab#*"$__as_RS$2$__as_US"}
+    __as_after=${__as_after#"$__as_del"}
+    eval "${1}__tab=\$__as_before\$__as_after"
+}

@@ -82,3 +82,35 @@ test_the_parser_file_is_a_library_not_a_command() {
     assert_eq 2 "$RC"
     assert_contains "$ERR" "library"
 }
+
+test_help_text_is_the_usage_block_of_cmd() {
+    # The help is read from the comments at the top of cmd by docopts.read, not kept in its body.
+    run '"$TEST_SHELL_CMD" "$P"'
+    help=$OUTL
+    run "docopts.read \"\$P\""
+    assert_eq "$OUTL" "$help"
+    assert_contains "$help" "Usage:"
+    assert_contains "$help" "--no-mangle"
+}
+
+test_output_order_is_the_same_in_every_shell() {
+    # plain keys in byte order, then the repeat counts
+    run '"$TEST_SHELL_CMD" "$P" -A arr -h "$CLI_USAGE" : run -n ls a b'
+    assert_eq 0 "$RC"
+    _expect="declare -A arr
+arr+=(['--dry-run']=true)
+arr+=(['-k']='none')
+arr+=(['<args>,0']='a')
+arr+=(['<args>,1']='b')
+arr+=(['<cmd>']='ls')
+arr+=(['run']='true')
+arr+=(['<args>,#']=2)"
+    assert_eq "$_expect" "$OUTL"
+}
+
+# ---- performance ------------------------------------------------------------
+
+# Starts a shell, loads shlibs and parses: process start-up dominates.
+test_perf() {
+    assert_perf 250000 2 '"$TEST_SHELL_CMD" "$P" -h "$CLI_USAGE" : run -n ls' 'run as a command'
+}

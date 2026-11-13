@@ -20,3 +20,11 @@ test_missing_directory_is_reported() {
     run 'shlibs.realpath nosuchdir/x'
     assert_contains "$OUT" "does not exist"
 }
+
+# ---- performance ------------------------------------------------------------
+
+# Runs in a subshell.
+test_perf() {
+    mkdir d
+    assert_perf 2500 20 'shlibs.realpath d'
+}

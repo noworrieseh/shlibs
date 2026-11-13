@@ -26,3 +26,9 @@ test_invalid_variable_name_rejected() {
     assert_rc 2 "shlibs.retvar '1abc' x"
     assert_rc 2 "shlibs.retvar 'a-b' x"
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 100 1000 'shlibs.retvar v hello'
+}

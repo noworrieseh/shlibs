@@ -6,3 +6,9 @@ test_iszsh() {
         *)   assert_rc 1 'env.iszsh' ;;
     esac
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 50 1000 'env.iszsh'
+}

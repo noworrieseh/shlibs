@@ -26,3 +26,9 @@ test_byte_count() {
 test_missing_file_fails() {
     assert_rc 1 'file.tail nosuch.txt'
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 2500 50 'file.tail -n 3 -v v nl.txt'
+}

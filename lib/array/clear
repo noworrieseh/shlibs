@@ -1,11 +1,5 @@
 
+# Portable default: see declare.
 __array_clear() {
-    local _name=$1
-    local _keys_clear _k
-
-    array.keys "${_name}" _keys_clear
-    for _k in $_keys_clear; do
-        array.delete ${_name} ${_k}
-    done
-
+    __array_declare "$@"
 }

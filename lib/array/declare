@@ -1,4 +1,26 @@
 
-#shlibs.map "__array_declare" "array.${SHLIBS_SHELL_INT}.declare"
-
-SHLIBS_ALIAS="__array_${SHLIBS_SHELL_INT}_declare"
+# POSIX sh has no arrays, so an array NAME is emulated with ordinary variables:
+#   NAME__a_n   the number of elements          NAME__a_0, NAME__a_1, ...   the elements
+# Only POSIX features are used (no arrays, local, [[ ]], printf -v), so this runs in dash, ksh,
+# bash and zsh alike.  There is no "local" in POSIX sh, so the functions use temporary
+# variables that start with __ar_ ; do not use those names in code that calls them.
+#
+# array.declare NAME [VALUE...]   create the array (emptying it if it exists) with these elements
+__array_declare() {
+    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    __ar_name=$1
+    shift
+    eval "__ar_n=\${${__ar_name}__a_n:-0}"
+    __ar_i=0
+    while [ "$__ar_i" -lt "$__ar_n" ]; do
+        eval "unset ${__ar_name}__a_$__ar_i"
+        __ar_i=$((__ar_i + 1))
+    done
+    __ar_n=0
+    while [ $# -gt 0 ]; do
+        eval "${__ar_name}__a_$__ar_n=\$1"
+        __ar_n=$((__ar_n + 1))
+        shift
+    done
+    eval "${__ar_name}__a_n=$__ar_n"
+}

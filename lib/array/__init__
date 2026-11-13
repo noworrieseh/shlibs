@@ -1,20 +1,31 @@
-# Usage:
-#   array.declare <name>
-#   array.get <name> <key>
-#   array.set <name> <key> <value>
-#   array.delete <name> <key>
-#   array.keys <name>
-#   array.values <name>
-#   array.has <name> <key>
-#   array.undeclare <name>
+
+# Indexed arrays, used only through these functions so that the same code runs in every shell
+# (in bash and zsh an array is an ordinary array, in POSIX sh it is emulated).  Arrays are
+# passed by name and indexed from 0.  Associative arrays (key/value maps) are in lib/map.
 #
+# Usage:
+#   array.declare <name> [<value>...]    create (or empty) an array with these elements
+#   array.undeclare <name>               remove it
+#   array.clear <name>                   remove every element
+#   array.length <name> [<outvar>]       number of elements
+#   array.get <name> <index> [<outvar>]  element at <index>; -1 is the last
+#   array.set <name> <index> <value>     store at <index>; <index> == length appends
+#   array.push <name> <value>...         append
+#   array.pop <name> [<outvar>]          remove the last element
+#   array.unshift <name> <value>...      insert at the front
+#   array.shift <name> [<outvar>]        remove the first element
+#   array.join <name> <sep> [<outvar>]   elements joined with <sep>
+#   array.reverse <name>                 reverse in place
+#   array.rmdups <name>                  remove duplicates, keeping the first of each
+#   array.randelement <name> [<outvar>]  a random element
+#   array.sort <name>                    sort in place, in byte order
+#
+# Without <outvar> a result is printed.  A bad array name, variable name or index returns 2;
+# an index out of range, or an empty array for pop/shift/randelement, returns 1.
 
 shlibs.log "Entered"
 
-SHLIBS_ARRAY_CORE=(get set delete keys values has )
-SHLIBS_ARRAY_OTHER=(bash3 bash zsh bash3compat declare undeclare clear  )
-
-for item in "${SHLIBS_ARRAY_CORE[@]}" "${SHLIBS_ARRAY_OTHER[@]}"; do
+for item in declare undeclare clear length get set push pop unshift shift join reverse rmdups randelement sort; do
     shlibs.import array.${item}
 done
 

@@ -1,5 +1,5 @@
 # import: shlibs.compat
-# import: array
+# import: map
 # import: str.words
 
 # Inside shlibs.compat the code runs with bash-style semantics in every shell.
@@ -45,11 +45,19 @@ test_caller_options_are_restored() {
 test_array_functions_work_inside() {
     f() {
         local -a keys keys2
-        array.declare T; array.set T a 1; array.set T b 2
-        array.keys T K;  str.words "${K[*]}" keys
-        array.clear T
-        array.keys T K2; str.words "${K2[*]-}" keys2
+        map.declare T; map.set T a 1; map.set T b 2
+        map.keys T K;  str.words "${K[*]}" keys
+        map.clear T
+        map.keys T K2; str.words "${K2[*]-}" keys2
         echo "${#keys[@]} ${#keys2[@]}"
     }
     assert_out "2 0" 'shlibs.compat f'
+}
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    f() { :
+    }
+    assert_perf 50 500 'shlibs.compat f'
 }

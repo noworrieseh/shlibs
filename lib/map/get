@@ -1,0 +1,14 @@
+
+# map.get NAME KEY [OUTVAR]   the value (empty if there is none), in OUTVAR or printed
+__map_get() {
+    __map_check "$1" || return 2
+    __as_val=
+    if __map_find "$1" "$2"; then
+        eval "__as_val=\$${1}__${__as_id}_v"
+    fi
+    if [ -n "$3" ]; then
+        __map_assign "$3" "$__as_val"
+    else
+        printf '%s\n' "$__as_val"
+    fi
+}

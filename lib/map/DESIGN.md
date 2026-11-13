@@ -1,0 +1,91 @@
+# lib/map: associative arrays (key/value maps)
+
+Code that needs a map uses `map.*` so it runs in every shell. Indexed arrays are `lib/array`.
+
+## API
+
+`OUTVAR` is the name of a variable to assign; without it the result is printed.
+
+| function | meaning |
+|---|---|
+| `map.declare NAME` | create an empty map and the aliases `NAME.get`, `NAME.set`, `NAME.delete`, `NAME.keys`, `NAME.values`, `NAME.has`, `NAME.undeclare` (each calls the function with NAME filled in) |
+| `map.undeclare NAME` | remove the map and its aliases |
+| `map.clear NAME` | remove every key, keep the map |
+| `map.get NAME KEY [OUTVAR]` | the value; a missing key gives an empty string |
+| `map.set NAME KEY VALUE` | store; an existing key is overwritten |
+| `map.has NAME KEY` | status 0 if the key exists, even with an empty value; 1 if not; an empty KEY is never present |
+| `map.delete NAME KEY` | remove one key; a missing key is harmless |
+| `map.keys NAME [OUTVAR]` / `map.values NAME [OUTVAR]` | one per line, in no defined order |
+
+Status: 0 ok, 1 not found (`has`), 2 bad name. Keys and values may be any text (spaces, `$(...)`,
+quotes, `]`, `*`, `@`, leading dashes, ...). One exception in the default implementation: a key must not
+contain the control characters 0x1E or 0x1F. An empty key cannot be stored.
+
+`keys` and `values` do not promise a real array (POSIX has none): the contract is "iterate with an
+unquoted `for k in $OUTVAR`", which holds for a newline-separated string (bash, POSIX) and for an array
+(zsh). Keys that contain white space are split by such a loop. Code that needs a real array flattens
+it itself (`_docopt_keys` in lib/docopts/parse).
+
+## Files (naming rule: see AGENTS.md)
+
+| file | used when | what it is |
+|---|---|---|
+| `NAME` (no extension) | everything that has no native version: bash 3.2 to 4.2, dash, ksh | emulation with ordinary variables (below) |
+| `NAME.bash` | bash 4.3+ | a native associative array reached through a nameref (`local -n __map_ref=$1`) |
+| `NAME.zsh` | zsh | a native associative array reached with `${(P)1}` |
+| `common` | sourced by `__init__` for the default | the helpers `__map_check`, `__map_assign`, `__map_find` |
+
+`declare.zsh`, `undeclare.zsh` and `clear.zsh` source the `.bash` file (identical code). All variants
+define the same function, `__map_NAME`, so there is no dispatch step.
+
+## Default emulation
+
+A map NAME is three kinds of variable: `NAME__tab`, the key table (`RS key US id` entries, RS and US
+being the control characters 0x1E and 0x1F); `NAME__n`, the next id number; and `NAME__itemN_v`, the
+value of the item whose id is `itemN`. A key is found by pattern matching on the table
+(`case $tab in *"$RS$key$US"*`, then `${tab#*"$RS$key$US"}`), so a lookup is a fixed number of
+expansions however many keys there are. Keys and values are copied between variables, never put in
+`eval` text. There is no `local` in POSIX sh, so temporaries start with `__as_`; callers must not use
+those names.
+
+Speed depends on how fast the shell does pattern matching on a long string. At 50 keys: about 100 us
+per operation in bash 3.2, 15 us in ksh93, 400 us in dash. Hashing the key into a variable name would
+make it constant in dash too; it has not been needed yet. The native variants take a few us.
+
+## Native variants: things that bit us
+
+- bash: `unset "ref[$k]"` expands the key a second time (running `$(...)`, missing keys with quotes or
+  `]`); `unset 'ref[$k]'` expands it once. Namerefs need bash 4.3, which is why 4.0 to 4.2 use the default.
+- zsh: `typeset -g "name[$k]=v"` evaluates `$` and `$(...)` in the key and fails on `]`; the setter is
+  `eval "name[\$2]=\$3"` with a validated name. With that, even `*`, `@` and `(i)x` are ordinary keys.
+- zsh: `keys`/`values` assign real arrays (`${(@kP)1}`); both must run under `noksharrays` or they return
+  the first value when `ksh_arrays` is set (as under `shlibs.compat`).
+- bash 3: `array.get` on a missing key must clear OUTVAR, or callers that reuse a variable see a stale
+  value (this broke docopt).
+
+## Users
+
+`lib/docopts` keeps its results in the map `DOCOPT` and its option tables in maps. `lib/shlibs/cmdline`
+reads `DOCOPT` with `map.get`.
+
+## Tests and benchmark
+
+`test/unit/map/*.test.sh` (all shells, including a 20-key hostile-key round trip that also checks that
+no key was executed) and `test/posix/map.sh`, run by `test/unit/map/posix.test.sh` under every POSIX
+shell that is installed. `test/run.sh -b map` (`test/bench/map.bench.sh`) compares `map.*` with native arrays.
+
+Figures from `test/run.sh -b map` on the owner's Mac (macOS, 50 keys, microseconds per call;
+`map.*` called through its alias, native in brackets):
+
+| op | bash 5.3 | zsh 5.9 | bash 3.2 (portable default) |
+|---|---|---|---|
+| set | 4.8 (0.4) | 6.7 (0.6) | 105 |
+| get | 7.9 (1.2) | 5.4 (0.6) | 113 |
+| has | 5.8 (2.1) | 5.3 (0.7) | 99 |
+| delete + set | 10.1 (2.3) | 12.1 (1.9) | 73 |
+| keys | 11.3 (16.5) | 11.8 (4.4) | 691 |
+| values | 11.3 (16.6) | 11.8 (4.4) | 888 |
+
+bash 3.2 has no native associative arrays, so it runs the portable default. Its `keys` and `values` re-slice
+the remaining key table for each key, so they grow faster than linearly with the number of keys;
+splitting the table once with `IFS=$__as_RS` would make them linear.

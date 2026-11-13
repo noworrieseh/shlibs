@@ -26,3 +26,9 @@ test_output_variable() {
 test_invalid_variable_name_rejected() {
     assert_rc 2 "path.basename -v 'bad name' abc"
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 500 200 'path.basename -v v /a/b/c.txt'
+}

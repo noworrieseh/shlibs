@@ -1,0 +1,50 @@
+
+# Portable default: associative arrays emulated with ordinary variables.  Nothing here uses bash,
+# zsh or ksh features (no arrays, [[ ]], local, ${!x} or printf -v), so it runs in dash, ksh, bash
+# 3 and every other shell alike.
+#
+# A map NAME is a few ordinary variables:
+#   NAME__tab         the key table: RS key US id  RS key US id ...   (RS, US: see below)
+#   NAME__n           the next id number
+#   NAME__itemN_v     the value of the item whose id is itemN
+# A key is found with pattern matching on the table, so a lookup costs the same few steps however
+# many keys there are.  Keys and values are only ever copied between variables (never put in eval
+# text), so any text is safe, except that a key must not contain the two control characters RS
+# (0x1E) and US (0x1F).
+#
+# There is no "local" in POSIX sh, so the functions use temporary variables that start with
+# __as_ ; do not use those names in code that calls them.
+
+__as_nl='
+'
+__as_RS=$(printf '\036')
+__as_US=$(printf '\037')
+
+# __map_check NAME   return 2 unless NAME is a valid variable name
+__map_check() {
+    case $1 in
+        ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;;
+    esac
+    return 0
+}
+
+# __map_assign VAR VALUE   set the caller's variable VAR
+__map_assign() {
+    __map_check "$1" || return 2
+    eval "$1=\$2"
+}
+
+# __map_find NAME KEY   sets __as_id to the item id of KEY and __as_tab to the table;
+# returns 1 if there is no such key
+__map_find() {
+    eval "__as_tab=\$${1}__tab"
+    case $__as_tab in
+        *"$__as_RS$2$__as_US"*)
+            __as_id=${__as_tab#*"$__as_RS$2$__as_US"}
+            __as_id=${__as_id%%"$__as_RS"*}
+            return 0
+            ;;
+    esac
+    __as_id=
+    return 1
+}

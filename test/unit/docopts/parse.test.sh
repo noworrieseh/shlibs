@@ -1,5 +1,5 @@
 # import: docopts
-# import: array
+# import: map
 . "$TEST_ROOT/test/unit/docopts/_usage.sh"
 
 test_command_with_repeated_argument() {
@@ -88,4 +88,10 @@ test_help_prints_usage_and_exits() {
     run '( docopts.parse "$USAGE_NAVAL" --help )'
     assert_eq 0 "$RC"
     assert_contains "$OUT" "Usage:"
+}
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 250000 5 'docopts.parse "$USAGE_NAVAL" ship new Guardian Titanic' 'parse naval ship new'
 }

@@ -27,3 +27,10 @@ test_help_shows_the_usage() {
     assert_contains "$OUT" "Usage:"
     assert_contains "$OUT" "shlibs list"
 }
+
+# ---- performance ------------------------------------------------------------
+
+# Starts a shell and loads shlibs: process start-up dominates.
+test_perf() {
+    assert_perf 250000 3 '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" list' 'shlibs list as a command'
+}

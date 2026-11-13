@@ -1,0 +1,16 @@
+
+# map.set NAME KEY VALUE
+__map_set() {
+    __map_check "$1" || return 2
+    __as_val=$3
+    if __map_find "$1" "$2"; then
+        eval "${1}__${__as_id}_v=\$__as_val"
+        return 0
+    fi
+    __as_key=$2
+    eval "__as_n=\${${1}__n:-0}"
+    __as_id=item$__as_n
+    eval "${1}__n=$((__as_n + 1))"
+    eval "${1}__${__as_id}_v=\$__as_val"
+    eval "${1}__tab=\$${1}__tab\$__as_RS\$__as_key\$__as_US\$__as_id"
+}

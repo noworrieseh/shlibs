@@ -1,18 +1,33 @@
 
+# str.urlencode STRING   percent-encode every byte except A-Z a-z 0-9 . ~ _ -
 __str_urlencode() {
-    # Usage: urlencode "string"
-    local LC_ALL=C
-    for (( i = 0; i < ${#1}; i++ )); do
-        : "${1:i:1}"
-        case "$_" in
+    __str_urlencode_in=$1
+    if [ "${LC_ALL+set}" = set ]; then
+        __str_urlencode_lc=$LC_ALL
+        __str_urlencode_had=1
+    else
+        __str_urlencode_had=0
+    fi
+    LC_ALL=C
+    while [ -n "$__str_urlencode_in" ]; do
+        __str_urlencode_rest=${__str_urlencode_in#?}
+        __str_urlencode_c=${__str_urlencode_in%"$__str_urlencode_rest"}
+        __str_urlencode_in=$__str_urlencode_rest
+        case $__str_urlencode_c in
             [a-zA-Z0-9.~_-])
-                printf '%s' "$_"
-            ;;
-
+                printf '%s' "$__str_urlencode_c"
+                ;;
             *)
-                printf '%%%02X' "'$_"
-            ;;
+                # a byte above 127 can come out sign-extended; keep the low byte only
+                __str_urlencode_h=$(printf '%02X' "'$__str_urlencode_c")
+                printf '%%%s' "${__str_urlencode_h#"${__str_urlencode_h%??}"}"
+                ;;
         esac
     done
     printf '\n'
+    if [ "$__str_urlencode_had" = 1 ]; then
+        LC_ALL=$__str_urlencode_lc
+    else
+        unset LC_ALL
+    fi
 }

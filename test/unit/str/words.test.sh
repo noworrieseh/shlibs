@@ -1,43 +1,47 @@
 # import: str.words
+# import: array
 # import: shlibs.compat
+. "$TEST_ROOT/test/unit/array/_helpers.sh"
 
 test_splits_on_spaces() {
     str.words "a b  c" w
-    assert_eq 3 "${#w[@]}" "count"
-    assert_eq "a|b|c|" "$(printf '%s|' "${w[@]}")"
+    assert_eq "a|b|c|" "$(contents w)"
 }
 
 test_splits_on_tabs_and_newlines() {
     str.words "$(printf 'a\tb\nc')" w
-    assert_eq "a|b|c|" "$(printf '%s|' "${w[@]}")"
+    assert_eq "a|b|c|" "$(contents w)"
 }
 
 test_leading_and_trailing_whitespace_is_ignored() {
     str.words "   a b   " w
-    assert_eq "a|b|" "$(printf '%s|' "${w[@]}")"
+    assert_eq "a|b|" "$(contents w)"
 }
 
 test_a_first_word_starting_with_dashes_is_kept() {
     str.words "--dry-run run" w
-    assert_eq "--dry-run|run|" "$(printf '%s|' "${w[@]}")"
+    assert_eq "--dry-run|run|" "$(contents w)"
 }
 
 test_empty_string_gives_an_empty_array() {
-    w=(stale)
+    array.declare w stale
     str.words "" w
-    assert_eq 0 "${#w[@]}"
+    array.length w n
+    assert_eq 0 "$n"
 }
 
 test_glob_characters_are_not_expanded() {
     : > file1; : > file2
     str.words "* ?" w
-    assert_eq "*|?|" "$(printf '%s|' "${w[@]}")"
+    assert_eq "*|?|" "$(contents w)"
 }
 
-test_assigns_the_callers_local_array() {
-    f() { local -a w; str.words "x y" w; printf '%s|' "${w[@]}"; }
-    assert_out "x|y|" 'f'
-    assert_empty "${w[*]-}" "global w must not be set"
+test_the_result_is_an_array_array() {
+    str.words "x y z" w
+    array.get w 2 v
+    assert_eq z "$v"
+    array.push w extra
+    assert_eq "x|y|z|extra|" "$(contents w)"
 }
 
 test_bad_array_name_is_rejected() {
@@ -46,6 +50,16 @@ test_bad_array_name_is_rejected() {
 }
 
 test_works_under_shlibs_compat() {
-    f() { local -a w; str.words "x y z" w; echo "${w[0]}${w[2]}"; }
+    f() { str.words "x y z" w; array.get w 0 a; array.get w 2 b; echo "$a$b"; }
     assert_out "xz" 'shlibs.compat f'
+}
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    case $TEST_SHELL in
+        bash3) _budget=1000 ;;   # about 180 us on macOS, against 6 to 12 us in bash 5 and zsh
+        *) _budget=50 ;;
+    esac
+    assert_perf "$_budget" 200 "str.words 'a b  c' w"
 }

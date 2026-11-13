@@ -6,3 +6,9 @@ test_isbash3() {
         *)     assert_rc 1 'env.isbash3' ;;
     esac
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 50 1000 'env.isbash3'
+}

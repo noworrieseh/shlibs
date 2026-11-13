@@ -1,40 +1,33 @@
 # import: array
+. "$TEST_ROOT/test/unit/array/_helpers.sh"
 
-test_removes_every_key() {
-    array.declare T
-    array.set T a 1; array.set T b 2; array.set T c 3
-    array.clear T
-    array.keys T K
-    set -- $K
-    assert_eq 0 "$#"
-    assert_rc 1 'array.has T a'
+test_removes_every_element() {
+    array.declare a 1 2 3
+    array.clear a
+    array.length a n
+    assert_eq 0 "$n"
 }
 
 test_usable_after_clear() {
-    array.declare T
-    array.set T a 1
-    array.clear T
-    array.set T a 2
-    array.get T a r
-    assert_eq 2 "$r"
-}
-
-test_clear_empty_array() {
-    array.declare T
-    assert_ok 'array.clear T'
+    array.declare a 1 2
+    array.clear a
+    array.push a x
+    assert_eq "x|" "$(contents a)"
 }
 
 test_other_arrays_untouched() {
-    array.declare T; array.declare U
-    array.set T a 1; array.set U a 2
-    array.clear T
-    array.get U a r
-    assert_eq 2 "$r"
+    array.declare a 1; array.declare b 2
+    array.clear a
+    assert_eq "2|" "$(contents b)"
 }
 
-test_keys_with_spaces() {
-    array.declare T
-    array.set T 'a b' 1
-    array.clear T
-    assert_rc 1 "array.has T 'a b'"
+test_bad_name_is_rejected() {
+    assert_rc 2 "array.clear 'bad name'"
+}
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    array.declare a 1 2 3
+    assert_perf 100 50 'array.declare a 1 2 3; array.clear a' 'declare 3 + clear'
 }

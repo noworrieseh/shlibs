@@ -29,3 +29,10 @@ test_unknown_library_reports_failure() {
     xfail_on "all" "import returns 0 even when the library does not exist"
     assert_fails 'shlibs.import no.such.library'
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    shlibs.import str.upper
+    assert_perf 2500 50 'shlibs.import str.upper' 're-import a module'
+}

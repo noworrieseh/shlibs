@@ -1,7 +1,7 @@
 
+# str.trim STRING   remove leading and trailing white space
 __str_trim() {
-    : "${1#"${1%%[![:space:]]*}"}"
-    : "${_%"${_##*[![:space:]]}"}"
-    printf '%s\n' "$_"
+    __str_trim_s=${1#"${1%%[![:space:]]*}"}
+    __str_trim_s=${__str_trim_s%"${__str_trim_s##*[![:space:]]}"}
+    printf '%s\n' "$__str_trim_s"
 }
-

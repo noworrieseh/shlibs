@@ -33,3 +33,9 @@ test_invalid_variable_name_rejected() {
     xfail_on "bash3" "trimslash returns 0 for an invalid output variable name on bash3"
     assert_rc 2 "path.trimslash a/ 'bad name'"
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 250 500 'path.trimslash a/b/// v'
+}

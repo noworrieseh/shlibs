@@ -15,3 +15,9 @@ test_unknown_target_is_refused() {
     assert_rc 2 'shlibs.register newname no.such.module'
     assert_rc 1 'shlibs.hasmodule newname'
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 10000 200 'shlibs.register shout str.upper'   # 1 to 2.5 ms on macOS
+}

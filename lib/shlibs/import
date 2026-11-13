@@ -90,10 +90,6 @@ __shlibs_import() {
 		    LIBPATH="${LIBPATH}.${SHLIBS_SHELL_INT}"
 		    shlibs.log "Found shell specific impl: ${LIBPATH}"
 		fi
-		if [ ! -e "${LIBPATH}" ] && [ -e "${LIBPATH}.sh" ]; then
-		    LIBPATH="${LIBPATH}.sh"
-			shlibs.log "Found posix impl: ${LIBPATH}"
-		fi
 		if [ ! -e "${LIBPATH}" ]; then
             shlibs.log "Unknown library: $LIB"
             shift

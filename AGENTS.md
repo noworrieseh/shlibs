@@ -1,29 +1,49 @@
 # shlibs: notes for AI agents
 
 A standard library of shell functions that hides the differences between shells,
-so scripts can call `str.trim`, `array.get`, `path.abspath` and the like without
+so scripts can call `str.trim`, `map.get`, `path.abspath` and the like without
 caring which shell runs them. Performance matters: prefer constant-time code and
 avoid forking a subshell on hot paths.
 
 ## Supported shells
 
-| name (TEST_SHELL / SHLIBS_SHELL_INT) | shell |
+`SHLIBS_SHELL_INT` says which implementation files to load:
+
+| `SHLIBS_SHELL_INT` | shells |
 |---|---|
 | `bash` | bash 4.3+ |
-| `bash3` | bash 3.2, and also bash 4.0 to 4.2 (the native backend needs namerefs, 4.3+) |
+| `bash3` | bash 3.2 and 4.0 to 4.2: native indexed arrays, `[[ =~ ]]` and `printf -v`, but no namerefs, no associative arrays, no `${x,,}` |
 | `zsh` | zsh 5.9 |
+| `sh` | reserved for dash, ksh and other POSIX shells, once shlibs itself loads there |
 
-ksh and dash are planned but not supported. Do not add syntax that only one
-shell accepts outside a per-shell file or an abstraction function.
+`SHLIBS_SHELL` is the shell's real name (`bash`, `zsh`). The test framework labels its shells the same
+way (`bash`, `bash3`, `zsh`; see `test/shells.conf`).
+
+**File naming rule.** A function's implementation is a file in `lib/<library>/`. The file with no
+extension is the default and must work in every shell, including POSIX sh (no arrays, `local`,
+`[[ ]]`, `printf -v`, `${!x}`). A shell-specific version, used only when it is faster or needs
+different syntax, is `name.<SHLIBS_SHELL_INT>` (`name.bash`, `name.bash3`, `name.zsh`). If an
+implementation works everywhere except zsh there are two files, `name` and `name.zsh`. bash 3 uses the
+default unless a `.bash3` file exists, and `.bash3` is usually one line that sources `name.bash` when that
+code also works in bash 3. A variant that would only repeat another one sources it
+(`name.zsh` contains `. "${SHLIBS_LIB}/lib/name.bash"`) instead of copying it. Use extension files, not
+per-shell subdirectories, and keep every variant defining the same function name (`__lib_func`) and
+behaving the same.
+
+ksh and dash are planned but not supported: shlibs itself (the loader, `local`, `[[ ]]`, aliases) does not
+load in them yet. The defaults in `lib/array`, `lib/map`, `lib/str` and `lib/time` are already POSIX sh:
+`test/posix/{array,map,str}.sh` source them directly and are run by `test/unit/<library>/posix.test.sh`
+under every POSIX shell that is installed. Do not add syntax that only one shell accepts outside a per-shell
+file.
 
 ## Layout
 
 ```
 shlibs              loader; sets SHLIBS_SHELL, SHLIBS_SHELL_INT, SHLIBS_LIB
 bash.init zsh.init  per-shell setup
-lib/<library>/      one directory per library (array, docopts, env, file, path, shlibs, str, sys, time)
-test/               test framework and unit tests (see Testing)
-perf/               benchmark for lib/array vs native associative arrays
+lib/<library>/      one directory per library (array, docopts, env, file, map, path, shlibs, str, sys, time),
+                    each with a DESIGN.md (see "Module design docs")
+test/               test framework, unit tests (test/unit) and benchmarks (test/bench); see Testing
 test-*.sh           older hand-run scripts (test-main.sh is shared by test-<shell>.sh)
 old/ bak*.tar ttt/ zzz/   scratch and backups: ignore
 ```
@@ -31,6 +51,26 @@ old/ bak*.tar ttt/ zzz/   scratch and backups: ignore
 There is no git repository. Before a risky edit, copy the file somewhere safe.
 Files change under you (the owner edits them too): re-read a file before editing
 it, and never overwrite work in progress.
+
+## Module design docs
+
+Each library describes itself in `lib/<library>/DESIGN.md`: its functions, the files and which shells use
+them, the data representation, decisions, gotchas, known bugs and tests. Read the one for the library you
+change, and update it in the same change. This file only holds what applies to every library.
+
+| library | what | design |
+|---|---|---|
+| array | indexed arrays, used only through `array.*` | `lib/array/DESIGN.md` |
+| map | associative arrays (key/value) | `lib/map/DESIGN.md` |
+| str | string functions | `lib/str/DESIGN.md` |
+| time | date and time | `lib/time/DESIGN.md` |
+| file, path | reading files, path strings | `lib/file/DESIGN.md`, `lib/path/DESIGN.md` |
+| docopts | docopt argument parsing and the `cmd` command | `lib/docopts/DESIGN.md` |
+| shlibs | loader, import, `retvar`, `compat` and other core functions | `lib/shlibs/DESIGN.md` |
+| env, sys | which shell, random numbers, which machine | `lib/env/DESIGN.md`, `lib/sys/DESIGN.md` |
+
+Portable code uses `array.*` for indexed arrays and `map.*` for associative arrays, never the shell's own
+syntax, so it runs in every shell. A new library gets a `DESIGN.md` too.
 
 ## How loading works
 
@@ -41,12 +81,10 @@ shlibs.import array path str.trim     # a whole library, or one module
 
 - `shlibs.import lib.func` finds the implementation, sources it, and creates the
   alias `lib.func` that points at the function `__lib_func`.
-- File choice for `lib/<lib>/<func>`: `func.<SHLIBS_SHELL_INT>` (for example
-  `head.bash`, `head.zsh`) if it exists, otherwise `func.sh`, otherwise plain `func`
-  (the generic POSIX version, which is what bash3 uses when there is no `.bash3`).
+- File choice for `lib/<lib>/<func>`: `func.<SHLIBS_SHELL_INT>` (for example `head.bash`, `head.zsh`) if it
+  exists, otherwise the plain `func` (the portable default).
 - A library directory has an `__init__` that imports its modules. A module file may
-  set `SHLIBS_ALIAS` to name a different function (lib/array binds `array.get`
-  straight to `__array_<shell>_get`, so there is no dispatch step).
+  set `SHLIBS_ALIAS` to name a different function.
 - **Imports go at the top of a script.** Public names are aliases, and an alias only
   exists for code parsed after the import. A library that calls another module's
   alias inside a function must import that module first (this was the cause of the
@@ -57,23 +95,22 @@ shlibs.import array path str.trim     # a whole library, or one module
 ## Writing library functions
 
 - **Return values:** the last argument is an optional output variable, as with
-  `read`/`printf -v`: `array.get NAME KEY outvar`, `path.abspath P outvar`. Without it,
+  `read`/`printf -v`: `map.get NAME KEY outvar`, `path.abspath P outvar`. Without it,
   print the value. Use the output variable on hot paths: `$(fn)` forks a subshell
   (about 750 us) while an output variable costs a few microseconds.
 - Validate output-variable names before assigning (letters, digits, underscore, not
   starting with a digit) and return 2 on a bad one. In zsh an invalid `typeset` name
   aborts the whole script.
 - Do not leak globals. Prefix locals in functions that take caller-supplied variable
-  names (`__array_ref`, not `_arr`), so a caller's variable cannot collide with them.
-- Library code outside the per-shell files (`*.bash`, `*.zsh`, `bash/`, `zsh/`) must not test
+  names (`__map_ref`, not `_arr`), so a caller's variable cannot collide with them.
+- Library code outside the per-shell files (`*.bash`, `*.bash3`, `*.zsh`) must not test
   for a shell or use shell-only syntax. Put the difference in shlibs: a per-shell file
   variant, or `shlibs.compat` for code written in bash style. Functions that `shlibs.compat`
-  code calls (`array.*`, `str.*`) must work under its zsh options too: use
+  code calls (`map.*`, `array.*`, `str.*`) must work under its zsh options too: use
   `setopt localoptions noksharrays` in zsh implementations that expand arrays.
 - Never `eval` caller-supplied text (keys, values). Pass data through variables.
-- Missing key: assign an empty string to the output variable, as the bash and zsh
-  backends do. Return status: 0 found, 1 not found, 2 usage error.
-- `array.has NAME KEY` returns 0 if the key exists, 1 otherwise.
+- Missing key, empty array, index out of range: assign an empty string to the output variable.
+  Return status: 0 found, 1 not found, 2 usage error.
 
 ### Cross-shell gotchas found in this codebase
 
@@ -89,7 +126,7 @@ shlibs.import array path str.trim     # a whole library, or one module
 - bash: `${x,,}` and `${x^^}` need 4.0, `printf '%(fmt)T'` 4.2, `declare -g` 4.2,
   namerefs (`local -n`) 4.3. `shopt -q` returns 1 for both an off option and an
   unknown one; `shopt -s` fails only for an unknown one.
-- bash 3.2 has no associative arrays: lib/array/bash3 emulates them with variables.
+- bash 3.2 has no associative arrays and no namerefs; `lib/map` emulates them (see its DESIGN.md).
 - zsh `set -A name --foo bar` drops a first word that starts with `-` when `ksh_arrays` is on;
   assign with `name=(...)` instead.
 - Unquoted `$@` in a generated function (see lib/shlibs/map) splits arguments.
@@ -98,21 +135,23 @@ shlibs.import array path str.trim     # a whole library, or one module
 
 ```sh
 test/run.sh                 # every test, every shell in test/shells.conf
-test/run.sh array           # one library
-test/run.sh array.get       # one function
+test/run.sh map             # one library
+test/run.sh map.get         # one function
 test/run.sh -s "zsh bash"   # choose shells (options go before the selector)
-test/run.sh -v              # list each test;  -x  list expected failures and skips
+test/run.sh -v              # list each test with measured performance;  -x  list expected failures and skips
+test/run.sh -p 4            # multiply every performance budget by 4 (slow machine); -p 0 skips them
+test/run.sh -b map          # benchmark lib/map against native associative arrays (test/bench)
 ```
 
 Run it after any change, in all three shells. It exits non-zero only on a real
 failure. A test file lives at `test/unit/<library>/<function>.test.sh`:
 
 ```sh
-# import: array
-setup() { array.declare T; }                       # optional; teardown() too
+# import: map
+setup() { map.declare T; }                       # optional; teardown() too
 test_roundtrip() {
-    array.set T color blue
-    array.get T color r
+    map.set T color blue
+    map.get T color r
     assert_eq blue "$r"
 }
 ```
@@ -132,35 +171,49 @@ test_roundtrip() {
 - Fixtures: each test runs in its own scratch directory (`$TEST_DIR`, also the cwd);
   `$TEST_ROOT` is the repository.
 
+### Performance tests
+
+Every module has a performance test: a `test_perf` function in its test file (any `test_perf*` name
+works). The harness fails a module's test file that has none, where a module is `lib/<library>/<function>`
+or a per-shell variant of it.
+
+```sh
+test_perf() {
+    map.declare T; map.set T color blue
+    assert_perf 50 500 'map.get T color r'       # at most 50 us per call, over 500 calls
+}
+```
+
+- `assert_perf MAX_US N 'cmd' [LABEL]` runs `cmd` N times, best of 3, minus the cost of the empty loop,
+  and fails when one call costs more than MAX_US microseconds. `perf N 'cmd'` only measures (`PERF_US`).
+  `run.sh -v` prints each figure next to its budget.
+- Use the output-variable form of the function, as hot paths do, and pick N so the test takes well
+  under a second (500 for builtin-only calls, 10 to 50 for calls that fork).
+- Budget: about 4 times the measured cost (8 times for work that grows with the input), rounded up to 50, 100, 250, 500,
+  1000, 2500 ... and at least 50 for a call that runs no process. 50 us is far below one fork (about
+  750 us), so a budget that tight catches a subshell or external command added to a hot path. Where a shell runs a
+  slower implementation (bash3 using the portable map, or `tr` for `str.lower`), give that shell its own
+  budget with a `case $TEST_SHELL` and say why in a comment. When a function gets faster, lower its budget.
+- `TEST_PERF_SCALE` (`run.sh -p`) multiplies every budget: use it on slow hardware (a G5) rather than
+  raising budgets in the tests.
+- Clock: `$EPOCHREALTIME` in bash 5+, `zsh/datetime` in zsh, `perl -MTime::HiRes` in bash 3 and 4
+  (in `test/framework/compat.sh`). Without one, the perf tests are skipped.
+
+### Benchmarks
+
+`test/run.sh -b [LIBRARY...]` runs `test/bench/<library>.bench.sh` instead of the unit tests and shows the
+figures (it implies `-v`). A benchmark is an ordinary harness test file: `setup`, `test_*` functions, the
+same assertions, timed with `perf`, figures reported with `note MSG`. Its tests compare a library with the
+shell's own feature and report the figures; they fail only on a wrong result, never on a time (budgets
+belong in the unit tests' `test_perf`). Benchmarks are not part of a plain `test/run.sh`, and need no `test_perf`.
+Shell-only syntax goes in strings that are eval'd only in that shell, as in `test/bench/map.bench.sh`.
+
 ## Performance
 
-`perf/perf.sh [-n OPS] [-r REPEATS] [-s "zsh bash bash3"]` compares lib/array with
-native associative arrays. Native access is 100 times or more faster than lib/array
-on bash 4+ and zsh, so hot code (docopt) keeps native arrays and uses lib/array only
-where bash 3 support is needed. Do not add per-call `eval` dispatch or subshells.
-
-## docopts
-
-`lib/docopts/parse` is the parser (what `shlibs.import docopts` loads as `docopts.parse`). It is
-**not shell aware**: it has no shell tests and no shell-only syntax. Everything shell-specific
-comes from shlibs:
-
-- `shlibs.compat CMD...` runs CMD with bash-style semantics (0-based arrays, word splitting,
-  silent repeated `local`). It is a plain call in bash and sets zsh options in `compat.zsh`.
-  The parser runs its entry points through it.
-- `array.*` holds the results (`DOCOPT` and the internal tables), so it works on bash 3.2,
-  bash 4.3+ and zsh. Read a result with `array.get DOCOPT KEY outvar`; where `DOCOPT` is a
-  native array (bash 4.3+, zsh) `${DOCOPT[KEY]}` also works.
-- `str.regex STRING REGEX [OUTVAR]` and `str.words STRING ARRAYVAR` replace `BASH_REMATCH`
-  and `read -a`.
-
-`parse` only parses and is a library: run directly it prints a message and exits 2.
-`lib/docopts/cmd` is the docopts-compatible command (`cmd -h USAGE : ARGS`, `-A`, `-G`, `-V`,
-`--debug`); it loads `shlibs` from the repository root, imports docopts, and holds the
-command-line options, help/version text and the code it emits. The parser exposes a few variables
-for it (`DOCOPT_CLI_MODE`, `DOCOPT_NO_HELP`, `DOCOPT_VERSION`, `DOCOPT_OPTIONS_FIRST`; see the
-header of `parse`). A guard (`_DOCOPT_LOADED`) makes sourcing it a second time a no-op.
-Callers that read `${DOCOPT[...]}` natively (lib/shlibs/cmdline) do not work on bash 3.
+`test/run.sh -b map` compares `map.*` with native associative arrays (see Benchmarks above; numbers in
+`lib/map/DESIGN.md`). A function call that does an `eval` costs a few microseconds, a native
+array access a fraction of one, a subshell about 750 us. Do not add per-call `eval` dispatch or subshells on
+hot paths; give a function an output variable, and a native `.bash`/`.zsh` file where the default is slow.
 
 ## Working in this repository
 

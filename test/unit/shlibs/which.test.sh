@@ -9,3 +9,10 @@ test_finds_a_command() {
 test_unknown_command_fails() {
     assert_fails 'shlibs.which no-such-command-xyz'
 }
+
+# ---- performance ------------------------------------------------------------
+
+# Runs which(1).
+test_perf() {
+    assert_perf 5000 10 'shlibs.which sh'
+}

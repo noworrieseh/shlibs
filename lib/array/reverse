@@ -1,7 +1,16 @@
 
+# Portable default: see declare.
 __array_reverse() {
-    # Usage: reverse_array "array"
-    shopt -s extdebug
-    f()(printf '%s\n' "${BASH_ARGV[@]}"); f "$@"
-    shopt -u extdebug
+    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    eval "__ar_n=\${${1}__a_n:-0}"
+    __ar_i=0
+    __ar_j=$((__ar_n - 1))
+    while [ "$__ar_i" -lt "$__ar_j" ]; do
+        eval "__ar_a=\$${1}__a_$__ar_i"
+        eval "__ar_b=\$${1}__a_$__ar_j"
+        eval "${1}__a_$__ar_i=\$__ar_b"
+        eval "${1}__a_$__ar_j=\$__ar_a"
+        __ar_i=$((__ar_i + 1))
+        __ar_j=$((__ar_j - 1))
+    done
 }

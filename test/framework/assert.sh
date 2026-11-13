@@ -22,6 +22,17 @@
 #   xfail_on "SHELLS" REASON  expected failure on those shells (reported, not an error;
 #                             reported as XPASS if it unexpectedly passes)
 #   fixture NAME CONTENT      create $TEST_DIR/NAME and print its path
+#   note MSG                  add MSG to the test's report, shown by test/run.sh -v
+#                             (benchmarks use it for their figures)
+#
+# Performance (every module's test file has a test_perf* test; see "Performance tests" in AGENTS.md):
+#   assert_perf MAX_US N 'cmd' [MSG]   cmd must cost at most MAX_US microseconds per
+#                        call (MAX_US may have decimals: 2.5).  The budget is
+#                        multiplied by TEST_PERF_SCALE (run.sh -p); 0 skips the test.
+#                        The measured figure is shown by run.sh -v.
+#   perf N 'cmd'         run cmd N times and set PERF_US to the microseconds per call
+#                        (e.g. 1.25): best of 3 runs, loop overhead subtracted.
+#                        cmd is eval'd, so aliases expand; its stdout is discarded.
 # Variables: TEST_SHELL (bash, bash3, zsh, ...), TEST_SHELL_CMD (path of that shell,
 # for tests that run a script with it), TEST_DIR (per-test scratch dir,
 # also the working directory), TEST_ROOT (repository root).
@@ -138,7 +149,75 @@ xfail_on() {
     return 0
 }
 
+note() { __T_NOTES="${__T_NOTES}  $1${__t_nl}"; }
+
 fixture() {
     printf '%s' "$2" > "$TEST_DIR/$1"
     printf '%s\n' "$TEST_DIR/$1"
+}
+
+# ---- performance -------------------------------------------------------------
+
+# __t_centi VALUE: "2.5" -> __T_CENTI=250 (hundredths; at most two decimals kept)
+__t_centi() {
+    case $1 in
+        *.*) __c_w=${1%%.*} __c_d=${1#*.}00 ;;
+        *)   __c_w=$1 __c_d=00 ;;
+    esac
+    __c_t=${__c_d%"${__c_d#?}"}; __c_d=${__c_d#?}; __c_o=${__c_d%"${__c_d#?}"}
+    __T_CENTI=$(( ${__c_w:-0} * 100 + __c_t * 10 + __c_o ))
+}
+
+# __t_fmt_centi N: 125 -> __T_FMT=1.25
+__t_fmt_centi() {
+    __f_r=$(( $1 % 100 ))
+    [ "$__f_r" -lt 10 ] && __f_r=0$__f_r
+    __T_FMT="$(( $1 / 100 )).$__f_r"
+}
+
+# __t_perf_loop COUNT BODY: run BODY COUNT times.  eval'd as one string so the
+# aliases in BODY expand.
+__t_perf_loop() {
+    eval "__p_i=0
+while [ \$__p_i -lt $1 ]; do
+$2
+__p_i=\$((__p_i + 1))
+done" >/dev/null 2>>"$TEST_DIR/.perf.err"
+}
+
+perf() {
+    PERF_US= PERF_CENTI=
+    __t_clock || return 1
+    __p_best= __p_r=0
+    while [ "$__p_r" -lt 3 ]; do
+        __t_clock; __p_t0=$__T_NOW
+        __t_perf_loop "$1" ':'
+        __t_clock; __p_t1=$__T_NOW
+        __t_perf_loop "$1" "$2"
+        __t_clock; __p_t2=$__T_NOW
+        __p_net=$(( (__p_t2 - __p_t1) - (__p_t1 - __p_t0) ))
+        [ "$__p_net" -lt 0 ] && __p_net=0
+        if [ -z "$__p_best" ] || [ "$__p_net" -lt "$__p_best" ]; then __p_best=$__p_net; fi
+        __p_r=$((__p_r + 1))
+    done
+    PERF_CENTI=$(( __p_best * 100 / $1 ))
+    __t_fmt_centi "$PERF_CENTI"; PERF_US=$__T_FMT
+    return 0
+}
+
+assert_perf() {
+    __t_centi "${TEST_PERF_SCALE:-1}"; __a_scale=$__T_CENTI
+    if [ "$__a_scale" -eq 0 ]; then __T_SKIP="performance tests disabled (TEST_PERF_SCALE=0)"; return 0; fi
+    if ! __t_clock; then __T_SKIP="no microsecond clock (needs bash 5+, zsh or perl)"; return 0; fi
+    # one plain run first: a missing command or broken alias fails here, not as a fast loop
+    run "$3"
+    [ "$RC" -eq 127 ] && { __t_fail "${4:+$4: }'$3' is not a command"; return 1; }
+    __t_centi "$1"; __a_max=$(( __T_CENTI * __a_scale / 100 ))
+    perf "$2" "$3"
+    __t_fmt_centi "$__a_max"
+    if [ "$PERF_CENTI" -le "$__a_max" ]; then
+        __T_NOTES="${__T_NOTES}  perf ${4:-$3}: $PERF_US us/call (budget $__T_FMT)${__t_nl}"
+        return 0
+    fi
+    __t_fail "${4:+$4: }'$3' took $PERF_US us/call, budget $__T_FMT us ($2 calls)"
 }

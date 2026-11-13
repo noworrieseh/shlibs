@@ -12,3 +12,9 @@ test_relative_path_has_no_dot_prefix() {
     run "dirname a/b"; _e=$OUTL
     assert_out "$_e" "shlibs.dirname a/b"
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 50 500 'shlibs.dirname /a/b/c.txt'
+}

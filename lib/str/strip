@@ -1,5 +1,16 @@
 
+# str.strip STRING PATTERN   remove the first (longest) match of the glob PATTERN
 __str_strip() {
-    # Usage: strip "string" "pattern"
-    printf '%s\n' "${1/$2}"
+    __str_strip_pre=
+    __str_strip_rest=$1
+    while [ -n "$__str_strip_rest" ]; do
+        __str_strip_try=${__str_strip_rest##$2}
+        if [ "$__str_strip_try" != "$__str_strip_rest" ]; then
+            printf '%s\n' "$__str_strip_pre$__str_strip_try"
+            return 0
+        fi
+        __str_strip_pre=$__str_strip_pre${__str_strip_rest%"${__str_strip_rest#?}"}
+        __str_strip_rest=${__str_strip_rest#?}
+    done
+    printf '%s\n' "$1"
 }

@@ -9,3 +9,10 @@ test_is_a_positive_number() {
 test_matches_the_system() {
     assert_out "$(getconf _NPROCESSORS_ONLN)" 'sys.nproc'
 }
+
+# ---- performance ------------------------------------------------------------
+
+# Runs getconf(1).
+test_perf() {
+    assert_perf 2500 10 'sys.nproc'
+}

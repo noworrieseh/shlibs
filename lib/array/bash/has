@@ -1,6 +1,0 @@
-
-__array_bash_has()  {
-    [[ -n $2 ]] || return 1
-    local -n __array_ref=$1
-    [[ -n "${__array_ref[$2]+x}" ]]
-}

@@ -1,6 +1,29 @@
 
+# str.urldecode STRING   decode %XX escapes and turn + into a space.  A % that is not followed by
+# two hex digits is left as it is.
 __str_urldecode() {
-    # Usage: urldecode "string"
-    : "${1//+/ }"
-    printf '%b\n' "${_//%/\\x}"
+    __str_urldecode_s=$1
+    while :; do
+        case $__str_urldecode_s in
+            *+*) __str_urldecode_s=${__str_urldecode_s%%+*}' '${__str_urldecode_s#*+} ;;
+            *) break ;;
+        esac
+    done
+    while :; do
+        case $__str_urldecode_s in
+            *%[0-9A-Fa-f][0-9A-Fa-f]*)
+                __str_urldecode_pre=${__str_urldecode_s%%"%"[0-9A-Fa-f][0-9A-Fa-f]*}
+                __str_urldecode_rest=${__str_urldecode_s#"$__str_urldecode_pre%"}
+                __str_urldecode_hex=${__str_urldecode_rest%"${__str_urldecode_rest#??}"}
+                __str_urldecode_s=${__str_urldecode_rest#??}
+                __str_urldecode_v=$((0x$__str_urldecode_hex))
+                printf '%s' "$__str_urldecode_pre"
+                printf "\\$((__str_urldecode_v / 64))$((__str_urldecode_v / 8 % 8))$((__str_urldecode_v % 8))"
+                ;;
+            *)
+                break
+                ;;
+        esac
+    done
+    printf '%s\n' "$__str_urldecode_s"
 }

@@ -1,0 +1,26 @@
+
+# map.keys NAME [OUTVAR]   the keys, one per line, in OUTVAR or printed.  Iterate with an
+# unquoted $OUTVAR (keys containing white space would be split).
+__map_keys() {
+    __map_check "$1" || return 2
+    eval "__as_rest=\$${1}__tab"
+    __as_res=
+    __as_first=1
+    while [ -n "$__as_rest" ]; do
+        __as_rest=${__as_rest#"$__as_RS"}
+        __as_entry=${__as_rest%%"$__as_RS"*}
+        __as_rest=${__as_rest#"$__as_entry"}
+        __as_key=${__as_entry%"$__as_US"*}
+        if [ "$__as_first" = 1 ]; then
+            __as_res=$__as_key
+            __as_first=0
+        else
+            __as_res=$__as_res$__as_nl$__as_key
+        fi
+    done
+    if [ -n "$2" ]; then
+        __map_assign "$2" "$__as_res"
+    elif [ "$__as_first" = 0 ]; then
+        printf '%s\n' "$__as_res"
+    fi
+}

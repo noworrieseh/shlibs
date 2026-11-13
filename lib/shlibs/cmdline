@@ -5,10 +5,10 @@ shlibs.import docopts
 #shlibs.import docopts.docopts
 
 # __shlibs_cmdline_is KEY: is the parsed value of KEY "true"?  Reads DOCOPT through
-# array.get, which works wherever lib/array does (a native ${DOCOPT[KEY]} would not on bash 3).
+# map.get, which works wherever lib/map does (a native ${DOCOPT[KEY]} would not on bash 3).
 __shlibs_cmdline_is() {
     local _v
-    array.get DOCOPT "$1" _v
+    map.get DOCOPT "$1" _v
     [ "$_v" = "true" ]
 }
 
@@ -35,12 +35,12 @@ __shlibs_cmdline() {
 
     elif __shlibs_cmdline_is add; then
         local _name
-        array.get DOCOPT "<url>" _name
+        map.get DOCOPT "<url>" _name
         shlibs.import "${_name}"
 
     elif __shlibs_cmdline_is remove; then
         local _name
-        array.get DOCOPT "<name>" _name
+        map.get DOCOPT "<name>" _name
         if [ -e "${SHLIBS_LIB}/${_name}" ]; then
             rm -fr "${SHLIBS_LIB}/${_name}"
             echo "Package ${_name} removed"
@@ -49,7 +49,7 @@ __shlibs_cmdline() {
         fi
     elif __shlibs_cmdline_is help; then
         local _name
-        array.get DOCOPT "<package>" _name
+        map.get DOCOPT "<package>" _name
         local _pkg="${SHLIBS_LIB}/${_name}/__init__"
         USAGE=$(__docopts_read "${_pkg}")
         docopts.parse "$USAGE" "--help"

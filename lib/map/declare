@@ -1,0 +1,15 @@
+
+# map.declare NAME   create an empty map and the NAME.get, NAME.set, ... aliases
+__map_declare() {
+    __map_check "$1" || return 2
+    eval "__as_rest=\$${1}__tab"
+    if [ -n "$__as_rest" ]; then
+        __map_clear "$1"
+    fi
+    eval "${1}__tab="
+    eval "${1}__n=0"
+    for __as_item in get set delete keys values has; do
+        alias "$1.$__as_item=__map_$__as_item $1"
+    done
+    alias "$1.undeclare=__map_undeclare $1"
+}

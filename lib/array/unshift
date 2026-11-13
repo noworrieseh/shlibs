@@ -1,0 +1,22 @@
+
+# Portable default: see declare.
+__array_unshift() {
+    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    __ar_name=$1
+    shift
+    __ar_k=$#
+    [ "$__ar_k" -gt 0 ] || return 0
+    eval "__ar_n=\${${__ar_name}__a_n:-0}"
+    __ar_i=$((__ar_n - 1))
+    while [ "$__ar_i" -ge 0 ]; do
+        eval "${__ar_name}__a_$((__ar_i + __ar_k))=\$${__ar_name}__a_$__ar_i"
+        __ar_i=$((__ar_i - 1))
+    done
+    __ar_i=0
+    while [ $# -gt 0 ]; do
+        eval "${__ar_name}__a_$__ar_i=\$1"
+        __ar_i=$((__ar_i + 1))
+        shift
+    done
+    eval "${__ar_name}__a_n=$((__ar_n + __ar_k))"
+}

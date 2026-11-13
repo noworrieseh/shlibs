@@ -14,3 +14,10 @@ test_file_without_usage_gives_nothing() {
     run 'docopts.read script'
     assert_empty "$OUTL"
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    printf '#!/bin/sh\n# Usage:\n#   prog list\n#   prog add <url>\n\nrest\n' > script
+    assert_perf 10000 50 'docopts.read script'
+}

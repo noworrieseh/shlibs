@@ -1,8 +1,0 @@
-
-shlibs.log "Entered"
-
-for item in "${SHLIBS_ARRAY_CORE[@]}" "declare"; do
-    shlibs.import array.bash.${item}
-done
-
-shlibs.log "Done"

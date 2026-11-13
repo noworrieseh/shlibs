@@ -22,3 +22,15 @@ test_mode() {
 test_missing_file_fails() {
     assert_rc 1 'file.stat -f size nosuch.txt'
 }
+
+# ---- performance ------------------------------------------------------------
+
+# Runs stat(1).
+test_perf() {
+    case $TEST_SHELL in
+        zsh) _budget=250 ;;   # zsh/stat builtin: about 35 us on macOS
+        bash) _budget=10000 ;;   # runs stat: about 2 ms on macOS
+        *) _budget=25000 ;;   # runs stat: about 2.5 ms on macOS
+    esac
+    assert_perf "$_budget" 20 'file.stat -f size -v v nl.txt'
+}

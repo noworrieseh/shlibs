@@ -16,3 +16,9 @@ test_output_variable() {
     path.dirname -v d /a/b/c
     assert_eq /a/b "$d"
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 500 200 'path.dirname /a/b/c.txt v'
+}

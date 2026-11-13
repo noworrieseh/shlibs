@@ -1,40 +1,60 @@
 # import: array
+. "$TEST_ROOT/test/unit/array/_helpers.sh"
 
-test_declared_array_starts_empty() {
-    array.declare T
-    array.keys T K
-    set -- $K
-    assert_eq 0 "$#" "key count"
+test_creates_an_empty_array() {
+    array.declare a
+    array.length a n
+    assert_eq 0 "$n"
 }
 
-test_instance_aliases_are_created() {
-    array.declare T
-    run 'T.set color blue'
-    assert_eq 0 "$RC" "T.set rc"
-    run 'T.get color r'
-    assert_eq blue "$r" "T.get"
-    run 'T.has color'
-    assert_eq 0 "$RC" "T.has rc"
+test_creates_an_array_with_elements() {
+    array.declare a x 'b c' ''
+    assert_eq "x|b c||" "$(contents a)"
 }
 
-test_two_arrays_are_independent() {
-    array.declare A1
-    array.declare A2
-    array.set A1 k one
-    array.set A2 k two
-    array.get A1 k v1
-    array.get A2 k v2
-    assert_eq one "$v1"
-    assert_eq two "$v2"
+test_declaring_again_empties_it() {
+    array.declare a 1 2 3
+    array.declare a
+    assert_eq "" "$(contents a)"
+    array.declare a 9
+    assert_eq "9|" "$(contents a)"
+}
+
+test_elements_may_hold_any_text() {
+    array.declare a '*' '$HOME' "it's" 'say "hi"' 'back\slash' "x
+y"
+    array.length a n
+    assert_eq 6 "$n"
+    array.get a 5 v
+    assert_eq "x
+y" "$v"
+    array.get a 1 v
+    assert_eq '$HOME' "$v"
+}
+
+test_arrays_are_independent() {
+    array.declare a 1 2
+    array.declare b 3
+    array.push a 9
+    assert_eq "1|2|9|" "$(contents a)"
+    assert_eq "3|" "$(contents b)"
 }
 
 test_array_names_sharing_a_prefix_do_not_collide() {
-    array.declare A
-    array.declare A_B
-    array.set A B_x one
-    array.set A_B x two
-    array.get A B_x v1
-    array.get A_B x v2
-    assert_eq one "$v1" "array A"
-    assert_eq two "$v2" "array A_B"
+    array.declare A one
+    array.declare A_B two
+    assert_eq "one|" "$(contents A)"
+    assert_eq "two|" "$(contents A_B)"
+}
+
+test_bad_name_is_rejected() {
+    assert_rc 2 "array.declare 'bad name' x"
+    assert_rc 2 "array.declare ''"
+    assert_rc 2 "array.declare 1abc"
+}
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 50 200 'array.declare a x y z'
 }

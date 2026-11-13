@@ -14,3 +14,10 @@ test_output_variable() {
 test_invalid_variable_name_rejected() {
     assert_rc 2 "shlibs.parentshell 'bad name'"
 }
+
+# ---- performance ------------------------------------------------------------
+
+# Runs readlink(1) or ps(1).
+test_perf() {
+    assert_perf 25000 10 'shlibs.parentshell v'      # forks: about 3 ms on macOS
+}

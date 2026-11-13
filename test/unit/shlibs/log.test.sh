@@ -13,3 +13,10 @@ test_writes_to_stderr_when_debug_is_on() {
     assert_contains "$ERR" "hello world"
     assert_empty "$OUT" "nothing on stdout"
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    SHLIBS_DEBUG=0
+    assert_perf 50 1000 'shlibs.log hello' 'debug off'
+}

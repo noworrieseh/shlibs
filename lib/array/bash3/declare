@@ -1,9 +1,0 @@
-
-__array_bash3_declare() {
-    local name=$1
-    eval "${name}=()"
-    for item in "${SHLIBS_ARRAY_CORE[@]}"; do
-        alias "${name}.${item}"="__array_bash3_${item} ${name}"
-    done
-    alias "${name}.undeclare"="__array_undeclare ${name}"
-}

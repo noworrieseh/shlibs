@@ -1,5 +1,5 @@
 
+# str.upper STRING   STRING in upper case (tr, so this costs a process; .bash and .zsh do not)
 __str_upper() {
-    # Usage: upper "string"
-    printf '%s\n' "${1^^}"
+    printf '%s\n' "$1" | tr '[:lower:]' '[:upper:]'
 }

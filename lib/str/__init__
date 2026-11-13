@@ -1,6 +1,8 @@
 
 shlibs.log "Entered"
 
+shlibs.import array      # str.words makes array.* arrays
+
 shlibs.import str.lower
 shlibs.import str.lstrip
 shlibs.import str.regex

@@ -4,11 +4,12 @@
 # A test file starts with header lines naming what to import, then defines
 # functions called test_*; optional setup / teardown run around each test:
 #
-#   # import: array
-#   test_set_get() { array.declare T; array.set T k v; array.get T k r; assert_eq v "$r"; }
+#   # import: map
+#   test_set_get() { map.declare T; map.set T k v; map.get T k r; assert_eq v "$r"; }
 #
 # Imports happen before the file is read, because shlibs functions are aliases
 # and an alias only exists for code defined after the import.
+# A module's test file must define a test_perf* test (checked at the end).
 # Output is a line protocol for run.sh:  "@@ STATUS name", detail lines, "@@ END".
 
 TEST_FILE=$1
@@ -37,7 +38,7 @@ __t_exec() {
     (
         cd "$__t_dir" || exit 1
         TEST_DIR=$__t_dir
-        __T_FAILS=0 __T_MSGS='' __T_SKIP='' __T_XFAIL=''
+        __T_FAILS=0 __T_MSGS='' __T_NOTES='' __T_SKIP='' __T_XFAIL=''
         if __t_is_function setup; then setup; fi
         "$1"
         if __t_is_function teardown; then teardown; fi
@@ -49,7 +50,7 @@ __t_exec() {
             if [ -n "$__T_XFAIL" ]; then __st=XPASS; __why=$__T_XFAIL; else __st=PASS; __why=; fi
         fi
         printf '%s\n' "$__st" > "$__t_dir/.status"
-        { [ -n "$__why" ] && printf '  %s\n' "$__why"; printf '%s' "$__T_MSGS"; } > "$__t_dir/.detail"
+        { [ -n "$__why" ] && printf '  %s\n' "$__why"; printf '%s%s' "$__T_MSGS" "$__T_NOTES"; } > "$__t_dir/.detail"
     ) > "$__t_dir/.stdout" 2> "$__t_dir/.stderr"
 
     if [ -f "$__t_dir/.status" ]; then
@@ -74,4 +75,15 @@ __t_exec() {
 for __t_name in $(__t_functions test_); do
     __t_exec "$__t_name"
 done
+
+# Every module's test file must have a performance test (test_perf*).  A module is
+# lib/<library>/<function>, so test/unit/<library>/<function>.test.sh is checked
+# when lib/<library>/<function> or a per-shell variant of it exists.
+__t_lib=${TEST_FILE%/*}; __t_lib=${__t_lib##*/}
+__t_fn=${TEST_FILE##*/}; __t_fn=${__t_fn%.test.sh}
+# No glob here: zsh aborts the script on a pattern that matches nothing.
+if [ -z "$(__t_functions test_perf)" ] &&
+   ls "$TEST_ROOT/lib/$__t_lib" 2>/dev/null | grep -Eq "^$__t_fn(\.|\$)"; then
+    printf '@@ FAIL test_perf\n  - no performance test: lib/%s/%s needs a test_perf* test using assert_perf\n' "$__t_lib" "$__t_fn"
+fi
 printf '@@ END\n'

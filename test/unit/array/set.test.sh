@@ -1,89 +1,65 @@
 # import: array
+# import: shlibs.compat
+. "$TEST_ROOT/test/unit/array/_helpers.sh"
 
-setup() { array.declare T; }
-
-test_set_then_get() {
-    array.set T color blue
-    array.get T color r
-    assert_eq blue "$r"
+test_replaces_an_element() {
+    array.declare a x y z
+    array.set a 1 NEW
+    assert_eq "x|NEW|z|" "$(contents a)"
 }
 
-test_set_overwrites() {
-    array.set T color blue
-    array.set T color red
-    array.get T color r
-    assert_eq red "$r"
-    array.keys T K
-    set -- $K
-    assert_eq 1 "$#" "still one key"
+test_index_equal_to_the_length_appends() {
+    array.declare a x y
+    array.set a 2 z
+    assert_eq "x|y|z|" "$(contents a)"
 }
 
-test_empty_value() {
-    array.set T e ""
-    array.get T e r
-    assert_eq "" "$r"
-    assert_ok 'array.has T e' "key with empty value exists"
-    array.set T e ""
-    array.keys T K
-    set -- $K
-    assert_eq 1 "$#" "empty value set twice keeps one key"
+test_negative_index_counts_from_the_end() {
+    array.declare a x y z
+    array.set a -1 LAST
+    assert_eq "x|y|LAST|" "$(contents a)"
 }
 
-test_value_with_spaces_quotes_and_globs() {
-    array.set T v "a b  'c' \"d\" * \$HOME"
-    array.get T v r
-    assert_eq "a b  'c' \"d\" * \$HOME" "$r"
+test_index_beyond_the_end_fails_and_changes_nothing() {
+    array.declare a x y
+    array.set a 5 z
+    assert_eq 1 "$?"
+    array.set a -3 z
+    assert_eq 1 "$?"
+    assert_eq "x|y|" "$(contents a)"
 }
 
-test_key_with_space() {
-    array.set T 'a b' 1
-    array.get T 'a b' r
-    assert_eq 1 "$r"
+test_values_may_hold_any_text() {
+    array.declare a one
+    array.set a 0 'say "hi" $HOME * `x` it'\''s'
+    array.get a 0 v
+    assert_eq 'say "hi" $HOME * `x` it'\''s' "$v"
+    array.set a 0 ''
+    array.get a 0 v
+    assert_eq '' "$v"
 }
 
-test_key_with_dashes_and_punctuation() {
-    array.set T '--speed' 1
-    array.set T '<file>,0' 2
-    array.set T '-' 3
-    array.get T '--speed' a
-    array.get T '<file>,0' b
-    array.get T '-' c
-    assert_eq "1 2 3" "$a $b $c"
+test_set_on_an_empty_array_appends() {
+    array.declare a
+    array.set a 0 first
+    assert_eq "first|" "$(contents a)"
 }
 
-test_key_with_dollar_is_stored_literally() {
-    array.set T '$HOME' 1
-    array.get T '$HOME' r
-    assert_eq 1 "$r"
+test_bad_arguments_are_rejected() {
+    array.declare a x
+    assert_rc 2 "array.set 'bad name' 0 v"
+    assert_rc 2 "array.set a abc v"
+    assert_rc 2 "array.set a '' v"
 }
 
-test_key_is_never_executed() {
-    array.set T '$(touch injected)' 1 2>/dev/null
-    array.set T 'x;touch injected2' 1 2>/dev/null
-    assert_no_file injected
-    assert_no_file injected2
+test_works_under_shlibs_compat() {
+    f() { array.declare a p q; array.set a 1 Q; array.set a 2 r; contents a; }
+    assert_out "p|Q|r|" 'shlibs.compat f'
 }
 
-# Every key below must be stored, found, read back and removed exactly as given, in every
-# shell, and none of them may be executed.
-HOSTILE_KEYS=( '$HOME' '$(touch cmdsub)' '`touch backtick`' 'a b' "it's" 'say "hi"' 'back\slash'
-               'x]y' 'x[y' '-' '--' '<c>,0' '${PATH}' '~' '!' '#' '*' '@' 'a;touch semi' '(i)x' )
+# ---- performance ------------------------------------------------------------
 
-test_hostile_keys_round_trip() {
-    array.declare T
-    local k got
-    for k in "${HOSTILE_KEYS[@]}"; do
-        array.set T "$k" "v:$k"
-        array.get T "$k" got
-        assert_eq "v:$k" "$got" "get [$k]"
-        array.has T "$k" || fail "has [$k]"
-    done
-    for k in "${HOSTILE_KEYS[@]}"; do
-        array.delete T "$k"
-        array.has T "$k" && fail "[$k] is still there after delete"
-    done
-    assert_no_file cmdsub
-    assert_no_file backtick
-    assert_no_file semi
-    return 0
+test_perf() {
+    array.declare a x y z
+    assert_perf 100 500 'array.set a 1 NEW'
 }

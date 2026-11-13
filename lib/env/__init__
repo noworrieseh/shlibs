@@ -4,5 +4,7 @@ shlibs.log "Entered"
 shlibs.import env.isbash
 shlibs.import env.iszsh
 shlibs.import env.isbash3
+shlibs.import env.rand
+shlibs.import env.random     # imports env.rand itself too
 
 shlibs.log "Done"

@@ -1,67 +1,70 @@
 #!/opt/homebrew/bin/bash
 # docopts command line: parses ARGV against docopt usage text and prints shell code for
-# the result (see --help).  All parsing is done by lib/docopts/parse; this file only handles
-# running it as a command: its own options, help and version text, reading the usage from
-# stdin, and the code it emits.  It loads shlibs itself.
+# the result.  All parsing is done by lib/docopts/parse; this file only handles running it
+# as a command: its own options, version text, reading the usage from stdin, and the code
+# it emits.  It loads shlibs itself.
+#
+# The help text is the usage block below; docopts.read extracts it (from "# Usage:" to the
+# first empty line), so it must stay one unbroken block of comment lines.
+# Usage:
+#   docopt.bash [options] -h <msg> : [<argv>...]
+#   docopt.bash [options] [--no-declare] -A <name> -h <msg> : [<argv>...]
+#   docopt.bash [options] -G <prefix> -h <msg> : [<argv>...]
+#   docopt.bash [options] --no-mangle -h <msg> : [<argv>...]
+#
+# Description:
+#   Parse argv according to docopt Usage text. This file can also be used as a
+#   shlibs library (docopts.parse); the results are stored in the array DOCOPT.
+#
+# Options:
+#   -h <msg>, --help=<msg>   The help message in docopt format. With no message,
+#                            display this help. If - is given, read from stdin.
+#   -V <msg>, --version=<msg>
+#                            Version text. With no message, display parser version.
+#   -s <str>, --separator=<str>
+#                            Separator for help and version text read from stdin.
+#                            [default: ----]
+#   -O, --options-first      Treat all arguments after the first positional as
+#                            positional arguments.
+#   -H, --no-help            Do not handle --help and --version specially.
+#   -A <name>                Emit an associative array named <name> (bash 4+/zsh).
+#   -G <prefix>              Emit mangled global variables with this prefix.
+#   --no-mangle              Keep full names in global output (not eval-safe).
+#   --no-declare             Omit the declare -A line; use with -A.
+#   --debug                  Print parsed values and generated output.
+#
+# Library API:
+#   shlibs.import docopts
+#   docopts.parse USAGE [ARG...]        (also docopt_parse)
+#   docopt_parse_options_first USAGE [ARG...]
+#
+# Docopt syntax:
+#   Supports alternatives, optional and required groups, commands, positional
+#   arguments in <lowercase> or UPPERCASE form, repeating terms, short option
+#   bundles, option aliases, defaults, [options], and [--].
+#
+# Results:
+#   Boolean options and commands are true or false. Valued options and
+#   positionals are strings. Repeated values use KEY,# and KEY,index entries.
+#
+# Requirements:
+#   Needs shlibs (loaded automatically when run as a command) and runs on bash 3.2,
+#   bash 4.3+ and zsh.
 
-_cmd_dir=${0%/*}
-[[ $_cmd_dir == "$0" ]] && _cmd_dir=.
+_cmd_file=$0
+_cmd_dir=${_cmd_file%/*}
+[[ $_cmd_dir == "$_cmd_file" ]] && _cmd_dir=.
 . "$_cmd_dir/../../shlibs"
 unset _cmd_dir
 
-# The parser (lib/docopts/parse) imports what this file also uses: shlibs.compat, array.*,
+# The parser (lib/docopts/parse) imports what this file also uses: shlibs.compat, map.*,
 # str.regex.
 shlibs.import docopts
+shlibs.import array      # array.sort orders the keys we print
 
 _DOCOPT_BASH_VERSION=unknown
 if [[ -r $SHLIBS_LIB/docopts/VERSION ]]; then IFS= read -r _DOCOPT_BASH_VERSION < "$SHLIBS_LIB/docopts/VERSION"; fi
-_DOCOPT_BASH_HELP_TEXT=$(printf '%s\n' \
-'docopt.bash - pure shell (bash or zsh) docopt argument parser' \
-'' \
-'Usage:' \
-'  docopt.bash [options] -h <msg> : [<argv>...]' \
-'  docopt.bash [options] [--no-declare] -A <name> -h <msg> : [<argv>...]' \
-'  docopt.bash [options] -G <prefix> -h <msg> : [<argv>...]' \
-'  docopt.bash [options] --no-mangle -h <msg> : [<argv>...]' \
-'' \
-'Description:' \
-'  Parse argv according to docopt Usage text. This file can also be used as a' \
-'  shlibs library (docopts.parse); the results are stored in the array DOCOPT.' \
-'' \
-'Options:' \
-'  -h <msg>, --help=<msg>   The help message in docopt format. With no message,' \
-'                           display this help. If - is given, read from stdin.' \
-'  -V <msg>, --version=<msg>' \
-'                           Version text. With no message, display parser version.' \
-'  -s <str>, --separator=<str>' \
-'                           Separator for help and version text read from stdin.' \
-'                           [default: ----]' \
-'  -O, --options-first      Treat all arguments after the first positional as' \
-'                           positional arguments.' \
-'  -H, --no-help            Do not handle --help and --version specially.' \
-'  -A <name>                Emit an associative array named <name> (bash 4+/zsh).' \
-'  -G <prefix>              Emit mangled global variables with this prefix.' \
-'  --no-mangle              Keep full names in global output (not eval-safe).' \
-'  --no-declare             Omit the declare -A line; use with -A.' \
-'  --debug                  Print parsed values and generated output.' \
-'' \
-'Library API:' \
-'  shlibs.import docopts' \
-'  docopts.parse USAGE [ARG...]        (also docopt_parse)' \
-'  docopt_parse_options_first USAGE [ARG...]' \
-'' \
-'Docopt syntax:' \
-'  Supports alternatives, optional and required groups, commands, positional' \
-'  arguments in <lowercase> or UPPERCASE form, repeating terms, short option' \
-'  bundles, option aliases, defaults, [options], and [--].' \
-'' \
-'Results:' \
-'  Boolean options and commands are true or false. Valued options and' \
-'  positionals are strings. Repeated values use KEY,# and KEY,index entries.' \
-'' \
-'Requirements:' \
-'  Needs shlibs (loaded automatically when run as a command) and runs on bash 3.2,' \
-'  bash 4.3+ and zsh.')
+_DOCOPT_BASH_HELP_TEXT=$(docopts.read "$_cmd_file")
 
 _docopt_cli_read_stdin() {
     local line data='' first=1
@@ -82,21 +85,28 @@ _docopt_cli_shell_quote() {
     REPLY=$output
 }
 
+# The keys of DOCOPT in a fixed order, so the code we print does not depend on how the shell
+# lists an array: plain keys first, then the repeat counts (KEY,#), each in byte order.  The two
+# lists are array.* arrays, so array.sort works the same in every shell.
 _docopt_cli_sorted_keys() {
-    _DOCOPT_SORTED_KEYS=()
-    local candidate i
+    local key i n
     local -a doc_keys=()
     _docopt_keys doc_keys DOCOPT
-    for candidate in "${doc_keys[@]}"; do
-        _DOCOPT_SORTED_KEYS+=("$candidate")
-        i=$((${#_DOCOPT_SORTED_KEYS[@]} - 1))
-        while ((i > 0)) && { [[ ${_DOCOPT_SORTED_KEYS[i-1]} == *",#" ]] && [[ ${_DOCOPT_SORTED_KEYS[i]} != *",#" ]] || { [[ ${_DOCOPT_SORTED_KEYS[i-1]} != *",#" || ${_DOCOPT_SORTED_KEYS[i]} == *",#" ]] && [[ ${_DOCOPT_SORTED_KEYS[i]} < ${_DOCOPT_SORTED_KEYS[i-1]} ]]; }; }; do
-            candidate=${_DOCOPT_SORTED_KEYS[i]}
-            _DOCOPT_SORTED_KEYS[i]=${_DOCOPT_SORTED_KEYS[i-1]}
-            _DOCOPT_SORTED_KEYS[i-1]=$candidate
-            ((i-=1))
-        done
+    array.declare __docopt_plain
+    array.declare __docopt_counts
+    for key in "${doc_keys[@]}"; do
+        case $key in
+            *",#") array.push __docopt_counts "$key" ;;
+            *)     array.push __docopt_plain "$key" ;;
+        esac
     done
+    array.sort __docopt_plain
+    array.sort __docopt_counts
+    _DOCOPT_SORTED_KEYS=()
+    array.length __docopt_plain n
+    for ((i=0; i<n; i++)); do array.get __docopt_plain "$i" key; _DOCOPT_SORTED_KEYS+=("$key"); done
+    array.length __docopt_counts n
+    for ((i=0; i<n; i++)); do array.get __docopt_counts "$i" key; _DOCOPT_SORTED_KEYS+=("$key"); done
 }
 
 _docopt_cli_mangle() {
@@ -123,7 +133,7 @@ _docopt_cli_mangle() {
 
 _docopt_cli_repeated_value_array() {
     local base=$1 i
-    if array.has DOCOPT_ARG_REPEAT "$base"; then return 0; fi
+    if map.has DOCOPT_ARG_REPEAT "$base"; then return 0; fi
     if _docopt_option_index "$base"; then
         i=$REPLY
         [[ ${_DO_REPEAT[i]} == 1 && ${_DO_TAKES[i]} == 1 ]] && return 0
@@ -138,10 +148,10 @@ _docopt_cli_emit_assoc() {
     _docopt_cli_sorted_keys
     for key in "${_DOCOPT_SORTED_KEYS[@]}"; do
         _docopt_cli_shell_quote "$key"; qkey=$REPLY
-        array.get DOCOPT "$key" value
+        map.get DOCOPT "$key" value
         if [[ $key == *",#" ]]; then qvalue=$value
         elif str.regex "$key" ',[0-9]+$' REPLY; then _docopt_cli_shell_quote "$value"; qvalue=$REPLY
-        elif _docopt_option_index "$key" && [[ ${_DO_TAKES[REPLY]} == 1 && $value == false ]] && ! array.has DOCOPT_SEEN "$key"; then qvalue=''
+        elif _docopt_option_index "$key" && [[ ${_DO_TAKES[REPLY]} == 1 && $value == false ]] && ! map.has DOCOPT_SEEN "$key"; then qvalue=''
         elif [[ $value == true || $value == false ]] && _docopt_cli_is_boolean "$key"; then qvalue=$value
         else _docopt_cli_shell_quote "$value"; qvalue=$REPLY
         fi
@@ -156,7 +166,7 @@ _docopt_cli_is_boolean() {
     for ((i=0; i<${#_DO_NAMES[@]}; i++)); do
         [[ ${_DO_NAMES[i]} == "$key" && ${_DO_TAKES[i]} == 0 ]] && return 0
     done
-    array.has DOCOPT_ARG_KEYS "$key" && [[ $key != '<'*'>' ]] && return 0
+    map.has DOCOPT_ARG_KEYS "$key" && [[ $key != '<'*'>' ]] && return 0
     return 1
 }
 
@@ -167,7 +177,7 @@ _docopt_cli_emit_globals() {
     for key in "${_DOCOPT_SORTED_KEYS[@]}"; do
         # Repeat-value elements are emitted with their count entry.
         [[ $key == *,[0-9]* ]] && continue
-        base=$key; array.get DOCOPT "$key" value; array_value=0
+        base=$key; map.get DOCOPT "$key" value; array_value=0
         if [[ $key == *",#" ]]; then
             base=${key%",#"}; count=$value
             if _docopt_cli_repeated_value_array "$base"; then array_value=1; fi
@@ -183,12 +193,12 @@ _docopt_cli_emit_globals() {
         if ((array_value)); then
             printf '%s=(' "$name"
             for ((i=0; i<count; i++)); do
-                array.get DOCOPT "$base,$i" elem; _docopt_cli_shell_quote "$elem"; printf '%s' "$REPLY"
+                map.get DOCOPT "$base,$i" elem; _docopt_cli_shell_quote "$elem"; printf '%s' "$REPLY"
                 ((i+1<count)) && printf ' '
             done
             printf ')\n'
         else
-            if _docopt_option_index "$base" && [[ ${_DO_TAKES[REPLY]} == 1 && $value == false ]] && ! array.has DOCOPT_SEEN "$base"; then qvalue=''
+            if _docopt_option_index "$base" && [[ ${_DO_TAKES[REPLY]} == 1 && $value == false ]] && ! map.has DOCOPT_SEEN "$base"; then qvalue=''
             elif [[ $key == *",#" || ( $value == true || $value == false ) ]] && _docopt_cli_is_boolean "$base"; then qvalue=$value
             else _docopt_cli_shell_quote "$value"; qvalue=$REPLY
             fi
@@ -275,7 +285,7 @@ _docopt_cli_main() {
     if ((debug)); then
         printf 'docopt.bash debug: parsed arguments\n'
         _docopt_keys debug_keys DOCOPT
-        for key in "${debug_keys[@]}"; do array.get DOCOPT "$key" debug_value; printf '  %s = %s\n' "$key" "$debug_value"; done
+        for key in "${debug_keys[@]}"; do map.get DOCOPT "$key" debug_value; printf '  %s = %s\n' "$key" "$debug_value"; done
     fi
     if [[ -n $assoc_name ]]; then _docopt_cli_emit_assoc "$assoc_name" "$no_declare"
     else _docopt_cli_emit_globals "$prefix" "$no_mangle"

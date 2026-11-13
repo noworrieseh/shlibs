@@ -1,7 +1,7 @@
 
+# time.date FORMAT   the current time formatted with strftime(3) FORMAT (see man strftime)
+#
+# Portable default: date(1), which costs a process.  bash 4.2+ and zsh format the time themselves.
 __time_date() {
-    # Usage: date "format"
-    # See: 'man strftime' for format.
-    printf "%($1)T\\n" "-1"
+    date "+$1"
 }
-

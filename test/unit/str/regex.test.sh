@@ -29,3 +29,9 @@ test_works_under_shlibs_compat() {
     f() { str.regex "key=value" '=(.*)' r; echo "$r"; }
     assert_out value 'shlibs.compat f'
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 100 500 "str.regex abc123 '([0-9]+)' v"
+}

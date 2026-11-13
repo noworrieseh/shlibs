@@ -22,14 +22,12 @@ opt_on_now() {
 }
 
 test_enables_an_option_that_was_off() {
-    xfail_on "bash3" "no optionuse for bash3 (only optionuse.bash, .zsh and .ksh exist)"
     opt_off_now
     run "optionuse $(opt_name)"
     opt_on || fail "option should be on after optionuse"
 }
 
 test_optiondone_restores_it() {
-    xfail_on "bash3" "no optionuse for bash3 (only optionuse.bash, .zsh and .ksh exist)"
     opt_off_now
     run "optionuse $(opt_name)"
     run optiondone
@@ -38,7 +36,6 @@ test_optiondone_restores_it() {
 }
 
 test_an_option_that_was_on_stays_on() {
-    xfail_on "bash3" "no optionuse for bash3 (only optionuse.bash, .zsh and .ksh exist)"
     opt_on_now
     run "optionuse $(opt_name)"
     run optiondone
@@ -48,6 +45,12 @@ test_an_option_that_was_on_stays_on() {
 
 test_unknown_option_fails() {
     skip_on "zsh" "zsh optionuse takes setopt names and reports differently" && return 0
-    xfail_on "bash3" "no optionuse for bash3 (only optionuse.bash, .zsh and .ksh exist)"
     assert_rc 1 'optionuse no_such_option_xyz'
+}
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    o=$(opt_name)
+    assert_perf 250 500 'optionuse $o; optiondone' 'optionuse + optiondone'
 }

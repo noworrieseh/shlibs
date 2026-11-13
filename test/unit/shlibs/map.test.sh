@@ -16,3 +16,9 @@ test_arguments_with_spaces_are_kept() {
     run "count_args '%s|' 'a b' c"
     assert_eq "a b|c|" "$OUTL"
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 50 200 'shlibs.map myecho echo'
+}

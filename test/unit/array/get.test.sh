@@ -1,42 +1,67 @@
 # import: array
+# import: shlibs.compat
 
-setup() { array.declare T; array.set T color blue; array.set T qty 5; }
-
-test_into_variable() {
-    array.get T color r
-    assert_eq blue "$r"
+test_by_index() {
+    array.declare a x y z
+    array.get a 0 v; assert_eq x "$v" "0"
+    array.get a 1 v; assert_eq y "$v" "1"
+    array.get a 2 v; assert_eq z "$v" "2"
 }
 
-test_prints_without_output_variable() {
-    assert_out blue 'array.get T color'
+test_negative_index_counts_from_the_end() {
+    array.declare a x y z
+    array.get a -1 v; assert_eq z "$v" "-1"
+    array.get a -3 v; assert_eq x "$v" "-3"
 }
 
-test_missing_key_clears_the_variable() {
-    r=STALE
-    array.get T nosuch r
-    assert_eq "" "$r"
+test_prints_without_an_output_variable() {
+    array.declare a x y
+    assert_out y 'array.get a 1'
 }
 
-test_missing_key_prints_nothing() {
-    assert_out "" 'array.get T nosuch'
+test_out_of_range_fails_and_clears_the_variable() {
+    array.declare a x y
+    v=STALE
+    array.get a 2 v
+    assert_eq 1 "$?"
+    assert_eq "" "$v"
+    v=STALE
+    array.get a -3 v
+    assert_eq 1 "$?"
+    assert_eq "" "$v"
 }
 
-test_output_variable_can_be_a_local() {
-    _f() { local v; array.get T color v; echo "$v"; }
-    assert_out blue '_f'
-    assert_empty "${v-}" "global v must not be set"
+test_empty_array() {
+    array.declare a
+    assert_rc 1 'array.get a 0'
 }
 
-test_output_variable_may_use_internal_names() {
-    array.get T color _arr
-    assert_eq blue "$_arr" "variable named _arr"
-    array.get T qty _dest
-    assert_eq 5 "$_dest" "variable named _dest"
+test_elements_with_spaces_newlines_and_empty_strings() {
+    array.declare a 'a  b' '' "x
+y"
+    array.get a 0 v; assert_eq 'a  b' "$v"
+    array.get a 1 v; assert_eq '' "$v"
+    array.get a 2 v; assert_eq "x
+y" "$v"
 }
 
-test_array_may_use_internal_names() {
-    array.declare _arr
-    array.set _arr x 1
-    array.get _arr x r
-    assert_eq 1 "$r"
+test_bad_arguments_are_rejected() {
+    array.declare a x
+    assert_rc 2 "array.get 'bad name' 0"
+    assert_rc 2 "array.get a abc"
+    assert_rc 2 "array.get a ''"
+    assert_rc 2 "array.get a 1.5"
+    assert_rc 2 "array.get a 0 'bad name'"
+}
+
+test_works_under_shlibs_compat() {
+    f() { array.declare a p q r; array.get a 0 x; array.get a -1 y; echo "$x$y"; }
+    assert_out "pr" 'shlibs.compat f'
+}
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    array.declare a x y z
+    assert_perf 250 500 'array.get a 1 v'
 }

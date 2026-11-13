@@ -19,3 +19,10 @@ test_parses_arguments_against_the_files_usage() {
     assert_eq 0 "$?"
     assert_eq http://x "${DOCOPT[<url>]}"
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    printf '# Usage:\n#   prog list\n\n' > script
+    assert_perf 10000 10 'docopts.docopts script'
+}

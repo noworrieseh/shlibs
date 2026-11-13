@@ -1,5 +1,16 @@
 
+# str.stripall STRING PATTERN   remove every (longest, non-overlapping) match of the glob PATTERN
 __str_stripall() {
-    # Usage: strip_all "string" "pattern"
-    printf '%s\n' "${1//$2}"
+    __str_stripall_out=
+    __str_stripall_rest=$1
+    while [ -n "$__str_stripall_rest" ]; do
+        __str_stripall_try=${__str_stripall_rest##$2}
+        if [ "$__str_stripall_try" != "$__str_stripall_rest" ]; then
+            __str_stripall_rest=$__str_stripall_try
+        else
+            __str_stripall_out=$__str_stripall_out${__str_stripall_rest%"${__str_stripall_rest#?}"}
+            __str_stripall_rest=${__str_stripall_rest#?}
+        fi
+    done
+    printf '%s\n' "$__str_stripall_out"
 }

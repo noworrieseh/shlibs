@@ -28,3 +28,10 @@ test_dotted_names_map_to_directories() {
     shlibs.install outer.inner
     assert_file "$TEST_DIR/lib/outer/inner/__init__"
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    shlibs.install mylib
+    assert_perf 100 10 'shlibs.install mylib' 'already installed'
+}

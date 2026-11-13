@@ -6,3 +6,9 @@ test_matches_system_basename() {
         assert_out "$_e" "shlibs.basename $p" "basename $p"
     done
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 50 500 'shlibs.basename /a/b/c.txt'
+}

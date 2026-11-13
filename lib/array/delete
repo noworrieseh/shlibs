@@ -1,4 +1,0 @@
-
-#shlibs.map "__array_delete" "__array_${SHLIBS_SHELL_INT}_delete"
-
-SHLIBS_ALIAS="__array_${SHLIBS_SHELL_INT}_delete"

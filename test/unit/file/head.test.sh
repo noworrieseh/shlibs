@@ -31,3 +31,9 @@ test_output_variable() {
 test_missing_file_fails() {
     assert_rc 1 'file.head nosuch.txt'
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 500 100 'file.head -n 3 -v v nl.txt'
+}
