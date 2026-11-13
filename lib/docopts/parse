@@ -49,15 +49,15 @@
 
 
 
-# A copy of this file may be sourced a second time (lib/docopts/parse can be a copy of it,
-# and shlibs imports that), which must not redefine everything.
+# This file can be sourced more than once (shlibs imports it, and so does lib/docopts/cmd);
+# only the first time may define anything.
 [[ -n ${_DOCOPT_LOADED-} ]] && return 0
 _DOCOPT_LOADED=1
 
 # This is a library: it needs the aliases shlibs creates (array.*, str.*, shlibs.compat)
 # to exist before the functions below are defined.
 if ! alias shlibs.import >/dev/null 2>&1; then
-    echo "docopts/p is a shlibs library: use shlibs.import docopts, or run lib/docopts/cmd" >&2
+    echo "docopts/parse is a shlibs library: use shlibs.import docopts, or run lib/docopts/cmd" >&2
     return 2 2>/dev/null || exit 2
 fi
 shlibs.import shlibs.compat array str.regex str.words

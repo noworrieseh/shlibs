@@ -1,7 +1,9 @@
 
 __array_bash_delete() {
     local -n __array_ref=$1
-    unset "__array_ref[$2]"
+    # Single quotes: unset expands $2 itself, once.  "__array_ref[$2]" would be expanded
+    # twice, which runs $(...) and backticks in the key and misses keys with quotes or ].
+    unset '__array_ref[$2]'
 }
 
 __array_bash_delete_old() {

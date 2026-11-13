@@ -12,7 +12,6 @@ test_prints_without_output_variable() {
 }
 
 test_missing_key_clears_the_variable() {
-    xfail_on "bash3" "bash3 get leaves the output variable unchanged for a missing key"
     r=STALE
     array.get T nosuch r
     assert_eq "" "$r"

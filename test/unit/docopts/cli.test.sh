@@ -78,7 +78,7 @@ test_version_text() {
 }
 
 test_the_parser_file_is_a_library_not_a_command() {
-    run '"$TEST_SHELL_CMD" "$TEST_ROOT/lib/docopts/p"'
+    run '"$TEST_SHELL_CMD" "$TEST_ROOT/lib/docopts/parse"'
     assert_eq 2 "$RC"
     assert_contains "$ERR" "library"
 }

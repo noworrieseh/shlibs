@@ -1,25 +1,12 @@
 
-
-
+# array.keys NAME [OUTVAR]   the keys, in OUTVAR as an array, or one per line
 __array_zsh_keys() {
-    # ${(kP)1} returns the first value instead of the keys under ksh_arrays
+    # ${(kP)1} gives the first value instead of the keys under ksh_arrays
     setopt localoptions noksharrays
-    [[ -n "$2" ]] && {
-        typeset -a -g "$2"
-        set -A "$2" ${(kP)1}
-    } ||print -l ${(kP)1}
-}
-
-
-__array_zsh_keys_old() {
-    local name=$1
-    #local keys=( ${(kP)name} )
     if [[ -n "$2" ]]; then
-        typeset -a -g "$2"
-        set -A "$2" ${(kP)name}
-        #set -A "$2" "${keys[@]}"
+        case $2 in [0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+        eval "$2=(\"\${(@kP)1}\")"
     else
-        print -l ${(kP)name}
-        #print -l "${keys[@]}"
+        print -rl -- "${(@kP)1}"
     fi
 }

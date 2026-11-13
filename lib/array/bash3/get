@@ -14,6 +14,10 @@ __array_bash3_get() {
         fi
     done
 
+    # Key not found: leave the output variable empty, as the other backends do.  A stale
+    # value here breaks callers that reuse one variable, such as docopts.
+    [[ -n "$3" ]] && printf -v "$3" '%s' ''
+    return 0
 }
 
 

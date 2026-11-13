@@ -1,24 +1,11 @@
 
+# array.values NAME [OUTVAR]   the values, in OUTVAR as an array (like keys), or one per line
 __array_zsh_values() {
     setopt localoptions noksharrays
-    [[ -n "$2" ]] && typeset -g "$2=${(vP)1}" || print -l ${(vP)1}
-}
-
-__array_zsh_values_old2() {
-    local name=$1
-    local out_var=$2
-    local values=( ${(vP)name} )
-
-    if [[ -n "$out_var" ]]; then
-        # Assign space-separated values globally so unquoted loops work
-        typeset -g "${out_var}=${values[*]}"
+    if [[ -n "$2" ]]; then
+        case $2 in [0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+        eval "$2=(\"\${(@vP)1}\")"
     else
-        print -l "${values[@]}"
+        print -rl -- "${(@vP)1}"
     fi
-}
-
-__array_zsh_values_old() {
-    local name=$1
-    local values=( ${(vP)name} )
-    print -l "${values[@]}"
 }

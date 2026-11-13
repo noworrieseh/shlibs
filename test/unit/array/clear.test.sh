@@ -33,7 +33,6 @@ test_other_arrays_untouched() {
 }
 
 test_keys_with_spaces() {
-    xfail_on "bash bash3" "clear loops over the space-joined key list, so keys containing spaces survive"
     array.declare T
     array.set T 'a b' 1
     array.clear T

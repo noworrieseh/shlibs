@@ -52,16 +52,38 @@ test_key_with_dashes_and_punctuation() {
 }
 
 test_key_with_dollar_is_stored_literally() {
-    xfail_on "zsh" "zsh set expands \$ in the key (typeset -g re-evaluates the subscript)"
     array.set T '$HOME' 1
     array.get T '$HOME' r
     assert_eq 1 "$r"
 }
 
 test_key_is_never_executed() {
-    xfail_on "zsh" "zsh set evaluates \$(...) in the key"
     array.set T '$(touch injected)' 1 2>/dev/null
     array.set T 'x;touch injected2' 1 2>/dev/null
     assert_no_file injected
     assert_no_file injected2
+}
+
+# Every key below must be stored, found, read back and removed exactly as given, in every
+# shell, and none of them may be executed.
+HOSTILE_KEYS=( '$HOME' '$(touch cmdsub)' '`touch backtick`' 'a b' "it's" 'say "hi"' 'back\slash'
+               'x]y' 'x[y' '-' '--' '<c>,0' '${PATH}' '~' '!' '#' '*' '@' 'a;touch semi' '(i)x' )
+
+test_hostile_keys_round_trip() {
+    array.declare T
+    local k got
+    for k in "${HOSTILE_KEYS[@]}"; do
+        array.set T "$k" "v:$k"
+        array.get T "$k" got
+        assert_eq "v:$k" "$got" "get [$k]"
+        array.has T "$k" || fail "has [$k]"
+    done
+    for k in "${HOSTILE_KEYS[@]}"; do
+        array.delete T "$k"
+        array.has T "$k" && fail "[$k] is still there after delete"
+    done
+    assert_no_file cmdsub
+    assert_no_file backtick
+    assert_no_file semi
+    return 0
 }

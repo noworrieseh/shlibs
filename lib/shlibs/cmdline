@@ -4,43 +4,57 @@ shlibs.import docopts
 #shlibs.import docopts.parse
 #shlibs.import docopts.docopts
 
+# __shlibs_cmdline_is KEY: is the parsed value of KEY "true"?  Reads DOCOPT through
+# array.get, which works wherever lib/array does (a native ${DOCOPT[KEY]} would not on bash 3).
+__shlibs_cmdline_is() {
+    local _v
+    array.get DOCOPT "$1" _v
+    [ "$_v" = "true" ]
+}
+
 __shlibs_cmdline() {
     shlibs.log "$*"
 
     #docopts.docopts "$0" "$@"
-    USAGE=$(__docopts_read "$0")
-    docopts.parse "$USAGE" "$@"
+    # The usage text is in the shlibs script itself.  $0 is the function name in zsh.
+    USAGE=$(__docopts_read "${SHLIBS_SRC:-$0}")
+    # No arguments matches none of the usage patterns: show the usage, as --help does.
+    (( $# )) || set -- --help
+    docopts.parse "$USAGE" "$@" || return $?
 
     #for key in "${!DOCOPT[@]}"; do
     #    printf '%20s = %s\n' "$key" "${DOCOPT["$key"]}"
     #done
 
-    if [ "${DOCOPT[list]}" = "true" ]; then
+    if __shlibs_cmdline_is list; then
         for _lib in $(ls "${SHLIBS_LIB}"); do
             echo "Library: $_lib"
         done
-    elif [ "${DOCOPT[info]}" = "true" ]; then
+    elif __shlibs_cmdline_is info; then
         echo info
 
-    elif [ "${DOCOPT[add]}" = "true" ]; then
-        local _name="${DOCOPT[<url>]}"
+    elif __shlibs_cmdline_is add; then
+        local _name
+        array.get DOCOPT "<url>" _name
         shlibs.import "${_name}"
 
-    elif [ "${DOCOPT[remove]}" = "true" ]; then
-        local _name="${DOCOPT[<name>]}"
+    elif __shlibs_cmdline_is remove; then
+        local _name
+        array.get DOCOPT "<name>" _name
         if [ -e "${SHLIBS_LIB}/${_name}" ]; then
             rm -fr "${SHLIBS_LIB}/${_name}"
             echo "Package ${_name} removed"
         else
             echo "Package ${_name} not installed"
         fi
-    elif [ "${DOCOPT[help]}" = "true" ]; then
-        local _name="${DOCOPT[<package>]}"
+    elif __shlibs_cmdline_is help; then
+        local _name
+        array.get DOCOPT "<package>" _name
         local _pkg="${SHLIBS_LIB}/${_name}/__init__"
         USAGE=$(__docopts_read "${_pkg}")
         docopts.parse "$USAGE" "--help"
 
-    elif [ "${DOCOPT[clean]}" = "true" ]; then
+    elif __shlibs_cmdline_is clean; then
         echo "Clean installation ${SHLIBS_LIB}"
         rm -fr "${SHLIBS_LIB}"
 

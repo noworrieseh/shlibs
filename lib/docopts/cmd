@@ -1,6 +1,6 @@
 #!/opt/homebrew/bin/bash
 # docopts command line: parses ARGV against docopt usage text and prints shell code for
-# the result (see --help).  All parsing is done by lib/docopts/p; this file only handles
+# the result (see --help).  All parsing is done by lib/docopts/parse; this file only handles
 # running it as a command: its own options, help and version text, reading the usage from
 # stdin, and the code it emits.  It loads shlibs itself.
 
@@ -9,8 +9,9 @@ _cmd_dir=${0%/*}
 . "$_cmd_dir/../../shlibs"
 unset _cmd_dir
 
-# p imports what this file also uses (shlibs.compat, array.*, str.regex).
-. "$SHLIBS_LIB/docopts/p"
+# The parser (lib/docopts/parse) imports what this file also uses: shlibs.compat, array.*,
+# str.regex.
+shlibs.import docopts
 
 _DOCOPT_BASH_VERSION=unknown
 if [[ -r $SHLIBS_LIB/docopts/VERSION ]]; then IFS= read -r _DOCOPT_BASH_VERSION < "$SHLIBS_LIB/docopts/VERSION"; fi

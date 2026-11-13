@@ -77,8 +77,10 @@ shlibs.import array path str.trim     # a whole library, or one module
 
 ### Cross-shell gotchas found in this codebase
 
-- zsh `typeset -g "name[$key]=value"` evaluates `$` and `$(...)` inside the key.
-  `a["$k"]=v` stores the quotes as part of the key; use `a[$k]=v` (unquoted variable).
+- zsh `typeset -g "name[$key]=value"` evaluates `$` and `$(...)` inside the key, and
+  `a["$k"]=v` stores the quotes as part of the key. Use `eval "name[\$k]=\$v"` (validated name).
+- bash `unset "ref[$k]"` expands the key a second time (running `$(...)` in it and missing keys
+  with quotes or `]`); write `unset 'ref[$k]'` so unset expands it once.
 - zsh does not word-split unquoted scalars. `for x in $str` works in bash, not zsh.
 - zsh: `[[ $x ]]` is a syntax error (use `-n`); `${s:i:1}` with a variable named
   like a modifier (`i`, `s`, `e`...) fails (use `${s:$i:1}`); `07777` is decimal
@@ -139,30 +141,26 @@ where bash 3 support is needed. Do not add per-call `eval` dispatch or subshells
 
 ## docopts
 
-`lib/docopts/p` is the shlibs version of the parser and is **not shell aware**: it has no
-shell tests and no shell-only syntax. Everything shell-specific comes from shlibs:
+`lib/docopts/parse` is the parser (what `shlibs.import docopts` loads as `docopts.parse`). It is
+**not shell aware**: it has no shell tests and no shell-only syntax. Everything shell-specific
+comes from shlibs:
 
 - `shlibs.compat CMD...` runs CMD with bash-style semantics (0-based arrays, word splitting,
   silent repeated `local`). It is a plain call in bash and sets zsh options in `compat.zsh`.
-  p runs its entry points through it.
+  The parser runs its entry points through it.
 - `array.*` holds the results (`DOCOPT` and the internal tables), so it works on bash 3.2,
   bash 4.3+ and zsh. Read a result with `array.get DOCOPT KEY outvar`; where `DOCOPT` is a
   native array (bash 4.3+, zsh) `${DOCOPT[KEY]}` also works.
 - `str.regex STRING REGEX [OUTVAR]` and `str.words STRING ARRAYVAR` replace `BASH_REMATCH`
   and `read -a`.
 
-`lib/docopts/p` only parses and is a library: run directly it prints a message and exits 2.
+`parse` only parses and is a library: run directly it prints a message and exits 2.
 `lib/docopts/cmd` is the docopts-compatible command (`cmd -h USAGE : ARGS`, `-A`, `-G`, `-V`,
-`--debug`); it loads `shlibs` from the repository root, sources `p`, and holds the command-line
-options, help/version text and the code it emits. The parser exposes a few variables for it
-(`DOCOPT_CLI_MODE`, `DOCOPT_NO_HELP`, `DOCOPT_VERSION`, `DOCOPT_OPTIONS_FIRST`; see p's header).
-A guard (`_DOCOPT_LOADED`) stops a copy of p that shlibs imports as `lib/docopts/parse` from
-running twice. cmd sources p directly, so it works whatever `parse` is.
-
-`lib/docopts/parse` is the older bash-only file that `shlibs.import docopts` still loads.
-Replacing it with `p` is a plain copy; afterwards remove the `xfail_on` markers in
-`test/unit/docopts/parse.test.sh`. Callers that read `${DOCOPT[...]}` natively
-(lib/shlibs/cmdline) do not work on bash 3.
+`--debug`); it loads `shlibs` from the repository root, imports docopts, and holds the
+command-line options, help/version text and the code it emits. The parser exposes a few variables
+for it (`DOCOPT_CLI_MODE`, `DOCOPT_NO_HELP`, `DOCOPT_VERSION`, `DOCOPT_OPTIONS_FIRST`; see the
+header of `parse`). A guard (`_DOCOPT_LOADED`) makes sourcing it a second time a no-op.
+Callers that read `${DOCOPT[...]}` natively (lib/shlibs/cmdline) do not work on bash 3.
 
 ## Working in this repository
 

@@ -1,0 +1,13 @@
+
+# bash 3: the array is a list of item ids (item0, item1, ...) plus two variables per
+# item, so remove those as well as the list, and restart the id counter.
+__array_clear() {
+    case $1 in ''|[0-9]*|*[!A-Za-z0-9_]*) return 2 ;; esac
+    local _name=$1 _k _ids
+    eval "_ids=\"\${$1[@]}\""
+    for _k in $_ids; do
+        unset "${_name}_${_k}_name" "${_name}_${_k}_value"
+    done
+    eval "$1=()"
+    unset "${_name}_id"
+}
