@@ -1,26 +1,29 @@
 
+# path.basename for zsh: see the default file (same options and results).  ${1:t} takes the last
+# component, about twice as fast in zsh as the portable loop.
 __path_basename() {
-    local __var="" __suffix="" __out
-    local OPTIND=1 __opt
-
-    while getopts ":s:v:" __opt; do
-        case "$__opt" in
-            s) __suffix="$OPTARG" ;;
-            v) __var="$OPTARG" ;;
-            *) return 2 ;;
+    emulate -L zsh
+    local __bnz_s= __bnz_v= __bnz_p
+    while :; do
+        case $1 in
+            -s) (( $# >= 2 )) || return 2; __bnz_s=$2; shift 2 ;;
+            -v) (( $# >= 2 )) || return 2; __bnz_v=$2; shift 2 ;;
+            --) shift; break ;;
+            -?*) return 2 ;;
+            *)  break ;;
         esac
     done
-    shift $((OPTIND - 1))
-
     [[ -n "$1" ]] || return 1
-    [[ -z "$__suffix" && -n "$2" ]] && __suffix="$2"
-
-    __out="${1:t}"
-    [[ -z "$__out" && "$1" == /* ]] && __out="/"
-
-    if [[ -n "$__suffix" && "$__out" != "$__suffix" ]]; then
-        __out="${__out%$__suffix}"
+    if [[ -n "$2" ]]; then
+        [[ -z "$__bnz_v" ]] || return 2
+        __bnz_v=$2
     fi
+    [[ -z "$__bnz_v" ]] || shlibs.isvarname "$__bnz_v" || return 2
 
-    shlibs.retvar "$__var" "$__out"
+    __bnz_p=${1:t}
+    [[ -z "$__bnz_p" && "$1" == /* ]] && __bnz_p=/
+    if [[ -n "$__bnz_s" && "$__bnz_p" != "$__bnz_s" ]]; then
+        __bnz_p=${__bnz_p%"$__bnz_s"}
+    fi
+    __shlibs_retvar "$__bnz_v" "$__bnz_p"
 }

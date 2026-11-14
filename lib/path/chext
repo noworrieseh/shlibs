@@ -1,0 +1,36 @@
+
+shlibs.import path.ext
+
+# path.chext PATH EXT [OUTVAR]
+#
+# PATH with the extension of its last component replaced by EXT (see path.ext for what counts as an
+# extension); one is added when there is none.  EXT may be given with or without its dot (`gz` and
+# `.gz` are the same); an empty EXT removes the extension.  Trailing slashes are dropped.
+# `a/b.txt gz` gives `a/b.gz`; `.bashrc .bak` gives `.bashrc.bak`.
+# Status 0; 1 for an empty PATH or one that is only slashes; 2 for an EXT holding a `/`, or a bad
+# OUTVAR name.
+__path_chext() {
+    [ -n "$1" ] || return 1
+    case $2 in */*) return 2 ;; esac
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+
+    __pc_p=$1
+    while :; do
+        case $__pc_p in
+            */) __pc_p=${__pc_p%/} ;;
+            *)  break ;;
+        esac
+    done
+    if [ -z "$__pc_p" ]; then unset __pc_p; return 1; fi
+
+    if __path_ext "$__pc_p" __pc_e; then
+        __pc_p=${__pc_p%"$__pc_e"}
+    fi
+    case $2 in
+        ''|.*) __pc_p=$__pc_p$2 ;;
+        *)     __pc_p=$__pc_p.$2 ;;
+    esac
+    set -- "$__pc_p" "$3"
+    unset __pc_p __pc_e
+    __shlibs_retvar "$2" "$1"
+}

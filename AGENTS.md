@@ -44,7 +44,7 @@ file.
 shlibs              loader; sets SHLIBS_SHELL, SHLIBS_SHELL_INT, SHLIBS_LIB
 bash.init zsh.init  per-shell setup
 lib/<library>/      one directory per library (array, bytes, cmd, crypto, docopt, env, file, http, lisp, map, net, path,
-                    shlibs, str, sys, time, tls, x509),
+                    pathlist, shlibs, str, sys, time, tls, x509),
                     each with a DESIGN.md (see "Module design docs")
 test/               test framework, unit tests (test/unit), benchmarks (test/bench) and test fixtures
                     (test/support: TCP and HTTP servers, certificates, TLS server); see Testing
@@ -68,12 +68,13 @@ change, and update it in the same change. This file only holds what applies to e
 | map | associative arrays (key/value) | `lib/map/DESIGN.md` |
 | str | string functions | `lib/str/DESIGN.md` |
 | time | date and time | `lib/time/DESIGN.md` |
-| file, path | reading files, path strings | `lib/file/DESIGN.md`, `lib/path/DESIGN.md` |
+| file, path | file operations for scripts (read, write, atomic changes, locks, cleanup, listing), path strings | `lib/file/DESIGN.md`, `lib/path/DESIGN.md` |
+| pathlist | colon-separated directory lists in a variable (`PATH`, `MANPATH`) | `lib/pathlist/DESIGN.md` |
 | docopt | docopt argument parsing and the `cmd` command | `lib/docopt/DESIGN.md` |
 | shlibs | loader, import, `retvar`, `compat` and other core functions | `lib/shlibs/DESIGN.md` |
 | env, sys | which shell, random numbers, which machine | `lib/env/DESIGN.md`, `lib/sys/DESIGN.md` |
 | bytes | byte arrays (`array.*` arrays of 0-255): hex, Base64, files, pack/unpack | `lib/bytes/DESIGN.md` |
-| cmd | standard commands in shell code (`cmd.cat`, `cmd.wc`, `cmd.mktemp`, `cmd.curl`, `cmd.wget`, `cmd.shlibs`: the `shlibs` tool) | `lib/cmd/DESIGN.md` |
+| cmd | standard commands in shell code (`cmd.cat`, `cmd.wc`, `cmd.head`, `cmd.tail`, `cmd.grep`, `cmd.stat`, `cmd.touch`, `cmd.mktemp`, `cmd.which`, `cmd.curl`, `cmd.wget`, `cmd.shlibs`: the `shlibs` tool) | `lib/cmd/DESIGN.md` |
 | net | TCP connections and TCP/TLS exchanges (`/dev/tcp`, `ztcp`, `nc`, `openssl s_client`) | `lib/net/DESIGN.md` |
 | http | HTTP/1.1 client: `http.fetch`, redirects, cookies, proxies | `lib/http/DESIGN.md` |
 | crypto, x509, tls | pure-bash (4.3+) SHA-2, HMAC, HKDF, AES-GCM, X25519, certificate checks, TLS 1.3 | `lib/crypto/DESIGN.md`, `lib/x509/DESIGN.md`, `lib/tls/DESIGN.md` |
@@ -174,6 +175,7 @@ test_roundtrip() {
   `assert_contains`, `assert_match`, `assert_ok`, `assert_fails`, `assert_rc N 'cmd'`,
   `assert_out EXPECTED 'cmd'`, `assert_file`, `fail`. `run 'cmd'` captures `OUT`,
   `OUTL` (trailing newlines removed), `ERR` and `RC` in the current shell.
+- One module per `# import:` line: the harness passes the whole line to `shlibs.import` as one name.
 - Pass shlibs functions to `run`/`assert_*` as a string, not as `"$@"`: aliases expand
   only when the text is parsed.
 - `# import:` header lines make the harness import before the file is read.

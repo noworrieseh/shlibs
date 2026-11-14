@@ -1,0 +1,45 @@
+shlibs.import array.clear
+shlibs.import array.push
+
+# file.find [-t f|d|l] [-n NAME] DIR ARRAY
+#
+# Every path below DIR, at any depth (DIR itself not included), into the array.* array ARRAY
+# (created, or emptied first), in the order find(1) gives them.  -t keeps only regular files (f),
+# directories (d) or symlinks (l); -n keeps only names matching the glob NAME (find -name).
+# Symlinks are not followed.  One find process.
+# Status 0; 1 when DIR is not a directory or find fails; 2 for a bad option or ARRAY name.
+#
+# Default (sh): find -print, read line by line, so a name holding a newline is split.  bash and zsh
+# read find -print0 with read -d '', which keeps every name whole (find.bash).
+__file_find() {
+    __ffd_t=
+    __ffd_n=
+    while :; do
+        case $1 in
+            -t) case $2 in f|d|l) __ffd_t=$2 ;; *) unset __ffd_t __ffd_n; return 2 ;; esac; shift 2 ;;
+            -n) [ $# -ge 2 ] || { unset __ffd_t __ffd_n; return 2; }; __ffd_n=$2; shift 2 ;;
+            --) shift; break ;;
+            -?*) unset __ffd_t __ffd_n; return 2 ;;
+            *)  break ;;
+        esac
+    done
+    shlibs.isvarname "$2" || { unset __ffd_t __ffd_n; return 2; }
+    [ -n "$1" ] && [ -d "$1" ] || { unset __ffd_t __ffd_n; return 1; }
+    __ffd_v=$2
+    set -- "$1" -mindepth 1
+    [ -z "$__ffd_t" ] || set -- "$@" -type "$__ffd_t"
+    [ -z "$__ffd_n" ] || set -- "$@" -name "$__ffd_n"
+    __ffd_out=$(command find "$@" -print 2>/dev/null)
+    __ffd_rc=$?
+    __array_clear "$__ffd_v"
+    if [ -n "$__ffd_out" ]; then
+        while IFS= read -r __ffd_l; do
+            __array_push "$__ffd_v" "$__ffd_l"
+        done <<__FILE_FIND_EOF__
+$__ffd_out
+__FILE_FIND_EOF__
+    fi
+    set -- "$__ffd_rc"
+    unset __ffd_t __ffd_n __ffd_v __ffd_out __ffd_rc __ffd_l
+    [ "$1" = 0 ] || return 1
+}

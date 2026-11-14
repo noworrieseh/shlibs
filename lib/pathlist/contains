@@ -1,0 +1,23 @@
+
+# pathlist.contains VAR DIR
+#
+# Status 0 when DIR is an entry of the colon-separated list in VAR (compared as in pathlist.remove:
+# trailing slashes dropped); 1 when it is not, or VAR is unset or empty; 2 for a bad VAR name.
+__pathlist_contains() {
+    shlibs.isvarname "$1" || return 2
+    eval "__plc_in=\${$1-}"
+    if [ -z "$__plc_in" ]; then unset __plc_in; return 1; fi
+    __plc_d=$2
+    while :; do case $__plc_d in ?*/) __plc_d=${__plc_d%/} ;; *) break ;; esac; done
+    __plc_in=$__plc_in:
+    __plc_rc=1
+    while [ -n "$__plc_in" ]; do
+        __plc_k=${__plc_in%%:*}
+        __plc_in=${__plc_in#*:}
+        while :; do case $__plc_k in ?*/) __plc_k=${__plc_k%/} ;; *) break ;; esac; done
+        if [ "$__plc_k" = "$__plc_d" ]; then __plc_rc=0; break; fi
+    done
+    set -- "$__plc_rc"
+    unset __plc_in __plc_d __plc_k __plc_rc
+    return "$1"
+}

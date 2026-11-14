@@ -1,36 +1,52 @@
 
-shlibs.import path.trimslash
+# path.dirname [-v VAR] PATH [OUTVAR]
+#
+# Everything before the last component of PATH, as dirname(1) gives it: trailing slashes are
+# ignored, `a` gives `.`, `/a` and `/` give `/`, and the slashes left by the split are dropped
+# (`a//b` gives `a`).  The result is stored in OUTVAR (or in VAR: -v is kept for older callers;
+# give one or the other), or printed.  `--` ends the options.
+# Status 0; 1 for an empty PATH; 2 for a bad option, a bad variable name, or both -v and OUTVAR.
+#
+# One file for every shell, no getopts (OPTIND is untouched); temporaries (__dn_) are unset before
+# the result is stored.
 __path_dirname() {
-    __var=""
-    OPTIND=1
-
-    while getopts ":v:" __opt; do
-        case "$__opt" in
-            v) __var="$OPTARG" ;;
-            *) unset __var __opt; return 2 ;;
+    __dn_v=
+    while :; do
+        case $1 in
+            -v) [ $# -ge 2 ] || { unset __dn_v; return 2; }; __dn_v=$2; shift 2 ;;
+            --) shift; break ;;
+            -?*) unset __dn_v; return 2 ;;
+            *)  break ;;
         esac
     done
-    shift $((OPTIND - 1))
-
-    if [ -z "$1" ]; then
-        unset __var __opt
-        return 1
+    if [ -z "$1" ]; then unset __dn_v; return 1; fi
+    if [ -n "$2" ]; then
+        [ -z "$__dn_v" ] || { unset __dn_v; return 2; }
+        __dn_v=$2
     fi
+    [ -z "$__dn_v" ] || shlibs.isvarname "$__dn_v" || { unset __dn_v; return 2; }
 
-    path.trimslash "$1" __path
-
-    case "$__path" in
-        /)   __out="/" ;;
-        */*) __out="${__path%/*}"
-             # a//b leaves "a/": drop every trailing slash left by the split
-             while [ "${__out%/}" != "$__out" ] && [ "$__out" != "/" ]; do __out="${__out%/}"; done
-             [ -z "$__out" ] && __out="/" ;;
-        *)   __out="." ;;
+    __dn_p=$1
+    while [ "$__dn_p" != / ]; do
+        case $__dn_p in
+            */) __dn_p=${__dn_p%/} ;;
+            *)  break ;;
+        esac
+    done
+    case $__dn_p in
+        /)   ;;
+        */*) __dn_p=${__dn_p%/*}
+             while [ "$__dn_p" != / ]; do
+                 case $__dn_p in
+                     */) __dn_p=${__dn_p%/} ;;
+                     *)  break ;;
+                 esac
+             done
+             [ -n "$__dn_p" ] || __dn_p=/ ;;
+        *)   __dn_p=. ;;
     esac
 
-    shlibs.retvar "$__var" "$__out"
-    __rc=$?
-
-    unset __var __opt __path __out
-    return $__rc
+    set -- "$__dn_p" "$__dn_v"
+    unset __dn_v __dn_p
+    __shlibs_retvar "$2" "$1"
 }

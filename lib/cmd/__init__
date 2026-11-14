@@ -6,9 +6,15 @@ shlibs.log "Entered"
 
 shlibs.import cmd.cat
 shlibs.import cmd.curl
+shlibs.import cmd.grep
+shlibs.import cmd.head
 shlibs.import cmd.mktemp
 shlibs.import cmd.shlibs   # imports docopt
+shlibs.import cmd.stat
+shlibs.import cmd.tail
+shlibs.import cmd.touch
 shlibs.import cmd.wc
 shlibs.import cmd.wget
+shlibs.import cmd.which
 
 shlibs.log "Done"

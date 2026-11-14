@@ -1,0 +1,39 @@
+
+# cmd.touch [-c] FILE...
+#
+# Like touch(1) without options: create each FILE that does not exist (empty), and set the times of
+# each one that does to now.  -c does not create missing files.  Creating needs no process (`: >>`);
+# only an existing FILE runs touch(1), the shell cannot set times.
+# Status 0; 1 when a FILE could not be created or touched (the others are still done); 2 for a bad
+# option or no FILE.
+__cmd_touch() {
+    __ctc_c=0
+    while :; do
+        case $1 in
+            -c) __ctc_c=1; shift ;;
+            --) shift; break ;;
+            -?*) unset __ctc_c; return 2 ;;
+            *)  break ;;
+        esac
+    done
+    if [ $# -eq 0 ]; then unset __ctc_c; return 2; fi
+    __ctc_rc=0
+    for __ctc_f in "$@"; do
+        if [ -e "$__ctc_f" ] || [ -L "$__ctc_f" ]; then
+            command touch -- "$__ctc_f" 2>/dev/null || __ctc_rc=1
+        elif [ "$__ctc_c" = 0 ]; then
+            case $__ctc_f in
+                */*) __ctc_d=${__ctc_f%/*}; __ctc_d=${__ctc_d:-/} ;;
+                *)   __ctc_d=. ;;
+            esac
+            if [ -d "$__ctc_d" ] && [ -w "$__ctc_d" ]; then
+                : >> "$__ctc_f" || __ctc_rc=1
+            else
+                __ctc_rc=1
+            fi
+        fi
+    done
+    set -- "$__ctc_rc"
+    unset __ctc_c __ctc_rc __ctc_f __ctc_d
+    return "$1"
+}

@@ -1,0 +1,45 @@
+
+# pathlist.remove VAR DIR...
+#
+# Remove every entry equal to one of the DIRs from the colon-separated list in the variable VAR
+# (PATH, MANPATH, FPATH ...).  Entries are compared with trailing slashes dropped, so `/usr/bin/`
+# matches `/usr/bin`; an empty entry (which a shell reads as `.`) matches only an empty DIR.  The
+# others keep their order.  An unset or empty VAR is left as it is.
+# Status 0 when an entry was removed; 1 when none matched; 2 for a bad VAR name.
+#
+# One file for every shell.  The DIRs are joined into ":d1:d2:" once, so each entry costs one case
+# test; VAR is read and written through eval with its name checked first, and its value only ever
+# passes through variables.  Temporaries (__pl_) are unset on return.
+__pathlist_remove() {
+    shlibs.isvarname "$1" || return 2
+    __pl_var=$1
+    shift
+    eval "__pl_in=\${$__pl_var-}"
+    if [ -z "$__pl_in" ]; then unset __pl_var __pl_in; return 1; fi
+
+    __pl_set=:
+    for __pl_e in "$@"; do
+        while :; do case $__pl_e in ?*/) __pl_e=${__pl_e%/} ;; *) break ;; esac; done
+        __pl_set=$__pl_set$__pl_e:
+    done
+
+    __pl_in=$__pl_in:
+    __pl_out=
+    __pl_any=0
+    __pl_rc=1
+    while [ -n "$__pl_in" ]; do
+        __pl_e=${__pl_in%%:*}
+        __pl_in=${__pl_in#*:}
+        __pl_k=$__pl_e
+        while :; do case $__pl_k in ?*/) __pl_k=${__pl_k%/} ;; *) break ;; esac; done
+        case $__pl_set in
+            *":$__pl_k:"*) __pl_rc=0; continue ;;
+        esac
+        if [ "$__pl_any" = 1 ]; then __pl_out=$__pl_out:$__pl_e; else __pl_out=$__pl_e; __pl_any=1; fi
+    done
+
+    [ "$__pl_rc" = 0 ] && eval "$__pl_var=\$__pl_out"
+    set -- "$__pl_rc"
+    unset __pl_var __pl_in __pl_set __pl_e __pl_out __pl_any __pl_rc __pl_k
+    return "$1"
+}

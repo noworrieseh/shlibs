@@ -1,0 +1,34 @@
+
+# file.read FILE [OUTVAR]
+#
+# The whole text of FILE (`-` for stdin), exactly: trailing newlines are kept (unlike $(<FILE) or
+# $(cat FILE), which drop them).  Shell variables cannot hold a NUL byte, so text after a NUL is
+# lost: use bytes.read for binary files.  Printed as it is (no newline added) without OUTVAR.
+# Status 0; 1 for an empty FILE name, a missing or unreadable file, or a directory; 2 for a bad OUTVAR.
+#
+# Portable default (POSIX sh has no read -d): a read loop that adds back each newline, and keeps a
+# last line that has none.  bash and zsh read the file in one `read -r -d ''` (read.bash).
+__file_read() {
+    [ -n "$1" ] || return 1
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    if [ "$1" = - ]; then
+        __file_read_fd
+    else
+        if [ -d "$1" ] || [ ! -r "$1" ]; then return 1; fi
+        __file_read_fd < "$1"
+    fi
+    set -- "$__frd_s" "$2"
+    unset __frd_s __frd_l
+    __shlibs_retvar "$2" "$1" raw
+}
+
+# read standard input into __frd_s
+__file_read_fd() {
+    __frd_s=
+    __frd_l=
+    while IFS= read -r __frd_l; do
+        __frd_s=$__frd_s$__frd_l'
+'
+    done
+    __frd_s=$__frd_s$__frd_l
+}

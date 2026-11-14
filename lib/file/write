@@ -1,0 +1,30 @@
+
+# file.write FILE TEXT
+#
+# Replace the contents of FILE with TEXT, exactly (no newline is added; an empty TEXT empties the
+# file).  The file is created if it does not exist, with the usual umask.  Not atomic: use
+# file.atomicwrite when a reader must never see a half-written file.
+# Status 0; 1 when FILE cannot be written (no message is printed); 2 for wrong arguments.
+#
+# One file for every shell.  Whether FILE can be written is checked first (__file_writable), because
+# zsh prints a failed redirection's error even with 2>/dev/null.
+__file_write() {
+    [ $# -eq 2 ] && [ -n "$1" ] || return 2
+    __file_writable "$1" || return 1
+    printf '%s' "$2" > "$1"
+}
+
+# __file_writable FILE   status 0 when FILE is a writable file, or does not exist in a writable
+# directory.  Internal: write, append, writelines, atomicwrite and ensureline use it.
+__file_writable() {
+    if [ -e "$1" ] || [ -L "$1" ]; then
+        [ ! -d "$1" ] && [ -w "$1" ]
+        return
+    fi
+    case $1 in
+        */*) set -- "${1%/*}" ;;
+        *)   set -- . ;;
+    esac
+    [ -n "$1" ] || set -- /
+    [ -d "$1" ] && [ -w "$1" ]
+}

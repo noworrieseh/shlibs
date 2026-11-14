@@ -1,0 +1,28 @@
+shlibs.import time.now
+shlibs.import time.format
+
+# file.backup FILE [OUTVAR]
+#
+# Copy FILE to FILE.YYYYmmdd-HHMMSS.bak beside it (FILE.YYYYmmdd-HHMMSS.N.bak when that name is
+# taken), keeping its mode and times (cp -p), and give the backup's name in OUTVAR or printed.
+# Status 0; 1 when FILE is not a regular file or the copy fails; 2 for a bad OUTVAR.
+__file_backup() {
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -n "$1" ] && [ -f "$1" ] || return 1
+    time.now __fbk_t
+    time.format "${__fbk_t%??????}" '%Y%m%d-%H%M%S' __fbk_t
+    __fbk_n=$1.$__fbk_t.bak
+    __fbk_i=1
+    while [ -e "$__fbk_n" ] || [ -L "$__fbk_n" ]; do
+        __fbk_n=$1.$__fbk_t.$__fbk_i.bak
+        __fbk_i=$((__fbk_i + 1))
+    done
+    if command cp -p -- "$1" "$__fbk_n" 2>/dev/null; then
+        set -- "$__fbk_n" "$2"
+        unset __fbk_t __fbk_n __fbk_i
+        __shlibs_retvar "$2" "$1"
+    else
+        unset __fbk_t __fbk_n __fbk_i
+        return 1
+    fi
+}

@@ -1,0 +1,31 @@
+
+# path.ext PATH [OUTVAR]
+#
+# The extension of the last component, with its dot: `a/b.tar.gz` gives `.gz`, `a.` gives `.`.
+# Trailing slashes are ignored, and leading dots do not start an extension, so `.bashrc` and `..`
+# have none (as Python's os.path.splitext).
+# Status 0 when there is an extension; 1 when there is none or PATH is empty (OUTVAR is set to the
+# empty string); 2 for a bad OUTVAR name.
+#
+# One file for every shell; temporaries (__pe_) are unset before the result is stored.
+__path_ext() {
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __pe_n=$1
+    while :; do
+        case $__pe_n in
+            */) __pe_n=${__pe_n%/} ;;
+            *)  break ;;
+        esac
+    done
+    __pe_n=${__pe_n##*/}
+    while :; do
+        case $__pe_n in
+            .*) __pe_n=${__pe_n#.} ;;
+            *)  break ;;
+        esac
+    done
+    case $__pe_n in
+        *.*) set -- ".${__pe_n##*.}" "$2"; unset __pe_n; __shlibs_retvar "$2" "$1" ;;
+        *)   unset __pe_n; [ -z "$2" ] || __shlibs_retvar "$2" ""; return 1 ;;
+    esac
+}

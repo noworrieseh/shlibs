@@ -1,0 +1,77 @@
+
+# cmd.which [-a] [-s] [-v VAR] NAME...
+#
+# Like which(1): the path of the executable that each NAME would run, found by searching $PATH (an
+# empty entry is the current directory).  A NAME holding a `/` is checked as it is.  Aliases,
+# functions and builtins are not looked at (use `command -v` for those).  -a gives every match, not
+# only the first; -s prints nothing; -v stores the path (the first one found for the first NAME) in
+# VAR instead of printing.
+# Status 0 when every NAME was found; 1 when one was not; 2 for a bad option or VAR, or no NAME.
+#
+# One file for every shell: a loop over $PATH with `[ -f ]` and `[ -x ]`, no process (shlibs.which
+# runs the system which).  Options are read with getopts, and OPTIND is put back.
+__cmd_which() {
+    __cmd_which_oi=$OPTIND
+    __cmd_which_a=0
+    __cmd_which_s=0
+    __cmd_which_v=
+    OPTIND=1
+    while getopts ":asv:" __cmd_which_opt; do
+        case $__cmd_which_opt in
+            a) __cmd_which_a=1 ;;
+            s) __cmd_which_s=1 ;;
+            v) __cmd_which_v=$OPTARG ;;
+            *) OPTIND=$__cmd_which_oi; return 2 ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+    OPTIND=$__cmd_which_oi
+    [ $# -ge 1 ] || return 2
+    [ -z "$__cmd_which_v" ] || shlibs.isvarname "$__cmd_which_v" || return 2
+    [ -z "$__cmd_which_v" ] || __shlibs_retvar "$__cmd_which_v" ""
+
+    __cmd_which_rc=0
+    __cmd_which_got=0
+    for __cmd_which_n in "$@"; do
+        __cmd_which_found=0
+        case $__cmd_which_n in
+            '') ;;
+            */) ;;
+            */*)
+                if [ -f "$__cmd_which_n" ] && [ -x "$__cmd_which_n" ]; then
+                    __cmd_which_found=1
+                    __cmd_which_hit "$__cmd_which_n"
+                fi ;;
+            *)
+                __cmd_which_in=${PATH-}:
+                while [ -n "$__cmd_which_in" ]; do
+                    __cmd_which_d=${__cmd_which_in%%:*}
+                    __cmd_which_in=${__cmd_which_in#*:}
+                    __cmd_which_f=${__cmd_which_d:-.}/$__cmd_which_n
+                    if [ -f "$__cmd_which_f" ] && [ -x "$__cmd_which_f" ]; then
+                        __cmd_which_found=1
+                        __cmd_which_hit "$__cmd_which_f"
+                        [ "$__cmd_which_a" = 1 ] || break
+                    fi
+                done ;;
+        esac
+        [ "$__cmd_which_found" = 1 ] || __cmd_which_rc=1
+    done
+
+    set -- "$__cmd_which_rc"
+    unset __cmd_which_oi __cmd_which_a __cmd_which_s __cmd_which_v __cmd_which_opt __cmd_which_rc \
+          __cmd_which_got __cmd_which_n __cmd_which_found __cmd_which_in __cmd_which_d __cmd_which_f
+    return "$1"
+}
+
+# one match: store the first in VAR, or print it unless -s
+__cmd_which_hit() {
+    if [ -n "$__cmd_which_v" ]; then
+        if [ "$__cmd_which_got" = 0 ]; then
+            __shlibs_retvar "$__cmd_which_v" "$1"
+            __cmd_which_got=1
+        fi
+    elif [ "$__cmd_which_s" = 0 ]; then
+        printf '%s\n' "$1"
+    fi
+}

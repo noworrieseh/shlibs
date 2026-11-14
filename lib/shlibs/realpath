@@ -1,10 +1,23 @@
 
+# shlibs.realpath PATH   print the physical absolute path of PATH (a directory, or a file in an
+# existing directory).  Status 1, with a message on stderr, when the directory does not exist.
+# A small helper for the loader, run in a subshell; scripts should use path.realpath (lib/path),
+# which needs no subshell and also follows a symlink in the last component.
 __shlibs_realpath() {(
         if test -d "${1}"; then
                 cd "${1}" >/dev/null 2>&1 && shlibs.pwd
-        elif test -d "${1%/*}"; then
-                cd "${1%/*}" >/dev/null 2>&1 && echo "$(shlibs.pwd)/${1##*/}"
         else
-                print "directory does not exist '${1%/*}'"
+                case ${1} in
+                        */*) __d=${1%/*}; __d=${__d:-/} ;;
+                        *)   __d=. ;;
+                esac
+                if test -d "${__d}"; then
+                        cd "${__d}" >/dev/null 2>&1 || exit 1
+                        __d=$(shlibs.pwd)
+                        printf '%s\n' "${__d%/}/${1##*/}"
+                else
+                        printf 'shlibs.realpath: directory does not exist: %s\n' "${__d}" >&2
+                        exit 1
+                fi
         fi
 )}

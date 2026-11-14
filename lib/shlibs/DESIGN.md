@@ -102,6 +102,10 @@ needs that module imported first. `shlibs/__init__` imports `retvar` and `compat
 reason. The `shlibs` tool (`cmd.shlibs`, which imports docopt) is not part of this library, so importing
 shlibs does not load docopt.
 
+`shlibs.realpath` runs in a subshell; scripts should use `path.realpath` (lib/path), which needs none and
+also follows a symlink in the last component. It now handles a bare file name and reports a missing
+directory on stderr with status 1 (it used zsh's `print`).
+
 ## Known bugs (marked `xfail_on` in test/unit/shlibs)
 
 - `register`: `__init__` imports it before `hasmodule`, so the `hasmodule` alias does not exist yet.
@@ -109,6 +113,5 @@ shlibs does not load docopt.
 - `install` copies a dotted name to the wrong level (`outer.inner` lands in `lib/inner`).
 - `import` returns 0 for a library that does not exist.
 - `map` expands `$@` unquoted, so an argument with spaces is split.
-- `realpath` calls `print`, which only exists in zsh, to report a missing directory.
 
 Tests: `test/unit/shlibs`.

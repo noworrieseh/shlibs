@@ -18,6 +18,18 @@ test_absolute_path_is_normalized() {
     path.abspath '/a/b/../../..' r; assert_eq / "$r" "/a/b/../../.."
 }
 
+# was wrong in the portable version (bash3, sh): the empty component of // was taken as the parent
+test_double_slash_before_dotdot() {
+    path.abspath '/a//../b' r;      assert_eq /b "$r" "/a//../b"
+    path.abspath '/a//b' r;         assert_eq /a/b "$r" "/a//b"
+    path.abspath '//a' r;           assert_eq /a "$r" "//a"
+}
+
+test_dot_names_are_ordinary_components() {
+    path.abspath '/a/.hidden/./x' r; assert_eq /a/.hidden/x "$r"
+    path.abspath '/a/...' r;         assert_eq /a/... "$r"
+}
+
 test_symlinks_are_not_resolved() {
     mkdir real && ln -s real link
     path.abspath link r
@@ -44,5 +56,5 @@ test_invalid_variable_name_rejected() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    assert_perf 10000 50 'path.abspath a/./b/../c v'
+    assert_perf 1000 500 'path.abspath a/./b/../c v'
 }

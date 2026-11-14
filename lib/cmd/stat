@@ -1,0 +1,66 @@
+
+# cmd.stat [-f FIELD] [-v VAR] FILE
+#
+# One field of stat(1) for FILE: size (default), mtime, atime, ctime (seconds since the epoch), mode
+# (permission bits in octal, as chmod takes them), uid, gid or nlink.  A symlink is described
+# itself, not its target (as stat(1) does without -L).  Stored in VAR, or printed.
+# Status 0; 1 when FILE does not exist; 2 for a bad option, FIELD or VAR.
+#
+# Default (bash, sh): one stat process per call; whether it takes BSD (-f) or GNU (-c) formats is
+# found on the first call, not when the file is sourced, so importing costs no process.  Temporaries
+# start with __cst_ and are unset before the result is stored.  zsh uses zstat and runs no process
+# (stat.zsh).
+__cmd_stat() {
+    __cst_oi=$OPTIND
+    __cst_field=size
+    __cst_var=
+    OPTIND=1
+    while getopts ":f:v:" __cst_opt; do
+        case $__cst_opt in
+            f) __cst_field=$OPTARG ;;
+            v) __cst_var=$OPTARG ;;
+            *) OPTIND=$__cst_oi; unset __cst_oi __cst_field __cst_var __cst_opt; return 2 ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+    OPTIND=$__cst_oi
+    if [ -n "$__cst_var" ] && ! shlibs.isvarname "$__cst_var"; then
+        unset __cst_oi __cst_field __cst_var __cst_opt; return 2
+    fi
+    if [ -z "$1" ] || { [ ! -e "$1" ] && [ ! -L "$1" ]; }; then
+        unset __cst_oi __cst_field __cst_var __cst_opt; return 1
+    fi
+
+    if [ -z "${__SHLIBS_STAT_FLAVOR-}" ]; then
+        if command stat -f '%z' /dev/null >/dev/null 2>&1; then
+            __SHLIBS_STAT_FLAVOR=bsd
+        else
+            __SHLIBS_STAT_FLAVOR=gnu
+        fi
+    fi
+    if [ "$__SHLIBS_STAT_FLAVOR" = bsd ]; then
+        case $__cst_field in
+            size)  __cst_fmt=%z ;;  mtime) __cst_fmt=%m ;;  atime) __cst_fmt=%a ;;
+            ctime) __cst_fmt=%c ;;  mode)  __cst_fmt=%Mp%Lp ;; uid) __cst_fmt=%u ;;
+            gid)   __cst_fmt=%g ;;  nlink) __cst_fmt=%l ;;
+            *) unset __cst_oi __cst_field __cst_var __cst_opt; return 2 ;;
+        esac
+        __cst_out=$(command stat -f "$__cst_fmt" -- "$1")
+    else
+        case $__cst_field in
+            size)  __cst_fmt=%s ;;  mtime) __cst_fmt=%Y ;;  atime) __cst_fmt=%X ;;
+            ctime) __cst_fmt=%Z ;;  mode)  __cst_fmt=%a ;;  uid)   __cst_fmt=%u ;;
+            gid)   __cst_fmt=%g ;;  nlink) __cst_fmt=%h ;;
+            *) unset __cst_oi __cst_field __cst_var __cst_opt; return 2 ;;
+        esac
+        __cst_out=$(command stat -c "$__cst_fmt" -- "$1")
+    fi
+    # mode: BSD %Mp%Lp gives the setuid/setgid/sticky digit first (0644, 4755); drop leading zeros
+    # so both systems give what chmod takes (644, 4755)
+    if [ "$__cst_field" = mode ]; then
+        while :; do case $__cst_out in 0?*) __cst_out=${__cst_out#0} ;; *) break ;; esac; done
+    fi
+    set -- "$__cst_out" "$__cst_var"
+    unset __cst_oi __cst_field __cst_var __cst_opt __cst_fmt __cst_out
+    __shlibs_retvar "$2" "$1"
+}

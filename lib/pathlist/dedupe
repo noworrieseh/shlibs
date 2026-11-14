@@ -1,0 +1,34 @@
+
+# pathlist.dedupe VAR
+#
+# Drop the later copies of each entry in the colon-separated list in VAR, keeping the first (entries
+# compared as in pathlist.remove).  Empty entries count as one entry, so at most one is kept.  An
+# unset or empty VAR is left as it is.
+# Status 0 when an entry was dropped; 1 when there were no duplicates; 2 for a bad VAR name.
+#
+# Seen entries are kept in ":k1:k2:", so each entry costs one case test.
+__pathlist_dedupe() {
+    shlibs.isvarname "$1" || return 2
+    eval "__pld_in=\${$1-}"
+    if [ -z "$__pld_in" ]; then unset __pld_in; return 1; fi
+    __pld_in=$__pld_in:
+    __pld_seen=:
+    __pld_out=
+    __pld_any=0
+    __pld_rc=1
+    while [ -n "$__pld_in" ]; do
+        __pld_e=${__pld_in%%:*}
+        __pld_in=${__pld_in#*:}
+        __pld_k=$__pld_e
+        while :; do case $__pld_k in ?*/) __pld_k=${__pld_k%/} ;; *) break ;; esac; done
+        case $__pld_seen in
+            *":$__pld_k:"*) __pld_rc=0; continue ;;
+        esac
+        __pld_seen=$__pld_seen$__pld_k:
+        if [ "$__pld_any" = 1 ]; then __pld_out=$__pld_out:$__pld_e; else __pld_out=$__pld_e; __pld_any=1; fi
+    done
+    [ "$__pld_rc" = 0 ] && eval "$1=\$__pld_out"
+    set -- "$__pld_rc"
+    unset __pld_in __pld_seen __pld_out __pld_any __pld_rc __pld_e __pld_k
+    return "$1"
+}

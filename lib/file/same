@@ -1,0 +1,11 @@
+
+# file.same A B
+#
+# Status 0 when A and B are the same file (same device and inode: through a symlink, a hard link, or
+# two spellings of one path); 1 when they are not, or either does not exist; 2 for a missing
+# argument.  Uses test -ef.
+__file_same() {
+    [ $# -eq 2 ] && [ -n "$1" ] && [ -n "$2" ] || return 2
+    [ -e "$1" ] && [ -e "$2" ] || return 1
+    [ "$1" -ef "$2" ]
+}

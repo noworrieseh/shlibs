@@ -1,0 +1,50 @@
+
+# file.lock LOCKDIR [TIMEOUT]
+#
+# Take the lock LOCKDIR: a directory that this call creates (mkdir is atomic, so only one process
+# can succeed), with this shell's pid in LOCKDIR/pid.  When another process holds it, try again
+# every 0.1 s for up to TIMEOUT seconds (a whole number; default 0: one try).  A lock whose pid is no
+# longer running is stale: it is broken and taken.  Release it with file.unlock.
+# Status 0 when the lock is taken; 1 when it is still held after TIMEOUT; 2 for wrong arguments.
+#
+# One file for every shell; mkdir (and sleep while waiting) are the processes.  A pid that kill -0
+# cannot signal is checked with ps before the lock is called stale, so a lock held by another user's
+# process is not broken.  Breaking is best effort: the pid is read again just before the stale
+# directory is renamed away and removed.  A lock left by a process killed between its mkdir and
+# writing its pid has no pid file and is never broken: remove it by hand.
+__file_lock() {
+    [ -n "$1" ] || return 2
+    __flk_to=${2:-0}
+    case $__flk_to in *[!0123456789]*) unset __flk_to; return 2 ;; esac
+    __flk_max=$((__flk_to * 10))
+    __flk_i=0
+    __flk_rc=1
+    while :; do
+        if command mkdir -- "$1" 2>/dev/null; then
+            printf '%s\n' "$$" > "$1/pid"
+            __flk_rc=0
+            break
+        fi
+        if __file_lock_stale "$1"; then
+            command mv -- "$1" "$1.stale.$$" 2>/dev/null && command rm -rf -- "$1.stale.$$"
+            continue
+        fi
+        [ "$__flk_i" -lt "$__flk_max" ] || break
+        command sleep 0.1
+        __flk_i=$((__flk_i + 1))
+    done
+    set -- "$__flk_rc"
+    unset __flk_to __flk_max __flk_i __flk_rc __flk_p __flk_q
+    return "$1"
+}
+
+# __file_lock_stale LOCKDIR   status 0 when LOCKDIR's pid file names a process that has ended
+__file_lock_stale() {
+    [ -f "$1/pid" ] || return 1
+    IFS= read -r __flk_p < "$1/pid" 2>/dev/null || [ -n "$__flk_p" ] || return 1
+    case $__flk_p in ''|*[!0123456789]*) return 1 ;; esac
+    kill -0 "$__flk_p" 2>/dev/null && return 1
+    command ps -p "$__flk_p" >/dev/null 2>&1 && return 1
+    IFS= read -r __flk_q < "$1/pid" 2>/dev/null
+    [ "$__flk_q" = "$__flk_p" ]
+}

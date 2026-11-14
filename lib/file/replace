@@ -1,0 +1,32 @@
+shlibs.import file.read
+shlibs.import file.atomicwrite
+
+# file.replace FILE OLD NEW [COUNTVAR]
+#
+# Replace every occurrence of the literal text OLD in FILE with NEW (no regex and no glob: every
+# character means itself, so nothing needs escaping), then write the file back with
+# file.atomicwrite.  This is the portable form of `sed -i`, whose syntax differs between BSD and GNU.
+# COUNTVAR gets the number of replacements.  OLD and NEW may hold newlines.
+# Status 0 when something was replaced; 1 when OLD does not occur (the file is not rewritten) or
+# FILE cannot be read or written; 2 for wrong arguments, an empty OLD, or a bad COUNTVAR.
+__file_replace() {
+    [ $# -eq 3 ] || [ $# -eq 4 ] || return 2
+    [ -n "$1" ] && [ -n "$2" ] || return 2
+    [ -z "$4" ] || shlibs.isvarname "$4" || return 2
+    __file_read "$1" __frp_s || { unset __frp_s; return 1; }
+    __frp_o=
+    __frp_n=0
+    while :; do
+        case $__frp_s in
+            *"$2"*) __frp_o=$__frp_o${__frp_s%%"$2"*}$3
+                    __frp_s=${__frp_s#*"$2"}
+                    __frp_n=$((__frp_n + 1)) ;;
+            *)      break ;;
+        esac
+    done
+    [ -z "$4" ] || __shlibs_retvar "$4" "$__frp_n"
+    if [ "$__frp_n" = 0 ]; then unset __frp_s __frp_o __frp_n; return 1; fi
+    set -- "$1" "$__frp_o$__frp_s"
+    unset __frp_s __frp_o __frp_n
+    __file_atomicwrite "$1" "$2"
+}

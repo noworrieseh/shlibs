@@ -29,8 +29,11 @@ test_name_with_spaces() {
     assert_eq "my dir" "$r"
 }
 
+test_empty_path_fails() {
+    assert_rc 1 "path.trimslash ''"
+}
+
 test_invalid_variable_name_rejected() {
-    xfail_on "bash3 sh" "the portable trimslash (bash3, sh) returns 0 for an invalid output variable name"
     assert_rc 2 "path.trimslash a/ 'bad name'"
 }
 

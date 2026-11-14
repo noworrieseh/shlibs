@@ -1,0 +1,44 @@
+
+# path.normpath PATH [OUTVAR]
+#
+# Normalise PATH lexically, without touching the filesystem: runs of slashes become one, `.`
+# components are dropped, and `name/..` pairs cancel.  A relative path stays relative and keeps the
+# `..` components it cannot cancel (`../a/../b` gives `../b`); in an absolute path `..` at the root
+# stays at the root (`/../a` gives `/a`).  A leading `//` becomes `/`.  An empty result is `.`.
+# Symlinks are not resolved (`a/link/..` gives `a`): use path.realpath for that.
+# Status 0; 1 for an empty PATH; 2 for a bad OUTVAR name.
+#
+# One file for every shell: a loop over the components with ${x%%/*} and ${x#*/}, no arrays, no
+# process.  Temporaries start with __pn_ and are unset before the result is stored, so OUTVAR may be
+# any name.
+__path_normpath() {
+    [ -n "$1" ] || return 1
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+
+    __pn_in=$1/
+    __pn_out=
+    __pn_abs=
+    case $1 in /*) __pn_abs=/ ;; esac
+
+    while [ -n "$__pn_in" ]; do
+        __pn_c=${__pn_in%%/*}
+        __pn_in=${__pn_in#*/}
+        case $__pn_c in
+            ''|.) ;;
+            ..)
+                case $__pn_out in
+                    '')        [ -n "$__pn_abs" ] || __pn_out=.. ;;
+                    ..|*/..)   __pn_out=$__pn_out/.. ;;
+                    */*)       __pn_out=${__pn_out%/*} ;;
+                    *)         __pn_out= ;;
+                esac
+                ;;
+            *)  __pn_out=${__pn_out:+$__pn_out/}$__pn_c ;;
+        esac
+    done
+
+    __pn_out=$__pn_abs$__pn_out
+    set -- "${__pn_out:-.}" "$2"
+    unset __pn_in __pn_out __pn_abs __pn_c
+    __shlibs_retvar "$2" "$1"
+}
