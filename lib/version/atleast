@@ -1,0 +1,7 @@
+shlibs.import version._common
+
+# version.atleast VERSION MINIMUM   status 0 if VERSION is MINIMUM or higher (version.ge), 1 if it
+# is lower; 2 when one is not a version or not given two arguments.
+#   version.atleast "$BASH_VERSION" 4.3 || echo "needs bash 4.3"     ("5.3.15(1)-release": see
+#   version.extract for a version inside other text)
+__version_atleast() { __version_test ge "$@"; }

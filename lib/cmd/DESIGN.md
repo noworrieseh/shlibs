@@ -1,60 +1,105 @@
-# lib/cmd: commands in shell code
+# lib/cmd: standard commands in shell code
 
-Functions that do what a standard command does, with that command's options where they make sense, so a
-script need not start a process for it. `cat` and `wc` have a default file that runs the real command (POSIX
-sh cannot do the job with builtins alone, usually because of NUL bytes) and bash and zsh files that do it in
-shell code; `head`, `tail` and `grep` read with builtins in every variant; `stat` runs stat(1) except in zsh (zstat).
-Adapted from `bash_data.sh` (`tb_cat`, `tb_wc`, `tb_mktemp`); `curl` and `wget` from bashcurl. `head`,
-`tail`, `grep` and `stat` were `file.*` (lib/file, now removed) until they moved here, under the rule that
-command emulations live in `cmd`.
+`cmd.*` are pure shell versions of standard commands, with those commands' options, so a script need not
+start a process for them, and a link named after one to the `shlibs` script (`ln -s .../shlibs grep`) is a
+drop-in for the command (lib/shlibs/DESIGN.md). They are not wrappers: a `cmd.*` never falls back to the
+binary for an option it does not implement.
 
-| function | meaning | default | `.bash` (`.bash3`, `.zsh`) |
+Three rules hold for every command:
+
+- **Options are the command's own.** Same letters, same meanings, same output. Where BSD (macOS) and GNU
+  differ, a `cmd.*` follows the flavour of the system it runs on (`__cmd_flavor`, from `sys.os`).
+- **Unsupported is an error.** An option, form or specifier that is not implemented gives status 2 and a
+  message `cmd.NAME: not supported: WHAT` on stderr. The binary is never run in its place.
+- **`--var VAR` comes first.** `cmd.X --var VAR ...` (or `--var=VAR`) stores the output in VAR instead of
+  printing it. It must be the first argument, so it can never be mistaken for one of the command's options
+  (grep's `-v`, wc's `-w` ...). Read with `__cmd_takevar`.
+
+## When a binary is run
+
+Only in two cases:
+
+1. **POSIX sh is the only limitation.** sh has no `read` that keeps NUL bytes or reads a byte count, so the
+   default (sh) file checks the options and then runs the binary: `cat` and `wc` (NUL bytes), `head -c` and
+   `tail -c` (byte counts). The bash, bash3 and zsh files do the same work with builtins only. Regular
+   expressions in sh go through `regex.match`, which for now runs awk (lib/regex/DESIGN.md).
+2. **The stat translators.** `cmd.stat`, `cmd.bsdstat` and `cmd.gnustat` exist to translate stat's two
+   syntaxes, and run the system stat (below).
+
+Where no shell can do the job at all, the option gives status 2: `touch` on an existing file (no shell can
+set file times) and `mktemp -d` outside zsh (no shell can make a directory without mkdir; zsh has
+`zf_mkdir` in zsh/files).
+
+## Commands
+
+| function | options | default (sh) | `.bash` (`.bash3`, `.zsh`) |
 |---|---|---|---|
-| `cmd.cat [FILE...]` | copy the files (stdin for none or `-`) to stdout, byte for byte; status 1 if one cannot be read, the others still copied | `cat` | `read -r -d ''` and `printf '%s\0'` |
-| `cmd.wc -c\|-l\|-w [-v VAR] [FILE]` | one count, as wc gives it: bytes, newlines, or words (runs of non-white-space; a NUL is part of a word); only the number | `wc` | read in NUL-separated pieces; `-l` deletes all but newlines, `-w` lets word splitting count (zsh runs the bash code with `shwordsplit`, copied with `functions -c`) |
-| `cmd.head [-n N] [-c N] [-v VAR] [FILE]` | first N lines (`-n`, default 10) or bytes (`-c`) | `read` loop with `__`-prefixed globals unset on return | `local`, `read -r`; zsh also `mapfile` |
-| `cmd.tail [-n N] [-c N] [-v VAR] [FILE]` | last N lines or bytes | as `head` | as `head` |
-| `cmd.grep [-i] [-V] [-q] [-c] [-n] [-F] [-v VAR] PATTERN [FILE]` | matching lines; PATTERN is an extended regex unless `-F`; `-i` ignore case, `-V` invert, `-q` status only, `-c` count, `-n` line numbers; stdin when FILE is left out | `read` loop | `[[ =~ ]]`, `optionuse nocasematch` for `-i` |
-| `cmd.stat [-f FIELD] [-v VAR] FILE` | one field: `size` (default), `mtime`, `atime`, `ctime`, `mode` (octal as chmod takes it, setuid digit included: `4755`), `uid`, `gid`, `nlink`; a symlink is described itself | `stat(1)`, BSD `-f` or GNU `-c` syntax found on the first call (importing runs no process) | `.zsh`: `zstat -L`, no process (bash uses the default: the stat process is the cost) |
-| `cmd.touch [-c] FILE...` | create missing files (`-c`: do not), set the times of existing ones to now | one file for every shell: `: >>` creates with no process; an existing file runs touch(1) | |
-| `cmd.mktemp [-d] [-p DIR] [-v VAR] [PREFIX]` | create a new private file (`-d`: directory) `DIR/PREFIX.<pid>.<random>`; DIR defaults to `$TMPDIR`, then `/tmp`, PREFIX to `tmp` | one file for every shell | |
-| `cmd.which [-a] [-s] [-v VAR] NAME...` | the executable each NAME runs, searched in `$PATH` (an empty entry is `.`); a NAME with a `/` is checked as it is; `-a` every match, `-s` silent; status 1 when one is not found | one file for every shell: `[ -f ]` and `[ -x ]` over `$PATH`, no process (`shlibs.which` runs the system `which`) | |
-| `cmd.shlibs [OPTIONS] COMMAND` | the `shlibs` tool: the command line of the `shlibs` script (`list`, `info`, `add`, `remove`, `help`, `clean`), parsed with docopt from the usage in the script's header; the script runs it when run as a command | one file for every shell | |
-| `cmd.curl [OPTIONS] URL` | a small curl on `http.fetch` (lib/http): `-X -H -d --data-raw --data-binary --data-urlencode -o -O -D -w -i -I -L -u -A -k --cacert -b -c --proxy --connect-timeout --max-time --tls -f -s -S -v`; short options bundle (`-sSL`), long ones take `--opt=val` | one file for every shell | |
-| `cmd.wget [OPTIONS] URL` | a small wget on `http.fetch`: saves under the last path part (`index.html`), `-O -P -q -S -U --header --no-check-certificate --ca-certificate -T --max-time --max-redirect --proxy --tls` | one file for every shell | |
+| `cmd.cat [--var VAR] [-nbsu] [FILE...]` | `-n` number lines (`%6d\t`), `-b` number non-empty lines, `-s` squeeze empty lines, `-u` accepted; stdin for none or `-` | checks options, runs cat | pure shell, NUL-safe |
+| `cmd.wc [--var VAR] [-clw] [FILE...]` | lines, words, bytes in that order, all three by default; a total line for several FILEs. `--var` stores only the counts for one input ("3 5 20"), the table for several | checks options, runs wc | pure shell, no process |
+| `cmd.head [--var VAR] [-n N \| -c N \| -N] [-q \| -v] [FILE...]` | first N lines (default 10) or bytes; `==> FILE <==` headers for several FILEs, `-q` never, `-v` always | read loop; `-c` runs head | builtins only |
+| `cmd.tail [--var VAR] [-n [+]N \| -c [+]N \| -N \| +N] [-q \| -v] [FILE...]` | last N lines or bytes, or from N on with `+N`; headers as head. `-f -F -r -b` give 2 | ring of variables; `-c` runs tail | builtins only |
+| `cmd.grep [--var VAR] [OPTION...] PATTERN [FILE...]` | `-G -E -F -e -i -y -v -x -w -c -l -L -n -h -H -o -q -s -m NUM`; BRE by default. `-r -A -B -C -f -P -z`, back references and the GNU escapes `\< \> \b \w \s` give 2, as does `-o` with `-v` or `-w` | one file for every shell, on lib/regex; fixed strings without `-i -w -o` use case patterns | |
+| `cmd.mktemp [--var VAR] [-dqu] [-p DIR] [-t ...] [TEMPLATE...]` | trailing X's replaced by random characters; `-p ''` means `$TMPDIR`; `-t` as the system has it | one file; `-d` gives 2 | `.zsh`: `-d` with `zf_mkdir` |
+| `cmd.touch [--var VAR] [-c] FILE...` | creates missing files with `: >>`; `-c` does not create. An existing FILE, or any other option, gives 2 | one file for every shell | |
+| `cmd.which [--var VAR] [-a] [-s] NAME...` | the executable each NAME runs, from `$PATH`; `-a` all matches, `-s` silent | one file, `[ -f ]` and `[ -x ]`, no process | |
+| `cmd.stat [--var VAR] ARG...` | exactly the system's stat: `cmd.bsdstat` on macOS and the BSDs, `cmd.gnustat` elsewhere | runs stat | |
+| `cmd.bsdstat [--var VAR] [-L] [-n] [-q] [-t FMT] -f FORMAT FILE...` | BSD syntax everywhere. Native: the real stat, every option. Elsewhere: `%p %Hp %Mp %Lp %Sp %HT %T %z %b %k %l %i %d %u %Su %g %Sg %N %Y %a %m %c %B` (`S` forms through `-t`), `%%` | runs stat (native) or formats one `__file_statall` | |
+| `cmd.gnustat [--var VAR] [-L] -c FMT \| --format=FMT \| --printf=FMT FILE...` | GNU syntax everywhere. Native: the real stat. Elsewhere: `%a %A %f %F %s %b %B %o %u %U %g %G %h %i %d %n %N %X %Y %Z %W %%` | as bsdstat | |
+| `cmd.shlibs [OPTIONS] COMMAND` | the `shlibs` tool (`list`, `info`, `add`, `remove`, `help`, `clean`), parsed with docopt | one file | |
+| `cmd.curl [OPTIONS] URL` | a small curl on `http.fetch`: `-X -H -d --data-raw --data-binary --data-urlencode -o -O -D -w -i -I -L -u -A -k --cacert -b -c --proxy --connect-timeout --max-time --tls -f -s -S -v` | one file | |
+| `cmd.wget [OPTIONS] URL` | a small wget on `http.fetch`: `-O -P -q -S -U --header --no-check-certificate --ca-certificate -T --max-time --max-redirect --proxy --tls` | one file | |
 
-Results are printed, or stored with `-v VAR`. Status 0 ok; 1 a file cannot be read, or
-`mktemp` could not create one; 2 bad option or arguments. `curl` and `wget` return the real commands'
-statuses: 1 a failed transfer, 2 a usage error, and for an HTTP status of 400 or more, 22 (`curl -f`)
-or 8 (`wget`, which still saves the body); messages go to stderr as `cmd.curl: ...`.
+Status 0 ok; 1 as the command has it (a FILE that cannot be read, no match, nothing created); 2 a bad or
+unsupported option or argument. A FILE that cannot be read does not stop the others, as with the commands.
+`curl` and `wget` return the real commands' statuses (22 for `curl -f`, 8 for wget on HTTP errors).
+
+## BSD and GNU differences followed
+
+| command | BSD (macOS) | GNU |
+|---|---|---|
+| `cat -n`, `-b` | each FILE numbered from 1 | numbering runs across the FILEs |
+| `wc` | every count right-aligned in 8 columns (`" %7d"`) | columns as wide as the largest count; one column for a single count of one FILE |
+| `mktemp -t` | `-t PREFIX` makes `$TMPDIR/PREFIX.XXXXXXXX` | `-t` is a flag: TEMPLATE goes in `$TMPDIR` |
+| `mktemp` default name | `tmp.XXXXXXXX` | `tmp.XXXXXXXXXX` |
+| `stat` | `-f FORMAT` | `-c FORMAT` |
+
+## The stat trio
+
+`cmd.stat` is the system's stat: the same syntax and output as running `stat` here, so a link named stat
+is a true drop-in. A script that needs one syntax on every system calls `cmd.bsdstat` or `cmd.gnustat`:
+on the native system they run stat with every option; on the other they get the fields from one native
+stat call (`__file_statall`, lib/file/statfield) and fill in the format themselves, giving 2 for any
+specifier or option not in the tables above. `__SHLIBS_STAT_RENDER=1` forces the formatting path on the
+native system too; the tests use it, and on macOS its output matches the real stat. For a single field by
+name, the same on every system and with no process in zsh, use `file.statfield`, `file.size`,
+`file.mtime` or `file.mode`.
+
+## Helpers (`cmd._helpers`, internal)
+
+- `__cmd_takevar "$@"`: reads `--var VAR` / `--var=VAR`; sets `__cmd_var` and `__cmd_shift` (0, 1 or 2).
+- `__cmd_flavor`: sets `__SHLIBS_CMD_FLAVOR` to `bsd` or `gnu`.
+- `__cmd_binary VAR NAME [ARG...]`: runs a binary and captures its output exactly (trailing newlines
+  kept), into VAR or to stdout. The only way a `cmd.*` runs one.
+- `__cmd_unsupported NAME WHAT`: the status-2 message.
+
+`cmd.real` (run the real command past a shlibs link) was removed; `__cmd_binary` replaces it inside lib/cmd.
 
 ## Decisions
 
-- **`curl` and `wget` are thin.** All HTTP work is lib/http's; these only map options and print results,
-  so they run in every shell (sh needs `nc` for http and `openssl` for https). `--tls bash` (pure-bash
-  TLS 1.3, bash 4.3+) needs `--cacert` or `-k` for curl; wget uses `$SSL_CERT_FILE` or a system bundle.
-  `-d @FILE` drops CR, LF and NUL as curl does; `--data-binary @FILE` keeps every byte.
-
-- **`mktemp` takes a PREFIX, not a template** with `XXXXXX`: BSD and GNU `mktemp` disagree on templates
-  and defaults, and a prefix behaves the same everywhere. Each try runs `umask 077` and noclobber
-  (`set -C`, which opens with `O_EXCL`) or `mkdir` in a subshell, so an existing name is never reused and
-  the caller's umask and options are not touched; the subshell is its one process. Random parts come
-  from `env.rand`.
-- **`wc -w` and white space.** Carriage return, vertical tab and form feed are turned into spaces before
-  splitting, because zsh does not treat them as white space in `IFS` and would make empty fields.
-- **Counting is in bytes** (the C locale) in every variant, as `wc -c` and `-l` are.
-- **`grep -V` inverts.** `-v` is taken by the output variable, as in every `cmd` function, so the inverted
-  match is `-V`. This differs from grep(1), where `-v` inverts and `-V` prints the version: a link named
-  `grep` to the `shlibs` script (below) is therefore not a drop-in grep for scripts that use `-v`.
-- **Fixed from bash_data.sh:** `tb_cat` stopped printing the last part of the files after one it could
-  not open.
-
-Each one is also a command: a link to the `shlibs` script named after it (`ln -s .../shlibs wc`) runs
-`cmd.wc` with the link's arguments (lib/shlibs/DESIGN.md).
-
-## Known bug (marked `xfail_on` in test/unit/cmd)
-
-The default `cmd.tail -c` drops the final newline when the file ends with one (seen on bash 3 and sh).
+- **`--var` replaces `-v VAR`.** `-v` is grep's invert and wc/head/tail have their own letters; a long
+  option that must come first cannot clash with any of them. `cmd.grep -v` now inverts, as grep does (the
+  old `-V` is gone).
+- **One front end, per-shell cores.** `head` and `tail` parse options, headers and files once (default
+  file); `.bash`, `.bash3` and `.zsh` source it and replace only `__cmd_head_one` / `__cmd_tail_one`.
+- **grep's regexes go through lib/regex**, the shared matcher: `[[ =~ ]]` in bash and zsh, awk in sh for
+  now, so sh `cmd.grep` on a regex is slow (one awk per line) until a matcher in sh code is written.
+  `regex.frombre` turns a BRE into an ERE; what an ERE cannot say gives 2.
+- **`wc -w` and white space.** CR, VT and FF count as white space in every shell (zsh does not treat them
+  so in `IFS`). Counting is in bytes.
+- **`mktemp` safety.** Each try runs in a subshell with `umask 077` and noclobber (`O_EXCL`), so an
+  existing name is never reused and the caller's umask and options are untouched. Random characters come
+  from `rand.rand`.
+- **`curl` and `wget` are thin**: all HTTP work is lib/http's.
 
 Tests: `test/unit/cmd` (the links in `shlibs.test.sh`; `head`, `tail`, `grep` and `stat` share the fixtures
 in `_file_fixtures.sh`).

@@ -1,0 +1,66 @@
+
+# regex.frombre BRE [OUTVAR]
+#
+# A POSIX basic regular expression (grep's default) as the extended one that matches the same:
+# \( \) \{ \} become ( ) { }, and ( ) { } | + ? become literal; * at the start of the expression or
+# of a group is literal; ^ is an anchor only at the start and $ only at the end; bracket expressions
+# ([...], with [:class:] inside) are copied as they are.  The GNU extensions \| \+ \? become | + ?.
+# Status 0; 2 for what an ERE cannot say (back references \1 to \9) or the GNU escapes \< \> \b \B \w
+# \W \s \S \` \', and for a bad OUTVAR.
+#
+# One file for every shell: a loop over the characters with ${s#?}.
+__regex_frombre() {
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __rxb_t=$1
+    __rxb_o=
+    __rxb_start=1
+    __rxb_rc=0
+    while [ -n "$__rxb_t" ]; do
+        __rxb_c=${__rxb_t%"${__rxb_t#?}"}
+        __rxb_t=${__rxb_t#?}
+        case $__rxb_c in
+            '\')
+                __rxb_n=${__rxb_t%"${__rxb_t#?}"}
+                __rxb_t=${__rxb_t#?}
+                case $__rxb_n in
+                    '(') __rxb_o=$__rxb_o'('; __rxb_start=1; continue ;;
+                    ')'|'{'|'}'|'|'|'+'|'?') __rxb_o=$__rxb_o$__rxb_n ;;
+                    [123456789]|'<'|'>'|b|B|w|W|s|S|'`'|"'") __rxb_rc=2; break ;;
+                    '') __rxb_o=$__rxb_o'\\' ;;
+                    *) __rxb_o=$__rxb_o'\'$__rxb_n ;;
+                esac ;;
+            '[')
+                # a bracket expression reads the same in both: copy it whole
+                __rxb_o=$__rxb_o'['
+                case $__rxb_t in '^'*) __rxb_o=$__rxb_o'^'; __rxb_t=${__rxb_t#?} ;; esac
+                case $__rxb_t in ']'*) __rxb_o=$__rxb_o']'; __rxb_t=${__rxb_t#?} ;; esac
+                while [ -n "$__rxb_t" ]; do
+                    case $__rxb_t in
+                        '[:'*|'[.'*|'[='*)
+                            __rxb_n=${__rxb_t#?}
+                            __rxb_n=${__rxb_n%"${__rxb_n#?}"}
+                            __rxb_o=$__rxb_o${__rxb_t%%"$__rxb_n"']'*}$__rxb_n']'
+                            __rxb_t=${__rxb_t#*"$__rxb_n"']'}
+                            continue ;;
+                        ']'*) __rxb_o=$__rxb_o']'; __rxb_t=${__rxb_t#?}; break ;;
+                    esac
+                    __rxb_o=$__rxb_o${__rxb_t%"${__rxb_t#?}"}
+                    __rxb_t=${__rxb_t#?}
+                done ;;
+            '*') if [ "$__rxb_start" = 1 ]; then __rxb_o=$__rxb_o'\*'; else __rxb_o=$__rxb_o'*'; fi ;;
+            '^') if [ "$__rxb_start" = 1 ]; then __rxb_o=$__rxb_o'^'; continue; fi
+                 __rxb_o=$__rxb_o'\^' ;;
+            '$') case $__rxb_t in
+                     ''|'\)'*) __rxb_o=$__rxb_o'$' ;;
+                     *) __rxb_o=$__rxb_o'\$' ;;
+                 esac ;;
+            '('|')'|'{'|'}'|'|'|'+'|'?') __rxb_o=$__rxb_o'\'$__rxb_c ;;
+            *) __rxb_o=$__rxb_o$__rxb_c ;;
+        esac
+        __rxb_start=0
+    done
+    set -- "$__rxb_o" "$2" "$__rxb_rc"
+    unset __rxb_t __rxb_o __rxb_start __rxb_rc __rxb_c __rxb_n
+    [ "$3" = 0 ] || return 2
+    __shlibs_retvar "$2" "$1"
+}

@@ -1,0 +1,12 @@
+
+# docopt.enabled KEY   status 0 if the last docopt.parse set KEY to "true" in the DOCOPT map: a
+# command that was given (list, add ...) or a flag option that was (--verbose, -h); 1 otherwise,
+# a KEY that is false, holds a value or a count (a repeated flag: -vv is 2), or is not in the usage;
+# 2 for not one argument.  The same as `map.istrue DOCOPT KEY`.
+#
+# One file for every shell.
+shlibs.import map.istrue
+__docopt_enabled() {
+    [ $# -eq 1 ] || return 2
+    __map_istrue DOCOPT "$1"
+}

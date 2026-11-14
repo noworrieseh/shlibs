@@ -11,6 +11,7 @@ shlibs.import sys.bit32
 shlibs.import sys.little
 shlibs.import sys.big
 shlibs.import sys.nproc
+shlibs.import sys.hostname
 shlibs.import sys.vendor
 
 shlibs.log "Done"

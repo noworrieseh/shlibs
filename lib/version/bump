@@ -1,0 +1,40 @@
+shlibs.import version._common
+
+# version.bump VERSION major|minor|patch [OUTVAR]   the next version: the number named goes up by
+# one and those after it become 0 (4.3.2 minor -> 4.4.0); a prerelease and build are dropped.  As
+# SemVer has it, a prerelease of the version asked for becomes that release: 2.0.0-rc.1 major ->
+# 2.0.0, 1.3.0-beta minor -> 1.3.0, 1.2.3-beta patch -> 1.2.3.  A v in front is kept (v1.2.3 ->
+# v1.2.4), fewer than three numbers are padded (4 minor -> 4.1.0), more are kept (1.2.3.4 minor ->
+# 1.3.0.0).  Numbers of any length.  Printed, or stored in OUTVAR.
+# Status 0; 2 when VERSION is not a version, for an unknown part, a bad OUTVAR or wrong arguments.
+__version_bump() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    case $2 in
+        major) __v_bi=0 ;;
+        minor) __v_bi=1 ;;
+        patch) __v_bi=2 ;;
+        *) return 2 ;;
+    esac
+    if ! __version_split "$1"; then __version_unset __v_bi __v_pick __v_i; return 2; fi
+    __version_comps "$__v_core"
+    # a prerelease whose numbers after the one bumped are all 0 is released, not bumped
+    __v_pick=$__v_haspre __v_i=$((__v_bi + 1))
+    while [ -n "$__v_pick" ] && [ "$__v_i" -lt "$__v_n" ]; do
+        eval "[ \"\$__v_n$__v_i\" = 0 ]" || __v_pick=
+        __v_i=$((__v_i + 1))
+    done
+    if [ -z "$__v_pick" ]; then
+        eval "__version_inc \"\$__v_n$__v_bi\""
+        eval "__v_n$__v_bi=\$__v_z"
+        __v_i=$((__v_bi + 1))
+        while [ "$__v_i" -lt "$__v_n" ]; do
+            eval "__v_n$__v_i=0"
+            __v_i=$((__v_i + 1))
+        done
+    fi
+    __version_join
+    set -- "$__v_vp$__v_j" "$3"
+    __version_unset __v_bi __v_pick __v_i
+    __shlibs_retvar "$2" "$1"
+}

@@ -1,126 +1,235 @@
+shlibs.import cmd._helpers
+shlibs.import regex.match
+shlibs.import regex.escape
+shlibs.import regex.frombre
 
+# cmd.grep [--var VAR] [OPTION...] PATTERN [FILE...]
+# cmd.grep [--var VAR] [OPTION...] -e PATTERN... [FILE...]
+#
+# grep(1) in shell code: the lines of each FILE (stdin for none, or for -) that match PATTERN.
+#   -G -E -F   basic regular expressions (the default), extended ones, fixed strings
+#   -e PATTERN another pattern (a line matching any is selected); a PATTERN holding newlines is
+#              several patterns
+#   -i -y      ignore case          -v  select the lines that do not match
+#   -x         the whole line must match       -w  the match must be a whole word
+#   -c         print only a count of the lines  -l / -L  print only the names of files with / without
+#   -n         prefix the line number           -h / -H  never / always prefix the file name
+#   -o         print only the matching parts, one per line (not with -v or -w)
+#   -q         print nothing, status only       -s  no messages about unreadable files
+#   -m NUM     stop after NUM selected lines in each file
+# The file name prefix is on by default when there are several FILEs.  Any other option (-r, -A/-B/-C,
+# -f, -P, -z, --long options), back references (\1) and the GNU escapes \< \> \b \w \s give status 2;
+# grep is never run.  Options come before PATTERN and the FILEs, as POSIX has it.  --var VAR stores
+# the output in VAR instead of printing it (exactly; for -c, -l and -L without the final newline).
+# Status 0 when a line was selected; 1 when none was; 2 for an error (an unreadable FILE, or a bad
+# option or pattern), unless -q found a line.
+#
+# One file for every shell.  Regular expressions go through lib/regex (regex.frombre turns a basic
+# one into an extended one; regex.match matches it: [[ =~ ]] in bash and zsh, for now awk in POSIX sh).
+# Fixed strings without -i, -w, or -o are matched with case patterns, in every shell.
 __cmd_grep() {
-    __old_optind="$OPTIND"
-    __icase=0
-    __invert=0
-    __quiet=0
-    __count_mode=0
-    __linenum=0
-    __fixed=0
-    __var=""
-    __out=""
-    OPTIND=1
-
-    while getopts ":iVqcnFv:" __opt; do
-        case "$__opt" in
-            i) __icase=1 ;;
-            V) __invert=1 ;;
-            q) __quiet=1 ;;
-            c) __count_mode=1 ;;
-            n) __linenum=1 ;;
-            F) __fixed=1 ;;
-            v) __var="$OPTARG" ;;
-            *)
-                OPTIND="$__old_optind"
-                unset __old_optind __icase __invert __quiet __count_mode __linenum __fixed __var __out __opt
-                return 2
-                ;;
-        esac
-    done
-    shift $((OPTIND - 1))
-    OPTIND="$__old_optind"
-
-    if [ -z "$1" ]; then
-        unset __old_optind __icase __invert __quiet __count_mode __linenum __fixed __var __out __opt
-        return 2
-    fi
-    __pattern="$1"
-    shift
-
-    if [ -n "$1" ] && [ ! -r "$1" ]; then
-        unset __old_optind __icase __invert __quiet __count_mode __linenum __fixed __var __out __opt __pattern
-        return 2
-    fi
-
-    # Pure POSIX zero-fork path for case-sensitive fixed-string (-F) matching
-    if [ "$__fixed" -eq 1 ] && [ "$__icase" -eq 0 ]; then
-        if [ -n "$1" ]; then
-            exec 3<"$1"
-        else
-            exec 3<&0
-        fi
-
-        __nl='
+    __cmd_takevar "$@" || return 2
+    shift "$__cmd_shift"
+    __cgr_v=$__cmd_var
+    __cgr_type=G __cgr_i= __cgr_inv= __cgr_x= __cgr_w= __cgr_c= __cgr_l= __cgr_L= __cgr_n= __cgr_h=
+    __cgr_H= __cgr_o= __cgr_q= __cgr_s= __cgr_max= __cgr_pats= __cgr_havee= __cgr_k=0 __cgr_need=
+    __cgr_nl='
 '
-        __matches=0
-        __lno=0
-
-        while IFS= read -r __line || [ -n "$__line" ]; do
-            __lno=$((__lno + 1))
-            case "$__line" in
-                *"$__pattern"*) __matched=1 ;;
-                *)              __matched=0 ;;
-            esac
-
-            [ "$__invert" -eq 1 ] && __matched=$((1 - __matched))
-
-            if [ "$__matched" -eq 1 ]; then
-                __matches=$((__matches + 1))
-                if [ "$__quiet" -eq 1 ]; then
-                    exec 3<&-
-                    unset __old_optind __icase __invert __quiet __count_mode __linenum __fixed __var __out __opt __pattern __nl __matches __lno __line __matched
-                    return 0
-                fi
-                if [ "$__count_mode" -eq 0 ]; then
-                    [ "$__linenum" -eq 1 ] && __out="${__out}${__lno}:"
-                    __out="${__out}${__line}${__nl}"
-                fi
+    for __cgr_a in "$@"; do
+        if [ -n "$__cgr_need" ]; then
+            if [ "$__cgr_need" = e ]; then
+                __cgr_pats=$__cgr_pats$__cgr_a$__cgr_nl; __cgr_havee=1
+            else
+                case $__cgr_a in ''|*[!0123456789]*) __cmd_unsupported grep "-m $__cgr_a"; __cmd_grep_clean; return 2 ;; esac
+                __cgr_max=$__cgr_a
             fi
-        done <&3
-
-        exec 3<&-
-
-        if [ "$__count_mode" -eq 1 ]; then
-            shlibs.retvar "$__var" "$__matches"
-        else
-            shlibs.retvar "$__var" "$__out" 1
+            __cgr_need=; __cgr_k=$((__cgr_k + 1)); continue
         fi
-
-        __rc=1
-        [ "$__matches" -gt 0 ] && __rc=0
-        unset __old_optind __icase __invert __quiet __count_mode __linenum __fixed __var __out __opt __pattern __nl __matches __lno __line __matched
-        return $__rc
+        case $__cgr_a in
+            --) __cgr_k=$((__cgr_k + 1)); break ;;
+            ""|-|[!-]*) break ;;
+            --*) __cmd_unsupported grep "$__cgr_a"; __cmd_grep_clean; return 2 ;;
+        esac
+        __cgr_t=${__cgr_a#-}
+        while [ -n "$__cgr_t" ]; do
+            __cgr_ch=${__cgr_t%"${__cgr_t#?}"}
+            __cgr_t=${__cgr_t#?}
+            case $__cgr_ch in
+                E|F|G) __cgr_type=$__cgr_ch ;;
+                i|y) __cgr_i=1 ;;    v) __cgr_inv=1 ;;   x) __cgr_x=1 ;;   w) __cgr_w=1 ;;
+                c) __cgr_c=1 ;;      l) __cgr_l=1 ;;     L) __cgr_L=1 ;;   n) __cgr_n=1 ;;
+                h) __cgr_h=1; __cgr_H= ;;                H) __cgr_H=1; __cgr_h= ;;
+                o) __cgr_o=1 ;;      q) __cgr_q=1 ;;     s) __cgr_s=1 ;;
+                e|m) if [ -n "$__cgr_t" ]; then
+                         if [ "$__cgr_ch" = e ]; then
+                             __cgr_pats=$__cgr_pats$__cgr_t$__cgr_nl; __cgr_havee=1
+                         else
+                             case $__cgr_t in *[!0123456789]*) __cmd_unsupported grep "-m $__cgr_t"; __cmd_grep_clean; return 2 ;; esac
+                             __cgr_max=$__cgr_t
+                         fi
+                         __cgr_t=
+                     else
+                         __cgr_need=$__cgr_ch
+                     fi ;;
+                *) __cmd_unsupported grep "-$__cgr_ch"; __cmd_grep_clean; return 2 ;;
+            esac
+        done
+        __cgr_k=$((__cgr_k + 1))
+    done
+    if [ -n "$__cgr_need" ]; then printf 'cmd.grep: option -%s needs an argument\n' "$__cgr_need" >&2; __cmd_grep_clean; return 2; fi
+    if [ -n "$__cgr_o" ] && [ -n "$__cgr_inv$__cgr_w" ]; then
+        __cmd_unsupported grep "-o with -v or -w"; __cmd_grep_clean; return 2
+    fi
+    shift "$__cgr_k"
+    if [ -z "$__cgr_havee" ]; then
+        if [ $# -eq 0 ]; then printf 'usage: cmd.grep [OPTION...] PATTERN [FILE...]\n' >&2; __cmd_grep_clean; return 2; fi
+        __cgr_pats=$1$__cgr_nl
+        shift
     fi
 
-    # Fallback to external POSIX grep for regex or case-insensitive matching
-    __flags="-E"
-    [ "$__fixed" -eq 1 ] && __flags="-F"
-    [ "$__icase" -eq 1 ] && __flags="$__flags -i"
-    [ "$__invert" -eq 1 ] && __flags="$__flags -v"
-    [ "$__quiet" -eq 1 ] && __flags="$__flags -q"
-    [ "$__count_mode" -eq 1 ] && __flags="$__flags -c"
-    [ "$__linenum" -eq 1 ] && __flags="$__flags -n"
+    # fixed strings without -i, -w or -o are matched as case patterns; everything else becomes one ERE
+    __cgr_plain=
+    if [ "$__cgr_type" = F ] && [ -z "$__cgr_i$__cgr_w$__cgr_o" ]; then __cgr_plain=1; fi
+    __cgr_re=
+    __cgr_anchor=
+    if [ -z "$__cgr_plain" ]; then
+        __cgr_t=$__cgr_pats
+        while [ -n "$__cgr_t" ]; do
+            __cgr_p=${__cgr_t%%"$__cgr_nl"*}
+            __cgr_t=${__cgr_t#*"$__cgr_nl"}
+            case $__cgr_type in
+                F) __regex_escape "$__cgr_p" __cgr_m ;;
+                G) if ! __regex_frombre "$__cgr_p" __cgr_m; then
+                       __cmd_unsupported grep "back reference or GNU escape in '$__cgr_p'"; __cmd_grep_clean; return 2
+                   fi ;;
+                E) __cgr_m=$__cgr_p ;;
+            esac
+            [ -n "$__cgr_m" ] || __cgr_m='^'
+            case $__cgr_m in '^'*) __cgr_anchor=1 ;; esac
+            __cgr_re="${__cgr_re:+$__cgr_re|}($__cgr_m)"
+        done
+        [ -z "$__cgr_x" ] || __cgr_re="^($__cgr_re)\$"
+        [ -z "$__cgr_w" ] || __cgr_re="(^|[^[:alnum:]_])($__cgr_re)([^[:alnum:]_]|\$)"
+        # a bad ERE is an error before any file is read
+        __regex_match x "$__cgr_re"
+        if [ $? -eq 2 ]; then printf 'cmd.grep: bad regular expression\n' >&2; __cmd_grep_clean; return 2; fi
+    fi
 
-    if [ -n "$1" ]; then
-        __out="$(grep $__flags -- "$__pattern" "$1")"
+    __cgr_nf=$#
+    [ $# -gt 0 ] || set -- -
+    [ -n "$__cgr_H$__cgr_h" ] || { [ "$__cgr_nf" -gt 1 ] && __cgr_H=1; }
+    __cgr_out=
+    __cgr_err=
+    __cgr_any=
+    for __cgr_f in "$@"; do
+        if [ "$__cgr_f" = - ]; then
+            __cgr_name='(standard input)'
+            __cmd_grep_file
+        elif [ -r "$__cgr_f" ] && [ ! -d "$__cgr_f" ]; then
+            __cgr_name=$__cgr_f
+            __cmd_grep_file < "$__cgr_f"
+        else
+            [ -n "$__cgr_s" ] || printf 'cmd.grep: %s: No such file or directory\n' "$__cgr_f" >&2
+            __cgr_err=1
+            continue
+        fi
+        if [ -n "$__cgr_q" ] && [ -n "$__cgr_any" ]; then break; fi
+        if [ -n "$__cgr_l" ]; then
+            [ "$__cgr_cnt" = 0 ] || __cgr_out=$__cgr_out$__cgr_name$__cgr_nl
+        elif [ -n "$__cgr_L" ]; then
+            [ "$__cgr_cnt" != 0 ] || { __cgr_out=$__cgr_out$__cgr_name$__cgr_nl; __cgr_sel=1; }
+        elif [ -n "$__cgr_c" ]; then
+            [ -z "$__cgr_H" ] || __cgr_out=$__cgr_out$__cgr_name:
+            __cgr_out=$__cgr_out$__cgr_cnt$__cgr_nl
+        fi
+        if [ -z "$__cgr_v" ] && [ -n "$__cgr_out" ]; then printf '%s' "$__cgr_out"; __cgr_out=; fi
+    done
+    # -L selects the files without a match
+    [ -z "$__cgr_L" ] || __cgr_any=${__cgr_sel:-}
+    if [ -n "$__cgr_q" ] && [ -n "$__cgr_any" ]; then __cgr_rc=0
+    elif [ -n "$__cgr_err" ]; then __cgr_rc=2
+    elif [ -n "$__cgr_any" ]; then __cgr_rc=0
+    else __cgr_rc=1
+    fi
+    if [ -n "$__cgr_v" ]; then
+        [ -z "$__cgr_c$__cgr_l$__cgr_L" ] || __cgr_out=${__cgr_out%"$__cgr_nl"}
+        set -- "$__cgr_v" "$__cgr_out" "$__cgr_rc"
     else
-        __out="$(grep $__flags -- "$__pattern")"
+        set -- '' '' "$__cgr_rc"
     fi
-    __rc=$?
+    __cmd_grep_clean
+    [ -z "$1" ] || __shlibs_retvar "$1" "$2" raw || return
+    return "$3"
+}
 
-    if [ "$__quiet" -eq 0 ]; then
-        if [ "$__count_mode" -eq 1 ]; then
-            shlibs.retvar "$__var" "$__out"
-        elif [ -n "$__out" ]; then
-            __nl='
-'
-            shlibs.retvar "$__var" "${__out}${__nl}" 1
-            unset __nl
-        else
-            shlibs.retvar "$__var" "" 1
+# the lines of stdin: selected ones counted in __cgr_cnt and, unless only a count or names are
+# wanted, added to __cgr_out
+__cmd_grep_file() {
+    __cgr_cnt=0
+    __cgr_lno=0
+    while IFS= read -r __cgr_line || [ -n "$__cgr_line" ]; do
+        __cgr_lno=$((__cgr_lno + 1))
+        if __cmd_grep_test; then __cgr_hit=1; else __cgr_hit=; fi
+        if [ -n "$__cgr_inv" ]; then
+            if [ -n "$__cgr_hit" ]; then __cgr_hit=; else __cgr_hit=1; fi
         fi
-    fi
+        [ -n "$__cgr_hit" ] || continue
+        __cgr_cnt=$((__cgr_cnt + 1))
+        __cgr_any=1
+        [ -z "$__cgr_q$__cgr_l$__cgr_L" ] || break
+        if [ -z "$__cgr_c" ]; then
+            __cgr_pre=
+            [ -z "$__cgr_H" ] || __cgr_pre=$__cgr_name:
+            [ -z "$__cgr_n" ] || __cgr_pre=$__cgr_pre$__cgr_lno:
+            if [ -n "$__cgr_o" ]; then
+                __cmd_grep_only
+            else
+                __cgr_out=$__cgr_out$__cgr_pre$__cgr_line$__cgr_nl
+            fi
+        fi
+        if [ -n "$__cgr_max" ] && [ "$__cgr_cnt" -ge "$__cgr_max" ]; then break; fi
+    done
+}
 
-    unset __old_optind __icase __invert __quiet __count_mode __linenum __fixed __var __out __opt __pattern __flags
-    return $__rc
+# does __cgr_line match?
+__cmd_grep_test() {
+    if [ -n "$__cgr_plain" ]; then
+        __cgr_t=$__cgr_pats
+        while [ -n "$__cgr_t" ]; do
+            __cgr_p=${__cgr_t%%"$__cgr_nl"*}
+            __cgr_t=${__cgr_t#*"$__cgr_nl"}
+            if [ -n "$__cgr_x" ]; then
+                [ "$__cgr_line" = "$__cgr_p" ] && return 0
+            else
+                case $__cgr_line in *"$__cgr_p"*) return 0 ;; esac
+            fi
+        done
+        return 1
+    fi
+    if [ -n "$__cgr_i" ]; then __regex_match -i "$__cgr_line" "$__cgr_re"; else __regex_match "$__cgr_line" "$__cgr_re"; fi
+}
+
+# -o: every non-empty match in __cgr_line, one per line.  An anchored pattern (^...) only matches at
+# the start of the line, so it is not tried again on the rest.
+__cmd_grep_only() {
+    __cgr_rest=$__cgr_line
+    while [ -n "$__cgr_rest" ]; do
+        if [ -n "$__cgr_i" ]; then
+            __regex_match -i "$__cgr_rest" "$__cgr_re" __cgr_mt || break
+        else
+            __regex_match "$__cgr_rest" "$__cgr_re" __cgr_mt || break
+        fi
+        [ -n "$__cgr_mt" ] || break
+        __cgr_out=$__cgr_out$__cgr_pre$__cgr_mt$__cgr_nl
+        [ -z "$__cgr_anchor" ] || break
+        __cgr_rest=${__cgr_rest#*"$__cgr_mt"}
+    done
+}
+
+__cmd_grep_clean() {
+    unset __cgr_v __cgr_type __cgr_i __cgr_inv __cgr_x __cgr_w __cgr_c __cgr_l __cgr_L __cgr_n __cgr_h \
+          __cgr_H __cgr_o __cgr_q __cgr_s __cgr_max __cgr_pats __cgr_havee __cgr_k __cgr_need __cgr_nl \
+          __cgr_a __cgr_t __cgr_ch __cgr_plain __cgr_re __cgr_anchor __cgr_p __cgr_m __cgr_nf __cgr_out \
+          __cgr_err __cgr_any __cgr_f __cgr_name __cgr_cnt __cgr_lno __cgr_line __cgr_hit __cgr_pre \
+          __cgr_rest __cgr_mt __cgr_sel __cgr_rc
 }

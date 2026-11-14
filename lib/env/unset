@@ -1,0 +1,12 @@
+shlibs.import env.set
+
+# env.unset NAME...   unset each variable NAME (exported or not; unsetting an unset one is fine).
+# Status 0; 2 for no NAME, a bad NAME, or a special or read-only shell variable (nothing is unset then).
+__env_unset() {
+    [ $# -ge 1 ] || return 2
+    for __eu_n in "$@"; do
+        if ! shlibs.isvarname "$__eu_n" || __env_special "$__eu_n"; then unset __eu_n; return 2; fi
+    done
+    unset __eu_n
+    unset -v "$@"
+}

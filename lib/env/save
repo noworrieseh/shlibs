@@ -1,0 +1,45 @@
+shlibs.import file.write
+shlibs.import env.set
+
+# env.save FILE NAME...
+#
+# Write the variables NAME... to FILE as a .env file that env.load reads back: one NAME="value" line
+# each, with \ " $ newline, tab and carriage return escaped (\\ \" \$ \n \t \r).  FILE is replaced.
+# Unset NAMEs are left out.
+# Status 0; 1 when a NAME is unset (the others are still written) or FILE cannot be written; 2 for a
+# bad NAME or no NAME.
+__env_save() {
+    [ $# -ge 2 ] && [ -n "$1" ] || return 2
+    __esv_f=$1
+    shift
+    for __esv_n in "$@"; do
+        shlibs.isvarname "$__esv_n" || { unset __esv_f __esv_n; return 2; }
+    done
+    __esv_out=
+    __esv_rc=0
+    for __esv_n in "$@"; do
+        if eval "[ -z \"\${$__esv_n+x}\" ]"; then __esv_rc=1; continue; fi
+        eval "__esv_s=\$$__esv_n"
+        __esv_e=
+        while [ -n "$__esv_s" ]; do
+            __esv_c=${__esv_s%"${__esv_s#?}"}
+            __esv_s=${__esv_s#?}
+            case $__esv_c in
+                '\') __esv_e=$__esv_e'\\' ;;
+                '"') __esv_e=$__esv_e'\"' ;;
+                '$') __esv_e=$__esv_e'\$' ;;
+                '
+') __esv_e=$__esv_e'\n' ;;
+                '	') __esv_e=$__esv_e'\t' ;;
+                "$__env_cr") __esv_e=$__esv_e'\r' ;;
+                *) __esv_e=$__esv_e$__esv_c ;;
+            esac
+        done
+        __esv_out=$__esv_out$__esv_n'="'$__esv_e'"
+'
+    done
+    set -- "$__esv_f" "$__esv_out" "$__esv_rc"
+    unset __esv_f __esv_n __esv_out __esv_rc __esv_s __esv_e __esv_c
+    __file_write "$1" "$2" || return 1
+    return "$3"
+}

@@ -12,6 +12,7 @@
 | `sys.endian [OUTVAR]` | byte order: `little`, `big`, or `unknown` (status 1) |
 | `sys.little` / `sys.big` | status 0 when `sys.endian` is little / big, else 1; print nothing |
 | `sys.nproc [OUTVAR]` | number of online CPUs; `1` with status 1 when no method works |
+| `sys.hostname [OUTVAR]` | the host name as `uname -n` gives it: `$HOSTNAME` in bash and `$HOST` in zsh (no process), else `uname -n`; status 1 when it cannot be found |
 | `sys.vendor [OUTVAR]` | hardware vendor in lower case: `apple` on macOS, else the DMI/SMBIOS system vendor (`dell inc.`, `lenovo`, `qemu`, ...); `unknown` (status 1) |
 
 Every function except `sys.archinfo` and the predicates (`sys.bit64`, `sys.bit32`, `sys.little`, `sys.big`) prints its value, or stores it in OUTVAR. Status is 0 found,

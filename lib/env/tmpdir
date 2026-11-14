@@ -1,0 +1,20 @@
+
+# env.tmpdir [OUTVAR]   the directory for temporary files: $TMPDIR when it is a writable directory
+# (its trailing slash dropped: macOS gives /var/folders/.../T/), else /tmp.
+# Status 0; 1 when neither is a writable directory (OUTVAR gets /tmp anyway); 2 for a bad OUTVAR.
+__env_tmpdir() {
+    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    set -- "$1" "${TMPDIR:-}"
+    while :; do
+        case $2 in
+            ?*/) set -- "$1" "${2%/}" ;;
+            *) break ;;
+        esac
+    done
+    if [ -n "$2" ] && [ -d "$2" ] && [ -w "$2" ]; then
+        __shlibs_retvar "$1" "$2"
+        return
+    fi
+    __shlibs_retvar "$1" /tmp || return
+    [ -d /tmp ] && [ -w /tmp ]
+}

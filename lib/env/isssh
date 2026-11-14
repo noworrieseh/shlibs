@@ -1,0 +1,6 @@
+
+# env.isssh   status 0 when the session came in over ssh (SSH_CONNECTION, SSH_CLIENT or SSH_TTY set,
+# as sshd sets them; they are inherited, so sudo -E and tmux started over ssh keep them).
+__env_isssh() {
+    [ -n "${SSH_CONNECTION:-}${SSH_CLIENT:-}${SSH_TTY:-}" ]
+}

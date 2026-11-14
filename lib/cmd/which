@@ -1,26 +1,28 @@
+shlibs.import cmd._helpers
 
-# cmd.which [-a] [-s] [-v VAR] NAME...
+# cmd.which [--var VAR] [-a] [-s] NAME...
 #
 # Like which(1): the path of the executable that each NAME would run, found by searching $PATH (an
 # empty entry is the current directory).  A NAME holding a `/` is checked as it is.  Aliases,
 # functions and builtins are not looked at (use `command -v` for those).  -a gives every match, not
-# only the first; -s prints nothing; -v stores the path (the first one found for the first NAME) in
-# VAR instead of printing.
+# only the first; -s prints nothing; --var stores the path (the first one found for the first NAME)
+# in VAR instead of printing.
 # Status 0 when every NAME was found; 1 when one was not; 2 for a bad option or VAR, or no NAME.
 #
 # One file for every shell: a loop over $PATH with `[ -f ]` and `[ -x ]`, no process (shlibs.which
 # runs the system which).  Options are read with getopts, and OPTIND is put back.
 __cmd_which() {
+    __cmd_takevar "$@" || return 2
+    shift "$__cmd_shift"
     __cmd_which_oi=$OPTIND
     __cmd_which_a=0
     __cmd_which_s=0
-    __cmd_which_v=
+    __cmd_which_v=$__cmd_var
     OPTIND=1
-    while getopts ":asv:" __cmd_which_opt; do
+    while getopts ":as" __cmd_which_opt; do
         case $__cmd_which_opt in
             a) __cmd_which_a=1 ;;
             s) __cmd_which_s=1 ;;
-            v) __cmd_which_v=$OPTARG ;;
             *) OPTIND=$__cmd_which_oi; return 2 ;;
         esac
     done

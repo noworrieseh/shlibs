@@ -1,0 +1,13 @@
+
+# env.uid [OUTVAR]   the effective user id of the shell.  Status 0; 2 for a bad OUTVAR.
+#
+# One file for every shell: $EUID, which bash (POSIX mode too) and zsh keep, so no process; `id -u`
+# (one process) in a shell without it.
+__env_uid() {
+    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    case ${EUID:-} in
+        ''|*[!0123456789]*) set -- "$1" "$(command id -u)" ;;
+        *) set -- "$1" "$EUID" ;;
+    esac
+    __shlibs_retvar "$1" "$2"
+}

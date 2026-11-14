@@ -40,8 +40,8 @@ c
 ")
     run '"$TEST_SHELL_CMD" "$TEST_DIR/wc" -l "$_f"'
     assert_eq 0 "$RC"
-    assert_eq "2
-" "$OUT"
+    assert_eq "$(LC_ALL=C wc -l "$_f")
+" "$OUT" "the same output as wc"
     link cat
     run '"$TEST_SHELL_CMD" "$TEST_DIR/cat" "$_f" "$TEST_DIR/none"'
     assert_eq 1 "$RC" "the status of cmd.cat"

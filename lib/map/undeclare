@@ -7,7 +7,7 @@ __map_undeclare() {
     eval "[ -z \"\${${1}__ro+x}\" ]" || return 1   # map.readonly
     __map_clear "$1"
     eval "unset ${1}__tab ${1}__n"
-    for __as_item in get set delete keys values has undeclare; do
+    for __as_item in get set delete keys values has equals istrue isfalse undeclare; do
         unalias "$1.$__as_item" 2>/dev/null
     done
     return 0

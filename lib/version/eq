@@ -1,0 +1,5 @@
+shlibs.import version._common
+
+# version.eq A B   status 0 if version A is equal to version B (= (1.0 = 1.0.0, 1.0.0+a = 1.0.0+b)), 1 if not; 2 when one is not a
+# version or not given two arguments.  The order is version.compare's.
+__version_eq() { __version_test eq "$@"; }

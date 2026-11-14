@@ -1,0 +1,15 @@
+shlibs.import env.set
+
+# env.export NAME [VALUE]
+#
+# Export NAME to the commands the script runs, first assigning VALUE when it is given.  NAME is
+# exported in the global scope (zsh's export is typeset -gx).  An unset NAME exported without a VALUE
+# is exported as soon as it is set, as with `export NAME`.
+# Status 0; 2 for a bad NAME, a special or read-only shell variable, or more than two arguments.
+__env_export() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    __env_special "$1" && return 2
+    [ $# -eq 1 ] || eval "$1=\$2"
+    export "$1"
+}

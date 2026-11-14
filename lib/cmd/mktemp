@@ -1,60 +1,177 @@
+shlibs.import cmd._helpers
+shlibs.import rand.rand
 
-shlibs.import env.rand
-
-# cmd.mktemp [-d] [-p DIR] [-v VAR] [PREFIX]
+# cmd.mktemp [--var VAR] [-d] [-q] [-u] [-p DIR] [-t ...] [TEMPLATE...]
 #
-# Like mktemp: create a new file (a directory with -d) that no other process can have created
-# first, readable and writable by the owner only (mode 600, or 700 for a directory), and give its
-# path, stored in VAR or printed.  The name is DIR/PREFIX.<pid>.<random>; DIR defaults to $TMPDIR,
-# then /tmp, and PREFIX to tmp.  Unlike mktemp it takes a PREFIX, not a template with XXXXXX, so it
-# behaves the same on BSD and GNU systems.  The caller removes the file.  Status 0; 1 when DIR is
-# not a writable directory or no name could be created in 100 tries; 2 for a bad option, a bad VAR
-# name, or a PREFIX that holds a /.
+# mktemp(1): create a new file (-d: directory), readable and writable by the owner only (600, or 700
+# for a directory), that no other process can have created first, and print its name.  The trailing
+# X's of TEMPLATE are replaced by random letters and digits (GNU needs at least three).  A TEMPLATE
+# with no -p or -t is used as it is, relative to the current directory.
+#   -p DIR   put the TEMPLATE in DIR (an empty DIR means $TMPDIR, then /tmp)
+#   -t       as this system's mktemp: on macOS and the BSDs -t PREFIX makes $TMPDIR/PREFIX.XXXXXXXX;
+#            on GNU systems -t is a flag that puts TEMPLATE in $TMPDIR (or the -p DIR)
+#   -u       only print a name, create nothing (unsafe, as with mktemp)       -q  no error messages
+# With no TEMPLATE: $TMPDIR/tmp.XXXXXXXX on BSD, $TMPDIR/tmp.XXXXXXXXXX on GNU, as mktemp does.
+# Any other option (--suffix, ...) gives status 2.  --var VAR stores the name (several, one
+# per line) in VAR instead of printing it.  The caller removes the file.
+# Status 0; 1 when nothing could be created (no writable directory, too few X's, 100 names taken);
+# 2 for a bad option or VAR.
 #
-# One file for every shell.  Each try runs in a subshell with umask 077: a file is created with
-# noclobber (set -C), under which the shells open it with O_EXCL, so an existing file is never
-# reused; a directory with mkdir, which fails if the name exists.  The caller's umask and options
-# are left alone.  The subshell (and mkdir) are the processes.
+# One file for every shell.  Each try for a file runs in a subshell with umask 077 and noclobber
+# (set -C), under which the shells open it with O_EXCL, so an existing file is never reused; the
+# caller's umask and options are left alone.  A directory (-d) needs a mkdir that fails when the
+# name exists: only zsh has one built in (mktemp.zsh); elsewhere -d gives status 2, since no shell
+# can make a directory on its own.
 __cmd_mktemp() {
-    __cmd_mktemp_oi=$OPTIND
-    __cmd_mktemp_var=
-    __cmd_mktemp_dir=
-    __cmd_mktemp_d=0
-    OPTIND=1
-    while getopts ":dp:v:" __cmd_mktemp_opt; do
-        case $__cmd_mktemp_opt in
-            d) __cmd_mktemp_d=1 ;;
-            p) __cmd_mktemp_dir=$OPTARG ;;
-            v) __cmd_mktemp_var=$OPTARG ;;
-            *) OPTIND=$__cmd_mktemp_oi; return 2 ;;
+    __cmd_takevar "$@" || return 2
+    shift "$__cmd_shift"
+    __cmk_v=$__cmd_var
+    __cmk_d= __cmk_q= __cmk_u= __cmk_p= __cmk_hasp= __cmk_t= __cmk_pre=
+    __cmd_flavor
+    __cmk_k=0
+    __cmk_x=
+    __cmk_fb=
+    for __cmk_a in "$@"; do
+        if [ -n "$__cmk_x" ]; then
+            if [ "$__cmk_x" = p ]; then __cmk_p=$__cmk_a; else __cmk_pre=$__cmk_a; fi
+            __cmk_x=; __cmk_k=$((__cmk_k + 1)); continue
+        fi
+        case $__cmk_a in
+            --) __cmk_k=$((__cmk_k + 1)); break ;;
+            -p) __cmk_hasp=1; __cmk_x=p ;;
+            -p?*) __cmk_p=${__cmk_a#-p}; __cmk_hasp=1 ;;
+            --tmpdir) __cmk_hasp=1 ;;
+            --tmpdir=*) __cmk_p=${__cmk_a#--tmpdir=}; __cmk_hasp=1 ;;
+            -t) __cmk_t=1; [ "$__SHLIBS_CMD_FLAVOR" = bsd ] && __cmk_x=t ;;
+            --*|-*[!dqu]*) __cmk_fb=1; break ;;
+            -?*) case $__cmk_a in *d*) __cmk_d=1 ;; esac
+                 case $__cmk_a in *q*) __cmk_q=1 ;; esac
+                 case $__cmk_a in *u*) __cmk_u=1 ;; esac ;;
+            *) break ;;
         esac
+        __cmk_k=$((__cmk_k + 1))
     done
-    shift $((OPTIND - 1))
-    OPTIND=$__cmd_mktemp_oi
-    [ $# -le 1 ] || return 2
-    __cmd_mktemp_pre=${1:-tmp}
-    case $__cmd_mktemp_pre in */*) return 2 ;; esac
-    if [ -n "$__cmd_mktemp_var" ]; then
-        shlibs.isvarname "$__cmd_mktemp_var" || return 2
+    if [ -n "$__cmk_fb" ] || [ -n "$__cmk_x" ]; then
+        [ -n "$__cmk_x" ] && __cmd_unsupported mktemp "-$__cmk_x without an argument" || __cmd_unsupported mktemp "$__cmk_a"
+        __cmk_clean
+        return 2
     fi
-    __cmd_mktemp_dir=${__cmd_mktemp_dir:-${TMPDIR:-/tmp}}
-    [ -d "$__cmd_mktemp_dir" ] && [ -w "$__cmd_mktemp_dir" ] || return 1
-    __cmd_mktemp_dir=${__cmd_mktemp_dir%/}
-    __cmd_mktemp_i=0
-    while [ "$__cmd_mktemp_i" -lt 100 ]; do
-        env.rand __cmd_mktemp_r1
-        env.rand __cmd_mktemp_r2
-        __cmd_mktemp_f=$__cmd_mktemp_dir/$__cmd_mktemp_pre.$$.$__cmd_mktemp_r1$__cmd_mktemp_r2
-        if [ "$__cmd_mktemp_d" = 1 ]; then
-            (umask 077; command mkdir -- "$__cmd_mktemp_f") 2>/dev/null
+    if [ -n "$__cmk_d" ] && [ -z "$__cmk_u" ] && ! __cmk_canmkdir; then
+        __cmd_unsupported mktemp "-d in this shell (no shell can make a directory without the mkdir binary, except zsh with its mkdir builtin)"
+        __cmk_clean
+        return 2
+    fi
+    shift "$__cmk_k"
+    __cmk_dir=${__cmk_p:-${TMPDIR:-/tmp}}
+    while :; do case $__cmk_dir in ?*/) __cmk_dir=${__cmk_dir%/} ;; *) break ;; esac; done
+
+    # the templates to make
+    if [ $# -eq 0 ]; then
+        if [ "$__SHLIBS_CMD_FLAVOR" = bsd ]; then
+            if [ -n "$__cmk_pre" ]; then set -- "$__cmk_dir/$__cmk_pre.XXXXXXXX"; else set -- "$__cmk_dir/tmp.XXXXXXXX"; fi
         else
-            (umask 077; set -C; : >"$__cmd_mktemp_f") 2>/dev/null
+            set -- "$__cmk_dir/tmp.XXXXXXXXXX"
         fi
-        if [ $? -eq 0 ]; then
-            __shlibs_retvar "$__cmd_mktemp_var" "$__cmd_mktemp_f"
-            return
+    else
+        if [ -n "$__cmk_hasp" ] || { [ -n "$__cmk_t" ] && [ "$__SHLIBS_CMD_FLAVOR" = gnu ]; }; then
+            __cmk_n=$#
+            while [ "$__cmk_n" -gt 0 ]; do
+                case $1 in
+                    */*) __cmk_bad "invalid template '$1': it may not hold a / with -p or -t"; return 1 ;;
+                esac
+                set -- "$@" "$__cmk_dir/$1"
+                shift
+                __cmk_n=$((__cmk_n - 1))
+            done
         fi
-        __cmd_mktemp_i=$((__cmd_mktemp_i + 1))
+        [ -z "$__cmk_pre" ] || set -- "$__cmk_dir/$__cmk_pre.XXXXXXXX" "$@"
+    fi
+
+    __cmk_out=
+    __cmk_rc=0
+    for __cmk_tpl in "$@"; do
+        # the trailing X's
+        __cmk_base=$__cmk_tpl
+        __cmk_k=0
+        while :; do case $__cmk_base in *X) __cmk_base=${__cmk_base%X}; __cmk_k=$((__cmk_k + 1)) ;; *) break ;; esac; done
+        if [ "$__SHLIBS_CMD_FLAVOR" = gnu ] && [ "$__cmk_k" -lt 3 ]; then
+            __cmk_bad "too few X's in template '$__cmk_tpl'"
+            __cmk_rc=1
+            continue
+        fi
+        case $__cmk_tpl in */*) __cmk_pd=${__cmk_tpl%/*}; __cmk_pd=${__cmk_pd:-/} ;; *) __cmk_pd=. ;; esac
+        if [ ! -d "$__cmk_pd" ] || [ ! -w "$__cmk_pd" ]; then
+            __cmk_bad "failed to create $([ -n "$__cmk_d" ] && echo directory || echo file) via template '$__cmk_tpl': No such file or directory"
+            __cmk_rc=1
+            continue
+        fi
+        __cmk_try=0
+        __cmk_ok=
+        while [ "$__cmk_try" -lt 100 ]; do
+            __cmk_name=$__cmk_base
+            __cmk_i=0
+            while [ "$__cmk_i" -lt "$__cmk_k" ]; do
+                __cmk_char
+                __cmk_name=$__cmk_name$__cmk_c
+                __cmk_i=$((__cmk_i + 1))
+            done
+            if [ -n "$__cmk_u" ]; then
+                [ -e "$__cmk_name" ] || [ -L "$__cmk_name" ] || { __cmk_ok=1; break; }
+            elif [ -n "$__cmk_d" ]; then
+                __cmk_mkdir "$__cmk_name" && { __cmk_ok=1; break; }
+            else
+                (umask 077; set -C; : >"$__cmk_name") 2>/dev/null && { __cmk_ok=1; break; }
+            fi
+            [ "$__cmk_k" -gt 0 ] || break
+            __cmk_try=$((__cmk_try + 1))
+        done
+        if [ -n "$__cmk_ok" ]; then
+            __cmk_out=$__cmk_out$__cmk_name'
+'
+        else
+            __cmk_bad "failed to create a name from template '$__cmk_tpl'"
+            __cmk_rc=1
+        fi
     done
-    return 1
+    set -- "$__cmk_v" "$__cmk_out" "$__cmk_rc"
+    __cmk_clean
+    if [ -n "$1" ]; then
+        __shlibs_retvar "$1" "${2%
+}" || return
+    else
+        printf '%s' "$2"
+    fi
+    return "$3"
 }
+
+__cmk_bad() {
+    [ -n "$__cmk_q" ] || printf 'cmd.mktemp: %s\n' "$1" >&2
+}
+
+__cmk_clean() {
+    unset __cmk_v __cmk_d __cmk_q __cmk_u __cmk_p __cmk_hasp __cmk_t __cmk_pre __cmk_fb __cmk_x __cmk_a \
+          __cmk_dir __cmk_n __cmk_out __cmk_rc __cmk_tpl __cmk_base __cmk_k __cmk_pd __cmk_try __cmk_ok \
+          __cmk_name __cmk_i __cmk_c __cmk_r __cmk_s
+}
+
+# one random letter or digit in __cmk_c: 6 bits of rand.rand pick a group of 8 and one in it (the two
+# values past the 62 letters and digits are drawn again)
+__cmk_char() {
+    while :; do
+        __rand_rand __cmk_r
+        __cmk_r=$((__cmk_r % 64))
+        [ "$__cmk_r" -lt 62 ] && break
+    done
+    case $((__cmk_r / 8)) in
+        0) __cmk_s=ABCDEFGH ;; 1) __cmk_s=IJKLMNOP ;; 2) __cmk_s=QRSTUVWX ;; 3) __cmk_s=YZabcdef ;;
+        4) __cmk_s=ghijklmn ;; 5) __cmk_s=opqrstuv ;; 6) __cmk_s=wxyz0123 ;; *) __cmk_s=456789 ;;
+    esac
+    __cmk_r=$((__cmk_r % 8))
+    while [ "$__cmk_r" -gt 0 ]; do __cmk_s=${__cmk_s#?}; __cmk_r=$((__cmk_r - 1)); done
+    __cmk_c=${__cmk_s%"${__cmk_s#?}"}
+}
+
+# whether -d can be done (__cmk_canmkdir), and making the directory, mode 700 (__cmk_mkdir NAME):
+# not in shell code by default; mktemp.zsh provides them with zsh's mkdir builtin
+__cmk_canmkdir() { return 1; }
+__cmk_mkdir() { return 1; }

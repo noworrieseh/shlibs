@@ -1,0 +1,7 @@
+
+# env.isset NAME   status 0 when the variable NAME is set, even to the empty string; 1 when it is
+# unset; 2 for a bad NAME.
+__env_isset() {
+    shlibs.isvarname "$1" || return 2
+    eval "[ -n \"\${$1+x}\" ]"
+}

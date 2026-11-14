@@ -1,6 +1,6 @@
 # import: file.atomicwrite
 # import: file.read
-# import: cmd.stat
+# import: file.statfield
 
 test_new_file() {
     file.atomicwrite f 'new
@@ -13,7 +13,7 @@ test_new_file() {
 test_mode_is_kept() {
     printf 'old' > f; chmod 640 f
     file.atomicwrite f 'x'
-    cmd.stat -f mode -v m f
+    file.statfield mode f m
     assert_eq 640 "$m"
     assert_eq x "$(cat f)"
 }

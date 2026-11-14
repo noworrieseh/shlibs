@@ -1,0 +1,5 @@
+shlibs.import version._common
+
+# version.ge A B   status 0 if version A is higher than or equal to version B (>=), 1 if not; 2 when one is not a
+# version or not given two arguments.  The order is version.compare's.
+__version_ge() { __version_test ge "$@"; }

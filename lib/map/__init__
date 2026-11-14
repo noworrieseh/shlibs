@@ -11,6 +11,9 @@
 #   map.keys <name> [<outvar>]
 #   map.values <name> [<outvar>]
 #   map.has <name> <key>
+#   map.equals <name> <key> <string>
+#   map.istrue <name> <key>
+#   map.isfalse <name> <key>
 #   map.clear <name>
 #   map.undeclare <name>
 #   map.readonly <name>
@@ -25,7 +28,7 @@ case $SHLIBS_SHELL_INT in
     *) shlibs.import map.common ;;
 esac
 
-SHLIBS_MAP_CORE=(get set delete keys values has )
+SHLIBS_MAP_CORE=(get set delete keys values has equals istrue isfalse )
 
 for __map_init_i in "${SHLIBS_MAP_CORE[@]}" declare undeclare clear readonly copy; do
     shlibs.import map.${__map_init_i}

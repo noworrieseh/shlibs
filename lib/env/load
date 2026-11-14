@@ -1,0 +1,152 @@
+shlibs.import env.set
+
+# env.load [-o] [-n] FILE
+#
+# Read variables from a .env file and export them, without running it as shell code (`. ./.env` runs
+# anything the file holds; this only assigns).  Each line is one of:
+#
+#   # a comment                (and blank lines)
+#   NAME=value                 unquoted: surrounding blanks and a ` #comment` are dropped
+#   NAME='value'               single quotes: every character literal, nothing is expanded
+#   NAME="value"               double quotes: \" \\ \$ \n \t \r are escapes; nothing is expanded
+#   export NAME=...            the export prefix is accepted and ignored
+#
+# Values are never expanded ($HOME stays $HOME).  A quoted value ends at its closing quote on the same
+# line; after it only blanks or a comment may follow.  Variables already set keep their values unless
+# -o (overwrite) is given; -n assigns without exporting.  The file is checked completely before
+# anything is assigned: on a bad line nothing changes.
+# Status 0; 1 when FILE cannot be read, or a line is malformed or names a special or read-only shell
+# variable (a message with the line number goes to stderr); 2 for a bad option or no FILE.
+#
+# One file for every shell.  The parsed pairs are kept in the positional parameters until the whole
+# file has been checked.  Temporaries start with __eld_.
+__env_load() {
+    __eld_o=
+    __eld_x=1
+    while :; do
+        case $1 in
+            -o) __eld_o=1; shift ;;
+            -n) __eld_x=; shift ;;
+            --) shift; break ;;
+            -?*) unset __eld_o __eld_x; return 2 ;;
+            *)  break ;;
+        esac
+    done
+    if [ $# -ne 1 ] || [ -z "$1" ]; then unset __eld_o __eld_x; return 2; fi
+    if [ -d "$1" ] || [ ! -r "$1" ]; then unset __eld_o __eld_x; return 1; fi
+    __eld_f=$1
+    __eld_no=0
+    __eld_err=
+    set --
+    while IFS= read -r __eld_l || [ -n "$__eld_l" ]; do
+        __eld_no=$((__eld_no + 1))
+        # a file saved with CR LF line ends
+        case $__eld_l in *"$__env_cr") __eld_l=${__eld_l%?} ;; esac
+        __env_load_line || { __eld_err=$__eld_no; break; }
+        [ -z "$__eld_name" ] || set -- "$@" "$__eld_name" "$__eld_val"
+    done < "$__eld_f"
+    if [ -n "$__eld_err" ]; then
+        printf 'env.load: %s:%s: %s\n' "$__eld_f" "$__eld_err" "$__eld_why" >&2
+        unset __eld_o __eld_x __eld_f __eld_no __eld_err __eld_l __eld_name __eld_val __eld_why __eld_s
+        return 1
+    fi
+    while [ $# -ge 2 ]; do
+        if [ -n "$__eld_o" ] || eval "[ -z \"\${$1+x}\" ]"; then
+            eval "$1=\$2"
+            [ -z "$__eld_x" ] || export "$1"
+        fi
+        shift 2
+    done
+    unset __eld_o __eld_x __eld_f __eld_no __eld_err __eld_l __eld_name __eld_val __eld_why __eld_s
+}
+
+# __env_load_line   parse __eld_l into __eld_name and __eld_val (empty name: nothing on the line);
+# status 1 with the reason in __eld_why for a bad line
+__env_load_line() {
+    __eld_name=
+    __eld_val=
+    __eld_s=$__eld_l
+    __env_load_ltrim
+    case $__eld_s in ''|'#'*) return 0 ;; esac
+    case $__eld_s in 'export '*|'export	'*) __eld_s=${__eld_s#export}; __env_load_ltrim ;; esac
+    case $__eld_s in
+        *=*) ;;
+        *) __eld_why='expected NAME=VALUE'; return 1 ;;
+    esac
+    __eld_name=${__eld_s%%=*}
+    __eld_s=${__eld_s#*=}
+    __env_load_ltrim
+    if ! shlibs.isvarname "$__eld_name"; then __eld_why="bad name: $__eld_name"; return 1; fi
+    if __env_special "$__eld_name"; then __eld_why="special variable: $__eld_name"; return 1; fi
+    case $__eld_s in
+        "'"*)
+            __eld_s=${__eld_s#\'}
+            case $__eld_s in *"'"*) ;; *) __eld_why='no closing quote'; return 1 ;; esac
+            __eld_val=${__eld_s%%\'*}
+            __eld_s=${__eld_s#*\'} ;;
+        '"'*)
+            __eld_s=${__eld_s#\"}
+            __env_load_dquote || return 1 ;;
+        *)
+            # unquoted: up to a blank followed by #, then trailing blanks dropped
+            __eld_val=$__eld_s
+            case $__eld_val in *' #'*) __eld_val=${__eld_val%%' #'*} ;; esac
+            case $__eld_val in *'	#'*) __eld_val=${__eld_val%%'	#'*} ;; esac
+            while :; do
+                case $__eld_val in
+                    *' '|*'	') __eld_val=${__eld_val%?} ;;
+                    *) break ;;
+                esac
+            done
+            __eld_s= ;;
+    esac
+    __env_load_ltrim
+    case $__eld_s in
+        ''|'#'*) return 0 ;;
+    esac
+    __eld_why='text after the closing quote'
+    return 1
+}
+
+__env_load_ltrim() {
+    while :; do
+        case $__eld_s in
+            ' '*|'	'*) __eld_s=${__eld_s#?} ;;
+            *) return 0 ;;
+        esac
+    done
+}
+
+# __env_load_dquote   __eld_s starts after an opening "; the value up to the closing " goes to
+# __eld_val with its escapes decoded, the rest of the line stays in __eld_s
+__env_load_dquote() {
+    __eld_val=
+    while :; do
+        case $__eld_s in
+            *'"'*|*'\'*) ;;
+            *) __eld_why='no closing quote'; return 1 ;;
+        esac
+        # the nearer of the next \ and the next "
+        __eld_a=${__eld_s%%\\*}
+        __eld_b=${__eld_s%%\"*}
+        if [ "${#__eld_b}" -le "${#__eld_a}" ]; then
+            case $__eld_s in *'"'*) ;; *) __eld_why='no closing quote'; return 1 ;; esac
+            __eld_val=$__eld_val$__eld_b
+            __eld_s=${__eld_s#*\"}
+            unset __eld_a __eld_b
+            return 0
+        fi
+        __eld_val=$__eld_val$__eld_a
+        __eld_s=${__eld_s#*\\}
+        case $__eld_s in
+            n*) __eld_val=$__eld_val'
+' ;;
+            t*) __eld_val=$__eld_val'	' ;;
+            r*) __eld_val=$__eld_val$__env_cr ;;
+            '"'*|'\'*|'$'*) __eld_val=$__eld_val${__eld_s%"${__eld_s#?}"} ;;
+            '') __eld_why='no closing quote'; return 1 ;;
+            *) __eld_val=$__eld_val'\'${__eld_s%"${__eld_s#?}"} ;;
+        esac
+        __eld_s=${__eld_s#?}
+    done
+}

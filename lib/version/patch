@@ -1,0 +1,14 @@
+shlibs.import version._common
+
+# version.patch VERSION [OUTVAR]   the third number of VERSION, without leading zeros, 0 when VERSION
+# has fewer (version.patch 4.3 is 0).  Printed, or stored in OUTVAR.
+# Status 0; 2 when VERSION is not a version, for a bad OUTVAR or wrong arguments.
+__version_patch() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    if ! __version_split "$1"; then __version_unset; return 2; fi
+    __version_comps "$__v_core"
+    set -- "$__v_n2" "$2"
+    __version_unset
+    __shlibs_retvar "$2" "$1"
+}

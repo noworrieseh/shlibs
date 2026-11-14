@@ -1,0 +1,22 @@
+# import: env.islogin
+
+test_script_is_not_a_login_shell() {
+    assert_fails "env.islogin"
+}
+
+test_login_shell() {
+    printf '. "%s/shlibs"\nshlibs.import env.islogin\nenv.islogin && echo login\n' "$TEST_ROOT" > s.sh
+    case $TEST_SHELL in
+        zsh)   out=$(zsh -l s.sh 2>/dev/null) ;;
+        bash3) out=$(/bin/bash -l s.sh 2>/dev/null) ;;
+        sh)    return 0 ;;   # sh has no -l option
+        *)     out=$(bash -l s.sh 2>/dev/null) ;;
+    esac
+    assert_eq login "$out"
+}
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 100 1000 'env.islogin'
+}

@@ -1,0 +1,36 @@
+
+# env.set NAME VALUE
+#
+# Assign VALUE to the variable NAME (in the global scope unless the caller has a local NAME), without
+# eval ever seeing VALUE.  The export attribute is left as it is (env.export to export).
+# Status 0; 2 for a bad NAME, a NAME that is a special or read-only shell variable (see
+# __env_special), or not exactly two arguments.
+#
+# One file for every shell.
+__env_set() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    __env_special "$1" && return 2
+    eval "$1=\$2"
+}
+
+# __env_cr: a carriage return, for env.load and env.save.  $'\r' (bash, zsh, bash in POSIX mode) needs
+# no process; a shell without it runs printf once, when this file is sourced.
+eval "__env_cr=\$'\\r'" 2>/dev/null
+[ "${#__env_cr}" = 1 ] || __env_cr=$(printf '\r')
+
+# __env_special NAME   status 0 when NAME is a variable that a script must not set or unset through
+# env.*: bash and zsh specials that are read-only (assigning one is a fatal error in POSIX mode) or that
+# act when assigned (zsh's UID and EUID try to change the process's user), and the variables of shlibs
+# and of getopts.  Names starting with `__` are shlibs internals and are refused too.  Internal: set,
+# unset, export, default, load and with use it.
+__env_special() {
+    case $1 in
+        UID|EUID|GID|EGID|PPID|BASHPID|BASHOPTS|SHELLOPTS|BASH_VERSINFO|BASH_VERSION|BASH_ARGC|\
+BASH_ARGV|BASH_LINENO|BASH_SOURCE|BASH_SUBSHELL|BASH_COMMAND|FUNCNAME|GROUPS|LINENO|RANDOM|SRANDOM|\
+SECONDS|EPOCHSECONDS|EPOCHREALTIME|HISTCMD|OPTIND|OPTARG|USERNAME|ZSH_VERSION|ZSH_SUBSHELL|ZSH_ARGZERO|\
+status|pipestatus|argv|ARGC|SHLIBS_*|__*)
+            return 0 ;;
+    esac
+    return 1
+}

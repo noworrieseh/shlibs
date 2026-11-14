@@ -1,0 +1,57 @@
+shlibs.import sys.os
+
+# Internal helpers of lib/cmd (not a command): the --var argument every cmd.* takes, whether the
+# system's commands are BSD or GNU flavoured, and the one way a cmd.* runs a binary, which is only
+# where POSIX sh is the sole limitation (see DESIGN.md) and in the stat translators.
+
+# __cmd_takevar "$@"   when the first argument is --var VAR or --var=VAR, put VAR in __cmd_var and the
+# number of arguments to shift in __cmd_shift (0, 1 or 2); status 2 for a missing or bad VAR.  Every
+# cmd.* starts with it, so --var must come first.
+__cmd_takevar() {
+    __cmd_var=
+    __cmd_shift=0
+    case $1 in
+        --var)   [ $# -ge 2 ] || return 2; __cmd_var=$2; __cmd_shift=2 ;;
+        --var=*) __cmd_var=${1#--var=}; __cmd_shift=1 ;;
+        *)       return 0 ;;
+    esac
+    shlibs.isvarname "$__cmd_var" || return 2
+}
+
+# __cmd_flavor   bsd on macOS and the BSDs, gnu elsewhere, in __SHLIBS_CMD_FLAVOR, found once
+# (sys.os: no process in bash and zsh).  For what the two families do differently (mktemp -t, wc's
+# column widths, stat syntax).
+__cmd_flavor() {
+    [ -z "${__SHLIBS_CMD_FLAVOR:-}" ] || return 0
+    __sys_os __cfl_os
+    case $__cfl_os in
+        macos|bsd) __SHLIBS_CMD_FLAVOR=bsd ;;
+        *)         __SHLIBS_CMD_FLAVOR=gnu ;;
+    esac
+    unset __cfl_os
+}
+
+# __cmd_binary VAR NAME [ARG...]   run the system's NAME; with an empty VAR its output goes to stdout,
+# otherwise it is stored in VAR exactly, trailing newlines included (one subshell; the status comes
+# out after a `.` that also protects the newlines).  Status: NAME's; 2 for a bad VAR.
+__cmd_binary() {
+    if [ -z "$1" ]; then
+        shift
+        command "$@"
+        return
+    fi
+    shlibs.isvarname "$1" || return 2
+    __cbn_v=$1
+    shift
+    __cbn_o=$(command "$@"; printf '.%s' "$?")
+    set -- "$__cbn_v" "${__cbn_o%.*}" "${__cbn_o##*.}"
+    unset __cbn_v __cbn_o
+    __shlibs_retvar "$1" "$2" raw || return
+    return "$3"
+}
+
+# __cmd_unsupported NAME WHAT   the message every cmd.* gives for an option or feature it does not
+# implement (it never runs the binary instead); the caller returns 2
+__cmd_unsupported() {
+    printf 'cmd.%s: not supported: %s\n' "$1" "$2" >&2
+}

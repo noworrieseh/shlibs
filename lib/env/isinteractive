@@ -1,0 +1,7 @@
+
+# env.isinteractive   status 0 when the shell is interactive (`i` in $-): sourced into a prompt
+# rather than running a script.
+__env_isinteractive() {
+    case $- in *i*) return 0 ;; esac
+    return 1
+}

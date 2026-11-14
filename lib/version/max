@@ -1,0 +1,36 @@
+shlibs.import version._common
+shlibs.import array.length
+shlibs.import array.get
+
+# version.max ARRAY [OUTVAR]   the highest version in the array.* array ARRAY (the first of equal ones,
+# as written), printed or stored in OUTVAR.
+# Status 0; 1 for an empty array (OUTVAR is set to empty); 2 when an element is not a version, for
+# a bad name or OUTVAR, or wrong arguments.
+__version_max() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __array_length "$1" __v_len
+    __v_best= __v_rc=0 __v_i=0
+    [ "$__v_len" -gt 0 ] || __v_rc=1
+    while [ "$__v_i" -lt "$__v_len" ]; do
+        __array_get "$1" "$__v_i" __v_e
+        if [ "$__v_i" = 0 ]; then
+            __version_split "$__v_e" || { __v_rc=2; break; }
+            __v_best=$__v_e
+        else
+            __version_cmp "$__v_e" "$__v_best" || { __v_rc=2; break; }
+            [ "$__v_r" != 1 ] || __v_best=$__v_e
+        fi
+        __v_i=$((__v_i + 1))
+    done
+    [ "$__v_rc" = 0 ] || __v_best=
+    set -- "$__v_best" "$2" "$__v_rc"
+    __version_unset __v_len __v_best __v_rc __v_i __v_e
+    if [ -n "$2" ]; then
+        __shlibs_retvar "$2" "$1"
+    elif [ "$3" = 0 ]; then
+        printf '%s\n' "$1"
+    fi
+    return "$3"
+}

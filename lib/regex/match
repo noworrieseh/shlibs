@@ -1,0 +1,32 @@
+
+# regex.match [-i] STRING ERE [MATCHVAR]
+#
+# Status 0 when STRING contains a match of the POSIX extended regular expression ERE (as grep -E and
+# [[ =~ ]] read it: leftmost, longest), 1 when it does not; -i ignores case.  MATCHVAR gets the
+# matched text (the empty string when there is none).  ERE is not anchored: use ^ and $.
+# Status 2 for an ERE that does not compile, wrong arguments, or a bad MATCHVAR name.
+#
+# Default (POSIX sh, which has no regex matching): for now one awk process, whose match() takes
+# EREs; STRING and ERE reach it through the environment, so awk does not read backslash escapes in
+# them, and -i compares lower-cased copies.  This is a stopgap until a matcher in sh code is written.
+# bash and zsh use [[ =~ ]] with no process (match.bash, match.zsh).
+__regex_match() {
+    __rxm_i=0
+    case $1 in -i) __rxm_i=1; shift ;; esac
+    if [ $# -lt 2 ] || [ $# -gt 3 ] || { [ -n "$3" ] && ! shlibs.isvarname "$3"; }; then
+        unset __rxm_i; return 2
+    fi
+    __rxm_o=$(__RX_S=$1 __RX_RE=$2 __RX_I=$__rxm_i command awk 'BEGIN {
+        s = ENVIRON["__RX_S"]; re = ENVIRON["__RX_RE"]; t = s
+        if (ENVIRON["__RX_I"] == 1) { t = tolower(s); re = tolower(re) }
+        if (match(t, re)) { printf "%s.", substr(s, RSTART, RLENGTH); exit 0 }
+        printf "."; exit 1 }' 2>/dev/null)
+    __rxm_rc=$?
+    set -- "$3" "${__rxm_o%.}" "$__rxm_rc"
+    unset __rxm_i __rxm_o __rxm_rc
+    case $3 in 0|1) ;; *) return 2 ;; esac
+    if [ -n "$1" ]; then
+        if [ "$3" = 0 ]; then __shlibs_retvar "$1" "$2" raw; else __shlibs_retvar "$1" ""; fi
+    fi
+    return "$3"
+}

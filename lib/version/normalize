@@ -1,0 +1,20 @@
+shlibs.import version._common
+
+# version.normalize VERSION [OUTVAR]   VERSION in its plain form: no v in front, no leading zeros in
+# the numbers, at least three of them (v4.03 -> 4.3.0, 1.2.3.4 stays), the prerelease and build as
+# they are (1.0-rc.1+b5 -> 1.0.0-rc.1+b5).  Versions that compare equal and have no prerelease or
+# build normalize to the same text, except for trailing zeros beyond the third number.  Printed, or
+# stored in OUTVAR.
+# Status 0; 2 when VERSION is not a version, for a bad OUTVAR or wrong arguments.
+__version_normalize() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    if ! __version_split "$1"; then __version_unset; return 2; fi
+    __version_comps "$__v_core"
+    __version_join
+    [ -z "$__v_haspre" ] || __v_j=$__v_j-$__v_pre
+    [ -z "$__v_hasbuild" ] || __v_j=$__v_j+$__v_build
+    set -- "$__v_j" "$2"
+    __version_unset
+    __shlibs_retvar "$2" "$1"
+}

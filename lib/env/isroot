@@ -1,0 +1,9 @@
+shlibs.import env.uid
+
+# env.isroot   status 0 when the shell runs as root (effective user id 0).
+__env_isroot() {
+    __env_uid __eir_u
+    set -- "$__eir_u"
+    unset __eir_u
+    [ "$1" = 0 ]
+}

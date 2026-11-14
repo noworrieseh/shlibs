@@ -1,0 +1,26 @@
+
+# env.require [-q] NAME...
+#
+# Check that every NAME is set and not empty.  When any are missing, print one line naming all of
+# them to stderr, `env.require: not set: A B` (not with -q), and return 1, so a script can begin with
+# `env.require API_KEY HOST || exit`.
+# Status 0 when all are set; 1 when one or more are missing; 2 for a bad option, no NAME, or a bad NAME.
+__env_require() {
+    __erq_q=
+    case $1 in
+        -q) __erq_q=1; shift ;;
+        --) shift ;;
+        -?*) unset __erq_q; return 2 ;;
+    esac
+    if [ $# -eq 0 ]; then unset __erq_q; return 2; fi
+    __erq_m=
+    for __erq_n in "$@"; do
+        if ! shlibs.isvarname "$__erq_n"; then unset __erq_q __erq_m __erq_n; return 2; fi
+        eval "[ -n \"\${$__erq_n:-}\" ]" || __erq_m=${__erq_m:+$__erq_m }$__erq_n
+    done
+    set -- "$__erq_m" "$__erq_q"
+    unset __erq_q __erq_m __erq_n
+    [ -n "$1" ] || return 0
+    [ -n "$2" ] || printf 'env.require: not set: %s\n' "$1" >&2
+    return 1
+}

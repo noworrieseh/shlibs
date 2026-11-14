@@ -1,0 +1,21 @@
+
+# regex.escape STRING [OUTVAR]   STRING as an ERE that matches exactly that text: each of
+# \ . [ ] ( ) * + ? { } | ^ $ gets a backslash.  Status 0; 2 for a bad OUTVAR.
+#
+# One file for every shell: a loop over the characters with ${s#?}.
+__regex_escape() {
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __rxe_t=$1
+    __rxe_o=
+    while [ -n "$__rxe_t" ]; do
+        __rxe_c=${__rxe_t%"${__rxe_t#?}"}
+        __rxe_t=${__rxe_t#?}
+        case $__rxe_c in
+            '\'|.|'['|']'|'('|')'|'*'|'+'|'?'|'{'|'}'|'|'|'^'|'$') __rxe_o=$__rxe_o'\'$__rxe_c ;;
+            *) __rxe_o=$__rxe_o$__rxe_c ;;
+        esac
+    done
+    set -- "$__rxe_o" "$2"
+    unset __rxe_t __rxe_o __rxe_c
+    __shlibs_retvar "$2" "$1"
+}

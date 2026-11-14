@@ -1,9 +1,5 @@
 
+# env.iszsh   status 0 when the shell is zsh.
 __env_iszsh() {
-
-    if [ "$SHLIBS_SHELL" = "zsh" ]; then
-        return 0
-    fi
-    return 1
-
+    [ "$SHLIBS_SHELL" = zsh ]
 }

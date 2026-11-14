@@ -1,0 +1,33 @@
+shlibs.import version._common
+
+# version.issemver VERSION   status 0 if VERSION is a strict SemVer 2.0.0 version, 1 if not; 2
+# unless given one argument.  Strict: exactly MAJOR.MINOR.PATCH, no v in front, no leading zeros in
+# those numbers or in a numeric prerelease identifier (1.02.3 and 1.2.3-01 are not; 1.2.3-0a is).
+__version_issemver() {
+    [ $# -eq 1 ] || return 2
+    __v_rc=1
+    if __version_split "$1" && [ -z "$__v_vp" ]; then
+        case .$__v_core. in
+            *.*.*.*.*.*) ;;
+            .*.*.*.)
+                case .$__v_core in
+                    *.0[0123456789]*) ;;
+                    *) __v_rc=0 ;;
+                esac
+                ;;
+        esac
+        if [ "$__v_rc" = 0 ] && [ -n "$__v_haspre" ]; then
+            __v_la=$__v_pre.
+            while [ -n "$__v_la" ]; do
+                case ${__v_la%%.*} in
+                    *[!0123456789]*) ;;
+                    0?*) __v_rc=1; break ;;
+                esac
+                __v_la=${__v_la#*.}
+            done
+        fi
+    fi
+    set -- "$__v_rc"
+    __version_unset __v_rc
+    return "$1"
+}

@@ -47,7 +47,7 @@ array.clear HTTP_ALLHEADERS
 array.clear __http_reqh
 
 __http_tmp() { # VAR
-    cmd.mktemp -v "$1" shlibs-http || { HTTP_ERROR='could not create a temporary file'; return 1; }
+    cmd.mktemp --var "$1" -p "" shlibs-http.XXXXXXXXXX || { HTTP_ERROR='could not create a temporary file'; return 1; }
 }
 
 # __http_fail MESSAGE   set HTTP_ERROR, remove this request's temporary files, return 1
@@ -128,7 +128,7 @@ __http_dechunk() {
             break
         fi
         dd bs="$__http_size" count=1 <&5 >"$__http_chunkf" 2>/dev/null
-        cmd.wc -c -v __http_got "$__http_chunkf" || break
+        cmd.wc --var __http_got -c "$__http_chunkf" || break
         [ "$__http_got" -eq "$__http_size" ] || break
         cmd.cat "$__http_chunkf" >>"$2"
         IFS= read -r __http_line <&5 || break
@@ -327,7 +327,7 @@ Connection: close$__http_cr
     if [ -n "$__http_dataf" ]; then
         [ "$__http_has_ct" = 1 ] || __http_req="${__http_req}Content-Type: application/x-www-form-urlencoded$__http_cr
 "
-        cmd.wc -c -v __http_blen "$__http_dataf" || { __http_fail 'could not count request body bytes'; return 1; }
+        cmd.wc --var __http_blen -c "$__http_dataf" || { __http_fail 'could not count request body bytes'; return 1; }
         [ "$__http_has_cl" = 1 ] || __http_req="${__http_req}Content-Length: $__http_blen$__http_cr
 "
     fi
@@ -455,7 +455,7 @@ __HTTP_EOF__
                 fi
                 mv -f "$__http_decoded" "$__http_bodyf" || { rm -f "$__http_decoded"; __http_fail 'could not replace the body'; return 1; }
             elif [ "$__http_cl_seen" = 1 ]; then
-                cmd.wc -c -v __http_got "$__http_bodyf" || { __http_fail 'could not count response bytes'; return 1; }
+                cmd.wc --var __http_got -c "$__http_bodyf" || { __http_fail 'could not count response bytes'; return 1; }
                 if [ "$__http_got" != "$__http_cl" ]; then
                     __http_fail "response body length mismatch (expected $__http_cl, received $__http_got)"
                     return 1
@@ -465,7 +465,7 @@ __HTTP_EOF__
     esac
     __http_save_cookies "$__http_u_host" "${__http_u_path%%\?*}" || { __http_fail 'could not write the cookie jar'; return 1; }
     HTTP_BODY=$__http_bodyf
-    cmd.wc -c -v HTTP_SIZE "$HTTP_BODY" || HTTP_SIZE=0
+    cmd.wc --var HTTP_SIZE -c "$HTTP_BODY" || HTTP_SIZE=0
     rm -f "$__http_raw" "$__http_reqf"
     __http_raw= __http_reqf= __http_bodyf=
     return 0

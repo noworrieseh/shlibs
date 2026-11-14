@@ -22,13 +22,14 @@
 #   array.sort <name>                    sort in place, in byte order
 #   array.repeat <name> <count> <value>  <count> copies of <value> (created or replaced)
 #   array.slice <src> <start> <len> <dst>  part of <src> into <dst>, as ${a[@]:start:len}
+#   array.isarray <name>                 status 0 if <name> is an array (empty included), 1 if not
 #
 # Without <outvar> a result is printed.  A bad array name, variable name or index returns 2;
 # an index out of range, or an empty array for pop/shift/randelement, returns 1.
 
 shlibs.log "Entered"
 
-for __array_init_i in declare undeclare clear length get set push pop unshift shift join reverse rmdups randelement sort copy repeat slice; do
+for __array_init_i in declare undeclare clear isarray length get set push pop unshift shift join reverse rmdups randelement sort copy repeat slice; do
     shlibs.import array.${__array_init_i}
 done
 unset __array_init_i   # a top-level loop variable would leak into the caller (and take the name "item")

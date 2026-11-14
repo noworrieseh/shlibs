@@ -1,9 +1,5 @@
 
+# env.isbash   status 0 when the shell is bash (in any mode, POSIX mode included: see env.issh).
 __env_isbash() {
-
-    if [ "$SHLIBS_SHELL" = "bash" ]; then
-        return 0
-    fi
-    return 1
-
+    [ "$SHLIBS_SHELL" = bash ]
 }

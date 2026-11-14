@@ -26,8 +26,10 @@ docopt-ng is docopt (github.com/docopt/docopt master, whose suite it extends) wi
 |---|---|
 | `parse` | the parser, a library (`shlibs.import docopt`; `docopt.parse DOC [ARG...]`, also `docopt_parse`, and `docopt_parse_options_first`). Run directly it prints a message and exits 2 |
 | `cmd` | the docopts-compatible command (`cmd -h USAGE : ARGS`, `-A NAME`, `-G PREFIX`, `-V`, `--debug`, `-O`, `-H`, `-s SEP`, `--no-declare`, `--no-mangle`); it loads shlibs itself, so it can be run as `lib/docopt/cmd` |
-| `read` | `docopt.read FILE`: prints the first comment block that starts with `# Usage:` and ends at the first empty line, with one level of `#` removed |
-| `__init__` | imports `read` and `parse` |
+| `read` | `docopt.read FILE [OUTVAR]`: prints (or stores in OUTVAR, as `$(...)` would) the first comment block that starts with `# Usage:` and ends at the first empty line, with one level of `#` removed; one file for every shell, a `read` loop with no process (it was awk); status 1 for an unreadable FILE |
+| `enabled` | `docopt.enabled KEY`: status 0 if the last parse set KEY to `true` in DOCOPT (a command or flag that was given), 1 otherwise (false, a value, a count, or no such KEY), 2 for not one argument; `map.istrue DOCOPT KEY`, one file for every shell |
+| `value` | `docopt.value KEY [OUTVAR]`: the value the last parse gave KEY in DOCOPT (true/false, a count, text, empty for None); a list KEY gives its elements one per line; status 1 when KEY is not a key of the parse, 2 for wrong arguments; one file for every shell |
+| `__init__` | imports `read`, `parse`, `enabled` and `value` |
 
 ## Results
 

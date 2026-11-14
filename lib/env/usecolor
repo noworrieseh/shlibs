@@ -1,0 +1,17 @@
+
+# env.usecolor [FD]
+#
+# Status 0 when output on FD (default 1) should use colour (ANSI escapes), by the common conventions,
+# in this order:
+#   NO_COLOR set and not empty            no  (https://no-color.org)
+#   CLICOLOR_FORCE set and not 0          yes, even into a pipe or file
+#   TERM is dumb or unset                 no
+#   FD is a terminal                      yes, otherwise no
+# Status 1 for no; 2 for an FD that is not a number from 0 to 9.
+__env_usecolor() {
+    case ${1:-1} in [0123456789]) ;; *) return 2 ;; esac
+    [ -z "${NO_COLOR:-}" ] || return 1
+    case ${CLICOLOR_FORCE:-0} in 0) ;; *) return 0 ;; esac
+    case ${TERM:-dumb} in dumb) return 1 ;; esac
+    [ -t "${1:-1}" ]
+}

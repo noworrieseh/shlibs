@@ -22,12 +22,12 @@ $TEST_DIR/b2/tool" "$OUTL"
 }
 
 test_output_variable() {
-    cmd.which -v w tool
+    cmd.which --var w tool
     assert_eq "$TEST_DIR/b1/tool" "$w"
 }
 
 test_agrees_with_command_v() {
-    cmd.which -v w sh
+    cmd.which --var w sh
     assert_eq "$(command -v sh)" "$w"
 }
 
@@ -45,7 +45,7 @@ test_name_with_slash() {
 test_empty_path_entry_is_the_working_directory() {
     cd b1
     PATH=:/nonexistent
-    cmd.which -v w tool
+    cmd.which --var w tool
     PATH=$OLDPATH
     assert_eq "./tool" "$w"
 }
@@ -62,11 +62,11 @@ test_options_and_optind() {
     assert_eq 5 "$OPTIND"
     assert_rc 2 "cmd.which"
     assert_rc 2 "cmd.which -x tool"
-    assert_rc 2 "cmd.which -v 'bad name' tool"
+    assert_rc 2 "cmd.which --var 'bad name' tool"
 }
 
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    assert_perf 1000 200 'cmd.which -v w tool'
+    assert_perf 1000 200 'cmd.which --var w tool'
 }

@@ -1,0 +1,14 @@
+
+# env.user [OUTVAR]   the name of the user running the script: $USER, else $LOGNAME, else `id -un`
+# (one process, only when neither is set).  Under sudo this is the target user (sudo sets USER), not
+# the one who ran sudo ($SUDO_USER).  Status 0; 1 when no name can be found; 2 for a bad OUTVAR.
+__env_user() {
+    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    set -- "$1" "${USER:-${LOGNAME:-}}"
+    [ -n "$2" ] || set -- "$1" "$(command id -un 2>/dev/null)"
+    if [ -z "$2" ]; then
+        [ -z "$1" ] || __shlibs_retvar "$1" ""
+        return 1
+    fi
+    __shlibs_retvar "$1" "$2"
+}

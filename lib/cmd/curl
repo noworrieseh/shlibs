@@ -91,7 +91,7 @@ __cmd_curl_urlencode_bytes() {
 # __cmd_curl_body MODE VALUE   add one -d style part to the body file
 __cmd_curl_body() {
     if [ -z "$__cmd_curl_data" ]; then
-        cmd.mktemp -v __cmd_curl_data cmd-curl || { __cmd_curl_err 'could not create request body file'; return 1; }
+        cmd.mktemp --var __cmd_curl_data -p "" cmd-curl.XXXXXXXXXX || { __cmd_curl_err 'could not create request body file'; return 1; }
     fi
     [ "$__cmd_curl_dataset" = 0 ] || printf '&' >>"$__cmd_curl_data"
     __cmd_curl_dataset=1

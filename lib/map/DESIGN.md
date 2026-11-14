@@ -8,7 +8,7 @@ Code that needs a map uses `map.*` so it runs in every shell. Indexed arrays are
 
 | function | meaning |
 |---|---|
-| `map.declare NAME` | create an empty map and the aliases `NAME.get`, `NAME.set`, `NAME.delete`, `NAME.keys`, `NAME.values`, `NAME.has`, `NAME.undeclare` (each calls the function with NAME filled in); status 1 when NAME is already taken, by a map or any other variable: `map.undeclare` it first |
+| `map.declare NAME` | create an empty map and the aliases `NAME.get`, `NAME.set`, `NAME.delete`, `NAME.keys`, `NAME.values`, `NAME.has`, `NAME.equals`, `NAME.istrue`, `NAME.isfalse`, `NAME.undeclare` (each calls the function with NAME filled in); status 1 when NAME is already taken, by a map or any other variable: `map.undeclare` it first |
 | `map.undeclare NAME` | remove the map and its aliases |
 | `map.copy SRC DST` | copy SRC into a new map DST (declared with its aliases; a copy of a read-only map is writable); status 1 when SRC is not a map or DST is taken |
 | `map.readonly NAME` | make the map read-only until the shell ends: reads work, `set`, `delete`, `clear`, `undeclare` return 1 and change nothing; status 1 when NAME is not a map |
@@ -16,10 +16,12 @@ Code that needs a map uses `map.*` so it runs in every shell. Indexed arrays are
 | `map.get NAME KEY [OUTVAR]` | the value; a missing key gives an empty string |
 | `map.set NAME KEY VALUE` | store; an existing key is overwritten |
 | `map.has NAME KEY` | status 0 if the key exists, even with an empty value; 1 if not; an empty KEY is never present |
+| `map.equals NAME KEY STRING` | status 0 if the key exists and its value is exactly STRING (text, not a pattern); 1 if it differs or the key is missing (a missing key does not equal ""); 2 bad name or not three arguments |
+| `map.istrue NAME KEY` / `map.isfalse NAME KEY` | status 0 if the value is exactly `true` / `false` (as `docopt.parse` stores flags and commands); 1 otherwise, a missing key included, so `isfalse` is not "not `istrue`"; 2 bad name or not two arguments. One file for every shell, on `map.equals` |
 | `map.delete NAME KEY` | remove one key; a missing key is harmless |
 | `map.keys NAME [OUTVAR]` / `map.values NAME [OUTVAR]` | one per line, in no defined order |
 
-Status: 0 ok, 1 not found (`has`), name taken (`declare`), read-only map (writes), not a map
+Status: 0 ok, 1 not found (`has`), not equal (`equals`, `istrue`, `isfalse`), name taken (`declare`), read-only map (writes), not a map
 (`readonly`, `copy`) or taken (`copy`'s DST), 2 bad name. Keys and values may be any text (spaces, `$(...)`,
 quotes, `]`, `*`, `@`, leading dashes, ...). One exception in the default implementation: a key must not
 contain the control characters 0x1E or 0x1F. An empty key cannot be stored.

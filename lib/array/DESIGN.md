@@ -15,6 +15,7 @@ assign; without it the result is printed (a subshell costs about 750 us, an outp
 | `array.undeclare NAME` | remove it |
 | `array.copy SRC DST` | copy SRC into a new array DST; status 1 when SRC is not an array or DST is taken (it is created with `array.declare`) |
 | `array.clear NAME` | remove every element, keep the array; an absent NAME becomes an empty array, so this is the way to (re)initialise a working array that may already exist |
+| `array.isarray NAME` | status 0 if NAME is an array, an empty one included; 1 if not (unset, an ordinary variable, a map); 2 bad name. Native: an indexed array made by `array.declare` or by the shell (global or local to a caller): `${NAME@a}` in bash 5, `${(tP)1}` in zsh, `declare -p` in a subshell in bash 3.2 to 4.x (about 850 us: 4.3 has no `@a`, 4.4 gets it wrong for an empty array). Default: `NAME__a_n` is set |
 | `array.length NAME [OUTVAR]` | number of elements (0 for an array that was never declared) |
 | `array.get NAME INDEX [OUTVAR]` | element at INDEX; a negative INDEX counts from the end (`-1` is the last) |
 | `array.set NAME INDEX VALUE` | store at INDEX; INDEX equal to the length appends |

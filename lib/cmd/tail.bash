@@ -1,60 +1,44 @@
+# cmd.tail for bash (and bash 3): the front end of the default file, with __cmd_tail_one in builtins:
+# a ring array for the last lines, read -d '' and a substring for bytes, in the C locale.
+. "${SHLIBS_LIB}/cmd/tail"
 
-__cmd_tail() {
-    local __mode="n" __count=10 __var="" __out="" __line
-    local OPTIND=1 __opt
-
-    while getopts ":n:c:v:" __opt; do
-        case "$__opt" in
-            n) __mode="n"; __count="$OPTARG" ;;
-            c) __mode="c"; __count="$OPTARG" ;;
-            v) __var="$OPTARG" ;;
-            *) return 2 ;;
-        esac
-    done
-    shift $((OPTIND - 1))
-
-    if [[ -n "$1" ]]; then
-        [[ -r "$1" ]] || return 1
-        exec 3<"$1"
-    else
-        exec 3<&0
-    fi
-
-    if (( __count > 0 )); then
-        if [[ "$__mode" == "n" ]]; then
-            local -a __ring=()
-            local -i __total=0 __start=0 __i=0 __pos=0 __has_nl=1
-
-            while IFS= read -r __line <&3; do
-                __ring[$(( __total % __count ))]="$__line"
-                ((__total++))
-            done
-
-            if [[ -n "$__line" ]]; then
-                __ring[$(( __total % __count ))]="$__line"
-                ((__total++))
-                __has_nl=0
-            fi
-
-            local -i __limit=$(( __total < __count ? __total : __count ))
-            (( __total > __count )) && __start=$(( __total % __count ))
-
-            while (( __i < __limit )); do
-                __pos=$(( (__start + __i) % __count ))
-                __out+="${__ring[$__pos]}"
-                if (( __i < __limit - 1 || __has_nl )); then
-                    __out+=$'\n'
-                fi
-                ((__i++))
-            done
-        else
-            local __all
-            IFS= read -r -d '' __all <&3
-            __out="${__all: -$__count}"
+__cmd_tail_one() {
+    local LC_ALL=C __ctl_line __ctl_all
+    local -a __ctl_ring=()
+    local -i __ctl_total=0 __ctl_start=0 __ctl_i=0 __ctl_pos=0 __ctl_hasnl=1 __ctl_limit
+    __ctl_o=
+    if [[ $4 != - ]]; then exec 3<"$4"; else exec 3<&0; fi
+    if [[ $1 == c ]]; then
+        IFS= read -r -d '' __ctl_all <&3
+        if [[ -n $3 ]]; then
+            (( $2 > 1 )) && __ctl_o=${__ctl_all:$2-1} || __ctl_o=$__ctl_all
+        elif (( $2 > 0 )); then
+            if (( $2 >= ${#__ctl_all} )); then __ctl_o=$__ctl_all; else __ctl_o=${__ctl_all:${#__ctl_all}-$2}; fi
         fi
+    elif [[ -n $3 ]]; then
+        while IFS= read -r __ctl_line <&3; do
+            (( ++__ctl_total >= $2 )) && __ctl_o+=$__ctl_line$'\n'
+        done
+        if [[ -n $__ctl_line ]] && (( ++__ctl_total >= $2 )); then __ctl_o+=$__ctl_line; fi
+    elif (( $2 > 0 )); then
+        while IFS= read -r __ctl_line <&3; do
+            __ctl_ring[__ctl_total % $2]=$__ctl_line
+            ((__ctl_total++))
+        done
+        if [[ -n $__ctl_line ]]; then
+            __ctl_ring[__ctl_total % $2]=$__ctl_line
+            ((__ctl_total++))
+            __ctl_hasnl=0
+        fi
+        __ctl_limit=$(( __ctl_total < $2 ? __ctl_total : $2 ))
+        (( __ctl_total > $2 )) && __ctl_start=$(( __ctl_total % $2 ))
+        while (( __ctl_i < __ctl_limit )); do
+            __ctl_pos=$(( (__ctl_start + __ctl_i) % $2 ))
+            __ctl_o+=${__ctl_ring[__ctl_pos]}
+            (( __ctl_i < __ctl_limit - 1 || __ctl_hasnl )) && __ctl_o+=$'\n'
+            ((__ctl_i++))
+        done
     fi
-
     exec 3<&-
-    shlibs.retvar "$__var" "$__out" 1
-
+    return 0
 }

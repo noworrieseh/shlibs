@@ -1,83 +1,51 @@
+# cmd.head for zsh: the front end of the default file, with __cmd_head_one in builtins.  A file of
+# up to 1 MB is sliced from ${mapfile[FILE]} (zsh/mapfile); a larger one, or stdin, is read on fd 3
+# (sysread for bytes).
+. "${SHLIBS_LIB}/cmd/head"
 
-zmodload -F zsh/mapfile b:mapfile 2>/dev/null
+zmodload -F zsh/mapfile p:mapfile 2>/dev/null
 zmodload -F zsh/stat b:zstat 2>/dev/null
 zmodload -F zsh/system b:sysread 2>/dev/null
 
-# Fast path: memory-mapped C slicing for small files (<= 1 MB)
-__cmd_head_mapfile() {
-    local __mode="$1" __count="$2" __file="$3"
-    local __data="${mapfile[$__file]}"
-
-    if [[ "$__mode" == "n" ]]; then
-        local -a __lines=( "${(@f)__data}" )
-        __out="${(F)__lines[1,$__count]}"
-        if [[ -n "$__out" && ( ${#__lines} -gt $__count || "$__data" == *$'\n' ) ]]; then
-            __out+=$'\n'
-        fi
-    else
-        __out="${__data[1,$__count]}"
+__cmd_head_one() {
+    emulate -L zsh
+    local __chd_line __chd_data
+    local -i __chd_i=0 __chd_size=0
+    local -a __chd_lines
+    typeset -g __chd_o=
+    if [[ $3 != - ]] && (( ${+mapfile} && ${+builtins[zstat]} )); then
+        zstat -A __chd_size +size -- "$3" 2>/dev/null
     fi
-}
-
-# Streaming path: FD 3 incremental read for large files (> 1 MB) and stdin
-__cmd_head_stream() {
-    local __mode="$1" __count="$2" __file="$3" __line
-    local -i __i=0
-
-    if [[ -n "$__file" ]]; then
-        exec 3<"$__file"
-    else
-        exec 3<&0
-    fi
-
-    if [[ "$__mode" == "n" ]]; then
-        while (( __i < __count )) && IFS= read -r __line <&3; do
-            __out+="${__line}"$'\n'
-            ((__i++))
-        done
-        if (( __i < __count )) && [[ -n "$__line" ]]; then
-            __out+="$__line"
-        fi
-    else
-        if (( ${+builtins[sysread]} )); then
-            sysread -s "$__count" -i 3 __out
+    if (( __chd_size > 0 && __chd_size <= 1048576 )); then
+        __chd_data=${mapfile[$3]}
+        if [[ $1 == n ]]; then
+            __chd_lines=( "${(@f)__chd_data}" )
+            [[ $__chd_data == *$'\n' ]] && __chd_lines[-1]=()
+            (( $2 > 0 && ${#__chd_lines} > 0 )) || return 0
+            __chd_o=${(F)__chd_lines[1,$2]}
+            # the last line taken had a newline unless it is the file's unterminated last line
+            if (( ${#__chd_lines} > $2 )) || [[ $__chd_data == *$'\n' ]]; then
+                __chd_o+=$'\n'
+            fi
         else
-            IFS= read -r -k "$__count" -u 3 __out
+            (( $2 > 0 )) && __chd_o=${__chd_data[1,$2]}
+        fi
+        return 0
+    fi
+    if [[ $3 != - ]]; then exec 3<"$3"; else exec 3<&0; fi
+    if [[ $1 == n ]]; then
+        while (( __chd_i < $2 )) && IFS= read -r __chd_line <&3; do
+            __chd_o+=$__chd_line$'\n'
+            ((__chd_i++))
+        done
+        (( __chd_i < $2 )) && [[ -n $__chd_line ]] && __chd_o+=$__chd_line
+    elif (( $2 > 0 )); then
+        if (( ${+builtins[sysread]} )); then
+            sysread -s "$2" -i 3 __chd_o
+        else
+            IFS= read -r -k "$2" -u 3 __chd_o
         fi
     fi
-
     exec 3<&-
-}
-
-# Public dispatcher
-__cmd_head() {
-    local __mode="n" __count=10 __var="" __out=""
-    local -i __size=0
-    local OPTIND=1 __opt
-
-    while getopts ":n:c:v:" __opt; do
-        case "$__opt" in
-            n) __mode="n"; __count="$OPTARG" ;;
-            c) __mode="c"; __count="$OPTARG" ;;
-            v) __var="$OPTARG" ;;
-            *) return 2 ;;
-        esac
-    done
-    shift $((OPTIND - 1))
-
-    if [[ -n "$1" ]]; then
-        [[ -r "$1" ]] || return 1
-        if (( ${+mapfile} && ${+builtins[zstat]} )); then
-            zstat -A __size +size -- "$1" 2>/dev/null
-        fi
-    fi
-
-    if (( __size > 0 && __size <= 1048576 )); then
-        __cmd_head_mapfile "$__mode" "$__count" "$1"
-    else
-        __cmd_head_stream "$__mode" "$__count" "$1"
-    fi
-
-    shlibs.retvar "$__var" "$__out" 1
-
+    return 0
 }

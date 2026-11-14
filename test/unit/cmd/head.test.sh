@@ -9,31 +9,38 @@ test_default_matches_head() {
     done
 }
 
-test_line_count() {
+test_counts_match_head() {
     for f in nl.txt nonl.txt "'sp ace.txt'"; do
-        same_out "head -n 3 $f" "cmd.head -n 3 $f"
-        same_out "head -n 100 $f" "cmd.head -n 100 $f"
+        for o in '-n 3' -n3 -3 '-n 100' '-n 0' '-c 5' -c5 '-c 100'; do
+            same_out "head $o $f" "cmd.head $o $f"
+        done
     done
 }
 
-test_byte_count() {
-    for f in nl.txt nonl.txt; do
-        same_out "head -c 5 $f" "cmd.head -c 5 $f"
-    done
+test_several_files_have_headers() {
+    same_out "head -n 2 nl.txt nonl.txt" "cmd.head -n 2 nl.txt nonl.txt"
+    assert_eq "$(printf '1\none')" "$(cmd.head -q -n 1 nl.txt nonl.txt)"
+    assert_eq "$(printf '==> nl.txt <==\n1')" "$(cmd.head -v -n 1 nl.txt)"
 }
 
-test_output_variable() {
-    cmd.head -n 2 -v hv nl.txt
-    run "head -n 2 nl.txt"
-    assert_eq "$OUT" "$hv"
+test_var() {
+    cmd.head --var hv -n 2 nl.txt
+    assert_eq "$(printf '1\n2\nX')" "${hv}X"
 }
 
-test_missing_file_fails() {
-    assert_rc 1 'cmd.head nosuch.txt'
+test_stdin() {
+    same_out "head -n 2 < nl.txt" "cmd.head -n 2 < nl.txt"
+}
+
+test_errors() {
+    assert_rc 1 'cmd.head nosuch.txt 2>/dev/null'
+    assert_rc 2 'cmd.head -n -2 nl.txt 2>/dev/null'
+    assert_rc 2 'cmd.head --lines=2 nl.txt 2>/dev/null'
+    assert_rc 2 'cmd.head -n 2>/dev/null'
 }
 
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    assert_perf 500 100 'cmd.head -n 3 -v v nl.txt'
+    assert_perf 2500 100 'cmd.head --var v -n 3 nl.txt'
 }

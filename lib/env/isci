@@ -1,0 +1,10 @@
+
+# env.isci   status 0 when running under a CI system: CI set to anything but `false` or `0` (GitHub
+# Actions, GitLab, CircleCI, Travis, Buildkite and most others set CI=true), or one of the variables of
+# systems that do not set CI: JENKINS_URL, TEAMCITY_VERSION, TF_BUILD (Azure Pipelines), BUILD_ID with
+# BUILD_NUMBER (Jenkins), CODEBUILD_BUILD_ID (AWS CodeBuild).
+__env_isci() {
+    case ${CI:-} in ''|false|False|FALSE|0) ;; *) return 0 ;; esac
+    [ -n "${JENKINS_URL:-}${TEAMCITY_VERSION:-}${TF_BUILD:-}${CODEBUILD_BUILD_ID:-}" ] && return 0
+    [ -n "${BUILD_ID:-}" ] && [ -n "${BUILD_NUMBER:-}" ]
+}

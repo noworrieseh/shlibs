@@ -1,0 +1,24 @@
+shlibs.import version._common
+
+# version.compare A B [OUTVAR]   -1 when version A is lower than B, 0 when they are equal, 1 when
+# it is higher; printed, or stored in OUTVAR.  Numbers compare numerically, of any length (4.10 >
+# 4.9, 010 = 10); a missing number is 0 (4.3 = 4.3.0); a v in front is ignored; with equal numbers,
+# a prerelease is lower than the release and prereleases follow SemVer 2.0.0 (1.0.0-alpha <
+# 1.0.0-alpha.1 < 1.0.0-beta < 1.0.0-beta.2 < 1.0.0-beta.11 < 1.0.0-rc.1 < 1.0.0); build metadata
+# (+...) is ignored.
+# Status 0; 2 when A or B is not a version (version.isvalid; nothing is printed, OUTVAR is set to
+# empty), for wrong arguments or a bad OUTVAR.
+__version_compare() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    if __version_cmp "$1" "$2"; then
+        set -- "$__v_r" "$3"
+        __version_unset
+        __shlibs_retvar "$2" "$1"
+        return 0
+    fi
+    set -- "$3"
+    __version_unset
+    [ -z "$1" ] || __shlibs_retvar "$1" ""
+    return 2
+}

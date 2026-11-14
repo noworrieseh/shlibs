@@ -1,0 +1,37 @@
+shlibs.import array.clear
+shlibs.import array.push
+
+# env.names ARRAY   the names of the exported variables into the array.* array ARRAY
+# (created, or emptied first): what a command started now would find in its environment.
+# Status 0; 2 for a bad ARRAY name.
+#
+# Default (bash, sh): one `export -p` (a subshell); a name is taken from each line that starts with
+# `export ` or `declare -...x...`.  A value holding a newline followed by such text adds a name that is
+# not exported (export -p prints values over several lines); names are checked with shlibs.isvarname.
+# The order is the shell's (bash sorts them).  zsh reads the parameter table with no process
+# (names.zsh).
+__env_names() {
+    shlibs.isvarname "$1" || return 2
+    __enm_a=$1
+    __enm_out=$(export -p)
+    __array_clear "$__enm_a"
+    set --
+    while IFS= read -r __enm_l; do
+        case $__enm_l in
+            'export '*) __enm_l=${__enm_l#export } ;;
+            'declare -'*)
+                __enm_l=${__enm_l#declare -}
+                case ${__enm_l%% *} in *x*) ;; *) continue ;; esac
+                __enm_l=${__enm_l#* } ;;
+            *) continue ;;
+        esac
+        __enm_l=${__enm_l%%=*}
+        shlibs.isvarname "$__enm_l" && set -- "$@" "$__enm_l"
+    done <<__ENV_NAMES_EOF__
+$__enm_out
+__ENV_NAMES_EOF__
+    set -- "$__enm_a" "$@"
+    unset __enm_a __enm_out __enm_l
+    [ $# -gt 1 ] || return 0
+    __array_push "$@"
+}

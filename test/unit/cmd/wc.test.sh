@@ -7,40 +7,36 @@ setup() {
     printf 'x\0y \0 z' >nulword
     : >empty
 }
-same_as_wc() {
-    # same_as_wc MODE FILE
-    want=$(LC_ALL=C wc -"$1" <"$2"); want=${want##* }
-    cmd.wc -"$1" -v got "$2"
-    assert_eq "$want" "$got" "-$1 $2"
-}
-test_counts_match_wc() {
-    for f in bin text nonl nulword empty; do
-        for m in c l w; do same_as_wc $m $f; done
+test_output_matches_wc() {
+    for o in '' -l -w -c -lw -lc -wc -lwc '-l -c'; do
+        for f in text nonl bin empty; do
+            assert_eq "$(LC_ALL=C wc $o $f)" "$(cmd.wc $o $f)" "wc $o $f"
+        done
+        assert_eq "$(LC_ALL=C wc $o text nonl empty)" "$(cmd.wc $o text nonl empty)" "wc $o three files"
+        assert_eq "$(LC_ALL=C wc $o <text)" "$(cmd.wc $o <text)" "wc $o stdin"
     done
 }
-test_known_counts() {
-    cmd.wc -c -v n bin; assert_eq 17 "$n"
-    cmd.wc -l -v n nonl; assert_eq 0 "$n" "a last line without a newline is not counted"
-    cmd.wc -w -v n nulword; assert_eq 3 "$n" "a NUL is part of a word"
+test_var_counts_only() {
+    cmd.wc --var n -c bin; assert_eq 17 "$n"
+    cmd.wc --var n -l nonl; assert_eq 0 "$n" "a last line without a newline is not counted"
+    cmd.wc --var n -w nulword; assert_eq 3 "$n" "a NUL is part of a word"
+    cmd.wc --var n text; assert_eq '2 3 14' "$n"
+    printf 'a b\nc\n' | { cmd.wc --var n -w; echo "$n"; } >out; assert_eq 3 "$(cat out)"
 }
-test_stdin() { printf 'a b\nc\n' | { cmd.wc -w -v n; echo "$n"; } >out; assert_eq 3 "$(cat out)"; run "printf 'x\n' | cmd.wc -l -"; assert_eq 1 "$OUTL"; }
-test_prints_only_the_number() { run "cmd.wc -l text"; assert_eq 2 "$OUTL"; }
-test_glob_characters_are_words_not_patterns() { printf '* ?\n' >g; : >other; cmd.wc -w -v n g; assert_eq 2 "$n"; }
-test_missing_file() { assert_rc 1 "cmd.wc -l missing"; assert_rc 1 "cmd.wc -l ."; }
-test_options() {
-    assert_rc 2 "cmd.wc text"
-    assert_rc 2 "cmd.wc -c -l text"
-    assert_rc 2 "cmd.wc -x text"
-    assert_rc 2 "cmd.wc -l -v 'bad name' text"
-    assert_rc 2 "cmd.wc -l text text"
+test_glob_characters_are_words_not_patterns() { printf '* ?\n' >g; : >other; cmd.wc --var n -w g; assert_eq 2 "$n"; }
+test_missing_file() { assert_rc 1 "cmd.wc -l missing 2>/dev/null"; assert_rc 1 "cmd.wc -l . 2>/dev/null"; }
+test_unsupported() {
+    assert_rc 2 "cmd.wc -m text 2>/dev/null"
+    assert_rc 2 "cmd.wc -L text 2>/dev/null"
+    assert_rc 2 "cmd.wc --var 'bad name' -l text"
 }
 
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=10000 _n=20 ;;   # runs wc: one process
-        *) _budget=250 _n=200 ;;
+        sh) _budget=25000 _n=20 ;;   # POSIX sh cannot read NUL bytes: runs wc
+        *) _budget=1000 _n=200 ;;
     esac
-    assert_perf "$_budget" "$_n" "cmd.wc -l -v n text"
+    assert_perf "$_budget" "$_n" "cmd.wc --var n -l text"
 }

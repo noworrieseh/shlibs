@@ -1,0 +1,22 @@
+
+# sys.hostname [OUTVAR]   the machine's host name as the system reports it (uname -n; it may or may not
+# include a domain).  Status 0; 1 when it cannot be found; 2 for a bad OUTVAR.
+#
+# One file for every shell: $HOSTNAME, which bash sets (POSIX mode too), or $HOST, which zsh sets, so
+# no process in either; `uname -n` (one process) otherwise.  A script that exports its own HOSTNAME
+# or HOST changes the answer.
+__sys_hostname() {
+    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    if [ -n "${BASH_VERSION:-}" ] && [ -n "${HOSTNAME:-}" ]; then
+        set -- "$1" "$HOSTNAME"
+    elif [ -n "${ZSH_VERSION:-}" ] && [ -n "${HOST:-}" ]; then
+        set -- "$1" "$HOST"
+    else
+        set -- "$1" "$(command uname -n 2>/dev/null)"
+    fi
+    if [ -z "$2" ]; then
+        [ -z "$1" ] || __shlibs_retvar "$1" ""
+        return 1
+    fi
+    __shlibs_retvar "$1" "$2"
+}

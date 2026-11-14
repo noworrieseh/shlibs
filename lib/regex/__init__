@@ -1,0 +1,10 @@
+
+# POSIX regular expressions in every shell (see DESIGN.md).
+
+shlibs.log "Entered"
+
+shlibs.import regex.match
+shlibs.import regex.escape
+shlibs.import regex.frombre
+
+shlibs.log "Done"

@@ -2,8 +2,8 @@ shlibs.import file.write
 shlibs.import path.realpath
 shlibs.import path.basename
 shlibs.import path.dirname
-shlibs.import cmd.stat
-shlibs.import env.rand
+shlibs.import file.statfield
+shlibs.import rand.rand
 
 # file.atomicwrite FILE TEXT
 #
@@ -30,7 +30,7 @@ __file_atomicwrite() {
 
     __faw_i=0
     while :; do
-        env.rand __faw_r
+        rand.rand __faw_r
         __faw_t=$__faw_d/.$__faw_b.$$.$__faw_r.tmp
         (set -C; : > "$__faw_t") 2>/dev/null && break
         __faw_i=$((__faw_i + 1))
@@ -38,7 +38,7 @@ __file_atomicwrite() {
     done
 
     __faw_rc=0
-    if [ -e "$__faw_f" ] && __cmd_stat -f mode -v __faw_m "$__faw_f"; then
+    if [ -e "$__faw_f" ] && __file_statfield mode "$__faw_f" __faw_m; then
         command chmod "$__faw_m" "$__faw_t" 2>/dev/null
     fi
     printf '%s' "$2" > "$__faw_t" || __faw_rc=1

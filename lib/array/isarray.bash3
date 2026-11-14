@@ -1,0 +1,3 @@
+
+# bash 3.2 has native indexed arrays: same as bash (the declare -p branch).
+. "${SHLIBS_LIB}/array/isarray.bash"

@@ -1,0 +1,98 @@
+
+# rand.random [[MIN] MAX] [OUTVAR]   a uniform pseudo-random integer from MIN to MAX, both included
+#
+#   rand.random            0 to 1073741823 (2^30 - 1)
+#   rand.random MAX        0 to MAX
+#   rand.random MIN MAX    MIN to MAX; either may be negative; MAX - MIN may be up to 2^60 - 1
+#
+# A trailing argument that is not an integer is OUTVAR.  Built from 15-bit rand.rand draws (1 to 4, as many
+# as the range needs) with rejection sampling, so every value is equally likely (no modulo bias).
+# Pseudo-random: not for passwords, keys or tokens.
+# Status 0; 2 for a bound that is not a decimal integer of at most 18 digits, MIN > MAX, a range wider than
+# 2^60, too many arguments, or a bad OUTVAR name.
+
+shlibs.import rand.rand
+
+# __rand_random_num STR   STR as a decimal integer in __rand_random_n, leading zeros removed (so arithmetic
+# does not read 08 as octal); status 1 if STR is not one
+__rand_random_num() {
+    __rand_random_n=${1#-}
+    case $__rand_random_n in
+        ''|*[!0-9]*|???????????????????*) return 1 ;;
+    esac
+    __rand_random_n=${__rand_random_n#"${__rand_random_n%%[!0]*}"}
+    __rand_random_n=${__rand_random_n:-0}
+    case $1 in
+        -*) __rand_random_n=-$__rand_random_n ;;
+    esac
+    return 0
+}
+
+__rand_random() {
+    __rand_random_lo=0
+    __rand_random_hi=1073741823
+    __rand_random_var=
+    __rand_random_rc=0
+    case $# in
+        0) ;;
+        1)
+            if __rand_random_num "$1"; then
+                __rand_random_hi=$__rand_random_n
+            else
+                __rand_random_var=$1
+            fi
+            ;;
+        2)
+            if __rand_random_num "$2"; then
+                __rand_random_hi=$__rand_random_n
+                __rand_random_num "$1" && __rand_random_lo=$__rand_random_n || __rand_random_rc=2
+            else
+                __rand_random_var=$2
+                __rand_random_num "$1" && __rand_random_hi=$__rand_random_n || __rand_random_rc=2
+            fi
+            ;;
+        3)
+            __rand_random_var=$3
+            __rand_random_num "$1" && __rand_random_lo=$__rand_random_n || __rand_random_rc=2
+            __rand_random_num "$2" && __rand_random_hi=$__rand_random_n || __rand_random_rc=2
+            ;;
+        *) __rand_random_rc=2 ;;
+    esac
+
+    if [ "$__rand_random_rc" -eq 0 ]; then
+        __rand_random_span=$(( __rand_random_hi - __rand_random_lo ))
+        if [ $(( __rand_random_span < 0 || __rand_random_span >= 1152921504606846976 )) -eq 1 ]; then
+            __rand_random_rc=2
+        fi
+    fi
+
+    if [ "$__rand_random_rc" -eq 0 ]; then
+        # k draws give 15k bits: the fewest that cover span + 1 values
+        __rand_random_k=1
+        __rand_random_range=32768
+        while [ $(( __rand_random_span >= __rand_random_range )) -eq 1 ]; do
+            __rand_random_k=$(( __rand_random_k + 1 ))
+            __rand_random_range=$(( __rand_random_range << 15 ))
+        done
+        # reject draws at or above the largest multiple of span + 1, so the modulo below is uniform
+        __rand_random_lim=$(( __rand_random_range - __rand_random_range % (__rand_random_span + 1) ))
+        while :; do
+            __rand_random_r=0
+            __rand_random_i=0
+            while [ "$__rand_random_i" -lt "$__rand_random_k" ]; do
+                rand.rand __rand_random_d
+                __rand_random_r=$(( (__rand_random_r << 15) | __rand_random_d ))
+                __rand_random_i=$(( __rand_random_i + 1 ))
+            done
+            [ $(( __rand_random_r < __rand_random_lim )) -eq 1 ] && break
+        done
+        shlibs.retvar "$__rand_random_var" \
+            "$(( __rand_random_lo + __rand_random_r % (__rand_random_span + 1) ))"
+        __rand_random_rc=$?
+    fi
+
+    __rand_random_n=$__rand_random_rc
+    unset __rand_random_lo __rand_random_hi __rand_random_var __rand_random_rc __rand_random_span \
+        __rand_random_k __rand_random_range __rand_random_lim __rand_random_r __rand_random_i __rand_random_d
+    return $__rand_random_n
+}

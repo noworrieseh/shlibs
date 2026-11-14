@@ -1,0 +1,136 @@
+
+# file.statfield FIELD FILE [OUTVAR]
+#
+# One field of stat(2) for FILE, by name, the same on every system: size, mtime, atime, ctime
+# (seconds since the epoch), mode (permission bits in octal as chmod takes them, setuid digit
+# included: 644, 4755), uid, gid or nlink.  A symlink is described itself, not its target.
+# This is what file.size, file.mtime and file.mode use; cmd.stat takes the system's own stat syntax.
+# Status 0; 1 when FILE does not exist; 2 for an unknown FIELD or a bad OUTVAR.
+#
+# Default (bash, sh): one stat process, with BSD (-f) or GNU (-c) formats, found on the first call.
+# zsh: zstat, no process (statfield.zsh).  Temporaries start with __fsf_ and are unset before the
+# result is stored.
+__file_statfield() {
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    if [ -z "$2" ] || { [ ! -e "$2" ] && [ ! -L "$2" ]; }; then return 1; fi
+    if [ -z "${__SHLIBS_STAT_FLAVOR-}" ]; then
+        if command stat -f '%z' /dev/null >/dev/null 2>&1; then
+            __SHLIBS_STAT_FLAVOR=bsd
+        else
+            __SHLIBS_STAT_FLAVOR=gnu
+        fi
+    fi
+    if [ "$__SHLIBS_STAT_FLAVOR" = bsd ]; then
+        case $1 in
+            size) __fsf_f=%z ;; mtime) __fsf_f=%m ;; atime) __fsf_f=%a ;; ctime) __fsf_f=%c ;;
+            mode) __fsf_f=%Mp%Lp ;; uid) __fsf_f=%u ;; gid) __fsf_f=%g ;; nlink) __fsf_f=%l ;;
+            *) return 2 ;;
+        esac
+        __fsf_o=$(command stat -f "$__fsf_f" -- "$2")
+    else
+        case $1 in
+            size) __fsf_f=%s ;; mtime) __fsf_f=%Y ;; atime) __fsf_f=%X ;; ctime) __fsf_f=%Z ;;
+            mode) __fsf_f=%a ;; uid) __fsf_f=%u ;; gid) __fsf_f=%g ;; nlink) __fsf_f=%h ;;
+            *) return 2 ;;
+        esac
+        __fsf_o=$(command stat -c "$__fsf_f" -- "$2")
+    fi
+    if [ "$1" = mode ]; then
+        while :; do case $__fsf_o in 0?*) __fsf_o=${__fsf_o#0} ;; *) break ;; esac; done
+    fi
+    set -- "$__fsf_o" "$3"
+    unset __fsf_f __fsf_o
+    __shlibs_retvar "$2" "$1"
+}
+
+# __file_statall FILE [L]   every field of FILE in __fst_*, from one stat process: type (file, dir,
+# link, fifo, socket, char, block), perm (four octal digits, 0644), size, atime, mtime, ctime, btime
+# (birth; 0 when the system does not record it), uid, gid, user, group, nlink, ino, dev, blksize,
+# blocks.  With L a symlink is followed.  Status 1 when FILE does not exist.  Internal: cmd.bsdstat
+# and cmd.gnustat format foreign stat syntax from these.
+__file_statall() {
+    [ -n "$1" ] || return 1
+    [ -e "$1" ] || [ -L "$1" ] || return 1
+    if [ -z "${__SHLIBS_STAT_FLAVOR-}" ]; then
+        if command stat -f '%z' /dev/null >/dev/null 2>&1; then
+            __SHLIBS_STAT_FLAVOR=bsd
+        else
+            __SHLIBS_STAT_FLAVOR=gnu
+        fi
+    fi
+    if [ "$__SHLIBS_STAT_FLAVOR" = bsd ]; then
+        if [ -n "$2" ]; then
+            __fst_o=$(command stat -L -f '%Hp %Mp%Lp %z %a %m %c %B %u %g %Su %Sg %l %i %d %k %b' -- "$1") || return 1
+        else
+            __fst_o=$(command stat -f '%Hp %Mp%Lp %z %a %m %c %B %u %g %Su %Sg %l %i %d %k %b' -- "$1") || return 1
+        fi
+        set -f
+        set -- $__fst_o
+        set +f
+        case $1 in
+            1) __fst_type=fifo ;; 2) __fst_type=char ;; 4) __fst_type=dir ;; 6) __fst_type=block ;;
+            10) __fst_type=file ;; 12) __fst_type=link ;; 14) __fst_type=socket ;; *) __fst_type=other ;;
+        esac
+        __fst_perm=$2 __fst_size=$3 __fst_atime=$4 __fst_mtime=$5 __fst_ctime=$6 __fst_btime=$7
+        __fst_uid=$8 __fst_gid=$9
+        shift 9
+        __fst_user=$1 __fst_group=$2 __fst_nlink=$3 __fst_ino=$4 __fst_dev=$5 __fst_blksize=$6 __fst_blocks=$7
+    else
+        if [ -n "$2" ]; then
+            __fst_o=$(command stat -L -c '%f %s %X %Y %Z %W %u %g %U %G %h %i %d %o %b' -- "$1") || return 1
+        else
+            __fst_o=$(command stat -c '%f %s %X %Y %Z %W %u %g %U %G %h %i %d %o %b' -- "$1") || return 1
+        fi
+        set -f
+        set -- $__fst_o
+        set +f
+        __fst_m=$((0x$1))
+        case $(( (__fst_m >> 12) & 15 )) in
+            1) __fst_type=fifo ;; 2) __fst_type=char ;; 4) __fst_type=dir ;; 6) __fst_type=block ;;
+            8) __fst_type=file ;; 10) __fst_type=link ;; 12) __fst_type=socket ;; *) __fst_type=other ;;
+        esac
+        __fst_perm=$(( (__fst_m >> 9) & 7 ))$(( (__fst_m >> 6) & 7 ))$(( (__fst_m >> 3) & 7 ))$(( __fst_m & 7 ))
+        __fst_size=$2 __fst_atime=$3 __fst_mtime=$4 __fst_ctime=$5 __fst_btime=$6
+        case $__fst_btime in ''|-) __fst_btime=0 ;; esac
+        __fst_uid=$7 __fst_gid=$8
+        shift 8
+        __fst_user=$1 __fst_group=$2 __fst_nlink=$3 __fst_ino=$4 __fst_dev=$5 __fst_blksize=$6 __fst_blocks=$7
+        unset __fst_m
+    fi
+    unset __fst_o
+}
+
+# __file_symmode   the ls-style permission string of __fst_type and __fst_perm (-rw-r--r--,
+# drwxr-sr-x, ...) in __fst_sym.  Internal, for cmd.bsdstat (%Sp) and cmd.gnustat (%A).
+__file_symmode() {
+    case $__fst_type in
+        file) __fst_sym=- ;; dir) __fst_sym=d ;; link) __fst_sym=l ;; fifo) __fst_sym=p ;;
+        socket) __fst_sym=s ;; char) __fst_sym=c ;; block) __fst_sym=b ;; *) __fst_sym=? ;;
+    esac
+    __fsy_s=${__fst_perm%???}
+    __fsy_p=${__fst_perm#?}
+    __fsy_i=0
+    while [ "$__fsy_i" -lt 3 ]; do
+        __fsy_d=${__fsy_p%"${__fsy_p#?}"}
+        __fsy_p=${__fsy_p#?}
+        case $__fsy_d in
+            0) __fsy_t=--- ;; 1) __fsy_t=--x ;; 2) __fsy_t=-w- ;; 3) __fsy_t=-wx ;;
+            4) __fsy_t=r-- ;; 5) __fsy_t=r-x ;; 6) __fsy_t=rw- ;; *) __fsy_t=rwx ;;
+        esac
+        # setuid (4), setgid (2), sticky (1) replace the x of user, group, other
+        case $__fsy_i in
+            0) __fsy_b=$(( __fsy_s & 4 )) __fsy_c=s ;;
+            1) __fsy_b=$(( __fsy_s & 2 )) __fsy_c=s ;;
+            *) __fsy_b=$(( __fsy_s & 1 )) __fsy_c=t ;;
+        esac
+        if [ "$__fsy_b" != 0 ]; then
+            case $__fsy_t in
+                *x) __fsy_t=${__fsy_t%?}$__fsy_c ;;
+                *)  [ "$__fsy_c" = s ] && __fsy_t=${__fsy_t%?}S || __fsy_t=${__fsy_t%?}T ;;
+            esac
+        fi
+        __fst_sym=$__fst_sym$__fsy_t
+        __fsy_i=$((__fsy_i + 1))
+    done
+    unset __fsy_s __fsy_p __fsy_i __fsy_d __fsy_t __fsy_b __fsy_c
+}

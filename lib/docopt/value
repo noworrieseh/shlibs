@@ -1,0 +1,41 @@
+
+# docopt.value KEY [OUTVAR]   the value the last docopt.parse gave KEY in the DOCOPT map, printed
+# or stored in OUTVAR: true/false for commands and flags, a count for a repeated flag, the text of
+# an option or argument, empty for one that was not given (None).  A list KEY (<name>..., an option
+# that may repeat) gives its elements one per line (its length is KEY,#, element N is KEY,N; those
+# keys work here too).
+# Status 0; 1 when KEY is not a key of the last parse (OUTVAR is set to empty); 2 for wrong
+# arguments or a bad OUTVAR.  The same as `map.get DOCOPT KEY OUTVAR` for every KEY but a list.
+#
+# One file for every shell.
+shlibs.import map.get
+shlibs.import map.has
+shlibs.import map.equals
+__docopt_value() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    local __dov_v="" __dov_n=0 __dov_i=0 __dov_e="" __dov_rc=0
+    if __map_has DOCOPT "$1"; then
+        __map_get DOCOPT "$1" __dov_v
+    elif __map_equals DOCOPT_TYPE "$1" list; then
+        __map_get DOCOPT "$1,#" __dov_n
+        while [ "$__dov_i" -lt "${__dov_n:-0}" ]; do
+            __map_get DOCOPT "$1,$__dov_i" __dov_e
+            if [ "$__dov_i" -eq 0 ]; then
+                __dov_v=$__dov_e
+            else
+                __dov_v="$__dov_v
+$__dov_e"
+            fi
+            __dov_i=$((__dov_i + 1))
+        done
+    else
+        __dov_rc=1
+    fi
+    if [ -n "$2" ]; then
+        __shlibs_retvar "$2" "$__dov_v"
+    elif [ "$__dov_rc" = 0 ]; then
+        printf '%s\n' "$__dov_v"
+    fi
+    return "$__dov_rc"
+}

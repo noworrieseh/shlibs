@@ -1,0 +1,7 @@
+
+shlibs.log "Entered"
+
+shlibs.import rand.rand
+shlibs.import rand.random     # imports rand.rand itself too
+
+shlibs.log "Done"

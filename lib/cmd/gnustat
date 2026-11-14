@@ -1,0 +1,184 @@
+shlibs.import cmd._helpers
+shlibs.import file.statfield
+shlibs.import shlibs.printf
+
+# cmd.gnustat [--var VAR] [-L] -c FORMAT | --format=FORMAT | --printf=FORMAT  FILE...
+#
+# GNU stat(1) syntax on every system.  On a GNU system it is the real stat, with every option.
+# Elsewhere (macOS, the BSDs) the FORMAT is filled in from one native stat call per FILE, for these
+# options and specifiers:
+#
+#   -c / --format FORMAT     one line per FILE        --printf FORMAT   no newline; \n \t \r \\ \" escapes
+#   -L / --dereference       follow symlinks
+#   %a %A    permissions: octal (644, 4755), ls-style (-rw-r--r--)    %f   raw mode in hex
+#   %F       file type (regular file, regular empty file, directory, symbolic link, fifo, socket,
+#            character special file, block special file)
+#   %s %b %B %o   size, blocks, 512 (block size of %b), I/O block size
+#   %u %U %g %G   uid, user, gid, group        %h %i %d   links, inode, device
+#   %n %N    name, quoted name ('a b', 'link' -> 'target')
+#   %X %Y %Z %W   access, modify, change, birth time (seconds since the epoch; %W is 0 if unknown)
+#   %%
+#
+# Anything else (the default output with no format, -f, -t, --terse, %x %y %z %w, widths) gives
+# status 2 and a message naming it.  With --var the whole output goes to VAR.
+# Status 0; 1 when a FILE cannot be read (the others are still shown) or none is given; 2 as above.
+#
+# One file for every shell.  Setting __SHLIBS_STAT_RENDER=1 makes it format itself even on a GNU
+# system (the tests use it).
+__cmd_gnustat() {
+    __cmd_takevar "$@" || return 2
+    shift "$__cmd_shift"
+    __cgs_v=$__cmd_var
+    __cmd_flavor
+    if [ "$__SHLIBS_CMD_FLAVOR" = gnu ] && [ -z "${__SHLIBS_STAT_RENDER:-}" ]; then
+        set -- "$__cgs_v" stat "$@"
+        unset __cgs_v
+        __cmd_binary "$@"
+        return
+    fi
+    __cgs_f=
+    __cgs_has=
+    __cgs_nl=1
+    __cgs_L=
+    while [ $# -gt 0 ]; do
+        case $1 in
+            -c|--format)  [ $# -ge 2 ] || { __cmd_gnustat_bad "$1 needs a FORMAT"; return 2; }
+                          __cgs_f=$2; __cgs_has=1; __cgs_nl=1; shift 2 ;;
+            --format=*)   __cgs_f=${1#--format=}; __cgs_has=1; __cgs_nl=1; shift ;;
+            -c?*)         __cgs_f=${1#-c}; __cgs_has=1; __cgs_nl=1; shift ;;
+            --printf)     [ $# -ge 2 ] || { __cmd_gnustat_bad "--printf needs a FORMAT"; return 2; }
+                          __cgs_f=$2; __cgs_has=1; __cgs_nl=; shift 2 ;;
+            --printf=*)   __cgs_f=${1#--printf=}; __cgs_has=1; __cgs_nl=; shift ;;
+            -L|--dereference) __cgs_L=1; shift ;;
+            --) shift; break ;;
+            -?*) __cmd_gnustat_bad "option not supported on this system: $1"; return 2 ;;
+            *) break ;;
+        esac
+    done
+    if [ -z "$__cgs_has" ]; then __cmd_gnustat_bad "only -c, --format or --printf output on this system"; return 2; fi
+    if [ $# -eq 0 ]; then printf 'cmd.gnustat: missing operand\n' >&2; __cmd_gnustat_clean; return 1; fi
+    __cgs_out=
+    __cgs_rc=0
+    for __cgs_file in "$@"; do
+        if ! __file_statall "$__cgs_file" "$__cgs_L"; then
+            printf "cmd.gnustat: cannot stat '%s'\n" "$__cgs_file" >&2
+            __cgs_rc=1
+            continue
+        fi
+        __cmd_gnustat_render || { __cgs_rc=2; break; }
+        __cgs_out=$__cgs_out$__cgs_r
+        [ -z "$__cgs_nl" ] || __cgs_out=$__cgs_out'
+'
+    done
+    set -- "$__cgs_v" "$__cgs_out" "$__cgs_rc"
+    __cmd_gnustat_clean
+    if [ "$3" = 2 ]; then return 2; fi
+    if [ -n "$1" ]; then __shlibs_retvar "$1" "$2" raw; else printf '%s' "$2"; fi
+    return "$3"
+}
+
+__cmd_gnustat_bad() {
+    printf 'cmd.gnustat: %s\n' "$1" >&2
+    __cmd_gnustat_clean
+}
+
+__cmd_gnustat_clean() {
+    unset __cgs_v __cgs_f __cgs_has __cgs_nl __cgs_L __cgs_out __cgs_rc __cgs_file __cgs_r __cgs_s \
+          __cgs_c __cgs_t
+}
+
+# __cmd_gnustat_render   __cgs_f filled in from __fst_* for __cgs_file, into __cgs_r; status 1 (with a
+# message) for a specifier it cannot fill in
+__cmd_gnustat_render() {
+    __cgs_r=
+    __cgs_s=$__cgs_f
+    while :; do
+        case $__cgs_s in
+            *%*) ;;
+            *) __cmd_gnustat_lit "$__cgs_s"; return 0 ;;
+        esac
+        __cmd_gnustat_lit "${__cgs_s%%\%*}"
+        __cgs_s=${__cgs_s#*\%}
+        __cgs_c=${__cgs_s%"${__cgs_s#?}"}
+        __cgs_s=${__cgs_s#?}
+        case $__cgs_c in
+            %) __cgs_t=% ;;
+            a) __cgs_t=$__fst_perm
+               while :; do case $__cgs_t in 0?*) __cgs_t=${__cgs_t#0} ;; *) break ;; esac; done ;;
+            A) __file_symmode; __cgs_t=$__fst_sym ;;
+            f) __cmd_gnustat_typebits
+               # the octal digits of __fst_perm by hand: zsh does not read a leading 0 as octal
+               __cgs_c=$__fst_perm
+               __cgs_c=$(( ${__cgs_c%???} * 512 + ${__cgs_c#?} / 100 % 10 * 64 + ${__cgs_c#??} / 10 % 10 * 8 + ${__cgs_c#???} ))
+               shlibs.printf __cgs_t '%x' "$(( (__cgs_t << 12) | __cgs_c ))" ;;
+            F) case $__fst_type in
+                   file) if [ "$__fst_size" = 0 ]; then __cgs_t='regular empty file'; else __cgs_t='regular file'; fi ;;
+                   dir) __cgs_t=directory ;; link) __cgs_t='symbolic link' ;; fifo) __cgs_t=fifo ;;
+                   socket) __cgs_t=socket ;; char) __cgs_t='character special file' ;;
+                   block) __cgs_t='block special file' ;; *) __cgs_t='weird file' ;;
+               esac ;;
+            s) __cgs_t=$__fst_size ;;   b) __cgs_t=$__fst_blocks ;;  B) __cgs_t=512 ;;
+            o) __cgs_t=$__fst_blksize ;; u) __cgs_t=$__fst_uid ;;    U) __cgs_t=$__fst_user ;;
+            g) __cgs_t=$__fst_gid ;;    G) __cgs_t=$__fst_group ;;   h) __cgs_t=$__fst_nlink ;;
+            i) __cgs_t=$__fst_ino ;;    d) __cgs_t=$__fst_dev ;;     n) __cgs_t=$__cgs_file ;;
+            X) __cgs_t=$__fst_atime ;;  Y) __cgs_t=$__fst_mtime ;;   Z) __cgs_t=$__fst_ctime ;;
+            W) __cgs_t=$__fst_btime ;;
+            N) __cmd_stat_quote "$__cgs_file"; __cgs_t=$__cst_q
+               if [ "$__fst_type" = link ] && [ -z "$__cgs_L" ]; then
+                   __cmd_stat_quote "$(command readlink -- "$__cgs_file")"
+                   __cgs_t="$__cgs_t -> $__cst_q"
+               fi ;;
+            *) printf "cmd.gnustat: format not supported on this system: %%%s\n" "$__cgs_c" >&2
+               return 1 ;;
+        esac
+        __cgs_r=$__cgs_r$__cgs_t
+    done
+}
+
+# literal text of the format; --printf decodes backslash escapes in it
+__cmd_gnustat_lit() {
+    if [ -n "$__cgs_nl" ]; then
+        __cgs_r=$__cgs_r$1
+        return 0
+    fi
+    set -- "$1"
+    while :; do
+        case $1 in
+            *\\*) ;;
+            *) __cgs_r=$__cgs_r$1; return 0 ;;
+        esac
+        __cgs_r=$__cgs_r${1%%\\*}
+        set -- "${1#*\\}"
+        case $1 in
+            n*) __cgs_r=$__cgs_r'
+' ;;
+            t*) __cgs_r=$__cgs_r'	' ;;
+            r*) __cgs_r=$__cgs_r$(printf '\r') ;;
+            \\*|\"*) __cgs_r=$__cgs_r${1%"${1#?}"} ;;
+            '') __cgs_r=$__cgs_r'\'; return 0 ;;
+            *) __cgs_r=$__cgs_r'\'${1%"${1#?}"} ;;
+        esac
+        set -- "${1#?}"
+    done
+}
+
+# the S_IFMT number of __fst_type, in __cgs_t
+__cmd_gnustat_typebits() {
+    case $__fst_type in
+        fifo) __cgs_t=1 ;; char) __cgs_t=2 ;; dir) __cgs_t=4 ;; block) __cgs_t=6 ;;
+        file) __cgs_t=8 ;; link) __cgs_t=10 ;; socket) __cgs_t=12 ;; *) __cgs_t=0 ;;
+    esac
+}
+
+# __cmd_stat_quote TEXT   TEXT in single quotes, a ' inside written '\'' (GNU's shell-escape style for
+# plain names), in __cst_q.  Shared with cmd.bsdstat.
+__cmd_stat_quote() {
+    __cst_q=
+    set -- "$1"
+    while :; do
+        case $1 in
+            *\'*) __cst_q=$__cst_q${1%%\'*}"'\\''"; set -- "${1#*\'}" ;;
+            *) __cst_q="'$__cst_q$1'"; return 0 ;;
+        esac
+    done
+}

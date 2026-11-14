@@ -1,0 +1,13 @@
+
+# env.isexported NAME   status 0 when NAME is exported (set and marked for export); 1 when it is not
+# (or is unset); 2 for a bad NAME.
+#
+# Default (bash 3, bash 4.3, sh): a child /bin/sh is asked whether it has NAME, since a child sees
+# exactly the exported variables (one process).  Parsing `export -p` instead would need no exec, but a
+# value holding a newline and `export NAME=` would fool it.  bash 4.4+ reads ${NAME@a} and zsh
+# ${(t)NAME}, with no process (isexported.bash, isexported.zsh).
+__env_isexported() {
+    shlibs.isvarname "$1" || return 2
+    eval "[ -n \"\${$1+x}\" ]" || return 1
+    command /bin/sh -c "[ -n \"\${$1+x}\" ]"
+}

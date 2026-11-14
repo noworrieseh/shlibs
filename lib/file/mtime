@@ -1,9 +1,9 @@
-shlibs.import cmd.stat
+shlibs.import file.statfield
 
-# file.mtime FILE [OUTVAR]   when FILE was last modified, in seconds since the epoch (cmd.stat -f
+# file.mtime FILE [OUTVAR]   when FILE was last modified, in seconds since the epoch (file.statfield
 # mtime).  Status 0; 1 when FILE does not exist; 2 for a bad OUTVAR.
 __file_mtime() {
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
     [ -n "$1" ] || return 1
-    __cmd_stat -f mtime -v "$2" -- "$1"
+    __file_statfield mtime "$1" "$2"
 }

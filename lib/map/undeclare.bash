@@ -5,7 +5,7 @@ __map_undeclare() {
     [[ -v ${1}__ro ]] && return 1   # map.readonly
     local __map_u_i   # prefixed: a local named like the map would be unset instead of the map
     unset "$1"
-    for __map_u_i in get set delete keys values has undeclare; do
+    for __map_u_i in get set delete keys values has equals istrue isfalse undeclare; do
         unalias "$1.$__map_u_i" 2>/dev/null
     done
     return 0

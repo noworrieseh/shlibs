@@ -1,52 +1,107 @@
-# lib/env: what shell are we in, and random numbers
+# lib/env: the script's environment
 
-| function | status 0 when |
+Environment variables, `.env` files, which shell is running, the session and the user. Random numbers
+moved to lib/rand: `env.rand` and `env.random` remain as aliases of `rand.rand` and `rand.random` (the
+files set `SHLIBS_ALIAS`, so the alias points straight at `__rand_rand` / `__rand_random` and costs
+nothing extra). The machine itself (OS, architecture, CPUs, host name) is lib/sys.
+
+## Variables
+
+| function | meaning |
 |---|---|
-| `env.isbash` | `SHLIBS_SHELL` is `bash` |
-| `env.iszsh` | `SHLIBS_SHELL` is `zsh` |
-| `env.isbash3` | the shell is bash and `BASH_VERSINFO[0]` is 3 |
+| `env.get [-d DEFAULT] NAME [OUTVAR]` | the value; an unset NAME gives `''` and status 1 (set but empty is status 0); `-d` gives DEFAULT, status 0, for an unset NAME |
+| `env.set NAME VALUE` | assign; VALUE never passes through eval |
+| `env.unset NAME...` | unset; nothing is unset if one NAME is refused |
+| `env.export NAME [VALUE]` | export (assigning VALUE first when given), in the global scope |
+| `env.isset NAME` | set, even if empty |
+| `env.isexported NAME` | set and exported |
+| `env.default NAME VALUE` | assign only when unset or empty (`: "${NAME:=VALUE}"`, checked) |
+| `env.require [-q] NAME...` | status 1, and one line `env.require: not set: A B` on stderr, when any is unset or empty |
+| `env.names ARRAY` | the exported names into an array.* array |
+| `env.load [-o] [-n] FILE` | read a `.env` file without running it (below) |
+| `env.save FILE NAME...` | write NAMEs as a `.env` file that `env.load` reads back |
+| `env.with NAME=VALUE... -- COMMAND [ARG...]` | run COMMAND with the NAMEs set and exported, then put each back (value and export state, or unset) |
 
-These are the only functions allowed to look at which shell is running, besides the per-shell file
-selection in `lib/shlibs/import` and the detection in `shlibs`. Library code should not call them to
-branch: put the difference in a `.bash` / `.zsh` file or behind `shlibs.compat` instead (see AGENTS.md).
-There are no per-shell variants of these files: they only compare shlibs' own variables.
-Tests: `test/unit/env/is*.test.sh`.
+Every NAME is checked with `shlibs.isvarname` before it reaches `eval`, and values only ever pass through
+variables. `set`, `unset`, `export`, `default`, `load` and `with` also refuse the names in `__env_special`
+(status 2, or 1 with a message for `load`): bash's and zsh's read-only and acting variables (`UID`,
+`EUID`, `PPID`, `BASHOPTS`, `RANDOM`, `SECONDS`, `OPTIND` ...; assigning a read-only one is a fatal error
+in POSIX mode, and zsh's `UID` tries to change the user), shlibs' own `SHLIBS_*`, and `__*` internals.
 
-## Random numbers
+### .env files (`env.load`)
+
+```
+# comment                     (blank lines too)
+NAME=value                    unquoted: blanks around the value and a ` #comment` are dropped
+NAME='value'                  literal
+NAME="va\"lue\n"              escapes \" \\ \$ \n \t \r
+export NAME=value             the prefix is accepted
+```
+
+Nothing is expanded (`$HOME` stays `$HOME`) and nothing is run: `$(...)` and backquotes are text. A quoted
+value ends on its own line; after the closing quote only blanks or a comment may follow. CR LF line ends
+are accepted. The whole file is parsed before anything is assigned, so a bad line (reported as
+`env.load: FILE:LINE: reason` on stderr, status 1) changes nothing. Variables already set are kept unless
+`-o`; the loaded ones are exported unless `-n`. `env.save` writes `NAME="..."` with `\ " $` newline, tab and
+CR escaped, which `env.load` decodes back to the same values.
+
+### env.with
+
+`NAME=value command` is exact for an external command, but for a function or builtin POSIX lets the
+assignment outlast the call, and bash does exactly that in POSIX mode (the sh target). `env.with` saves
+each NAME (set or not, its value, exported or not), sets and exports it, runs COMMAND in the current shell,
+then restores: an unset NAME is unset again, an unexported one is unset and reassigned so it is no longer
+exported. The saved state lives in variables named by nesting depth (`__ewt_<depth>_...`), so COMMAND may
+call `env.with` itself. Status is COMMAND's.
+
+## Shell and session
+
+| function | status 0 / result |
+|---|---|
+| `env.isbash` | `SHLIBS_SHELL` is bash (POSIX mode included) |
+| `env.iszsh` | `SHLIBS_SHELL` is zsh |
+| `env.isbash3` | bash older than 4.3, the versions shlibs gives its `.bash3` files (also /bin/sh on macOS: bash 3.2) |
+| `env.issh` | the POSIX target (`SHLIBS_SHELL_INT` is sh) |
+| `env.shell [OUTVAR]` | `bash`, `bash3`, `zsh` or `sh`: the loader's name for the shell |
+| `env.shellversion [OUTVAR]` | `$BASH_VERSION` or `$ZSH_VERSION`, as the shlibs script recorded it |
+| `env.isinteractive` | `i` in `$-` |
+| `env.islogin` | a login shell: bash's `login_shell`, zsh's `[[ -o login ]]` (islogin.zsh), or `$0` starting with `-` |
+| `env.istty [FD]` | FD (default 1) is a terminal |
+| `env.usecolor [FD]` | colour output: no if `NO_COLOR` is set; yes if `CLICOLOR_FORCE` is set and not 0; no if `TERM` is dumb or unset; else whether FD is a terminal |
+| `env.isci` | `CI` set and not `false`/`0`, or `JENKINS_URL`, `TEAMCITY_VERSION`, `TF_BUILD`, `CODEBUILD_BUILD_ID`, or `BUILD_ID` with `BUILD_NUMBER` |
+| `env.isssh` | `SSH_CONNECTION`, `SSH_CLIENT` or `SSH_TTY` set |
+
+Library code still should not branch on the shell with these: put the difference in a `.bash` / `.zsh` file
+or behind `shlibs.compat` (AGENTS.md). They are for scripts.
+
+`env.isbash3` used to test only `BASH_VERSINFO[0] == 3`, which said no for bash 4.0 to 4.2 although shlibs
+loads `.bash3` files for them; it now makes the same test as the shlibs script, from `BASH_VERSION`, so the
+default file has no array syntax.
+
+## User
 
 | function | result |
 |---|---|
-| `env.rand [OUTVAR]` | a pseudo-random integer 0..32767, like `$RANDOM` |
-| `env.random [[MIN] MAX] [OUTVAR]` | a uniform integer from MIN to MAX inclusive; no bounds: 0..2^30-1; MAX only: 0..MAX |
+| `env.uid [OUTVAR]` | the effective uid: `$EUID` (bash, zsh; no process), else `id -u` |
+| `env.isroot` | status 0 when the uid is 0 |
+| `env.user [OUTVAR]` | `$USER`, else `$LOGNAME`, else `id -un` |
+| `env.home [OUTVAR]` | `$HOME`, else the user's home from the user database (`path.expanduser "~user"`) |
+| `env.tmpdir [OUTVAR]` | `$TMPDIR` if it is a writable directory (trailing `/` dropped), else `/tmp`; status 1 when neither is writable |
 
-Both print the value, or assign it to OUTVAR (through `shlibs.retvar`). A trailing argument that is not an
-integer is OUTVAR, so `env.random 6 r` is 0..6 into `r`. Status 2 on a bad OUTVAR name; `env.random` also
-returns 2 for a bound that is not a decimal integer of at most 18 digits, MIN > MAX, MAX - MIN of 2^60 or
-more, or more than three arguments. Neither is suitable for passwords, keys or tokens.
+## Files (naming rule: see AGENTS.md)
 
-| file | used by | how |
+| module | default | per-shell |
 |---|---|---|
-| `rand` | default (sh) | the shell's own `$RANDOM` if reading it twice gives two values (ksh, mksh, busybox ash); otherwise a 31-bit LCG (ANSI C `rand()` constants, top 15 bits returned) in `__env_rand_state`, seeded on the first call from `$$` and `date +%s` (one process, once) |
-| `rand.bash`, `rand.bash3` | bash, bash 3 | `$RANDOM`; `.bash3` sources `.bash` |
-| `rand.zsh` | zsh | `$RANDOM`, reseeded once per subshell (see below) |
-| `random` | every shell | portable; built on `env.rand`, which it imports itself |
+| `isexported` | a child `/bin/sh` is asked for `${NAME+x}` (exact: a child sees only exported variables; one process) | `.bash` (4.4+): `${NAME@a}`, falling back to the default on 4.3; `.zsh`: `${(Pt)NAME}`; no process |
+| `names` | `export -p`, one subshell; a value holding a newline and `export X=` text can add a name | `.zsh`: `$parameters`, no process |
+| `islogin` | `$0`, then `shopt -q login_shell` | `.zsh`: `[[ -o login ]]` |
+| `rand`, `random` | aliases of lib/rand (`SHLIBS_ALIAS`) | — |
+| all others | one file for every shell | — |
 
-`env.random` draws k = 1..4 values of 15 bits from `env.rand` (the fewest that cover MAX - MIN + 1 values),
-rejects a draw at or above the largest multiple of MAX - MIN + 1 below 2^(15k), and returns
-MIN + draw % (MAX - MIN + 1), so there is no modulo bias. At most half the draws are rejected; a die
-(1..6) needs one draw and rejects 2 values in 32768. Bounds are normalised before arithmetic so `08` is 8,
-not an octal error. 18 digits keeps MAX - MIN inside 64-bit arithmetic.
+`__env_special` and `__env_cr` (a carriage return, from `$'\r'` with no process where the shell has it, else
+one `printf` when `set` is sourced) live in `set`; `unset`, `export`, `default`, `load`, `save` and `with`
+import it. Temporaries in the default files use a per-function prefix (`__eg_`, `__eld_`, `__ewt_` ...) and
+are unset before the result is stored.
 
-Gotchas:
-
-- zsh does not reseed `$RANDOM` in a subshell, and reading it there does not advance the parent, so
-  `$(echo $RANDOM)` gives the same number every time. `rand.zsh` reseeds on the first call in each subshell
-  (`ZSH_SUBSHELL` > 0) from the inherited state xor `$sysparams[pid]` (zsh/system, loaded when the file is
-  sourced), so `x=$(env.rand)` and `x=$(env.random 1 6)` vary. Without zsh/system it would repeat.
-- bash reseeds `$RANDOM` in subshells itself.
-- The emulated default cannot fix print mode: `$(env.rand)` advances the state only in the subshell, so
-  repeated calls print the same number. Use OUTVAR (also much faster: no fork).
-- `env.random` uses globals named `__env_random_*` and unsets them before returning.
-
-Tests: `test/unit/env/rand.test.sh`, `test/unit/env/random.test.sh` (ranges, every face of a die, negative
-and 4-draw ranges, leading zeros, print mode varying in a subshell, usage errors, no leaked globals).
+Tests: `test/unit/env` (one file per module, each with `test_perf`). `env.islogin` starts a login shell of
+the kind under test (not for sh, which has no `-l`).

@@ -1,41 +1,26 @@
+# cmd.head for bash (and bash 3): the front end of the default file, with __cmd_head_one in builtins:
+# a read loop for lines, read -N for bytes, in the C locale so a byte is a byte.
+. "${SHLIBS_LIB}/cmd/head"
 
-__cmd_head() {
-    local __mode="n" __count=10 __var="" __line __out="" __i=0
-    local OPTIND=1 __opt
-
-    while getopts ":n:c:v:" __opt; do
-        case "$__opt" in
-            n) __mode="n"; __count="$OPTARG" ;;
-            c) __mode="c"; __count="$OPTARG" ;;
-            v) __var="$OPTARG" ;;
-            *) return 2 ;;
-        esac
-    done
-    shift $((OPTIND - 1))
-
-    # Open file on FD 3 if provided, otherwise read from stdin (FD 0)
-    if [[ -n "$1" ]]; then
-        [[ -r "$1" ]] || return 1
-        exec 3<"$1"
+__cmd_head_one() {
+    local LC_ALL=C __chd_line
+    local -i __chd_i=0
+    __chd_o=
+    if [[ $3 != - ]]; then
+        exec 3<"$3"
     else
         exec 3<&0
     fi
-
-    if [[ "$__mode" == "n" ]]; then
-        while (( __i < __count )) && IFS= read -r __line <&3; do
-            __out+="${__line}"$'\n'
-            ((__i++))
+    if [[ $1 == n ]]; then
+        while (( __chd_i < $2 )) && IFS= read -r __chd_line <&3; do
+            __chd_o+=$__chd_line$'\n'
+            ((__chd_i++))
         done
-        # Handle files whose final line lacks a trailing newline
-        if (( __i < __count )) && [[ -n "$__line" ]]; then
-            __out+="$__line"
+        if (( __chd_i < $2 )) && [[ -n $__chd_line ]]; then
+            __chd_o+=$__chd_line
         fi
-    else
-        # Read exact byte/character count (-c)
-        IFS= read -r -n "$__count" -d '' __out <&3
+    elif (( $2 > 0 )); then
+        IFS= read -r -d '' -n "$2" __chd_o <&3
     fi
-
     exec 3<&-
-    shlibs.retvar "$__var" "$__out" 1
-
 }

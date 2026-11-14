@@ -6,19 +6,11 @@ shlibs.import docopt map
 #shlibs.import docopt.read
 #shlibs.import docopt.parse
 
-# __cmd_shlibs_is KEY: is the parsed value of KEY "true"?  Reads DOCOPT through
-# map.get, which works wherever lib/map does (a native ${DOCOPT[KEY]} would not on bash 3).
-__cmd_shlibs_is() {
-    local _v
-    map.get DOCOPT "$1" _v
-    [ "$_v" = "true" ]
-}
-
 __cmd_shlibs() {
     shlibs.log "$*"
 
     # The usage text is in the shlibs script itself.  $0 is the function name in zsh.
-    USAGE=$(__docopt_read "${SHLIBS_SRC:-$0}")
+    docopt.read "${SHLIBS_SRC:-$0}" USAGE
     # No arguments matches none of the usage patterns: show the usage, as --help does.
     (( $# )) || set -- --help
     docopt.parse "$USAGE" "$@" || return $?
@@ -27,35 +19,35 @@ __cmd_shlibs() {
     #    printf '%20s = %s\n' "$key" "${DOCOPT["$key"]}"
     #done
 
-    if __cmd_shlibs_is list; then
+    if docopt.enabled list; then
         for _lib in $(ls "${SHLIBS_LIB}"); do
             echo "Library: $_lib"
         done
-    elif __cmd_shlibs_is info; then
+    elif docopt.enabled info; then
         echo info
 
-    elif __cmd_shlibs_is add; then
+    elif docopt.enabled add; then
         local _name
-        map.get DOCOPT "<url>" _name
+        docopt.value "<url>" _name
         shlibs.import "${_name}"
 
-    elif __cmd_shlibs_is remove; then
+    elif docopt.enabled remove; then
         local _name
-        map.get DOCOPT "<name>" _name
+        docopt.value "<name>" _name
         if [ -e "${SHLIBS_LIB}/${_name}" ]; then
             rm -fr "${SHLIBS_LIB}/${_name}"
             echo "Package ${_name} removed"
         else
             echo "Package ${_name} not installed"
         fi
-    elif __cmd_shlibs_is help; then
+    elif docopt.enabled help; then
         local _name
-        map.get DOCOPT "<package>" _name
+        docopt.value "<package>" _name
         local _pkg="${SHLIBS_LIB}/${_name}/__init__"
-        USAGE=$(__docopt_read "${_pkg}")
+        docopt.read "${_pkg}" USAGE
         docopt.parse "$USAGE" "--help"
 
-    elif __cmd_shlibs_is clean; then
+    elif docopt.enabled clean; then
         echo "Clean installation ${SHLIBS_LIB}"
         rm -fr "${SHLIBS_LIB}"
 

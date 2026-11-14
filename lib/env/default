@@ -1,0 +1,11 @@
+shlibs.import env.set
+
+# env.default NAME VALUE   set NAME to VALUE when it is unset or empty, and leave it alone otherwise:
+# the checked form of `: "${NAME:=VALUE}"`.  The export attribute is left as it is.
+# Status 0; 2 for a bad NAME, a special or read-only shell variable, or not exactly two arguments.
+__env_default() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    __env_special "$1" && return 2
+    eval "[ -n \"\${$1:-}\" ]" || eval "$1=\$2"
+}

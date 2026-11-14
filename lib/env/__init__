@@ -1,10 +1,40 @@
 
+# The environment of the script: its variables, .env files, which shell it runs in, its session and
+# its user (see DESIGN.md).  Random numbers moved to lib/rand; env.rand and env.random remain as
+# aliases of rand.rand and rand.random.
+
 shlibs.log "Entered"
 
 shlibs.import env.isbash
 shlibs.import env.iszsh
 shlibs.import env.isbash3
-shlibs.import env.rand
-shlibs.import env.random     # imports env.rand itself too
+shlibs.import env.issh
+shlibs.import env.shell
+shlibs.import env.shellversion
+shlibs.import env.set          # first of the variable functions: __env_special
+shlibs.import env.get
+shlibs.import env.unset
+shlibs.import env.export
+shlibs.import env.isset
+shlibs.import env.isexported
+shlibs.import env.default
+shlibs.import env.require
+shlibs.import env.names
+shlibs.import env.load
+shlibs.import env.save
+shlibs.import env.with
+shlibs.import env.isinteractive
+shlibs.import env.islogin
+shlibs.import env.istty
+shlibs.import env.usecolor
+shlibs.import env.isci
+shlibs.import env.isssh
+shlibs.import env.uid
+shlibs.import env.isroot
+shlibs.import env.user
+shlibs.import env.home
+shlibs.import env.tmpdir
+shlibs.import env.rand         # alias of rand.rand
+shlibs.import env.random       # alias of rand.random
 
 shlibs.log "Done"

@@ -1,11 +1,29 @@
+shlibs.import cmd._helpers
 
-# cmd.cat [FILE...]   like cat: copy the FILEs (stdin for none, or for a FILE that is -) to stdout,
-# byte for byte, NUL bytes included.  Status 0; 1 when a FILE cannot be read (the others are still
-# copied, as cat does).  No options.
+# cmd.cat [--var VAR] [-n] [-b] [-s] [-u] [FILE...]
 #
-# Portable default: POSIX sh has no read that keeps NUL bytes, so this runs cat itself (one
-# process).  cat.bash (cat.bash3 and cat.zsh source it) copies with read -d '' and printf, without
-# a process.
+# cat(1): copy the FILEs (stdin for none, or for a FILE that is -) to stdout, byte for byte, NUL
+# bytes included.  -n numbers the lines ("%6d\t"; each FILE from 1 on BSD, across the FILEs on GNU,
+# as this system's cat does), -b numbers only the
+# lines that are not empty, -s squeezes runs of empty lines into one, -u is accepted (output is not
+# buffered anyway).  Any other option gives status 2.  --var VAR stores the output in VAR (a shell
+# variable cannot hold a NUL byte: the text after one is lost there).
+# Status 0; 1 when a FILE cannot be read (the others are still copied, as cat does); 2 for a bad
+# option or VAR.
+#
+# Default (POSIX sh): sh has no read that keeps NUL bytes, so after the options are checked this runs
+# cat (one process): the one case where POSIX sh is the only limitation.  cat.bash (cat.bash3 and
+# cat.zsh source it) does everything in shell code.
 __cmd_cat() {
-    command cat -- "$@"
+    __cmd_takevar "$@" || return 2
+    shift "$__cmd_shift"
+    for __cct_a in "$@"; do
+        case $__cct_a in
+            --|-|""|[!-]*) break ;;
+            -*[!nbsu]*) unset __cct_a; __cmd_unsupported cat "$__cct_a"; return 2 ;;
+        esac
+    done
+    unset __cct_a
+    set -- "$__cmd_var" cat "$@"
+    __cmd_binary "$@"
 }

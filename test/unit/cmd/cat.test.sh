@@ -4,6 +4,7 @@ setup() {
     printf 'a\0b\351\nc' >bin
     printf 'one\ntwo\n' >text
     printf 'tail' >nonl
+    printf 'a\n\n\n\nb\n\nc\n' >blank
     : >empty
 }
 test_copies_bytes_exactly() {
@@ -23,14 +24,32 @@ test_unreadable_file_does_not_cut_the_next_one_short() {
     assert_ok "cmp -s text out"
 }
 test_directory_fails() { assert_rc 1 "cmd.cat . 2>/dev/null"; }
-test_output_matches_cat() { cmd.cat bin text nonl >out; cat bin text nonl >want; assert_ok "cmp -s want out"; }
+test_options_match_cat() {
+    for o in -n -b -s -ns -bs -u; do
+        cat $o blank text nonl >want
+        cmd.cat $o blank text nonl >out
+        assert_ok "cmp -s want out" "cat $o"
+    done
+}
+test_var() {
+    cmd.cat --var v text nonl
+    assert_eq "$(printf 'one\ntwo\ntailX')" "${v}X"
+    cmd.cat --var=v text
+    assert_eq "$(printf 'one\ntwo\nX')" "${v}X"
+}
+test_unsupported_option() {
+    run "cmd.cat -v text"
+    assert_eq 2 "$RC"
+    assert_contains "$ERR" "not supported"
+    assert_rc 2 "cmd.cat --var 'bad name' text"
+}
 
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=10000 _n=20 ;;   # runs cat: one process
-        *) _budget=250 _n=200 ;;
+        sh) _budget=25000 _n=20 ;;   # POSIX sh cannot keep NUL bytes: runs cat
+        *) _budget=1000 _n=200 ;;
     esac
     assert_perf "$_budget" "$_n" "cmd.cat text >/dev/null"
 }

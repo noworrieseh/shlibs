@@ -1,50 +1,50 @@
 #
 #shlibs.import docopt
 
+# docopt.read FILE [OUTVAR]
+#
+# The usage text of FILE: the first comment block that starts with a line `# Usage:` and ends at the
+# first empty line, with one level of comment markup (`# ` or `#`) removed from each line.  Printed
+# one line each, the closing empty line included; with OUTVAR it is stored there instead, without
+# that closing line (the same text as "$(docopt.read FILE)").  A FILE with no such block gives
+# nothing.
+# Status 0; 1 when FILE cannot be read; 2 for no FILE or a bad OUTVAR.
+#
+# One file for every shell: a read loop with builtins only, no process (it was awk).  A last line
+# without a newline is still read.
 __docopt_read() {
-
     shlibs.log "Arg $*"
-    local myfname=$1
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -r "$1" ] && [ ! -d "$1" ] || return 1
 
-    # filter the first block starting at a "# Usage:" and ending at an empty line
-    # one level of comment markup is removed.
-    awk '
-        BEGIN { u=0; l=0 }
-        # we catch the first Usage: match
-        /^# Usage:/ {
-            if(u == 0)
-            {
-                u=1
-            }
-        }
+    local __dor_line __dor_in=0 __dor_text="" __dor_nl="
+"
+    while IFS= read -r __dor_line || [ -n "$__dor_line" ]; do
+        if [ "$__dor_in" = 0 ]; then
+            case $__dor_line in
+                "# Usage:"*) __dor_in=1 ;;
+                *) continue ;;
+            esac
+        fi
+        case $__dor_line in
+            "") __dor_text=$__dor_text$__dor_nl; break ;;    # only a truly empty line ends it
+            "# "*) __dor_line=${__dor_line#"# "} ;;
+            "#"*)  __dor_line=${__dor_line#"#"} ;;
+        esac
+        __dor_text=$__dor_text$__dor_line$__dor_nl
+    done < "$1"
 
-        # match all lines. (Usage: is also matched)
-        {
-            if(u == 1) {
-                # append to an array
-                usage[l]=$0
-                l++
-            }
-        }
-
-        # empty line
-        /^$/ {
-            if(u == 1)
-            {
-                # stop parsing when empty line found
-                u=2
-            }
-        }
-
-        # display result and format output
-        END {
-            for(i=0; i<l; i++) {
-                # remove comment (see issue #47)
-                sub("^# ", "", usage[i])
-                sub("^#", "", usage[i])
-                print usage[i]
-            }
-        }
-        ' < "$myfname"
-
+    if [ -n "$2" ]; then
+        # what $(...) would keep: no trailing newlines
+        while :; do
+            case $__dor_text in
+                *"$__dor_nl") __dor_text=${__dor_text%"$__dor_nl"} ;;
+                *) break ;;
+            esac
+        done
+        __shlibs_retvar "$2" "$__dor_text"
+    else
+        printf '%s' "$__dor_text"
+    fi
 }

@@ -1,0 +1,6 @@
+
+# env.shell [OUTVAR]   the shell shlibs is running in, as its file-selection name: bash, bash3 (bash
+# older than 4.3), zsh or sh (POSIX target).  Status 0; 2 for a bad OUTVAR.
+__env_shell() {
+    __shlibs_retvar "$1" "$SHLIBS_SHELL_INT"
+}

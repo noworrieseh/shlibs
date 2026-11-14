@@ -9,7 +9,7 @@ shlibs.import bytes.write bytes.read cmd.mktemp
 __crypto_sha256() {
     [ $# -eq 2 ] || return 2
     command -v openssl >/dev/null 2>&1 || { printf 'crypto.sha256: needs openssl in this shell\n' >&2; return 1; }
-    cmd.mktemp -v __crypto_sha256_in crypto || return 1
+    cmd.mktemp --var __crypto_sha256_in -p "" crypto.XXXXXXXXXX || return 1
     bytes.write "$1" "$__crypto_sha256_in" || { rm -f "$__crypto_sha256_in"; return 2; }
     openssl dgst -sha256 -binary "$__crypto_sha256_in" >"$__crypto_sha256_in.out" 2>/dev/null &&
         bytes.read "$__crypto_sha256_in.out" "$2"

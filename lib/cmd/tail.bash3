@@ -1,0 +1,3 @@
+
+# bash 3.2 has arrays and read -d '': same as bash.
+. "${SHLIBS_LIB}/cmd/tail.bash"

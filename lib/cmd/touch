@@ -1,39 +1,54 @@
+shlibs.import cmd._helpers
 
-# cmd.touch [-c] FILE...
+# cmd.touch [--var VAR] [-c] FILE...
 #
-# Like touch(1) without options: create each FILE that does not exist (empty), and set the times of
-# each one that does to now.  -c does not create missing files.  Creating needs no process (`: >>`);
-# only an existing FILE runs touch(1), the shell cannot set times.
-# Status 0; 1 when a FILE could not be created or touched (the others are still done); 2 for a bad
-# option or no FILE.
+# touch(1) as far as shell code can go: create each FILE that does not exist, empty (`: >>`, no
+# process); -c does not create missing files.  No shell can set the times of a file, so a FILE that
+# already exists gives status 2 with a message, as does any option other than -c (-a, -m, -r, -t, -d
+# ...).  touch prints nothing, so --var VAR is set to the empty string (accepted so that every cmd.*
+# takes it).
+# Status 0; 1 when a FILE could not be created (the others still are); 2 for an existing FILE, a bad
+# option or VAR, or no FILE.
 __cmd_touch() {
+    __cmd_takevar "$@" || return 2
+    shift "$__cmd_shift"
+    [ -z "$__cmd_var" ] || __shlibs_retvar "$__cmd_var" ""
     __ctc_c=0
-    while :; do
-        case $1 in
-            -c) __ctc_c=1; shift ;;
-            --) shift; break ;;
-            -?*) unset __ctc_c; return 2 ;;
-            *)  break ;;
+    __ctc_k=0
+    for __ctc_a in "$@"; do
+        case $__ctc_a in
+            --) __ctc_k=$((__ctc_k + 1)); break ;;
+            -c) __ctc_c=1 ;;
+            -?*) __cmd_unsupported touch "$__ctc_a"; unset __ctc_c __ctc_k __ctc_a; return 2 ;;
+            *) break ;;
         esac
+        __ctc_k=$((__ctc_k + 1))
     done
-    if [ $# -eq 0 ]; then unset __ctc_c; return 2; fi
+    shift "$__ctc_k"
+    if [ $# -eq 0 ]; then
+        printf 'cmd.touch: missing file operand\n' >&2
+        unset __ctc_c __ctc_k __ctc_a
+        return 2
+    fi
     __ctc_rc=0
     for __ctc_f in "$@"; do
         if [ -e "$__ctc_f" ] || [ -L "$__ctc_f" ]; then
-            command touch -- "$__ctc_f" 2>/dev/null || __ctc_rc=1
+            __cmd_unsupported touch "setting the times of an existing file ($__ctc_f)"
+            __ctc_rc=2
         elif [ "$__ctc_c" = 0 ]; then
             case $__ctc_f in
                 */*) __ctc_d=${__ctc_f%/*}; __ctc_d=${__ctc_d:-/} ;;
                 *)   __ctc_d=. ;;
             esac
             if [ -d "$__ctc_d" ] && [ -w "$__ctc_d" ]; then
-                : >> "$__ctc_f" || __ctc_rc=1
+                : >> "$__ctc_f" || { [ "$__ctc_rc" = 2 ] || __ctc_rc=1; }
             else
-                __ctc_rc=1
+                printf 'cmd.touch: %s: No such file or directory\n' "$__ctc_f" >&2
+                [ "$__ctc_rc" = 2 ] || __ctc_rc=1
             fi
         fi
     done
     set -- "$__ctc_rc"
-    unset __ctc_c __ctc_rc __ctc_f __ctc_d
+    unset __ctc_c __ctc_k __ctc_a __ctc_rc __ctc_f __ctc_d
     return "$1"
 }

@@ -1,91 +1,152 @@
+shlibs.import cmd._helpers
+
+# cmd.tail [--var VAR] [-n [+]N | -c [+]N | -N | +N] [-q | -v] [FILE...]
+#
+# tail(1): the last N lines (-n, default 10) or bytes (-c) of each FILE (stdin for none, or for -);
+# with +N, everything from line or byte N on.  With several FILEs each is introduced by
+# `==> FILE <==` (a blank line before all but the first); -q never prints these headers, -v always
+# does.  -N and +N are the old forms of -n N and -n +N.  Any other option (-f, -F, -r, -b, --long
+# options ...) gives status 2.  --var VAR stores the output
+# in VAR instead of printing it (exactly, trailing newlines included).
+# Status 0; 1 when a FILE cannot be read (the others are still shown); 2 for a bad VAR.
+#
+# One front end for every shell (this file).  The reading of one file is __cmd_tail_one: here a ring
+# of variables for the last lines, and for bytes the system tail, since POSIX sh cannot read a byte
+# count (its only binary; captured exactly, so the final newline the old default dropped is kept); tail.bash and tail.zsh replace
+# it with builtins only.
 __cmd_tail() {
-    __old_optind="$OPTIND"
-    __mode="n"
-    __count=10
-    __var=""
-    __out=""
-    OPTIND=1
-
-    while getopts ":n:c:v:" __opt; do
-        case "$__opt" in
-            n) __mode="n"; __count="$OPTARG" ;;
-            c) __mode="c"; __count="$OPTARG" ;;
-            v) __var="$OPTARG" ;;
-            *)
-                OPTIND="$__old_optind"
-                unset __old_optind __mode __count __var __out __opt
-                return 2
-                ;;
+    __cmd_takevar "$@" || return 2
+    shift "$__cmd_shift"
+    __ctl_v=$__cmd_var
+    __ctl_m=n
+    __ctl_n=10
+    __ctl_h=
+    __ctl_k=0
+    __ctl_x=
+    __ctl_fb=
+    for __ctl_a in "$@"; do
+        if [ -n "$__ctl_x" ]; then
+            __ctl_m=$__ctl_x; __ctl_n=$__ctl_a; __ctl_x=; __ctl_k=$((__ctl_k + 1)); continue
+        fi
+        case $__ctl_a in
+            --) __ctl_k=$((__ctl_k + 1)); break ;;
+            +[0123456789]*) [ "$__ctl_k" = 0 ] || break
+                            __ctl_m=n; __ctl_n=$__ctl_a ;;
+            ""|-|[!-]*) break ;;
+            -n|-c) __ctl_x=${__ctl_a#-} ;;
+            -n?*) __ctl_m=n; __ctl_n=${__ctl_a#-n} ;;
+            -c?*) __ctl_m=c; __ctl_n=${__ctl_a#-c} ;;
+            -q) __ctl_h=never ;;
+            -v) __ctl_h=always ;;
+            -[0123456789]*) __ctl_m=n; __ctl_n=${__ctl_a#-} ;;
+            *) __ctl_fb=$__ctl_a; break ;;
         esac
+        __ctl_k=$((__ctl_k + 1))
     done
-    shift $((OPTIND - 1))
-    OPTIND="$__old_optind"
-
-    if [ -n "$1" ] && [ ! -r "$1" ]; then
-        unset __old_optind __mode __count __var __out __opt
-        return 1
+    __ctl_from=
+    case $__ctl_n in +*) __ctl_from=1; __ctl_n=${__ctl_n#+} ;; esac
+    case $__ctl_n in ''|*[!0123456789]*) [ -n "$__ctl_fb" ] || __ctl_fb="count $__ctl_n" ;; esac
+    [ -z "$__ctl_x" ] || __ctl_fb="-$__ctl_x without a count"
+    if [ -n "$__ctl_fb" ]; then
+        __cmd_unsupported tail "$__ctl_fb"
+        __cmd_tail_clean
+        return 2
     fi
-
-    if [ "$__count" -gt 0 ] 2>/dev/null; then
-        if [ "$__mode" = "n" ]; then
-            if [ -n "$1" ]; then
-                exec 3<"$1"
-            else
-                exec 3<&0
-            fi
-
-            __nl='
+    shift "$__ctl_k"
+    [ -n "$__ctl_h" ] || { [ $# -gt 1 ] && __ctl_h=always; }
+    [ $# -gt 0 ] || set -- -
+    __ctl_out=
+    __ctl_rc=0
+    __ctl_first=1
+    for __ctl_f in "$@"; do
+        if [ "$__ctl_f" != - ] && { [ -d "$__ctl_f" ] || [ ! -r "$__ctl_f" ]; }; then
+            printf 'cmd.tail: %s: No such file or directory\n' "$__ctl_f" >&2
+            __ctl_rc=1
+            continue
+        fi
+        __ctl_hdr=
+        if [ "$__ctl_h" = always ]; then
+            [ -n "$__ctl_first" ] || __ctl_hdr='
 '
-            __total=0
-            __has_nl=1
-
-            while IFS= read -r __line <&3; do
-                __slot=$((__total % __count))
-                eval "__shlibs_tbuf_${__slot}=\"\$__line\""
-                __total=$((__total + 1))
-            done
-
-            if [ -n "$__line" ]; then
-                __slot=$((__total % __count))
-                eval "__shlibs_tbuf_${__slot}=\"\$__line\""
-                __total=$((__total + 1))
-                __has_nl=0
-            fi
-
-            exec 3<&-
-
-            if [ "$__total" -lt "$__count" ]; then
-                __limit="$__total"
-                __start=0
+            if [ "$__ctl_f" = - ]; then
+                __ctl_hdr="$__ctl_hdr==> standard input <==
+"
             else
-                __limit="$__count"
-                __start=$((__total % __count))
-            fi
-
-            __i=0
-            while [ "$__i" -lt "$__limit" ]; do
-                __pos=$(( (__start + __i) % __count ))
-                eval "__val=\"\$__shlibs_tbuf_${__pos}\""
-                __out="${__out}${__val}"
-                if [ "$__i" -lt $((__limit - 1)) ] || [ "$__has_nl" -eq 1 ]; then
-                    __out="${__out}${__nl}"
-                fi
-                unset "__shlibs_tbuf_${__pos}"
-                __i=$((__i + 1))
-            done
-            unset __nl __total __has_nl __line __slot __limit __start __i __pos __val
-        else
-            if [ -n "$1" ]; then
-                __out="$(tail -c "$__count" -- "$1")"
-            else
-                __out="$(tail -c "$__count")"
+                __ctl_hdr="$__ctl_hdr==> $__ctl_f <==
+"
             fi
         fi
+        __ctl_first=
+        __cmd_tail_one "$__ctl_m" "$__ctl_n" "$__ctl_from" "$__ctl_f"
+        __ctl_o=$__ctl_hdr$__ctl_o
+        if [ -n "$__ctl_v" ]; then __ctl_out=$__ctl_out$__ctl_o; else printf '%s' "$__ctl_o"; fi
+    done
+    set -- "$__ctl_v" "$__ctl_out" "$__ctl_rc"
+    __cmd_tail_clean
+    [ -z "$1" ] || __shlibs_retvar "$1" "$2" raw || return
+    return "$3"
+}
+
+__cmd_tail_clean() {
+    unset __ctl_v __ctl_m __ctl_n __ctl_h __ctl_k __ctl_x __ctl_fb __ctl_a __ctl_from __ctl_out __ctl_rc \
+          __ctl_first __ctl_f __ctl_o __ctl_hdr
+}
+
+# __cmd_tail_one MODE COUNT FROM FILE   the last COUNT lines (MODE n) or bytes (MODE c) of FILE (-
+# for stdin), or with FROM set everything from line or byte COUNT on, into __ctl_o.
+__cmd_tail_one() {
+    if [ "$1" = c ]; then
+        if [ -n "$3" ]; then set -- "+$2" "$4"; else set -- "$2" "$4"; fi
+        if [ "$2" = - ]; then __cmd_binary __ctl_o tail -c "$1"; else __cmd_binary __ctl_o tail -c "$1" -- "$2"; fi
+        return
     fi
+    if [ "$4" = - ]; then __cmd_tail_lines "$2" "$3"; else __cmd_tail_lines "$2" "$3" < "$4"; fi
+}
 
-    shlibs.retvar "$__var" "$__out" 1
-    __rc=$?
-
-    unset __old_optind __mode __count __var __out __opt
-    return $__rc
+# the default line reader: with FROM, skip COUNT-1 lines and keep the rest; otherwise keep the last
+# COUNT lines in a ring of variables __ctl_r_0 ... (POSIX sh has no arrays)
+__cmd_tail_lines() {
+    __ctl_o=
+    __ctl_t=0
+    __ctl_nl=1
+    __ctl_l=
+    if [ -n "$2" ]; then
+        while IFS= read -r __ctl_l; do
+            __ctl_t=$((__ctl_t + 1))
+            [ "$__ctl_t" -ge "$1" ] && __ctl_o=$__ctl_o$__ctl_l'
+'
+        done
+        if [ -n "$__ctl_l" ]; then
+            __ctl_t=$((__ctl_t + 1))
+            [ "$__ctl_t" -ge "$1" ] && __ctl_o=$__ctl_o$__ctl_l
+        fi
+        unset __ctl_t __ctl_nl __ctl_l
+        return 0
+    fi
+    if [ "$1" -gt 0 ]; then
+        while IFS= read -r __ctl_l; do
+            eval "__ctl_r_$((__ctl_t % $1))=\$__ctl_l"
+            __ctl_t=$((__ctl_t + 1))
+        done
+        if [ -n "$__ctl_l" ]; then
+            eval "__ctl_r_$((__ctl_t % $1))=\$__ctl_l"
+            __ctl_t=$((__ctl_t + 1))
+            __ctl_nl=0
+        fi
+        if [ "$__ctl_t" -lt "$1" ]; then __ctl_lim=$__ctl_t; __ctl_s=0; else __ctl_lim=$1; __ctl_s=$((__ctl_t % $1)); fi
+        __ctl_i=0
+        while [ "$__ctl_i" -lt "$__ctl_lim" ]; do
+            __ctl_p=$(( (__ctl_s + __ctl_i) % $1 ))
+            eval "__ctl_o=\$__ctl_o\$__ctl_r_$__ctl_p"
+            if [ "$__ctl_i" -lt $((__ctl_lim - 1)) ] || [ "$__ctl_nl" = 1 ]; then
+                __ctl_o=$__ctl_o'
+'
+            fi
+            unset "__ctl_r_$__ctl_p"
+            __ctl_i=$((__ctl_i + 1))
+        done
+    else
+        while IFS= read -r __ctl_l; do :; done
+    fi
+    unset __ctl_t __ctl_nl __ctl_l __ctl_lim __ctl_s __ctl_i __ctl_p
 }

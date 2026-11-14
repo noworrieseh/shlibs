@@ -1,0 +1,9 @@
+
+# map.isfalse NAME KEY   status 0 if KEY exists and its value is exactly "false"; 1 otherwise, a
+# missing key included (so isfalse is not "not istrue"); 2 for a bad NAME or not two arguments.
+# One file for every shell, on map.equals.
+shlibs.import map.equals
+__map_isfalse() {
+    [ $# -eq 2 ] || return 2
+    __map_equals "$1" "$2" false
+}

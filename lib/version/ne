@@ -1,0 +1,5 @@
+shlibs.import version._common
+
+# version.ne A B   status 0 if version A is not equal to version B (!=), 1 if not; 2 when one is not a
+# version or not given two arguments.  The order is version.compare's.
+__version_ne() { __version_test ne "$@"; }

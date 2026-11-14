@@ -43,8 +43,8 @@ file.
 ```
 shlibs              loader; sets SHLIBS_SHELL, SHLIBS_SHELL_INT, SHLIBS_LIB
 bash.init zsh.init  per-shell setup
-lib/<library>/      one directory per library (array, bytes, cmd, crypto, docopt, env, file, http, lisp, map, net, path,
-                    pathlist, shlibs, str, sys, time, tls, x509),
+lib/<library>/      one directory per library (array, bytes, cmd, crypto, docopt, env, file, http, lisp, map, net, path, rand,
+                    pathlist, regex, shlibs, str, sys, time, tls, version, x509),
                     each with a DESIGN.md (see "Module design docs")
 test/               test framework, unit tests (test/unit), benchmarks (test/bench) and test fixtures
                     (test/support: TCP and HTTP servers, certificates, TLS server); see Testing
@@ -72,9 +72,12 @@ change, and update it in the same change. This file only holds what applies to e
 | pathlist | colon-separated directory lists in a variable (`PATH`, `MANPATH`) | `lib/pathlist/DESIGN.md` |
 | docopt | docopt argument parsing and the `cmd` command | `lib/docopt/DESIGN.md` |
 | shlibs | loader, import, `retvar`, `compat` and other core functions | `lib/shlibs/DESIGN.md` |
-| env, sys | which shell, random numbers, which machine | `lib/env/DESIGN.md`, `lib/sys/DESIGN.md` |
+| env, sys | environment variables, .env files, shell, session and user; which machine | `lib/env/DESIGN.md`, `lib/sys/DESIGN.md` |
+| rand | pseudo-random numbers (`rand.rand`, `rand.random`; `env.rand` and `env.random` are aliases) | `lib/rand/DESIGN.md` |
 | bytes | byte arrays (`array.*` arrays of 0-255): hex, Base64, files, pack/unpack | `lib/bytes/DESIGN.md` |
-| cmd | standard commands in shell code (`cmd.cat`, `cmd.wc`, `cmd.head`, `cmd.tail`, `cmd.grep`, `cmd.stat`, `cmd.touch`, `cmd.mktemp`, `cmd.which`, `cmd.curl`, `cmd.wget`, `cmd.shlibs`: the `shlibs` tool) | `lib/cmd/DESIGN.md` |
+| cmd | pure shell versions of standard commands with the commands' own options (`cmd.cat`, `cmd.wc`, `cmd.head`, `cmd.tail`, `cmd.grep`, `cmd.touch`, `cmd.mktemp`, `cmd.which`, `cmd.curl`, `cmd.wget`; `cmd.stat`, `cmd.bsdstat`, `cmd.gnustat` translate stat syntaxes; `cmd.shlibs`: the `shlibs` tool). Not wrappers: an unsupported option gives status 2, a binary runs only where POSIX sh is the sole limitation; `--var VAR` first stores the output; internal helpers in `cmd._helpers` | `lib/cmd/DESIGN.md` |
+| regex | POSIX ERE matching in every shell (`regex.match`, `regex.escape`, `regex.frombre`): `[[ =~ ]]` in bash and zsh, awk in sh for now | `lib/regex/DESIGN.md` |
+| version | version numbers: validate (`version.isvalid`, `version.issemver`), compare (`version.compare`, `version.atleast`, `eq` `lt` `ge` ...), npm-style ranges (`version.satisfies`), parts, `normalize`, `bump`, `sort`, `max`, and `version.extract` from `--version` text | `lib/version/DESIGN.md` |
 | net | TCP connections and TCP/TLS exchanges (`/dev/tcp`, `ztcp`, `nc`, `openssl s_client`) | `lib/net/DESIGN.md` |
 | http | HTTP/1.1 client: `http.fetch`, redirects, cookies, proxies | `lib/http/DESIGN.md` |
 | crypto, x509, tls | pure-bash (4.3+) SHA-2, HMAC, HKDF, AES-GCM, X25519, certificate checks, TLS 1.3 | `lib/crypto/DESIGN.md`, `lib/x509/DESIGN.md`, `lib/tls/DESIGN.md` |

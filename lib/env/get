@@ -1,0 +1,42 @@
+
+# env.get [-d DEFAULT] NAME [OUTVAR]
+#
+# The value of the variable NAME.  An unset NAME gives the empty string and status 1, so a set but
+# empty NAME (status 0) can be told apart; with -d, an unset NAME gives DEFAULT and status 0 (a set but
+# empty one is still empty: use env.default to treat empty as unset).
+# Status 0; 1 for an unset NAME without -d; 2 for a bad option, NAME or OUTVAR.
+#
+# One file for every shell; temporaries (__eg_) are unset before the result is stored.
+__env_get() {
+    __eg_hd=
+    __eg_d=
+    case $1 in
+        -d) if [ $# -lt 2 ]; then unset __eg_hd __eg_d; return 2; fi
+            __eg_hd=1; __eg_d=$2; shift 2 ;;
+    esac
+    case $1 in
+        --) shift ;;
+        -?*) unset __eg_hd __eg_d; return 2 ;;
+    esac
+    if ! shlibs.isvarname "$1" || { [ -n "$2" ] && ! shlibs.isvarname "$2"; }; then
+        unset __eg_hd __eg_d; return 2
+    fi
+    eval "__eg_s=\${$1+x}"
+    if [ -n "$__eg_s" ]; then
+        eval "__eg_v=\$$1"
+        __eg_rc=0
+    elif [ -n "$__eg_hd" ]; then
+        __eg_v=$__eg_d
+        __eg_rc=0
+    else
+        __eg_v=
+        __eg_rc=1
+    fi
+    set -- "$__eg_v" "$2" "$__eg_rc"
+    unset __eg_hd __eg_d __eg_s __eg_v __eg_rc
+    if [ "$3" = 1 ]; then
+        [ -z "$2" ] || __shlibs_retvar "$2" ""
+        return 1
+    fi
+    __shlibs_retvar "$2" "$1"
+}

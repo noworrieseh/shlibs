@@ -1,0 +1,33 @@
+shlibs.import version._common
+shlibs.import map.declare
+shlibs.import map.clear
+shlibs.import map.set
+
+# version.parse VERSION MAP   take VERSION apart into the lib/map map MAP, in one pass: v1.02.3-rc.1+b5
+# gives
+#   major 1   minor 2   patch 3        the first three numbers, without leading zeros (0 when missing)
+#   core 1.02.3                        all the numbers as written (version.core)
+#   prerelease rc.1   build b5         the parts after - and +, empty when there is none
+#   prefix v                           the v or V in front, or empty
+# MAP is declared when the name is free; an existing map is emptied first (MAP must not be some
+# other kind of variable).  Read a part with map.get MAP major.
+# Status 0; 2 when VERSION is not a version (MAP is left alone), for a bad or read-only MAP, or
+# wrong arguments.
+__version_parse() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    if ! __version_split "$1"; then __version_unset; return 2; fi
+    __version_comps "$__v_core"
+    if ! __map_declare "$2" 2>/dev/null; then
+        if ! __map_clear "$2"; then __version_unset; return 2; fi
+    fi
+    __map_set "$2" major "$__v_n0"
+    __map_set "$2" minor "$__v_n1"
+    __map_set "$2" patch "$__v_n2"
+    __map_set "$2" core "$__v_core"
+    __map_set "$2" prerelease "$__v_pre"
+    __map_set "$2" build "$__v_build"
+    __map_set "$2" prefix "$__v_vp"
+    __version_unset
+    return 0
+}

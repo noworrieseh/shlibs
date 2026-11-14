@@ -1,44 +1,76 @@
+shlibs.import cmd._helpers
 
-# cmd.wc -c|-l|-w [-v VAR] [FILE]
+# cmd.wc [--var VAR] [-clw] [FILE...]
 #
-# Like wc with one of its counts: bytes (-c), newline characters (-l: a last line without a newline
-# is not counted) or words (-w: runs of characters other than space, tab, newline, carriage return,
-# vertical tab and form feed; a NUL byte is part of a word, as in wc).  Only the number is given
-# (no file name or padding), stored in VAR or printed.  FILE is read, or stdin when it is left out
-# or is -.  Status 0; 1 when FILE cannot be read; 2 unless exactly one of -c, -l, -w is given, or
-# for another bad option.  Counting is always in bytes (the C locale).
+# wc(1): count newlines (-l), words (-w) and bytes (-c) of each FILE (stdin for none, or for -), in
+# that order, all three when no option is given; a total line follows when there are several FILEs.
+# The output is laid out as this system's wc does it: BSD (macOS) right-aligns every count in 8
+# columns; GNU sizes the columns to the largest count (one column for a single count of one FILE).
+# A last line without a newline is not counted; a word is a run of characters other than space,
+# tab, newline, carriage return, vertical tab and form feed; NUL bytes count; counting is in bytes.
+# --var VAR stores just the counts of one input, without padding or name ("3", or "3 5 20"); with
+# several FILEs it stores the whole table.  Any other option (-m, -L, --long options) gives status
+# 2.  Status 0; 1 when a FILE cannot be read (the others are still counted); 2 for a bad VAR.
 #
-# Portable default: wc itself (one process, plus the subshell that captures its output).
-# wc.bash (wc.bash3 and wc.zsh source it) counts in shell code, without a process.
+# Default (POSIX sh, which cannot read NUL bytes): after the options are checked, wc itself (one
+# process).  wc.bash (wc.bash3 and wc.zsh source it) counts in
+# shell code, without a process.
 __cmd_wc() {
-    __cmd_wc_oi=$OPTIND
-    __cmd_wc_mode=
-    __cmd_wc_var=
-    OPTIND=1
-    while getopts ":clwv:" __cmd_wc_opt; do
-        case $__cmd_wc_opt in
-            c|l|w)
-                [ -z "$__cmd_wc_mode" ] || { OPTIND=$__cmd_wc_oi; return 2; }
-                __cmd_wc_mode=$__cmd_wc_opt
-                ;;
-            v) __cmd_wc_var=$OPTARG ;;
-            *) OPTIND=$__cmd_wc_oi; return 2 ;;
+    __cmd_takevar "$@" || return 2
+    shift "$__cmd_shift"
+    for __cwc_a in "$@"; do
+        case $__cwc_a in
+            --|-|""|[!-]*) break ;;
+            -*[!clw]*) __cmd_unsupported wc "$__cwc_a"; unset __cwc_a; return 2 ;;
         esac
     done
-    shift $((OPTIND - 1))
-    OPTIND=$__cmd_wc_oi
-    [ -n "$__cmd_wc_mode" ] || return 2
-    [ $# -le 1 ] || return 2
-    if [ -n "$__cmd_wc_var" ]; then
-        shlibs.isvarname "$__cmd_wc_var" || return 2
+    unset __cwc_a
+    if [ -z "$__cmd_var" ]; then
+        __cmd_binary '' wc "$@"
+        return
     fi
-    if [ $# -eq 0 ] || [ "$1" = - ]; then
-        __cmd_wc_n=$(LC_ALL=C command wc -"$__cmd_wc_mode") || return 1
+    __cwc_v=$__cmd_var
+    # how many inputs, and how many counts each line starts with
+    __cwc_n=0
+    __cwc_k=
+    __cwc_opt=1
+    for __cwc_a in "$@"; do
+        if [ -n "$__cwc_opt" ]; then
+            case $__cwc_a in
+                --) __cwc_opt=; continue ;;
+                --*) __cwc_k=${__cwc_k}x; continue ;;
+                -?*) __cwc_a=${__cwc_a#-}
+                     while [ -n "$__cwc_a" ]; do
+                         case $__cwc_k in *"${__cwc_a%"${__cwc_a#?}"}"*) ;; *) __cwc_k=$__cwc_k${__cwc_a%"${__cwc_a#?}"} ;; esac
+                         __cwc_a=${__cwc_a#?}
+                     done
+                     continue ;;
+                *) __cwc_opt= ;;
+            esac
+        fi
+        __cwc_n=$((__cwc_n + 1))
+    done
+    __cmd_binary __cwc_o wc "$@"
+    __cwc_rc=$?
+    if [ "$__cwc_n" -le 1 ]; then
+        # one input: the counts alone, without padding or the file name
+        __cwc_k=${#__cwc_k}
+        [ "$__cwc_k" -gt 0 ] || __cwc_k=3
+        set -f
+        set -- $__cwc_o
+        set +f
+        __cwc_r=
+        while [ "$__cwc_k" -gt 0 ] && [ $# -gt 0 ]; do
+            __cwc_r=${__cwc_r:+$__cwc_r }$1
+            shift
+            __cwc_k=$((__cwc_k - 1))
+        done
+        __cwc_o=$__cwc_r
+        set -- "$__cwc_v" "$__cwc_o" "$__cwc_rc" ''
     else
-        [ -r "$1" ] && [ ! -d "$1" ] || return 1
-        __cmd_wc_n=$(LC_ALL=C command wc -"$__cmd_wc_mode" <"$1") || return 1
+        set -- "$__cwc_v" "$__cwc_o" "$__cwc_rc" raw
     fi
-    __cmd_wc_n=${__cmd_wc_n#"${__cmd_wc_n%%[![:space:]]*}"}
-    __cmd_wc_n=${__cmd_wc_n%"${__cmd_wc_n##*[![:space:]]}"}
-    __shlibs_retvar "$__cmd_wc_var" "$__cmd_wc_n"
+    unset __cwc_v __cwc_n __cwc_k __cwc_opt __cwc_a __cwc_o __cwc_rc __cwc_r
+    __shlibs_retvar "$1" "$2" $4 || return
+    return "$3"
 }

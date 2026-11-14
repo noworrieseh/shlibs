@@ -1,0 +1,22 @@
+shlibs.import version._common
+shlibs.import array.clear
+shlibs.import array.push
+
+# version.parts VERSION ARRAY   the numbers of VERSION into the array.* array ARRAY (created or
+# replaced), without leading zeros and padded to at least three: 4.3 -> (4 3 0), 1.2.3.4-rc ->
+# (1 2 3 4).  The prerelease and build are version.prerelease and version.build.
+# Status 0; 2 when VERSION is not a version (ARRAY is left alone), for a bad name or wrong arguments.
+__version_parts() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    if ! __version_split "$1"; then __version_unset __v_i; return 2; fi
+    __version_comps "$__v_core"
+    __array_clear "$2"
+    __v_i=0
+    while [ "$__v_i" -lt "$__v_n" ]; do
+        eval "__array_push \"\$2\" \"\$__v_n$__v_i\""
+        __v_i=$((__v_i + 1))
+    done
+    __version_unset __v_i
+    return 0
+}

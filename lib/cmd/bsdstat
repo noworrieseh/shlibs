@@ -1,0 +1,161 @@
+shlibs.import cmd._helpers
+shlibs.import file.statfield
+shlibs.import time.format
+
+# cmd.bsdstat [--var VAR] [-L] [-n] [-q] [-t TIMEFMT] -f FORMAT FILE...
+#
+# BSD (macOS) stat(1) syntax on every system.  On macOS and the BSDs it is the real stat, with every
+# option.  Elsewhere the FORMAT is filled in from one native stat call per FILE, for these options
+# and formats:
+#
+#   -f FORMAT   one line per FILE (-n: no newline)        -L   follow symlinks
+#   -t TIMEFMT  strftime format for %Sa %Sm %Sc %SB (default "%b %e %H:%M:%S %Y")
+#   -q          no message for a FILE that cannot be read
+#   %p %Hp %Mp %Lp %Sp   mode: whole (100644), file type (10), setuid/setgid/sticky digit, rwx bits
+#                        (644), ls-style (-rw-r--r--); O (%OLp) is accepted, octal is the default
+#   %HT %T      file type (Regular File, Directory ...), its ls -F character (/ @ | =)
+#   %z %b %k    size, blocks, I/O block size       %l %i %d   links, inode, device
+#   %u %Su %g %Sg   uid, user, gid, group          %N %Y      name, symlink target
+#   %a %m %c %B     access, modify, change, birth time (epoch seconds; with S: TIMEFMT)
+#   %%
+#
+# Anything else (the default output with no -f, -l, -s, -x, -r, -F, widths, %f %r %v %Z) gives
+# status 2 and a message naming it.  With --var the whole output goes to VAR.
+# Status 0; 1 when a FILE cannot be read (the others are still shown) or none is given; 2 as above.
+#
+# One file for every shell.  Setting __SHLIBS_STAT_RENDER=1 makes it format itself even on a BSD
+# system (the tests use it, so this path is tested on macOS).
+__cmd_bsdstat() {
+    __cmd_takevar "$@" || return 2
+    shift "$__cmd_shift"
+    __cbs_v=$__cmd_var
+    __cmd_flavor
+    if [ "$__SHLIBS_CMD_FLAVOR" = bsd ] && [ -z "${__SHLIBS_STAT_RENDER:-}" ]; then
+        set -- "$__cbs_v" stat "$@"
+        unset __cbs_v
+        __cmd_binary "$@"
+        return
+    fi
+    __cbs_f=
+    __cbs_has=
+    __cbs_nl=1
+    __cbs_L=
+    __cbs_q=
+    __cbs_t='%b %e %H:%M:%S %Y'
+    while [ $# -gt 0 ]; do
+        case $1 in
+            -f) [ $# -ge 2 ] || { __cmd_bsdstat_bad "-f needs a FORMAT"; return 2; }
+                __cbs_f=$2; __cbs_has=1; shift 2 ;;
+            -t) [ $# -ge 2 ] || { __cmd_bsdstat_bad "-t needs a format"; return 2; }
+                __cbs_t=$2; shift 2 ;;
+            -n) __cbs_nl=; shift ;;
+            -L) __cbs_L=1; shift ;;
+            -q) __cbs_q=1; shift ;;
+            --) shift; break ;;
+            -?*) __cmd_bsdstat_bad "option not supported on this system: $1"; return 2 ;;
+            *) break ;;
+        esac
+    done
+    if [ -z "$__cbs_has" ]; then __cmd_bsdstat_bad "only -f output on this system"; return 2; fi
+    if [ $# -eq 0 ]; then printf 'cmd.bsdstat: missing operand\n' >&2; __cmd_bsdstat_clean; return 1; fi
+    __cbs_out=
+    __cbs_rc=0
+    for __cbs_file in "$@"; do
+        if ! __file_statall "$__cbs_file" "$__cbs_L"; then
+            [ -n "$__cbs_q" ] || printf 'cmd.bsdstat: %s: stat: No such file or directory\n' "$__cbs_file" >&2
+            __cbs_rc=1
+            continue
+        fi
+        __cmd_bsdstat_render || { __cbs_rc=2; break; }
+        __cbs_out=$__cbs_out$__cbs_r
+        [ -z "$__cbs_nl" ] || __cbs_out=$__cbs_out'
+'
+    done
+    set -- "$__cbs_v" "$__cbs_out" "$__cbs_rc"
+    __cmd_bsdstat_clean
+    if [ "$3" = 2 ]; then return 2; fi
+    if [ -n "$1" ]; then __shlibs_retvar "$1" "$2" raw; else printf '%s' "$2"; fi
+    return "$3"
+}
+
+__cmd_bsdstat_bad() {
+    printf 'cmd.bsdstat: %s\n' "$1" >&2
+    __cmd_bsdstat_clean
+}
+
+__cmd_bsdstat_clean() {
+    unset __cbs_v __cbs_f __cbs_has __cbs_nl __cbs_L __cbs_q __cbs_t __cbs_out __cbs_rc __cbs_file \
+          __cbs_r __cbs_s __cbs_c __cbs_x __cbs_o __cbs_sub
+}
+
+# __cmd_bsdstat_render   __cbs_f filled in from __fst_* for __cbs_file, into __cbs_r; status 1 (with a
+# message) for a format it cannot fill in
+__cmd_bsdstat_render() {
+    __cbs_r=
+    __cbs_s=$__cbs_f
+    while :; do
+        case $__cbs_s in
+            *%*) ;;
+            *) __cbs_r=$__cbs_r$__cbs_s; return 0 ;;
+        esac
+        __cbs_r=$__cbs_r${__cbs_s%%\%*}
+        __cbs_s=${__cbs_s#*\%}
+        # %[output style][part]datum: style is S or O (D, U, X, F and widths are not supported)
+        __cbs_o=
+        __cbs_sub=
+        __cbs_c=${__cbs_s%"${__cbs_s#?}"}
+        case $__cbs_c in S|O) __cbs_o=$__cbs_c; __cbs_s=${__cbs_s#?}; __cbs_c=${__cbs_s%"${__cbs_s#?}"} ;; esac
+        case $__cbs_c in H|M|L) __cbs_sub=$__cbs_c; __cbs_s=${__cbs_s#?}; __cbs_c=${__cbs_s%"${__cbs_s#?}"} ;; esac
+        __cbs_s=${__cbs_s#?}
+        case $__cbs_c in
+            %) __cbs_x=% ;;
+            p) case $__cbs_o$__cbs_sub in
+                   ''|O)   __cmd_bsdstat_hp; __cbs_x=$__cbs_x$__fst_perm ;;
+                   H|OH)   __cmd_bsdstat_hp ;;
+                   M|OM)   __cbs_x=${__fst_perm%???} ;;
+                   L|OL)   __cbs_x=${__fst_perm#?} ;;
+                   S)      __file_symmode; __cbs_x=$__fst_sym ;;
+                   *)      __cmd_bsdstat_unsupported; return 1 ;;
+               esac ;;
+            T) if [ "$__cbs_sub" = H ]; then
+                   case $__fst_type in
+                       file) __cbs_x='Regular File' ;; dir) __cbs_x=Directory ;; link) __cbs_x='Symbolic Link' ;;
+                       fifo) __cbs_x='Fifo File' ;; socket) __cbs_x=Socket ;; char) __cbs_x='Character Device' ;;
+                       block) __cbs_x='Block Device' ;; *) __cbs_x=Unknown ;;
+                   esac
+               else
+                   case $__fst_type in
+                       dir) __cbs_x=/ ;; link) __cbs_x=@ ;; fifo) __cbs_x='|' ;; socket) __cbs_x='=' ;;
+                       file) case $__fst_perm in *[1357]|*[1357]?|*[1357]??) __cbs_x='*' ;; *) __cbs_x= ;; esac ;;
+                       *) __cbs_x= ;;
+                   esac
+               fi ;;
+            z) __cbs_x=$__fst_size ;;  b) __cbs_x=$__fst_blocks ;; k) __cbs_x=$__fst_blksize ;;
+            l) __cbs_x=$__fst_nlink ;; i) __cbs_x=$__fst_ino ;;    d) __cbs_x=$__fst_dev ;;
+            u) if [ "$__cbs_o" = S ]; then __cbs_x=$__fst_user; else __cbs_x=$__fst_uid; fi ;;
+            g) if [ "$__cbs_o" = S ]; then __cbs_x=$__fst_group; else __cbs_x=$__fst_gid; fi ;;
+            N) __cbs_x=$__cbs_file ;;
+            Y) if [ "$__fst_type" = link ]; then __cbs_x=$(command readlink -- "$__cbs_file"); else __cbs_x=; fi ;;
+            a|m|c|B)
+               case $__cbs_c in
+                   a) __cbs_x=$__fst_atime ;; m) __cbs_x=$__fst_mtime ;;
+                   c) __cbs_x=$__fst_ctime ;; B) __cbs_x=$__fst_btime ;;
+               esac
+               [ "$__cbs_o" != S ] || time.format "$__cbs_x" "$__cbs_t" __cbs_x ;;
+            *) __cmd_bsdstat_unsupported; return 1 ;;
+        esac
+        __cbs_r=$__cbs_r$__cbs_x
+    done
+}
+
+# the file-type part of the mode in octal (10 for a regular file, 4 for a directory), in __cbs_x
+__cmd_bsdstat_hp() {
+    case $__fst_type in
+        fifo) __cbs_x=1 ;; char) __cbs_x=2 ;; dir) __cbs_x=4 ;; block) __cbs_x=6 ;;
+        file) __cbs_x=10 ;; link) __cbs_x=12 ;; socket) __cbs_x=14 ;; *) __cbs_x=0 ;;
+    esac
+}
+
+__cmd_bsdstat_unsupported() {
+    printf 'cmd.bsdstat: format not supported on this system: %%%s%s%s\n' "$__cbs_o" "$__cbs_sub" "$__cbs_c" >&2
+}

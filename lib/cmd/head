@@ -1,64 +1,114 @@
+shlibs.import cmd._helpers
 
+# cmd.head [--var VAR] [-n N | -c N | -N] [-q | -v] [FILE...]
+#
+# head(1): the first N lines (-n, default 10) or bytes (-c) of each FILE (stdin for none, or for -).
+# With several FILEs each is introduced by `==> FILE <==` (a blank line before all but the first), as
+# head does; -q never prints these headers, -v always does.  -N is the old form of -n N.  Any other
+# option (a negative count, --long options ...) gives status 2.  --var VAR stores the output in
+# VAR instead of printing it (exactly, trailing newlines included).
+# Status 0; 1 when a FILE cannot be read (the others are still shown); 2 for a bad VAR.
+#
+# One front end for every shell (this file): options, headers, files.  The reading of one file is
+# __cmd_head_one: here a read loop for lines, and for bytes the system head, since POSIX sh cannot
+# read a byte count (its only binary); head.bash and head.zsh replace it with builtins only.
 __cmd_head() {
-    __old_optind="$OPTIND"
-    __mode="n"
-    __count=10
-    __var=""
-    __out=""
-    __i=0
-    OPTIND=1
-
-    while getopts ":n:c:v:" __opt; do
-        case "$__opt" in
-            n) __mode="n"; __count="$OPTARG" ;;
-            c) __mode="c"; __count="$OPTARG" ;;
-            v) __var="$OPTARG" ;;
-            *)
-                OPTIND="$__old_optind"
-                unset __old_optind __mode __count __var __out __i __opt
-                return 2
-                ;;
+    __cmd_takevar "$@" || return 2
+    shift "$__cmd_shift"
+    __chd_v=$__cmd_var
+    __chd_m=n
+    __chd_n=10
+    __chd_h=
+    __chd_k=0
+    __chd_x=
+    __chd_fb=
+    for __chd_a in "$@"; do
+        if [ -n "$__chd_x" ]; then
+            __chd_m=$__chd_x; __chd_n=$__chd_a; __chd_x=; __chd_k=$((__chd_k + 1)); continue
+        fi
+        case $__chd_a in
+            --) __chd_k=$((__chd_k + 1)); break ;;
+            ""|-|[!-]*) break ;;
+            -n|-c) __chd_x=${__chd_a#-} ;;
+            -n?*) __chd_m=n; __chd_n=${__chd_a#-n} ;;
+            -c?*) __chd_m=c; __chd_n=${__chd_a#-c} ;;
+            -q) __chd_h=never ;;
+            -v) __chd_h=always ;;
+            -[0123456789]*) __chd_m=n; __chd_n=${__chd_a#-} ;;
+            *) __chd_fb=$__chd_a; break ;;
         esac
+        __chd_k=$((__chd_k + 1))
     done
-    shift $((OPTIND - 1))
-    OPTIND="$__old_optind"
-
-    if [ -n "$1" ] && [ ! -r "$1" ]; then
-        unset __old_optind __mode __count __var __out __i __opt
-        return 1
+    __chd_n=${__chd_n#+}
+    case $__chd_n in ''|*[!0123456789]*) [ -n "$__chd_fb" ] || __chd_fb="count $__chd_n" ;; esac
+    [ -z "$__chd_x" ] || __chd_fb="-$__chd_x without a count"
+    if [ -n "$__chd_fb" ]; then
+        __cmd_unsupported head "$__chd_fb"
+        __cmd_head_clean
+        return 2
     fi
-
-    if [ "$__mode" = "n" ]; then
-        if [ -n "$1" ]; then
-            exec 3<"$1"
-        else
-            exec 3<&0
+    shift "$__chd_k"
+    [ -n "$__chd_h" ] || { [ $# -gt 1 ] && __chd_h=always; }
+    [ $# -gt 0 ] || set -- -
+    __chd_out=
+    __chd_rc=0
+    __chd_first=1
+    for __chd_f in "$@"; do
+        if [ "$__chd_f" != - ] && { [ -d "$__chd_f" ] || [ ! -r "$__chd_f" ]; }; then
+            printf 'cmd.head: %s: No such file or directory\n' "$__chd_f" >&2
+            __chd_rc=1
+            continue
         fi
-
-        __nl='
+        __chd_o=
+        if [ "$__chd_h" = always ]; then
+            [ -n "$__chd_first" ] || __chd_o='
 '
-        while [ "$__i" -lt "$__count" ] && IFS= read -r __line <&3; do
-            __out="${__out}${__line}${__nl}"
-            __i=$((__i + 1))
-        done
-
-        if [ "$__i" -lt "$__count" ] && [ -n "$__line" ]; then
-            __out="${__out}${__line}"
+            if [ "$__chd_f" = - ]; then
+                __chd_o="$__chd_o==> standard input <==
+"
+            else
+                __chd_o="$__chd_o==> $__chd_f <==
+"
+            fi
         fi
+        __chd_first=
+        __chd_hdr=$__chd_o
+        __cmd_head_one "$__chd_m" "$__chd_n" "$__chd_f"
+        __chd_o=$__chd_hdr$__chd_o
+        if [ -n "$__chd_v" ]; then __chd_out=$__chd_out$__chd_o; else printf '%s' "$__chd_o"; fi
+    done
+    set -- "$__chd_v" "$__chd_out" "$__chd_rc"
+    __cmd_head_clean
+    [ -z "$1" ] || __shlibs_retvar "$1" "$2" raw || return
+    return "$3"
+}
 
-        exec 3<&-
-        unset __line __nl
-    else
-        if [ -n "$1" ]; then
-            __out="$(dd if="$1" bs=1 count="$__count" 2>/dev/null)"
-        else
-            __out="$(dd bs=1 count="$__count" 2>/dev/null)"
-        fi
+__cmd_head_clean() {
+    unset __chd_v __chd_m __chd_n __chd_h __chd_k __chd_x __chd_fb __chd_a __chd_out __chd_rc __chd_first \
+          __chd_f __chd_o __chd_hdr __chd_l __chd_i
+}
+
+# __cmd_head_one MODE COUNT FILE   the first COUNT lines (MODE n) or bytes (MODE c) of FILE (- for
+# stdin) into __chd_o.  Default: a read loop for lines; the system head for bytes (POSIX sh cannot
+# read a byte count).
+__cmd_head_one() {
+    if [ "$1" = c ]; then
+        if [ "$3" = - ]; then __cmd_binary __chd_o head -c "$2"; else __cmd_binary __chd_o head -c "$2" -- "$3"; fi
+        return
     fi
+    if [ "$3" = - ]; then __cmd_head_lines "$2"; else __cmd_head_lines "$2" < "$3"; fi
+}
 
-    shlibs.retvar "$__var" "$__out" 1
-    __rc=$?
-
-    unset __old_optind __mode __count __var __out __i __opt
-    return $__rc
+__cmd_head_lines() {
+    __chd_o=
+    __chd_i=0
+    __chd_l=
+    while [ "$__chd_i" -lt "$1" ] && IFS= read -r __chd_l; do
+        __chd_o=$__chd_o$__chd_l'
+'
+        __chd_i=$((__chd_i + 1))
+    done
+    if [ "$__chd_i" -lt "$1" ] && [ -n "$__chd_l" ]; then
+        __chd_o=$__chd_o$__chd_l
+    fi
 }

@@ -13,7 +13,7 @@ __map_declare() {
     [ -n "$__as_rest" ] && return 1
     eval "${1}__tab="
     eval "${1}__n=0"
-    for __as_item in get set delete keys values has; do
+    for __as_item in get set delete keys values has equals istrue isfalse; do
         alias "$1.$__as_item=__map_$__as_item $1"
     done
     alias "$1.undeclare=__map_undeclare $1"

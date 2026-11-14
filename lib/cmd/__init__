@@ -10,7 +10,7 @@ shlibs.import cmd.grep
 shlibs.import cmd.head
 shlibs.import cmd.mktemp
 shlibs.import cmd.shlibs   # imports docopt
-shlibs.import cmd.stat
+shlibs.import cmd.stat        # imports cmd.bsdstat and cmd.gnustat
 shlibs.import cmd.tail
 shlibs.import cmd.touch
 shlibs.import cmd.wc

@@ -1,0 +1,83 @@
+shlibs.import env.set
+shlibs.import env.isexported
+
+# env.with NAME=VALUE... -- COMMAND [ARG...]
+#
+# Run COMMAND (a command, builtin or function) with each NAME set to VALUE and exported, then put every
+# NAME back as it was: its old value and export state, or unset.  This is what `NAME=VALUE command`
+# does for an external command, made dependable for functions and builtins too, where POSIX lets the
+# assignment outlast the call (bash does so in POSIX mode, the sh target).  COMMAND runs in the current
+# shell, so its other changes to variables stay.  Calls may nest.
+# Status: COMMAND's; 2 for no `--`, no COMMAND, an argument before `--` that is not NAME=VALUE, or a
+# special or read-only shell variable (nothing is changed then).
+#
+# One file for every shell.  The saved state lives in variables named by nesting depth
+# (__ewt_<depth>_...), so COMMAND may call env.with itself.  Whether a name was exported is asked with
+# env.isexported (no process in bash 4.4+ and zsh; one export -p per name otherwise).
+__env_with() {
+    __ewt_n=0
+    for __ewt_a in "$@"; do
+        case $__ewt_a in
+            --) break ;;
+            *=*) __ewt_k=${__ewt_a%%=*}
+                 if ! shlibs.isvarname "$__ewt_k" || __env_special "$__ewt_k"; then
+                     unset __ewt_n __ewt_a __ewt_k; return 2
+                 fi
+                 __ewt_n=$((__ewt_n + 1)) ;;
+            *) unset __ewt_n __ewt_a __ewt_k; return 2 ;;
+        esac
+    done
+    if [ "$__ewt_a" != -- ] || [ $# -le $((__ewt_n + 1)) ]; then
+        unset __ewt_n __ewt_a __ewt_k; return 2
+    fi
+    __ewt_depth=$(( ${__ewt_depth:-0} + 1 ))
+    __ewt_d=$__ewt_depth
+    eval "__ewt_${__ewt_d}_count=\$__ewt_n"
+    __ewt_i=0
+    while [ "$1" != -- ]; do
+        __ewt_i=$((__ewt_i + 1))
+        __ewt_k=${1%%=*}
+        eval "__ewt_${__ewt_d}_n$__ewt_i=\$__ewt_k"
+        if eval "[ -n \"\${$__ewt_k+x}\" ]"; then
+            eval "__ewt_${__ewt_d}_s$__ewt_i=1; __ewt_${__ewt_d}_v$__ewt_i=\$$__ewt_k"
+            if __env_isexported "$__ewt_k"; then
+                eval "__ewt_${__ewt_d}_x$__ewt_i=1"
+            else
+                eval "__ewt_${__ewt_d}_x$__ewt_i="
+            fi
+        else
+            eval "__ewt_${__ewt_d}_s$__ewt_i= __ewt_${__ewt_d}_v$__ewt_i= __ewt_${__ewt_d}_x$__ewt_i="
+        fi
+        __ewt_a=${1#*=}
+        eval "$__ewt_k=\$__ewt_a"
+        export "$__ewt_k"
+        shift
+    done
+    shift
+    unset __ewt_n __ewt_a __ewt_k __ewt_i __ewt_d
+
+    "$@"
+    set -- $?
+
+    # COMMAND may have run env.with itself; each call puts __ewt_depth back, so it is ours again
+    __ewt_d=$__ewt_depth
+    eval "__ewt_i=\$__ewt_${__ewt_d}_count"
+    while [ "$__ewt_i" -gt 0 ]; do
+        eval "__ewt_k=\$__ewt_${__ewt_d}_n$__ewt_i"
+        eval "__ewt_s=\$__ewt_${__ewt_d}_s$__ewt_i __ewt_x=\$__ewt_${__ewt_d}_x$__ewt_i"
+        if [ -n "$__ewt_s" ]; then
+            if [ -z "$__ewt_x" ]; then unset "$__ewt_k"; fi
+            eval "$__ewt_k=\$__ewt_${__ewt_d}_v$__ewt_i"
+        else
+            unset "$__ewt_k"
+        fi
+        unset "__ewt_${__ewt_d}_n$__ewt_i" "__ewt_${__ewt_d}_s$__ewt_i" \
+              "__ewt_${__ewt_d}_v$__ewt_i" "__ewt_${__ewt_d}_x$__ewt_i"
+        __ewt_i=$((__ewt_i - 1))
+    done
+    unset "__ewt_${__ewt_d}_count" __ewt_i __ewt_k __ewt_s __ewt_x
+    __ewt_depth=$((__ewt_d - 1))
+    unset __ewt_d
+    [ "$__ewt_depth" -gt 0 ] || unset __ewt_depth
+    return "$1"
+}

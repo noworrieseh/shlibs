@@ -1,0 +1,9 @@
+
+# env.islogin   status 0 when the shell is a login shell (started as -sh, or with -l / --login).
+#
+# Default (bash, sh): bash's login_shell option (bash in POSIX mode has it too), else a $0 starting
+# with `-`, which is how a login shell is started.  zsh: [[ -o login ]] (islogin.zsh).
+__env_islogin() {
+    case $0 in -*) return 0 ;; esac
+    shopt -q login_shell 2>/dev/null
+}

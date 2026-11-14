@@ -1,23 +1,5 @@
+shlibs.import rand.rand
 
-# env.rand [OUTVAR]   a pseudo-random integer from 0 to 32767, like bash/zsh $RANDOM
-#
-# Portable default.  A shell that has its own $RANDOM (ksh, mksh, busybox ash) is detected by reading it
-# twice, since it changes on every read, and used.  Otherwise this emulates it: a 31-bit linear
-# congruential generator with the ANSI C rand() constants, seeded on the first call from the pid and the
-# time (one date(1) process, once), returning the top 15 bits.  Not for anything security related.
-#
-# Print mode, x=$(env.rand), runs in a subshell, so the emulated state never advances in the caller and every
-# call prints the same number.  Use OUTVAR.
-if [ "${RANDOM:-}" != "${RANDOM:-}" ]; then
-    __env_rand() {
-        shlibs.retvar "$1" "$RANDOM"
-    }
-else
-    __env_rand() {
-        if [ -z "${__env_rand_state:-}" ]; then
-            __env_rand_state=$(( ($$ * 69069 + $(date +%s 2>/dev/null || echo 0)) & 2147483647 ))
-        fi
-        __env_rand_state=$(( (__env_rand_state * 1103515245 + 12345) & 2147483647 ))
-        shlibs.retvar "$1" "$(( __env_rand_state >> 16 ))"
-    }
-fi
+# env.rand [OUTVAR]: moved to lib/rand.  env.rand stays as a second name for rand.rand (SHLIBS_ALIAS
+# makes the loader point the alias at __rand_rand), so it costs nothing extra.  New code: rand.rand.
+SHLIBS_ALIAS=__rand_rand

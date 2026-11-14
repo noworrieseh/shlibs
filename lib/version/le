@@ -1,0 +1,5 @@
+shlibs.import version._common
+
+# version.le A B   status 0 if version A is lower than or equal to version B (<=), 1 if not; 2 when one is not a
+# version or not given two arguments.  The order is version.compare's.
+__version_le() { __version_test le "$@"; }
