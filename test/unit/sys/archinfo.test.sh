@@ -1,8 +1,9 @@
 # import: sys.archinfo
-# (sys.arch, sys.bits and sys.endian are imported for the cross-checks)
+# (sys.arch, sys.bits, sys.endian and sys.os are imported for the cross-checks)
 # import: sys.arch
 # import: sys.bits
 # import: sys.endian
+# import: sys.os
 
 # Most tests reload SYS_ARCHINFO, so keep it writable (see __sys_archinfo_load). The read-only tests
 # unset this first; each test runs in its own subshell, so nothing leaks between them.
@@ -14,13 +15,14 @@ test_fills_the_map() {
     map.get SYS_ARCHINFO name _n;   assert_eq "$(sys.arch)" "$_n"
     map.get SYS_ARCHINFO bits _b;   assert_eq "$(sys.bits)" "$_b"
     map.get SYS_ARCHINFO endian _e; assert_eq "$(sys.endian)" "$_e"
+    map.get SYS_ARCHINFO os _o;     assert_eq "$(sys.os)" "$_o"
 }
 
-test_has_exactly_three_keys() {
+test_has_exactly_four_keys() {
     sys.archinfo
     map.keys SYS_ARCHINFO _k
     _c=0; for _x in $_k; do _c=$((_c + 1)); done
-    assert_eq 3 "$_c"
+    assert_eq 4 "$_c"
 }
 
 # ---- sys.archinfo KEY [OUTVAR] -----------------------------------------------
@@ -29,6 +31,7 @@ test_key_printed() {
     assert_out "$(sys.arch)" 'sys.archinfo name'
     assert_out "$(sys.bits)" 'sys.archinfo bits'
     assert_out "$(sys.endian)" 'sys.archinfo endian'
+    assert_out "$(sys.os)" 'sys.archinfo os'
 }
 
 test_key_into_variable() {
@@ -60,6 +63,7 @@ test_copy_to_a_new_map() {
     map.get info name _n;   assert_eq "$(sys.arch)" "$_n"
     map.get info bits _b;   assert_eq "$(sys.bits)" "$_b"
     map.get info endian _e; assert_eq "$(sys.endian)" "$_e"
+    map.get info os _o;     assert_eq "$(sys.os)" "$_o"
 }
 
 test_the_copy_is_writable() {
@@ -130,6 +134,14 @@ test_unknown_is_status_1() {
     assert_rc 1 'sys.archinfo'
     map.get SYS_ARCHINFO name _n; map.get SYS_ARCHINFO bits _b; map.get SYS_ARCHINFO endian _e
     assert_eq unknown:unknown:unknown "$_n:$_b:$_e"
+}
+
+test_unknown_os_is_status_1() {
+    __sys_archinfo_load x86_64 AIX
+    assert_rc 1 'sys.archinfo'
+    assert_rc 1 'sys.archinfo os'
+    assert_rc 0 'sys.archinfo name'
+    assert_out unknown 'sys.archinfo os'
 }
 
 test_partly_unknown_is_status_1() {

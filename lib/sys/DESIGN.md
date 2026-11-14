@@ -3,8 +3,8 @@
 | function | meaning |
 |---|---|
 | `sys.os [OUTVAR]` | normalised OS name: `linux`, `macos`, `windows` (msys, cygwin, mingw), `bsd` (free, open, net, dragonfly), `solaris` (and illumos), `haiku`, or `unknown` (status 1) |
-| `sys.archinfo` | load the read-only map `SYS_ARCHINFO` (lib/map) with the keys `name`, `bits`, `endian` (the next three functions' values); status 1 when any is `unknown` |
-| `sys.archinfo KEY [OUTVAR]` | one value (KEY is `name`, `bits` or `endian`); status 1 when it is `unknown`, 2 for a bad OUTVAR |
+| `sys.archinfo` | load the read-only map `SYS_ARCHINFO` (lib/map) with the keys `name`, `bits`, `endian` (the values of `sys.arch`, `sys.bits`, `sys.endian`) and `os` (`sys.os`); status 1 when any is `unknown` |
+| `sys.archinfo KEY [OUTVAR]` | one value (KEY is `name`, `bits`, `endian` or `os`); status 1 when it is `unknown`, 2 for a bad OUTVAR |
 | `sys.archinfo map MAPVAR` | copy `SYS_ARCHINFO` into a new, writable map MAPVAR (any name); status 1 when any value is `unknown`, 2 for a missing, bad or taken name |
 | `sys.arch [OUTVAR]` | normalised architecture from `uname -m`: `amd64`, `arm64`, `386`, `armv7`, `ppc`, `ppc64`, `ppc64le`; any other name passes through unchanged (`riscv64`, `s390x`, ...); `unknown` (status 1) when uname gives nothing |
 | `sys.bits [OUTVAR]` | word size: `64`, `32`, or `unknown` (status 1) |
@@ -21,13 +21,13 @@ Every function except `sys.archinfo` and the predicates (`sys.bit64`, `sys.bit32
 
 One default file per function and no per-shell variants: the code is POSIX (no `local`, arrays or
 `[[ ]]`) and shell-neutral, and its only cost is the processes it starts, which caching removes.
-Internal names are prefixed (`__sys_os_v`, `__sys_os_n`, ...), so nothing leaks into the caller's
+Internal names are prefixed (`__sys_os_n`, `__sys_arch_n`, ...), so nothing leaks into the caller's
 namespace.
 
 ## Caching
 
 None of these values changes while a shell runs, so each is worked out on the first call and kept.
-`sys.os`, `sys.nproc` and `sys.vendor` keep theirs in `__sys_<fn>_v` (status in `__sys_<fn>_rc`);
+`sys.os` reads `SYS_ARCHINFO` (below); `sys.nproc` and `sys.vendor` keep theirs in `__sys_<fn>_v` (status in `__sys_<fn>_rc`);
 `unset __sys_<fn>_v` makes the next call look again. `sys.nproc` therefore does not see CPU hotplug
 after its first call.
 
@@ -35,11 +35,11 @@ after its first call.
 
 `lib/sys/archinfo` holds everything about the architecture: the three tables (`__sys_arch_norm`,
 `__sys_bits_norm`, `__sys_endian_norm`), the `getconf` and `od` fallbacks, and the public map
-`SYS_ARCHINFO` with the keys `name`, `bits`, `endian`. `sys.archinfo` fills it on the first call (one
-`uname -m`), makes it read-only with `map.readonly`, and returns at once after that (about 3-11 us).
+`SYS_ARCHINFO` with the keys `name`, `bits`, `endian` and `os`, and the OS table (`__sys_os_norm`). `sys.archinfo` fills it on the first call (one
+`uname -m`, plus `uname -s` where there is no `$OSTYPE`), makes it read-only with `map.readonly`, and returns at once after that (about 3-11 us).
 The name `SYS_ARCHINFO` is reserved.
 
-Every convenience function is `sys.archinfo KEY`: `sys.arch` is `sys.archinfo name "$1"`, `sys.bit64`
+Every convenience function is `sys.archinfo KEY`: `sys.arch` is `sys.archinfo name "$1"`, `sys.os` is `sys.archinfo os "$1"`, `sys.bit64`
 reads `sys.archinfo bits` into a variable and compares. Nothing copies the map unless asked to
 (`sys.archinfo map MAPVAR`): callers and the convenience functions all read the same one, which is why it
 is read-only. A write through `map.*`
@@ -57,7 +57,7 @@ unsets the hook to test the read-only map. Each test runs in its own subshell.
 
 ## Sources
 
-- `sys.os`: `$OSTYPE` when it is set (bash, including its POSIX mode, and zsh), so no process; else
+- `sys.os` (`sys.archinfo os`): `$OSTYPE` when it is set (bash, including its POSIX mode, and zsh), so no process; else
   `uname -s`. Both spellings go through `__sys_os_norm` (`Darwin` and `darwin26` both give `macos`).
   Anything else (AIX, ...) gives `unknown`: add names when there is a use for them.
 - `sys.arch`: `uname -m` through `__sys_arch_norm`. The shells'

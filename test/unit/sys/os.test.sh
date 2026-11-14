@@ -1,5 +1,8 @@
 # import: sys.os
 
+# Some tests reload SYS_ARCHINFO, so keep it writable (see __sys_archinfo_load in lib/sys/archinfo).
+__sys_archinfo_rw=1
+
 test_matches_uname() {
     case "$(uname -s)" in
         Darwin)              _e=macos ;;
@@ -21,7 +24,7 @@ test_into_variable() {
 
 test_without_ostype_uses_uname() {
     _e=$(sys.os)
-    unset __sys_os_v
+    unset __sys_archinfo_ok
     OSTYPE= sys.os _v
     assert_eq "$_e" "$_v"
 }
@@ -46,13 +49,14 @@ test_normalises() {
 test_unknown_is_status_1() {
     __sys_os_norm AIX
     assert_eq 1 "$?"
-    __sys_os_v=unknown __sys_os_rc=1
+    __sys_archinfo_load x86_64 AIX
     assert_rc 1 'sys.os'
+    assert_out unknown 'sys.os'
 }
 
 test_cached() {
     sys.os _a
-    __sys_os_v=sentinel
+    map.set SYS_ARCHINFO os sentinel
     sys.os _b
     assert_eq sentinel "$_b"
 }
@@ -64,11 +68,17 @@ test_bad_variable_name() {
 
 # ---- performance ------------------------------------------------------------
 
+# Loaded: sys.archinfo os, a map.get.
 test_perf() {
-    assert_perf 100 50 'sys.os _v'       # cached: no process
+    sys.os _v
+    case $TEST_SHELL in
+        bash3|sh) _budget=300 ;;   # emulated map.get (lib/map)
+        *)        _budget=100 ;;
+    esac
+    assert_perf "$_budget" 50 'sys.os _v'
 }
 
-# The first call: $OSTYPE in bash and zsh, so still no process.
+# The first call loads SYS_ARCHINFO: uname -m (and uname -s in sh, which has no $OSTYPE).
 test_perf_first_call() {
-    assert_perf 200 20 'unset __sys_os_v; sys.os _v'
+    assert_perf 10000 10 'unset __sys_archinfo_ok; sys.os _v'
 }

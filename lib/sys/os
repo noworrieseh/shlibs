@@ -4,36 +4,9 @@
 #   illumos), haiku, or unknown.
 # Status 0; 1 when the OS is not recognised (the value is "unknown"); 2 for a bad OUTVAR name.
 #
-# Reads $OSTYPE when the shell sets it (bash, zsh: no process), else uname -s (one process).
-# The answer is cached in __sys_os_v for the life of the shell.
+# sys.archinfo os (see there): $OSTYPE when the shell sets it (bash, zsh: no process), else uname -s
+# (one process), through __sys_os_norm, read once into SYS_ARCHINFO.
 
-# __sys_os_norm RAW   map a uname -s or $OSTYPE string to a sys.os name in __sys_os_n.
-# Status 0, or 1 for "unknown".
-__sys_os_norm() {
-    case $1 in
-        [Ll]inux*)                      __sys_os_n=linux ;;
-        [Dd]arwin*)                     __sys_os_n=macos ;;
-        [Mm][Ss][Yy][Ss]*|[Cc][Yy][Gg][Ww][Ii][Nn]*|[Mm][Ii][Nn][Gg][Ww]*|[Ww]indows*)
-                                        __sys_os_n=windows ;;
-        *[Bb][Ss][Dd]*|[Dd]ragon[Ff]ly*) __sys_os_n=bsd ;;
-        [Ss]un[Oo][Ss]*|[Ss]olaris*)    __sys_os_n=solaris ;;
-        [Hh]aiku*)                      __sys_os_n=haiku ;;
-        *)                              __sys_os_n=unknown; return 1 ;;
-    esac
-    return 0
-}
+shlibs.import sys.archinfo
 
-__sys_os() {
-    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
-    if [ -z "$__sys_os_v" ]; then
-        __sys_os_norm "${OSTYPE:-$(uname -s 2>/dev/null)}"
-        __sys_os_rc=$?
-        __sys_os_v=$__sys_os_n
-    fi
-    if [ -n "$1" ]; then
-        eval "$1=\$__sys_os_v"
-    else
-        printf '%s\n' "$__sys_os_v"
-    fi
-    return "$__sys_os_rc"
-}
+__sys_os() { sys.archinfo os "$1"; }

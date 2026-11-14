@@ -42,7 +42,7 @@ test_reimporting_a_library_keeps_loaded_modules() {
     assert_out probe 'env.isbash'
 }
 
-# sys/archinfo is imported by eight sys files: once is enough
+# sys/archinfo is imported by nine sys files: once is enough
 test_shared_dependency_is_sourced_once() {
     shlibs.import sys.archinfo
     __sys_archinfo() { echo probe; }
