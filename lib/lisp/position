@@ -1,0 +1,24 @@
+
+shlibs.import array.length
+shlibs.import array.get
+
+# lisp.position VALUE LIST [OUTVAR]   the 0-based index of the first element equal to VALUE,
+# in OUTVAR or printed.  Status 1 and OUTVAR empty when VALUE is absent.  Comparison is text,
+# not a pattern.
+__lisp_position() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    array.length "$2" __lisp_position_n || return $?
+    __lisp_position_i=0
+    while [ "$__lisp_position_i" -lt "$__lisp_position_n" ]; do
+        array.get "$2" "$__lisp_position_i" __lisp_position_v || return $?
+        if [ "$__lisp_position_v" = "$1" ]; then
+            __shlibs_retvar "$3" "$__lisp_position_i"
+            return 0
+        fi
+        __lisp_position_i=$((__lisp_position_i + 1))
+    done
+    __shlibs_retvar "$3" ""
+    return 1
+}

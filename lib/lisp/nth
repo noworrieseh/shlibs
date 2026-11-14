@@ -1,0 +1,8 @@
+
+shlibs.import array.get
+
+# lisp.nth LIST INDEX [OUTVAR]   the element at the 0-based INDEX, in OUTVAR or printed.
+# A negative INDEX counts from the end, as in array.get (-1 is the last element).
+__lisp_nth() {
+    array.get "$1" "$2" "$3"
+}

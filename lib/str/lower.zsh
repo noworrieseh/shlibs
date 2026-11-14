@@ -1,4 +1,4 @@
 
 __str_lower() {
-    printf '%s\n' "${(L)1}"
+    __shlibs_retvar "$2" "${(L)1}"
 }

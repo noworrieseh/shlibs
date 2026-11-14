@@ -16,7 +16,7 @@ __shlibs_import_register() {
 #    if [ "${LIBN}" != "shlibs.hasfunc" ] &&
 #       [ "${LIBN}" != "shlibs.import" ] &&
 #       [ "${LIBN}" != "docopt.parse" ] &&
-#       [ "${LIBN}" != "shlibs.cmdline" ]; then
+#       [ "${LIBN}" != "cmd.shlibs" ]; then
 #        shlibs.log "DEFER ${LIBN}=${FN} in ${FILE}"
 #        alias "${LIBN}"="__shlibs_import_load ${LIBN} ${FN} ${FILE}"
 #    else

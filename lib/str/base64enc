@@ -1,0 +1,10 @@
+
+shlibs.import bytes.fromstr bytes.b64enc
+
+# str.base64enc STRING [OUTVAR]   STRING (its bytes, so UTF-8 text is encoded as UTF-8) in Base64
+# (RFC 4648, = padding, no line breaks), in OUTVAR or printed.  Status 2 for a bad OUTVAR name.
+# For binary data, use a byte array and bytes.b64enc.
+__str_base64enc() {
+    bytes.fromstr "$1" __str_base64enc_a || return 2
+    bytes.b64enc __str_base64enc_a "$2"
+}

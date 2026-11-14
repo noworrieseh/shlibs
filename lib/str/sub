@@ -1,0 +1,61 @@
+
+shlibs.import str.isint
+
+# str.sub STRING START LEN [OUTVAR]
+#
+# The part of STRING that starts at character START (0-based) and is LEN characters long.  A
+# negative START counts from the end (-1 is the last character); an empty LEN means "to the end",
+# and a negative LEN stops that many characters before the end, as in bash's ${s:START:LEN}.
+# Positions past either end are clamped, so the result is never an error, only shorter or empty.
+# Status 2 when START or LEN is not an integer, for a bad OUTVAR name, or for fewer than three
+# arguments.
+#
+# The positions are worked out here in every shell; __str_sub_take does the cut.  The default cuts
+# with ${s#???...}, a pattern of N question marks (built by doubling); sub.bash replaces
+# __str_sub_take with ${1:START:LEN}.
+__str_sub_take() {
+    # __str_sub_take STRING START LEN   (both in range) -> __str_sub_r
+    __str_sub_q=
+    __str_sub_b='?'
+    __str_sub_k=$2
+    while [ "$__str_sub_k" -gt 0 ]; do
+        [ $((__str_sub_k % 2)) -eq 1 ] && __str_sub_q=$__str_sub_q$__str_sub_b
+        __str_sub_k=$((__str_sub_k / 2))
+        [ "$__str_sub_k" -gt 0 ] && __str_sub_b=$__str_sub_b$__str_sub_b
+    done
+    __str_sub_r=${1#$__str_sub_q}
+    __str_sub_q=
+    __str_sub_b='?'
+    __str_sub_k=$3
+    while [ "$__str_sub_k" -gt 0 ]; do
+        [ $((__str_sub_k % 2)) -eq 1 ] && __str_sub_q=$__str_sub_q$__str_sub_b
+        __str_sub_k=$((__str_sub_k / 2))
+        [ "$__str_sub_k" -gt 0 ] && __str_sub_b=$__str_sub_b$__str_sub_b
+    done
+    __str_sub_k=${__str_sub_r#$__str_sub_q}
+    __str_sub_r=${__str_sub_r%"$__str_sub_k"}
+}
+
+__str_sub() {
+    [ $# -ge 3 ] || return 2
+    __str_isint_n "$2" || return 2
+    __str_sub_st=$__str_isint_d
+    __str_sub_n=${#1}
+    [ "$__str_sub_st" -ge 0 ] || __str_sub_st=$((__str_sub_n + __str_sub_st))
+    [ "$__str_sub_st" -ge 0 ] || __str_sub_st=0
+    [ "$__str_sub_st" -le "$__str_sub_n" ] || __str_sub_st=$__str_sub_n
+    if [ -z "$3" ]; then
+        __str_sub_ln=$((__str_sub_n - __str_sub_st))
+    else
+        __str_isint_n "$3" || return 2
+        __str_sub_ln=$__str_isint_d
+        if [ "$__str_sub_ln" -lt 0 ]; then
+            __str_sub_ln=$((__str_sub_n + __str_sub_ln - __str_sub_st))
+            [ "$__str_sub_ln" -ge 0 ] || __str_sub_ln=0
+        elif [ $((__str_sub_st + __str_sub_ln)) -gt "$__str_sub_n" ]; then
+            __str_sub_ln=$((__str_sub_n - __str_sub_st))
+        fi
+    fi
+    __str_sub_take "$1" "$__str_sub_st" "$__str_sub_ln"
+    __shlibs_retvar "$4" "$__str_sub_r"
+}

@@ -1,5 +1,6 @@
 
 # Portable default: see declare.
+shlibs.import array.declare
 __array_undeclare() {
     shlibs.isvarname "$1" || return 2
     __array_fill "$1"

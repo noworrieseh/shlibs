@@ -1,0 +1,97 @@
+
+shlibs.import net.deadline
+
+# net.exchange [-c CONNECT_TIMEOUT] [-d DEADLINE_MS] [-e ERRVAR] HOST PORT REQUEST_FILE RESPONSE_FILE
+#
+# Open a TCP connection to HOST:PORT, send REQUEST_FILE, and copy everything that comes back, until
+# the server closes the connection, to RESPONSE_FILE (created or truncated), byte for byte.
+# -c limits the time to connect (seconds, a decimal); -d stops the whole exchange at the absolute
+# DEADLINE_MS (see net.deadline; 0 is none); -e puts a message in ERRVAR when it fails: "failed to
+# connect to HOST:PORT", "connection timed out", "maximum time exceeded", "failed writing TCP
+# request", "failed while exchanging TCP data", "nc is required".  Status 1 on failure, 2 for a bad
+# option or argument.
+#
+# Portable default (sh, bash 3.2): nc, one process; -c becomes nc -w (whole seconds, rounded up,
+# which nc also applies to reads after the request is sent), -d the __net_limited watchdog.
+# exchange.bash: /dev/tcp, with a coproc worker that reports its progress, so the connect timeout
+# and the deadline are kept apart (as bash_net.sh did).  exchange.zsh: ztcp without time limits,
+# nc with them.
+__net_exchange_opts() {
+    __net_ex_oi=$OPTIND
+    __net_ex_ct=
+    __net_ex_dl=0
+    __net_ex_err=
+    OPTIND=1
+    while getopts ":c:d:e:" __net_ex_opt; do
+        case $__net_ex_opt in
+            c) __net_ex_ct=$OPTARG ;;
+            d) __net_ex_dl=$OPTARG ;;
+            e) __net_ex_err=$OPTARG ;;
+            *) OPTIND=$__net_ex_oi; return 2 ;;
+        esac
+    done
+    __net_ex_shift=$((OPTIND - 1))
+    OPTIND=$__net_ex_oi
+    case $__net_ex_dl in ''|*[!0123456789]*) return 2 ;; esac
+    if [ -n "$__net_ex_ct" ]; then
+        __net_secs_to_ms "$__net_ex_ct" || return 2
+        __net_ex_ctms=$__net_ms
+        [ "$__net_ex_ctms" -gt 0 ] || __net_ex_ct=
+    fi
+    if [ -n "$__net_ex_err" ]; then
+        shlibs.isvarname "$__net_ex_err" || return 2
+    fi
+    return 0
+}
+
+__net_exchange_fail() {
+    [ -z "$__net_ex_err" ] || __shlibs_retvar "$__net_ex_err" "$1"
+    return 1
+}
+
+# __net_exchange_nc_run REQUEST_FILE RESPONSE_FILE NC_ARGS...   (redirections inside, see __net_limited)
+__net_exchange_nc_run() {
+    __net_ex_in=$1
+    __net_ex_out=$2
+    shift 2
+    nc "$@" <"$__net_ex_in" >"$__net_ex_out" 2>/dev/null
+}
+
+# __net_exchange_nc HOST PORT REQUEST_FILE RESPONSE_FILE   the nc exchange, after __net_exchange_opts
+__net_exchange_nc() {
+    command -v nc >/dev/null 2>&1 || { __net_exchange_fail 'nc is required'; return; }
+    [ -r "$3" ] || { __net_exchange_fail 'failed writing TCP request'; return; }
+    __net_ex_host=$1
+    __net_ex_port=$2
+    __net_ex_req=$3
+    __net_ex_resp=$4
+    set --
+    if [ -n "$__net_ex_ct" ]; then
+        set -- -w $(( (__net_ex_ctms + 999) / 1000 ))
+    fi
+    set -- "$@" "$__net_ex_host" "$__net_ex_port"
+    if [ "$__net_ex_dl" -gt 0 ]; then
+        __net_now_ms
+        __net_limited $((__net_ex_dl - __net_now)) __net_exchange_nc_run "$__net_ex_req" "$__net_ex_resp" "$@"
+    else
+        __net_exchange_nc_run "$__net_ex_req" "$__net_ex_resp" "$@"
+    fi
+    case $? in
+        0) return 0 ;;
+        124) __net_exchange_fail 'maximum time exceeded' ;;
+        *)
+            if [ -s "$__net_ex_resp" ]; then
+                __net_exchange_fail 'failed while exchanging TCP data'
+            else
+                __net_exchange_fail "failed to connect to $__net_ex_host:$__net_ex_port"
+            fi
+            ;;
+    esac
+}
+
+__net_exchange() {
+    __net_exchange_opts "$@" || return 2
+    shift "$__net_ex_shift"
+    [ $# -eq 4 ] || return 2
+    __net_exchange_nc "$@"
+}

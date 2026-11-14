@@ -1,0 +1,28 @@
+
+# str.replace VAR PATTERN REPLACEMENT
+#
+# Replace the first match of the glob PATTERN in the value of the variable VAR with REPLACEMENT,
+# and store the result back in VAR.  The match is the leftmost one, and the longest one there,
+# as with bash's ${VAR/PATTERN/REPLACEMENT}.  REPLACEMENT is literal (& and \ are not special).
+# Status 0 when something was replaced, 1 when PATTERN does not match (VAR is unchanged; an empty
+# PATTERN never matches), 2 for a bad VAR name or not exactly three arguments.
+#
+# No shell's ${VAR/...} is used: a PATTERN from a variable that starts with # or % is an anchor in
+# bash and literal in zsh, an unquoted & in REPLACEMENT is the matched text in bash 5.2+, and a
+# quoted REPLACEMENT keeps its quotes in bash 3.2.  The POSIX prefix and suffix removals have
+# none of that: ${s%%PATTERN*} is what comes before the leftmost match, and ${rest##PATTERN}
+# drops the longest match there.  replace.zsh is the same with ${~2}, which zsh needs to treat a
+# variable as a pattern.
+__str_replace() {
+    [ $# -eq 3 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    [ -n "$2" ] || return 1
+    eval "__str_replace_s=\${$1}"
+    case $__str_replace_s in
+        *$2*) ;;
+        *) return 1 ;;
+    esac
+    __str_replace_pre=${__str_replace_s%%$2*}
+    __str_replace_s=${__str_replace_s#"$__str_replace_pre"}
+    __shlibs_retvar "$1" "$__str_replace_pre$3${__str_replace_s##$2}"
+}

@@ -1,0 +1,14 @@
+
+shlibs.import str.lower
+
+# str.ieq STRING1 STRING2   status 0 when the two strings are equal ignoring case, 1 when they are
+# not, 2 unless given exactly two arguments.  Equal strings and strings of different lengths are
+# settled without converting; otherwise both go through str.lower (a process each in sh and bash 3).
+__str_ieq() {
+    [ $# -eq 2 ] || return 2
+    [ "$1" = "$2" ] && return 0
+    [ "${#1}" -eq "${#2}" ] || return 1
+    str.lower "$1" __str_ieq_a
+    str.lower "$2" __str_ieq_b
+    [ "$__str_ieq_a" = "$__str_ieq_b" ]
+}

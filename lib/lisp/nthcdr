@@ -1,0 +1,9 @@
+
+shlibs.import array.slice
+
+# lisp.nthcdr LIST INDEX DST   the elements of LIST from the 0-based INDEX on, in DST.
+# A negative INDEX counts from the end, as in array.slice.  INDEX at or past the end gives
+# the empty list.  DST may be LIST.
+__lisp_nthcdr() {
+    array.slice "$1" "$2" '' "$3"
+}

@@ -1,0 +1,45 @@
+# lib/net: network transport
+
+TCP connections and whole request/response exchanges over TCP or TLS, for lib/http and anything else
+that talks to a server. Adapted from bashcurl's `bash_net.sh`, which was bash-only and used `/dev/tcp`.
+
+| function | meaning | files |
+|---|---|---|
+| `net.deadline SECONDS [OUTVAR]` | the absolute deadline SECONDS (a decimal) from now, in ms since the epoch; empty or 0 gives 0, "none" | default only (`time.now`) |
+| `net.open HOST PORT FDVAR` | open a TCP connection; its descriptor in FDVAR. Status 1 connect failed, 2 the shell has no sockets | default fails (2); `.bash` `exec {fd}<>/dev/tcp`; `.bash3` first free fd from 10 with `eval`; `.zsh` `ztcp` |
+| `net.close FD` | close a descriptor from `net.open` | default `eval "exec N>&-"`; `.bash` `exec {fd}>&-`; `.zsh` `ztcp -c` |
+| `net.send FD STRING`, `net.sendfile FD FILE`, `net.sendbytes FD ARRAY` | write a string, a file (`cmd.cat`) or a byte array (`bytes.write`) | default only |
+| `net.recv FD COUNT ARRAY` | exactly COUNT bytes, NULs included, into a byte array; status 1 at end of stream | default `dd bs=1` and `od`; `.bash` (`.bash3`) `read -r -d '' -n`; `.zsh` `read -k` |
+| `net.capture [-d DL] [-e ERRVAR] FD FILE` | copy everything until the peer closes to FILE | default `cmd.cat` (under the watchdog with `-d`); `.bash` a `read -t` loop |
+| `net.exchange [-c CT] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | connect, send the file REQ, save the whole reply in RESP | default `nc`; `.bash` `/dev/tcp` (a coproc worker when there are limits); `.zsh` `ztcp`, or `nc` when there are limits |
+| `net.tlsexchange [-k] [-C CA] [-x PROXY] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | the same over TLS | default only: `openssl s_client` |
+
+Status 0 ok; 1 the network operation failed (ERRVAR, from `-e`, gets the message); 2 bad options,
+arguments, descriptor or name, or a missing facility (no sockets in POSIX sh).
+
+Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exceeded`,
+`failed writing TCP request`, `failed while exchanging TCP data`, `socket read failed`, `nc is required`,
+`openssl is required for https`, `TLS connection failed`.
+
+## Decisions
+
+- **Deadlines are absolute** (`net.deadline`), so one `-m` time limit in lib/http covers the request and
+  every redirect. `-c` (connect timeout) is relative and per connection.
+- **Which shells have sockets.** bash has `/dev/tcp`, zsh the `zsh/net/tcp` module (`ztcp`); POSIX sh
+  has neither, so `open` fails with status 2 and `exchange` uses `nc`, as bash 3.2 does when there are
+  time limits it cannot enforce (no coproc). `nc -w` takes whole seconds, so the connect timeout is
+  rounded up and the deadline is kept by the watchdog.
+- **The watchdog** (`__net_limited MS CMD...` in `deadline`) runs CMD in the background and a subshell
+  that sleeps (in a killable `sleep`) and kills it; status 124 on time out. A background command in a
+  non-interactive shell has `/dev/null` as stdin, so CMD must be a function that does its own
+  redirections (`__net_exchange_nc_run`, `__net_capture_run`), never a redirection on the caller's side.
+  Pass function names (`__cmd_cat`), not aliases: aliases do not expand from `"$@"`.
+- **`recv` reads exactly COUNT bytes**, so a TLS record reader can take a header and then its body
+  from the same socket. `dd bs=1` is the only portable way not to read ahead; bash and zsh do it with
+  `read`, where a short `read -d ''` means a NUL.
+- **TLS uses openssl.** `tlsexchange` passes `-servername` unless HOST is an IPv4 address, and checks
+  the certificate with `-verify_return_error` plus `-verify_hostname` or `-verify_ip` (`-k` turns this
+  off). The pure-bash TLS 1.3 engine is lib/tls.
+
+Tests: `test/unit/net` (fixtures from `test/support/net.sh`: a Python TCP server; tests skip without
+python3, and the socket tests skip in sh).

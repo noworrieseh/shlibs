@@ -1,0 +1,5 @@
+
+# str.ltrim STRING [OUTVAR]   remove leading white space
+__str_ltrim() {
+    __shlibs_retvar "$2" "${1#"${1%%[![:space:]]*}"}"
+}

@@ -1,6 +1,7 @@
 
 # map.keys NAME [OUTVAR]   the keys, one per line, in OUTVAR or printed.  Iterate with an
 # unquoted $OUTVAR (keys containing white space would be split).
+shlibs.import map.common
 __map_keys() {
     __map_check "$1" || return 2
     eval "__as_rest=\$${1}__tab"

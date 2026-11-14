@@ -1,0 +1,17 @@
+
+shlibs.import array.slice
+shlibs.import array.unshift
+
+# lisp.cons VALUE LIST DST   DST (created, or replaced) is VALUE followed by the elements of LIST.
+# DST may be LIST, which prepends in place.  The empty list gives a one-element list.
+__lisp_cons() {
+    [ $# -eq 3 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    shlibs.isvarname "$3" || return 2
+    if [ "$2" = "$3" ]; then
+        array.unshift "$3" "$1"
+        return $?
+    fi
+    array.slice "$2" 0 '' "$3" || return $?
+    array.unshift "$3" "$1"
+}

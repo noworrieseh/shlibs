@@ -1,0 +1,28 @@
+
+shlibs.import http.parseurl
+
+# http.resolve LOCATION BASEURL [OUTVAR]   the URL that LOCATION (from a Location header: absolute,
+# scheme-relative //host/path, absolute-path /path, or relative to BASEURL's directory) points to,
+# in OUTVAR or printed.  Status 1 when BASEURL cannot be parsed, 2 for a bad OUTVAR name or fewer
+# than two arguments.
+__http_resolve() {
+    [ $# -ge 2 ] || return 2
+    if [ -n "$3" ]; then
+        shlibs.isvarname "$3" || return 2
+    fi
+    __http_resolve_loc=$1
+    __http_resolve_out=$3
+    __http_parse "$2" || return 1
+    case $__http_resolve_loc in
+        *://*) __http_resolve_r=$__http_resolve_loc ;;
+        //*) __http_resolve_r=$__http_u_scheme:$__http_resolve_loc ;;
+        /*) __http_resolve_r=$__http_u_scheme://$__http_u_hosthdr$__http_resolve_loc ;;
+        *)
+            __http_resolve_p=${__http_u_path%%\?*}
+            __http_resolve_d=${__http_resolve_p%/*}
+            [ "$__http_resolve_d" != "$__http_resolve_p" ] || __http_resolve_d=
+            __http_resolve_r=$__http_u_scheme://$__http_u_hosthdr$__http_resolve_d/$__http_resolve_loc
+            ;;
+    esac
+    __shlibs_retvar "$__http_resolve_out" "$__http_resolve_r"
+}

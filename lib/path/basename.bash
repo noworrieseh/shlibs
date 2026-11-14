@@ -1,4 +1,5 @@
 
+shlibs.import path.trimslash
 __path_basename() {
     local __var="" __suffix="" __path __out
     local OPTIND=1 __opt

@@ -1,0 +1,38 @@
+shlibs.import time.parts
+shlibs.import time.epoch
+shlibs.import time.days_in_month
+shlibs.import array.get
+shlibs.import str.isint
+
+# time.add_months EPOCH MONTHS [OUTVAR]   EPOCH moved by MONTHS local calendar months, keeping the
+# local wall-clock time and clamping the day to the new month's length, in OUTVAR or printed.
+# MONTHS may be negative.  Status 0; 1 when the result is outside the supported calendar; 2 for a
+# bad EPOCH, MONTHS or OUTVAR name.
+__time_add_months() {
+    [ $# -ge 2 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __str_isint_n "$2" || return 2
+    __time_add_months_n=$__str_isint_d
+    time.parts "$1" __time_add_months_p || return $?
+    array.get __time_add_months_p 0 __time_add_months_y
+    array.get __time_add_months_p 1 __time_add_months_m
+    array.get __time_add_months_p 2 __time_add_months_d
+    array.get __time_add_months_p 3 __time_add_months_h
+    array.get __time_add_months_p 4 __time_add_months_mi
+    array.get __time_add_months_p 5 __time_add_months_s
+    __time_add_months_total=$((__time_add_months_y * 12 + __time_add_months_m - 1 + __time_add_months_n))
+    if [ "$__time_add_months_total" -ge 0 ]; then
+        __time_add_months_q=$((__time_add_months_total / 12))
+        __time_add_months_r=$((__time_add_months_total % 12))
+    else
+        __time_add_months_q=$(( (__time_add_months_total - 11) / 12 ))
+        __time_add_months_r=$((__time_add_months_total - __time_add_months_q * 12 ))
+    fi
+    __time_add_months_y=$__time_add_months_q
+    __time_add_months_m=$((__time_add_months_r + 1))
+    [ "$__time_add_months_y" -ge 1 ] && [ "$__time_add_months_y" -le 9999 ] || return 1
+    time.days_in_month "$__time_add_months_y" "$__time_add_months_m" __time_add_months_dim || return $?
+    [ "$__time_add_months_d" -le "$__time_add_months_dim" ] || __time_add_months_d=$__time_add_months_dim
+    time.epoch "$__time_add_months_y" "$__time_add_months_m" "$__time_add_months_d" \
+        "$__time_add_months_h" "$__time_add_months_mi" "$__time_add_months_s" "$3"
+}

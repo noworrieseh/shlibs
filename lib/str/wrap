@@ -1,0 +1,36 @@
+
+shlibs.import str.isint
+
+# str.wrap STRING WIDTH [OUTVAR]
+#
+# Fill the words of STRING (split on white space, which is collapsed, newlines included) into lines
+# of at most WIDTH characters, joined by newlines, like Python's textwrap.fill.  A word longer than
+# WIDTH gets a line of its own and is not broken.  Status 2 when WIDTH is not a whole number 1 or
+# more, for a bad OUTVAR name, or for fewer than two arguments.
+__str_wrap_nl='
+'
+
+__str_wrap() {
+    [ $# -ge 2 ] || return 2
+    __str_isint_n "$2" || return 2
+    __str_wrap_w=$__str_isint_d
+    [ "$__str_wrap_w" -ge 1 ] || return 2
+    __str_wrap_s=$1
+    __str_wrap_out=
+    __str_wrap_line=
+    while :; do
+        __str_wrap_s=${__str_wrap_s#"${__str_wrap_s%%[![:space:]]*}"}
+        [ -n "$__str_wrap_s" ] || break
+        __str_wrap_word=${__str_wrap_s%%[[:space:]]*}
+        __str_wrap_s=${__str_wrap_s#"$__str_wrap_word"}
+        if [ -z "$__str_wrap_line" ]; then
+            __str_wrap_line=$__str_wrap_word
+        elif [ $((${#__str_wrap_line} + 1 + ${#__str_wrap_word})) -le "$__str_wrap_w" ]; then
+            __str_wrap_line="$__str_wrap_line $__str_wrap_word"
+        else
+            __str_wrap_out=$__str_wrap_out$__str_wrap_line$__str_wrap_nl
+            __str_wrap_line=$__str_wrap_word
+        fi
+    done
+    __shlibs_retvar "$3" "$__str_wrap_out$__str_wrap_line"
+}

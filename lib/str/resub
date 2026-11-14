@@ -1,0 +1,23 @@
+
+# str.resub STRING REGEX REPLACEMENT [OUTVAR]
+#
+# Replace every match of the extended regular expression REGEX in STRING with REPLACEMENT, written
+# as for sed: & is the whole match and \1 to \9 the groups (write \& and \\ for the characters
+# themselves).  Status 0 (whether or not anything matched), 2 for a bad REGEX or REPLACEMENT, a bad
+# OUTVAR name, or fewer than three arguments.
+#
+# One file for every shell: it runs sed -E (two processes), because no shell has a regex
+# substitution that finds every leftmost match the same way.  STRING is treated line by line (^ and
+# $ match at each line), trailing newlines are lost, and REPLACEMENT must not hold a newline or
+# the byte \001.
+shlibs.import shlibs.printf
+shlibs.printf __str_resub_D '\001'
+
+__str_resub() {
+    [ $# -ge 3 ] || return 2
+    if [ -n "$4" ]; then
+        shlibs.isvarname "$4" || return 2
+    fi
+    __str_resub_v=$(printf '%s\n' "$1" | sed -E "s${__str_resub_D}$2${__str_resub_D}$3${__str_resub_D}g" 2>/dev/null) || return 2
+    __shlibs_retvar "$4" "$__str_resub_v"
+}

@@ -1,5 +1,5 @@
 
 # bash 4+: case conversion expansion.
 __str_lower() {
-    printf '%s\n' "${1,,}"
+    __shlibs_retvar "$2" "${1,,}"
 }

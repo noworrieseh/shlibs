@@ -1,0 +1,28 @@
+
+shlibs.import str.isint
+
+# str.field STRING DELIMITER N [OUTVAR]
+#
+# Field N (1 is the first, as in cut and awk) of STRING split at the literal text DELIMITER, without
+# running cut.  Fields may be empty; "a,,b" has three.  Status 1 when STRING has fewer than N fields
+# (OUTVAR is set to the empty string), 2 when DELIMITER is empty, N is not a whole number 1 or more,
+# for a bad OUTVAR name, or for fewer than three arguments.
+__str_field() {
+    [ $# -ge 3 ] || return 2
+    [ -n "$2" ] || return 2
+    __str_isint_n "$3" || return 2
+    __str_field_n=$__str_isint_d
+    [ "$__str_field_n" -ge 1 ] || return 2
+    __str_field_s=$1
+    while [ "$__str_field_n" -gt 1 ]; do
+        case $__str_field_s in
+            *"$2"*) __str_field_s=${__str_field_s#*"$2"} ;;
+            *)
+                __shlibs_retvar "$4" '' || return 2
+                return 1
+                ;;
+        esac
+        __str_field_n=$((__str_field_n - 1))
+    done
+    __shlibs_retvar "$4" "${__str_field_s%%"$2"*}"
+}

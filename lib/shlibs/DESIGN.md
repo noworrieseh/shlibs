@@ -3,8 +3,12 @@
 The loader (`./shlibs`) sets `SHLIBS_SHELL` (`bash`, `zsh`), `SHLIBS_SHELL_INT` (which implementation files to
 use: `bash`, `bash3`, `zsh`, and `sh` when bash runs in POSIX mode, detected from `$SHELLOPTS`, as
 `/bin/sh` does on macOS; see AGENTS.md), `SHLIBS_SHELL_VERSION`, `SHLIBS_SRC`, `SHLIBS_CALLER` and
-`SHLIBS_LIB`, defines `shlibs.import`, and imports this library. Run as a command it is the `shlibs` tool
-(`list`, `info`, `add`, `remove`, `help`, `clean`; no arguments prints the usage, the same as `--help`).
+`SHLIBS_LIB`, defines `shlibs.import`, and imports this library. Run as a command it is the `shlibs` tool,
+`cmd.shlibs` in lib/cmd (`list`, `info`, `add`, `remove`, `help`, `clean`; no arguments prints the usage,
+the same as `--help`). Run
+through a link with another name, such as `ln -s shlibs curl`, it runs the lib/cmd function of that
+name (`cmd.curl`) with the arguments and exits with its status, when `lib/cmd/NAME` exists and NAME is
+a valid name not starting with `__`; any other name (and `shlibs`, `shlibs.sh`) gets `cmd.shlibs`.
 
 These functions are bash/zsh-style code (aliases, `local`, `[[ ]]`): the core does not load in dash or
 ksh yet. Making it POSIX is a separate job from the libraries.
@@ -19,10 +23,10 @@ ksh yet. Making it POSIX is a separate job from the libraries.
 | `shlibs.log MSG...` | debug output to stderr when `SHLIBS_DEBUG` is set |
 | `shlibs.isvarname NAME` | status 0 when NAME is a valid variable name (not empty, a letter or `_` first, then letters, digits, `_`), else 1. The one name check: every function that takes an OUTVAR, array or map name uses it before the name reaches `eval`. POSIX, about 2.5-4 us a call; `shlibs/__init__` imports it first |
 | `shlibs.retvar VAR VALUE [FLAG]` | assign VAR (validated name; status 2 if invalid), or print the value when VAR is empty; the helper every output-variable function uses. Default is POSIX; `.bash` uses `printf -v`, `.zsh` `typeset -g` |
+| `shlibs.printf OUTVAR FORMAT [ARG...]` | printf whose result goes into OUTVAR (or is printed, with no newline added, when OUTVAR is empty), the same in every shell and without a subshell; see below. OUTVAR comes first, as in `printf -v`, because the arguments are open-ended. Status 1 for an invalid number or conversion, 2 for a bad OUTVAR or no FORMAT |
 | `shlibs.compat CMD...` | run CMD with bash-style semantics (see below) |
 | `shlibs.optionuse OPT...` / `shlibs.optiondone` | turn shell options on and put them back; per-shell files (`.bash`, `.zsh`, `.ksh`; `.bash3` sources `.bash`) and a POSIX default that handles `set -o` options only (no shopt in sh; one subshell per call) |
 | `shlibs.pwd`, `shlibs.realpath`, `shlibs.dirname`, `shlibs.basename`, `shlibs.which`, `shlibs.parentshell`, `shlibs.running` | small helpers used by the loader and the command line |
-| `shlibs.cmdline` | the command line of `./shlibs`: parses the usage in the `shlibs` header with docopt and dispatches |
 
 ## `shlibs.compat`
 
@@ -31,6 +35,50 @@ typeset_silent` and then `"$@"`, so code written for bash (0-based arrays, `for 
 `local`) runs unchanged in zsh, with the caller's options restored on return. Functions that such code
 calls (`map.*`, `array.*`, `str.*`) must also work under those options; the zsh implementations use
 `setopt localoptions noksharrays` wherever they expand arrays.
+
+## `shlibs.printf`
+
+POSIX sh can only get printf's text into a variable through `$(...)`, which forks a subshell (about
+0.7 ms on macOS): printf began as an external command, and a command cannot set its shell's variables.
+`printf -v` (bash 3.1+, zsh) can, but sh has no such option. So shlibs has its own printf.
+
+**Files.** `printf` (default, used by `sh`) is a printf written in shell code: it walks FORMAT with
+`case` and parameter expansion, takes the arguments from its own positional parameters, and assigns the
+result with one `eval`. `printf.bash` and `printf.zsh` call `printf -v` (zsh with `octalzeroes`).
+`printf.bash3` sources the default and uses `printf -v` too, except for a call with an argument that
+starts with `'` or `"`, which goes to the shell-code formatter, because bash 3.2 gives a byte above 127
+as a negative number. In `sh` the alias goes straight to the formatter (`SHLIBS_ALIAS`), saving a call.
+
+**The subset every shell gives the same result for** (tested in `test/unit/shlibs/printf.test.sh`):
+
+- Conversions: `%% %s %b %c %d %i %u %o %x %X`; flags `- + space # 0` (`0` only for numbers); a width and
+  a precision, either of which may be `*` (a negative `*` width means `-`, a negative precision none).
+- `%e %E %f %F %g %G %a %A` work everywhere, but in `sh` they run the real printf in a subshell: shell
+  arithmetic has no fractions.
+- Escapes in FORMAT: `\\ \a \b \f \n \r \t \v`, `\ooo` (1 to 3 octal digits, taken modulo 256), `\xHH`
+  (1 or 2 hex digits). In a `%b` argument the same, plus `\0ooo`, and `\c`, which ends all output.
+- Numbers: decimal, `0x` hex, `0` octal, an optional sign, leading blanks, and `'c` / `"c` for the value of
+  byte c. `u`, `o`, `x` and `X` show a negative number as the 64-bit unsigned value it stands for.
+- Missing arguments count as empty (0 for numbers); left-over arguments run FORMAT again (when a pass
+  used at least one), as POSIX says.
+- The call runs in the C locale: widths, precisions and `%c` count bytes, and `'c` gives the byte's value
+  0 to 255, so `shlibs.printf v '%d' "'é"` is 195 in every shell.
+
+**Unspecified** (the shells' own printf commands disagree, and so do the variants): a NUL byte (bash
+cuts the output there, zsh keeps it, the default drops it); arguments that are not numbers where one is
+needed (bash: status 1; zsh evaluates them as arithmetic, so `abc` is 0 and `1+2` is 3); numbers
+outside -2^63+1 to 2^63-1; `\"`, `\'`, `\e`, `\E`, `\c` in FORMAT and `\ooo` without the 0 in `%b` (bash
+extensions); `%c` of an empty argument (zsh gives NUL); the `0` flag with `%s`; length modifiers such as
+`%ld` (zsh rejects them); a lone `%` at the end, or an unknown conversion (all give status 1, with
+different partial output).
+
+**Cost.** `printf -v`: about 20-35 us. The shell-code formatter in `sh` (bash 3.2 in POSIX mode, where
+every statement costs a few microseconds): about 75 us for text without `%` or `\`, 140-160 us for one
+plain `%s` or `%d`, 250-300 us for a conversion with flags or a width, about 440 us for
+`'%s=%05d|%x'`; a subshell is about 700 us. The first call that needs a byte by value builds a table of
+the bytes 1 to 255 (`__shlibs_pf_tab`, and `__shlibs_pf_b1` ... `__shlibs_pf_b255`) with one
+`$(printf)`; after that, bytes and `'c` values are looked up without a process. The locale switches to
+C only where bytes are counted or matched.
 
 ## Each module is imported once
 
@@ -50,8 +98,9 @@ every alias is treated alike.
 ## Import order and aliases
 
 An alias only exists for code parsed after the import, so a function that calls another module's alias
-needs that module imported first. `shlibs/__init__` imports `retvar` and `compat` before `cmdline` for this
-reason (cmdline imports docopt, which needs them).
+needs that module imported first. `shlibs/__init__` imports `retvar` and `compat` early for this
+reason. The `shlibs` tool (`cmd.shlibs`, which imports docopt) is not part of this library, so importing
+shlibs does not load docopt.
 
 ## Known bugs (marked `xfail_on` in test/unit/shlibs)
 

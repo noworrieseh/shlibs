@@ -1,0 +1,17 @@
+
+# See rematch.  bash: BASH_REMATCH holds the match and every group (empty for one that did not
+# take part); it is copied first, because the array.* calls could run another match.
+shlibs.import array.clear array.push
+__str_rematch() {
+    [[ $# -eq 3 ]] || return 2
+    shlibs.isvarname "$3" || return 2
+    [[ $1 =~ $2 ]]
+    case $? in
+        0) ;;
+        1) return 1 ;;
+        *) return 2 ;;
+    esac
+    local -a __str_rematch_m=("${BASH_REMATCH[@]}")
+    array.clear "$3"
+    array.push "$3" "${__str_rematch_m[@]}"
+}

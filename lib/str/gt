@@ -1,0 +1,9 @@
+
+shlibs.import str.lt
+
+# str.gt STRING1 STRING2   status 0 when STRING1 sorts after STRING2 in byte order (see str.lt),
+# 1 when it does not, 2 unless given exactly two arguments.
+__str_gt() {
+    [ $# -eq 2 ] || return 2
+    str.lt "$2" "$1"
+}

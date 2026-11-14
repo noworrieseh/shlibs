@@ -1,5 +1,6 @@
 
 # map.has NAME KEY   status 0 if KEY exists (even with an empty value), 1 if not
+shlibs.import map.common
 __map_has() {
     __map_check "$1" || return 2
     [ -n "$2" ] || return 1

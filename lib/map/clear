@@ -1,5 +1,6 @@
 
 # Portable default: remove every item (its value variable), the key table and the counter.
+shlibs.import map.common
 __map_clear() {
     __map_check "$1" || return 2
     eval "[ -z \"\${${1}__ro+x}\" ]" || return 1   # map.readonly

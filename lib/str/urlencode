@@ -1,5 +1,28 @@
 
-# str.urlencode STRING   percent-encode every byte except A-Z a-z 0-9 . ~ _ -
+# str.urlencode STRING [OUTVAR]   percent-encode every byte except A-Z a-z 0-9 . ~ _ -
+#
+# Works byte by byte in the C locale (LC_ALL is set to C and put back), so UTF-8 text is encoded as
+# its bytes.  Runs of unreserved characters are copied in one step.  __str_urlencode_hex gives the
+# two hex digits of one byte: ASCII punctuation and space come from a table, any other byte from
+# shlibs.printf.  One file for every shell, and no subshell.
+shlibs.import shlibs.printf
+
+__str_urlencode_hex() {
+    case $1 in
+        ' ') __str_urlencode_h=20 ;; '!') __str_urlencode_h=21 ;; '"') __str_urlencode_h=22 ;;
+        '#') __str_urlencode_h=23 ;; '$') __str_urlencode_h=24 ;; '%') __str_urlencode_h=25 ;;
+        '&') __str_urlencode_h=26 ;; "'") __str_urlencode_h=27 ;; '(') __str_urlencode_h=28 ;;
+        ')') __str_urlencode_h=29 ;; '*') __str_urlencode_h=2A ;; '+') __str_urlencode_h=2B ;;
+        ',') __str_urlencode_h=2C ;; '/') __str_urlencode_h=2F ;; ':') __str_urlencode_h=3A ;;
+        ';') __str_urlencode_h=3B ;; '<') __str_urlencode_h=3C ;; '=') __str_urlencode_h=3D ;;
+        '>') __str_urlencode_h=3E ;; '?') __str_urlencode_h=3F ;; '@') __str_urlencode_h=40 ;;
+        '[') __str_urlencode_h=5B ;; '\') __str_urlencode_h=5C ;; ']') __str_urlencode_h=5D ;;
+        '^') __str_urlencode_h=5E ;; '`') __str_urlencode_h=60 ;; '{') __str_urlencode_h=7B ;;
+        '|') __str_urlencode_h=7C ;; '}') __str_urlencode_h=7D ;;
+        *) shlibs.printf __str_urlencode_h '%02X' "'$1" ;;
+    esac
+}
+
 __str_urlencode() {
     __str_urlencode_in=$1
     if [ "${LC_ALL+set}" = set ]; then
@@ -9,25 +32,21 @@ __str_urlencode() {
         __str_urlencode_had=0
     fi
     LC_ALL=C
+    __str_urlencode_out=
     while [ -n "$__str_urlencode_in" ]; do
+        __str_urlencode_pre=${__str_urlencode_in%%[!a-zA-Z0-9.~_-]*}
+        __str_urlencode_out=$__str_urlencode_out$__str_urlencode_pre
+        __str_urlencode_in=${__str_urlencode_in#"$__str_urlencode_pre"}
+        [ -n "$__str_urlencode_in" ] || break
         __str_urlencode_rest=${__str_urlencode_in#?}
-        __str_urlencode_c=${__str_urlencode_in%"$__str_urlencode_rest"}
+        __str_urlencode_hex "${__str_urlencode_in%"$__str_urlencode_rest"}"
+        __str_urlencode_out=$__str_urlencode_out%$__str_urlencode_h
         __str_urlencode_in=$__str_urlencode_rest
-        case $__str_urlencode_c in
-            [a-zA-Z0-9.~_-])
-                printf '%s' "$__str_urlencode_c"
-                ;;
-            *)
-                # a byte above 127 can come out sign-extended; keep the low byte only
-                __str_urlencode_h=$(printf '%02X' "'$__str_urlencode_c")
-                printf '%%%s' "${__str_urlencode_h#"${__str_urlencode_h%??}"}"
-                ;;
-        esac
     done
-    printf '\n'
     if [ "$__str_urlencode_had" = 1 ]; then
         LC_ALL=$__str_urlencode_lc
     else
         unset LC_ALL
     fi
+    __shlibs_retvar "$2" "$__str_urlencode_out"
 }

@@ -1,0 +1,13 @@
+
+# HTTP/1.1 client (see DESIGN.md): http.fetch does the work, the others help with it.
+
+shlibs.log "Entered"
+
+shlibs.import http.parseurl
+shlibs.import http.resolve
+shlibs.import http.header
+shlibs.import http.cleanup
+shlibs.import http.fetch
+shlibs.import http.get
+
+shlibs.log "Done"

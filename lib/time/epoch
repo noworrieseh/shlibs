@@ -1,0 +1,49 @@
+shlibs.import time.partsutc
+shlibs.import str.isint
+
+# time.epoch YEAR MONTH DAY [HOUR [MINUTE [SECOND [OUTVAR]]]]   local epoch seconds for those
+# fields, in OUTVAR or printed.  Missing time fields are 0.  Status 0; 1 when the fields are out
+# of range or do not exist locally; 2 for a bad field or OUTVAR name.
+#
+# This uses Time::Local directly rather than time.parse: the platform strptime behind Time::Piece
+# does not parse years before 1900, while Time::Local can with its negative "years since 1900".
+__time_epoch() {
+    [ $# -ge 3 ] || return 2
+    [ $# -le 7 ] || return 2
+    __time_epoch_out=${7:-}
+    [ -z "$__time_epoch_out" ] || shlibs.isvarname "$__time_epoch_out" || return 2
+    __str_isint_n "$1" || return 2
+    __time_epoch_y=$__str_isint_d
+    __str_isint_n "$2" || return 2
+    __time_epoch_m=$__str_isint_d
+    __str_isint_n "$3" || return 2
+    __time_epoch_d=$__str_isint_d
+    __time_epoch_h=${4:-0}
+    __time_epoch_mi=${5:-0}
+    __time_epoch_s=${6:-0}
+    __str_isint_n "$__time_epoch_h" || return 2
+    __time_epoch_h=$__str_isint_d
+    __str_isint_n "$__time_epoch_mi" || return 2
+    __time_epoch_mi=$__str_isint_d
+    __str_isint_n "$__time_epoch_s" || return 2
+    __time_epoch_s=$__str_isint_d
+    [ "$__time_epoch_y" -ge 1 ] && [ "$__time_epoch_y" -le 9999 ] || return 1
+    [ "$__time_epoch_m" -ge 1 ] && [ "$__time_epoch_m" -le 12 ] || return 1
+    __time_civil_days_in_month "$__time_epoch_y" "$__time_epoch_m" || return 1
+    [ "$__time_epoch_d" -ge 1 ] && [ "$__time_epoch_d" -le "$__time_civil_dim" ] || return 1
+    [ "$__time_epoch_h" -ge 0 ] && [ "$__time_epoch_h" -le 23 ] || return 1
+    [ "$__time_epoch_mi" -ge 0 ] && [ "$__time_epoch_mi" -le 59 ] || return 1
+    [ "$__time_epoch_s" -ge 0 ] && [ "$__time_epoch_s" -le 59 ] || return 1
+    __time_epoch_v=$(TE_Y=$__time_epoch_y TE_M=$__time_epoch_m TE_D=$__time_epoch_d \
+        TE_H=$__time_epoch_h TE_MI=$__time_epoch_mi TE_S=$__time_epoch_s \
+        perl -MTime::Local=timelocal -e '
+            my $y = $ENV{TE_Y};
+            $y -= 1900 if $y < 1000;
+            print timelocal($ENV{TE_S}, $ENV{TE_MI}, $ENV{TE_H},
+                $ENV{TE_D}, $ENV{TE_M} - 1, $y);
+        ' 2>/dev/null) || return 1
+    case ${__time_epoch_v#-} in
+        ''|*[!0123456789]*) return 1 ;;
+    esac
+    __shlibs_retvar "$__time_epoch_out" "$__time_epoch_v"
+}

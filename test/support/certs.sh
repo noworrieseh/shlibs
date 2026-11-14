@@ -1,0 +1,24 @@
+# (not a test) make_certs: an ECDSA P-256 test CA (ca.pem) and a leaf for localhost and 127.0.0.1
+# (leaf.pem, leaf.key) in the current directory, plus a second, unrelated CA (other.pem).
+# tls_server PORTVAR: start openssl s_server -www (TLS 1.3) with the leaf; TLS_SPID; tls_server_stop.
+have_openssl() { command -v openssl >/dev/null 2>&1; }
+make_certs() {
+    openssl ecparam -name prime256v1 -genkey -noout -out ca.key 2>/dev/null &&
+    openssl req -x509 -new -key ca.key -sha256 -days 2 -subj /CN=TestCA -out ca.pem \
+        -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign' 2>/dev/null &&
+    openssl ecparam -name prime256v1 -genkey -noout -out other.key 2>/dev/null &&
+    openssl req -x509 -new -key other.key -sha256 -days 2 -subj /CN=OtherCA -out other.pem \
+        -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign' 2>/dev/null &&
+    openssl ecparam -name prime256v1 -genkey -noout -out leaf.key 2>/dev/null &&
+    openssl req -new -key leaf.key -subj /CN=localhost -out leaf.csr 2>/dev/null &&
+    printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\n' >ext &&
+    openssl x509 -req -in leaf.csr -CA ca.pem -CAkey ca.key -CAcreateserial -sha256 -days 1 -extfile ext -out leaf.pem 2>/dev/null
+}
+tls_server() {
+    __ts_port=$((30000 + $$ % 20000))
+    openssl s_server -quiet -tls1_3 -accept "$__ts_port" -cert leaf.pem -key leaf.key -www >/dev/null 2>&1 &
+    TLS_SPID=$!
+    sleep 0.5
+    eval "$1=\$__ts_port"
+}
+tls_server_stop() { [ -z "${TLS_SPID:-}" ] || { kill "$TLS_SPID" 2>/dev/null; wait "$TLS_SPID" 2>/dev/null; TLS_SPID=; }; }

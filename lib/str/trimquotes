@@ -1,15 +1,16 @@
 
-# str.trimquotes STRING   remove every ' and " character
+# str.trimquotes STRING [OUTVAR]   remove every ' and " character
 __str_trimquotes() {
     __str_trimquotes_rest=$1
     __str_trimquotes_out=
-    while [ -n "$__str_trimquotes_rest" ]; do
-        __str_trimquotes_c=${__str_trimquotes_rest%"${__str_trimquotes_rest#?}"}
-        __str_trimquotes_rest=${__str_trimquotes_rest#?}
-        case $__str_trimquotes_c in
-            \'|\") ;;
-            *) __str_trimquotes_out=$__str_trimquotes_out$__str_trimquotes_c ;;
+    while :; do
+        case $__str_trimquotes_rest in
+            *[\'\"]*)
+                __str_trimquotes_out=$__str_trimquotes_out${__str_trimquotes_rest%%[\'\"]*}
+                __str_trimquotes_rest=${__str_trimquotes_rest#*[\'\"]}
+                ;;
+            *) break ;;
         esac
     done
-    printf '%s\n' "$__str_trimquotes_out"
+    __shlibs_retvar "$2" "$__str_trimquotes_out$__str_trimquotes_rest"
 }

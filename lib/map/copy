@@ -5,6 +5,8 @@
 #
 # Portable default: the key table, the counter and each item's value variable are copied as they are,
 # so the copy keeps SRC's item ids.
+shlibs.import map.declare
+shlibs.import map.common
 __map_copy() {
     __map_check "$1" || return 2
     __map_check "$2" || return 2

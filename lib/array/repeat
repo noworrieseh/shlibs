@@ -1,0 +1,21 @@
+
+shlibs.import array.declare
+
+# array.repeat NAME COUNT VALUE   make NAME hold COUNT copies of VALUE (created, or replaced if it
+# exists), e.g. array.repeat zeros 16 0.  Status 2 for a bad name or a COUNT that is not a whole
+# number.
+#
+# Portable default: see declare.  The array is emptied with __array_fill, then filled in place.
+__array_repeat() {
+    shlibs.isvarname "$1" || return 2
+    case $2 in ''|*[!0123456789]*) return 2 ;; esac
+    __ar_rn=${2#"${2%%[!0]*}"}
+    __ar_rn=${__ar_rn:-0}
+    __array_fill "$1"
+    __ar_ri=0
+    while [ "$__ar_ri" -lt "$__ar_rn" ]; do
+        eval "${1}__a_$__ar_ri=\$3"
+        __ar_ri=$((__ar_ri + 1))
+    done
+    eval "${1}__a_n=$__ar_rn"
+}

@@ -1,0 +1,24 @@
+shlibs.import time.format
+shlibs.import str.words
+shlibs.import str.isint
+shlibs.import array.get
+shlibs.import array.set
+
+# time.parts EPOCH ARRAY   the local calendar parts of EPOCH in ARRAY (created or replaced):
+#   0 year, 1 month, 2 day, 3 hour, 4 minute, 5 second,
+#   6 weekday (0 is Sunday), 7 day of year (1 to 366)
+# All fields are plain decimal integers.  Status 0; 2 for a bad EPOCH or ARRAY name.
+__time_parts() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    time.format "$1" '%Y %m %d %H %M %S %w %j' __time_parts_s || return $?
+    str.words "$__time_parts_s" "$2" || return $?
+    __time_parts_i=0
+    while [ "$__time_parts_i" -lt 8 ]; do
+        array.get "$2" "$__time_parts_i" __time_parts_v || return $?
+        __str_isint_n "$__time_parts_v" || return 1
+        array.set "$2" "$__time_parts_i" "$__str_isint_d" || return $?
+        __time_parts_i=$((__time_parts_i + 1))
+    done
+    return 0
+}

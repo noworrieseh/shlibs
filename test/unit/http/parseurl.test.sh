@@ -1,0 +1,34 @@
+# import: http.parseurl
+# import: map
+
+test_parts() {
+    http.parseurl 'HTTP://Example.com:8080/a/b?q=1#frag' U
+    map.get U scheme v; assert_eq http "$v"
+    map.get U host v; assert_eq Example.com "$v"
+    map.get U port v; assert_eq 8080 "$v"
+    map.get U path v; assert_eq '/a/b?q=1' "$v"
+    map.get U hosthdr v; assert_eq Example.com:8080 "$v"
+}
+test_default_ports_and_path() {
+    http.parseurl https://example.com U
+    map.get U port v; assert_eq 443 "$v"
+    map.get U path v; assert_eq / "$v"
+    map.get U hosthdr v; assert_eq example.com "$v"
+    http.parseurl http://h:80/x U; map.get U hosthdr v; assert_eq h "$v"
+}
+test_invalid() {
+    assert_rc 1 "http.parseurl 'not a url' U"
+    assert_rc 1 "http.parseurl ftp://example.com/ U"
+    http.parseurl ftp://x/ U; assert_eq 'unsupported scheme: ftp' "$HTTP_ERROR"
+}
+test_bad_arguments() { assert_rc 2 "http.parseurl http://x/"; assert_rc 2 "http.parseurl http://x/ 'bad name'"; }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    case $TEST_SHELL in
+        sh|bash3) _budget=30000 _n=20 ;;   # str.rematch runs sed in sh; str.lower runs tr in both
+        *) _budget=1500 _n=200 ;;
+    esac
+    assert_perf "$_budget" "$_n" "http.parseurl http://example.com:8080/a U"
+}

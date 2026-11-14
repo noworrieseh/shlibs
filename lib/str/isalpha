@@ -1,0 +1,11 @@
+
+# str.isalpha STRING   status 0 when STRING is not empty and holds only the letters a-z and A-Z, 1 when it is not, 2 unless
+# given exactly one argument.  ASCII only: the characters are spelled out because ranges such as
+# [a-z] can match other characters outside the C locale.
+__str_isalpha() {
+    [ $# -eq 1 ] || return 2
+    case $1 in
+        ''|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ]*) return 1 ;;
+    esac
+    return 0
+}

@@ -1,4 +1,4 @@
 
 __str_upper() {
-    printf '%s\n' "${(U)1}"
+    __shlibs_retvar "$2" "${(U)1}"
 }

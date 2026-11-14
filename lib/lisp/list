@@ -1,0 +1,13 @@
+
+shlibs.import array.clear
+shlibs.import array.push
+
+# lisp.list DST [VALUE...]   make DST (created, or replaced) hold VALUEs in order.
+__lisp_list() {
+    shlibs.isvarname "$1" || return 2
+    __lisp_list_dst=$1
+    shift
+    array.clear "$__lisp_list_dst" || return $?
+    [ $# -gt 0 ] && array.push "$__lisp_list_dst" "$@"
+    return 0
+}

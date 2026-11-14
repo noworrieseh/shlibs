@@ -1,4 +1,5 @@
 
+shlibs.import path.trimslash
 __path_basename() {
     __var=""
     __suffix=""

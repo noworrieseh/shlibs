@@ -1,0 +1,14 @@
+shlibs.import time.format
+
+# time.weekday EPOCH [OUTVAR]   local weekday, 0 is Sunday and 6 is Saturday, in OUTVAR or
+# printed.  Status 0; 1 when the formatter fails; 2 for a bad OUTVAR name.
+__time_weekday() {
+    [ $# -ge 1 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    time.format "$1" '%w' __time_weekday_v || return $?
+    case $__time_weekday_v in
+        [0-6]) ;;
+        *) return 1 ;;
+    esac
+    __shlibs_retvar "$2" "$__time_weekday_v"
+}

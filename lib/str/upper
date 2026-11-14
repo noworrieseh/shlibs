@@ -1,5 +1,8 @@
 
-# str.upper STRING   STRING in upper case (tr, so this costs a process; .bash and .zsh do not)
+# str.upper STRING [OUTVAR]   STRING in upper case, stored in OUTVAR or printed.
+# Portable default: tr, so this costs a process (.bash and .zsh do not).  The . after STRING
+# keeps trailing newlines, which $(...) would otherwise drop.
 __str_upper() {
-    printf '%s\n' "$1" | tr '[:lower:]' '[:upper:]'
+    __str_upper_v=$(printf '%s.' "$1" | tr '[:lower:]' '[:upper:]')
+    __shlibs_retvar "$2" "${__str_upper_v%.}"
 }

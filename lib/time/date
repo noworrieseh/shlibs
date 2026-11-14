@@ -1,7 +1,8 @@
+shlibs.import time.format
 
-# time.date FORMAT   the current time formatted with strftime(3) FORMAT (see man strftime)
-#
-# Portable default: date(1), which costs a process.  bash 4.2+ and zsh format the time themselves.
+# time.date FORMAT [OUTVAR]   the current local time formatted with strftime(3) FORMAT, in
+# OUTVAR or printed.  This is time.format with an empty EPOCH.
 __time_date() {
-    date "+$1"
+    [ $# -ge 1 ] || return 2
+    __time_format '' "$1" "$2"
 }

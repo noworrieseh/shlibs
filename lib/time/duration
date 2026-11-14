@@ -1,0 +1,29 @@
+shlibs.import str.isint
+
+# time.duration SECONDS [OUTVAR]   a compact human duration such as "1d 2h 3m 4s", in OUTVAR or
+# printed.  Zero is "0s"; a negative value starts with "-".  Status 0; 2 for a bad number or
+# OUTVAR name.
+__time_duration() {
+    [ $# -ge 1 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __str_isint_n "$1" || return 2
+    __time_duration_s=$__str_isint_d
+    __time_duration_sign=
+    if [ "$__time_duration_s" -lt 0 ]; then
+        __time_duration_sign=-
+        __time_duration_s=$(( -__time_duration_s ))
+    fi
+    __time_duration_d=$((__time_duration_s / 86400))
+    __time_duration_s=$((__time_duration_s % 86400))
+    __time_duration_h=$((__time_duration_s / 3600))
+    __time_duration_s=$((__time_duration_s % 3600))
+    __time_duration_m=$((__time_duration_s / 60))
+    __time_duration_s=$((__time_duration_s % 60))
+    __time_duration_out=
+    [ "$__time_duration_d" -gt 0 ] && __time_duration_out="${__time_duration_d}d"
+    [ "$__time_duration_h" -gt 0 ] && __time_duration_out="${__time_duration_out}${__time_duration_out:+ }${__time_duration_h}h"
+    [ "$__time_duration_m" -gt 0 ] && __time_duration_out="${__time_duration_out}${__time_duration_out:+ }${__time_duration_m}m"
+    [ "$__time_duration_s" -gt 0 ] && __time_duration_out="${__time_duration_out}${__time_duration_out:+ }${__time_duration_s}s"
+    [ -n "$__time_duration_out" ] || __time_duration_out=0s
+    __shlibs_retvar "$2" "${__time_duration_sign}${__time_duration_out}"
+}

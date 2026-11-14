@@ -1,0 +1,37 @@
+shlibs.import time.partsutc
+shlibs.import str.isint
+
+# time.epochutc YEAR MONTH DAY [HOUR [MINUTE [SECOND [OUTVAR]]]]   UTC epoch seconds for those
+# fields, in OUTVAR or printed.  Missing time fields are 0.  Status 0; 1 when the fields are out
+# of range; 2 for a bad field or OUTVAR name.
+__time_epochutc() {
+    [ $# -ge 3 ] || return 2
+    [ $# -le 7 ] || return 2
+    __time_epochutc_out=${7:-}
+    [ -z "$__time_epochutc_out" ] || shlibs.isvarname "$__time_epochutc_out" || return 2
+    __str_isint_n "$1" || return 2
+    __time_epochutc_y=$__str_isint_d
+    __str_isint_n "$2" || return 2
+    __time_epochutc_m=$__str_isint_d
+    __str_isint_n "$3" || return 2
+    __time_epochutc_d=$__str_isint_d
+    __time_epochutc_h=${4:-0}
+    __time_epochutc_mi=${5:-0}
+    __time_epochutc_s=${6:-0}
+    __str_isint_n "$__time_epochutc_h" || return 2
+    __time_epochutc_h=$__str_isint_d
+    __str_isint_n "$__time_epochutc_mi" || return 2
+    __time_epochutc_mi=$__str_isint_d
+    __str_isint_n "$__time_epochutc_s" || return 2
+    __time_epochutc_s=$__str_isint_d
+    [ "$__time_epochutc_y" -ge 1 ] && [ "$__time_epochutc_y" -le 9999 ] || return 1
+    [ "$__time_epochutc_m" -ge 1 ] && [ "$__time_epochutc_m" -le 12 ] || return 1
+    __time_civil_days_in_month "$__time_epochutc_y" "$__time_epochutc_m" || return 1
+    [ "$__time_epochutc_d" -ge 1 ] && [ "$__time_epochutc_d" -le "$__time_civil_dim" ] || return 1
+    [ "$__time_epochutc_h" -ge 0 ] && [ "$__time_epochutc_h" -le 23 ] || return 1
+    [ "$__time_epochutc_mi" -ge 0 ] && [ "$__time_epochutc_mi" -le 59 ] || return 1
+    [ "$__time_epochutc_s" -ge 0 ] && [ "$__time_epochutc_s" -le 59 ] || return 1
+    __time_civil_ymd_to_days "$__time_epochutc_y" "$__time_epochutc_m" "$__time_epochutc_d"
+    __time_epochutc_e=$((__time_civil_days * 86400 + __time_epochutc_h * 3600 + __time_epochutc_mi * 60 + __time_epochutc_s))
+    __shlibs_retvar "$__time_epochutc_out" "$__time_epochutc_e"
+}

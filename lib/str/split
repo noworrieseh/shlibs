@@ -1,22 +1,40 @@
 
-# str.split STRING DELIMITER   print the parts of STRING, one per line.  DELIMITER is literal text
-# (not a pattern) and may be several characters; empty parts are kept ("a,,b" is a, empty, b).
+shlibs.import array.clear array.push
+
+# str.split STRING DELIMITER [ARRAYVAR]
+#
+# Split STRING at each DELIMITER.  The parts go into the array ARRAYVAR (an array.* array, which
+# is replaced), or are printed one per line when ARRAYVAR is left out.  DELIMITER is literal text
+# (not a pattern) and may be several characters; empty parts are kept ("a,,b" is a, empty, b, and a
+# trailing DELIMITER gives a trailing empty part); an empty DELIMITER gives the whole string.
+# Returns 2 for a bad ARRAYVAR name.
+#
+# One file for every shell: the parts are collected in the function's own positional parameters,
+# the one list POSIX sh has, and then handed to array.push.
 __str_split() {
-    if [ -z "$2" ]; then
-        printf '%s\n' "$1"
-        return 0
+    if [ -n "$3" ]; then
+        shlibs.isvarname "$3" || return 2
     fi
     __str_split_rest=$1
-    while :; do
-        case $__str_split_rest in
-            *"$2"*)
-                printf '%s\n' "${__str_split_rest%%"$2"*}"
-                __str_split_rest=${__str_split_rest#*"$2"}
-                ;;
-            *)
-                printf '%s\n' "$__str_split_rest"
-                return 0
-                ;;
-        esac
-    done
+    __str_split_d=$2
+    __str_split_a=$3
+    set --
+    if [ -n "$__str_split_d" ]; then
+        while :; do
+            case $__str_split_rest in
+                *"$__str_split_d"*)
+                    set -- "$@" "${__str_split_rest%%"$__str_split_d"*}"
+                    __str_split_rest=${__str_split_rest#*"$__str_split_d"}
+                    ;;
+                *) break ;;
+            esac
+        done
+    fi
+    set -- "$@" "$__str_split_rest"
+    if [ -z "$__str_split_a" ]; then
+        printf '%s\n' "$@"
+        return 0
+    fi
+    array.clear "$__str_split_a"
+    array.push "$__str_split_a" "$@"
 }

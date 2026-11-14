@@ -1,0 +1,14 @@
+
+shlibs.import shlibs.printf
+
+# str.ord STRING [OUTVAR]   the value (0-255) of the first byte of STRING, read in the C locale, so
+# the first byte of a UTF-8 character, not its code point ("é" gives 195).  The inverse of str.chr.
+# Status 2 for an empty STRING or a bad OUTVAR name.
+#
+# One file for every shell: shlibs.printf's %d of 'c, which gives the byte value 0-255 in every
+# shell, without a subshell.
+__str_ord() {
+    [ -n "$1" ] || return 2
+    shlibs.printf __str_ord_v '%d' "'$1"
+    __shlibs_retvar "$2" "$__str_ord_v"
+}

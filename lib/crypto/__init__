@@ -1,0 +1,17 @@
+
+# Cryptographic primitives on byte arrays (lib/bytes), from bashcurl's bash_crypto.sh (see
+# DESIGN.md): pure bash in bash 4.3+; elsewhere sha256, sha384 and hmac use openssl and the rest
+# report that they need bash 4.3+.
+
+shlibs.log "Entered"
+
+shlibs.import crypto.sha256
+shlibs.import crypto.sha384
+shlibs.import crypto.hmac
+shlibs.import crypto.hkdf
+shlibs.import crypto.aes
+shlibs.import crypto.gcmseal
+shlibs.import crypto.gcmopen
+shlibs.import crypto.x25519
+
+shlibs.log "Done"

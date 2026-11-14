@@ -1,0 +1,60 @@
+
+shlibs.import net.deadline cmd.cat
+
+# net.capture [-d DEADLINE_MS] [-e ERRVAR] FD FILE
+#
+# Copy everything that arrives on the descriptor FD, until the other end closes it, to FILE
+# (created or truncated), byte for byte.  -d stops at the absolute DEADLINE_MS (see net.deadline;
+# 0 is none); -e puts a message in ERRVAR when it fails ("maximum time exceeded", "socket read
+# failed").  Status 1 on failure, 2 for a bad option, FD or name.
+#
+# Portable default: cmd.cat, run under the __net_limited watchdog when there is a deadline.
+# capture.bash reads NUL-separated pieces with read -t, the time that is left, without a process.
+__net_capture_opts() {
+    __net_cap_oi=$OPTIND
+    __net_cap_dl=0
+    __net_cap_err=
+    OPTIND=1
+    while getopts ":d:e:" __net_cap_opt; do
+        case $__net_cap_opt in
+            d) __net_cap_dl=$OPTARG ;;
+            e) __net_cap_err=$OPTARG ;;
+            *) OPTIND=$__net_cap_oi; return 2 ;;
+        esac
+    done
+    __net_cap_shift=$((OPTIND - 1))
+    OPTIND=$__net_cap_oi
+    case $__net_cap_dl in ''|*[!0123456789]*) return 2 ;; esac
+    if [ -n "$__net_cap_err" ]; then
+        shlibs.isvarname "$__net_cap_err" || return 2
+    fi
+    return 0
+}
+
+__net_capture_run() { # FD FILE   (redirections inside, see __net_limited)
+    __cmd_cat <&"$1" >"$2"
+}
+
+__net_capture_fail() {
+    [ -z "$__net_cap_err" ] || __shlibs_retvar "$__net_cap_err" "$1"
+    return 1
+}
+
+__net_capture() {
+    __net_capture_opts "$@" || return 2
+    shift "$__net_cap_shift"
+    [ $# -eq 2 ] || return 2
+    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    : >"$2" || return 1
+    if [ "$__net_cap_dl" -eq 0 ]; then
+        cmd.cat <&"$1" >"$2" || __net_capture_fail 'socket read failed'
+        return
+    fi
+    __net_now_ms
+    __net_limited $((__net_cap_dl - __net_now)) __net_capture_run "$1" "$2"
+    case $? in
+        0) return 0 ;;
+        124) __net_capture_fail 'maximum time exceeded' ;;
+        *) __net_capture_fail 'socket read failed' ;;
+    esac
+}

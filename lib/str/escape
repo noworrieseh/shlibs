@@ -1,0 +1,24 @@
+
+# str.escape STRING [OUTVAR]
+#
+# STRING with a backslash in front of every character that is special in a glob pattern in any of
+# the shells: \ * ? [ ] ( ) | < > ^ # ~ !  (zsh adds ( | ) and <1-9> ranges, and with extendedglob
+# ^ # ~).  The result matches STRING literally when passed as a PATTERN to str.lstrip, str.rstrip,
+# str.strip, str.stripall, str.replace, str.replaceall and str.match.  A backslash in front of an
+# ordinary character is harmless in every shell, so this errs on the side of escaping.
+__str_escape() {
+    __str_escape_s=$1
+    __str_escape_out=
+    while :; do
+        case $__str_escape_s in
+            *[]\[\\\*\?\(\)\|\<\>\^\#\~\!]*)
+                __str_escape_p=${__str_escape_s%%[]\[\\\*\?\(\)\|\<\>\^\#\~\!]*}
+                __str_escape_s=${__str_escape_s#"$__str_escape_p"}
+                __str_escape_out=$__str_escape_out$__str_escape_p\\${__str_escape_s%"${__str_escape_s#?}"}
+                __str_escape_s=${__str_escape_s#?}
+                ;;
+            *) break ;;
+        esac
+    done
+    __shlibs_retvar "$2" "$__str_escape_out$__str_escape_s"
+}

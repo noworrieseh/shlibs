@@ -1,0 +1,83 @@
+
+shlibs.import time.now
+
+# net.deadline SECONDS [OUTVAR]   the moment SECONDS (a decimal such as 2.5) from now, in
+# milliseconds since the epoch, in OUTVAR or printed: the absolute deadline that net.exchange,
+# net.tlsexchange and net.capture take with -d, so that one time limit can cover several steps (an
+# HTTP fetch and its redirects).  An empty SECONDS, or 0, gives 0, meaning "no deadline".  Status 2
+# for a SECONDS that is not a number or a bad OUTVAR name.
+#
+# The helpers the other net modules share live here too:
+#   __net_now_ms                  the time in milliseconds, in __net_now
+#   __net_secs_to_ms S            a decimal number of seconds in milliseconds, in __net_ms
+#   __net_ms_to_secs MS           milliseconds as seconds with three decimals, in __net_secs
+#   __net_limited MS COMMAND...   run COMMAND, killing it after MS milliseconds; its status, or 124
+#                                 when it was killed.  Portable: COMMAND runs in the background and a
+#                                 watchdog subshell (with a sleep it kills on the way out) stops it.
+#                                 A background command gets /dev/null as stdin in a non-interactive
+#                                 shell, so COMMAND must do its own redirections (a function name
+#                                 works; an alias does not).
+__net_now_ms() {
+    time.now __net_now || :
+    __net_now=$((__net_now / 1000))
+}
+
+__net_secs_to_ms() {
+    case $1 in
+        ''|*[!0123456789.]*|*.*.*|.) return 1 ;;
+    esac
+    __net_ms_i=${1%%.*}
+    __net_ms_i=${__net_ms_i#"${__net_ms_i%%[!0]*}"}
+    __net_ms_f=0
+    case $1 in *.*) __net_ms_f=${1#*.} ;; esac
+    __net_ms_f=${__net_ms_f}000
+    __net_ms_f=${__net_ms_f%"${__net_ms_f#???}"}
+    __net_ms_f=${__net_ms_f#"${__net_ms_f%%[!0]*}"}
+    __net_ms=$(( ${__net_ms_i:-0} * 1000 + ${__net_ms_f:-0} ))
+}
+
+__net_ms_to_secs() {
+    __net_secs_f=$(($1 % 1000))
+    case $__net_secs_f in
+        ?) __net_secs_f=00$__net_secs_f ;;
+        ??) __net_secs_f=0$__net_secs_f ;;
+    esac
+    __net_secs=$(($1 / 1000)).$__net_secs_f
+}
+
+__net_limited() {
+    __net_lim_ms=$1
+    shift
+    [ "$__net_lim_ms" -gt 0 ] || return 124
+    __net_ms_to_secs "$__net_lim_ms"
+    "$@" &
+    __net_lim_pid=$!
+    (
+        sleep "$__net_secs" &
+        __net_lim_sleep=$!
+        trap 'kill "$__net_lim_sleep" 2>/dev/null; exit 0' TERM
+        wait "$__net_lim_sleep"
+        kill "$__net_lim_pid" 2>/dev/null
+    ) 2>/dev/null &
+    __net_lim_wd=$!
+    wait "$__net_lim_pid"
+    __net_lim_rc=$?
+    kill "$__net_lim_wd" 2>/dev/null
+    wait "$__net_lim_wd" 2>/dev/null
+    [ "$__net_lim_rc" -le 128 ] || return 124
+    return "$__net_lim_rc"
+}
+
+__net_deadline() {
+    if [ -z "$1" ]; then
+        __shlibs_retvar "$2" 0
+        return
+    fi
+    __net_secs_to_ms "$1" || return 2
+    if [ "$__net_ms" -eq 0 ]; then
+        __shlibs_retvar "$2" 0
+        return
+    fi
+    __net_now_ms
+    __shlibs_retvar "$2" $((__net_now + __net_ms))
+}

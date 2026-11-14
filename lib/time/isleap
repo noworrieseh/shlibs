@@ -1,0 +1,10 @@
+shlibs.import time.partsutc
+shlibs.import str.isint
+
+# time.isleap YEAR   status 0 when YEAR is a leap year, 1 when it is not, 2 for a bad YEAR.
+__time_isleap() {
+    [ $# -eq 1 ] || return 2
+    __str_isint_n "$1" || return 2
+    [ "$__str_isint_d" -ge 1 ] || return 2
+    __time_civil_isleap "$__str_isint_d"
+}

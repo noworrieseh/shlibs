@@ -1,0 +1,20 @@
+
+shlibs.import bytes.valid shlibs.printf
+
+# bytes.tostr ARRAYVAR [OUTVAR]   the byte array ARRAYVAR as a string, in OUTVAR or printed.  Status
+# 1 when it holds a 0 byte (a shell variable cannot hold NUL; write such data with bytes.write),
+# 2 for a bad name or an array that is not a byte array.
+#
+# One file for every shell: an octal escape per byte, formatted once with shlibs.printf.
+__bytes_tostr() {
+    bytes.valid "$1" __bytes_tostr_l || return 2
+    case " $__bytes_tostr_l " in *' 0 '*) return 1 ;; esac
+    eval "set -- $__bytes_tostr_l \"\$2\""
+    __bytes_tostr_f=
+    while [ $# -gt 1 ]; do
+        __bytes_tostr_f=$__bytes_tostr_f\\$(($1 / 64))$(($1 / 8 % 8))$(($1 % 8))
+        shift
+    done
+    shlibs.printf __bytes_tostr_v "$__bytes_tostr_f"
+    __shlibs_retvar "$1" "$__bytes_tostr_v"
+}

@@ -1,0 +1,13 @@
+shlibs.import time.format
+
+# time.tzname [EPOCH] [OUTVAR]   the local timezone abbreviation at EPOCH, in OUTVAR or printed.
+# With no EPOCH it uses the current time.  Status 0; 1 when the name is unavailable; 2 for a bad
+# EPOCH or OUTVAR name.
+__time_tzname() {
+    [ $# -le 2 ] || return 2
+    __time_tzname_out=${2:-}
+    [ -z "$__time_tzname_out" ] || shlibs.isvarname "$__time_tzname_out" || return 2
+    time.format "${1:-}" '%Z' __time_tzname_v || return $?
+    [ -n "$__time_tzname_v" ] || return 1
+    __shlibs_retvar "$__time_tzname_out" "$__time_tzname_v"
+}

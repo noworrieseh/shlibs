@@ -1,0 +1,3 @@
+
+# bash 3.2 has read -d, -n and -u: same as bash.
+. "${SHLIBS_LIB}/net/recv.bash"

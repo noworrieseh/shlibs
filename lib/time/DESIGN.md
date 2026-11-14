@@ -1,30 +1,171 @@
 # lib/time: date and time
 
+Epoch values are integer seconds since 1970-01-01T00:00:00Z.  A negative epoch is valid.  The
+functions that take an `EPOCH` print or store the result in an optional final `OUTVAR`.
+
 | function | meaning |
 |---|---|
-| `time.date FORMAT` | the current time formatted with strftime(3) FORMAT (`man strftime`), printed |
-| `time.now [OUTVAR]` | microseconds since the epoch, in OUTVAR or printed; status 1 when the clock only has whole seconds, 2 for a bad OUTVAR |
+| `time.now [OUTVAR]` | microseconds since the epoch; status 1 when the clock only has whole seconds |
+| `time.seconds [OUTVAR]` | whole seconds since the epoch, from `time.now` |
+| `time.now_ms [OUTVAR]` | milliseconds since the epoch, from `time.now` |
+| `time.now_ns [OUTVAR]` | nanoseconds since the epoch, from `time.now` (last three digits are zero) |
+| `time.monotonic [OUTVAR]` | monotonic microseconds, for comparing two readings only |
+| `time.sleep SECONDS` | sleep, accepting a decimal fraction |
+| `time.date FORMAT [OUTVAR]` | the current local time, formatted with strftime(3) |
+| `time.format EPOCH FORMAT [OUTVAR]` | EPOCH formatted with strftime(3), local time |
+| `time.formatutc EPOCH FORMAT [OUTVAR]` | the same in UTC |
+| `time.parse STRING FORMAT [OUTVAR]` | parse STRING with strftime(3) FORMAT in local time |
+| `time.parseutc STRING FORMAT [OUTVAR]` | the same, interpreting the fields as UTC |
+| `time.iso8601 EPOCH [OUTVAR]` | `YYYY-MM-DDTHH:MM:SSZ`, UTC |
+| `time.parseiso STRING [OUTVAR]` | parse an ISO 8601 date/time; UTC when there is no zone |
+| `time.tzoffset EPOCH [OUTVAR]` | local UTC offset in seconds east of UTC |
+| `time.tzname [EPOCH] [OUTVAR]` | local timezone abbreviation at EPOCH, or now |
+| `time.isdst [EPOCH] [OUTVAR]` | 1 during daylight saving time, else 0 |
+| `time.parts EPOCH ARRAY` | local calendar parts, see below |
+| `time.partsutc EPOCH ARRAY` | the same parts in UTC |
+| `time.epoch YEAR MONTH DAY [HOUR [MINUTE [SECOND [OUTVAR]]]]` | local epoch for those fields |
+| `time.epochutc YEAR MONTH DAY [HOUR [MINUTE [SECOND [OUTVAR]]]]` | the same fields as UTC |
+| `time.isleap YEAR` | status 0 when YEAR is a leap year, 1 otherwise |
+| `time.days_in_month YEAR MONTH [OUTVAR]` | the month length |
+| `time.add EPOCH DELTA [OUTVAR]` | EPOCH plus DELTA seconds |
+| `time.diff LATER EARLIER [OUTVAR]` | LATER minus EARLIER in seconds |
+| `time.add_days EPOCH DAYS [OUTVAR]` | move by local calendar days, keeping the wall clock |
+| `time.add_months EPOCH MONTHS [OUTVAR]` | move by local calendar months, clamping the day |
+| `time.add_years EPOCH YEARS [OUTVAR]` | move by local calendar years, clamping 29 February |
+| `time.weekday EPOCH [OUTVAR]` | local weekday, 0 is Sunday and 6 is Saturday |
+| `time.dayofyear EPOCH [OUTVAR]` | local day of year, 1 to 366 |
+| `time.same_day EPOCH1 EPOCH2` | status 0 when both are the same local day |
+| `time.between EPOCH START END` | status 0 when START <= EPOCH <= END |
+| `time.duration SECONDS [OUTVAR]` | a compact duration such as `1d 2h 3m 4s` |
+| `time.parse_duration STRING [OUTVAR]` | parse seconds, compact units or an ISO 8601 duration |
+| `time.rel EPOCH [OUTVAR]` | `3 hours ago`, `in 2 days` or `now` |
+
+`time.parts` and `time.partsutc` create or replace an `array.*` array with eight plain decimal
+elements, no leading zeros:
+
+| index | field |
+|---|---|
+| 0 | year |
+| 1 | month, 1 to 12 |
+| 2 | day of month |
+| 3 | hour, 0 to 23 |
+| 4 | minute |
+| 5 | second |
+| 6 | weekday, 0 is Sunday |
+| 7 | day of year, 1 to 366 |
+
+Missing key, an out-of-range field and a bad number all follow the library convention: return 0
+with an empty value when a value is legitimately absent, 1 for a false predicate or an invalid
+value, and 2 for a usage error such as a bad number or variable name.
 
 ## Files (naming rule: see AGENTS.md)
 
 | file | used when | what it is |
 |---|---|---|
-| `date` (no extension) | bash 3.2 to 4.1, dash, ksh, ... | `date "+$FORMAT"`: POSIX, one process per call |
-| `date.bash` | bash 4.2+ and later (`SHLIBS_SHELL_INT=bash`) | `printf '%(FORMAT)T' -1`: no process |
-| `date.zsh` | zsh | `strftime` from the `zsh/datetime` module (loaded when the file is sourced) |
-| `now` (no extension) | bash 3.2 to 4.4, dash, ksh, ... | perl `Time::HiRes`, one process per call; without perl `date +%s` (whole seconds, status 1) |
-| `now.bash` | bash 5+ | `$EPOCHREALTIME`, no process; in bash 4.3 and 4.4 (no `EPOCHREALTIME`) it sources `now` |
+| `now` (no extension) | bash 3.2 to 4.4, dash, ksh, ... | perl `Time::HiRes`, one process; without perl `date +%s` (whole seconds, status 1) |
+| `now.bash` | bash 5+ | `$EPOCHREALTIME`, no process; bash 4.3 and 4.4 source `now` |
 | `now.zsh` | zsh | `$epochtime` from `zsh/datetime`, no process |
+| `format` (no extension) | bash 3.2, `sh`, ... | `date` for the current time; perl `POSIX::strftime` for an arbitrary epoch |
+| `format.bash` | bash 4.3+ | `printf '%(FORMAT)T'`; negative epochs fall back to perl |
+| `format.zsh` | zsh | `strftime` from `zsh/datetime` |
+| `date` (no extension) | every shell | a thin wrapper over `time.format '' FORMAT`; the old `date.bash` and `date.zsh` are gone |
+| `parse` (no extension) | every shell | perl `Time::Piece` plus `Time::Local`, one process |
+| `parseutc` (no extension) | every shell | `Time::Piece->epoch`, one process |
+| `parseiso`, `iso8601`, `partsutc` | every shell | pure shell, no processes; `partsutc` also holds the civil-calendar helpers |
+| `parts`, `epochutc`, `add_days`, `add_months`, `add_years` | every shell | shell code on top of `format`/`epoch`/`partsutc`; the `add_*` functions call `epoch`, so one perl process per call |
+| `epoch` (no extension) | every shell | one perl `Time::Local` process, so years before 1900 still work |
+| the remaining modules | every shell | pure shell, except `time.isdst` and `time.monotonic`, which use one perl process |
 
-`printf '%(fmt)T'` needs bash 4.2, but `SHLIBS_SHELL_INT=bash` means 4.3+, so bash 4.2 itself uses the
-default. All variants define `__time_date` and print the same text.
+`formatutc` is a separate module but uses the `__time_format_impl EPOCH FORMAT OUTVAR UTC` function
+defined by whichever `format` variant loaded.  Every variant defines that same function.
 
-`time.now` is the test framework's clock (`perf`, `assert_perf`, benchmarks), so a bug in it shows up
-as wrong or skipped performance figures. `$EPOCHREALTIME` always has six decimals but its decimal
-separator follows the locale, so `now.bash` keeps only the digits. Measured on macOS: about 10 us in
-bash 5.3, 7.5 us in zsh, 6 ms (the perl process) in bash 3.2.
+## Decisions
+
+- Local and UTC are separate names, not an option: `time.format`, `time.parse`, `time.parts`,
+  `time.epoch`, `time.weekday`, `time.dayofyear` and `time.same_day` are local; the `utc` names are
+  UTC.  `time.iso8601` and `time.parseiso` are UTC because ISO 8601 text without a zone is treated
+  as UTC.
+- `time.format` formats the current time with `date` because POSIX `date` has no portable
+  "format this epoch" option.  An arbitrary epoch costs one perl process in the portable default.
+  The bash and zsh variants avoid that process for nonnegative epochs.
+- bash's `printf '%(FORMAT)T'` treats `-1` as the current time and `-2` as shell startup time, so
+  `format.bash` sends negative epochs to perl.  The empty epoch is a separate "now" flag and still
+  uses the builtin.
+- zsh's `strftime` writes its own newline when it prints.  `format.zsh` does not add another one.
+- `time.parse` uses `Time::Piece->strptime` for the fields, then `Time::Local::timelocal` for local
+  time.  `Time::Local` year handling is awkward: years 0 to 99 mean 2000 to 2099, years 100 to 999
+  get 1900 added, and years 1000 and up are full years.  The implementation passes `year - 1900`
+  below 1000 and the full year otherwise.  The platform `strptime` behind `Time::Piece` does not
+  parse years before 1900, so `time.parse` is limited there.  `time.epoch` bypasses `Time::Piece`
+  and calls `Time::Local` directly, so it handles the full 1 to 9999 range.  `time.parseutc` uses
+  `Time::Piece->epoch`.
+- `time.parseiso` accepts only the extended date form and these time forms: `HH:MM`, `HH:MM:SS`,
+  optional `.fraction` after the seconds, and an optional `Z`, `+HH:MM`, `-HH:MM`, `+HHMM` or
+  `-HHMM` zone.  A date and time may be separated by `T` or a space.  Fractions are dropped, so the
+  result is whole seconds.  It rejects impossible dates and times.
+- `time.epoch` and `time.epochutc` take the output variable as the seventh argument, not the fourth.
+  Use empty hour, minute and second arguments when only the date and an OUTVAR are wanted:
+  `time.epoch 2023 11 14 0 0 0 out`.
+- `time.add_days` converts the local parts to a fake UTC base, adds `DAYS * 86400`, converts back
+  to UTC parts and then interprets those parts in local time.  This keeps the local wall-clock
+  time across an ordinary day boundary.  `time.add_months` and `time.add_years` also keep the local
+  wall-clock time and clamp the day to the new month's length.
+- `time.isleap` is a predicate (status 0/1); `time.between` includes both ends; `time.diff` is
+  `LATER - EARLIER`.
+- `time.duration` omits zero units and prints `0s` for zero.  `time.parse_duration` accepts plain
+  seconds, compact units (`w`, `d`, `h`, `m`, `s`, case-insensitive), and ISO 8601 integer
+  durations (`P1DT2H`, `PT1H30M`, `P1W`).  Fractions are rejected.
+- `time.rel` uses the largest whole unit: seconds, minutes, hours, days, weeks or 365-day years.
+  It has no months.
+- `time.tzname` and `time.isdst` take `[EPOCH] [OUTVAR]`; with one argument that argument is an
+  EPOCH, not an OUTVAR.  With no EPOCH they use the current time.
+- `time.monotonic` uses perl's `CLOCK_MONOTONIC` and is only meaningful for comparing readings in
+  one process tree.  `time.sleep` is the platform `sleep`, so a fraction needs a platform that
+  supports one.
+
+## Gotchas
+
+- In bash, a plain `TZ=UTC0` assignment does not affect the `printf '%()T'` builtin; it must be
+  exported or used as a command prefix.  Library code uses `TZ=UTC0 printf` for UTC.  Tests that
+  need a local zone set `export TZ=...` explicitly.
+- `time.now_ns` is derived from `time.now` and therefore has microsecond resolution: its last
+  three digits are always zero.  Do not use it as a real nanosecond clock.
+- The portable default runs one perl process for an arbitrary `time.format` epoch, for
+  `time.parse`/`time.parseutc`, for `time.epoch`, and for `time.isdst`/`time.monotonic`.  These are
+  not hot-path functions; use the output-variable form when the result is not going to a pipe.
+- The civil-calendar helpers use POSIX shell arithmetic and floor division for negative day counts.
+  Keep them in `partsutc` and import that module before using `parseiso`, `epochutc` or any of the
+  calendar arithmetic modules.
+- Local calendar arithmetic is not a full timezone library.  Around a DST change a wall-clock time
+  may be ambiguous or may not exist; the platform's conversion decides.  `time.add_days` keeps the
+  wall clock, but it cannot guarantee a unique epoch for every local time.
+- `time.parse` depends on the platform's `Time::Piece`/`strptime`; a format that the C library does
+  not support will return 1, and this platform's `strptime` rejects years before 1900.  Use
+  `time.epoch`/`time.epochutc` for old calendar fields, and `time.parseiso` for old ISO 8601 text;
+  `parseiso` supports years 1 to 9999.
+- `time.format` and `time.parse` never `eval` caller-supplied text; format and data travel through
+  variables or environment variables.
 
 ## Tests
 
-`test/unit/time/date.test.sh` and `test/unit/time/now.test.sh` (all shells; `bash3` and `sh` run the
-defaults).
+Every module has `test/unit/time/<function>.test.sh` with a `test_perf` test.  The suite uses
+`TZ=UTC0` (exported) and the fixed epoch `1700000000` = `2023-11-14T22:13:20Z`; it also covers
+negative epochs, early years, leap days, month clamping, invalid fields, OUTVAR validation and
+ISO offsets.
+The variants `format.bash`, `format.zsh`, `now.bash` and `now.zsh` are exercised through the
+`format` and `now` tests; `__init__` is covered by importing the whole library.
+
+```sh
+test/run.sh time                 # bash, bash3, zsh and sh from test/shells.conf
+test/run.sh -s 'bash bash3 zsh sh' time
+```
+
+At the time of writing all four shells pass 232 tests.  The tightest budgets are 100 us for the
+pure-shell predicates, 250 to 500 us for small arithmetic and duration formatting, 1 ms for
+`time.format` in bash/zsh, 50 ms for the portable `time.format` and `time.parse`, and 50 to
+100 ms for calendar functions that combine several process-backed calls.
+
+## Known bugs
+
+None known.  The previous `time.date` variants were removed when it became a wrapper over
+`time.format`; a backup is in `/tmp/shlibs-time-backup/`.

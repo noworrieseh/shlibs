@@ -1,0 +1,13 @@
+shlibs.import str.isint
+
+# time.diff LATER EARLIER [OUTVAR]   LATER minus EARLIER in seconds, in OUTVAR or printed.
+# The result may be negative.  Status 0; 2 for a bad number or OUTVAR name.
+__time_diff() {
+    [ $# -ge 2 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __str_isint_n "$1" || return 2
+    __time_diff_a=$__str_isint_d
+    __str_isint_n "$2" || return 2
+    __time_diff_b=$__str_isint_d
+    __shlibs_retvar "$3" "$((__time_diff_a - __time_diff_b))"
+}

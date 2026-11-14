@@ -1,0 +1,24 @@
+# import: crypto.aes
+# import: bytes.fromhex
+# import: bytes.tohex
+# import: array
+. "$TEST_ROOT/test/unit/crypto/_helpers.sh"
+
+test_fips197() {
+    only_bash || { assert_rc 2 "crypto.aes K P O 2>/dev/null"; return 0; }
+    h 000102030405060708090a0b0c0d0e0f K; h 00112233445566778899aabbccddeeff P
+    crypto.aes K P O; assert_eq 69c4e0d86a7b0430d8cdb78070b4c55a "$(hx O)"
+}
+test_xtime() {
+    only_bash || return 0
+    assert_eq 0 "$(__crypto_aes_xtime 0)"; assert_eq 2 "$(__crypto_aes_xtime 1)"
+    assert_eq 27 "$(__crypto_aes_xtime 128)"; assert_eq 229 "$(__crypto_aes_xtime 255)"
+}
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    only_bash || return 0
+    h 000102030405060708090a0b0c0d0e0f K; h 00112233445566778899aabbccddeeff P
+    assert_perf 12000 5 "crypto.aes K P O"
+}

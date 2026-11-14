@@ -30,6 +30,16 @@ test_works_under_shlibs_compat() {
     assert_out value 'shlibs.compat f'
 }
 
+test_bad_regex_is_status_2() {
+    assert_rc 2 "str.regex abc 'a('"
+    assert_rc 2 "str.regex abc 'a(' r"
+    assert_rc 2 "str.regex abc 'a('" "the second call is answered from the cache"
+}
+test_a_good_regex_that_does_not_match_is_status_1_twice() {
+    assert_rc 1 "str.regex abc 'x(y)'"
+    assert_rc 1 "str.regex abc 'x(y)'"
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

@@ -107,34 +107,33 @@ while [ "$i" -lt "${#SHELL_NAMES[@]}" ]; do
     i=$((i + 1))
     pass=0 fail=0 xfail=0 xpass=0 skip=0 version=""
     : > "$TMP/xlist"
-    : > "$TMP/flist"
-    : > "$TMP/vlist"
+    header_done=0
+    # header: print "== shell (version) ==" once, before this shell's first result line.  The
+    # version comes from the first test file's @@ INFO line, so results are printed as each file
+    # finishes rather than after the whole shell.
+    header() {
+        [ "$header_done" -eq 1 ] && return 0
+        header_done=1
+        echo
+        echo "== $sname ($version) =="
+    }
 
     for file in "${FILES[@]}"; do
         label=${file#test/unit/}; label=${label#test/}
         label=${label%.test.sh}; label=${label%.bench.sh}; label=${label//\//.}
         TEST_SHELL=$sname TEST_SHELL_CMD=$scmd TEST_PERF_SCALE=$PERF_SCALE TEST_NO_PERF=$NO_PERF "$scmd" test/framework/harness.sh "$ROOT/$file" > "$TMP/out" 2> "$TMP/err" < /dev/null
 
-        if ! grep -q '^@@ END' "$TMP/out"; then
-            fail=$((fail + 1))
-            {
-                echo "${RED}FAIL${OFF} $label  (test file did not run to completion)"
-                head -n 6 "$TMP/err" | sed 's/^/    /'
-                grep -v '^@@' "$TMP/out" | head -n 4 | sed 's/^/    /'
-            } >> "$TMP/flist"
-        fi
-
         status="" name="" detail=""
         flush() {
             [ -n "$status" ] || return 0
             case $status in
-                PASS)  pass=$((pass + 1)); [ "$VERBOSE" -eq 1 ] && { echo "  ${GREEN}PASS${OFF}  $label $name"; printf '%s' "$detail"; } >> "$TMP/vlist" ;;
-                FAIL)  fail=$((fail + 1)); { echo "${RED}FAIL${OFF} $label $name"; printf '%s' "$detail"; } >> "$TMP/flist" ;;
-                XFAIL) xfail=$((xfail + 1)); [ "$VERBOSE" -eq 1 ] && echo "  ${YELLOW}XFAIL${OFF} $label $name" >> "$TMP/vlist"
+                PASS)  pass=$((pass + 1)); [ "$VERBOSE" -eq 1 ] && { header; echo "  ${GREEN}PASS${OFF}  $label $name"; printf '%s' "$detail"; } ;;
+                FAIL)  fail=$((fail + 1)); header; echo "${RED}FAIL${OFF} $label $name"; printf '%s' "$detail" ;;
+                XFAIL) xfail=$((xfail + 1)); [ "$VERBOSE" -eq 1 ] && { header; echo "  ${YELLOW}XFAIL${OFF} $label $name"; }
                        printf 'XFAIL %s %s\n%s' "$label" "$name" "$detail" >> "$TMP/xlist" ;;
-                XPASS) xpass=$((xpass + 1)); [ "$VERBOSE" -eq 1 ] && echo "  ${YELLOW}XPASS${OFF} $label $name" >> "$TMP/vlist"
+                XPASS) xpass=$((xpass + 1)); [ "$VERBOSE" -eq 1 ] && { header; echo "  ${YELLOW}XPASS${OFF} $label $name"; }
                        printf 'XPASS %s %s (passes now, remove xfail_on)\n%s' "$label" "$name" "$detail" >> "$TMP/xlist" ;;
-                SKIP)  skip=$((skip + 1)); [ "$VERBOSE" -eq 1 ] && echo "  ${DIM}SKIP${OFF}  $label $name" >> "$TMP/vlist"
+                SKIP)  skip=$((skip + 1)); [ "$VERBOSE" -eq 1 ] && { header; echo "  ${DIM}SKIP${OFF}  $label $name"; }
                        printf 'SKIP  %s %s\n%s' "$label" "$name" "$detail" >> "$TMP/xlist" ;;
             esac
             status=""
@@ -148,12 +147,17 @@ while [ "$i" -lt "${#SHELL_NAMES[@]}" ]; do
             esac
         done < "$TMP/out"
         flush
+
+        if ! grep -q '^@@ END' "$TMP/out"; then
+            fail=$((fail + 1))
+            header
+            echo "${RED}FAIL${OFF} $label  (test file did not run to completion)"
+            head -n 6 "$TMP/err" | sed 's/^/    /'
+            grep -v '^@@' "$TMP/out" | head -n 4 | sed 's/^/    /'
+        fi
     done
 
-    echo
-    echo "== $sname ($version) =="
-    [ -s "$TMP/vlist" ] && cat "$TMP/vlist"
-    [ -s "$TMP/flist" ] && cat "$TMP/flist"
+    header   # a shell with no result lines (no -v, nothing failed) still gets its header
     if [ "$SHOWX" -eq 1 ] && [ -s "$TMP/xlist" ]; then
         echo "${DIM}-- expected failures, unexpected passes and skips --${OFF}"
         cat "$TMP/xlist"

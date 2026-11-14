@@ -1,0 +1,1297 @@
+
+# See verify.  bash 4.3+: bashcurl's bash_cert.sh, a bounded X.509 profile in pure bash: DER
+# parsing, chain building to a PEM trust bundle (matched by Subject, then fully parsed), name and
+# time checks, and RSA PKCS#1 v1.5, RSA-PSS (SHA-256), ECDSA P-256 and P-384 signatures.  The tls
+# module uses the internal functions (__x509_tls_certificate_message, __x509_verify_peer_chain,
+# __x509_verify_certificate_verify); x509.verify checks a PEM chain file.  Errors in X509_ERROR.
+shlibs.import crypto.util crypto.sha256 crypto.sha384
+
+__X509_RADIX=67108864
+__X509_MASK=67108863
+X509_ERROR=
+declare -Ag __X509_BASE64_INDEX=()
+if ((${#__X509_BASE64_INDEX[@]}==0)); then
+  _bcert_b64_alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+  for ((_bcert_b64_i=0;_bcert_b64_i<64;_bcert_b64_i++)); do
+    __X509_BASE64_INDEX[${_bcert_b64_alphabet:_bcert_b64_i:1}]=$_bcert_b64_i
+  done
+  unset _bcert_b64_alphabet _bcert_b64_i
+fi
+
+__x509_bn_from_bytes() { # BYTE_ARRAY OUT LIMBS
+  local -n _bfb_in=$1 _bfb_out=$2
+  local count=$3 i j v carry
+  _bfb_out=(); for ((i=0;i<count;i++)); do _bfb_out+=(0); done
+  for ((i=0;i<${#_bfb_in[@]};i++)); do
+    carry=${_bfb_in[i]}
+    for ((j=0;j<count;j++)); do
+      v=$(( _bfb_out[j] * 256 + carry ))
+      _bfb_out[j]=$((v & __X509_MASK)); carry=$((v >> 26))
+    done
+    ((carry == 0)) || return 1
+  done
+}
+
+__x509_bn_compare() { # A B OUT
+  local -n _bc_a=$1 _bc_b=$2 _bc_out=$3
+  local _bc_idx _bc_cmp=0
+  for ((_bc_idx=${#_bc_a[@]}-1;_bc_idx>=0;_bc_idx--)); do
+    if ((_bc_a[_bc_idx] > _bc_b[_bc_idx])); then _bc_cmp=1; break; fi
+    if ((_bc_a[_bc_idx] < _bc_b[_bc_idx])); then _bc_cmp=-1; break; fi
+  done
+  _bc_out=$_bc_cmp
+}
+
+__x509_bn_is_zero() { # A
+  local -n _bz_a=$1
+  local _bz_v
+  for _bz_v in "${_bz_a[@]}"; do ((_bz_v==0)) || return 1; done
+  return 0
+}
+
+__x509_bn_is_one() { # A
+  local -n _bo_a=$1
+  local _bo_i
+  ((${#_bo_a[@]}>0 && _bo_a[0]==1)) || return 1
+  for ((_bo_i=1;_bo_i<${#_bo_a[@]};_bo_i++)); do ((_bo_a[_bo_i]==0)) || return 1; done
+}
+
+__x509_bn_shift_right_one() { # IN OUT
+  local -n _sr_in=$1 _sr_out=$2
+  local _sr_i _sr_carry=0 _sr_next
+  _sr_out=()
+  for ((_sr_i=${#_sr_in[@]}-1;_sr_i>=0;_sr_i--)); do
+    _sr_next=$((_sr_in[_sr_i]&1))
+    _sr_out[_sr_i]=$(((_sr_in[_sr_i]>>1)|(_sr_carry<<25)))
+    _sr_carry=$_sr_next
+  done
+}
+
+# Binary extended-GCD inverse. This avoids hundreds of Montgomery
+# multiplications for exponentiation by modulus-2 in the ECDSA hot path.
+__x509_bn_mod_inverse_binary() { # A MODULUS OUT
+  local -n _bi_a=$1 _bi_mod=$2 _bi_out=$3
+  local _bi_cmp _bi_i _bi_val _bi_carry
+  local -a _bi_u=("${_bi_a[@]}") _bi_v=("${_bi_mod[@]}") _bi_x1=() _bi_x2=() _bi_tmp=() _bi_sum=()
+  _bi_x1=(1); for ((_bi_i=1;_bi_i<${#_bi_mod[@]};_bi_i++)); do _bi_x1+=(0); done
+  _bi_x2=(); for ((_bi_i=0;_bi_i<${#_bi_mod[@]};_bi_i++)); do _bi_x2+=(0); done
+  __x509_bn_is_zero _bi_u && return 1
+  while ! __x509_bn_is_one _bi_u && ! __x509_bn_is_one _bi_v; do
+    __x509_bn_is_zero _bi_u && return 1
+    while (((_bi_u[0]&1)==0)); do
+      __x509_bn_shift_right_one _bi_u _bi_tmp; _bi_u=("${_bi_tmp[@]}")
+      if (((_bi_x1[0]&1)==0)); then
+        __x509_bn_shift_right_one _bi_x1 _bi_tmp; _bi_x1=("${_bi_tmp[@]}")
+      else
+        _bi_sum=(); _bi_carry=0
+        for ((_bi_i=0;_bi_i<${#_bi_mod[@]};_bi_i++)); do
+          _bi_val=$((_bi_x1[_bi_i]+_bi_mod[_bi_i]+_bi_carry)); _bi_sum+=($((_bi_val&__X509_MASK))); _bi_carry=$((_bi_val>>26))
+        done
+        _bi_sum+=($_bi_carry); _bi_carry=0
+        for ((_bi_i=${#_bi_sum[@]}-1;_bi_i>=0;_bi_i--)); do
+          _bi_val=${_bi_sum[_bi_i]}; _bi_sum[_bi_i]=$(((_bi_val>>1)|(_bi_carry<<25))); _bi_carry=$((_bi_val&1))
+        done
+        _bi_x1=("${_bi_sum[@]:0:${#_bi_mod[@]}}")
+      fi
+    done
+    while (((_bi_v[0]&1)==0)); do
+      __x509_bn_shift_right_one _bi_v _bi_tmp; _bi_v=("${_bi_tmp[@]}")
+      if (((_bi_x2[0]&1)==0)); then
+        __x509_bn_shift_right_one _bi_x2 _bi_tmp; _bi_x2=("${_bi_tmp[@]}")
+      else
+        _bi_sum=(); _bi_carry=0
+        for ((_bi_i=0;_bi_i<${#_bi_mod[@]};_bi_i++)); do
+          _bi_val=$((_bi_x2[_bi_i]+_bi_mod[_bi_i]+_bi_carry)); _bi_sum+=($((_bi_val&__X509_MASK))); _bi_carry=$((_bi_val>>26))
+        done
+        _bi_sum+=($_bi_carry); _bi_carry=0
+        for ((_bi_i=${#_bi_sum[@]}-1;_bi_i>=0;_bi_i--)); do
+          _bi_val=${_bi_sum[_bi_i]}; _bi_sum[_bi_i]=$(((_bi_val>>1)|(_bi_carry<<25))); _bi_carry=$((_bi_val&1))
+        done
+        _bi_x2=("${_bi_sum[@]:0:${#_bi_mod[@]}}")
+      fi
+    done
+    __x509_bn_compare _bi_u _bi_v _bi_cmp
+    if ((_bi_cmp>=0)); then
+      __x509_bn_sub _bi_u _bi_v _bi_mod _bi_tmp; _bi_u=("${_bi_tmp[@]}")
+      __x509_bn_sub _bi_x1 _bi_x2 _bi_mod _bi_tmp; _bi_x1=("${_bi_tmp[@]}")
+    else
+      __x509_bn_sub _bi_v _bi_u _bi_mod _bi_tmp; _bi_v=("${_bi_tmp[@]}")
+      __x509_bn_sub _bi_x2 _bi_x1 _bi_mod _bi_tmp; _bi_x2=("${_bi_tmp[@]}")
+    fi
+  done
+  if __x509_bn_is_one _bi_u; then _bi_out=("${_bi_x1[@]}")
+  elif __x509_bn_is_one _bi_v; then _bi_out=("${_bi_x2[@]}")
+  else return 1
+  fi
+}
+
+__x509_bn_add() { # A B MOD OUT
+  local -n _ba_a=$1 _ba_b=$2 _ba_m=$3 _ba_o=$4
+  local _ba_count=${#_ba_m[@]} _ba_idx _ba_v _ba_carry=0 _ba_borrow=0 _ba_cmp
+  local -a s=() me=("${_ba_m[@]}" 0)
+  for ((_ba_idx=0;_ba_idx<_ba_count;_ba_idx++)); do _ba_v=$((_ba_a[_ba_idx]+_ba_b[_ba_idx]+_ba_carry)); s+=("$((_ba_v&__X509_MASK))"); _ba_carry=$((_ba_v>>26)); done
+  s+=("$_ba_carry")
+  __x509_bn_compare s me _ba_cmp
+  if ((_ba_cmp>=0)); then
+    for ((_ba_idx=0;_ba_idx<_ba_count;_ba_idx++)); do _ba_v=$((s[_ba_idx]-me[_ba_idx]-_ba_borrow)); if ((_ba_v<0)); then _ba_v=$((_ba_v+__X509_RADIX)); _ba_borrow=1; else _ba_borrow=0; fi; s[_ba_idx]=$_ba_v; done
+    s[_ba_count]=$((s[_ba_count]-_ba_borrow))
+  fi
+  _ba_o=("${s[@]:0:_ba_count}")
+}
+
+__x509_bn_sub() { # A B MOD OUT
+  local -n _bs_a=$1 _bs_b=$2 _bs_m=$3 _bs_o=$4
+  local _bs_count=${#_bs_m[@]} _bs_idx _bs_v _bs_borrow=0 _bs_carry=0
+  local -a d=()
+  for ((_bs_idx=0;_bs_idx<_bs_count;_bs_idx++)); do _bs_v=$((_bs_a[_bs_idx]-_bs_b[_bs_idx]-_bs_borrow)); if ((_bs_v<0)); then _bs_v=$((_bs_v+__X509_RADIX)); _bs_borrow=1; else _bs_borrow=0; fi; d+=("$_bs_v"); done
+  if ((_bs_borrow)); then for ((_bs_idx=0;_bs_idx<_bs_count;_bs_idx++)); do _bs_v=$((d[_bs_idx]+_bs_m[_bs_idx]+_bs_carry)); d[_bs_idx]=$((_bs_v&__X509_MASK)); _bs_carry=$((_bs_v>>26)); done; fi
+  _bs_o=("${d[@]}")
+}
+
+# CIOS Montgomery multiplication; modulus must be odd and operands reduced.
+__x509_mont_mul() { # A B MOD N0INV OUT
+  local -n _bm_a=$1 _bm_b=$2 _bm_m=$3 _bm_o=$5
+  local _bm_count=${#_bm_m[@]} _bm_n0inv=$4 _bm_i _bm_j _bm_v _bm_carry _bm_q _bm_cmp _bm_borrow=0
+  local -a t=() ext=() result=()
+  for ((_bm_i=0;_bm_i<_bm_count+2;_bm_i++)); do t+=(0); done
+  for ((_bm_i=0;_bm_i<_bm_count;_bm_i++)); do
+    _bm_carry=0
+    for ((_bm_j=0;_bm_j<_bm_count;_bm_j++)); do _bm_v=$((t[_bm_j]+_bm_a[_bm_j]*_bm_b[_bm_i]+_bm_carry)); t[_bm_j]=$((_bm_v&__X509_MASK)); _bm_carry=$((_bm_v>>26)); done
+    _bm_v=$((t[_bm_count]+_bm_carry)); t[_bm_count]=$((_bm_v&__X509_MASK)); t[_bm_count+1]=$((t[_bm_count+1]+(_bm_v>>26)))
+    _bm_q=$(((t[0]*_bm_n0inv)&__X509_MASK)); _bm_carry=0
+    _bm_v=$((t[0]+_bm_q*_bm_m[0])); _bm_carry=$((_bm_v>>26))
+    for ((_bm_j=1;_bm_j<_bm_count;_bm_j++)); do _bm_v=$((t[_bm_j]+_bm_q*_bm_m[_bm_j]+_bm_carry)); t[_bm_j-1]=$((_bm_v&__X509_MASK)); _bm_carry=$((_bm_v>>26)); done
+    _bm_v=$((t[_bm_count]+_bm_carry)); t[_bm_count-1]=$((_bm_v&__X509_MASK)); t[_bm_count]=$((t[_bm_count+1]+(_bm_v>>26))); t[_bm_count+1]=0
+  done
+  for ((_bm_i=0;_bm_i<_bm_count;_bm_i++)); do result+=("${t[_bm_i]}"); done
+  ext=("${_bm_m[@]}" 0)
+  local -a rext=("${result[@]}" "${t[_bm_count]}")
+  __x509_bn_compare rext ext _bm_cmp
+  if ((_bm_cmp>=0)); then
+    for ((_bm_i=0;_bm_i<_bm_count;_bm_i++)); do _bm_v=$((result[_bm_i]-_bm_m[_bm_i]-_bm_borrow)); if ((_bm_v<0)); then _bm_v=$((_bm_v+__X509_RADIX)); _bm_borrow=1; else _bm_borrow=0; fi; result[_bm_i]=$_bm_v; done
+  fi
+  _bm_o=("${result[@]}")
+}
+
+__x509_mont_setup() { # MOD OUT_N0INV OUT_R OUT_R2
+  local -n _bms_m=$1 _bms_n0=$2 _bms_r=$3 _bms_r2=$4
+  local _bms_count=${#_bms_m[@]} i x=1 k
+  for ((k=0;k<5;k++)); do x=$(((x*(2-_bms_m[0]*x))&__X509_MASK)); done
+  _bms_n0=$(((__X509_RADIX-x)&__X509_MASK))
+  _bms_r=(); for ((i=0;i<_bms_count;i++)); do _bms_r+=(0); done; _bms_r[0]=1
+  local -a _bms_double=()
+  for ((i=0;i<_bms_count*26;i++)); do __x509_bn_add _bms_r _bms_r _bms_m _bms_double; _bms_r=("${_bms_double[@]}"); done
+  _bms_r2=("${_bms_r[@]}")
+  for ((i=0;i<_bms_count*26;i++)); do __x509_bn_add _bms_r2 _bms_r2 _bms_m _bms_double; _bms_r2=("${_bms_double[@]}"); done
+}
+
+__x509_bn_pow_public() { # BASE EXP_BYTES MOD OUT_BYTES
+  local -n _bp_base=$1 _bp_exp=$2 _bp_mod=$3 _bp_out=$4
+  local _bp_limb_count=${#_bp_mod[@]} n0inv cmp i bit j v carry borrow
+  local -a _bp_r=() _bp_r2=() _bp_one=() _bp_mont_base=() _bp_acc=() _bp_tmp=() _bp_normal=()
+  __x509_mont_setup _bp_mod n0inv _bp_r _bp_r2 || return 1
+  __x509_bn_compare _bp_base _bp_mod cmp; ((cmp<0)) || return 1
+  __x509_mont_mul _bp_base _bp_r2 _bp_mod "$n0inv" _bp_mont_base
+  _bp_acc=("${_bp_r[@]}")
+  for ((i=0;i<${#_bp_exp[@]};i++)); do
+    for ((bit=7;bit>=0;bit--)); do
+      __x509_mont_mul _bp_acc _bp_acc _bp_mod "$n0inv" _bp_tmp; _bp_acc=("${_bp_tmp[@]}")
+      if (((_bp_exp[i]>>bit)&1)); then __x509_mont_mul _bp_acc _bp_mont_base _bp_mod "$n0inv" _bp_tmp; _bp_acc=("${_bp_tmp[@]}"); fi
+    done
+  done
+  _bp_one=(); for ((i=0;i<_bp_limb_count;i++)); do _bp_one+=(0); done; _bp_one[0]=1
+  __x509_mont_mul _bp_acc _bp_one _bp_mod "$n0inv" _bp_normal
+  _bp_out=()
+  # Convert limbs to a fixed-width big-endian byte string.
+  local width=$(((_bp_limb_count*26+7)/8))
+  for ((i=0;i<width;i++)); do _bp_out+=(0); done
+  for ((i=width-1;i>=0;i--)); do
+    local q=0
+    for ((j=_bp_limb_count-1;j>=0;j--)); do v=$((q*__X509_RADIX+_bp_normal[j])); _bp_normal[j]=$((v/256)); q=$((v%256)); done
+    _bp_out[i]=$q
+  done
+}
+
+__x509_der_read() { # ARRAY POS TAG CONTENT_OFFSET LENGTH NEXT
+  local -n _dr_a=$1 _dr_tag=$3 _dr_off=$4 _dr_len=$5 _dr_next=$6
+  local p=$2 first count v i tagv
+  ((p>=0 && p<${#_dr_a[@]})) || return 1
+  first=${_dr_a[p]}; tagv=$first; (( (first&31) != 31 )) || return 1; p=$((p+1))
+  ((p<${#_dr_a[@]})) || return 1
+  first=${_dr_a[p]}; p=$((p+1))
+  if ((first<128)); then v=$first
+  else
+    count=$((first&127)); ((count>0 && count<=4 && p+count<=${#_dr_a[@]})) || return 1
+    (( _dr_a[p] != 0 )) || return 1
+    v=0; for ((i=0;i<count;i++)); do v=$((v*256+_dr_a[p+i])); done
+    ((v>=128)) || return 1
+    p=$((p+count))
+  fi
+  ((p+v<=${#_dr_a[@]})) || return 1
+  _dr_tag=$tagv; _dr_off=$p; _dr_len=$v; _dr_next=$((p+v))
+}
+
+__x509_oid_text() { # ARRAY OFF LEN OUT
+  local -n _ot_a=$1 _ot_out=$4
+  local pos=$2 end=$(( $2+$3 )) v n first=1
+  (( $3>0 && end<=${#_ot_a[@]} )) || return 1
+  v=${_ot_a[pos]}
+  if ((v<40)); then _ot_out="0.$v"; elif ((v<80)); then _ot_out="1.$((v-40))"; else _ot_out="2.$((v-80))"; fi
+  pos=$((pos+1))
+  while ((pos<end)); do
+    n=0
+    while :; do ((pos<end)) || return 1; v=${_ot_a[pos]}; pos=$((pos+1)); n=$((n*128+(v&127))); (( (v&128)==0 )) && break; done
+    _ot_out+=".$n"
+  done
+}
+
+# Accept the bounded SHA-256 RSASSA-PSS X.509 profile: MGF1/SHA-256,
+# 32-byte salt, trailerField 1. Parameters outside this profile fail closed.
+__x509_cert_pss_params_supported() { # ALGORITHM_IDENTIFIER_CONTENTS
+  local -n _psp_alg=$1
+  local _psp_tag _psp_off _psp_len _psp_next _psp_oid _psp_pos=0 _psp_field_next _psp_inner_oid
+  local -a _psp_params=() _psp_hashalg=() _psp_mgf=() _psp_mgfparam=() _psp_integer=()
+  __x509_der_read _psp_alg 0 _psp_tag _psp_off _psp_len _psp_next || return 1
+  (( _psp_tag==48 )) || return 1
+  _psp_params=("${_psp_alg[@]:_psp_off:_psp_len}")
+  __x509_der_read _psp_params 0 _psp_tag _psp_off _psp_len _psp_next || return 1
+  (( _psp_tag==6 )) || return 1
+  __x509_oid_text _psp_params "$_psp_off" "$_psp_len" _psp_oid || return 1
+  [[ $_psp_oid == 1.2.840.113549.1.1.10 ]] || return 1
+  _psp_pos=$_psp_next
+  __x509_der_read _psp_params "$_psp_pos" _psp_tag _psp_off _psp_len _psp_next || return 1
+  (( _psp_tag==48 && _psp_next==${#_psp_params[@]} )) || return 1
+  local -a _psp_fields=("${_psp_params[@]:_psp_off:_psp_len}")
+  _psp_pos=0
+  # hashAlgorithm [0] EXPLICIT AlgorithmIdentifier(SHA-256)
+  __x509_der_read _psp_fields "$_psp_pos" _psp_tag _psp_off _psp_len _psp_next || return 1
+  (( _psp_tag==160 )) || return 1
+  _psp_field_next=$_psp_next
+  _psp_hashalg=("${_psp_fields[@]:_psp_off:_psp_len}")
+  __x509_der_read _psp_hashalg 0 _psp_tag _psp_off _psp_len _psp_next || return 1
+  (( _psp_tag==48 )) || return 1
+  local -a _psp_hash_id=("${_psp_hashalg[@]:_psp_off:_psp_len}")
+  __x509_der_read _psp_hash_id 0 _psp_tag _psp_off _psp_len _psp_next || return 1
+  (( _psp_tag==6 )) || return 1
+  __x509_oid_text _psp_hash_id "$_psp_off" "$_psp_len" _psp_inner_oid || return 1
+  [[ $_psp_inner_oid == 2.16.840.1.101.3.4.2.1 ]] || return 1
+  _psp_pos=$_psp_next
+  if ((_psp_pos<${#_psp_hash_id[@]})); then
+    __x509_der_read _psp_hash_id "$_psp_pos" _psp_tag _psp_off _psp_len _psp_next || return 1
+    (( _psp_tag==5 && _psp_len==0 && _psp_next==${#_psp_hash_id[@]} )) || return 1
+  fi
+  # maskGenAlgorithm [1] EXPLICIT AlgorithmIdentifier(MGF1, SHA-256)
+  _psp_pos=$_psp_field_next
+  __x509_der_read _psp_fields "$_psp_pos" _psp_tag _psp_off _psp_len _psp_next || return 1
+  (( _psp_tag==161 )) || return 1
+  _psp_field_next=$_psp_next
+  _psp_mgf=("${_psp_fields[@]:_psp_off:_psp_len}")
+  __x509_der_read _psp_mgf 0 _psp_tag _psp_off _psp_len _psp_next || return 1
+  (( _psp_tag==48 )) || return 1
+  local -a _psp_mgf_id=("${_psp_mgf[@]:_psp_off:_psp_len}")
+  __x509_der_read _psp_mgf_id 0 _psp_tag _psp_off _psp_len _psp_next || return 1
+  (( _psp_tag==6 )) || return 1
+  __x509_oid_text _psp_mgf_id "$_psp_off" "$_psp_len" _psp_inner_oid || return 1
+  [[ $_psp_inner_oid == 1.2.840.113549.1.1.8 ]] || return 1
+  __x509_der_read _psp_mgf_id "$_psp_next" _psp_tag _psp_off _psp_len _psp_next || return 1
+  (( _psp_tag==48 && _psp_next==${#_psp_mgf_id[@]} )) || return 1
+  _psp_mgfparam=("${_psp_mgf_id[@]:_psp_off:_psp_len}")
+  __x509_der_read _psp_mgfparam 0 _psp_tag _psp_off _psp_len _psp_next || return 1
+  (( _psp_tag==6 )) || return 1
+  __x509_oid_text _psp_mgfparam "$_psp_off" "$_psp_len" _psp_inner_oid || return 1
+  [[ $_psp_inner_oid == 2.16.840.1.101.3.4.2.1 ]] || return 1
+  _psp_pos=$_psp_next
+  if ((_psp_pos<${#_psp_mgfparam[@]})); then
+    __x509_der_read _psp_mgfparam "$_psp_pos" _psp_tag _psp_off _psp_len _psp_next || return 1
+    (( _psp_tag==5 && _psp_len==0 && _psp_next==${#_psp_mgfparam[@]} )) || return 1
+  fi
+  # saltLength [2] EXPLICIT INTEGER 32; optional trailerField must be 1.
+  _psp_pos=$_psp_field_next
+  __x509_der_read _psp_fields "$_psp_pos" _psp_tag _psp_off _psp_len _psp_next || return 1
+  (( _psp_tag==162 )) || return 1
+  _psp_field_next=$_psp_next
+  _psp_integer=("${_psp_fields[@]:_psp_off:_psp_len}")
+  __x509_der_read _psp_integer 0 _psp_tag _psp_off _psp_len _psp_next || return 1
+  (( _psp_tag==2 && _psp_len==1 && _psp_integer[_psp_off]==32 )) || return 1
+  _psp_pos=$_psp_field_next
+  if ((_psp_pos<${#_psp_fields[@]})); then
+    __x509_der_read _psp_fields "$_psp_pos" _psp_tag _psp_off _psp_len _psp_next || return 1
+    (( _psp_tag==163 )) || return 1
+    _psp_field_next=$_psp_next
+    _psp_integer=("${_psp_fields[@]:_psp_off:_psp_len}")
+    __x509_der_read _psp_integer 0 _psp_tag _psp_off _psp_len _psp_next || return 1
+    (( _psp_tag==2 && _psp_len==1 && _psp_integer[_psp_off]==1 && _psp_next==${#_psp_integer[@]} )) || return 1
+    _psp_pos=$_psp_field_next
+  fi
+  ((_psp_pos==${#_psp_fields[@]}))
+}
+
+__x509_ascii_from_bytes() { # ARRAY OUT
+  local -n _af_a=$1 _af_out=$2
+  local i c s= oct
+  for ((i=0;i<${#_af_a[@]};i++)); do c=${_af_a[i]}; ((c>=32 && c<=126)) || return 1; printf -v oct '%03o' "$c"; printf -v c '%b' "\\$oct"; s+=$c; done
+  _af_out=$s
+}
+
+__x509_time_to_epoch() { # ASCII OUT
+  local v=$1 year month day hour minute second y era yoe mp doy doe
+  local -n _te_out=$2
+  if [[ $v =~ ^[0-9]{12}Z$ ]]; then
+    year=$((10#${v:0:2})); if ((year<50)); then year=$((year+2000)); else year=$((year+1900)); fi
+    month=$((10#${v:2:2})); day=$((10#${v:4:2})); hour=$((10#${v:6:2})); minute=$((10#${v:8:2})); second=$((10#${v:10:2}))
+  elif [[ $v =~ ^[0-9]{14}Z$ ]]; then
+    year=$((10#${v:0:4})); month=$((10#${v:4:2})); day=$((10#${v:6:2})); hour=$((10#${v:8:2})); minute=$((10#${v:10:2})); second=$((10#${v:12:2}))
+  else return 1; fi
+  ((month>=1 && month<=12 && day>=1 && day<=31 && hour<24 && minute<60 && second<60)) || return 1
+  y=$year; ((month<=2)) && y=$((y-1)); era=$((y/400)); yoe=$((y-era*400)); mp=$((month+(month>2?-3:9)))
+  doy=$(((153*mp+2)/5+day-1)); doe=$((yoe*365+yoe/4-yoe/100+doy))
+  _te_out=$(((era*146097+doe-719468)*86400+hour*3600+minute*60+second))
+}
+
+# Parse a DER certificate into BCERT_* fields. Unknown critical extensions are
+# rejected; supported public keys are RSA and P-256 EC.
+__x509_cert_parse() { # DER_ARRAY
+  local -n _cp_der=$1
+  local tag off len next p outer_end tbs_start tbs_end serial_start sigalg_start issuer_start issuer_end spkialg_end
+  local validity_start validity_end subject_start subject_end spki_start spki_end ext_off ext_len ext_next
+  local oid critical ca=0 ext_usage=0 digital_sig=0 key_cert_sign=0 server_auth=0
+  local -a cert=() tbs=() alg=() sigalg_der=() tbs_sigalg_der=() valid=() rsa=() spki=() bit=() san=() bc=() extseq=() ext=() val=()
+  local -a modbytes=() expbytes=() ecpoint=() curvealg=()
+  __x509_der_read _cp_der 0 tag off len next || { X509_ERROR='invalid DER certificate'; return 1; }
+  ((tag==48 && next==${#_cp_der[@]})) || { X509_ERROR='certificate must be one DER sequence'; return 1; }
+  cert=("${_cp_der[@]:off:len}")
+  __x509_der_read cert 0 tag tbs_start len tbs_end || return 1
+  ((tag==48)) || return 1
+  tbs=("${cert[@]:tbs_start:len}")
+  p=$tbs_end
+  __x509_der_read cert "$p" tag off len next || return 1
+  ((tag==48)) || return 1
+  alg=("${cert[@]:off:len}")
+  sigalg_der=("${cert[@]:p:$((next-p))}")
+  __x509_der_read cert "$next" tag off len outer_end || return 1
+  ((tag==3 && len>1 && cert[off]==0)) || return 1
+  __X509_CERT_SIG=("${cert[@]:$((off+1)):$((len-1))}")
+  __x509_der_read alg 0 tag off len next || return 1
+  __x509_oid_text alg "$off" "$len" __X509_CERT_SIG_OID || return 1
+  __X509_CERT_SIG_PSS=0
+  case $__X509_CERT_SIG_OID in
+    1.2.840.113549.1.1.5|1.2.840.113549.1.1.11|1.2.840.10045.4.3.2|1.2.840.10045.4.3.3) ;;
+    1.2.840.113549.1.1.10)
+      __x509_cert_pss_params_supported sigalg_der || { X509_ERROR='unsupported RSASSA-PSS certificate parameters'; return 1; }
+      __X509_CERT_SIG_PSS=1 ;;
+    *) X509_ERROR="unsupported certificate signature OID $__X509_CERT_SIG_OID"; return 1 ;;
+  esac
+  __X509_CERT_TBS=("${cert[@]:0:tbs_end}")
+  p=0; __x509_der_read tbs "$p" tag off len next || return 1
+  ((tag==160)) && p=$next
+  __x509_der_read tbs "$p" tag off len next || return 1; ((tag==2)) || return 1; p=$next
+  sigalg_start=$p
+  __x509_der_read tbs "$p" tag off len next || return 1; ((tag==48)) || return 1
+  tbs_sigalg_der=("${tbs[@]:sigalg_start:$((next-sigalg_start))}")
+  __crypto_eq sigalg_der tbs_sigalg_der || { X509_ERROR='certificate signature algorithms do not match'; return 1; }
+  local -a tbsalg=("${tbs[@]:$off:$len}")
+  p=$next
+  __x509_der_read tbsalg 0 tag off len next || return 1
+  __x509_oid_text tbsalg "$off" "$len" oid || return 1
+  [[ $oid == "$__X509_CERT_SIG_OID" ]] || return 1
+  issuer_start=$p
+  __x509_der_read tbs "$p" tag off len next || return 1; ((tag==48)) || return 1
+  issuer_end=$next; p=$next; validity_start=$p
+  __x509_der_read tbs "$p" tag off len next || return 1; ((tag==48)) || return 1
+  validity_end=$next; valid=("${tbs[@]:$off:$len}")
+  __x509_der_read valid 0 tag off len next || return 1
+  local time_tag=$tag time_text
+  local -a timebytes=("${valid[@]:$off:$len}")
+  __x509_ascii_from_bytes timebytes time_text || return 1
+  __x509_time_to_epoch "$time_text" __X509_NOT_BEFORE || return 1
+  __x509_der_read valid "$next" tag off len next || return 1
+  time_tag=$tag; timebytes=("${valid[@]:$off:$len}")
+  __x509_ascii_from_bytes timebytes time_text || return 1
+  __x509_time_to_epoch "$time_text" __X509_NOT_AFTER || return 1
+  p=$validity_end; subject_start=$p
+  __x509_der_read tbs "$p" tag off len next || return 1; ((tag==48)) || return 1
+  subject_end=$next; p=$next; spki_start=$p
+  __x509_der_read tbs "$p" tag off len next || return 1; ((tag==48)) || return 1
+  spki_end=$next; spki=("${tbs[@]:$off:$len}")
+  __x509_der_read spki 0 tag off len next || return 1; ((tag==48)) || return 1
+  spkialg_end=$next
+  local -a spkialg=("${spki[@]:$off:$len}")
+  __x509_der_read spkialg 0 tag off len next || return 1
+  __x509_oid_text spkialg "$off" "$len" __X509_KEY_OID || return 1
+  __X509_KEY_TYPE=
+  __X509_KEY_CURVE=
+  if [[ $__X509_KEY_OID == 1.2.840.113549.1.1.1 ]]; then
+    __X509_KEY_TYPE=rsa
+  elif [[ $__X509_KEY_OID == 1.2.840.10045.2.1 ]]; then
+    __X509_KEY_TYPE=ec
+    __x509_der_read spkialg "$next" tag off len next || return 1
+    __x509_oid_text spkialg "$off" "$len" oid || return 1
+    case $oid in
+      1.2.840.10045.3.1.7) __X509_KEY_CURVE=p256 ;;
+      1.3.132.0.34) __X509_KEY_CURVE=p384 ;;
+      *) X509_ERROR="unsupported EC curve $oid"; return 1 ;;
+    esac
+  else
+    X509_ERROR="unsupported certificate public-key OID $__X509_KEY_OID"; return 1
+  fi
+  __x509_der_read spki "$spkialg_end" tag off len next || return 1; ((tag==3 && len>1 && spki[off]==0)) || return 1
+  bit=("${spki[@]:$((off+1)):$((len-1))}")
+  if [[ $__X509_KEY_TYPE == rsa ]]; then
+    __x509_der_read bit 0 tag off len next || return 1; ((tag==48)) || return 1
+    rsa=("${bit[@]:$off:$len}")
+    __x509_der_read rsa 0 tag off len next || return 1; ((tag==2)) || return 1
+    modbytes=("${rsa[@]:$off:$len}"); [[ ${modbytes[0]} == 0 ]] && modbytes=("${modbytes[@]:1}")
+    __x509_der_read rsa "$next" tag off len next || return 1; ((tag==2)) || return 1
+    expbytes=("${rsa[@]:$off:$len}"); [[ ${expbytes[0]} == 0 ]] && expbytes=("${expbytes[@]:1}")
+    local limbs=$((( ${#modbytes[@]}*8+25 )/26))
+    __x509_bn_from_bytes modbytes __X509_RSA_N "$limbs" || return 1
+    __X509_RSA_E=("${expbytes[@]}"); __X509_RSA_WIDTH=${#modbytes[@]}
+    __X509_EC_QX=(); __X509_EC_QY=()
+  else
+    local ec_width
+    case $__X509_KEY_CURVE in p256) ec_width=32 ;; p384) ec_width=48 ;; *) return 1 ;; esac
+    ((${#bit[@]}==1+ec_width*2 && bit[0]==4)) || { X509_ERROR='invalid or unsupported EC public point'; return 1; }
+    __X509_EC_QX=("${bit[@]:1:ec_width}"); __X509_EC_QY=("${bit[@]:1+ec_width:ec_width}")
+    __X509_RSA_N=(); __X509_RSA_E=(); __X509_RSA_WIDTH=0
+  fi
+  __X509_CERT_ISSUER=("${tbs[@]:issuer_start:issuer_end-issuer_start}")
+  __X509_CERT_SUBJECT=("${tbs[@]:subject_start:subject_end-subject_start}")
+  __X509_CERT_DER=("${_cp_der[@]}")
+  __X509_CERT_CA=0; __X509_DNS_NAMES=(); __X509_IP_NAMES=(); __X509_SAN_PRESENT=0
+  __X509_HAS_KEY_USAGE=0; __X509_DIGITAL_SIGNATURE=0; __X509_KEY_CERT_SIGN=0; __X509_HAS_EKU=0; __X509_SERVER_AUTH=0
+  # Extensions are optional and follow SubjectPublicKeyInfo.
+  p=$spki_end
+  if ((p<${#tbs[@]})); then
+    __x509_der_read tbs "$p" tag off len next || return 1
+    ((tag==163)) || { X509_ERROR='unsupported optional TBSCertificate field'; return 1; }
+    extseq=("${tbs[@]:$off:$len}")
+    __x509_der_read extseq 0 tag off len next || return 1; ((tag==48)) || return 1
+    ext=("${extseq[@]:$off:$len}"); p=0
+    while ((p<${#ext[@]})); do
+      __x509_der_read ext "$p" tag off len next || return 1; ((tag==48)) || return 1
+      local -a oneext=("${ext[@]:$off:$len}"); p=$next
+      __x509_der_read oneext 0 tag off len next || return 1; ((tag==6)) || return 1
+      __x509_oid_text oneext "$off" "$len" oid || return 1
+      local q=$next is_critical=0
+      __x509_der_read oneext "$q" tag off len next || return 1
+      if ((tag==1)); then ((oneext[off]!=0)) && is_critical=1; q=$next; __x509_der_read oneext "$q" tag off len next || return 1; fi
+      ((tag==4)) || return 1
+      val=("${oneext[@]:$off:$len}")
+      case $oid in
+        2.5.29.19)
+          __x509_der_read val 0 tag off len next || return 1; ((tag==48)) || return 1
+          bc=("${val[@]:$off:$len}")
+          if ((${#bc[@]})); then
+            __x509_der_read bc 0 tag off len next || return 1
+            if ((tag==1)); then ((bc[off]!=0)) && __X509_CERT_CA=1; fi
+          fi ;;
+        2.5.29.17)
+          __X509_SAN_PRESENT=1
+          __x509_der_read val 0 tag off len next || return 1; ((tag==48)) || return 1
+          san=("${val[@]:$off:$len}"); q=0
+          while ((q<${#san[@]})); do
+            __x509_der_read san "$q" tag off len next || return 1
+            local -a namebytes=("${san[@]:$off:$len}")
+            local name iphex
+            if ((tag==130)); then __x509_ascii_from_bytes namebytes name || return 1; __X509_DNS_NAMES+=("$name")
+            elif ((tag==135 && (len==4 || len==16))); then local iphex; __crypto_b2hex namebytes iphex; __X509_IP_NAMES+=("$iphex")
+            fi
+            q=$next
+          done ;;
+        2.5.29.15)
+          __X509_HAS_KEY_USAGE=1
+          __x509_der_read val 0 tag off len next || return 1
+          ((tag==3 && len>=2 && val[off]<=7)) || return 1
+          (( val[off+1] & 128 )) && __X509_DIGITAL_SIGNATURE=1
+          (( len>=2 && (val[off+1] & 4) )) && __X509_KEY_CERT_SIGN=1 ;;
+        2.5.29.37)
+          __X509_HAS_EKU=1
+          __x509_der_read val 0 tag off len next || return 1; ((tag==48)) || return 1
+          local -a eku_seq=("${val[@]:$off:$len}") eku_oid=()
+          q=0
+          while ((q<${#eku_seq[@]})); do
+            __x509_der_read eku_seq "$q" tag off len next || return 1; ((tag==6)) || return 1
+            __x509_oid_text eku_seq "$off" "$len" oid || return 1
+            [[ $oid == 1.3.6.1.5.5.7.3.1 ]] && __X509_SERVER_AUTH=1
+            q=$next
+          done ;;
+        *) ((is_critical==0)) || { X509_ERROR="unsupported critical certificate extension $oid"; return 1; } ;;
+      esac
+    done
+  fi
+  X509_ERROR=
+}
+
+__x509_sha256_bytes() { # BYTES OUT
+  local -n _sh_in=$1 _sh_out=$2
+  __crypto_sha256 _sh_in _sh_out
+}
+
+__x509_rsa_public_op() { # N E SIGNATURE_BYTES OUT_BYTES
+  local -n _rpo_n=$1 _rpo_e=$2 _rpo_sig=$3 _rpo_out=$4
+  local limbs=${#_rpo_n[@]}
+  local -a n=("${_rpo_n[@]}") e=("${_rpo_e[@]}") sig=("${_rpo_sig[@]}") base=() result=()
+  __x509_bn_from_bytes sig base "$limbs" || return 1
+  __x509_bn_pow_public base e n result || return 1
+  local top=${_rpo_n[${#_rpo_n[@]}-1]} bits=0 i width
+  while ((top)); do bits=$((bits+1)); top=$((top>>1)); done
+  width=$(( ((${#_rpo_n[@]}-1)*26+bits+7)/8 ))
+  while ((${#result[@]}>width)); do result=("${result[@]:1}"); done
+  while ((${#result[@]}<width)); do result=(0 "${result[@]}"); done
+  _rpo_out=("${result[@]}")
+}
+
+__x509_rsa_verify_pkcs1_sha256() { # N E SIGNATURE DIGEST
+  local -n _rp_n=$1 _rp_e=$2 _rp_sig=$3 _rp_hash=$4
+  local -a em=() expected=() prefix=() result=()
+  local i ff_count
+  __x509_rsa_public_op _rp_n _rp_e _rp_sig em || return 1
+  (( ${#em[@]} >= 62 && em[0]==0 && em[1]==1 )) || return 1
+  local -a der_prefix=(48 49 48 13 6 9 96 134 72 1 101 3 4 2 1 5 0 4 32)
+  ff_count=$(( ${#em[@]} - ${#der_prefix[@]} - ${#_rp_hash[@]} - 3 ))
+  ((ff_count>=8)) || return 1
+  ((em[0]==0 && em[1]==1)) || return 1
+  for ((i=2;i<2+ff_count;i++)); do ((em[i]==255)) || return 1; done
+  ((em[2+ff_count]==0)) || return 1
+  expected=("${der_prefix[@]}" "${_rp_hash[@]}")
+  local -a tail=("${em[@]:$((3+ff_count))}")
+  __crypto_eq expected tail
+}
+
+__x509_mgf1_sha256() { # SEED LENGTH OUT
+  local -n _mg_seed=$1 _mg_out=$3
+  local needed=$2 counter i take
+  local -a block=() msg=() digest=()
+  _mg_out=(); counter=0
+  while ((${#_mg_out[@]}<needed)); do
+    msg=("${_mg_seed[@]}" $(((counter>>24)&255)) $(((counter>>16)&255)) $(((counter>>8)&255)) $((counter&255)))
+    __crypto_sha256 msg digest
+    take=${#digest[@]}; (( ${#_mg_out[@]}+take>needed )) && take=$((needed-${#_mg_out[@]}))
+    _mg_out+=("${digest[@]:0:take}"); counter=$((counter+1))
+  done
+}
+
+__x509_mod_activate() { # MODULUS
+  local -n _ma_mod=$1
+  __x509_mont_setup _ma_mod __X509_MOD_N0 __X509_MOD_R __X509_MOD_R2 || return 1
+  __X509_MODULUS=("${_ma_mod[@]}")
+  __X509_MOD_LIMBS=${#_ma_mod[@]}
+  __X509_MOD_ONE=(); for ((i=0;i<__X509_MOD_LIMBS;i++)); do __X509_MOD_ONE+=(0); done; __X509_MOD_ONE[0]=1
+}
+
+__x509_mod_add_mont() { # A B OUT
+  __x509_bn_add "$1" "$2" __X509_MODULUS "$3"
+}
+__x509_mod_sub_mont() { # A B OUT
+  __x509_bn_sub "$1" "$2" __X509_MODULUS "$3"
+}
+
+__x509_mod_to_mont() { # NORMAL OUT
+  __x509_mont_mul "$1" __X509_MOD_R2 __X509_MODULUS "$__X509_MOD_N0" "$2"
+}
+__x509_mod_from_mont() { # MONT OUT
+  __x509_mont_mul "$1" __X509_MOD_ONE __X509_MODULUS "$__X509_MOD_N0" "$2"
+}
+__x509_mod_mul_mont() { # A B OUT
+  __x509_mont_mul "$1" "$2" __X509_MODULUS "$__X509_MOD_N0" "$3"
+}
+__x509_mod_exp_mont() { # BASE_MONT EXPONENT_BYTES OUT_MONT
+  local -n _me_base=$1 _me_exp=$2 _me_out=$3
+  local i bit
+  local -a acc=("${__X509_MOD_R[@]}") tmp=()
+  for ((i=0;i<${#_me_exp[@]};i++)); do
+    for ((bit=7;bit>=0;bit--)); do
+      __x509_mod_mul_mont acc acc tmp; acc=("${tmp[@]}")
+      if (((_me_exp[i]>>bit)&1)); then __x509_mod_mul_mont acc _me_base tmp; acc=("${tmp[@]}"); fi
+    done
+  done
+  _me_out=("${acc[@]}")
+}
+
+__x509_int_to_bytes() { # LIMBS OUT WIDTH
+  local -n _ib_in=$1 _ib_out=$2
+  local width=$3 i j q v
+  local -a work=("${_ib_in[@]}")
+  _ib_out=(); for ((i=0;i<width;i++)); do _ib_out+=(0); done
+  for ((i=width-1;i>=0;i--)); do
+    q=0
+    for ((j=${#work[@]}-1;j>=0;j--)); do v=$((q*__X509_RADIX+work[j])); work[j]=$((v/256)); q=$((v%256)); done
+    _ib_out[i]=$q
+  done
+}
+
+__x509_mod_inverse_exp() { # MODULUS OUT_EXPONENT_BYTES
+  local -n _iv_mod=$1 _iv_exp=$2
+  local -a minus_two=() bytes=()
+  local i borrow=2 v bits=0 top
+  minus_two=("${_iv_mod[@]}")
+  for ((i=0;i<${#minus_two[@]};i++)); do v=$((minus_two[i]-borrow)); if ((v<0)); then minus_two[i]=$((v+__X509_RADIX)); borrow=1; else minus_two[i]=$v; borrow=0; break; fi; done
+  top=${minus_two[${#minus_two[@]}-1]}; while ((top)); do bits=$((bits+1)); top=$((top>>1)); done
+  __x509_int_to_bytes minus_two bytes $((((${#minus_two[@]}-1)*26+bits+7)/8))
+  _iv_exp=("${bytes[@]}")
+}
+
+# P-256 affine inputs and Jacobian outputs use Montgomery-domain coordinates.
+__x509_p256_double() { # X Y Z OUT_X OUT_Y OUT_Z
+  local -n _pd_x=$1 _pd_y=$2 _pd_z=$3 _pd_ox=$4 _pd_oy=$5 _pd_oz=$6
+  local -a delta gamma beta alpha t1 t2 x3 y3 z3 c8 c4
+  local -a one=("${__X509_MOD_ONE[@]}")
+  local -a p256_b=("${__X509_P256_B[@]}")
+  local -a zero=(); for ((i=0;i<__X509_MOD_LIMBS;i++)); do zero+=(0); done
+  __x509_mod_mul_mont _pd_z _pd_z delta
+  __x509_mod_mul_mont _pd_y _pd_y gamma
+  __x509_mod_mul_mont _pd_x gamma beta
+  __x509_mod_sub_mont _pd_x delta t1
+  __x509_mod_add_mont _pd_x delta t2
+  __x509_mod_mul_mont t1 t2 alpha
+  __x509_mod_add_mont alpha alpha t1; __x509_mod_add_mont t1 alpha alpha
+  __x509_mod_mul_mont alpha alpha x3
+  __x509_mod_add_mont beta beta t1; __x509_mod_add_mont t1 t1 t2
+  __x509_mod_add_mont t2 t2 t2
+  __x509_mod_sub_mont x3 t2 x3
+  __x509_mod_add_mont _pd_y _pd_z t1; __x509_mod_mul_mont t1 t1 z3
+  __x509_mod_sub_mont z3 gamma z3; __x509_mod_sub_mont z3 delta z3
+  __x509_mod_add_mont beta beta t1; __x509_mod_add_mont t1 t1 t2
+  __x509_mod_sub_mont t2 x3 t2; __x509_mod_mul_mont alpha t2 y3
+  __x509_mod_mul_mont gamma gamma c8
+  for ((i=0;i<3;i++)); do __x509_mod_add_mont c8 c8 t1; c8=("${t1[@]}"); done
+  __x509_mod_sub_mont y3 c8 y3
+  _pd_ox=("${x3[@]}"); _pd_oy=("${y3[@]}"); _pd_oz=("${z3[@]}")
+}
+
+__x509_p256_add_affine() { # X Y Z QX QY OUT_X OUT_Y OUT_Z
+  local -n _pa_x=$1 _pa_y=$2 _pa_z=$3 _pa_qx=$4 _pa_qy=$5 _pa_ox=$6 _pa_oy=$7 _pa_oz=$8
+  local -a z2 z3 u2 s2 h hh four_hh j r v x3 y3 z3out t1 t2 t3
+  __x509_mod_mul_mont _pa_z _pa_z z2
+  __x509_mod_mul_mont z2 _pa_z z3
+  __x509_mod_mul_mont _pa_qx z2 u2
+  __x509_mod_mul_mont _pa_qy z3 s2
+  __x509_mod_sub_mont u2 _pa_x h
+  __x509_mod_sub_mont s2 _pa_y r
+  if __x509_bn_is_zero h; then
+    if __x509_bn_is_zero r; then
+      __x509_p256_double _pa_x _pa_y _pa_z _pa_ox _pa_oy _pa_oz
+    else
+      _pa_ox=(); _pa_oy=(); _pa_oz=()
+    fi
+    return 0
+  fi
+  __x509_mod_mul_mont h h hh
+  __x509_mod_add_mont hh hh four_hh; __x509_mod_add_mont four_hh four_hh four_hh
+  __x509_mod_mul_mont h four_hh j
+  __x509_mod_add_mont r r r
+  __x509_mod_mul_mont _pa_x four_hh v
+  __x509_mod_mul_mont r r x3
+  __x509_mod_sub_mont x3 j x3
+  __x509_mod_add_mont v v t1; __x509_mod_sub_mont x3 t1 x3
+  __x509_mod_sub_mont v x3 t1; __x509_mod_mul_mont r t1 y3
+  __x509_mod_mul_mont _pa_y j t2; __x509_mod_add_mont t2 t2 t2; __x509_mod_sub_mont y3 t2 y3
+  __x509_mod_add_mont _pa_z h t1; __x509_mod_mul_mont t1 t1 z3out
+  __x509_mod_sub_mont z3out z2 z3out; __x509_mod_sub_mont z3out hh z3out
+  _pa_ox=("${x3[@]}"); _pa_oy=("${y3[@]}"); _pa_oz=("${z3out[@]}")
+}
+
+__x509_p256_scalar_mul() { # SCALAR_BYTES GX_MONT GY_MONT OUT_X OUT_Y OUT_Z
+  local -n _sm_k=$1 _sm_gx=$2 _sm_gy=$3 _sm_ox=$4 _sm_oy=$5 _sm_oz=$6
+  local bit byte_index bit_index i
+  local -a x=() y=() z=() tx=() ty=() tz=()
+  for ((bit=0;bit<${#_sm_k[@]}*8;bit++)); do
+    if ((${#z[@]})); then __x509_p256_double x y z tx ty tz; x=("${tx[@]}"); y=("${ty[@]}"); z=("${tz[@]}"); fi
+    byte_index=$((bit/8)); bit_index=$((7-(bit%8)))
+    if (((_sm_k[byte_index]>>bit_index)&1)); then
+      if ((${#z[@]})); then __x509_p256_add_affine x y z _sm_gx _sm_gy tx ty tz; x=("${tx[@]}"); y=("${ty[@]}"); z=("${tz[@]}")
+      else x=("${_sm_gx[@]}"); y=("${_sm_gy[@]}"); z=("${__X509_MOD_R[@]}"); fi
+    fi
+  done
+  _sm_ox=("${x[@]}"); _sm_oy=("${y[@]}"); _sm_oz=("${z[@]}")
+}
+
+# Compute U1*G + U2*Q with Shamir's trick. The previous implementation ran
+# two independent 256/384-bit scalar multiplications. Sharing the doublings
+# matters in Bash, where each field operation is relatively expensive.
+__x509_bytes_naf() { # SCALAR_BYTES OUT_DIGITS (LSB first; digits -1, 0, 1)
+  local -n _naf_in=$1 _naf_out=$2
+  local _naf_i _naf_v _naf_carry _naf_nonzero _naf_digit
+  local -a _naf_work=(0 "${_naf_in[@]}")
+  _naf_out=()
+  while :; do
+    _naf_nonzero=0
+    for _naf_v in "${_naf_work[@]}"; do ((_naf_v)) && { _naf_nonzero=1; break; }; done
+    ((_naf_nonzero)) || break
+    _naf_v=${_naf_work[${#_naf_work[@]}-1]}
+    _naf_digit=0
+    if ((_naf_v&1)); then
+      if (((_naf_v&3)==1)); then
+        _naf_digit=1; _naf_carry=1
+        for ((_naf_i=${#_naf_work[@]}-1;_naf_i>=0 && _naf_carry;_naf_i--)); do
+          _naf_v=$((${_naf_work[_naf_i]}-_naf_carry))
+          if ((_naf_v<0)); then _naf_work[_naf_i]=255; else _naf_work[_naf_i]=$_naf_v; _naf_carry=0; fi
+        done
+      else
+        _naf_digit=-1; _naf_carry=1
+        for ((_naf_i=${#_naf_work[@]}-1;_naf_i>=0 && _naf_carry;_naf_i--)); do
+          _naf_v=$((${_naf_work[_naf_i]}+_naf_carry)); _naf_work[_naf_i]=$((_naf_v&255)); _naf_carry=$((_naf_v>>8))
+        done
+        ((_naf_carry)) && _naf_work=("$_naf_carry" "${_naf_work[@]}")
+      fi
+    fi
+    _naf_out+=("$_naf_digit")
+    _naf_carry=0
+    for ((_naf_i=0;_naf_i<${#_naf_work[@]};_naf_i++)); do
+      _naf_v=$((_naf_carry*256+_naf_work[_naf_i])); _naf_work[_naf_i]=$((_naf_v>>1)); _naf_carry=$((_naf_v&1))
+    done
+  done
+}
+
+__x509_p256_jacobian_to_affine() { # X_M Y_M Z_M OUT_X_M OUT_Y_M
+  local -n _ja_x=$1 _ja_y=$2 _ja_z=$3 _ja_outx=$4 _ja_outy=$5
+  local -a _ja_z_normal=() _ja_inv_normal=() _ja_inv=() _ja_inv2=() _ja_inv3=()
+  __x509_mod_from_mont _ja_z _ja_z_normal
+  __x509_bn_mod_inverse_binary _ja_z_normal __X509_MODULUS _ja_inv_normal || return 1
+  __x509_mod_to_mont _ja_inv_normal _ja_inv
+  __x509_mod_mul_mont _ja_inv _ja_inv _ja_inv2
+  __x509_mod_mul_mont _ja_inv2 _ja_inv _ja_inv3
+  __x509_mod_mul_mont _ja_x _ja_inv2 _ja_outx
+  __x509_mod_mul_mont _ja_y _ja_inv3 _ja_outy
+}
+
+__x509_p256_jacobian_pair_to_affine() { # X1_M Y1_M Z_M X2_M Y2_M OUT_X1_M OUT_Y1_M OUT_X2_M OUT_Y2_M
+  local -n _jp_x1=$1 _jp_y1=$2 _jp_z=$3 _jp_x2=$4 _jp_y2=$5 _jp_ox1=$6 _jp_oy1=$7 _jp_ox2=$8 _jp_oy2=$9
+  local -a _jp_z_normal=() _jp_inv_normal=() _jp_inv=() _jp_inv2=() _jp_inv3=()
+  __x509_mod_from_mont _jp_z _jp_z_normal
+  __x509_bn_mod_inverse_binary _jp_z_normal __X509_MODULUS _jp_inv_normal || return 1
+  __x509_mod_to_mont _jp_inv_normal _jp_inv
+  __x509_mod_mul_mont _jp_inv _jp_inv _jp_inv2
+  __x509_mod_mul_mont _jp_inv2 _jp_inv _jp_inv3
+  __x509_mod_mul_mont _jp_x1 _jp_inv2 _jp_ox1
+  __x509_mod_mul_mont _jp_y1 _jp_inv3 _jp_oy1
+  __x509_mod_mul_mont _jp_x2 _jp_inv2 _jp_ox2
+  __x509_mod_mul_mont _jp_y2 _jp_inv3 _jp_oy2
+}
+
+# Use joint signed-digit multiplication: one point doubling per bit, with
+# sparse signed additions and precomputed G+Q/G-Q for paired nonzero digits.
+__x509_p256_joint_mul_gq() { # U1_BYTES U2_BYTES GX_M GY_M QX_M QY_M OUT_X_M OUT_Z_M
+  local -n _jm_u1=$1 _jm_u2=$2 _jm_gx=$3 _jm_gy=$4 _jm_qx=$5 _jm_qy=$6 _jm_outx=$7 _jm_outz=$8
+  local _jm_i _jm_top _jm_d1 _jm_d2 _jm_slot
+  local -a _jm_n1=() _jm_n2=() _jm_neg_gy=() _jm_neg_qy=() _jm_sumx=() _jm_sumy=() _jm_sumz=()
+  local -a _jm_diffx=() _jm_diffy=() _jm_diffz=() _jm_neg_sumy=() _jm_neg_diffy=() _jm_zero=()
+  local -a _jm_tx=() _jm_ty=() _jm_tz=() _jm_sumax=() _jm_sumay=() _jm_diffax=() _jm_diffay=()
+  local -a _jm_x=() _jm_y=() _jm_z=() _jm_addx=() _jm_addy=()
+  __x509_bytes_naf _jm_u1 _jm_n1; __x509_bytes_naf _jm_u2 _jm_n2
+  _jm_top=${#_jm_n1[@]}; ((${#_jm_n2[@]}>_jm_top)) && _jm_top=${#_jm_n2[@]}
+  for ((_jm_i=0;_jm_i<__X509_MOD_LIMBS;_jm_i++)); do _jm_zero+=(0); done
+  __x509_mod_sub_mont _jm_zero _jm_gy _jm_neg_gy
+  __x509_mod_sub_mont _jm_zero _jm_qy _jm_neg_qy
+
+  # G+Q
+  _jm_sumx=("${_jm_gx[@]}"); _jm_sumy=("${_jm_gy[@]}"); _jm_sumz=("${__X509_MOD_R[@]}")
+  __x509_p256_add_affine _jm_sumx _jm_sumy _jm_sumz _jm_qx _jm_qy _jm_tx _jm_ty _jm_tz
+  _jm_sumx=("${_jm_tx[@]}"); _jm_sumy=("${_jm_ty[@]}"); _jm_sumz=("${_jm_tz[@]}")
+
+  # G-Q
+  _jm_diffx=("${_jm_gx[@]}"); _jm_diffy=("${_jm_gy[@]}"); _jm_diffz=("${__X509_MOD_R[@]}")
+  __x509_p256_add_affine _jm_diffx _jm_diffy _jm_diffz _jm_qx _jm_neg_qy _jm_tx _jm_ty _jm_tz
+  _jm_diffx=("${_jm_tx[@]}"); _jm_diffy=("${_jm_ty[@]}"); _jm_diffz=("${_jm_tz[@]}")
+  if ((${#_jm_sumz[@]} && ${#_jm_diffz[@]})) && __crypto_eq _jm_sumz _jm_diffz; then
+    __x509_p256_jacobian_pair_to_affine _jm_sumx _jm_sumy _jm_sumz _jm_diffx _jm_diffy _jm_sumax _jm_sumay _jm_diffax _jm_diffay || return 1
+  else
+    if ((${#_jm_sumz[@]})); then __x509_p256_jacobian_to_affine _jm_sumx _jm_sumy _jm_sumz _jm_sumax _jm_sumay; fi
+    if ((${#_jm_diffz[@]})); then __x509_p256_jacobian_to_affine _jm_diffx _jm_diffy _jm_diffz _jm_diffax _jm_diffay; fi
+  fi
+  __x509_mod_sub_mont _jm_zero _jm_sumay _jm_neg_sumy
+  __x509_mod_sub_mont _jm_zero _jm_diffay _jm_neg_diffy
+
+  for ((_jm_i=_jm_top-1;_jm_i>=0;_jm_i--)); do
+    if ((${#_jm_z[@]})); then
+      __x509_p256_double _jm_x _jm_y _jm_z _jm_tx _jm_ty _jm_tz
+      _jm_x=("${_jm_tx[@]}"); _jm_y=("${_jm_ty[@]}"); _jm_z=("${_jm_tz[@]}")
+    fi
+    _jm_d1=0; _jm_d2=0
+    ((_jm_i<${#_jm_n1[@]})) && _jm_d1=${_jm_n1[_jm_i]}
+    ((_jm_i<${#_jm_n2[@]})) && _jm_d2=${_jm_n2[_jm_i]}
+    ((_jm_d1 || _jm_d2)) || continue
+    if ((_jm_d1 && _jm_d2)); then
+      if ((_jm_d1==_jm_d2)); then _jm_addx=("${_jm_sumax[@]}"); if ((_jm_d1<0)); then _jm_addy=("${_jm_neg_sumy[@]}"); else _jm_addy=("${_jm_sumay[@]}"); fi
+      else _jm_addx=("${_jm_diffax[@]}"); if ((_jm_d1<0)); then _jm_addy=("${_jm_neg_diffy[@]}"); else _jm_addy=("${_jm_diffay[@]}"); fi
+      fi
+      ((${#_jm_addx[@]})) || continue
+    elif ((_jm_d1)); then
+      _jm_addx=("${_jm_gx[@]}"); if ((_jm_d1<0)); then _jm_addy=("${_jm_neg_gy[@]}"); else _jm_addy=("${_jm_gy[@]}"); fi
+    else
+      _jm_addx=("${_jm_qx[@]}"); if ((_jm_d2<0)); then _jm_addy=("${_jm_neg_qy[@]}"); else _jm_addy=("${_jm_qy[@]}"); fi
+    fi
+    if ((${#_jm_z[@]})); then
+      __x509_p256_add_affine _jm_x _jm_y _jm_z _jm_addx _jm_addy _jm_tx _jm_ty _jm_tz
+      _jm_x=("${_jm_tx[@]}"); _jm_y=("${_jm_ty[@]}"); _jm_z=("${_jm_tz[@]}")
+    else
+      _jm_x=("${_jm_addx[@]}"); _jm_y=("${_jm_addy[@]}"); _jm_z=("${__X509_MOD_R[@]}")
+    fi
+  done
+  ((${#_jm_z[@]})) || return 1
+  _jm_outx=("${_jm_x[@]}"); _jm_outz=("${_jm_z[@]}")
+}
+
+# ECDSA only needs x(R) modulo the group order. Avoid a field inversion by
+# checking X == (r or r+n) * Z^2 in Jacobian coordinates.
+__x509_p256_projective_x_matches_r() { # X_M Z_M R N P
+  local -n _pm_x=$1 _pm_z=$2 _pm_r=$3 _pm_n=$4 _pm_p=$5
+  local cmp i v carry=0
+  local -a z2=() rmont=() candidate=() pminusn=() rplusn=() rplusn_m=()
+  __x509_mod_mul_mont _pm_z _pm_z z2
+  __x509_mod_to_mont _pm_r rmont
+  __x509_mod_mul_mont rmont z2 candidate
+  __crypto_eq _pm_x candidate && return 0
+  __x509_bn_sub _pm_p _pm_n _pm_p pminusn
+  __x509_bn_compare _pm_r pminusn cmp
+  ((cmp<0)) || return 1
+  # r+n is now known to be less than p, so modular addition is ordinary add.
+  __x509_bn_add _pm_r _pm_n _pm_p rplusn
+  __x509_mod_to_mont rplusn rplusn_m
+  __x509_mod_mul_mont rplusn_m z2 candidate
+  __crypto_eq _pm_x candidate
+}
+
+__x509_ecdsa_verify_p256_sha256() { # QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_HASH
+  local -n _ev_qx_bytes=$1 _ev_qy_bytes=$2 _ev_sig=$3 _ev_hash=$4
+  local tag off len next t1 t2 scheme i
+  local -a sigseq=() sbytes=() rbytes=() tbsig=() hashbytes=() orderbytes=() pbytes=()
+  local -a order=() prime=() r=() s=() z=() sinv=() rr ss ww zz u1 u2 u1bytes u2bytes
+  local -a gx gy gx_limbs gy_limbs qx_limbs qy_limbs gx_m gy_m qx_m qy_m x1 y1 z1 x2 y2 z2 sumx sumy sumz zinv zinv2 affine_x affine_y
+  local -a xbase=() ybase=() p256rminus2=()
+  __x509_der_read _ev_sig 0 tag off len next || return 1; ((tag==48 && next==${#_ev_sig[@]})) || return 1
+  sigseq=("${_ev_sig[@]:$off:$len}")
+  __x509_der_read sigseq 0 tag off len next || return 1; ((tag==2)) || return 1
+  rbytes=("${sigseq[@]:$off:$len}"); [[ ${rbytes[0]} == 0 ]] && rbytes=("${rbytes[@]:1}")
+  __x509_der_read sigseq "$next" tag off len next || return 1; ((tag==2)) || return 1
+  sbytes=("${sigseq[@]:$off:$len}"); [[ ${sbytes[0]} == 0 ]] && sbytes=("${sbytes[@]:1}")
+  local order_hex=ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551
+  local prime_hex=ffffffff00000001000000000000000000000000ffffffffffffffffffffffff
+  __crypto_hex2b "$order_hex" orderbytes; __crypto_hex2b "$prime_hex" pbytes
+  __x509_bn_from_bytes orderbytes order 10 || return 1
+  __x509_bn_from_bytes pbytes prime 10 || return 1
+  __x509_bn_from_bytes rbytes r 10 || return 1; __x509_bn_from_bytes sbytes s 10 || return 1
+  __x509_bn_compare r order t1; ((t1<0)) || return 1
+  __x509_bn_compare s order t1; ((t1<0)) || return 1
+  __x509_bn_from_bytes "$4" z 10 || return 1
+  __x509_mod_activate order || return 1
+  __x509_bn_mod_inverse_binary s order sinv || return 1
+  __x509_mod_to_mont sinv ww
+  __x509_mod_to_mont z zz; __x509_mod_to_mont r rr
+  __x509_mod_mul_mont zz ww u1; __x509_mod_mul_mont rr ww u2
+  __x509_mod_from_mont u1 u1; __x509_mod_from_mont u2 u2
+  __x509_int_to_bytes u1 u1bytes 32; __x509_int_to_bytes u2 u2bytes 32
+  __crypto_hex2b 6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296 gx
+  __crypto_hex2b 4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5 gy
+  local -a bbytes=()
+  __crypto_hex2b 5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b bbytes
+  __x509_bn_from_bytes "$1" qx_limbs 10 || return 1; __x509_bn_from_bytes "$2" qy_limbs 10 || return 1
+  __x509_bn_from_bytes gx gx_limbs 10 || return 1; __x509_bn_from_bytes gy gy_limbs 10 || return 1
+  __x509_mod_activate prime || return 1
+  __x509_mod_to_mont gx_limbs gx_m; __x509_mod_to_mont gy_limbs gy_m; __x509_mod_to_mont qx_limbs qx_m; __x509_mod_to_mont qy_limbs qy_m
+  # Check that the public point is on P-256.
+  local -a lhs rhs x2m x3m three_x b_m t
+  __x509_mod_mul_mont qy_m qy_m lhs
+  __x509_mod_mul_mont qx_m qx_m x2m; __x509_mod_mul_mont x2m qx_m x3m
+  __x509_mod_add_mont qx_m qx_m t; __x509_mod_add_mont t qx_m three_x
+  __x509_mod_sub_mont x3m three_x rhs
+  __x509_bn_from_bytes bbytes b_m 10; __x509_mod_to_mont b_m b_m
+  __x509_mod_add_mont rhs b_m rhs
+  __crypto_eq lhs rhs || return 1
+  local -a point_x_m=() point_z_m=()
+  __x509_p256_joint_mul_gq u1bytes u2bytes gx_m gy_m qx_m qy_m point_x_m point_z_m || return 1
+  __x509_p256_projective_x_matches_r point_x_m point_z_m r order prime
+}
+
+__x509_ecdsa_verify() { # QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_HASH
+  local -n _ev_qx_bytes=$1 _ev_qy_bytes=$2 _ev_sig=$3 _ev_hash=$4
+  local tag off len next t1 width limbs order_hex prime_hex b_hex gx_hex gy_hex pexp_hex
+  width=${#_ev_qx_bytes[@]}; limbs=$(((width*8+25)/26))
+  local -a sigseq=() sbytes=() rbytes=() tbsig=() hashbytes=() orderbytes=() pbytes=()
+  local -a order=() prime=() r=() s=() z=() sinv=() rr ss ww zz u1 u2 u1bytes u2bytes
+  local -a gx gy gx_limbs gy_limbs qx_limbs qy_limbs gx_m gy_m qx_m qy_m x1 y1 z1 x2 y2 z2 sumx sumy sumz zinv zinv2 affine_x affine_y
+  local -a bbytes=() xbase=() ybase=() p256rminus2=()
+  case $width in
+    32)
+      order_hex=ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551
+      prime_hex=ffffffff00000001000000000000000000000000ffffffffffffffffffffffff
+      b_hex=5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b
+      gx_hex=6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296
+      gy_hex=4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5
+      pexp_hex=ffffffff00000001000000000000000000000000fffffffffffffffffffffffd ;;
+    48)
+      order_hex=ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973
+      prime_hex=fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff
+      b_hex=b3312fa7e23ee7e4988e056be3f82d19181d9c6efe8141120314088f5013875ac656398d8a2ed19d2a85c8edd3ec2aef
+      gx_hex=aa87ca22be8b05378eb1c71ef320ad746e1d3b628ba79b9859f741e082542a385502f25dbf55296c3a545e3872760ab7
+      gy_hex=3617de4a96262c6f5d9e98bf9292dc29f8f41dbd289a147ce9da3113b5f0b8c00a60b1ce1d7e819d7a431d7c90ea0e5f
+      pexp_hex=fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000fffffffd ;;
+    *) return 1 ;;
+  esac
+  __x509_der_read _ev_sig 0 tag off len next || return 1; ((tag==48 && next==${#_ev_sig[@]})) || return 1
+  sigseq=("${_ev_sig[@]:$off:$len}")
+  __x509_der_read sigseq 0 tag off len next || return 1; ((tag==2)) || return 1
+  rbytes=("${sigseq[@]:$off:$len}"); [[ ${rbytes[0]} == 0 ]] && rbytes=("${rbytes[@]:1}")
+  __x509_der_read sigseq "$next" tag off len next || return 1; ((tag==2)) || return 1
+  sbytes=("${sigseq[@]:$off:$len}"); [[ ${sbytes[0]} == 0 ]] && sbytes=("${sbytes[@]:1}")
+  __crypto_hex2b "$order_hex" orderbytes; __crypto_hex2b "$prime_hex" pbytes
+  __x509_bn_from_bytes orderbytes order "$limbs" || return 1
+  __x509_bn_from_bytes pbytes prime "$limbs" || return 1
+  __x509_bn_from_bytes rbytes r "$limbs" || return 1; __x509_bn_from_bytes sbytes s "$limbs" || return 1
+  __x509_bn_compare r order t1; ((t1<0)) || return 1
+  __x509_bn_compare s order t1; ((t1<0)) || return 1
+  hashbytes=("${_ev_hash[@]:0:width}")
+  __x509_bn_from_bytes hashbytes z "$limbs" || return 1
+  __x509_bn_compare z order t1; ((t1<0)) || __x509_bn_sub z order order z
+  __x509_mod_activate order || return 1
+  __x509_bn_mod_inverse_binary s order sinv || return 1
+  __x509_mod_to_mont sinv ww
+  __x509_mod_to_mont z zz; __x509_mod_to_mont r rr
+  __x509_mod_mul_mont zz ww u1; __x509_mod_mul_mont rr ww u2
+  __x509_mod_from_mont u1 u1; __x509_mod_from_mont u2 u2
+  __x509_int_to_bytes u1 u1bytes "$width"; __x509_int_to_bytes u2 u2bytes "$width"
+  __crypto_hex2b "$gx_hex" gx; __crypto_hex2b "$gy_hex" gy; __crypto_hex2b "$b_hex" bbytes
+  __x509_bn_from_bytes "$1" qx_limbs "$limbs" || return 1; __x509_bn_from_bytes "$2" qy_limbs "$limbs" || return 1
+  __x509_bn_from_bytes gx gx_limbs "$limbs" || return 1; __x509_bn_from_bytes gy gy_limbs "$limbs" || return 1
+  __x509_mod_activate prime || return 1
+  __x509_mod_to_mont gx_limbs gx_m; __x509_mod_to_mont gy_limbs gy_m; __x509_mod_to_mont qx_limbs qx_m; __x509_mod_to_mont qy_limbs qy_m
+  # Check that the public point is on P-256 or P-384 (both have a=-3).
+  local -a lhs rhs x2m x3m three_x b_m t
+  __x509_mod_mul_mont qy_m qy_m lhs
+  __x509_mod_mul_mont qx_m qx_m x2m; __x509_mod_mul_mont x2m qx_m x3m
+  __x509_mod_add_mont qx_m qx_m t; __x509_mod_add_mont t qx_m three_x
+  __x509_mod_sub_mont x3m three_x rhs
+  __x509_bn_from_bytes bbytes b_m "$limbs"; __x509_mod_to_mont b_m b_m
+  __x509_mod_add_mont rhs b_m rhs
+  __crypto_eq lhs rhs || return 1
+  local -a point_x_m=() point_z_m=()
+  __x509_p256_joint_mul_gq u1bytes u2bytes gx_m gy_m qx_m qy_m point_x_m point_z_m || return 1
+  __x509_p256_projective_x_matches_r point_x_m point_z_m r order prime
+}
+
+__x509_rsa_verify_pss_sha256() { # N E SIGNATURE MESSAGE_HASH
+  local -n _ps_n=$1 _ps_e=$2 _ps_sig=$3 _ps_mhash=$4
+  local -a em=() masked=() mask=() db=() salt=() h=() mprime=() check=()
+  local top=${_ps_n[${#_ps_n[@]}-1]} nbits=0 em_bits em_len=${#_ps_sig[@]} db_len h_len=32 unused i
+  while ((top)); do nbits=$((nbits+1)); top=$((top>>1)); done
+  em_bits=$(((${#_ps_n[@]}-1)*26+nbits-1))
+  __x509_rsa_public_op _ps_n _ps_e _ps_sig em || return 1
+  em_len=${#em[@]}; db_len=$((em_len-h_len-1))
+  ((db_len>=33 && em[em_len-1]==188)) || return 1
+  h=("${em[@]:db_len:h_len}"); masked=("${em[@]:0:db_len}")
+  __x509_mgf1_sha256 h "$db_len" mask || return 1
+  db=(); for ((i=0;i<db_len;i++)); do db+=("$((masked[i]^mask[i]))"); done
+  unused=$((8*em_len-em_bits)); ((unused==0)) || db[0]=$((db[0] & (255 >> unused)))
+  ((unused==0 || (masked[0] >> (8-unused))==0)) || return 1
+  i=0; while ((i<db_len-33 && db[i]==0)); do i=$((i+1)); done
+  ((i==db_len-33 && db[i]==1)) || return 1
+  salt=("${db[@]:$((i+1))}")
+  (( ${#salt[@]}==32 )) || return 1
+  mprime=(0 0 0 0 0 0 0 0 "${_ps_mhash[@]}" "${salt[@]}")
+  __crypto_sha256 mprime check
+  __crypto_eq h check
+}
+
+# Decode PEM certificate bundles using only Bash; output is DER hex per cert.
+__x509_pem_bundle() { # FILE OUT_HEX_ARRAY
+  local file=$1 line in_pem=0 encoded=
+  local i ch a b c d
+  local -n _pem_out=$2
+  local -a bytes=()
+  _pem_out=()
+  [[ -r $file ]] || { X509_ERROR="cannot read CA bundle: $file"; return 1; }
+  while IFS= read -r line || [[ -n $line ]]; do
+    case $line in
+      '-----BEGIN CERTIFICATE-----') ((in_pem==0)) || return 1; in_pem=1; encoded= ;;
+      '-----END CERTIFICATE-----')
+        ((in_pem==1 && ${#encoded}%4==0)) || return 1
+        bytes=()
+        for ((i=0;i<${#encoded};i+=4)); do
+          a=0; b=0; c=0; d=0
+          ch=${encoded:i:1}; a=${__X509_BASE64_INDEX[$ch]:-0}
+          ch=${encoded:i+1:1}; b=${__X509_BASE64_INDEX[$ch]:-0}
+          ch=${encoded:i+2:1}; c=0; [[ $ch == = ]] || c=${__X509_BASE64_INDEX[$ch]:-0}
+          ch=${encoded:i+3:1}; d=0; [[ $ch == = ]] || d=${__X509_BASE64_INDEX[$ch]:-0}
+          bytes+=("$(((a<<2)|(b>>4)))")
+          [[ ${encoded:i+2:1} == = ]] || bytes+=("$((((b&15)<<4)|(c>>2)))")
+          [[ ${encoded:i+3:1} == = ]] || bytes+=("$((((c&3)<<6)|d))")
+        done
+        local hex; __crypto_b2hex bytes hex; _pem_out+=("$hex"); in_pem=0 ;;
+      *) if ((in_pem)); then line=${line//[[:space:]]/}; [[ $line != *[^A-Za-z0-9+\/=]* ]] || return 1; encoded+=$line; fi ;;
+    esac
+  done <"$file"
+  ((in_pem==0 && ${#_pem_out[@]}>0)) || { X509_ERROR='CA bundle contains no PEM certificates'; return 1; }
+}
+
+__x509_dns_match() { # HOST PATTERN
+  local host=${1,,} pattern=${2,,}
+  if [[ $pattern == \*.* ]]; then
+    local suffix=${pattern#*.} first=${host%%.*}
+    [[ $host == *.* && -n $first && $first != *.* && ${host#*.} == "$suffix" ]]
+  else
+    [[ $host == "$pattern" ]]
+  fi
+}
+
+__x509_ip_to_hex() { # IP_LITERAL OUT_HEX
+  local _ip_address=${1,,} _ip_hex= _ip_part _ip_idx _ip_value _ip_padded _ip_left_s _ip_right_s _ip_v4 _ip_g1 _ip_g2
+  local -n _ip_out=$2
+  local -a _ip_left=() _ip_right=() _ip_groups=() _ip_bytes=()
+  _ip_out=
+  if [[ $_ip_address == *:* ]]; then
+    [[ $_ip_address != *%* ]] || return 1
+    if [[ $_ip_address == *.* ]]; then
+      _ip_v4=${_ip_address##*:}
+      IFS=. read -r -a _ip_groups <<<"$_ip_v4"
+      ((${#_ip_groups[@]}==4)) || return 1
+      _ip_bytes=()
+      for _ip_part in "${_ip_groups[@]}"; do
+        [[ $_ip_part =~ ^[0-9]{1,3}$ ]] || return 1
+        _ip_value=$((10#$_ip_part)); ((_ip_value<=255)) || return 1
+        _ip_bytes+=("$_ip_value")
+      done
+      _ip_g1=$(((_ip_bytes[0]<<8)|_ip_bytes[1])); _ip_g2=$(((_ip_bytes[2]<<8)|_ip_bytes[3]))
+      printf -v _ip_part '%x' "$_ip_g1"; _ip_g1=$_ip_part
+      printf -v _ip_part '%x' "$_ip_g2"; _ip_g2=$_ip_part
+      _ip_address="${_ip_address%:*}:$_ip_g1:$_ip_g2"
+    fi
+    if [[ $_ip_address == *::* ]]; then
+      _ip_left_s=${_ip_address%%::*}; _ip_right_s=${_ip_address#*::}
+      [[ $_ip_right_s != *::* ]] || return 1
+      if [[ -n $_ip_left_s ]]; then IFS=: read -r -a _ip_left <<<"$_ip_left_s"; fi
+      if [[ -n $_ip_right_s ]]; then IFS=: read -r -a _ip_right <<<"$_ip_right_s"; fi
+      ((${#_ip_left[@]}+${#_ip_right[@]}<8)) || return 1
+      _ip_groups=("${_ip_left[@]}")
+      for ((_ip_idx=${#_ip_left[@]}+${#_ip_right[@]};_ip_idx<8;_ip_idx++)); do _ip_groups+=(0); done
+      _ip_groups+=("${_ip_right[@]}")
+    else
+      IFS=: read -r -a _ip_groups <<<"$_ip_address"
+      ((${#_ip_groups[@]}==8)) || return 1
+    fi
+    ((${#_ip_groups[@]}==8)) || return 1
+    for _ip_part in "${_ip_groups[@]}"; do
+      [[ $_ip_part =~ ^[0-9a-f]{1,4}$ ]] || return 1
+      _ip_value=$((16#$_ip_part)); printf -v _ip_padded '%04x' "$_ip_value"; _ip_hex+=$_ip_padded
+    done
+    _ip_out=$_ip_hex
+    return 0
+  fi
+  [[ $_ip_address =~ ^[0-9]+([.][0-9]+){3}$ ]] || return 1
+  IFS=. read -r -a _ip_groups <<<"$_ip_address"
+  ((${#_ip_groups[@]}==4)) || return 1
+  for _ip_part in "${_ip_groups[@]}"; do
+    [[ $_ip_part =~ ^[0-9]{1,3}$ ]] || return 1
+    _ip_value=$((10#$_ip_part)); ((_ip_value<=255)) || return 1
+    _ip_bytes+=("$_ip_value")
+  done
+  __crypto_b2hex _ip_bytes _ip_out
+}
+
+__x509_cert_check_time_name() { # HOST
+  local host=${1,,} now=${EPOCHSECONDS:-0} name matched=0 numeric=0 iphex
+  (( now >= __X509_NOT_BEFORE && now <= __X509_NOT_AFTER )) || { X509_ERROR='certificate is outside its validity period'; return 1; }
+  if [[ $host == *:* || $host =~ ^[0-9]+([.][0-9]+){3}$ ]]; then
+    numeric=1
+    __x509_ip_to_hex "$host" iphex || { X509_ERROR='invalid IP address in URL'; return 1; }
+  fi
+  if ((numeric)); then
+    for name in "${__X509_IP_NAMES[@]}"; do [[ ${name,,} == "$iphex" ]] && matched=1; done
+  else
+    for name in "${__X509_DNS_NAMES[@]}"; do __x509_dns_match "$host" "$name" && matched=1; done
+    if (( ! __X509_SAN_PRESENT )); then X509_ERROR='certificate has no subjectAltName'; return 1; fi
+  fi
+  ((matched)) || { X509_ERROR='certificate hostname does not match'; return 1; }
+}
+
+__x509_cert_signature_check() { # CHILD_DER_ARRAY ISSUER_KEY_TYPE ISSUER_KEY_1 ISSUER_KEY_2
+  local -n _csc_der=$1 _csc_k1=$3 _csc_k2=$4
+  local issuer_type=$2 started=$SECONDS
+  local -a digest=()
+  __x509_cert_parse _csc_der || return 1
+  if [[ $__X509_CERT_SIG_OID == 1.2.840.10045.4.3.3 ]]; then
+    __crypto_sha384 __X509_CERT_TBS digest
+  else
+    __crypto_sha256 __X509_CERT_TBS digest
+  fi
+  local verify_rc=0
+  if [[ $__X509_CERT_SIG_OID == 1.2.840.113549.1.1.11 && $issuer_type == rsa ]]; then
+    __x509_rsa_verify_pkcs1_sha256 _csc_k1 _csc_k2 __X509_CERT_SIG digest || verify_rc=$?
+  elif [[ $__X509_CERT_SIG_OID == 1.2.840.113549.1.1.10 && $__X509_CERT_SIG_PSS == 1 && $issuer_type == rsa ]]; then
+    __x509_rsa_verify_pss_sha256 _csc_k1 _csc_k2 __X509_CERT_SIG digest || verify_rc=$?
+  elif [[ ( $__X509_CERT_SIG_OID == 1.2.840.10045.4.3.2 || $__X509_CERT_SIG_OID == 1.2.840.10045.4.3.3 ) && $issuer_type == ec ]]; then
+    if ((${#_csc_k1[@]}==32)); then
+      local -a digest256=("${digest[@]:0:32}")
+      __x509_ecdsa_verify_p256_sha256 _csc_k1 _csc_k2 __X509_CERT_SIG digest256 || verify_rc=$?
+    else
+      __x509_ecdsa_verify _csc_k1 _csc_k2 __X509_CERT_SIG digest || verify_rc=$?
+    fi
+  else
+    X509_ERROR='certificate signature algorithm does not match issuer key type'; return 1
+  fi
+  [[ ${TLS_DEBUG:-0} != 1 ]] || printf 'certificate signature %s (%s) checked in %ds\n' "$__X509_CERT_SIG_OID" "$issuer_type" "$((SECONDS-started))" >&2
+  (( verify_rc == 0 ))
+}
+
+# Peer certificate list parser. Sets __X509_PEER_HEX, with leaf at index zero.
+__x509_tls_certificate_message() { # CERTIFICATE_BODY_ARRAY
+  local -n _tcm_body=$1
+  local context_len p list_len cert_len ext_len
+  local -a cert_bytes=()
+  __X509_PEER_HEX=()
+  ((${#_tcm_body[@]}>=4)) || { X509_ERROR='truncated TLS Certificate message'; return 1; }
+  context_len=${_tcm_body[0]}; p=$((1+context_len))
+  ((p+3<=${#_tcm_body[@]})) || return 1
+  list_len=$(( (_tcm_body[p]<<16) | (_tcm_body[p+1]<<8) | _tcm_body[p+2] )); p=$((p+3))
+  ((p+list_len==${#_tcm_body[@]} && list_len>0)) || { X509_ERROR='invalid TLS certificate list length'; return 1; }
+  while ((p<${#_tcm_body[@]})); do
+    ((p+3<=${#_tcm_body[@]})) || return 1
+    cert_len=$(( (_tcm_body[p]<<16) | (_tcm_body[p+1]<<8) | _tcm_body[p+2] )); p=$((p+3))
+    ((cert_len>0 && p+cert_len+2<=${#_tcm_body[@]})) || { X509_ERROR='truncated certificate in TLS Certificate message'; return 1; }
+    cert_bytes=("${_tcm_body[@]:p:cert_len}"); p=$((p+cert_len))
+    ext_len=$(( (_tcm_body[p]<<8) | _tcm_body[p+1] )); p=$((p+2))
+    ((p+ext_len<=${#_tcm_body[@]})) || return 1
+    local cert_hex
+    __crypto_b2hex cert_bytes cert_hex || return 1
+    __X509_PEER_HEX+=("$cert_hex")
+    p=$((p+ext_len))
+  done
+  ((${#__X509_PEER_HEX[@]}>0))
+}
+
+# Fast extraction of Subject DER bytes (tag + length + value) without full certificate parsing.
+__x509_cert_subject() { # DER_ARRAY OUT_SUBJECT_ARRAY
+  local -n _cs_der=$1 _cs_sub=$2
+  local tag off len next p tbs_start
+  __x509_der_read _cs_der 0 tag off len next || return 1
+  ((tag==48)) || return 1
+  local -a cert=("${_cs_der[@]:off:len}")
+  __x509_der_read cert 0 tag tbs_start len next || return 1
+  ((tag==48)) || return 1
+  local -a tbs=("${cert[@]:tbs_start:len}")
+  p=0
+  __x509_der_read tbs "$p" tag off len next || return 1
+  ((tag==160)) && p=$next
+  __x509_der_read tbs "$p" tag off len next || return 1; p=$next # serial
+  __x509_der_read tbs "$p" tag off len next || return 1; p=$next # sigalg
+  __x509_der_read tbs "$p" tag off len next || return 1; p=$next # issuer
+  __x509_der_read tbs "$p" tag off len next || return 1; p=$next # validity
+  __x509_der_read tbs "$p" tag off len next || return 1          # subject
+  _cs_sub=("${tbs[@]:p:next-p}")
+}
+
+# Verify a peer chain to a PEM trust bundle, plus the leaf identity.
+__x509_verify_peer_chain() { # HOST CA_BUNDLE
+  local host=$1 ca_bundle=$2 depth=0 i match_index matched_peer_index=0 child_hex
+  local issuer_type= saved_key1=() saved_key2=() leaf_key_type= leaf_key_curve=
+  local -a leaf_rsa_n=() leaf_rsa_e=() leaf_ec_qx=() leaf_ec_qy=()
+  local -a trust_hex=() child_der=() child_issuer=() parent_der=() parent_issuer=() saved_n=() saved_e=() saved_qx=() saved_qy=()
+  ((${#__X509_PEER_HEX[@]}>0)) || { X509_ERROR='server did not send a certificate'; return 1; }
+  __x509_pem_bundle "$ca_bundle" trust_hex || return 1
+  __crypto_hex2b "${__X509_PEER_HEX[0]}" child_der || return 1
+  __x509_cert_parse child_der || return 1
+  leaf_key_type=$__X509_KEY_TYPE; leaf_key_curve=$__X509_KEY_CURVE
+  leaf_rsa_n=("${__X509_RSA_N[@]}"); leaf_rsa_e=("${__X509_RSA_E[@]}")
+  leaf_ec_qx=("${__X509_EC_QX[@]}"); leaf_ec_qy=("${__X509_EC_QY[@]}")
+  __x509_cert_check_time_name "$host" || return 1
+  if ((__X509_HAS_EKU && !__X509_SERVER_AUTH)); then X509_ERROR='certificate is not valid for server authentication'; return 1; fi
+  if ((__X509_HAS_KEY_USAGE && !__X509_DIGITAL_SIGNATURE)); then X509_ERROR='certificate key usage does not permit digital signatures'; return 1; fi
+  child_issuer=("${__X509_CERT_ISSUER[@]}")
+  child_hex=${__X509_PEER_HEX[0]}
+  while ((depth<9)); do
+    # Prefer issuers sent by the server; only scan the CA bundle at the chain end.
+    local found=0
+    for ((i=1;i<${#__X509_PEER_HEX[@]};i++)); do
+      __crypto_hex2b "${__X509_PEER_HEX[i]}" parent_der || continue
+      __x509_cert_parse parent_der || continue
+      if [[ ${child_issuer[*]} == "${__X509_CERT_SUBJECT[*]}" && $__X509_CERT_CA == 1 && ( $__X509_HAS_KEY_USAGE == 0 || $__X509_KEY_CERT_SIGN == 1 ) ]]; then
+        issuer_type=$__X509_KEY_TYPE; saved_n=("${__X509_RSA_N[@]}"); saved_e=("${__X509_RSA_E[@]}")
+        saved_qx=("${__X509_EC_QX[@]}"); saved_qy=("${__X509_EC_QY[@]}")
+        parent_issuer=("${__X509_CERT_ISSUER[@]}"); matched_peer_index=$i; found=1; break
+      fi
+    done
+    if ((found)); then
+      __crypto_hex2b "$child_hex" child_der || return 1
+      if [[ $issuer_type == rsa ]]; then __x509_cert_signature_check child_der rsa saved_n saved_e
+      else __x509_cert_signature_check child_der ec saved_qx saved_qy; fi || { X509_ERROR='certificate chain signature verification failed'; return 1; }
+      child_hex=${__X509_PEER_HEX[matched_peer_index]}
+      child_issuer=("${parent_issuer[@]}")
+      depth=$((depth+1))
+      continue
+    fi
+
+    # A trust anchor terminates the path; its own signature is not checked.
+    match_index=-1
+    local -a cand_subject=()
+    for ((i=0;i<${#trust_hex[@]};i++)); do
+      __crypto_hex2b "${trust_hex[i]}" parent_der || continue
+      __x509_cert_subject parent_der cand_subject || continue
+      if [[ ${child_issuer[*]} == "${cand_subject[*]}" ]]; then
+        __x509_cert_parse parent_der || continue
+        match_index=$i; break
+      fi
+    done
+    ((match_index>=0)) || { X509_ERROR='certificate chain does not reach a supplied CA'; return 1; }
+    issuer_type=$__X509_KEY_TYPE; saved_n=("${__X509_RSA_N[@]}"); saved_e=("${__X509_RSA_E[@]}")
+    saved_qx=("${__X509_EC_QX[@]}"); saved_qy=("${__X509_EC_QY[@]}")
+    __crypto_hex2b "$child_hex" child_der || return 1
+    if [[ $issuer_type == rsa ]]; then __x509_cert_signature_check child_der rsa saved_n saved_e
+    else __x509_cert_signature_check child_der ec saved_qx saved_qy; fi || { X509_ERROR='certificate chain signature verification failed'; return 1; }
+    __X509_KEY_TYPE=$leaf_key_type; __X509_KEY_CURVE=$leaf_key_curve
+    __X509_RSA_N=("${leaf_rsa_n[@]}"); __X509_RSA_E=("${leaf_rsa_e[@]}")
+    __X509_EC_QX=("${leaf_ec_qx[@]}"); __X509_EC_QY=("${leaf_ec_qy[@]}")
+    return 0
+  done
+  X509_ERROR='certificate chain is too deep'
+  return 1
+}
+
+__x509_verify_certificate_verify() { # SCHEME MESSAGE_TRANSCRIPT HASH_SIGNATURE
+  local scheme=$1
+  local -n _vcv_transcript=$2 _vcv_sig=$3
+  local -a th=() signed=() prefix=() checkhash=()
+  local i
+  __crypto_sha256 _vcv_transcript th
+  for ((i=0;i<64;i++)); do prefix+=(32); done
+  local -a ctx=()
+  local s='TLS 1.3, server CertificateVerify'
+  local j cp
+  for ((j=0;j<${#s};j++)); do printf -v cp '%d' "'${s:j:1}"; ctx+=("$cp"); done
+  signed=("${prefix[@]}" "${ctx[@]}" 0 "${th[@]}")
+  __crypto_sha256 signed checkhash
+  case $scheme in
+    2052) __x509_rsa_verify_pss_sha256 __X509_RSA_N __X509_RSA_E _vcv_sig checkhash ;;
+    1025) __x509_rsa_verify_pkcs1_sha256 __X509_RSA_N __X509_RSA_E _vcv_sig checkhash ;;
+    1027) __x509_ecdsa_verify_p256_sha256 __X509_EC_QX __X509_EC_QY _vcv_sig checkhash ;;
+    1283)
+      local -a checkhash384=()
+      __crypto_sha384 _vcv_transcript th
+      local -a signed384=()
+      signed384=()
+      for ((i=0;i<64;i++)); do signed384+=(32); done
+      s='TLS 1.3, server CertificateVerify'
+      for ((j=0;j<${#s};j++)); do printf -v cp '%d' "'${s:j:1}"; signed384+=("$cp"); done
+      signed384+=(0 "${th[@]}")
+      __crypto_sha384 signed384 checkhash384
+      if ((${#__X509_EC_QX[@]}==32)); then
+        local -a checkhash256=("${checkhash384[@]:0:32}")
+        __x509_ecdsa_verify_p256_sha256 __X509_EC_QX __X509_EC_QY _vcv_sig checkhash256
+      else
+        __x509_ecdsa_verify __X509_EC_QX __X509_EC_QY _vcv_sig checkhash384
+      fi ;;
+    *) X509_ERROR="unsupported TLS CertificateVerify signature scheme $scheme"; return 1 ;;
+  esac
+}
+
+
+
+# x509.verify HOST CABUNDLE CHAINFILE   check the PEM certificate chain in CHAINFILE (the server's
+# certificate first) for HOST against the trust anchors in CABUNDLE (PEM).  Status 0 when it is valid,
+# 1 when not (X509_ERROR says why), 2 for not exactly three arguments.
+__x509_verify() {
+  [[ $# -eq 3 ]] || return 2
+  X509_ERROR=
+  [[ -r $3 ]] || { X509_ERROR="cannot read $3"; return 1; }
+  __x509_pem_bundle "$3" __X509_PEER_HEX || { X509_ERROR=${X509_ERROR:-"no certificates in $3"}; return 1; }
+  (( ${#__X509_PEER_HEX[@]} > 0 )) || { X509_ERROR="no certificates in $3"; return 1; }
+  __x509_verify_peer_chain "$1" "$2"
+}

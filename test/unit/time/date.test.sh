@@ -14,6 +14,15 @@ test_literal_text_and_several_fields() {
     assert_match "$OUTL" '^year [0-9]{4}$'
 }
 
+test_into_variable() {
+    time.date '%Y' v
+    assert_match "$v" '^[0-9]{4}$'
+}
+
+test_bad_variable_name() {
+    assert_rc 2 "time.date '%Y' 'bad name'"
+}
+
 # ---- performance ------------------------------------------------------------
 
 # bash3 has no printf %(fmt)T: the portable default runs date(1), one fork.

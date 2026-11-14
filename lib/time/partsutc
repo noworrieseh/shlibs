@@ -1,0 +1,126 @@
+# time.partsutc EPOCH ARRAY   the UTC calendar parts of EPOCH in ARRAY (created or replaced):
+#   0 year, 1 month, 2 day, 3 hour, 4 minute, 5 second,
+#   6 weekday (0 is Sunday), 7 day of year (1 to 366)
+# All fields are plain decimal integers, with no leading zeros.  Status 0; 2 for a bad EPOCH or
+# ARRAY name.
+#
+# This file also holds the pure-shell civil-calendar helpers used by the other time modules:
+#   __time_civil_ymd_to_days Y M D       days since 1970-01-01 in __time_civil_days
+#   __time_civil_from_days DAYS          year/month/day in __time_civil_y, __time_civil_m, __time_civil_d
+#   __time_civil_isleap YEAR             status 0 when YEAR is a leap year
+#   __time_civil_days_in_month Y M       the month length in __time_civil_dim
+#   __time_civil_weekday DAYS            weekday (0 is Sunday) in __time_civil_wd
+#   __time_civil_yday Y M D              day of year in __time_civil_yday
+# The algorithms are Howard Hinnant's days_from_civil/civil_from_days, written with POSIX shell
+# arithmetic only.  They use floor division where a negative day count is possible.
+
+shlibs.import array.clear
+shlibs.import array.push
+
+__time_civil_ymd_to_days() {
+    __time_civil_y=$1
+    __time_civil_m=$2
+    __time_civil_d=$3
+    __time_civil_yy=$__time_civil_y
+    if [ "$__time_civil_m" -le 2 ]; then
+        __time_civil_yy=$((__time_civil_yy - 1))
+    fi
+    if [ "$__time_civil_yy" -ge 0 ]; then
+        __time_civil_era=$((__time_civil_yy / 400))
+    else
+        __time_civil_era=$(( (__time_civil_yy - 399) / 400 ))
+    fi
+    __time_civil_yoe=$((__time_civil_yy - __time_civil_era * 400))
+    if [ "$__time_civil_m" -gt 2 ]; then
+        __time_civil_mp=$((__time_civil_m - 3))
+    else
+        __time_civil_mp=$((__time_civil_m + 9))
+    fi
+    __time_civil_doy=$(( (153 * __time_civil_mp + 2) / 5 + __time_civil_d - 1 ))
+    __time_civil_doe=$(( __time_civil_yoe * 365 + __time_civil_yoe / 4 - __time_civil_yoe / 100 + __time_civil_doy ))
+    __time_civil_days=$(( __time_civil_era * 146097 + __time_civil_doe - 719468 ))
+}
+
+__time_civil_from_days() {
+    __time_civil_z=$(( $1 + 719468 ))
+    if [ "$__time_civil_z" -ge 0 ]; then
+        __time_civil_era=$((__time_civil_z / 146097))
+    else
+        __time_civil_era=$(( (__time_civil_z - 146096) / 146097 ))
+    fi
+    __time_civil_doe=$((__time_civil_z - __time_civil_era * 146097))
+    __time_civil_yoe=$(( (__time_civil_doe - __time_civil_doe / 1460 + __time_civil_doe / 36524 - __time_civil_doe / 146096) / 365 ))
+    __time_civil_y=$((__time_civil_yoe + __time_civil_era * 400))
+    __time_civil_doy=$((__time_civil_doe - (365 * __time_civil_yoe + __time_civil_yoe / 4 - __time_civil_yoe / 100)))
+    __time_civil_mp=$(( (5 * __time_civil_doy + 2) / 153 ))
+    __time_civil_d=$((__time_civil_doy - (153 * __time_civil_mp + 2) / 5 + 1))
+    __time_civil_m=$((__time_civil_mp + 3))
+    if [ "$__time_civil_m" -gt 12 ]; then
+        __time_civil_m=$((__time_civil_m - 12))
+    fi
+    if [ "$__time_civil_m" -le 2 ]; then
+        __time_civil_y=$((__time_civil_y + 1))
+    fi
+}
+
+__time_civil_isleap() {
+    if [ $(( $1 % 4 )) -ne 0 ]; then
+        return 1
+    fi
+    if [ $(( $1 % 100 )) -ne 0 ]; then
+        return 0
+    fi
+    [ $(( $1 % 400 )) -eq 0 ]
+}
+
+__time_civil_days_in_month() {
+    case $2 in
+        1|3|5|7|8|10|12) __time_civil_dim=31 ;;
+        4|6|9|11) __time_civil_dim=30 ;;
+        2)
+            if __time_civil_isleap "$1"; then
+                __time_civil_dim=29
+            else
+                __time_civil_dim=28
+            fi
+            ;;
+        *) return 2 ;;
+    esac
+}
+
+__time_civil_weekday() {
+    __time_civil_wd=$(( ($1 % 7 + 11) % 7 ))
+}
+
+__time_civil_yday() {
+    __time_civil_ymd_to_days "$1" 1 1
+    __time_civil_jan1=$__time_civil_days
+    __time_civil_ymd_to_days "$1" "$2" "$3"
+    __time_civil_yday=$((__time_civil_days - __time_civil_jan1 + 1))
+}
+
+__time_partsutc() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    case ${1#-} in
+        ''|*[!0123456789]*) return 2 ;;
+    esac
+    __time_partsutc_e=$1
+    if [ "$__time_partsutc_e" -lt 0 ]; then
+        __time_partsutc_days=$(( (__time_partsutc_e - 86399) / 86400 ))
+        __time_partsutc_rem=$(( __time_partsutc_e - __time_partsutc_days * 86400 ))
+    else
+        __time_partsutc_days=$(( __time_partsutc_e / 86400 ))
+        __time_partsutc_rem=$(( __time_partsutc_e % 86400 ))
+    fi
+    __time_civil_from_days "$__time_partsutc_days"
+    __time_partsutc_h=$(( __time_partsutc_rem / 3600 ))
+    __time_partsutc_mi=$(( (__time_partsutc_rem % 3600) / 60 ))
+    __time_partsutc_s=$(( __time_partsutc_rem % 60 ))
+    __time_civil_weekday "$__time_partsutc_days"
+    __time_civil_yday "$__time_civil_y" "$__time_civil_m" "$__time_civil_d"
+    array.clear "$2" || return $?
+    array.push "$2" "$__time_civil_y" "$__time_civil_m" "$__time_civil_d" \
+        "$__time_partsutc_h" "$__time_partsutc_mi" "$__time_partsutc_s" \
+        "$__time_civil_wd" "$__time_civil_yday"
+}

@@ -1,0 +1,55 @@
+# Date and time.  Epoch values are seconds since 1970-01-01 UTC unless a name says microseconds
+# (time.now, time.monotonic) or milliseconds/nanoseconds (time.now_ms, time.now_ns).
+#
+# Current time
+#   time.now [OUTVAR]              microseconds since the epoch
+#   time.seconds [OUTVAR]          seconds since the epoch
+#   time.now_ms [OUTVAR]           milliseconds since the epoch
+#   time.now_ns [OUTVAR]           nanoseconds since the epoch (microsecond resolution)
+#   time.monotonic [OUTVAR]        monotonic microseconds (compare readings only)
+#   time.sleep SECONDS             sleep, with an optional fraction
+#   time.date FORMAT [OUTVAR]      current local time, strftime(3) FORMAT
+#
+# Formatting and parsing
+#   time.format EPOCH FORMAT [OUTVAR]       local time
+#   time.formatutc EPOCH FORMAT [OUTVAR]    UTC
+#   time.parse STRING FORMAT [OUTVAR]       local time
+#   time.parseutc STRING FORMAT [OUTVAR]    UTC
+#   time.iso8601 EPOCH [OUTVAR]             YYYY-MM-DDTHH:MM:SSZ
+#   time.parseiso STRING [OUTVAR]           ISO 8601 date/time, UTC without a zone
+#   time.tzoffset EPOCH [OUTVAR]            local offset in seconds east of UTC
+#   time.tzname [EPOCH] [OUTVAR]            local timezone abbreviation
+#   time.isdst [EPOCH] [OUTVAR]             1 during daylight saving time
+#
+# Calendar parts and arithmetic
+#   time.parts EPOCH ARRAY                  local year/month/day/hour/minute/second/weekday/yday
+#   time.partsutc EPOCH ARRAY               the same fields in UTC
+#   time.epoch YEAR MONTH DAY [HOUR [MINUTE [SECOND [OUTVAR]]]]       local epoch
+#   time.epochutc YEAR MONTH DAY [HOUR [MINUTE [SECOND [OUTVAR]]]]    UTC epoch
+#   time.isleap YEAR                        status 0 for a leap year
+#   time.days_in_month YEAR MONTH [OUTVAR]  month length
+#   time.add EPOCH DELTA [OUTVAR]           add seconds
+#   time.diff LATER EARLIER [OUTVAR]        signed difference in seconds
+#   time.add_days EPOCH DAYS [OUTVAR]       local calendar days
+#   time.add_months EPOCH MONTHS [OUTVAR]   local calendar months, clamping the day
+#   time.add_years EPOCH YEARS [OUTVAR]     local calendar years, clamping 29 February
+#   time.weekday EPOCH [OUTVAR]             local weekday, 0 is Sunday
+#   time.dayofyear EPOCH [OUTVAR]           local day of year, 1 to 366
+#   time.same_day EPOCH1 EPOCH2             status 0 for the same local day
+#   time.between EPOCH START END            status 0 when START <= EPOCH <= END
+#   time.duration SECONDS [OUTVAR]          "1d 2h 3m 4s"
+#   time.parse_duration STRING [OUTVAR]     parse "1h30m" or "PT1H30M"
+#   time.rel EPOCH [OUTVAR]                 "3 hours ago", "in 2 days" or "now"
+
+shlibs.log "Entered"
+
+for __time_init_i in now seconds now_ms now_ns monotonic sleep date \
+        format formatutc parse parseutc iso8601 parseiso tzoffset tzname isdst \
+        parts partsutc epoch epochutc isleap days_in_month \
+        add diff add_days add_months add_years weekday dayofyear same_day between \
+        duration parse_duration rel; do
+    shlibs.import time.${__time_init_i}
+done
+unset __time_init_i
+
+shlibs.log "Done"

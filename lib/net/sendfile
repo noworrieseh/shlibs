@@ -1,0 +1,9 @@
+
+shlibs.import cmd.cat
+
+# net.sendfile FD FILE   copy FILE, byte for byte, to the descriptor FD.  Status 1 when FILE cannot
+# be read or the write fails, 2 for an FD that is not a number.
+__net_sendfile() {
+    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    cmd.cat "$2" >&"$1"
+}

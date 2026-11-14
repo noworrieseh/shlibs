@@ -1,0 +1,15 @@
+shlibs.import str.isint
+
+# time.between EPOCH START END   status 0 when START <= EPOCH <= END, 1 otherwise.
+# Status 2 for a bad number.
+__time_between() {
+    [ $# -eq 3 ] || return 2
+    __str_isint_n "$1" || return 2
+    __time_between_e=$__str_isint_d
+    __str_isint_n "$2" || return 2
+    __time_between_start=$__str_isint_d
+    __str_isint_n "$3" || return 2
+    __time_between_end=$__str_isint_d
+    [ "$__time_between_e" -ge "$__time_between_start" ] &&
+        [ "$__time_between_e" -le "$__time_between_end" ]
+}

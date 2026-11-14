@@ -1,0 +1,15 @@
+shlibs.import time.format
+
+# time.dayofyear EPOCH [OUTVAR]   local day of year, 1 to 366, in OUTVAR or printed.
+# Status 0; 1 when the formatter fails; 2 for a bad OUTVAR name.
+__time_dayofyear() {
+    [ $# -ge 1 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    time.format "$1" '%j' __time_dayofyear_v || return $?
+    case $__time_dayofyear_v in
+        ''|*[!0123456789]*) return 1 ;;
+    esac
+    __time_dayofyear_v=${__time_dayofyear_v#"${__time_dayofyear_v%%[!0]*}"}
+    [ -n "$__time_dayofyear_v" ] || __time_dayofyear_v=0
+    __shlibs_retvar "$2" "$__time_dayofyear_v"
+}

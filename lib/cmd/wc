@@ -1,0 +1,44 @@
+
+# cmd.wc -c|-l|-w [-v VAR] [FILE]
+#
+# Like wc with one of its counts: bytes (-c), newline characters (-l: a last line without a newline
+# is not counted) or words (-w: runs of characters other than space, tab, newline, carriage return,
+# vertical tab and form feed; a NUL byte is part of a word, as in wc).  Only the number is given
+# (no file name or padding), stored in VAR or printed.  FILE is read, or stdin when it is left out
+# or is -.  Status 0; 1 when FILE cannot be read; 2 unless exactly one of -c, -l, -w is given, or
+# for another bad option.  Counting is always in bytes (the C locale).
+#
+# Portable default: wc itself (one process, plus the subshell that captures its output).
+# wc.bash (wc.bash3 and wc.zsh source it) counts in shell code, without a process.
+__cmd_wc() {
+    __cmd_wc_oi=$OPTIND
+    __cmd_wc_mode=
+    __cmd_wc_var=
+    OPTIND=1
+    while getopts ":clwv:" __cmd_wc_opt; do
+        case $__cmd_wc_opt in
+            c|l|w)
+                [ -z "$__cmd_wc_mode" ] || { OPTIND=$__cmd_wc_oi; return 2; }
+                __cmd_wc_mode=$__cmd_wc_opt
+                ;;
+            v) __cmd_wc_var=$OPTARG ;;
+            *) OPTIND=$__cmd_wc_oi; return 2 ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+    OPTIND=$__cmd_wc_oi
+    [ -n "$__cmd_wc_mode" ] || return 2
+    [ $# -le 1 ] || return 2
+    if [ -n "$__cmd_wc_var" ]; then
+        shlibs.isvarname "$__cmd_wc_var" || return 2
+    fi
+    if [ $# -eq 0 ] || [ "$1" = - ]; then
+        __cmd_wc_n=$(LC_ALL=C command wc -"$__cmd_wc_mode") || return 1
+    else
+        [ -r "$1" ] && [ ! -d "$1" ] || return 1
+        __cmd_wc_n=$(LC_ALL=C command wc -"$__cmd_wc_mode" <"$1") || return 1
+    fi
+    __cmd_wc_n=${__cmd_wc_n#"${__cmd_wc_n%%[![:space:]]*}"}
+    __cmd_wc_n=${__cmd_wc_n%"${__cmd_wc_n##*[![:space:]]}"}
+    __shlibs_retvar "$__cmd_wc_var" "$__cmd_wc_n"
+}

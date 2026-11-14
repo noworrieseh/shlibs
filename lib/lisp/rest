@@ -1,0 +1,5 @@
+
+shlibs.import lisp.cdr
+
+# lisp.rest LIST DST   another name for lisp.cdr (the alias goes to the same function).
+SHLIBS_ALIAS=__lisp_cdr

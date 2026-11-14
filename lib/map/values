@@ -1,5 +1,6 @@
 
 # map.values NAME [OUTVAR]   the values, one per line, in OUTVAR or printed
+shlibs.import map.common
 __map_values() {
     __map_check "$1" || return 2
     eval "__as_rest=\$${1}__tab"

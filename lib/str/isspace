@@ -1,0 +1,11 @@
+
+# str.isspace STRING   status 0 when STRING is not empty and holds only white space ([:space:], as
+# str.trim uses: space, tab, newline, carriage return, vertical tab, form feed), 1 when it does
+# not, 2 unless given exactly one argument.
+__str_isspace() {
+    [ $# -eq 1 ] || return 2
+    case $1 in
+        ''|*[![:space:]]*) return 1 ;;
+    esac
+    return 0
+}

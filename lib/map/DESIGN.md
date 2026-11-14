@@ -36,7 +36,7 @@ its own `array.*` list of them (`DOCOPT_NAMES` in lib/docopt/parse).
 | `NAME` (no extension) | everything that has no native version: bash 3.2 to 4.2, dash, ksh | emulation with ordinary variables (below) |
 | `NAME.bash` | bash 4.3+ | a native associative array reached through a nameref (`local -n __map_ref=$1`) |
 | `NAME.zsh` | zsh | a native associative array reached with `${(P)1}` |
-| `common` | sourced by `__init__` for the default | the helpers `__map_check`, `__map_assign`, `__map_find` |
+| `common` | imported (`map.common`) by every default file, so that one map function can be imported alone | the helpers `__map_check`, `__map_assign`, `__map_find` |
 
 `declare.zsh`, `undeclare.zsh` and `clear.zsh` source the `.bash` file (identical code). All variants
 define the same function, `__map_NAME`, so there is no dispatch step.
@@ -106,8 +106,8 @@ for `SYS_ARCHINFO`.
 
 ## Users
 
-`lib/docopt` keeps its results in the map `DOCOPT` and its option tables in maps. `lib/shlibs/cmdline`
-reads `DOCOPT` with `map.get`.
+`lib/docopt` keeps its results in the map `DOCOPT` and its option tables in maps. `cmd.shlibs`
+(lib/cmd) reads `DOCOPT` with `map.get`.
 
 ## Tests and benchmark
 

@@ -1,0 +1,42 @@
+
+shlibs.import bytes.valid
+
+# bytes.b64enc ARRAYVAR [OUTVAR]   the byte array ARRAYVAR in Base64 (RFC 4648, with = padding and
+# no line breaks), in OUTVAR or printed.  Status 2 for a bad name or an array that is not a byte
+# array.  The 64 characters are in __bytes_b64_0 ... __bytes_b64_63, made when the file is sourced.
+__bytes_b64_s=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/
+__bytes_b64_i=0
+while [ -n "$__bytes_b64_s" ]; do
+    __bytes_b64_t=${__bytes_b64_s#?}
+    eval "__bytes_b64_$__bytes_b64_i=\${__bytes_b64_s%\"\$__bytes_b64_t\"}"
+    __bytes_b64_s=$__bytes_b64_t
+    __bytes_b64_i=$((__bytes_b64_i + 1))
+done
+unset __bytes_b64_s __bytes_b64_t __bytes_b64_i
+
+__bytes_b64enc() {
+    bytes.valid "$1" __bytes_b64enc_l || return 2
+    __bytes_b64enc_var=$2
+    eval "set -- $__bytes_b64enc_l"
+    __bytes_b64enc_out=
+    while [ $# -gt 0 ]; do
+        __bytes_b64enc_k=$#
+        __bytes_b64enc_v=$(( $1 << 16 ))
+        [ $# -lt 2 ] || __bytes_b64enc_v=$(( __bytes_b64enc_v | $2 << 8 ))
+        [ $# -lt 3 ] || __bytes_b64enc_v=$(( __bytes_b64enc_v | $3 ))
+        eval "__bytes_b64enc_out=\$__bytes_b64enc_out\$__bytes_b64_$((__bytes_b64enc_v >> 18))\$__bytes_b64_$((__bytes_b64enc_v >> 12 & 63))"
+        if [ "$__bytes_b64enc_k" -ge 2 ]; then
+            eval "__bytes_b64enc_out=\$__bytes_b64enc_out\$__bytes_b64_$((__bytes_b64enc_v >> 6 & 63))"
+        else
+            __bytes_b64enc_out="$__bytes_b64enc_out="
+        fi
+        if [ "$__bytes_b64enc_k" -ge 3 ]; then
+            eval "__bytes_b64enc_out=\$__bytes_b64enc_out\$__bytes_b64_$((__bytes_b64enc_v & 63))"
+            shift 3
+        else
+            __bytes_b64enc_out="$__bytes_b64enc_out="
+            shift "$__bytes_b64enc_k"
+        fi
+    done
+    __shlibs_retvar "$__bytes_b64enc_var" "$__bytes_b64enc_out"
+}

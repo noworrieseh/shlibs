@@ -25,6 +25,8 @@ assign; without it the result is printed (a subshell costs about 750 us, an outp
 | `array.rmdups NAME` | remove duplicates in place, keeping the first of each |
 | `array.randelement NAME [OUTVAR]` | a random element |
 | `array.sort NAME` | sort in place, in byte order (the same in every shell and locale) |
+| `array.repeat NAME COUNT VALUE` | NAME (created or replaced) holds COUNT copies of VALUE |
+| `array.slice SRC START LEN DST` | the elements of SRC from START, LEN of them, into DST (created or replaced; may be SRC). START and LEN as in `str.sub` and `${a[@]:START:LEN}`: negative START from the end, empty LEN to the end, negative LEN stops before the end, out-of-range clamped. The positions are worked out in the default file, which `slice.bash` sources; zsh slices from 0 too, and gets `()` for an empty slice because `"${unset[@]}"` gives one empty word there |
 
 Status: 0 ok; 1 name taken (`declare`, `copy`'s DST), no such array (`copy`'s SRC), index out of range, or `pop`/`shift`/`randelement` on an empty array (OUTVAR is left
 empty); 2 bad array name, variable name or index. Elements may hold any text: spaces, newlines,

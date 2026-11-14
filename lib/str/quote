@@ -1,0 +1,32 @@
+
+# str.quote STRING [OUTVAR]
+#
+# STRING quoted for the shell, so that eval or a generated script reads it back as one word with
+# the same value: like Python's shlex.quote.  A string of only A-Z a-z 0-9 @ % + = : , . / _ - comes
+# back as it is, an empty one as '', anything else in single quotes, with each ' written '\''.
+# The same in every shell (unlike printf %q, whose output differs).
+__str_quote() {
+    case $1 in
+        '')
+            __shlibs_retvar "$2" "''"
+            return
+            ;;
+        *[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./_-]*) ;;
+        *)
+            __shlibs_retvar "$2" "$1"
+            return
+            ;;
+    esac
+    __str_quote_s=$1
+    __str_quote_out=\'
+    while :; do
+        case $__str_quote_s in
+            *\'*)
+                __str_quote_out=$__str_quote_out${__str_quote_s%%\'*}\'\\\'\'
+                __str_quote_s=${__str_quote_s#*\'}
+                ;;
+            *) break ;;
+        esac
+    done
+    __shlibs_retvar "$2" "$__str_quote_out$__str_quote_s'"
+}

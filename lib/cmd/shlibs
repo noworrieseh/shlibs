@@ -1,0 +1,78 @@
+# cmd.shlibs [OPTIONS] COMMAND   the shlibs tool: the command line of the shlibs script (list, info,
+# add, remove, help, clean), parsed with docopt from the usage in the script's header.  The shlibs
+# script runs it when it is run as a command; no arguments prints the usage, as --help does.
+
+shlibs.import docopt map
+#shlibs.import docopt.read
+#shlibs.import docopt.parse
+
+# __cmd_shlibs_is KEY: is the parsed value of KEY "true"?  Reads DOCOPT through
+# map.get, which works wherever lib/map does (a native ${DOCOPT[KEY]} would not on bash 3).
+__cmd_shlibs_is() {
+    local _v
+    map.get DOCOPT "$1" _v
+    [ "$_v" = "true" ]
+}
+
+__cmd_shlibs() {
+    shlibs.log "$*"
+
+    # The usage text is in the shlibs script itself.  $0 is the function name in zsh.
+    USAGE=$(__docopt_read "${SHLIBS_SRC:-$0}")
+    # No arguments matches none of the usage patterns: show the usage, as --help does.
+    (( $# )) || set -- --help
+    docopt.parse "$USAGE" "$@" || return $?
+
+    #for key in "${!DOCOPT[@]}"; do
+    #    printf '%20s = %s\n' "$key" "${DOCOPT["$key"]}"
+    #done
+
+    if __cmd_shlibs_is list; then
+        for _lib in $(ls "${SHLIBS_LIB}"); do
+            echo "Library: $_lib"
+        done
+    elif __cmd_shlibs_is info; then
+        echo info
+
+    elif __cmd_shlibs_is add; then
+        local _name
+        map.get DOCOPT "<url>" _name
+        shlibs.import "${_name}"
+
+    elif __cmd_shlibs_is remove; then
+        local _name
+        map.get DOCOPT "<name>" _name
+        if [ -e "${SHLIBS_LIB}/${_name}" ]; then
+            rm -fr "${SHLIBS_LIB}/${_name}"
+            echo "Package ${_name} removed"
+        else
+            echo "Package ${_name} not installed"
+        fi
+    elif __cmd_shlibs_is help; then
+        local _name
+        map.get DOCOPT "<package>" _name
+        local _pkg="${SHLIBS_LIB}/${_name}/__init__"
+        USAGE=$(__docopt_read "${_pkg}")
+        docopt.parse "$USAGE" "--help"
+
+    elif __cmd_shlibs_is clean; then
+        echo "Clean installation ${SHLIBS_LIB}"
+        rm -fr "${SHLIBS_LIB}"
+
+    fi
+
+}
+
+
+#          <nameinfo> =
+#               <url> =
+#           --verbose = false
+#                 add = false
+#           --version = false
+#                info = false
+#            --import = false
+#              remove = false
+#            --libdir = false
+#              --help = false
+#            <naming> =
+#                list = true

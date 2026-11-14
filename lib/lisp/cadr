@@ -1,0 +1,8 @@
+
+shlibs.import array.get
+
+# lisp.cadr LIST [OUTVAR]   the second element (car of cdr), in OUTVAR or printed.
+# Status 1 and OUTVAR empty when LIST has fewer than two elements.
+__lisp_cadr() {
+    array.get "$1" 1 "$2"
+}

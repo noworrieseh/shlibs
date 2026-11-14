@@ -1,6 +1,28 @@
 
-# str.urldecode STRING   decode %XX escapes and turn + into a space.  A % that is not followed by
-# two hex digits is left as it is.
+# str.urldecode STRING [OUTVAR]   decode %XX escapes and turn + into a space.  A % that is not
+# followed by two hex digits is left as it is, and so is %00: a shell variable cannot hold a NUL byte.
+#
+# The decoded text is built as a printf format (literal % and \ doubled, each escape as a \ooo octal
+# escape) and formatted once at the end by shlibs.printf.  One file for every shell, no subshell.
+shlibs.import shlibs.printf
+
+__str_urldecode_lit() {
+    # append $1 to the format with % and \ doubled
+    __str_urldecode_l=$1
+    while :; do
+        case $__str_urldecode_l in
+            *[%\\]*)
+                __str_urldecode_p=${__str_urldecode_l%%[%\\]*}
+                __str_urldecode_l=${__str_urldecode_l#"$__str_urldecode_p"}
+                __str_urldecode_fmt=$__str_urldecode_fmt$__str_urldecode_p${__str_urldecode_l%"${__str_urldecode_l#?}"}${__str_urldecode_l%"${__str_urldecode_l#?}"}
+                __str_urldecode_l=${__str_urldecode_l#?}
+                ;;
+            *) break ;;
+        esac
+    done
+    __str_urldecode_fmt=$__str_urldecode_fmt$__str_urldecode_l
+}
+
 __str_urldecode() {
     __str_urldecode_s=$1
     while :; do
@@ -9,6 +31,7 @@ __str_urldecode() {
             *) break ;;
         esac
     done
+    __str_urldecode_fmt=
     while :; do
         case $__str_urldecode_s in
             *%[0-9A-Fa-f][0-9A-Fa-f]*)
@@ -17,13 +40,17 @@ __str_urldecode() {
                 __str_urldecode_hex=${__str_urldecode_rest%"${__str_urldecode_rest#??}"}
                 __str_urldecode_s=${__str_urldecode_rest#??}
                 __str_urldecode_v=$((0x$__str_urldecode_hex))
-                printf '%s' "$__str_urldecode_pre"
-                printf "\\$((__str_urldecode_v / 64))$((__str_urldecode_v / 8 % 8))$((__str_urldecode_v % 8))"
+                __str_urldecode_lit "$__str_urldecode_pre"
+                if [ "$__str_urldecode_v" -eq 0 ]; then
+                    __str_urldecode_fmt=$__str_urldecode_fmt%%$__str_urldecode_hex
+                else
+                    __str_urldecode_fmt=$__str_urldecode_fmt\\$((__str_urldecode_v / 64))$((__str_urldecode_v / 8 % 8))$((__str_urldecode_v % 8))
+                fi
                 ;;
-            *)
-                break
-                ;;
+            *) break ;;
         esac
     done
-    printf '%s\n' "$__str_urldecode_s"
+    __str_urldecode_lit "$__str_urldecode_s"
+    shlibs.printf __str_urldecode_v "$__str_urldecode_fmt"
+    __shlibs_retvar "$2" "$__str_urldecode_v"
 }

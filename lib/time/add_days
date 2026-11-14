@@ -1,0 +1,35 @@
+shlibs.import time.parts
+shlibs.import time.partsutc
+shlibs.import time.epoch
+shlibs.import time.epochutc
+shlibs.import array.get
+shlibs.import str.isint
+
+# time.add_days EPOCH DAYS [OUTVAR]   EPOCH moved by DAYS local calendar days, keeping the local
+# wall-clock time, in OUTVAR or printed.  DAYS may be negative.  Status 0; 1 when the result is
+# outside the supported calendar; 2 for a bad EPOCH, DAYS or OUTVAR name.
+__time_add_days() {
+    [ $# -ge 2 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __str_isint_n "$2" || return 2
+    __time_add_days_n=$__str_isint_d
+    time.parts "$1" __time_add_days_p || return $?
+    array.get __time_add_days_p 0 __time_add_days_y
+    array.get __time_add_days_p 1 __time_add_days_m
+    array.get __time_add_days_p 2 __time_add_days_d
+    array.get __time_add_days_p 3 __time_add_days_h
+    array.get __time_add_days_p 4 __time_add_days_mi
+    array.get __time_add_days_p 5 __time_add_days_s
+    time.epochutc "$__time_add_days_y" "$__time_add_days_m" "$__time_add_days_d" \
+        "$__time_add_days_h" "$__time_add_days_mi" "$__time_add_days_s" __time_add_days_base || return $?
+    __time_add_days_base=$((__time_add_days_base + __time_add_days_n * 86400))
+    time.partsutc "$__time_add_days_base" __time_add_days_q || return $?
+    array.get __time_add_days_q 0 __time_add_days_y
+    array.get __time_add_days_q 1 __time_add_days_m
+    array.get __time_add_days_q 2 __time_add_days_d
+    array.get __time_add_days_q 3 __time_add_days_h
+    array.get __time_add_days_q 4 __time_add_days_mi
+    array.get __time_add_days_q 5 __time_add_days_s
+    time.epoch "$__time_add_days_y" "$__time_add_days_m" "$__time_add_days_d" \
+        "$__time_add_days_h" "$__time_add_days_mi" "$__time_add_days_s" "$3"
+}

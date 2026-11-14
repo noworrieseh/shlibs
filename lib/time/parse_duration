@@ -1,0 +1,156 @@
+# time.parse_duration STRING [OUTVAR]   parse a duration in seconds, in OUTVAR or printed.
+# Accepted forms:
+#   90                 a plain number of seconds
+#   1h30m 2d4h5m6s     one or more integer+unit parts (w, d, h, m, s; case-insensitive)
+#   PT1H30M P1DT2H     an ISO 8601 duration with integer fields
+# A leading - or + applies to the whole value.  Fractions are not accepted.  Status 0; 1 for
+# invalid text; 2 for a bad OUTVAR name.
+#
+# __time_parse_duration_number   normalize the digits in __time_parse_duration_num into
+# __time_parse_duration_n, and clear the digits.
+
+__time_parse_duration_number() {
+    __time_parse_duration_n=$__time_parse_duration_num
+    __time_parse_duration_n=${__time_parse_duration_n#"${__time_parse_duration_n%%[!0]*}"}
+    [ -n "$__time_parse_duration_n" ] || __time_parse_duration_n=0
+    __time_parse_duration_num=
+}
+
+__time_parse_duration() {
+    [ $# -ge 1 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __time_parse_duration_s=$1
+    [ -n "$__time_parse_duration_s" ] || return 1
+    __time_parse_duration_sign=1
+    case $__time_parse_duration_s in
+        -*) __time_parse_duration_sign=-1; __time_parse_duration_s=${__time_parse_duration_s#-} ;;
+        +*) __time_parse_duration_s=${__time_parse_duration_s#+} ;;
+    esac
+    [ -n "$__time_parse_duration_s" ] || return 1
+    __time_parse_duration_total=0
+    __time_parse_duration_seen=0
+    __time_parse_duration_num=
+    case $__time_parse_duration_s in
+        [Pp]*) __time_parse_duration_iso=1; __time_parse_duration_s=${__time_parse_duration_s#?} ;;
+        *) __time_parse_duration_iso=0 ;;
+    esac
+    if [ "$__time_parse_duration_iso" = 1 ]; then
+        __time_parse_duration_mode=d
+        __time_parse_duration_tseen=0
+        while [ -n "$__time_parse_duration_s" ]; do
+            __time_parse_duration_c=${__time_parse_duration_s%"${__time_parse_duration_s#?}"}
+            __time_parse_duration_s=${__time_parse_duration_s#?}
+            case $__time_parse_duration_c in
+                [0123456789])
+                    __time_parse_duration_num=$__time_parse_duration_num$__time_parse_duration_c
+                    ;;
+                [Tt])
+                    [ "$__time_parse_duration_mode" = d ] || return 1
+                    [ -z "$__time_parse_duration_num" ] || return 1
+                    __time_parse_duration_mode=t
+                    ;;
+                [Ww])
+                    [ "$__time_parse_duration_mode" = d ] || return 1
+                    [ -n "$__time_parse_duration_num" ] || return 1
+                    __time_parse_duration_number
+                    __time_parse_duration_total=$((__time_parse_duration_total + __time_parse_duration_n * 604800))
+                    __time_parse_duration_seen=1
+                    ;;
+                [Dd])
+                    [ "$__time_parse_duration_mode" = d ] || return 1
+                    [ -n "$__time_parse_duration_num" ] || return 1
+                    __time_parse_duration_number
+                    __time_parse_duration_total=$((__time_parse_duration_total + __time_parse_duration_n * 86400))
+                    __time_parse_duration_seen=1
+                    ;;
+                [Hh])
+                    [ "$__time_parse_duration_mode" = t ] || return 1
+                    [ -n "$__time_parse_duration_num" ] || return 1
+                    __time_parse_duration_number
+                    __time_parse_duration_total=$((__time_parse_duration_total + __time_parse_duration_n * 3600))
+                    __time_parse_duration_seen=1
+                    __time_parse_duration_tseen=1
+                    ;;
+                [Mm])
+                    [ "$__time_parse_duration_mode" = t ] || return 1
+                    [ -n "$__time_parse_duration_num" ] || return 1
+                    __time_parse_duration_number
+                    __time_parse_duration_total=$((__time_parse_duration_total + __time_parse_duration_n * 60))
+                    __time_parse_duration_seen=1
+                    __time_parse_duration_tseen=1
+                    ;;
+                [Ss])
+                    [ "$__time_parse_duration_mode" = t ] || return 1
+                    [ -n "$__time_parse_duration_num" ] || return 1
+                    __time_parse_duration_number
+                    __time_parse_duration_total=$((__time_parse_duration_total + __time_parse_duration_n))
+                    __time_parse_duration_seen=1
+                    __time_parse_duration_tseen=1
+                    ;;
+                ' '|'	')
+                    [ -z "$__time_parse_duration_num" ] || return 1
+                    ;;
+                *) return 1 ;;
+            esac
+        done
+        [ -z "$__time_parse_duration_num" ] || return 1
+        if [ "$__time_parse_duration_mode" = t ]; then
+            [ "$__time_parse_duration_tseen" = 1 ] || return 1
+        else
+            [ "$__time_parse_duration_seen" = 1 ] || return 1
+        fi
+    else
+        while [ -n "$__time_parse_duration_s" ]; do
+            __time_parse_duration_c=${__time_parse_duration_s%"${__time_parse_duration_s#?}"}
+            __time_parse_duration_s=${__time_parse_duration_s#?}
+            case $__time_parse_duration_c in
+                [0123456789])
+                    __time_parse_duration_num=$__time_parse_duration_num$__time_parse_duration_c
+                    ;;
+                [Ww])
+                    [ -n "$__time_parse_duration_num" ] || return 1
+                    __time_parse_duration_number
+                    __time_parse_duration_total=$((__time_parse_duration_total + __time_parse_duration_n * 604800))
+                    __time_parse_duration_seen=1
+                    ;;
+                [Dd])
+                    [ -n "$__time_parse_duration_num" ] || return 1
+                    __time_parse_duration_number
+                    __time_parse_duration_total=$((__time_parse_duration_total + __time_parse_duration_n * 86400))
+                    __time_parse_duration_seen=1
+                    ;;
+                [Hh])
+                    [ -n "$__time_parse_duration_num" ] || return 1
+                    __time_parse_duration_number
+                    __time_parse_duration_total=$((__time_parse_duration_total + __time_parse_duration_n * 3600))
+                    __time_parse_duration_seen=1
+                    ;;
+                [Mm])
+                    [ -n "$__time_parse_duration_num" ] || return 1
+                    __time_parse_duration_number
+                    __time_parse_duration_total=$((__time_parse_duration_total + __time_parse_duration_n * 60))
+                    __time_parse_duration_seen=1
+                    ;;
+                [Ss])
+                    [ -n "$__time_parse_duration_num" ] || return 1
+                    __time_parse_duration_number
+                    __time_parse_duration_total=$((__time_parse_duration_total + __time_parse_duration_n))
+                    __time_parse_duration_seen=1
+                    ;;
+                ' '|'	')
+                    [ -z "$__time_parse_duration_num" ] || return 1
+                    ;;
+                *) return 1 ;;
+            esac
+        done
+        if [ -n "$__time_parse_duration_num" ]; then
+            [ "$__time_parse_duration_seen" = 0 ] || return 1
+            __time_parse_duration_number
+            __time_parse_duration_total=$__time_parse_duration_n
+            __time_parse_duration_seen=1
+        fi
+        [ "$__time_parse_duration_seen" = 1 ] || return 1
+    fi
+    __time_parse_duration_total=$((__time_parse_duration_total * __time_parse_duration_sign))
+    __shlibs_retvar "$2" "$__time_parse_duration_total"
+}

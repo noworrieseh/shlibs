@@ -1,0 +1,23 @@
+
+shlibs.import str.isint str.sub
+
+# str.truncate STRING WIDTH SUFFIX [OUTVAR]
+#
+# STRING cut to at most WIDTH characters.  When it has to be cut, SUFFIX (such as ... or an empty
+# string) takes the last characters, so the result is exactly WIDTH long: str.truncate abcdefgh 6 ...
+# gives abc...  Status 2 when WIDTH is not a whole number, when SUFFIX is longer than WIDTH and
+# STRING must be cut, for a bad OUTVAR name, or for fewer than three arguments.
+__str_truncate() {
+    [ $# -ge 3 ] || return 2
+    __str_isint_n "$2" || return 2
+    __str_truncate_w=$__str_isint_d
+    [ "$__str_truncate_w" -ge 0 ] || return 2
+    if [ "${#1}" -le "$__str_truncate_w" ]; then
+        __shlibs_retvar "$4" "$1"
+        return
+    fi
+    __str_truncate_k=$((__str_truncate_w - ${#3}))
+    [ "$__str_truncate_k" -ge 0 ] || return 2
+    __str_sub_take "$1" 0 "$__str_truncate_k"
+    __shlibs_retvar "$4" "$__str_sub_r$3"
+}

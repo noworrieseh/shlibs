@@ -3,8 +3,14 @@
 #
 # Match STRING against the extended regular expression REGEX.  On a match the first
 # capture group (empty if there is none) is stored in OUTVAR, or printed when OUTVAR is
-# left out.  Returns 1 when STRING does not match, 2 for a bad OUTVAR name.
+# left out.  Returns 1 when STRING does not match, 2 for a bad OUTVAR name or a bad REGEX
+# ([[ =~ ]] returns 2 for a regex that does not compile).
 __str_regex() {
-    [[ $1 =~ $2 ]] || return 1
+    [[ $1 =~ $2 ]]
+    case $? in
+        0) ;;
+        1) return 1 ;;
+        *) return 2 ;;
+    esac
     __shlibs_retvar "$3" "${BASH_REMATCH[1]-}"
 }

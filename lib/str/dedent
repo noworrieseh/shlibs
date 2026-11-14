@@ -1,0 +1,59 @@
+
+# str.dedent STRING [OUTVAR]
+#
+# Remove the leading blanks (spaces and tabs) that every line of STRING has in common, like
+# Python's textwrap.dedent: handy for an indented here-document.  Lines that hold only blanks are
+# not counted, and come out empty.  A space and a tab are different characters, so a line
+# indented with a tab and one indented with spaces have nothing in common.  A trailing newline is
+# kept (in OUTVAR; printing, like any $(...), loses it).
+__str_dedent_nl='
+'
+
+__str_dedent() {
+    # the blanks common to every line that is not blank
+    __str_dedent_s=$1
+    __str_dedent_c=
+    __str_dedent_first=1
+    while :; do
+        __str_dedent_l=${__str_dedent_s%%"$__str_dedent_nl"*}
+        __str_dedent_ws=${__str_dedent_l%%[![:blank:]]*}
+        if [ "$__str_dedent_ws" != "$__str_dedent_l" ]; then
+            if [ "$__str_dedent_first" = 1 ]; then
+                __str_dedent_c=$__str_dedent_ws
+                __str_dedent_first=0
+            else
+                while :; do
+                    case $__str_dedent_ws in
+                        "$__str_dedent_c"*) break ;;
+                    esac
+                    __str_dedent_c=${__str_dedent_c%?}
+                done
+            fi
+        fi
+        case $__str_dedent_s in
+            *"$__str_dedent_nl"*) __str_dedent_s=${__str_dedent_s#*"$__str_dedent_nl"} ;;
+            *) break ;;
+        esac
+    done
+    # remove them
+    __str_dedent_s=$1
+    __str_dedent_out=
+    while :; do
+        __str_dedent_l=${__str_dedent_s%%"$__str_dedent_nl"*}
+        case $__str_dedent_l in
+            *[![:blank:]]*) __str_dedent_l=${__str_dedent_l#"$__str_dedent_c"} ;;
+            *) __str_dedent_l= ;;
+        esac
+        case $__str_dedent_s in
+            *"$__str_dedent_nl"*)
+                __str_dedent_out=$__str_dedent_out$__str_dedent_l$__str_dedent_nl
+                __str_dedent_s=${__str_dedent_s#*"$__str_dedent_nl"}
+                ;;
+            *)
+                __str_dedent_out=$__str_dedent_out$__str_dedent_l
+                break
+                ;;
+        esac
+    done
+    __shlibs_retvar "$2" "$__str_dedent_out"
+}

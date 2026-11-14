@@ -1,0 +1,7 @@
+shlibs.import time.format
+
+# time.formatutc EPOCH FORMAT [OUTVAR]   like time.format, but in UTC.
+__time_formatutc() {
+    [ $# -ge 2 ] || return 2
+    __time_format_impl "$1" "$2" "$3" 1
+}

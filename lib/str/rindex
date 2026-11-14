@@ -1,0 +1,18 @@
+
+# str.rindex STRING SUB [OUTVAR]   the position (0-based, in characters) of the last occurrence of
+# the literal text SUB in STRING; an empty SUB is found at the end (the length of STRING).  Status
+# 1 when SUB does not occur (OUTVAR is set to the empty string), 2 for a bad OUTVAR name or fewer
+# than two arguments.
+__str_rindex() {
+    [ $# -ge 2 ] || return 2
+    case $1 in
+        *"$2"*)
+            __str_rindex_p=${1%"$2"*}
+            __shlibs_retvar "$3" "${#__str_rindex_p}"
+            ;;
+        *)
+            __shlibs_retvar "$3" '' || return 2
+            return 1
+            ;;
+    esac
+}

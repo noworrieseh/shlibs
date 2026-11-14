@@ -1,0 +1,15 @@
+
+shlibs.import array.declare str.words
+
+# bytes.fromstr STRING ARRAYVAR   the bytes of STRING (UTF-8 text gives its bytes, read in the C
+# locale) into the byte array ARRAYVAR (created or replaced).  Status 2 for a bad name or not
+# exactly two arguments.
+#
+# Portable default: od(1), one process for the whole string.  fromstr.bash (fromstr.bash3 and
+# fromstr.zsh source it) reads the characters with printf -v, without a process.
+__bytes_fromstr() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    __bytes_fromstr_l=$(printf '%s' "$1" | LC_ALL=C od -An -v -tu1) || return 2
+    str.words "$__bytes_fromstr_l" "$2"
+}

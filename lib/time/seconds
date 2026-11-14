@@ -1,0 +1,10 @@
+shlibs.import time.now
+
+# time.seconds [OUTVAR]   seconds since the epoch, in OUTVAR or printed.  This is time.now
+# divided by one million; it has whole-second resolution even when the clock is finer.
+__time_seconds() {
+    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    time.now __time_seconds_now
+    __time_seconds_v=$((__time_seconds_now / 1000000))
+    __shlibs_retvar "$1" "$__time_seconds_v"
+}

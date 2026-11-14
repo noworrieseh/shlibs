@@ -1,0 +1,10 @@
+shlibs.import time.now
+
+# time.now_ns [OUTVAR]   nanoseconds since the epoch, in OUTVAR or printed.  time.now has
+# microsecond resolution, so the last three digits are always zero.
+__time_now_ns() {
+    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    time.now __time_now_ns_now
+    __time_now_ns_v=$((__time_now_ns_now * 1000))
+    __shlibs_retvar "$1" "$__time_now_ns_v"
+}

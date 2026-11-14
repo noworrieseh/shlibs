@@ -54,6 +54,13 @@ test_works_under_shlibs_compat() {
     assert_out "xz" 'shlibs.compat f'
 }
 
+test_the_callers_ifs_does_not_matter() {
+    IFS=,
+    str.words 'a b,c' w
+    unset IFS
+    assert_eq "a|b,c|" "$(contents w)"
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

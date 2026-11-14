@@ -1,6 +1,7 @@
 
 # map.copy SRC DST   copy the map SRC into a new map DST (see copy for the contract).
 # bash 4.3+: through namerefs, one key at a time (each key is expanded once).
+shlibs.import map.declare
 __map_copy() {
     shlibs.isvarname "$1" || return 2
     shlibs.isvarname "$2" || return 2

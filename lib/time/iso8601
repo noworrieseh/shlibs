@@ -1,0 +1,19 @@
+shlibs.import time.partsutc
+shlibs.import array.get
+
+# time.iso8601 EPOCH [OUTVAR]   EPOCH as YYYY-MM-DDTHH:MM:SSZ in UTC, in OUTVAR or printed.
+__time_iso8601() {
+    [ $# -ge 1 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    time.partsutc "$1" __time_iso8601_p || return $?
+    array.get __time_iso8601_p 0 __time_iso8601_y
+    array.get __time_iso8601_p 1 __time_iso8601_m
+    array.get __time_iso8601_p 2 __time_iso8601_d
+    array.get __time_iso8601_p 3 __time_iso8601_h
+    array.get __time_iso8601_p 4 __time_iso8601_mi
+    array.get __time_iso8601_p 5 __time_iso8601_s
+    shlibs.printf __time_iso8601_v '%04d-%02d-%02dT%02d:%02d:%02dZ' \
+        "$__time_iso8601_y" "$__time_iso8601_m" "$__time_iso8601_d" \
+        "$__time_iso8601_h" "$__time_iso8601_mi" "$__time_iso8601_s" || return $?
+    __shlibs_retvar "$2" "$__time_iso8601_v"
+}

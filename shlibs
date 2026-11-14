@@ -161,6 +161,22 @@ if $is_sourced; then
     return 0 2>/dev/null
 fi
 
+# Mode: command.  Run through a link with another name (ln -s shlibs curl), shlibs runs the lib/cmd
+# function of that name (cmd.curl) with the arguments; under its own name, cmd.shlibs (below).  The function is called by its real name:
+# the cmd.NAME alias made by the import is not expanded inside this block, which is parsed first.
+__shlibs_argv0=${0##*/}
+case $__shlibs_argv0 in
+    shlibs|shlibs.sh|__*) ;;
+    *)
+        if shlibs.isvarname "$__shlibs_argv0" && [ -f "$SHLIBS_LIB/cmd/$__shlibs_argv0" ]; then
+            shlibs.import "cmd.$__shlibs_argv0" || exit 2
+            "__cmd_$__shlibs_argv0" "$@"
+            exit $?
+        fi
+        ;;
+esac
+unset __shlibs_argv0
+
 # Mode: shebang
 if [ -n "$1" ] && [ -f "$1" ] && [ "$(head -n 1 "$1" 2>/dev/null | cut -c1-2)" = "#!" ]; then
     if head -n 1 "$1" | grep -q "shlibs.sh"; then
@@ -177,7 +193,8 @@ if [ -n "$1" ] && [ -f "$1" ] && [ "$(head -n 1 "$1" 2>/dev/null | cut -c1-2)" =
 fi
 
 # Mode: Tool
-shlibs.log "Run cmdline"
-shlibs.cmdline "$@"
+shlibs.log "Run cmd.shlibs"
+shlibs.import cmd.shlibs || exit 2
+__cmd_shlibs "$@"
 
 #exit 0

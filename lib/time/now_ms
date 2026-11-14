@@ -1,0 +1,9 @@
+shlibs.import time.now
+
+# time.now_ms [OUTVAR]   milliseconds since the epoch, in OUTVAR or printed.
+__time_now_ms() {
+    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    time.now __time_now_ms_now
+    __time_now_ms_v=$((__time_now_ms_now / 1000))
+    __shlibs_retvar "$1" "$__time_now_ms_v"
+}

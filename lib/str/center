@@ -1,0 +1,29 @@
+
+shlibs.import str.isint str.repeat
+
+# str.center STRING WIDTH CHAR [OUTVAR]
+#
+# STRING centred in WIDTH characters of CHAR; an odd remainder goes on the right.
+# CHAR is one character; an empty CHAR means a space.  A STRING already WIDTH characters or longer
+# comes back as it is.  Status 2 when WIDTH is not an integer, CHAR is longer than one character,
+# for a bad OUTVAR name, or for fewer than three arguments.
+__str_center() {
+    [ $# -ge 3 ] || return 2
+    __str_isint_n "$2" || return 2
+    __str_center_w=$__str_isint_d
+    case $3 in
+        '') __str_center_c=' ' ;;
+        ?) __str_center_c=$3 ;;
+        *) return 2 ;;
+    esac
+    __str_center_n=$((__str_center_w - ${#1}))
+    if [ "$__str_center_n" -le 0 ]; then
+        __shlibs_retvar "$4" "$1"
+        return
+    fi
+    __str_repeat_b "$__str_center_c" "$((__str_center_n / 2))"
+    __str_center_l=$__str_repeat_out
+    __str_repeat_b "$__str_center_c" "$((__str_center_n - __str_center_n / 2))"
+    __str_center_r=$__str_repeat_out
+    __shlibs_retvar "$4" "$__str_center_l$1$__str_center_r"
+}

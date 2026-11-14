@@ -11,7 +11,7 @@ test_names_a_vendor() {
 
 test_lower_case() {
     sys.vendor _v
-    case $_v in *[A-Z]*) fail "not lower case: $_v" ;; esac
+    case $_v in *[ABCDEFGHIJKLMNOPQRSTUVWXYZ]*) fail "not lower case: $_v" ;; esac   # [A-Z] takes in lower case in a UTF-8 locale (bash 3.2)
 }
 
 test_apple_on_macos() {

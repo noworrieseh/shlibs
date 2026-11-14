@@ -1,0 +1,40 @@
+
+# Lisp-style lists built on array.* arrays (lib/array).  A list is an array whose elements are
+# its items in order, so the empty list is an empty array and there are no dotted pairs or
+# nested lists.  Functions that return a list take a destination array, so nothing is forked.
+#
+# Usage:
+#   lisp.list <dst> [<value>...]         make <dst> hold these values
+#   lisp.cons <value> <list> <dst>       prepend <value> to <list>
+#   lisp.car <list> [<outvar>]           first element
+#   lisp.cdr <list> <dst>                all but the first element
+#   lisp.first <list> [<outvar>]         lisp.car
+#   lisp.rest <list> <dst>               lisp.cdr
+#   lisp.cadr <list> [<outvar>]          second element
+#   lisp.cddr <list> <dst>               all but the first two elements
+#   lisp.length <list> [<outvar>]        number of elements
+#   lisp.nth <list> <index> [<outvar>]   0-based element access
+#   lisp.nthcdr <list> <index> <dst>     <list> from <index>
+#   lisp.last <list> [<outvar>]          last element
+#   lisp.butlast <list> <dst>            all but the last element
+#   lisp.append <list>... <dst>          concatenate lists into <dst>
+#   lisp.reverse <list> <dst>            elements in reverse order
+#   lisp.null <list>                     true (status 0) when the list is empty
+#   lisp.member <value> <list> <dst>     the tail starting at the first <value>
+#   lisp.position <value> <list> [<outvar>]  index of the first <value>
+#   lisp.remove <value> <list> <dst>     a copy without every <value>
+#
+# Status: 0 ok; 1 not found (car, cadr, last, null, member, position), with the output left
+# empty; 2 for a bad name, index or argument count.  A destination is created or replaced.
+
+shlibs.log "Entered"
+
+shlibs.import array
+
+for __lisp_init_i in list cons car cdr first rest cadr cddr length nth nthcdr last butlast \
+        append reverse null member position remove; do
+    shlibs.import lisp.${__lisp_init_i}
+done
+unset __lisp_init_i
+
+shlibs.log "Done"

@@ -1,0 +1,29 @@
+
+# str.indent STRING PREFIX [OUTVAR]   STRING with PREFIX added to the start of every line that is
+# not blank (holds something other than spaces and tabs), like Python's textwrap.indent.  A trailing
+# newline is kept (in OUTVAR).  Status 2 for a bad OUTVAR name or fewer than two arguments.
+__str_indent_nl='
+'
+
+__str_indent() {
+    [ $# -ge 2 ] || return 2
+    __str_indent_s=$1
+    __str_indent_out=
+    while :; do
+        __str_indent_l=${__str_indent_s%%"$__str_indent_nl"*}
+        case $__str_indent_l in
+            *[![:blank:]]*) __str_indent_l=$2$__str_indent_l ;;
+        esac
+        case $__str_indent_s in
+            *"$__str_indent_nl"*)
+                __str_indent_out=$__str_indent_out$__str_indent_l$__str_indent_nl
+                __str_indent_s=${__str_indent_s#*"$__str_indent_nl"}
+                ;;
+            *)
+                __str_indent_out=$__str_indent_out$__str_indent_l
+                break
+                ;;
+        esac
+    done
+    __shlibs_retvar "$3" "$__str_indent_out"
+}

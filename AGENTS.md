@@ -43,9 +43,11 @@ file.
 ```
 shlibs              loader; sets SHLIBS_SHELL, SHLIBS_SHELL_INT, SHLIBS_LIB
 bash.init zsh.init  per-shell setup
-lib/<library>/      one directory per library (array, docopt, env, file, map, path, shlibs, str, sys, time),
+lib/<library>/      one directory per library (array, bytes, cmd, crypto, docopt, env, file, http, lisp, map, net, path,
+                    shlibs, str, sys, time, tls, x509),
                     each with a DESIGN.md (see "Module design docs")
-test/               test framework, unit tests (test/unit) and benchmarks (test/bench); see Testing
+test/               test framework, unit tests (test/unit), benchmarks (test/bench) and test fixtures
+                    (test/support: TCP and HTTP servers, certificates, TLS server); see Testing
 test-*.sh           older hand-run scripts (test-main.sh is shared by test-<shell>.sh)
 old/ bak*.tar ttt/ zzz/   scratch and backups: ignore
 ```
@@ -70,6 +72,12 @@ change, and update it in the same change. This file only holds what applies to e
 | docopt | docopt argument parsing and the `cmd` command | `lib/docopt/DESIGN.md` |
 | shlibs | loader, import, `retvar`, `compat` and other core functions | `lib/shlibs/DESIGN.md` |
 | env, sys | which shell, random numbers, which machine | `lib/env/DESIGN.md`, `lib/sys/DESIGN.md` |
+| bytes | byte arrays (`array.*` arrays of 0-255): hex, Base64, files, pack/unpack | `lib/bytes/DESIGN.md` |
+| cmd | standard commands in shell code (`cmd.cat`, `cmd.wc`, `cmd.mktemp`, `cmd.curl`, `cmd.wget`, `cmd.shlibs`: the `shlibs` tool) | `lib/cmd/DESIGN.md` |
+| net | TCP connections and TCP/TLS exchanges (`/dev/tcp`, `ztcp`, `nc`, `openssl s_client`) | `lib/net/DESIGN.md` |
+| http | HTTP/1.1 client: `http.fetch`, redirects, cookies, proxies | `lib/http/DESIGN.md` |
+| crypto, x509, tls | pure-bash (4.3+) SHA-2, HMAC, HKDF, AES-GCM, X25519, certificate checks, TLS 1.3 | `lib/crypto/DESIGN.md`, `lib/x509/DESIGN.md`, `lib/tls/DESIGN.md` |
+| lisp | Lisp-style lists on top of `array.*` (`lisp.car`, `lisp.cdr`) | `lib/lisp/DESIGN.md` |
 
 Portable code uses `array.*` for indexed arrays and `map.*` for associative arrays, never the shell's own
 syntax, so it runs in every shell. A new library gets a `DESIGN.md` too.
@@ -99,7 +107,9 @@ shlibs.import array path str.trim     # a whole library, or one module
 - **Return values:** the last argument is an optional output variable, as with
   `read`/`printf -v`: `map.get NAME KEY outvar`, `path.abspath P outvar`. Without it,
   print the value. Use the output variable on hot paths: `$(fn)` forks a subshell
-  (about 750 us) while an output variable costs a few microseconds.
+  (about 750 us) while an output variable costs a few microseconds. To format text into a
+  variable, use `shlibs.printf OUTVAR FORMAT ARG...`, never `v=$(printf ...)`: it is `printf -v` in
+  bash and zsh and a fork-free printf in sh (see lib/shlibs/DESIGN.md).
 - Validate output-variable names before assigning (letters, digits, underscore, not
   starting with a digit) and return 2 on a bad one: `shlibs.isvarname NAME || return 2`, or
   `[ -z "$OUTVAR" ] || shlibs.isvarname "$OUTVAR" || return 2` for an optional OUTVAR. Do

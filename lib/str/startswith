@@ -1,0 +1,10 @@
+
+# str.startswith STRING PREFIX   status 0 when STRING starts with the literal text PREFIX (an empty
+# PREFIX always does), 1 when it does not, 2 unless given exactly two arguments.
+__str_startswith() {
+    [ $# -eq 2 ] || return 2
+    case $1 in
+        "$2"*) return 0 ;;
+    esac
+    return 1
+}

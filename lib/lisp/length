@@ -1,0 +1,8 @@
+
+shlibs.import array.length
+
+# lisp.length LIST [OUTVAR]   the number of elements, in OUTVAR or printed.
+# An absent LIST has length 0.
+__lisp_length() {
+    array.length "$1" "$2"
+}

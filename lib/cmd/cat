@@ -1,0 +1,11 @@
+
+# cmd.cat [FILE...]   like cat: copy the FILEs (stdin for none, or for a FILE that is -) to stdout,
+# byte for byte, NUL bytes included.  Status 0; 1 when a FILE cannot be read (the others are still
+# copied, as cat does).  No options.
+#
+# Portable default: POSIX sh has no read that keeps NUL bytes, so this runs cat itself (one
+# process).  cat.bash (cat.bash3 and cat.zsh source it) copies with read -d '' and printf, without
+# a process.
+__cmd_cat() {
+    command cat -- "$@"
+}

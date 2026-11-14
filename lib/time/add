@@ -1,0 +1,13 @@
+shlibs.import str.isint
+
+# time.add EPOCH DELTA [OUTVAR]   EPOCH plus DELTA seconds, in OUTVAR or printed.
+# DELTA may be negative.  Status 0; 2 for a bad number or OUTVAR name.
+__time_add() {
+    [ $# -ge 2 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __str_isint_n "$1" || return 2
+    __time_add_e=$__str_isint_d
+    __str_isint_n "$2" || return 2
+    __time_add_d=$__str_isint_d
+    __shlibs_retvar "$3" "$((__time_add_e + __time_add_d))"
+}

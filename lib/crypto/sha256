@@ -1,0 +1,19 @@
+
+shlibs.import bytes.write bytes.read cmd.mktemp
+
+# crypto.sha256 IN OUT   the SHA-256 digest (32 bytes) of the byte array IN (lib/bytes) into the byte array OUT.  Status 1 when
+# openssl is missing or fails, 2 for a bad argument count or an input that is not a byte array.
+#
+# Portable default: openssl dgst (one process, and a temporary file).  sha256.bash computes it in
+# pure bash (bash 4.3+).
+__crypto_sha256() {
+    [ $# -eq 2 ] || return 2
+    command -v openssl >/dev/null 2>&1 || { printf 'crypto.sha256: needs openssl in this shell\n' >&2; return 1; }
+    cmd.mktemp -v __crypto_sha256_in crypto || return 1
+    bytes.write "$1" "$__crypto_sha256_in" || { rm -f "$__crypto_sha256_in"; return 2; }
+    openssl dgst -sha256 -binary "$__crypto_sha256_in" >"$__crypto_sha256_in.out" 2>/dev/null &&
+        bytes.read "$__crypto_sha256_in.out" "$2"
+    __crypto_sha256_rc=$?
+    rm -f "$__crypto_sha256_in" "$__crypto_sha256_in.out"
+    return $__crypto_sha256_rc
+}

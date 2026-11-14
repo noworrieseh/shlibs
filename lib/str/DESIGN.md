@@ -1,36 +1,164 @@
 # lib/str: string functions
 
-Every function prints its result (strings in, strings out; a subshell costs about 750 us in bash, so
-hot code should not call these in a loop through `$(...)`). The file with no extension works in every
-POSIX shell; `.bash` and `.zsh` exist only where the shell can do it faster or the default needs a
-process. When two variants exist they must behave identically.
+Functions that produce a string take an optional last argument, OUTVAR: the result is stored there,
+or printed with a newline when OUTVAR is left out (see "Return values" in AGENTS.md). Use OUTVAR on hot
+paths: `$(...)` costs a subshell (about 750 us in bash) and drops trailing newlines, while OUTVAR costs a
+few microseconds and keeps the value exactly. Tests (`str.eq`, `str.isint`, ...) only set their status.
+The file with no extension works in every POSIX shell; `.bash`, `.bash3` and `.zsh` exist only where the
+shell can do it faster or needs other syntax. When two variants exist they must behave identically.
 
-| function | default (POSIX) | faster variants | notes |
-|---|---|---|---|
-| `str.lower S`, `str.upper S` | `tr` (a process) | `.bash` (`${1,,}`, `${1^^}`), `.zsh` (`${(L)1}`, `${(U)1}`) | bash 3 uses `tr`: case conversion needs bash 4 |
-| `str.trim S` | parameter expansion | none needed | removes leading and trailing white space |
-| `str.lstrip S PAT`, `str.rstrip S PAT` | `${1##$2}`, `${1%%$2}` | `.zsh` (`${~2}`: zsh does not treat `$2` as a glob otherwise) | removes the longest match of the glob PAT from the start or end |
-| `str.strip S PAT`, `str.stripall S PAT` | loop over positions (POSIX has no `${s/pat}`) | `.bash` (`${1/$2}`, `${1//$2}`), `.zsh` | first match, or every non-overlapping match; longest match at each position |
-| `str.trimquotes S` | loop | `.bash` (`${1//\'}`), `.zsh` sources it | removes every `'` and `"` |
-| `str.split S DELIM` | loop with `case` | none | prints the parts one per line; DELIM is literal text, not a pattern; empty parts are kept (`a,,b`; a trailing DELIM gives a trailing empty part); an empty DELIM gives the whole string |
-| `str.urlencode S` | loop; sets `LC_ALL=C` and restores it | none | encodes every byte except `A-Za-z0-9.~_-` as `%XX`; UTF-8 is encoded byte by byte; a high byte can come out sign-extended in dash, so the low byte of the hex is used |
-| `str.urldecode S` | loop with `$((0x..))` and an octal `printf` escape | none | `+` becomes a space; `%XX` is decoded; a `%` not followed by two hex digits is left alone |
-| `str.regex S RE [OUTVAR]` | `sed -E` (two processes) | `.bash`, `.bash3` (`[[ =~ ]]`, `BASH_REMATCH`), `.zsh` (`$match`) | extended regex; stores capture group 1 (empty if none) in OUTVAR or prints it; status 0 match, 1 no match, 2 bad OUTVAR or regex |
-| `str.words S ARRAYVAR` | splits and calls `array.declare` | `.bash`, `.bash3`, `.zsh` build the native array | splits on white space; the result is an `array.*` array, which is a native array in bash, bash 3 and zsh |
+Conventions for every function:
+
+- **Status:** 0 success or true; 1 false, not found or no match (an OUTVAR is then set to the empty
+  string, unless the table says otherwise); 2 usage error: wrong number of arguments, a bad OUTVAR or
+  array name (checked with `shlibs.isvarname`), or a number that is not an integer.
+- **Literal or pattern:** a SUB, PREFIX, SUFFIX or DELIM is literal text. A PAT is a glob pattern (bash
+  `case` syntax: `*`, `?`, `[...]`); pass it through `str.escape` to match text literally. A REGEX is a
+  POSIX extended regular expression.
+- **Characters:** lengths, positions and `?` count characters of the current locale (set `LC_ALL=C` for
+  bytes). `str.ord`, `str.chr`, `str.urlencode` and `str.urldecode` always work on bytes. The
+  character-class tests and `str.quote` are ASCII only, with the letters spelled out, because ranges such
+  as `[a-z]` can match other characters outside the C locale.
+- **Numbers** are read with `str.isint`, so `08` is eight (not a bad octal number) and `+3` is three.
+- **Arrays** made by `str.split`, `str.lines`, `str.words` and `str.rematch` are `array.*` arrays (see
+  lib/array/DESIGN.md), replaced each time; they are native arrays in bash, bash 3 and zsh.
+
+## Functions
+
+### Tests (status only)
+
+| function | meaning | files |
+|---|---|---|
+| `str.eq S1 S2` | equal; literal, glob characters are not patterns | default |
+| `str.ieq S1 S2` | equal ignoring case | default: equal or different-length strings are settled at once, otherwise both go through `str.lower` (a process each in `sh` and bash 3) |
+| `str.lt S1 S2`, `str.gt S1 S2` | S1 sorts before (after) S2 in byte order, the order `array.sort` uses (`B` before `a`, `10` before `9`) | default runs `expr` (one process: test(1) has no ordering in POSIX); `.bash` (`.bash3`, `.zsh` source it) uses `[[ < ]]` with `local LC_ALL=C`; `gt` calls `lt` |
+| `str.startswith S PREFIX`, `str.endswith S SUFFIX`, `str.contains S SUB` | literal; an empty PREFIX, SUFFIX or SUB is always found | default |
+| `str.match S PAT` | the whole of S matches the glob PAT | default; `.zsh` (`${~2}`) |
+| `str.isempty S` | S is empty; status 2 for no argument, so an unquoted empty variable is caught | default |
+| `str.isint S [OUTVAR]` | an optional `+` or `-` and digits; OUTVAR gets the value without sign or leading zeros (`-007` gives `-7`) | default |
+| `str.isdigit`, `str.isalpha`, `str.isalnum`, `str.isspace S` | not empty, and only digits / letters / both / white space (`[:space:]`) | default |
+| `str.isupper S`, `str.islower S` | Python's rule: at least one letter of that case and none of the other (`ABC-1` is upper, `123` is neither) | default |
+
+All tests return 2 unless given exactly the arguments shown.
+
+### Inspecting
+
+| function | meaning | files |
+|---|---|---|
+| `str.len S [OUTVAR]` | length in characters | default (`${#1}`) |
+| `str.index S SUB [OUTVAR]`, `str.rindex S SUB [OUTVAR]` | 0-based position of the first (last) SUB; status 1 if absent. An empty SUB is at 0 (at the end) | default |
+| `str.count S SUB [OUTVAR]` | non-overlapping occurrences from the left (`aaaa` holds `aa` twice); an empty SUB gives length + 1, as in Python | default |
+| `str.sub S START LEN [OUTVAR]` | LEN characters from START. Negative START counts from the end; LEN empty means to the end, negative LEN stops that many before the end (bash's `${s:START:LEN}`). Out-of-range positions are clamped, never an error | default cuts with a pattern of N `?` built by doubling; `.bash` (`.bash3`, `.zsh` source it) replaces only `__str_sub_take` with `${1:$2:$3}` |
+| `str.field S DELIM N [OUTVAR]` | field N (1-based, as in cut and awk); status 1 when S has fewer fields; empty DELIM is status 2 | default |
+| `str.ord S [OUTVAR]` | value 0-255 of the first byte of S, in the C locale (`é` gives 195) | one file: `shlibs.printf '%d' "'c"` |
+
+### Case
+
+| function | meaning | files |
+|---|---|---|
+| `str.lower S [OUTVAR]`, `str.upper S [OUTVAR]` | | default `tr` (a process; a `.` after S keeps trailing newlines); `.bash` (`${1,,}`), `.zsh` (`${(L)1}`). bash 3 uses the default: case conversion needs bash 4 |
+| `str.capitalize S [OUTVAR]` | first character upper case, the rest unchanged (bash's `${s^}`; Python also lowers the rest) | default: `str.upper` on one character; `.bash` (`${1^}`), `.zsh` |
+
+### Removing and replacing
+
+| function | meaning | files |
+|---|---|---|
+| `str.trim`, `str.ltrim`, `str.rtrim S [OUTVAR]` | remove white space (`[:space:]`) from both ends, the start, the end | default |
+| `str.lstrip S PAT [OUTVAR]`, `str.rstrip S PAT [OUTVAR]` | remove the longest match of PAT at the start (`${1##$2}`) or end (`${1%%$2}`) | default; `.zsh` (`${~2}`) |
+| `str.strip S PAT [OUTVAR]` | remove the first match of PAT (leftmost, longest there) | default only: `str.replace` with an empty replacement (see Decisions) |
+| `str.stripall S PAT [OUTVAR]` | remove every match (leftmost-longest, non-overlapping) | default: `str.replaceall` with an empty replacement; `.bash` (`${1//$2}`), `.zsh` |
+| `str.trimquotes S [OUTVAR]` | remove every `'` and `"` | default; `.bash` (`.zsh` sources it) |
+| `str.replace VAR PAT REP` | the first match of PAT in `$VAR` becomes the literal REP, stored back in VAR; status 1 no match (an empty PAT never matches), 2 bad VAR or argument count | default `${s%%PAT*}` and `${s##PAT}`; `.zsh` (`${~2}`) |
+| `str.replaceall VAR PAT REP` | every match, left to right, longest at each position, non-overlapping; REP is not searched again; an empty match (PAT `*`) moves on one character | as `replace` |
+
+### Building
+
+| function | meaning | files |
+|---|---|---|
+| `str.chr N [OUTVAR]` | the byte with value N, 1 to 255 (0 cannot be held in a variable) | one file: an octal escape through `shlibs.printf` |
+| `str.repeat S COUNT [OUTVAR]` | S repeated COUNT (0 or more) times, built by doubling | default |
+| `str.lpad`, `str.rpad`, `str.center S WIDTH CHAR [OUTVAR]` | pad with CHAR (one character; empty means a space) to WIDTH characters; `center` puts an odd remainder on the right; a longer S is unchanged | default, uses `str.repeat` |
+| `str.truncate S WIDTH SUFFIX [OUTVAR]` | S cut to WIDTH characters, SUFFIX (`...` or empty) taking the last ones; status 2 if SUFFIX is longer than WIDTH and S must be cut | default, uses `str.sub` |
+| `str.reverse S [OUTVAR]` | characters in reverse order | default (a loop); `.zsh` (`${(j::)${(@Oa)${(@s::)1}}}`) |
+| `str.dedent S [OUTVAR]` | remove the leading blanks (spaces, tabs) common to every non-blank line, like Python's `textwrap.dedent`; blank lines come out empty; a tab and a space are different | default |
+| `str.indent S PREFIX [OUTVAR]` | add PREFIX to every non-blank line (`textwrap.indent`) | default |
+| `str.wrap S WIDTH [OUTVAR]` | fill the words of S into lines of at most WIDTH characters (`textwrap.fill`); white space is collapsed, a longer word gets its own line | default |
+
+`dedent` and `indent` keep a trailing newline (visible in OUTVAR).
+
+### Splitting
+
+| function | meaning | files |
+|---|---|---|
+| `str.split S DELIM [ARRAYVAR]` | the parts into ARRAYVAR, or printed one per line. Empty parts are kept (`a,,b`; a trailing DELIM gives a trailing empty part); an empty DELIM gives the whole string | default: the parts are collected in the function's positional parameters, the one list POSIX has, then `array.push`ed |
+| `str.lines S ARRAYVAR` | the lines of S; a final newline does not start another line; the empty string has none | default, uses `str.split` |
+| `str.words S ARRAYVAR` | split on white space (space, tab, newline), empty fields dropped | default `set -- $1` with `set -f`; `.bash`, `.bash3`, `.zsh` build the native array |
+| `str.partition S DELIM HEADVAR TAILVAR`, `str.rpartition ...` | split at the first (last) DELIM; status 1 when absent, with HEAD = S (`rpartition`: TAIL = S) and the other empty, as Python does | default |
+
+### Regular expressions
+
+| function | meaning | files |
+|---|---|---|
+| `str.regex S REGEX [OUTVAR]` | capture group 1 (empty if none) in OUTVAR or printed; status 0 match, 1 no match, 2 bad OUTVAR or REGEX | default `sed -E` (two processes); `.bash`, `.bash3` (`[[ =~ ]]`, `BASH_REMATCH`), `.zsh` (`$match`) |
+| `str.rematch S REGEX ARRAYVAR` | the match (element 0) and every group (1, 2, ...; empty when it took no part) into ARRAYVAR | default `sed -E`, at most nine groups; `.bash`, `.bash3` (`BASH_REMATCH`), `.zsh` (`$MATCH`, `$match`) |
+| `str.resub S REGEX REP [OUTVAR]` | every match replaced by REP in sed syntax (`&`, `\1` to `\9`, `\&`, `\\`); status 0 whether or not it matched, 2 for a bad REGEX or REP | one file: `sed -E` in every shell (see Decisions) |
+
+The `sed` versions treat S line by line (`^` and `$` match at each line), and S must not hold the bytes
+`\001`, `\036` or `\037`, which mark the match.
+
+### Encoding and quoting
+
+| function | meaning | files |
+|---|---|---|
+| `str.base64enc S [OUTVAR]`, `str.base64dec TEXT [OUTVAR]` | Base64 of the bytes of S (RFC 4648, `=` padding, no line breaks), and back; `base64dec` returns 1 for bad Base64 or a result with a NUL byte | one file each, on `bytes.fromstr` + `bytes.b64enc` and `bytes.b64dec` + `bytes.tostr` (lib/bytes); `fromstr` runs `od` in `sh` |
+| `str.escape S [OUTVAR]` | backslash in front of every character that is special in a glob in any shell: `\ * ? [ ] ( ) \| < > ^ # ~ !`. The result matches S literally as a PAT | default |
+| `str.quote S [OUTVAR]` | S quoted so `eval` reads it back as one word, like Python's `shlex.quote`: safe strings (`A-Za-z0-9@%+=:,./_-`) as they are, `''` for empty, otherwise single quotes with `'` as `'\''`. The same in every shell, unlike `printf %q` | default |
+| `str.urlencode S [OUTVAR]` | every byte except `A-Za-z0-9.~_-` as `%XX`, byte by byte in the C locale (UTF-8 is encoded as its bytes) | one file: unreserved runs copied in one step, ASCII punctuation from a table, other bytes through `shlibs.printf '%02X' "'c"` |
+| `str.urldecode S [OUTVAR]` | `+` becomes a space, `%XX` is decoded; a `%` not followed by two hex digits, and `%00`, are left as they are | the result is built as a printf format (literal `%` and `\` doubled, escapes as `\ooo`) and formatted once with `shlibs.printf`; one file |
 
 ## Decisions and limits
 
+- **Variants that override one helper.** Where only one step needs a faster shell feature, the default
+  is written around a small helper (`__str_sub_take`) and the `.bash` file sources the default and
+  redefines that helper, so the logic exists once.
+- **No `$(printf)`.** `ord`, `chr`, `urlencode`, `urldecode` and the marker bytes of `regex`, `rematch` and
+  `resub` format through `shlibs.printf` (lib/shlibs/DESIGN.md): `printf -v` in bash and zsh, a printf in
+  shell code in `sh`. They used to have `.bash`, `.bash3` and `.zsh` files only to swap `$(printf)` for
+  `printf -v`; those were removed, and `sh` lost a subshell per call (`ord` 0.75 ms to about 0.24 ms).
+- **No `${s/PAT/REP}` anywhere** (only `${s//PAT}` with an empty replacement in `stripall.bash` and
+  `.zsh`). It differs between shells: a PAT from a variable that starts with `#` or `%` is an anchor in
+  bash but literal in zsh; an unquoted `&` in REP is the matched text in bash 5.2+ (`patsub_replacement`);
+  a quoted REP keeps its quote characters in bash 3.2; an empty PAT inserts REP in zsh; `*` does not match
+  an empty value in bash 3.2. The POSIX `${s%%PAT*}` (what precedes the leftmost match) and `${s##PAT}`
+  (drop the longest match there) behave the same everywhere, and `strip`, `replace` and `replaceall` are
+  built on them. `strip.bash` used `${1/$2}` and anchored `#` and `%` patterns in bash 4+; it was removed.
+  `${1//$2}` is safe: after `//` a `#` or `%` is literal.
 - **`str.regex` default** exists because POSIX has no regular expressions. It marks the leftmost match
   with control characters through `sed -E`, retrying without `\1` when the regex has no group.
-  The subject must be a single line; `^` and `$` match per line. Where `[[ =~ ]]` exists the native
-  versions are used, because a process per call is slow (docopt makes about 15 calls per parse).
-- **`str.words` and arrays:** the result is an `array.*` array (see lib/array/DESIGN.md), so callers
-  read it with `array.get` or, in bash-family code such as docopt, natively. `lib/str/__init__` imports
-  `array` for it.
-- **zsh:** an unquoted `$2` in `${1##$2}` is not a glob; `${~2}` makes it one. `set -A name --foo` drops
-  a first word starting with `-`, so the zsh version assigns with `name=(...)`.
-- A subshell-free call is possible for none of the POSIX-default functions that use `tr`, `sed` or
-  `date`; use the native variants' shells for hot paths.
+  `str.rematch` does the same with every group; the number of `(` in REGEX is an upper bound on the
+  groups (some are escaped or in brackets) and is lowered until sed accepts the `\N` references.
+  Where `[[ =~ ]]` exists the native versions are used, because a process per call is slow (docopt makes
+  about 15 calls per parse).
+- **Bad regex in zsh.** zsh's `[[ =~ ]]` returns 1 both for no match and for a regex that does not
+  compile (bash returns 2). On a failed match `regex.zsh` checks the regex once, in a subshell, and keeps
+  the answer in the associative array `__str_regex_valid`, so status 2 costs a fork only the first time.
+  `rematch.zsh` asks `str.regex` on a failed match.
+- **`str.resub` runs sed in every shell.** A native loop over `[[ =~ ]]` cannot find where each match
+  starts: `BASH_REMATCH` gives the matched text, not its position, and the first occurrence of that text
+  is not always the match (`ab$` in `abab`). Trailing newlines of S are lost.
+- **`str.lt`** needs a process in `sh`: POSIX test(1) has no `<`. bash 4.1+ compares in the locale's
+  collation, hence `local LC_ALL=C`.
+- **`str.words` and IFS.** The bash and default versions set IFS to white space for the split; `words.zsh`
+  makes IFS local, because zsh's `${=1}` splits on the caller's IFS.
+- **zsh:** an unquoted `$2` in `${1##$2}` is not a glob; `${~2}` makes it one. `set -A name --foo` drops a
+  first word starting with `-`, so the zsh versions assign with `name=(...)`. `$match` is unset, not empty,
+  when a regex has no groups, and `"${match[@]}"` then gives one empty word. Nested expansions inside
+  double quotes are scalars unless flagged `@`. The zsh functions that expand arrays set
+  `localoptions noksharrays`, so they work under `shlibs.compat`.
+- **Processes that remain in `sh`:** `lower`, `upper`, `capitalize`, `ieq` (only for different strings
+  of equal length) through `tr`; `lt`, `gt` through `expr`; `regex`, `rematch`, `resub` through `sed`;
+  nothing else (`ord`, `chr`, `urlencode` and `urldecode` start no process in any shell). bash 3 also runs
+  `tr` for the case functions. Use the native shells for hot paths.
 
 ## Tests
 

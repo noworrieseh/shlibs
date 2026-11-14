@@ -8,9 +8,10 @@
 # Portable default: POSIX has no regular expressions in the shell, so this runs sed -E (two
 # processes), marking the leftmost match.  STRING must be a single line.  The .bash, .bash3 and
 # .zsh versions use the shell's own matching.
-__str_regex_D=$(printf '\001')
-__str_regex_RS=$(printf '\036')
-__str_regex_US=$(printf '\037')
+shlibs.import shlibs.printf
+shlibs.printf __str_regex_D '\001'
+shlibs.printf __str_regex_RS '\036'
+shlibs.printf __str_regex_US '\037'
 
 __str_regex() {
     __str_regex_out=$(printf '%s\n' "$1" | sed -E "s${__str_regex_D}$2${__str_regex_D}${__str_regex_RS}\\1${__str_regex_US}${__str_regex_D}" 2>/dev/null)

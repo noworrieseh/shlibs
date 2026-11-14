@@ -1,0 +1,67 @@
+
+shlibs.import sys.endian
+
+# bytes.calcsize FORMAT [OUTVAR]   the number of bytes FORMAT describes (see bytes.pack), in OUTVAR
+# or printed.  Status 2 for a bad FORMAT or OUTVAR name.
+#
+# FORMAT, like Python's struct module with standard sizes and no alignment:
+#   first character  < little-endian (the default), > or ! big-endian, @ or = this machine's order
+#   items            an optional count, then a code; white space between items is ignored
+#     x  pad byte (no value)            c  one-byte string            ?  boolean (1 byte)
+#     b B  int8 / uint8                 h H  int16 / uint16           i I l L  int32 / uint32
+#     q Q  int64 / uint64               s  string: the count is its length ("8s"), not a repeat
+#
+# The parser, shared by bytes.pack and bytes.unpack: __bytes_fmt_begin FORMAT sets the byte order
+# (__bytes_fmt_big is 1 for big-endian); each __bytes_fmt_next sets the next item's code
+# (__bytes_fmt_code), count (__bytes_fmt_n) and bytes per value (__bytes_fmt_size), with status 1 at
+# the end of FORMAT and 2 for a bad item.
+__bytes_fmt_begin() {
+    __bytes_fmt_rest=$1
+    __bytes_fmt_big=0
+    case $1 in
+        '<'*) __bytes_fmt_rest=${1#?} ;;
+        '>'*|'!'*) __bytes_fmt_rest=${1#?}; __bytes_fmt_big=1 ;;
+        '@'*|'='*)
+            __bytes_fmt_rest=${1#?}
+            sys.endian __bytes_fmt_e
+            [ "$__bytes_fmt_e" != big ] || __bytes_fmt_big=1
+            ;;
+    esac
+}
+
+__bytes_fmt_next() {
+    __bytes_fmt_rest=${__bytes_fmt_rest#"${__bytes_fmt_rest%%[![:space:]]*}"}
+    [ -n "$__bytes_fmt_rest" ] || return 1
+    __bytes_fmt_n=${__bytes_fmt_rest%%[!0123456789]*}
+    __bytes_fmt_rest=${__bytes_fmt_rest#"$__bytes_fmt_n"}
+    if [ -z "$__bytes_fmt_n" ]; then
+        __bytes_fmt_n=1
+    else
+        __bytes_fmt_n=${__bytes_fmt_n#"${__bytes_fmt_n%%[!0]*}"}
+        __bytes_fmt_n=${__bytes_fmt_n:-0}
+    fi
+    __bytes_fmt_code=${__bytes_fmt_rest%"${__bytes_fmt_rest#?}"}
+    __bytes_fmt_rest=${__bytes_fmt_rest#?}
+    case $__bytes_fmt_code in
+        x|c|b|B|'?'|s) __bytes_fmt_size=1 ;;
+        h|H) __bytes_fmt_size=2 ;;
+        i|I|l|L) __bytes_fmt_size=4 ;;
+        q|Q) __bytes_fmt_size=8 ;;
+        *) return 2 ;;
+    esac
+    return 0
+}
+
+__bytes_calcsize() {
+    [ $# -ge 1 ] || return 2
+    __bytes_fmt_begin "$1"
+    __bytes_calcsize_t=0
+    while :; do
+        __bytes_fmt_next
+        __bytes_calcsize_rc=$?
+        [ "$__bytes_calcsize_rc" -eq 0 ] || break
+        __bytes_calcsize_t=$((__bytes_calcsize_t + __bytes_fmt_n * __bytes_fmt_size))
+    done
+    [ "$__bytes_calcsize_rc" -eq 1 ] || return 2
+    __shlibs_retvar "$2" "$__bytes_calcsize_t"
+}

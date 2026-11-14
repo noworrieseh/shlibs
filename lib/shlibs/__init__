@@ -10,10 +10,9 @@ shlibs.import shlibs.map
 shlibs.import shlibs.basename
 shlibs.import shlibs.register
 shlibs.import shlibs.hasmodule
-# retvar and compat come before cmdline: cmdline imports docopt, which needs them
 shlibs.import shlibs.retvar
+shlibs.import shlibs.printf   # after retvar: str and others store formatted text with it
 shlibs.import shlibs.compat
-shlibs.import shlibs.cmdline
 shlibs.import shlibs.dirname
 shlibs.import shlibs.getfunc
 shlibs.import shlibs.pwd

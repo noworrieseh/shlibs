@@ -1,4 +1,4 @@
 
 __str_stripall() {
-    printf '%s\n' "${1//${~2}}"
+    __shlibs_retvar "$3" "${1//${~2}}"
 }

@@ -1,0 +1,60 @@
+
+shlibs.import env.rand
+
+# cmd.mktemp [-d] [-p DIR] [-v VAR] [PREFIX]
+#
+# Like mktemp: create a new file (a directory with -d) that no other process can have created
+# first, readable and writable by the owner only (mode 600, or 700 for a directory), and give its
+# path, stored in VAR or printed.  The name is DIR/PREFIX.<pid>.<random>; DIR defaults to $TMPDIR,
+# then /tmp, and PREFIX to tmp.  Unlike mktemp it takes a PREFIX, not a template with XXXXXX, so it
+# behaves the same on BSD and GNU systems.  The caller removes the file.  Status 0; 1 when DIR is
+# not a writable directory or no name could be created in 100 tries; 2 for a bad option, a bad VAR
+# name, or a PREFIX that holds a /.
+#
+# One file for every shell.  Each try runs in a subshell with umask 077: a file is created with
+# noclobber (set -C), under which the shells open it with O_EXCL, so an existing file is never
+# reused; a directory with mkdir, which fails if the name exists.  The caller's umask and options
+# are left alone.  The subshell (and mkdir) are the processes.
+__cmd_mktemp() {
+    __cmd_mktemp_oi=$OPTIND
+    __cmd_mktemp_var=
+    __cmd_mktemp_dir=
+    __cmd_mktemp_d=0
+    OPTIND=1
+    while getopts ":dp:v:" __cmd_mktemp_opt; do
+        case $__cmd_mktemp_opt in
+            d) __cmd_mktemp_d=1 ;;
+            p) __cmd_mktemp_dir=$OPTARG ;;
+            v) __cmd_mktemp_var=$OPTARG ;;
+            *) OPTIND=$__cmd_mktemp_oi; return 2 ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+    OPTIND=$__cmd_mktemp_oi
+    [ $# -le 1 ] || return 2
+    __cmd_mktemp_pre=${1:-tmp}
+    case $__cmd_mktemp_pre in */*) return 2 ;; esac
+    if [ -n "$__cmd_mktemp_var" ]; then
+        shlibs.isvarname "$__cmd_mktemp_var" || return 2
+    fi
+    __cmd_mktemp_dir=${__cmd_mktemp_dir:-${TMPDIR:-/tmp}}
+    [ -d "$__cmd_mktemp_dir" ] && [ -w "$__cmd_mktemp_dir" ] || return 1
+    __cmd_mktemp_dir=${__cmd_mktemp_dir%/}
+    __cmd_mktemp_i=0
+    while [ "$__cmd_mktemp_i" -lt 100 ]; do
+        env.rand __cmd_mktemp_r1
+        env.rand __cmd_mktemp_r2
+        __cmd_mktemp_f=$__cmd_mktemp_dir/$__cmd_mktemp_pre.$$.$__cmd_mktemp_r1$__cmd_mktemp_r2
+        if [ "$__cmd_mktemp_d" = 1 ]; then
+            (umask 077; command mkdir -- "$__cmd_mktemp_f") 2>/dev/null
+        else
+            (umask 077; set -C; : >"$__cmd_mktemp_f") 2>/dev/null
+        fi
+        if [ $? -eq 0 ]; then
+            __shlibs_retvar "$__cmd_mktemp_var" "$__cmd_mktemp_f"
+            return
+        fi
+        __cmd_mktemp_i=$((__cmd_mktemp_i + 1))
+    done
+    return 1
+}

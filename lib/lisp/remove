@@ -1,0 +1,46 @@
+
+shlibs.import array.length
+shlibs.import array.get
+shlibs.import array.set
+shlibs.import array.pop
+shlibs.import array.clear
+shlibs.import array.push
+
+# lisp.remove VALUE LIST DST   a copy of LIST without every element equal to VALUE, in DST
+# (created, or replaced); the order of the others is kept.  Status 0 whether or not VALUE
+# was present.  DST may be LIST, which removes in place.
+__lisp_remove() {
+    [ $# -eq 3 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    shlibs.isvarname "$3" || return 2
+    array.length "$2" __lisp_remove_n || return $?
+    if [ "$2" = "$3" ]; then
+        __lisp_remove_w=0
+        __lisp_remove_i=0
+        while [ "$__lisp_remove_i" -lt "$__lisp_remove_n" ]; do
+            array.get "$3" "$__lisp_remove_i" __lisp_remove_v || return $?
+            if [ "$__lisp_remove_v" != "$1" ]; then
+                if [ "$__lisp_remove_w" -ne "$__lisp_remove_i" ]; then
+                    array.set "$3" "$__lisp_remove_w" "$__lisp_remove_v" || return $?
+                fi
+                __lisp_remove_w=$((__lisp_remove_w + 1))
+            fi
+            __lisp_remove_i=$((__lisp_remove_i + 1))
+        done
+        while [ "$__lisp_remove_w" -lt "$__lisp_remove_n" ]; do
+            array.pop "$3" __lisp_remove_v || return $?
+            __lisp_remove_n=$((__lisp_remove_n - 1))
+        done
+        return 0
+    fi
+    array.clear "$3" || return $?
+    __lisp_remove_i=0
+    while [ "$__lisp_remove_i" -lt "$__lisp_remove_n" ]; do
+        array.get "$2" "$__lisp_remove_i" __lisp_remove_v || return $?
+        if [ "$__lisp_remove_v" != "$1" ]; then
+            array.push "$3" "$__lisp_remove_v" || return $?
+        fi
+        __lisp_remove_i=$((__lisp_remove_i + 1))
+    done
+    return 0
+}

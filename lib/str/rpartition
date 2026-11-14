@@ -1,0 +1,23 @@
+
+# str.rpartition STRING DELIMITER HEADVAR TAILVAR
+#
+# Split STRING at the last occurrence of the literal text DELIMITER: HEADVAR gets what comes before
+# it and TAILVAR what comes after (like Python's str.rpartition, without the middle).  Status 0 when
+# DELIMITER occurs; 1 when it does not, with HEADVAR empty and TAILVAR set to STRING; 2 for an empty
+# DELIMITER, a bad variable name, or not exactly four arguments.
+__str_rpartition() {
+    [ $# -eq 4 ] || return 2
+    [ -n "$2" ] || return 2
+    shlibs.isvarname "$3" || return 2
+    shlibs.isvarname "$4" || return 2
+    case $1 in
+        *"$2"*)
+            __shlibs_retvar "$3" "${1%"$2"*}"
+            __shlibs_retvar "$4" "${1##*"$2"}"
+            return 0
+            ;;
+    esac
+    __shlibs_retvar "$3" ''
+    __shlibs_retvar "$4" "$1"
+    return 1
+}

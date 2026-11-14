@@ -1,0 +1,25 @@
+
+shlibs.import bytes.valid
+
+# bytes.eq A B   status 0 when the byte arrays A and B are equal, 1 when they are not, 2 for a bad
+# name or an array that is not a byte array.  Arrays of the same length are compared in constant
+# time: every byte is looked at whatever the first difference, so the time does not tell where
+# the arrays differ (for comparing secrets such as MACs).  Arrays of different lengths are unequal
+# at once.
+__bytes_eq() {
+    [ $# -eq 2 ] || return 2
+    bytes.valid "$1" __bytes_eq_a || return 2
+    bytes.valid "$2" __bytes_eq_b || return 2
+    eval "set -- $__bytes_eq_a"
+    __bytes_eq_n=$#
+    eval "set -- $__bytes_eq_b"
+    [ "$__bytes_eq_n" -eq $# ] || return 1
+    eval "set -- $__bytes_eq_a $__bytes_eq_b"
+    __bytes_eq_d=0
+    __bytes_eq_i=1
+    while [ "$__bytes_eq_i" -le "$__bytes_eq_n" ]; do
+        eval "__bytes_eq_d=\$((__bytes_eq_d | (\${$__bytes_eq_i} ^ \${$((__bytes_eq_i + __bytes_eq_n))})))"
+        __bytes_eq_i=$((__bytes_eq_i + 1))
+    done
+    [ "$__bytes_eq_d" -eq 0 ]
+}

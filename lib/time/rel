@@ -1,0 +1,47 @@
+shlibs.import time.now
+shlibs.import str.isint
+
+# time.rel EPOCH [OUTVAR]   a short relative time such as "3 hours ago", "in 2 days" or "now",
+# in OUTVAR or printed.  The largest whole unit is used: seconds, minutes, hours, days, weeks or
+# 365-day years.  Status 0; 2 for a bad EPOCH or OUTVAR name.
+__time_rel() {
+    [ $# -ge 1 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __str_isint_n "$1" || return 2
+    __time_rel_epoch=$__str_isint_d
+    time.now __time_rel_now
+    __time_rel_now=$((__time_rel_now / 1000000))
+    __time_rel_diff=$((__time_rel_epoch - __time_rel_now))
+    __time_rel_abs=$__time_rel_diff
+    [ "$__time_rel_abs" -lt 0 ] && __time_rel_abs=$(( -__time_rel_abs ))
+    if [ "$__time_rel_abs" -lt 60 ]; then
+        __time_rel_n=$__time_rel_abs
+        __time_rel_unit=second
+    elif [ "$__time_rel_abs" -lt 3600 ]; then
+        __time_rel_n=$((__time_rel_abs / 60))
+        __time_rel_unit=minute
+    elif [ "$__time_rel_abs" -lt 86400 ]; then
+        __time_rel_n=$((__time_rel_abs / 3600))
+        __time_rel_unit=hour
+    elif [ "$__time_rel_abs" -lt 604800 ]; then
+        __time_rel_n=$((__time_rel_abs / 86400))
+        __time_rel_unit=day
+    elif [ "$__time_rel_abs" -lt 31536000 ]; then
+        __time_rel_n=$((__time_rel_abs / 604800))
+        __time_rel_unit=week
+    else
+        __time_rel_n=$((__time_rel_abs / 31536000))
+        __time_rel_unit=year
+    fi
+    if [ "$__time_rel_diff" -eq 0 ]; then
+        __time_rel_v=now
+    else
+        [ "$__time_rel_n" -eq 1 ] || __time_rel_unit=${__time_rel_unit}s
+        if [ "$__time_rel_diff" -lt 0 ]; then
+            __time_rel_v="$__time_rel_n $__time_rel_unit ago"
+        else
+            __time_rel_v="in $__time_rel_n $__time_rel_unit"
+        fi
+    fi
+    __shlibs_retvar "$2" "$__time_rel_v"
+}

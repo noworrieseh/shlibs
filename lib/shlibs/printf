@@ -1,0 +1,529 @@
+
+# shlibs.printf OUTVAR FORMAT [ARG...]
+#
+# printf that can store its result: the formatted text goes into the variable OUTVAR, or is printed
+# (with no newline added, as printf does) when OUTVAR is empty.  OUTVAR comes first, as in printf -v,
+# because the arguments are open-ended.  Status 0; 1 for an invalid number or conversion (the output
+# up to it is kept); 2 for a bad OUTVAR name or no FORMAT.
+#
+# Every shell gives the same result for this subset (see lib/shlibs/DESIGN.md for the rest, which
+# the shells' own printf commands do not agree on):
+#   conversions  %% %s %b %c %d %i %u %o %x %X, and %e %E %f %F %g %G %a %A
+#   flags        - + space # 0 (0 only for numbers), a width and a precision, either may be *
+#   escapes      \\ \a \b \f \n \r \t \v \ooo (1 to 3 octal digits) \xHH (1 or 2 hex digits) in
+#                FORMAT; in a %b argument the same, \0ooo, and \c, which ends all output
+#   numbers      decimal, 0x hex, 0 octal, an optional sign, or 'c / "c for the value of byte c
+# Missing arguments count as empty (0 for numbers); left-over arguments run FORMAT again, as POSIX
+# says.  It always works in the C locale: widths, precisions and %c count bytes, and 'c gives the
+# byte's value, 0 to 255.  A NUL byte cannot be stored, so its effect is unspecified.
+#
+# Portable default: a printf written in shell code, so storing the result costs no subshell.  Bytes
+# made by escapes and 'c values come from a table of the bytes 1 to 255, built the first time it is
+# needed with one $(printf).  Only the floating-point conversions run the real printf, in a
+# subshell, because shell arithmetic has no fractions.  printf.bash and printf.zsh use printf -v.
+
+__shlibs_pf_init() {
+    # __shlibs_pf_tab: the bytes 1-255 in order; __shlibs_pf_bN: byte N.  Called in the C locale.
+    __shlibs_pf_f=
+    __shlibs_pf_i=1
+    while [ "$__shlibs_pf_i" -le 255 ]; do
+        __shlibs_pf_f=$__shlibs_pf_f\\$((__shlibs_pf_i / 64))$((__shlibs_pf_i / 8 % 8))$((__shlibs_pf_i % 8))
+        __shlibs_pf_i=$((__shlibs_pf_i + 1))
+    done
+    __shlibs_pf_tab=$(printf "$__shlibs_pf_f.")
+    __shlibs_pf_tab=${__shlibs_pf_tab%.}
+    __shlibs_pf_f=$__shlibs_pf_tab
+    __shlibs_pf_i=1
+    while [ -n "$__shlibs_pf_f" ]; do
+        __shlibs_pf_t=${__shlibs_pf_f#?}
+        eval "__shlibs_pf_b$__shlibs_pf_i=\${__shlibs_pf_f%\"\$__shlibs_pf_t\"}"
+        __shlibs_pf_f=$__shlibs_pf_t
+        __shlibs_pf_i=$((__shlibs_pf_i + 1))
+    done
+}
+
+# __shlibs_pf_esc MODE TEXT   TEXT with its escapes expanded, in __shlibs_pf_r.  MODE f is FORMAT
+# text, b a %b argument (\0ooo, and \c sets __shlibs_pf_stop).  An unknown escape is kept as it is.
+__shlibs_pf_esc() {
+    __shlibs_pf_s=$2
+    __shlibs_pf_r=
+    while :; do
+        case $__shlibs_pf_s in
+            *\\*) ;;
+            *)
+                __shlibs_pf_r=$__shlibs_pf_r$__shlibs_pf_s
+                return 0
+                ;;
+        esac
+        __shlibs_pf_r=$__shlibs_pf_r${__shlibs_pf_s%%\\*}
+        __shlibs_pf_s=${__shlibs_pf_s#*\\}
+        __shlibs_pf_v=
+        case $__shlibs_pf_s in
+            '') __shlibs_pf_r=$__shlibs_pf_r\\ ;;
+            \\*) __shlibs_pf_r=$__shlibs_pf_r\\; __shlibs_pf_s=${__shlibs_pf_s#?} ;;
+            a*) __shlibs_pf_v=7; __shlibs_pf_s=${__shlibs_pf_s#?} ;;
+            b*) __shlibs_pf_v=8; __shlibs_pf_s=${__shlibs_pf_s#?} ;;
+            e*|E*) __shlibs_pf_v=27; __shlibs_pf_s=${__shlibs_pf_s#?} ;;
+            f*) __shlibs_pf_v=12; __shlibs_pf_s=${__shlibs_pf_s#?} ;;
+            n*) __shlibs_pf_v=10; __shlibs_pf_s=${__shlibs_pf_s#?} ;;
+            r*) __shlibs_pf_v=13; __shlibs_pf_s=${__shlibs_pf_s#?} ;;
+            t*) __shlibs_pf_v=9; __shlibs_pf_s=${__shlibs_pf_s#?} ;;
+            v*) __shlibs_pf_v=11; __shlibs_pf_s=${__shlibs_pf_s#?} ;;
+            c*)
+                if [ "$1" = b ]; then
+                    __shlibs_pf_stop=1
+                    return 0
+                fi
+                __shlibs_pf_r=$__shlibs_pf_r\\
+                ;;
+            x[0-9A-Fa-f]*)
+                __shlibs_pf_s=${__shlibs_pf_s#x}
+                case $__shlibs_pf_s in
+                    [0-9A-Fa-f][0-9A-Fa-f]*) __shlibs_pf_d=${__shlibs_pf_s%"${__shlibs_pf_s#??}"} ;;
+                    *) __shlibs_pf_d=${__shlibs_pf_s%"${__shlibs_pf_s#?}"} ;;
+                esac
+                __shlibs_pf_s=${__shlibs_pf_s#"$__shlibs_pf_d"}
+                __shlibs_pf_v=$((0x$__shlibs_pf_d))
+                ;;
+            [0-7]*)
+                if [ "$1" = b ]; then
+                    case $__shlibs_pf_s in 0*) __shlibs_pf_s=${__shlibs_pf_s#0} ;; esac
+                fi
+                case $__shlibs_pf_s in
+                    [0-7][0-7][0-7]*) __shlibs_pf_d=${__shlibs_pf_s%"${__shlibs_pf_s#???}"} ;;
+                    [0-7][0-7]*) __shlibs_pf_d=${__shlibs_pf_s%"${__shlibs_pf_s#??}"} ;;
+                    [0-7]*) __shlibs_pf_d=${__shlibs_pf_s%"${__shlibs_pf_s#?}"} ;;
+                    *) __shlibs_pf_d=0 ;;   # \0 alone in %b
+                esac
+                __shlibs_pf_s=${__shlibs_pf_s#"$__shlibs_pf_d"}
+                __shlibs_pf_v=$((0$__shlibs_pf_d & 255))
+                ;;
+            *) __shlibs_pf_r=$__shlibs_pf_r\\ ;;
+        esac
+        if [ -n "$__shlibs_pf_v" ]; then
+            # a NUL byte cannot be stored: it is dropped
+            [ "$__shlibs_pf_v" -eq 0 ] || eval "__shlibs_pf_r=\$__shlibs_pf_r\$__shlibs_pf_b$__shlibs_pf_v"
+        fi
+    done
+}
+
+# __shlibs_pf_int ARG   ARG read as a number, in __shlibs_pf_n; status 1 when it is not one (the
+# value is then 0)
+__shlibs_pf_int() {
+    __shlibs_pf_s=${1#"${1%%[![:blank:]]*}"}
+    __shlibs_pf_n=0
+    case $__shlibs_pf_s in
+        '') return 0 ;;
+        [\'\"]*)
+            __shlibs_pf_s=${__shlibs_pf_s#?}
+            [ -n "$__shlibs_pf_s" ] || return 0
+            __shlibs_pf_t=${__shlibs_pf_tab%%"${__shlibs_pf_s%"${__shlibs_pf_s#?}"}"*}
+            __shlibs_pf_n=$((${#__shlibs_pf_t} + 1))
+            return 0
+            ;;
+    esac
+    __shlibs_pf_t=
+    case $__shlibs_pf_s in
+        [-+]*)
+            __shlibs_pf_t=${__shlibs_pf_s%"${__shlibs_pf_s#?}"}
+            __shlibs_pf_s=${__shlibs_pf_s#?}
+            ;;
+    esac
+    case $__shlibs_pf_s in
+        0[xX]*)
+            case ${__shlibs_pf_s#??} in ''|*[!0-9A-Fa-f]*) return 1 ;; esac
+            ;;
+        0*)
+            case $__shlibs_pf_s in *[!01234567]*) return 1 ;; esac
+            ;;
+        *)
+            case $__shlibs_pf_s in ''|*[!0123456789]*) return 1 ;; esac
+            ;;
+    esac
+    __shlibs_pf_n=$(($__shlibs_pf_t$__shlibs_pf_s))
+}
+
+# __shlibs_pf_cut STRING N   the first N bytes of STRING, in __shlibs_pf_r
+__shlibs_pf_cut() {
+    __shlibs_pf_q=
+    __shlibs_pf_k=$2
+    while [ "$__shlibs_pf_k" -gt 0 ]; do
+        __shlibs_pf_q=$__shlibs_pf_q?
+        __shlibs_pf_k=$((__shlibs_pf_k - 1))
+    done
+    __shlibs_pf_r=${1#$__shlibs_pf_q}
+    __shlibs_pf_r=${1%"$__shlibs_pf_r"}
+}
+
+# __shlibs_pf_fill CHAR N   CHAR repeated N times, in __shlibs_pf_z
+__shlibs_pf_fill() {
+    __shlibs_pf_z=
+    __shlibs_pf_k=$2
+    while [ "$__shlibs_pf_k" -gt 0 ]; do
+        __shlibs_pf_z=$__shlibs_pf_z$1
+        __shlibs_pf_k=$((__shlibs_pf_k - 1))
+    done
+}
+
+# __shlibs_pf_digits N CONV   the digits of N for CONV (d i u o x X: u, o, x and X read a negative
+# N as the 64-bit unsigned number it stands for), in __shlibs_pf_r; no sign
+__shlibs_pf_digits() {
+    __shlibs_pf_n=$1
+    __shlibs_pf_r=
+    case $2 in
+        d|i)
+            __shlibs_pf_r=${1#-}
+            return 0
+            ;;
+        u)
+            if [ "$__shlibs_pf_n" -lt 0 ]; then
+                __shlibs_pf_k=$(( (__shlibs_pf_n >> 1 & 0x7FFFFFFFFFFFFFFF) / 5 ))
+                __shlibs_pf_r=$__shlibs_pf_k$((__shlibs_pf_n - __shlibs_pf_k * 10))
+            else
+                __shlibs_pf_r=$__shlibs_pf_n
+            fi
+            return 0
+            ;;
+        o) __shlibs_pf_k=3 ;;
+        *) __shlibs_pf_k=4 ;;
+    esac
+    if [ "$__shlibs_pf_n" -lt 0 ]; then
+        # walk the 64 bits from the top, 3 or 4 at a time
+        if [ "$__shlibs_pf_k" -eq 3 ]; then
+            __shlibs_pf_r=1
+            __shlibs_pf_i=60
+        else
+            __shlibs_pf_i=60
+        fi
+        while [ "$__shlibs_pf_i" -ge 0 ]; do
+            __shlibs_pf_d=$(( (__shlibs_pf_n >> __shlibs_pf_i) & ((1 << __shlibs_pf_k) - 1) ))
+            __shlibs_pf_hex "$__shlibs_pf_d" "$2"
+            __shlibs_pf_i=$((__shlibs_pf_i - __shlibs_pf_k))
+        done
+        return 0
+    fi
+    [ "$__shlibs_pf_n" -gt 0 ] || { __shlibs_pf_r=0; return 0; }
+    while [ "$__shlibs_pf_n" -gt 0 ]; do
+        __shlibs_pf_d=$(( __shlibs_pf_n & ((1 << __shlibs_pf_k) - 1) ))
+        __shlibs_pf_n=$(( __shlibs_pf_n >> __shlibs_pf_k ))
+        __shlibs_pf_t=$__shlibs_pf_r
+        __shlibs_pf_r=
+        __shlibs_pf_hex "$__shlibs_pf_d" "$2"
+        __shlibs_pf_r=$__shlibs_pf_r$__shlibs_pf_t
+    done
+}
+
+# __shlibs_pf_hex DIGIT CONV   append the digit (0-15) to __shlibs_pf_r, in upper case for X
+__shlibs_pf_hex() {
+    case $1 in
+        [0-9]) __shlibs_pf_r=$__shlibs_pf_r$1 ;;
+        *)
+            case $2$1 in
+                x10) __shlibs_pf_r=${__shlibs_pf_r}a ;; x11) __shlibs_pf_r=${__shlibs_pf_r}b ;;
+                x12) __shlibs_pf_r=${__shlibs_pf_r}c ;; x13) __shlibs_pf_r=${__shlibs_pf_r}d ;;
+                x14) __shlibs_pf_r=${__shlibs_pf_r}e ;; x15) __shlibs_pf_r=${__shlibs_pf_r}f ;;
+                X10) __shlibs_pf_r=${__shlibs_pf_r}A ;; X11) __shlibs_pf_r=${__shlibs_pf_r}B ;;
+                X12) __shlibs_pf_r=${__shlibs_pf_r}C ;; X13) __shlibs_pf_r=${__shlibs_pf_r}D ;;
+                X14) __shlibs_pf_r=${__shlibs_pf_r}E ;; X15) __shlibs_pf_r=${__shlibs_pf_r}F ;;
+            esac
+            ;;
+    esac
+}
+
+# __shlibs_pf_C   switch to the C locale for the rest of the call (once): needed wherever bytes are
+# counted or matched (widths, precisions, %c, 'c), not for copying text
+__shlibs_pf_C() {
+    [ "$__shlibs_pf_inC" = 0 ] || return 0
+    if [ "${LC_ALL+set}" = set ]; then
+        __shlibs_pf_lc=$LC_ALL
+        __shlibs_pf_had=1
+    else
+        __shlibs_pf_had=0
+    fi
+    LC_ALL=C
+    __shlibs_pf_inC=1
+}
+
+# The formatter.  The arguments stay in this function's positional parameters, which is the one list
+# POSIX sh has, and are shifted off as conversions use them.
+__shlibs_printf_sh() {
+    [ $# -ge 2 ] || return 2
+    if [ -n "$1" ]; then
+        shlibs.isvarname "$1" || return 2
+    fi
+    __shlibs_pf_var=$1
+    __shlibs_pf_fmt=$2
+    shift 2
+    case $__shlibs_pf_fmt in
+        *[%\\]*) ;;
+        *)
+            # nothing to convert: the text as it is
+            if [ -n "$__shlibs_pf_var" ]; then
+                eval "$__shlibs_pf_var=\$__shlibs_pf_fmt"
+            else
+                printf '%s' "$__shlibs_pf_fmt"
+            fi
+            return 0
+            ;;
+    esac
+    __shlibs_pf_inC=0
+    if [ -z "${__shlibs_pf_tab+x}" ]; then
+        __shlibs_pf_C
+        __shlibs_pf_init
+    fi
+    __shlibs_pf_out=
+    __shlibs_pf_rc=0
+    __shlibs_pf_stop=0
+    while :; do
+        __shlibs_pf_used=0
+        __shlibs_pf_rest=$__shlibs_pf_fmt
+        while [ -n "$__shlibs_pf_rest" ]; do
+            case $__shlibs_pf_rest in
+                *%*)
+                    __shlibs_pf_esc f "${__shlibs_pf_rest%%\%*}"
+                    __shlibs_pf_rest=${__shlibs_pf_rest#*%}
+                    __shlibs_pf_out=$__shlibs_pf_out$__shlibs_pf_r
+                    ;;
+                *)
+                    __shlibs_pf_esc f "$__shlibs_pf_rest"
+                    __shlibs_pf_out=$__shlibs_pf_out$__shlibs_pf_r
+                    break
+                    ;;
+            esac
+            case $__shlibs_pf_rest in
+                '')
+                    __shlibs_pf_rc=1
+                    __shlibs_pf_stop=1
+                    break
+                    ;;
+                %*)
+                    __shlibs_pf_out=$__shlibs_pf_out%
+                    __shlibs_pf_rest=${__shlibs_pf_rest#?}
+                    continue
+                    ;;
+                s*)
+                    # plain %s: no flags, width or precision
+                    __shlibs_pf_rest=${__shlibs_pf_rest#?}
+                    if [ $# -gt 0 ]; then
+                        __shlibs_pf_out=$__shlibs_pf_out$1
+                        shift
+                        __shlibs_pf_used=1
+                    fi
+                    continue
+                    ;;
+                [di]*)
+                    # plain %d, %i
+                    __shlibs_pf_rest=${__shlibs_pf_rest#?}
+                    __shlibs_pf_a=
+                    if [ $# -gt 0 ]; then
+                        __shlibs_pf_a=$1
+                        shift
+                        __shlibs_pf_used=1
+                    fi
+                    case $__shlibs_pf_a in
+                        [\'\"]*) __shlibs_pf_C ;;
+                    esac
+                    __shlibs_pf_int "$__shlibs_pf_a" || __shlibs_pf_rc=1
+                    __shlibs_pf_out=$__shlibs_pf_out$__shlibs_pf_n
+                    continue
+                    ;;
+            esac
+            # flags, width, precision, conversion
+            __shlibs_pf_fl=
+            while :; do
+                case $__shlibs_pf_rest in
+                    [-+\ 0\#]*)
+                        __shlibs_pf_fl=$__shlibs_pf_fl${__shlibs_pf_rest%"${__shlibs_pf_rest#?}"}
+                        __shlibs_pf_rest=${__shlibs_pf_rest#?}
+                        ;;
+                    *) break ;;
+                esac
+            done
+            __shlibs_pf_w=0
+            case $__shlibs_pf_rest in
+                \**)
+                    __shlibs_pf_rest=${__shlibs_pf_rest#?}
+                    __shlibs_pf_a=
+                    if [ $# -gt 0 ]; then
+                        __shlibs_pf_a=$1
+                        shift
+                        __shlibs_pf_used=1
+                    fi
+                    __shlibs_pf_int "$__shlibs_pf_a" || __shlibs_pf_rc=1
+                    __shlibs_pf_w=$__shlibs_pf_n
+                    if [ "$__shlibs_pf_w" -lt 0 ]; then
+                        __shlibs_pf_fl=$__shlibs_pf_fl-
+                        __shlibs_pf_w=$((-__shlibs_pf_w))
+                    fi
+                    ;;
+                [0-9]*)
+                    __shlibs_pf_w=${__shlibs_pf_rest%%[!0-9]*}
+                    __shlibs_pf_rest=${__shlibs_pf_rest#"$__shlibs_pf_w"}
+                    ;;
+            esac
+            __shlibs_pf_p=
+            case $__shlibs_pf_rest in
+                .*)
+                    __shlibs_pf_rest=${__shlibs_pf_rest#.}
+                    case $__shlibs_pf_rest in
+                        \**)
+                            __shlibs_pf_rest=${__shlibs_pf_rest#?}
+                            __shlibs_pf_a=
+                            if [ $# -gt 0 ]; then
+                                __shlibs_pf_a=$1
+                                shift
+                                __shlibs_pf_used=1
+                            fi
+                            __shlibs_pf_int "$__shlibs_pf_a" || __shlibs_pf_rc=1
+                            __shlibs_pf_p=$__shlibs_pf_n
+                            # a negative precision counts as none
+                            [ "$__shlibs_pf_p" -ge 0 ] || __shlibs_pf_p=
+                            ;;
+                        *)
+                            __shlibs_pf_p=${__shlibs_pf_rest%%[!0-9]*}
+                            __shlibs_pf_rest=${__shlibs_pf_rest#"$__shlibs_pf_p"}
+                            __shlibs_pf_p=${__shlibs_pf_p#"${__shlibs_pf_p%%[!0]*}"}
+                            __shlibs_pf_p=${__shlibs_pf_p:-0}
+                            ;;
+                    esac
+                    ;;
+            esac
+            __shlibs_pf_c=${__shlibs_pf_rest%"${__shlibs_pf_rest#?}"}
+            __shlibs_pf_rest=${__shlibs_pf_rest#?}
+            case $__shlibs_pf_c in
+                [sbcdiuoxXeEfFgGaA]) ;;
+                *)
+                    __shlibs_pf_rc=1
+                    __shlibs_pf_stop=1
+                    break
+                    ;;
+            esac
+            __shlibs_pf_a=
+            if [ $# -gt 0 ]; then
+                __shlibs_pf_a=$1
+                shift
+                __shlibs_pf_used=1
+            fi
+            case $__shlibs_pf_c$__shlibs_pf_w$__shlibs_pf_p in
+                [sb]0) ;;                       # no width or precision: nothing is counted
+                [sbc]*) __shlibs_pf_C ;;
+                *)
+                    case $__shlibs_pf_a in
+                        [\'\"]*) __shlibs_pf_C ;;
+                    esac
+                    ;;
+            esac
+            # the converted text, before the width: __shlibs_pf_piece (and, for numbers, the sign
+            # or prefix that zero padding goes after: __shlibs_pf_pre)
+            __shlibs_pf_pre=
+            case $__shlibs_pf_c in
+                s)
+                    __shlibs_pf_piece=$__shlibs_pf_a
+                    if [ -n "$__shlibs_pf_p" ]; then
+                        __shlibs_pf_cut "$__shlibs_pf_piece" "$__shlibs_pf_p"
+                        __shlibs_pf_piece=$__shlibs_pf_r
+                    fi
+                    ;;
+                b)
+                    __shlibs_pf_esc b "$__shlibs_pf_a"
+                    __shlibs_pf_piece=$__shlibs_pf_r
+                    if [ -n "$__shlibs_pf_p" ]; then
+                        __shlibs_pf_cut "$__shlibs_pf_piece" "$__shlibs_pf_p"
+                        __shlibs_pf_piece=$__shlibs_pf_r
+                    fi
+                    ;;
+                c)
+                    __shlibs_pf_piece=${__shlibs_pf_a%"${__shlibs_pf_a#?}"}
+                    ;;
+                [eEfFgGaA])
+                    # shell arithmetic has no fractions: the real printf, in a subshell
+                    __shlibs_pf_piece=$(printf "%$__shlibs_pf_fl$__shlibs_pf_w${__shlibs_pf_p:+.$__shlibs_pf_p}$__shlibs_pf_c" "$__shlibs_pf_a" 2>/dev/null) || __shlibs_pf_rc=1
+                    __shlibs_pf_out=$__shlibs_pf_out$__shlibs_pf_piece
+                    continue
+                    ;;
+                *)
+                    __shlibs_pf_int "$__shlibs_pf_a" || __shlibs_pf_rc=1
+                    __shlibs_pf_v=$__shlibs_pf_n
+                    __shlibs_pf_digits "$__shlibs_pf_v" "$__shlibs_pf_c"
+                    __shlibs_pf_piece=$__shlibs_pf_r
+                    if [ -n "$__shlibs_pf_p" ]; then
+                        if [ "$__shlibs_pf_p" -eq 0 ] && [ "$__shlibs_pf_v" -eq 0 ]; then
+                            __shlibs_pf_piece=
+                        elif [ "${#__shlibs_pf_piece}" -lt "$__shlibs_pf_p" ]; then
+                            __shlibs_pf_fill 0 $((__shlibs_pf_p - ${#__shlibs_pf_piece}))
+                            __shlibs_pf_piece=$__shlibs_pf_z$__shlibs_pf_piece
+                        fi
+                    fi
+                    case $__shlibs_pf_c in
+                        d|i)
+                            if [ "$__shlibs_pf_v" -lt 0 ]; then
+                                __shlibs_pf_pre=-
+                            else
+                                case $__shlibs_pf_fl in
+                                    *+*) __shlibs_pf_pre=+ ;;
+                                    *' '*) __shlibs_pf_pre=' ' ;;
+                                esac
+                            fi
+                            ;;
+                        o)
+                            case $__shlibs_pf_fl in
+                                *\#*) case $__shlibs_pf_piece in 0*) ;; *) __shlibs_pf_piece=0$__shlibs_pf_piece ;; esac ;;
+                            esac
+                            ;;
+                        x|X)
+                            case $__shlibs_pf_fl in
+                                *\#*) [ "$__shlibs_pf_v" -eq 0 ] || __shlibs_pf_pre=0$__shlibs_pf_c ;;
+                            esac
+                            ;;
+                    esac
+                    # zero padding: flag 0, no -, no precision
+                    case $__shlibs_pf_fl in
+                        *-*) ;;
+                        *0*)
+                            if [ -z "$__shlibs_pf_p" ]; then
+                                __shlibs_pf_k=$((__shlibs_pf_w - ${#__shlibs_pf_pre} - ${#__shlibs_pf_piece}))
+                                if [ "$__shlibs_pf_k" -gt 0 ]; then
+                                    __shlibs_pf_fill 0 "$__shlibs_pf_k"
+                                    __shlibs_pf_piece=$__shlibs_pf_z$__shlibs_pf_piece
+                                fi
+                            fi
+                            ;;
+                    esac
+                    __shlibs_pf_piece=$__shlibs_pf_pre$__shlibs_pf_piece
+                    ;;
+            esac
+            # the width, with spaces
+            __shlibs_pf_k=$((__shlibs_pf_w - ${#__shlibs_pf_piece}))
+            if [ "$__shlibs_pf_k" -gt 0 ]; then
+                __shlibs_pf_fill ' ' "$__shlibs_pf_k"
+                case $__shlibs_pf_fl in
+                    *-*) __shlibs_pf_piece=$__shlibs_pf_piece$__shlibs_pf_z ;;
+                    *) __shlibs_pf_piece=$__shlibs_pf_z$__shlibs_pf_piece ;;
+                esac
+            fi
+            __shlibs_pf_out=$__shlibs_pf_out$__shlibs_pf_piece
+            [ "$__shlibs_pf_stop" = 0 ] || break
+        done
+        [ "$__shlibs_pf_stop" = 0 ] && [ "$__shlibs_pf_used" = 1 ] && [ $# -gt 0 ] || break
+    done
+    if [ "$__shlibs_pf_inC" = 1 ]; then
+        if [ "$__shlibs_pf_had" = 1 ]; then
+            LC_ALL=$__shlibs_pf_lc
+        else
+            unset LC_ALL
+        fi
+    fi
+    if [ -n "$__shlibs_pf_var" ]; then
+        eval "$__shlibs_pf_var=\$__shlibs_pf_out"
+    else
+        printf '%s' "$__shlibs_pf_out"
+    fi
+    return "$__shlibs_pf_rc"
+}
+
+# __shlibs_printf is the name every variant defines; the alias shlibs.printf goes straight to the
+# formatter (SHLIBS_ALIAS), which saves a function call
+__shlibs_printf() {
+    __shlibs_printf_sh "$@"
+}
+SHLIBS_ALIAS=__shlibs_printf_sh

@@ -2,5 +2,5 @@
 # bash and zsh: pattern substitution is built in.
 __str_trimquotes() {
     : "${1//\'}"
-    printf '%s\n' "${_//\"}"
+    __shlibs_retvar "$2" "${_//\"}"
 }

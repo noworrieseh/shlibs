@@ -1,0 +1,191 @@
+
+shlibs.import http array cmd.cat
+
+# cmd.wget [OPTIONS] URL   a small wget, on http.fetch (from bashcurl's bashwget).  Redirects are
+# followed; the body is saved under the final URL's last path part (index.html for none) in the
+# current directory, or where -O and -P say.  Status as wget's: 0 ok, 1 failure, 2 usage error, 8 an
+# HTTP status of 400 or more (the body is still saved).  Messages go to stderr as "cmd.wget: ...".
+#
+#   -O, --output-document=FILE  write the document to FILE (- for stdout; a FILE ending in / is a
+#                               directory, the name is added)
+#   -P, --directory-prefix=DIR  save under DIR (created if needed)
+#   -q, --quiet                 no messages;  -S, --server-response  the response headers to stderr
+#   -U, --user-agent=STRING     the User-Agent;  --header=STRING  a request header (repeatable)
+#       --no-check-certificate  no TLS certificate check;  --ca-certificate=FILE  trust FILE's CAs
+#   -T, --timeout=SECONDS       the time limit for connecting;  --max-time=SECONDS  for everything
+#       --max-redirect=NUM      at most NUM redirects (default 20)
+#       --proxy=URL             an HTTP proxy
+#       --tls=ENGINE            openssl (default) or bash (lib/tls; uses $SSL_CERT_FILE or a system
+#                               CA bundle unless --ca-certificate or --no-check-certificate)
+#   -h, --help, --version
+__cmd_wget_usage() {
+    printf '%s\n' 'Usage: cmd.wget [OPTION]... URL' '' \
+        'Download files with the shlibs HTTP client (lib/http).' '' \
+        "  -O, --output-document=FILE  write documents to FILE ('-' for stdout)" \
+        '  -P, --directory-prefix=DIR  save files under DIR' \
+        '  -q, --quiet                 suppress diagnostic messages' \
+        '  -S, --server-response       print response headers to stderr' \
+        '  -U, --user-agent=STRING     identify as STRING' \
+        '      --header=STRING         add an HTTP request header (repeatable)' \
+        '      --no-check-certificate  skip TLS certificate verification' \
+        '      --ca-certificate=FILE   use FILE as the trusted CA bundle' \
+        '  -T, --timeout=SECONDS       set the connect timeout' \
+        '      --max-time=SECONDS      set the total transfer timeout' \
+        '      --max-redirect=NUM      maximum redirects to follow (default: 20)' \
+        '      --proxy=URL             use an HTTP proxy' \
+        '      --tls=ENGINE            use openssl or bash TLS' \
+        '  -h, --help                  display this help and exit' \
+        '      --version               output version information' '' \
+        'The bash TLS engine uses SSL_CERT_FILE or a common system CA bundle path by' \
+        "default. Without -O, the final URL's path basename is saved in the current" \
+        'directory.'
+}
+
+__cmd_wget_msg() { [ "$__cmd_wget_quiet" = 1 ] || printf 'cmd.wget: %s\n' "$*" >&2; }
+__cmd_wget_die() { printf 'cmd.wget: %s\n' "$*" >&2; return 2; }
+
+# __cmd_wget_ca   the first readable CA bundle: $SSL_CERT_FILE, then the usual system places
+__cmd_wget_ca() {
+    for __cmd_wget_c in "${SSL_CERT_FILE:-}" /etc/ssl/cert.pem /etc/ssl/certs/ca-certificates.crt \
+        /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem /opt/homebrew/etc/openssl@3/cert.pem \
+        /opt/homebrew/etc/ca-certificates/cert.pem /usr/local/etc/openssl@3/cert.pem \
+        /usr/local/etc/ca-certificates/cert.pem; do
+        if [ -n "$__cmd_wget_c" ] && [ -r "$__cmd_wget_c" ]; then
+            __cmd_wget_cacert=$__cmd_wget_c
+            return 0
+        fi
+    done
+    return 1
+}
+
+__cmd_wget() {
+    __cmd_wget_quiet=0 __cmd_wget_server=0 __cmd_wget_insecure=0 __cmd_wget_cacert= __cmd_wget_out=
+    __cmd_wget_outset=0 __cmd_wget_prefix=. __cmd_wget_ct= __cmd_wget_mt= __cmd_wget_max=20
+    __cmd_wget_agent='Wget/1.0 (cmd.wget)' __cmd_wget_proxy= __cmd_wget_engine=openssl __cmd_wget_url=
+    array.clear __cmd_wget_hdrs
+    while [ $# -gt 0 ]; do
+        __cmd_wget_opt=$1
+        __cmd_wget_val=
+        __cmd_wget_has=0
+        case $1 in
+            --*=*) __cmd_wget_opt=${1%%=*}; __cmd_wget_val=${1#*=}; __cmd_wget_has=1 ;;
+        esac
+        case $__cmd_wget_opt in
+            -O|--output-document|-P|--directory-prefix|-U|--user-agent|--header|--ca-certificate|-T|--timeout|--max-time|--max-redirect|--proxy|--tls)
+                if [ "$__cmd_wget_has" = 0 ]; then
+                    [ $# -ge 2 ] && [ -n "$2" ] || { __cmd_wget_die "option $1 requires an argument"; return; }
+                    __cmd_wget_val=$2
+                    shift
+                fi
+                ;;
+        esac
+        case $__cmd_wget_opt in
+            -O|--output-document)
+                [ -n "$__cmd_wget_val" ] || { __cmd_wget_die 'output document cannot be empty'; return; }
+                __cmd_wget_out=$__cmd_wget_val; __cmd_wget_outset=1 ;;
+            -P|--directory-prefix)
+                [ -n "$__cmd_wget_val" ] || { __cmd_wget_die 'directory prefix cannot be empty'; return; }
+                __cmd_wget_prefix=$__cmd_wget_val ;;
+            -q|--quiet) __cmd_wget_quiet=1 ;;
+            -S|--server-response) __cmd_wget_server=1 ;;
+            -U|--user-agent) __cmd_wget_agent=$__cmd_wget_val ;;
+            --header)
+                case $__cmd_wget_val in
+                    *:*) array.push __cmd_wget_hdrs "$__cmd_wget_val" ;;
+                    *) __cmd_wget_die 'invalid HTTP header'; return ;;
+                esac ;;
+            --no-check-certificate) __cmd_wget_insecure=1 ;;
+            --ca-certificate)
+                [ -r "$__cmd_wget_val" ] || { __cmd_wget_die "cannot read CA certificate bundle: $__cmd_wget_val"; return; }
+                __cmd_wget_cacert=$__cmd_wget_val ;;
+            -T|--timeout) __cmd_wget_ct=$__cmd_wget_val ;;
+            --max-time) __cmd_wget_mt=$__cmd_wget_val ;;
+            --max-redirect)
+                case $__cmd_wget_val in ''|*[!0123456789]*) __cmd_wget_die 'max-redirect must be a nonnegative integer'; return ;; esac
+                __cmd_wget_max=$__cmd_wget_val ;;
+            --proxy) __cmd_wget_proxy=$__cmd_wget_val ;;
+            --tls)
+                case $__cmd_wget_val in openssl|bash) __cmd_wget_engine=$__cmd_wget_val ;; *) __cmd_wget_die "unsupported TLS engine: $__cmd_wget_val"; return ;; esac ;;
+            -h|--help) __cmd_wget_usage; return 0 ;;
+            --version) printf 'cmd.wget 1.0 (shlibs)\n'; return 0 ;;
+            --) shift; break ;;
+            -*) __cmd_wget_die "unsupported option: $1"; return ;;
+            *)
+                [ -z "$__cmd_wget_url" ] || { __cmd_wget_die 'only one URL is supported'; return; }
+                __cmd_wget_url=$1 ;;
+        esac
+        shift
+    done
+    if [ -z "$__cmd_wget_url" ] && [ $# -gt 0 ]; then
+        __cmd_wget_url=$1
+        shift
+    fi
+    [ $# -eq 0 ] || { __cmd_wget_die 'only one URL is supported'; return; }
+    if [ -z "$__cmd_wget_url" ]; then
+        __cmd_wget_usage >&2
+        return 2
+    fi
+    for __cmd_wget_v in "$__cmd_wget_ct" "$__cmd_wget_mt"; do
+        [ -z "$__cmd_wget_v" ] || __net_secs_to_ms "$__cmd_wget_v" || { __cmd_wget_die 'timeouts must be nonnegative numbers'; return; }
+    done
+    if [ "$__cmd_wget_engine" = bash ] && [ "$__cmd_wget_insecure" = 0 ] && [ -z "$__cmd_wget_cacert" ]; then
+        __cmd_wget_ca || { __cmd_wget_die 'bash TLS needs a PEM CA bundle; use --ca-certificate FILE or --no-check-certificate'; return; }
+    fi
+    set -- -L -M "$__cmd_wget_max" -A "$__cmd_wget_agent" -T "$__cmd_wget_engine"
+    [ "$__cmd_wget_insecure" = 0 ] || set -- "$@" -k
+    [ -z "$__cmd_wget_cacert" ] || set -- "$@" -C "$__cmd_wget_cacert"
+    [ -z "$__cmd_wget_ct" ] || set -- "$@" -c "$__cmd_wget_ct"
+    [ -z "$__cmd_wget_mt" ] || set -- "$@" -m "$__cmd_wget_mt"
+    [ -z "$__cmd_wget_proxy" ] || set -- "$@" -x "$__cmd_wget_proxy"
+    array.length __cmd_wget_hdrs __cmd_wget_n
+    __cmd_wget_i=0
+    while [ "$__cmd_wget_i" -lt "$__cmd_wget_n" ]; do
+        array.get __cmd_wget_hdrs "$__cmd_wget_i" __cmd_wget_h
+        set -- "$@" -H "$__cmd_wget_h"
+        __cmd_wget_i=$((__cmd_wget_i + 1))
+    done
+    http.fetch "$@" "$__cmd_wget_url"
+    case $? in
+        0) ;;
+        2) __cmd_wget_die 'invalid arguments'; return ;;
+        *) __cmd_wget_msg "$HTTP_ERROR"; http.cleanup; return 1 ;;
+    esac
+    if [ "$__cmd_wget_server" = 1 ]; then
+        array.length HTTP_ALLHEADERS __cmd_wget_n
+        __cmd_wget_i=0
+        while [ "$__cmd_wget_i" -lt "$__cmd_wget_n" ]; do
+            array.get HTTP_ALLHEADERS "$__cmd_wget_i" __cmd_wget_h
+            printf '%s\r\n' "$__cmd_wget_h" >&2
+            __cmd_wget_i=$((__cmd_wget_i + 1))
+        done
+    fi
+    # where to save: the final URL's last path part
+    __http_parse "${HTTP_URL%%\#*}" || { __cmd_wget_msg 'could not determine output filename'; http.cleanup; return 1; }
+    __cmd_wget_name=${__http_u_path%%\?*}
+    __cmd_wget_name=${__cmd_wget_name##*/}
+    [ -n "$__cmd_wget_name" ] || __cmd_wget_name=index.html
+    if [ "$__cmd_wget_outset" = 1 ]; then
+        case $__cmd_wget_out in
+            -) __cmd_wget_dest=- ;;
+            */) __cmd_wget_dest=$__cmd_wget_out$__cmd_wget_name ;;
+            *) __cmd_wget_dest=$__cmd_wget_out ;;
+        esac
+    else
+        __cmd_wget_dest=${__cmd_wget_prefix%/}/$__cmd_wget_name
+    fi
+    if [ "$__cmd_wget_dest" = - ]; then
+        cmd.cat "$HTTP_BODY" || { __cmd_wget_msg 'failed writing response output'; http.cleanup; return 1; }
+    else
+        __cmd_wget_dir=${__cmd_wget_dest%/*}
+        [ "$__cmd_wget_dir" != "$__cmd_wget_dest" ] || __cmd_wget_dir=.
+        if [ -n "$__cmd_wget_dir" ] && [ ! -d "$__cmd_wget_dir" ]; then
+            mkdir -p "$__cmd_wget_dir" || { __cmd_wget_msg "cannot create directory $__cmd_wget_dir"; http.cleanup; return 1; }
+        fi
+        cmd.cat "$HTTP_BODY" >"$__cmd_wget_dest" 2>/dev/null || { __cmd_wget_msg "cannot write $__cmd_wget_dest"; http.cleanup; return 1; }
+        __cmd_wget_msg "'$__cmd_wget_dest' saved [$HTTP_SIZE]"
+    fi
+    __cmd_wget_status=$HTTP_STATUS
+    http.cleanup
+    [ "$__cmd_wget_status" -lt 400 ] || return 8
+    return 0
+}

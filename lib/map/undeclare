@@ -1,5 +1,7 @@
 
 # Portable default: empty the map, drop its variables and its aliases.
+shlibs.import map.clear
+shlibs.import map.common
 __map_undeclare() {
     __map_check "$1" || return 2
     eval "[ -z \"\${${1}__ro+x}\" ]" || return 1   # map.readonly

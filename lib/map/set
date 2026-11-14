@@ -1,5 +1,6 @@
 
 # map.set NAME KEY VALUE
+shlibs.import map.common
 __map_set() {
     __map_check "$1" || return 2
     eval "[ -z \"\${${1}__ro+x}\" ]" || return 1   # map.readonly

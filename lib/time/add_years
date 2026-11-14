@@ -1,0 +1,29 @@
+shlibs.import time.parts
+shlibs.import time.epoch
+shlibs.import time.days_in_month
+shlibs.import array.get
+shlibs.import str.isint
+
+# time.add_years EPOCH YEARS [OUTVAR]   EPOCH moved by YEARS local calendar years, keeping the
+# local wall-clock time and clamping 29 February to 28 in a non-leap year, in OUTVAR or printed.
+# YEARS may be negative.  Status 0; 1 when the result is outside the supported calendar; 2 for a
+# bad EPOCH, YEARS or OUTVAR name.
+__time_add_years() {
+    [ $# -ge 2 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __str_isint_n "$2" || return 2
+    __time_add_years_n=$__str_isint_d
+    time.parts "$1" __time_add_years_p || return $?
+    array.get __time_add_years_p 0 __time_add_years_y
+    array.get __time_add_years_p 1 __time_add_years_m
+    array.get __time_add_years_p 2 __time_add_years_d
+    array.get __time_add_years_p 3 __time_add_years_h
+    array.get __time_add_years_p 4 __time_add_years_mi
+    array.get __time_add_years_p 5 __time_add_years_s
+    __time_add_years_y=$((__time_add_years_y + __time_add_years_n))
+    [ "$__time_add_years_y" -ge 1 ] && [ "$__time_add_years_y" -le 9999 ] || return 1
+    time.days_in_month "$__time_add_years_y" "$__time_add_years_m" __time_add_years_dim || return $?
+    [ "$__time_add_years_d" -le "$__time_add_years_dim" ] || __time_add_years_d=$__time_add_years_dim
+    time.epoch "$__time_add_years_y" "$__time_add_years_m" "$__time_add_years_d" \
+        "$__time_add_years_h" "$__time_add_years_mi" "$__time_add_years_s" "$3"
+}

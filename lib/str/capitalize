@@ -1,0 +1,11 @@
+
+shlibs.import str.upper
+
+# str.capitalize STRING [OUTVAR]   STRING with its first character in upper case and the rest left
+# as it is (like bash's ${s^}; Python's str.capitalize also lowers the rest: combine with str.lower).
+# Portable default: str.upper on one character, so a process in sh and bash 3.
+__str_capitalize() {
+    __str_capitalize_r=${1#?}
+    str.upper "${1%"$__str_capitalize_r"}" __str_capitalize_f
+    __shlibs_retvar "$2" "$__str_capitalize_f$__str_capitalize_r"
+}

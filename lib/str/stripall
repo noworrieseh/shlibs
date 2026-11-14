@@ -1,16 +1,10 @@
 
-# str.stripall STRING PATTERN   remove every (longest, non-overlapping) match of the glob PATTERN
+shlibs.import str.replaceall
+
+# str.stripall STRING PATTERN [OUTVAR]   remove every match of the glob PATTERN (leftmost-longest,
+# non-overlapping).  Portable default: str.replaceall with an empty replacement.
 __str_stripall() {
-    __str_stripall_out=
-    __str_stripall_rest=$1
-    while [ -n "$__str_stripall_rest" ]; do
-        __str_stripall_try=${__str_stripall_rest##$2}
-        if [ "$__str_stripall_try" != "$__str_stripall_rest" ]; then
-            __str_stripall_rest=$__str_stripall_try
-        else
-            __str_stripall_out=$__str_stripall_out${__str_stripall_rest%"${__str_stripall_rest#?}"}
-            __str_stripall_rest=${__str_stripall_rest#?}
-        fi
-    done
-    printf '%s\n' "$__str_stripall_out"
+    __str_stripall_v=$1
+    str.replaceall __str_stripall_v "$2" ''
+    __shlibs_retvar "$3" "$__str_stripall_v"
 }

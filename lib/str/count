@@ -1,0 +1,24 @@
+
+# str.count STRING SUB [OUTVAR]   how many times the literal text SUB occurs in STRING, counting
+# non-overlapping occurrences from the left ("aaaa" holds "aa" twice).  An empty SUB counts the gaps
+# between characters, the length plus one, as in Python.  Status 2 for a bad OUTVAR name or fewer
+# than two arguments.
+__str_count() {
+    [ $# -ge 2 ] || return 2
+    if [ -z "$2" ]; then
+        __shlibs_retvar "$3" "$((${#1} + 1))"
+        return
+    fi
+    __str_count_n=0
+    __str_count_s=$1
+    while :; do
+        case $__str_count_s in
+            *"$2"*)
+                __str_count_s=${__str_count_s#*"$2"}
+                __str_count_n=$((__str_count_n + 1))
+                ;;
+            *) break ;;
+        esac
+    done
+    __shlibs_retvar "$3" "$__str_count_n"
+}

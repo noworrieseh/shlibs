@@ -1,0 +1,9 @@
+shlibs.import time.format
+
+# time.same_day EPOCH1 EPOCH2   status 0 when both are the same local calendar day.
+__time_same_day() {
+    [ $# -eq 2 ] || return 2
+    time.format "$1" '%Y-%m-%d' __time_same_day_a || return $?
+    time.format "$2" '%Y-%m-%d' __time_same_day_b || return $?
+    [ "$__time_same_day_a" = "$__time_same_day_b" ]
+}

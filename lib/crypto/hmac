@@ -1,0 +1,21 @@
+
+shlibs.import bytes.write bytes.read bytes.tohex cmd.mktemp
+
+# crypto.hmac KEY MSG OUT   HMAC-SHA256 of the byte array MSG under the byte array KEY, into the byte
+# array OUT (32 bytes).  Status 1 when openssl is missing or fails, 2 for a bad argument count or an
+# input that is not a byte array.
+#
+# Portable default: openssl dgst -mac HMAC with the key in hex (one process).  hmac.bash computes it
+# in pure bash (bash 4.3+).
+__crypto_hmac() {
+    [ $# -eq 3 ] || return 2
+    command -v openssl >/dev/null 2>&1 || { printf 'crypto.hmac: needs openssl in this shell\n' >&2; return 1; }
+    bytes.tohex "$1" __crypto_hmac_k || return 2
+    cmd.mktemp -v __crypto_hmac_in crypto || return 1
+    bytes.write "$2" "$__crypto_hmac_in" || { rm -f "$__crypto_hmac_in"; return 2; }
+    openssl dgst -sha256 -mac HMAC -macopt "hexkey:$__crypto_hmac_k" -binary "$__crypto_hmac_in" >"$__crypto_hmac_in.out" 2>/dev/null &&
+        bytes.read "$__crypto_hmac_in.out" "$3"
+    __crypto_hmac_rc=$?
+    rm -f "$__crypto_hmac_in" "$__crypto_hmac_in.out"
+    return $__crypto_hmac_rc
+}

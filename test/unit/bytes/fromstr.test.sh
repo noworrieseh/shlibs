@@ -1,0 +1,21 @@
+# import: bytes.fromstr
+# import: array
+. "$TEST_ROOT/test/unit/array/_helpers.sh"
+
+test_ascii() { bytes.fromstr 'Hi
+' A; assert_eq "72|105|10|" "$(contents A)"; }
+test_utf8_gives_its_bytes() { LC_ALL=en_US.UTF-8; bytes.fromstr 'é€' A; unset LC_ALL; assert_eq "195|169|226|130|172|" "$(contents A)"; }
+test_high_bytes_are_not_negative() { bytes.fromstr "$(printf '\377\200')" A; assert_eq "255|128|" "$(contents A)"; }
+test_specials() { bytes.fromstr ' *$' A; assert_eq "32|42|36|" "$(contents A)"; }
+test_empty() { bytes.fromstr '' A; array.length A n; assert_eq 0 "$n"; }
+test_bad_arguments() { assert_rc 2 "bytes.fromstr x"; assert_rc 2 "bytes.fromstr x 'bad name'"; }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    case $TEST_SHELL in
+        sh) _budget=10000 _n=20 ;;   # od: one process
+        *) _budget=500 _n=200 ;;
+    esac
+    assert_perf "$_budget" "$_n" "bytes.fromstr 'hello world' A"
+}

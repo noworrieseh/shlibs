@@ -1,5 +1,8 @@
 
-# str.lower STRING   STRING in lower case (tr, so this costs a process; .bash and .zsh do not)
+# str.lower STRING [OUTVAR]   STRING in lower case, stored in OUTVAR or printed.
+# Portable default: tr, so this costs a process (.bash and .zsh do not).  The . after STRING
+# keeps trailing newlines, which $(...) would otherwise drop.
 __str_lower() {
-    printf '%s\n' "$1" | tr '[:upper:]' '[:lower:]'
+    __str_lower_v=$(printf '%s.' "$1" | tr '[:upper:]' '[:lower:]')
+    __shlibs_retvar "$2" "${__str_lower_v%.}"
 }

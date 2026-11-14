@@ -1,6 +1,7 @@
 
 # Portable default: see declare.
 # array.clear NAME   remove every element, keeping the array (an absent NAME becomes an empty array)
+shlibs.import array.declare
 __array_clear() {
     shlibs.isvarname "$1" || return 2
     __array_fill "$1"

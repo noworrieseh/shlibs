@@ -1,0 +1,15 @@
+
+shlibs.import str.isint shlibs.printf
+
+# str.chr NUMBER [OUTVAR]   the byte with the value NUMBER, 1 to 255 (0 cannot be held in a shell
+# variable).  The inverse of str.ord; a value above 127 is a single byte, not a UTF-8 character.
+# Status 2 for a NUMBER out of range or not an integer, or for a bad OUTVAR name.
+#
+# One file for every shell: an octal escape through shlibs.printf, without a subshell.
+__str_chr() {
+    __str_isint_n "$1" || return 2
+    __str_chr_n=$__str_isint_d
+    [ "$__str_chr_n" -ge 1 ] && [ "$__str_chr_n" -le 255 ] || return 2
+    shlibs.printf __str_chr_v "\\$((__str_chr_n / 64))$((__str_chr_n / 8 % 8))$((__str_chr_n % 8))"
+    __shlibs_retvar "$2" "$__str_chr_v"
+}

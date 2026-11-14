@@ -5,6 +5,8 @@
 # Portable default: a map is the variables NAME__tab, NAME__n and NAME__itemN_v, so NAME is taken when
 # NAME or NAME__tab is set. (POSIX sh cannot see a variable that is declared but has no value, nor an
 # empty bash 3 array: those are not detected.)
+shlibs.import map.undeclare
+shlibs.import map.common
 __map_declare() {
     __map_check "$1" || return 2
     eval "__as_rest=\${$1+x}\${${1}__tab+x}"

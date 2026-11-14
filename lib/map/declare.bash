@@ -4,6 +4,7 @@
 # undeclare it first); 2 for a bad name.
 #
 # bash 4.3+ and zsh (declare.zsh sources this file): typeset -p sees every kind of variable in both.
+shlibs.import map.undeclare
 __map_declare() {
     shlibs.isvarname "$1" || return 2
     typeset -p "$1" >/dev/null 2>&1 && return 1

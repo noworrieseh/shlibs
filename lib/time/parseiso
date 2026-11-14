@@ -1,0 +1,131 @@
+shlibs.import time.partsutc
+shlibs.import str.isint
+
+# time.parseiso STRING [OUTVAR]   parse an ISO 8601 date/time, in OUTVAR or printed.  Accepted:
+#   YYYY-MM-DD
+#   YYYY-MM-DDTHH:MM
+#   YYYY-MM-DDTHH:MM:SS
+#   ... with optional .fraction on the seconds and an optional Z or +HH:MM/-HH:MM zone
+# A date and time may also be separated by a space.  Without a zone the value is UTC.  Fractions
+# are accepted and dropped (the result is whole seconds).  Status 0; 1 for invalid text; 2 for a
+# bad OUTVAR name.
+__time_parseiso() {
+    [ $# -ge 1 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __time_parseiso_s=$1
+    [ -n "$__time_parseiso_s" ] || return 1
+    case $__time_parseiso_s in
+        *[Tt]*) __time_parseiso_date=${__time_parseiso_s%%[Tt]*}
+                __time_parseiso_rest=${__time_parseiso_s#*[Tt]} ;;
+        *' '*)  __time_parseiso_date=${__time_parseiso_s%% *}
+                __time_parseiso_rest=${__time_parseiso_s#* } ;;
+        *)      __time_parseiso_date=$__time_parseiso_s
+                __time_parseiso_rest= ;;
+    esac
+    case $__time_parseiso_date in
+        [0123456789][0123456789][0123456789][0123456789]-[0123456789][0123456789]-[0123456789][0123456789]) ;;
+        *) return 1 ;;
+    esac
+    __time_parseiso_y=${__time_parseiso_date%%-*}
+    __time_parseiso_md=${__time_parseiso_date#*-}
+    __time_parseiso_m=${__time_parseiso_md%%-*}
+    __time_parseiso_d=${__time_parseiso_md#*-}
+    __str_isint_n "$__time_parseiso_y" || return 1
+    __time_parseiso_y=$__str_isint_d
+    __str_isint_n "$__time_parseiso_m" || return 1
+    __time_parseiso_m=$__str_isint_d
+    __str_isint_n "$__time_parseiso_d" || return 1
+    __time_parseiso_d=$__str_isint_d
+    [ "$__time_parseiso_y" -ge 1 ] && [ "$__time_parseiso_y" -le 9999 ] || return 1
+    [ "$__time_parseiso_m" -ge 1 ] && [ "$__time_parseiso_m" -le 12 ] || return 1
+    __time_civil_days_in_month "$__time_parseiso_y" "$__time_parseiso_m" || return 1
+    [ "$__time_parseiso_d" -ge 1 ] && [ "$__time_parseiso_d" -le "$__time_civil_dim" ] || return 1
+
+    __time_parseiso_h=0
+    __time_parseiso_mi=0
+    __time_parseiso_sec=0
+    __time_parseiso_off=0
+    if [ -n "$__time_parseiso_rest" ]; then
+        case $__time_parseiso_rest in
+            *Z|*z)
+                __time_parseiso_zone=Z
+                __time_parseiso_time=${__time_parseiso_rest%?}
+                ;;
+            *+*)
+                __time_parseiso_zone=+${__time_parseiso_rest##*+}
+                __time_parseiso_time=${__time_parseiso_rest%%+*}
+                ;;
+            *-*)
+                __time_parseiso_zone=-${__time_parseiso_rest##*-}
+                __time_parseiso_time=${__time_parseiso_rest%%-*}
+                ;;
+            *)
+                __time_parseiso_zone=
+                __time_parseiso_time=$__time_parseiso_rest
+                ;;
+        esac
+        case $__time_parseiso_time in
+            [0123456789][0123456789]:[0123456789][0123456789])
+                __time_parseiso_h=${__time_parseiso_time%%:*}
+                __time_parseiso_mi=${__time_parseiso_time#*:}
+                __time_parseiso_sec=00
+                ;;
+            [0123456789][0123456789]:[0123456789][0123456789]:*)
+                __time_parseiso_h=${__time_parseiso_time%%:*}
+                __time_parseiso_t=${__time_parseiso_time#*:}
+                __time_parseiso_mi=${__time_parseiso_t%%:*}
+                __time_parseiso_sec=${__time_parseiso_t#*:}
+                ;;
+            *) return 1 ;;
+        esac
+        case $__time_parseiso_sec in
+            *.*)
+                __time_parseiso_frac=${__time_parseiso_sec#*.}
+                __time_parseiso_sec=${__time_parseiso_sec%%.*}
+                case $__time_parseiso_frac in
+                    ''|*[!0123456789]*) return 1 ;;
+                esac
+                ;;
+        esac
+        case $__time_parseiso_sec in
+            [0123456789][0123456789]) ;;
+            *) return 1 ;;
+        esac
+        __str_isint_n "$__time_parseiso_h" || return 1
+        __time_parseiso_h=$__str_isint_d
+        __str_isint_n "$__time_parseiso_mi" || return 1
+        __time_parseiso_mi=$__str_isint_d
+        __str_isint_n "$__time_parseiso_sec" || return 1
+        __time_parseiso_sec=$__str_isint_d
+        [ "$__time_parseiso_h" -le 23 ] && [ "$__time_parseiso_mi" -le 59 ] && [ "$__time_parseiso_sec" -le 59 ] || return 1
+        case $__time_parseiso_zone in
+            ''|Z) __time_parseiso_off=0 ;;
+            [+-]*)
+                __time_parseiso_sign=${__time_parseiso_zone%"${__time_parseiso_zone#?}"}
+                __time_parseiso_z=${__time_parseiso_zone#?}
+                case $__time_parseiso_z in
+                    [0123456789][0123456789]:[0123456789][0123456789])
+                        __time_parseiso_zh=${__time_parseiso_z%%:*}
+                        __time_parseiso_zm=${__time_parseiso_z#*:}
+                        ;;
+                    [0123456789][0123456789][0123456789][0123456789])
+                        __time_parseiso_zh=${__time_parseiso_z%??}
+                        __time_parseiso_zm=${__time_parseiso_z#??}
+                        ;;
+                    *) return 1 ;;
+                esac
+                __str_isint_n "$__time_parseiso_zh" || return 1
+                __time_parseiso_zh=$__str_isint_d
+                __str_isint_n "$__time_parseiso_zm" || return 1
+                __time_parseiso_zm=$__str_isint_d
+                [ "$__time_parseiso_zh" -le 23 ] && [ "$__time_parseiso_zm" -le 59 ] || return 1
+                __time_parseiso_off=$((__time_parseiso_zh * 3600 + __time_parseiso_zm * 60))
+                [ "$__time_parseiso_sign" = - ] && __time_parseiso_off=$(( -__time_parseiso_off ))
+                ;;
+            *) return 1 ;;
+        esac
+    fi
+    __time_civil_ymd_to_days "$__time_parseiso_y" "$__time_parseiso_m" "$__time_parseiso_d"
+    __time_parseiso_e=$(( __time_civil_days * 86400 + __time_parseiso_h * 3600 + __time_parseiso_mi * 60 + __time_parseiso_sec - __time_parseiso_off ))
+    __shlibs_retvar "$2" "$__time_parseiso_e"
+}

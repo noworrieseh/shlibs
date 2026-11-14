@@ -1,0 +1,17 @@
+# import: http.header
+# import: array
+
+test_no_response_yet() { array.clear HTTP_HEADERS; assert_rc 1 "http.header Content-Type v"; }
+test_bad_arguments() { assert_rc 2 "http.header"; assert_rc 2 "http.header a 'bad name'"; }
+test_lookup() { array.declare HTTP_HEADERS 2>/dev/null; array.clear HTTP_HEADERS; array.push HTTP_HEADERS "HTTP/1.1 200 OK" "Content-Type:  text/html " "X-A: 1" "x-a: 2"; http.header CONTENT-TYPE v; assert_eq text/html "$v"; http.header x-a v; assert_eq 1 "$v"; }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    array.clear HTTP_HEADERS; array.push HTTP_HEADERS "HTTP/1.1 200 OK" "A: 1" "B: 2" "Content-Type: x"
+    case $TEST_SHELL in
+        sh|bash3) _budget=50000 _n=20 ;;   # str.lower runs tr per header
+        *) _budget=1000 _n=200 ;;
+    esac
+    assert_perf "$_budget" "$_n" "http.header content-type v"
+}

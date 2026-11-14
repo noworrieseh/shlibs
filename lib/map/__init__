@@ -22,7 +22,7 @@ shlibs.log "Entered"
 # the helpers of the portable default; the .bash and .zsh versions do not use them
 case $SHLIBS_SHELL_INT in
     bash|zsh) ;;
-    *) . "${SHLIBS_LIB}/map/common" ;;
+    *) shlibs.import map.common ;;
 esac
 
 SHLIBS_MAP_CORE=(get set delete keys values has )

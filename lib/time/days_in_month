@@ -1,0 +1,17 @@
+shlibs.import time.partsutc
+shlibs.import str.isint
+
+# time.days_in_month YEAR MONTH [OUTVAR]   the number of days in that month, in OUTVAR or
+# printed.  Status 0; 1 for an out-of-range month; 2 for a bad YEAR, MONTH or OUTVAR name.
+__time_days_in_month() {
+    [ $# -ge 2 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __str_isint_n "$1" || return 2
+    __time_days_in_month_y=$__str_isint_d
+    __str_isint_n "$2" || return 2
+    __time_days_in_month_m=$__str_isint_d
+    [ "$__time_days_in_month_y" -ge 1 ] || return 1
+    [ "$__time_days_in_month_m" -ge 1 ] && [ "$__time_days_in_month_m" -le 12 ] || return 1
+    __time_civil_days_in_month "$__time_days_in_month_y" "$__time_days_in_month_m"
+    __shlibs_retvar "$3" "$__time_civil_dim"
+}

@@ -5,6 +5,7 @@
 #
 # Portable default: element by element (see declare for the representation). __ar_cn and __ar_ci,
 # because __array_declare uses __ar_n and __ar_i.
+shlibs.import array.declare
 __array_copy() {
     shlibs.isvarname "$1" || return 2
     shlibs.isvarname "$2" || return 2

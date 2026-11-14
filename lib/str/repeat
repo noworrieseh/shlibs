@@ -1,0 +1,30 @@
+
+shlibs.import str.isint
+
+# str.repeat STRING COUNT [OUTVAR]   STRING repeated COUNT times (COUNT 0 gives the empty string).
+# Built by doubling, so it takes log2(COUNT) steps.  Status 2 when COUNT is not a whole number 0 or
+# more, for a bad OUTVAR name, or for fewer than two arguments.
+
+# __str_repeat_b STRING COUNT   the result in __str_repeat_out; COUNT must already be a whole
+# number.  Other str modules call this directly.
+__str_repeat_b() {
+    __str_repeat_out=
+    __str_repeat_d=$1
+    __str_repeat_n=$2
+    while [ "$__str_repeat_n" -gt 0 ]; do
+        case $__str_repeat_n in
+            *[13579]) __str_repeat_out=$__str_repeat_out$__str_repeat_d ;;
+        esac
+        __str_repeat_n=$((__str_repeat_n / 2))
+        [ "$__str_repeat_n" -gt 0 ] && __str_repeat_d=$__str_repeat_d$__str_repeat_d
+    done
+    return 0
+}
+
+__str_repeat() {
+    [ $# -ge 2 ] || return 2
+    __str_isint_n "$2" || return 2
+    [ "$__str_isint_d" -ge 0 ] || return 2
+    __str_repeat_b "$1" "$__str_isint_d"
+    __shlibs_retvar "$3" "$__str_repeat_out"
+}

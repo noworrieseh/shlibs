@@ -1,0 +1,37 @@
+shlibs.import time.format
+shlibs.import str.isint
+
+# time.tzoffset EPOCH [OUTVAR]   the local UTC offset at EPOCH in seconds east of UTC, in OUTVAR
+# or printed.  For example, -18000 for UTC-05:00.  Status 0; 1 when the offset is unavailable;
+# 2 for a bad EPOCH or OUTVAR name.
+__time_tzoffset() {
+    [ $# -ge 1 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    time.format "$1" '%z' __time_tzoffset_v || return $?
+    __time_tzoffset_sign=+
+    __time_tzoffset_rest=$__time_tzoffset_v
+    case $__time_tzoffset_rest in
+        [+-]*) __time_tzoffset_sign=${__time_tzoffset_rest%"${__time_tzoffset_rest#?}"}
+               __time_tzoffset_rest=${__time_tzoffset_rest#?} ;;
+        *) return 1 ;;
+    esac
+    case $__time_tzoffset_rest in
+        [0123456789][0123456789]:[0123456789][0123456789])
+            __time_tzoffset_h=${__time_tzoffset_rest%%:*}
+            __time_tzoffset_m=${__time_tzoffset_rest#*:}
+            ;;
+        [0123456789][0123456789][0123456789][0123456789])
+            __time_tzoffset_h=${__time_tzoffset_rest%??}
+            __time_tzoffset_m=${__time_tzoffset_rest#??}
+            ;;
+        *) return 1 ;;
+    esac
+    __str_isint_n "$__time_tzoffset_h" || return 1
+    __time_tzoffset_h=$__str_isint_d
+    __str_isint_n "$__time_tzoffset_m" || return 1
+    __time_tzoffset_m=$__str_isint_d
+    [ "$__time_tzoffset_h" -le 23 ] && [ "$__time_tzoffset_m" -le 59 ] || return 1
+    __time_tzoffset_v=$((__time_tzoffset_h * 3600 + __time_tzoffset_m * 60))
+    [ "$__time_tzoffset_sign" = - ] && __time_tzoffset_v=$(( -__time_tzoffset_v ))
+    __shlibs_retvar "$2" "$__time_tzoffset_v"
+}

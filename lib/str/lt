@@ -1,0 +1,16 @@
+
+# str.lt STRING1 STRING2   status 0 when STRING1 sorts before STRING2 in byte order (the C locale:
+# "B" before "a", "10" before "9"; the order array.sort uses), 1 when it does not, 2 unless given
+# exactly two arguments.
+#
+# Portable default: test(1) has no string ordering in POSIX, so this runs expr (one process); the
+# x in front keeps expr from reading the strings as numbers or operators.
+__str_lt() {
+    [ $# -eq 2 ] || return 2
+    LC_ALL=C expr "x$1" \< "x$2" >/dev/null
+    case $? in
+        0) return 0 ;;
+        1) return 1 ;;
+    esac
+    return 2
+}

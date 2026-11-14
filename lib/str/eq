@@ -1,0 +1,11 @@
+
+# str.eq STRING1 STRING2   status 0 when the two strings are equal, 1 when they are not, 2 when
+# not given exactly two arguments.  The comparison is literal, like bash's [[ "$1" == "$2" ]]
+# with the right side quoted: glob characters are not patterns (str.eq 'a*' abc is false).
+#
+# One file for every shell: test's = is a builtin everywhere and, with exactly three operands,
+# always compares strings, even ones that look like operators (-n, !, (, =).
+__str_eq() {
+    [ $# -eq 2 ] || return 2
+    [ "$1" = "$2" ]
+}

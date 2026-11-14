@@ -1,0 +1,6 @@
+
+# TLS 1.3 client in pure bash (bash 4.3+), from bashcurl's tls_bash.sh (see DESIGN.md).
+
+shlibs.log "Entered"
+shlibs.import tls.fetch
+shlibs.log "Done"

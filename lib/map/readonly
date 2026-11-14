@@ -11,6 +11,7 @@
 #
 # Portable default: every variable of the map (NAME__tab, NAME__n, NAME__ro and each NAME__itemN_v)
 # is made readonly.
+shlibs.import map.common
 __map_readonly() {
     __map_check "$1" || return 2
     eval "__as_rest=\${${1}__tab+x}"

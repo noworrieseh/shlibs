@@ -1,0 +1,8 @@
+
+shlibs.import array.slice
+
+# lisp.cddr LIST DST   all but the first two elements (cdr of cdr), in DST.
+# A shorter list, or an absent one, gives the empty list.  DST may be LIST.
+__lisp_cddr() {
+    array.slice "$1" 2 '' "$2"
+}

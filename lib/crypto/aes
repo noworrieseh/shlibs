@@ -1,0 +1,9 @@
+
+# crypto.aes KEY BLOCK OUT   AES-128 encryption of one 16-byte block
+#
+# Pure-bash code that needs bash 4.3+ (namerefs and arrays): see aes.bash.  This default file is used
+# by the other shells, and only fails: status 2, with a message on stderr.
+__crypto_aes() {
+    printf 'crypto.aes: needs bash 4.3 or later\n' >&2
+    return 2
+}

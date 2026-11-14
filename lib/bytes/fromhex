@@ -1,0 +1,27 @@
+
+shlibs.import array.declare str.words
+
+# bytes.fromhex HEX ARRAYVAR   the bytes written in HEX (two hex digits each, either case; white
+# space between them is ignored), into the byte array ARRAYVAR (created or replaced).  Status 1
+# when HEX holds something else or an odd number of digits (ARRAYVAR is left alone), 2 for a bad
+# name or not exactly two arguments.
+__bytes_fromhex() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    __bytes_fromhex_h=$1
+    while :; do
+        case $__bytes_fromhex_h in
+            *[[:space:]]*) __bytes_fromhex_h=${__bytes_fromhex_h%%[[:space:]]*}${__bytes_fromhex_h#*[[:space:]]} ;;
+            *) break ;;
+        esac
+    done
+    case $__bytes_fromhex_h in *[!0123456789abcdefABCDEF]*) return 1 ;; esac
+    [ $((${#__bytes_fromhex_h} % 2)) -eq 0 ] || return 1
+    __bytes_fromhex_r=
+    while [ -n "$__bytes_fromhex_h" ]; do
+        __bytes_fromhex_d=${__bytes_fromhex_h%"${__bytes_fromhex_h#??}"}
+        __bytes_fromhex_h=${__bytes_fromhex_h#??}
+        __bytes_fromhex_r="$__bytes_fromhex_r $((0x$__bytes_fromhex_d))"
+    done
+    str.words "$__bytes_fromhex_r" "$2"
+}

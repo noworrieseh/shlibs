@@ -1,0 +1,17 @@
+
+shlibs.import array.declare str.words
+
+# bytes.read FILE ARRAYVAR   every byte of FILE, NUL bytes included, into the byte array ARRAYVAR
+# (created or replaced).  Status 1 when FILE cannot be read, 2 for a bad name or not exactly two
+# arguments.  Meant for headers and small records: the bash and zsh version handles about a byte
+# per few microseconds.
+#
+# Portable default: od(1), one process.  read.bash (read.bash3 and read.zsh source it) reads with
+# read -r -d '' in the C locale, without a process: each NUL ends a piece and stands for a 0.
+__bytes_read() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    [ -r "$1" ] && [ ! -d "$1" ] || return 1
+    __bytes_read_l=$(LC_ALL=C od -An -v -tu1 <"$1") || return 1
+    str.words "$__bytes_read_l" "$2"
+}

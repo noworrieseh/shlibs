@@ -1,0 +1,56 @@
+
+shlibs.import array.clear array.push str.split shlibs.printf
+
+# str.rematch STRING REGEX ARRAYVAR
+#
+# Match STRING against the extended regular expression REGEX, like str.regex, but put the whole
+# match and every capture group into the array.* array ARRAYVAR (replaced): element 0 is the
+# match, 1 the first group, and so on; a group that took part in no match is empty.  Status 0 on a
+# match, 1 when there is none (ARRAYVAR is left alone), 2 for a bad ARRAYVAR name, a bad REGEX, or
+# not exactly three arguments.
+#
+# Portable default: sed -E, as str.regex does, with STRING on a single line.  sed must be told how
+# many groups to print; the count of ( in REGEX is an upper bound (some are escaped or inside
+# brackets), and it is lowered until sed accepts the \N references.  POSIX sed knows \1 to \9, so
+# only the first nine groups come back here.  STRING must not hold the bytes \001, \036 or \037.
+shlibs.printf __str_rematch_D '\001'
+shlibs.printf __str_rematch_RS '\036'
+shlibs.printf __str_rematch_US '\037'
+
+__str_rematch() {
+    [ $# -eq 3 ] || return 2
+    shlibs.isvarname "$3" || return 2
+    __str_rematch_g=0
+    __str_rematch_t=$2
+    while :; do
+        case $__str_rematch_t in
+            *'('*)
+                __str_rematch_t=${__str_rematch_t#*'('}
+                __str_rematch_g=$((__str_rematch_g + 1))
+                ;;
+            *) break ;;
+        esac
+    done
+    [ "$__str_rematch_g" -le 9 ] || __str_rematch_g=9
+    while :; do
+        __str_rematch_rep="${__str_rematch_RS}&"
+        __str_rematch_i=1
+        while [ "$__str_rematch_i" -le "$__str_rematch_g" ]; do
+            __str_rematch_rep="$__str_rematch_rep$__str_rematch_US\\$__str_rematch_i"
+            __str_rematch_i=$((__str_rematch_i + 1))
+        done
+        __str_rematch_rep=$__str_rematch_rep$__str_rematch_RS
+        if __str_rematch_out=$(printf '%s\n' "$1" | sed -E "s${__str_rematch_D}$2${__str_rematch_D}${__str_rematch_rep}${__str_rematch_D}" 2>/dev/null); then
+            break
+        fi
+        [ "$__str_rematch_g" -gt 0 ] || return 2
+        __str_rematch_g=$((__str_rematch_g - 1))
+    done
+    case $__str_rematch_out in
+        *"$__str_rematch_RS"*"$__str_rematch_RS"*) ;;
+        *) return 1 ;;
+    esac
+    __str_rematch_out=${__str_rematch_out#*"$__str_rematch_RS"}
+    __str_rematch_out=${__str_rematch_out%%"$__str_rematch_RS"*}
+    str.split "$__str_rematch_out" "$__str_rematch_US" "$3"
+}

@@ -1,0 +1,27 @@
+
+shlibs.import str.isint str.repeat
+
+# str.rpad STRING WIDTH CHAR [OUTVAR]
+#
+# STRING padded on the right with CHAR to WIDTH characters (left-aligned).
+# CHAR is one character; an empty CHAR means a space.  A STRING already WIDTH characters or longer
+# comes back as it is.  Status 2 when WIDTH is not an integer, CHAR is longer than one character,
+# for a bad OUTVAR name, or for fewer than three arguments.
+__str_rpad() {
+    [ $# -ge 3 ] || return 2
+    __str_isint_n "$2" || return 2
+    __str_rpad_w=$__str_isint_d
+    case $3 in
+        '') __str_rpad_c=' ' ;;
+        ?) __str_rpad_c=$3 ;;
+        *) return 2 ;;
+    esac
+    __str_rpad_n=$((__str_rpad_w - ${#1}))
+    if [ "$__str_rpad_n" -le 0 ]; then
+        __shlibs_retvar "$4" "$1"
+        return
+    fi
+    __str_repeat_b "$__str_rpad_c" "$__str_rpad_n"
+    __str_rpad_f=$__str_repeat_out
+    __shlibs_retvar "$4" "$1$__str_rpad_f"
+}
