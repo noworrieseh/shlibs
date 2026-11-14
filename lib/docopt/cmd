@@ -1,10 +1,10 @@
 #!/opt/homebrew/bin/bash
-# docopts command line: parses ARGV against docopt usage text and prints shell code for
-# the result.  All parsing is done by lib/docopts/parse; this file only handles running it
-# as a command: its own options, version text, reading the usage from stdin, and the code
-# it emits.  It loads shlibs itself.
+# docopt as a command, compatible with the docopts program: parses ARGV against docopt
+# usage text and prints shell code for the result.  All parsing is done by lib/docopt/parse;
+# this file only handles running it as a command: its own options, version text, reading the
+# usage from stdin, and the code it emits.  It loads shlibs itself.
 #
-# The help text is the usage block below; docopts.read extracts it (from "# Usage:" to the
+# The help text is the usage block below; docopt.read extracts it (from "# Usage:" to the
 # first empty line), so it must stay one unbroken block of comment lines.
 # Usage:
 #   docopt.bash [options] -h <msg> : [<argv>...]
@@ -14,7 +14,7 @@
 #
 # Description:
 #   Parse argv according to docopt Usage text. This file can also be used as a
-#   shlibs library (docopts.parse); the results are stored in the array DOCOPT.
+#   shlibs library (docopt.parse); the results are stored in the array DOCOPT.
 #
 # Options:
 #   -h <msg>, --help=<msg>   The help message in docopt format. With no message,
@@ -34,8 +34,8 @@
 #   --debug                  Print parsed values and generated output.
 #
 # Library API:
-#   shlibs.import docopts
-#   docopts.parse USAGE [ARG...]        (also docopt_parse)
+#   shlibs.import docopt
+#   docopt.parse USAGE [ARG...]        (also docopt_parse)
 #   docopt_parse_options_first USAGE [ARG...]
 #
 # Docopt syntax:
@@ -56,14 +56,14 @@ _cmd_dir=${_cmd_file%/*}
 . "$_cmd_dir/../../shlibs"
 unset _cmd_dir
 
-# The parser (lib/docopts/parse) imports what this file also uses: shlibs.compat, map.*,
+# The parser (lib/docopt/parse) imports what this file also uses: shlibs.compat, map.*,
 # array.*.  str.regex is used by _docopt_cli_mangle.
-shlibs.import docopts
+shlibs.import docopt
 shlibs.import array str.regex   # array.sort orders the keys we print
 
 _DOCOPT_BASH_VERSION=unknown
-if [[ -r $SHLIBS_LIB/docopts/VERSION ]]; then IFS= read -r _DOCOPT_BASH_VERSION < "$SHLIBS_LIB/docopts/VERSION"; fi
-_DOCOPT_BASH_HELP_TEXT=$(docopts.read "$_cmd_file")
+if [[ -r $SHLIBS_LIB/docopt/VERSION ]]; then IFS= read -r _DOCOPT_BASH_VERSION < "$SHLIBS_LIB/docopt/VERSION"; fi
+_DOCOPT_BASH_HELP_TEXT=$(docopt.read "$_cmd_file")
 
 _docopt_cli_read_stdin() {
     local line data='' first=1

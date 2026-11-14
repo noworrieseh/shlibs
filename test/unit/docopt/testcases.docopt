@@ -949,9 +949,52 @@ local options: --baz
                --bar
 other options:
  --egg
+ wrapped description of egg.
  --spam
--not-an-option-
-
 """
-$ prog --baz --egg
-{"--foo": false, "--baz": true, "--bar": false, "--egg": true, "--spam": false}
+$ prog --baz --spam
+{"--foo": false, "--baz": true, "--bar": false, "--egg": false, "--spam": true}
+
+#
+# docopt 0.6.2 compatibility: Blank line in options section
+# https://github.com/jazzband/docopt-ng/issues/33
+#
+r"""Usage: prog [options]
+
+    -h, --help
+    -v, --verbose        be verbose
+
+    -i, --interactive    interactive picking
+    -p, --patch          select hunks interactively
+"""
+$ prog --interactive
+{"--help": false, "--verbose": false, "--interactive": true, "--patch": false}
+
+#
+# docopt 0.6.2 compatibility: Options without leading whitespace
+#
+r"""Usage: prog [options]
+
+--alpha
+-b, --bravo
+-c ARG, --charlie ARG  Something [default: foo]
+"""
+
+$ prog
+{"--alpha": false, "--bravo": false, "--charlie": "foo"}
+
+#
+# docopt 0.6.2 compatibility: Options anywhere in doc
+#
+r"""My CLI program
+
+--speed <n>  Is allowed to be defined here in docopt 0.6.2
+             [default: 9000]
+-e, --extra-speed
+
+usage: prog [options]
+options:
+  --direction
+"""
+$ prog --direction -e
+{"--direction": true, "--extra-speed": true, "--speed": "9000"}

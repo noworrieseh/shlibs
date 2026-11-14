@@ -1,9 +1,0 @@
-
-shlibs.log "docopts/__init__" "Entered"
-
-shlibs.import docopts.read
-shlibs.import docopts.parse
-
-shlibs.log "docopts/__init__" "Done"
-
-__DOCOPT_INIT=1

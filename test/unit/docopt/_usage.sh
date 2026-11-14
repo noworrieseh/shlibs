@@ -1,4 +1,4 @@
-# (not a test) usage text shared by the docopts tests
+# (not a test) usage text shared by the docopt tests
 USAGE_NAVAL='Usage:
   prog ship new <name>...
   prog ship <name> move <x> <y> [--speed=<kn>]

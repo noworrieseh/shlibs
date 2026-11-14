@@ -1,22 +1,32 @@
-# lib/docopts: docopt argument parsing
+# lib/docopt: docopt argument parsing
 
 A pure-shell implementation of docopt: it parses `ARGV` against a docopt help text and stores the result
 in the map `DOCOPT`. It never runs a process (not the external `docopts` program, not `sed`).
 
-**It matches Python docopt.** The reference is the Python implementation at github.com/docopt/docopt
-(master; docopt-ng behaves the same), and its language-agnostic test suite, `testcases.docopt` (175 cases),
-runs as a unit test in every shell (`test/unit/docopts/testcases.test.sh`). Where this file and Python
-docopt disagree, Python docopt is right. Master differs from the 0.6.2 release on PyPI in one way that
-matters: option descriptions are read only from `options:` sections (0.6.2 took any line starting with
-`-`). Master's own `docopt.py` has a regression in that code (`r'\n' + s`); the test suite is what counts.
+**It matches docopt-ng**, the maintained Python docopt (github.com/jazzband/docopt-ng, 0.9.0), without its
+opt-in `more_magic` spelling correction. Its language-agnostic test suite, `testcases.docopt` (178 cases), and
+43 more cases for what that suite leaves out (`extracases.docopt`, expected results produced by docopt-ng)
+run as unit tests in every shell (`test/unit/docopt/testcases.test.sh`), comparing values and types; every
+case gives exactly docopt-ng's result. Where this file and docopt-ng disagree, docopt-ng is right.
+
+docopt-ng is docopt (github.com/docopt/docopt master, whose suite it extends) with the help-text rules of the
+0.6.2 release restored and a few ARGV changes:
+
+| | docopt master | docopt-ng (this) |
+|---|---|---|
+| option descriptions | only in `options:` sections, which end at a blank or unindented line | any line, before or after the usage section, whose first non-blank is `-` and a non-blank (optionally after `...options:`) |
+| spellings in a description | up to the first double space | up to the first double space or the end of the first line |
+| usage section | every line with `usage:` is one; there must be exactly one | the first line with the word `usage:`; `usage:` after it, or `options:` inside it, or an empty one, is an error |
+| `-1`, `-2.5`, `-1e3`, `-inf` in ARGV | options | arguments (whatever Python's `float()` accepts) |
+| ambiguous `--pre` prefix | error at once | an unknown option (so a later `--help` still works) |
 
 ## Files
 
 | file | what it is |
 |---|---|
-| `parse` | the parser, a library (`shlibs.import docopts`; `docopts.parse DOC [ARG...]`, also `docopt_parse`, and `docopt_parse_options_first`). Run directly it prints a message and exits 2 |
-| `cmd` | the docopts-compatible command (`cmd -h USAGE : ARGS`, `-A NAME`, `-G PREFIX`, `-V`, `--debug`, `-O`, `-H`, `-s SEP`, `--no-declare`, `--no-mangle`); it loads shlibs itself, so it can be run as `lib/docopts/cmd` |
-| `read` | `docopts.read FILE`: prints the first comment block that starts with `# Usage:` and ends at the first empty line, with one level of `#` removed |
+| `parse` | the parser, a library (`shlibs.import docopt`; `docopt.parse DOC [ARG...]`, also `docopt_parse`, and `docopt_parse_options_first`). Run directly it prints a message and exits 2 |
+| `cmd` | the docopts-compatible command (`cmd -h USAGE : ARGS`, `-A NAME`, `-G PREFIX`, `-V`, `--debug`, `-O`, `-H`, `-s SEP`, `--no-declare`, `--no-mangle`); it loads shlibs itself, so it can be run as `lib/docopt/cmd` |
+| `read` | `docopt.read FILE`: prints the first comment block that starts with `# Usage:` and ends at the first empty line, with one level of `#` removed |
 | `__init__` | imports `read` and `parse` |
 
 ## Results
@@ -30,15 +40,15 @@ What Python's `docopt()` returns, in three variables (all cleared by every parse
 | `DOCOPT_NAMES` (`array.*` array) | the KEYs, in Usage order. Iterate this, not `map.keys`, which splits keys with white space (`<input file>`) |
 
 Read a value with `map.get DOCOPT KEY OUTVAR`. The keys are exactly Python's: the options, arguments and
-commands of Usage, plus the `options:` options that `[options]` stands for. An option that is only in an
-`options:` section, with no `[options]` in Usage, is not in the result (and is an error if given).
+commands of Usage, plus the described options that `[options]` stands for. An option that is only
+described, with no `[options]` in Usage, is not in the result (and is an error if given).
 Types follow Python: a flag or a command is a bool, or an int count when it can repeat; an option that takes a
 value is its value, its `[default: ...]`, or None; `<arg>` and `ARG` are a str or None; anything that can
 repeat and takes a value is a list (a repeated option's default is split into words).
 
 Exit status 64, with `docopt: MESSAGE` on stderr: the arguments do not match (Python's `DocoptExit`), or the
-help text is malformed (Python's `DocoptLanguageError`: no or several `usage:` sections, an unmatched
-bracket, ...). Variables the caller may set (usually as locals): `DOCOPT_OPTIONS_FIRST=1`, `DOCOPT_NO_HELP=1`
+help text is malformed (Python's `DocoptLanguageError`: no, empty or several `usage:` sections, `options:`
+in the usage section, an unmatched bracket, an option described twice, ...). Variables the caller may set (usually as locals): `DOCOPT_OPTIONS_FIRST=1`, `DOCOPT_NO_HELP=1`
 (Python's `help=False`; also turns off `--version`), `DOCOPT_VERSION=TEXT` (Python's `version`),
 `DOCOPT_CLI_MODE=1` (return instead of printing and exiting: `DOCOPT_HELP_REQUESTED`, `DOCOPT_HELP_OUTPUT`,
 `DOCOPT_VERSION_REQUESTED`). Help prints the whole help text, as Python does.
@@ -48,19 +58,22 @@ bracket, ...). Variables the caller may set (usually as locals): `DOCOPT_OPTIONS
 It is a port of `docopt.py`, function for function; the comments name the Python function each part
 follows. `docopt_parse` runs `_docopt_parse` through `shlibs.compat`:
 
-1. **Sections** (`_docopt_sections`, Python's `parse_section`): a line containing `usage:` or `options:`
-   (any case) and the lines after it that start with a space or a tab. Exactly one `usage:` section.
-2. **Options** (`_docopt_option_section`, `_docopt_option_text`: `parse_defaults`, `Option.parse`): in each
-   `options:` section an option starts at a line whose first non-blank is `-`; following lines up to the
-   next option are its description, so wrapped descriptions and their `[default: x]` work.
+1. **Sections** (`_docopt_doc_sections`: `parse_docstring_sections`, `lint_docstring`): the usage section
+   is the first line with the word `usage:` (any case), from after its last `usage:`, and the indented lines
+   after it; the text before and after it is where options are described.
+2. **Options** (`_docopt_parse_options`, `_docopt_option_start`, `_docopt_option_text`: `parse_options`,
+   `Option.parse`): a description starts at a line whose first non-blank is `-` and a non-blank (or after
+   `options:` on the line) and runs to the next one, so wrapped descriptions and their `[default: x]` work.
+   An option spelled the same in two descriptions is an error where it is used.
 3. **Usage** (`_docopt_formal`, `_docopt_tokenize_pattern`, `_dp_expr`/`_dp_seq`/`_dp_atom`/`_dp_long`/
    `_dp_shorts`): every appearance of the program name starts an alternative, then a recursive-descent parse
    builds the pattern tree. An option in Usage that no `options:` section describes is added to the option
    table: a flag unless written `--opt=<v>`, so in `-t <y>` the `<y>` is an argument.
 4. **ARGV** (`_docopt_parse_argv`): `--` and everything after it are arguments (a `[--]` in Usage is a
-   command that matches it), long options may be abbreviated to a unique prefix, unknown options are kept
-   (they then fail to match).
-5. `[options]` gets the `options:` options not elsewhere in Usage; `-h`/`--help` and `--version` are acted
+   command that matches it), a word that is a number (`_da_isnumber`) is an argument, long options may be
+   abbreviated to a unique prefix, unknown options are kept (they then fail to match).
+5. `[options]` gets the described options not elsewhere in Usage (each description, so one described twice
+   is there twice); `-h`/`--help` and `--version` are acted
    on (Python's `extras`).
 6. **Repeats** (`_docopt_mult`, `_docopt_fix`: `fix_repeating_arguments`): a leaf that can appear twice in
    one way through the pattern counts (a flag or command) or collects a list. Python expands the pattern
@@ -106,6 +119,7 @@ Gotchas met here:
   the replacement is a variable (`_DP_ONE`, `_DP_TWO`).
 - Quotes in a `${x//pat/rep}` replacement are not removed the same way in every bash version: replacements
   are variables (`_DP_LB` and the like), patterns are quoted.
+- `_docopt_option_text` and friends set `REPLY`: save it before calling another function.
 - Case-insensitive matches (`usage:`, `options:`, `[default: `) are spelled-out `case` patterns, and
   "upper-case word" spells the letters out, since `[A-Z]` can match lower case outside the C locale and
   `str.lower` is a process in `sh`.
@@ -113,9 +127,9 @@ Gotchas met here:
 
 ## `cmd`
 
-Everything about running as a command: the option parsing, `-V` (reads `lib/docopts/VERSION` when present),
+Everything about running as a command: the option parsing, `-V` (reads `lib/docopt/VERSION` when present),
 help text, reading usage from stdin (`-h -`, `-s SEP`), and the code it prints. The help is the `# Usage:`
-comment block at the top of `cmd`, read by `docopts.read`, so that block must stay one unbroken run of
+comment block at the top of `cmd`, read by `docopt.read`, so that block must stay one unbroken run of
 comment lines (a non-comment line ends it). It works only from `DOCOPT`, `DOCOPT_TYPE` and `DOCOPT_NAMES`:
 bool and int values are printed bare, str quoted, None empty, lists as arrays (`-A`: `KEY,N` and `KEY,#`).
 Output order is fixed: `_docopt_cli_sorted_keys` puts plain keys and list elements first and `KEY,#` last,
@@ -126,13 +140,14 @@ variable names (`--dry-run` gives `dry_run`, `<name>` gives `name`) unless `--no
 
 Per parse of the Naval Fate usage on macOS (`test_perf` in parse.test.sh): 13 ms in bash 5.3, 16 ms in
 bash 3.2, 10 ms in zsh, 19 ms in `sh`. `sh` used to take 220 to 300 ms because the portable `str.regex`
-runs `sed`; nothing here runs a process now. The 175 reference cases take about a second in each shell.
+runs `sed`; nothing here runs a process now. The 221 reference cases take about a second in each shell.
 
 ## Known bugs
 
-None known. Not supported, as in Python docopt's own limits: brackets or `|` inside `<...>` (Python's
-tokenizer also splits those).
+None known. Not ported: docopt-ng's opt-in `more_magic` (spelling correction of mistyped options) and its
+dot access to results (`args.verbose`), which have no shell equivalent. Not supported: brackets or `|`
+inside `<...>`, which docopt-ng's tokenizer also mangles.
 
-Tests: `test/unit/docopts`: `parse.test.sh` and `cli.test.sh` (helpers in `_usage.sh`), and
-`testcases.test.sh`, which runs `_testcases.sh`, generated from docopt's `testcases.docopt` (kept beside it,
-MIT license) by `gen_testcases.py`.
+Tests: `test/unit/docopt`: `parse.test.sh` and `cli.test.sh` (helpers in `_usage.sh`), and
+`testcases.test.sh`, which runs `_testcases.sh` and `_extracases.sh`, generated by `gen_testcases.py` from
+docopt-ng's `testcases.docopt` (kept beside it, MIT license) and from `extracases.docopt`.

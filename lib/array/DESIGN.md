@@ -58,7 +58,7 @@ All variants define the same function, `__array_NAME`.
   of variable, even one declared without a value or `local` to a calling function (so
   `local a; array.declare a` fails: use `array.clear a`). The default tests `${NAME+x}` and
   `${NAME__a_n+x}`, so it misses a variable declared without a value. Code that resets a working
-  array on every call (docopts) uses `array.clear`. Internally the default's `clear`, `undeclare` and
+  array on every call (docopt) uses `array.clear`. Internally the default's `clear`, `undeclare` and
   `str.words` use `__array_fill` (in `declare`), which creates or replaces without the check.
 
 - **Why an API at all:** POSIX has no arrays, and zsh arrays start at 1. Hiding both behind
@@ -74,8 +74,8 @@ All variants define the same function, `__array_NAME`.
 - **zsh:** `${$name[@]}` inside `eval` is read as a subscript of `$name`; write `${${name}[@]}`.
   `set -A name --foo` drops a first word that starts with `-`.
 - **`pop` on a sparse bash array** compacts it (indexes 0..n-2). zsh arrays are never sparse.
-- **Users:** `lib/str` (`str.words` builds an `array.*` array), `lib/docopts/cmd` (sorts its output
-  keys). docopt's own tables stay native; see `lib/docopts/DESIGN.md`.
+- **Users:** `lib/str` (`str.words` builds an `array.*` array), `lib/docopt/cmd` (sorts its output
+  keys) and `lib/docopt/parse` (all its tables).
 
 ## Tests
 

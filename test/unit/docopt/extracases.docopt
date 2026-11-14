@@ -1,0 +1,190 @@
+# Extra cases for lib/docopt: what docopt-ng's own suite does not cover (numbers in ARGV,
+# options described anywhere, help-text errors, prefixes, duplicate descriptions).
+# Each expected result was produced by docopt-ng 0.9.0 (default_help=False).
+
+r"""Usage: prog [-v] <n>"""
+$ prog -1
+{"-v": false, "<n>": "-1"}
+
+$ prog -2.5
+{"-v": false, "<n>": "-2.5"}
+
+$ prog -1e3
+{"-v": false, "<n>": "-1e3"}
+
+$ prog -1E-3
+{"-v": false, "<n>": "-1E-3"}
+
+$ prog -inf
+{"-v": false, "<n>": "-inf"}
+
+$ prog -Infinity
+{"-v": false, "<n>": "-Infinity"}
+
+$ prog -nan
+{"-v": false, "<n>": "-nan"}
+
+$ prog -1_000
+{"-v": false, "<n>": "-1_000"}
+
+$ prog -.5
+{"-v": false, "<n>": "-.5"}
+
+$ prog -5.
+{"-v": false, "<n>": "-5."}
+
+$ prog -1__0
+"user-error"
+
+$ prog -_1
+"user-error"
+
+$ prog -1e
+"user-error"
+
+$ prog -e5
+"user-error"
+
+$ prog -v -3
+{"-v": true, "<n>": "-3"}
+
+$ prog -x1
+"user-error"
+
+$ prog -v1
+"user-error"
+
+r"""Usage: prog [-1] [-v]"""
+$ prog -1
+"user-error"
+
+$ prog -v
+{"-1": false, "-v": true}
+
+r"""Prog.
+
+-v  Verbose
+
+Usage: prog [options]
+"""
+$ prog -v
+{"-v": true}
+
+$ prog
+{"-v": false}
+
+r"""Usage: prog [options]
+
+  -a  A
+
+  -b  B
+
+More:
+-c  C
+"""
+$ prog -abc
+{"-a": true, "-b": true, "-c": true}
+
+r"""Usage: prog [options]
+    options: -x
+"""
+$ prog -x
+"user-error"
+
+r"""Usage: prog
+
+Example usage: prog
+"""
+$ prog
+"user-error"
+
+r"""Usage:
+
+prog
+"""
+$ prog
+"user-error"
+
+r"""myusage: notes
+Usage: prog go
+"""
+$ prog go
+{"go": true}
+
+r"""Program usage: prog cmd
+"""
+$ prog cmd
+{"cmd": true}
+
+r"""Usage: prog [--verbose] [--version-x]"""
+$ prog --verb
+{"--verbose": true, "--version-x": false}
+
+$ prog --ver
+"user-error"
+
+$ prog --version-x
+{"--verbose": false, "--version-x": true}
+
+$ prog --ver --verbose
+"user-error"
+
+r"""Usage: prog [options]
+
+-a  A
+-a  A again
+"""
+$ prog -a
+"user-error"
+
+$ prog -a -a
+"user-error"
+
+$ prog
+{"-a": 0}
+
+r"""Usage: prog [options]
+
+-o FILE
+   output file [default: x.txt]
+"""
+$ prog
+{"-o": "x.txt"}
+
+$ prog -o y
+{"-o": "y"}
+
+r"""Usage: prog [options]
+
+--path=<p>
+    where [default: /tmp]
+--flag
+    a flag
+"""
+$ prog
+{"--path": "/tmp", "--flag": false}
+
+$ prog --flag
+{"--path": "/tmp", "--flag": true}
+
+r"""Usage: prog [options]
+
+Options: -a  A  options: -b  B
+"""
+$ prog -a
+"user-error"
+
+$ prog -b
+{"-b": true}
+
+r"""Usage: prog (<a> | <a> <b>) [-x]"""
+$ prog 1 2 -x
+{"<a>": "1", "<b>": "2", "-x": true}
+
+$ prog 1
+{"<a>": "1", "<b>": null, "-x": false}
+
+r"""usage: git [-v | --verbose] remote [-v | --verbose]"""
+$ prog remote -v
+{"-v": 1, "--verbose": 0, "remote": true}
+

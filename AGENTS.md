@@ -43,7 +43,7 @@ file.
 ```
 shlibs              loader; sets SHLIBS_SHELL, SHLIBS_SHELL_INT, SHLIBS_LIB
 bash.init zsh.init  per-shell setup
-lib/<library>/      one directory per library (array, docopts, env, file, map, path, shlibs, str, sys, time),
+lib/<library>/      one directory per library (array, docopt, env, file, map, path, shlibs, str, sys, time),
                     each with a DESIGN.md (see "Module design docs")
 test/               test framework, unit tests (test/unit) and benchmarks (test/bench); see Testing
 test-*.sh           older hand-run scripts (test-main.sh is shared by test-<shell>.sh)
@@ -67,7 +67,7 @@ change, and update it in the same change. This file only holds what applies to e
 | str | string functions | `lib/str/DESIGN.md` |
 | time | date and time | `lib/time/DESIGN.md` |
 | file, path | reading files, path strings | `lib/file/DESIGN.md`, `lib/path/DESIGN.md` |
-| docopts | docopt argument parsing and the `cmd` command | `lib/docopts/DESIGN.md` |
+| docopt | docopt argument parsing and the `cmd` command | `lib/docopt/DESIGN.md` |
 | shlibs | loader, import, `retvar`, `compat` and other core functions | `lib/shlibs/DESIGN.md` |
 | env, sys | which shell, random numbers, which machine | `lib/env/DESIGN.md`, `lib/sys/DESIGN.md` |
 

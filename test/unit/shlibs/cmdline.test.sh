@@ -33,7 +33,7 @@ test_help_shows_the_usage() {
 # Starts a shell and loads shlibs: process start-up dominates.
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=2500000 _n=1 ;;   # loads docopts with the portable defaults: about 0.6 s on macOS
+        sh) _budget=2500000 _n=1 ;;   # loads docopt with the portable defaults: about 0.6 s on macOS
         *) _budget=250000 _n=3 ;;
     esac
     assert_perf "$_budget" "$_n" '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" list' 'shlibs list as a command'

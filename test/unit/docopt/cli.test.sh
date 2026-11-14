@@ -1,9 +1,9 @@
-# import: docopts
+# import: docopt
 
-# Runs lib/docopts/cmd as a command with the shell under test (TEST_SHELL_CMD) and
+# Runs lib/docopt/cmd as a command with the shell under test (TEST_SHELL_CMD) and
 # evaluates the code it prints in that same shell.
 
-P="$TEST_ROOT/lib/docopts/cmd"
+P="$TEST_ROOT/lib/docopt/cmd"
 CLI_USAGE='Usage: tool run [options] <cmd> [<args>...]
 
 Options:
@@ -78,16 +78,16 @@ test_version_text() {
 }
 
 test_the_parser_file_is_a_library_not_a_command() {
-    run '"$TEST_SHELL_CMD" "$TEST_ROOT/lib/docopts/parse"'
+    run '"$TEST_SHELL_CMD" "$TEST_ROOT/lib/docopt/parse"'
     assert_eq 2 "$RC"
     assert_contains "$ERR" "library"
 }
 
 test_help_text_is_the_usage_block_of_cmd() {
-    # The help is read from the comments at the top of cmd by docopts.read, not kept in its body.
+    # The help is read from the comments at the top of cmd by docopt.read, not kept in its body.
     run '"$TEST_SHELL_CMD" "$P"'
     help=$OUTL
-    run "docopts.read \"\$P\""
+    run "docopt.read \"\$P\""
     assert_eq "$OUTL" "$help"
     assert_contains "$help" "Usage:"
     assert_contains "$help" "--no-mangle"

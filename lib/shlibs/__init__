@@ -10,7 +10,7 @@ shlibs.import shlibs.map
 shlibs.import shlibs.basename
 shlibs.import shlibs.register
 shlibs.import shlibs.hasmodule
-# retvar and compat come before cmdline: cmdline imports docopts, which needs them
+# retvar and compat come before cmdline: cmdline imports docopt, which needs them
 shlibs.import shlibs.retvar
 shlibs.import shlibs.compat
 shlibs.import shlibs.cmdline

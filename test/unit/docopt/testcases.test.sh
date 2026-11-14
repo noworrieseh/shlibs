@@ -1,17 +1,22 @@
-# import: docopts
+# import: docopt
 # import: array
 #
-# docopt's own language-agnostic test suite (testcases.docopt from github.com/docopt/docopt,
-# the reference Python implementation): every case must give what Python docopt gives,
-# values and types.  _testcases.sh is generated from it by gen_testcases.py; regenerate it
+# docopt-ng's language-agnostic test suite (tests/testcases.docopt from
+# github.com/jazzband/docopt-ng, the maintained Python docopt): every case must give what
+# docopt-ng gives, values and types.  _testcases.sh is generated from it by gen_testcases.py; regenerate it
 # when the suite changes.
-. "$TEST_ROOT/test/unit/docopts/_testcases.sh"
+#
+# _extracases.sh, generated the same way from extracases.docopt, adds what that suite does not
+# cover (numbers in ARGV, descriptions anywhere, help-text errors, prefixes, duplicate
+# descriptions); its expected results were produced by docopt-ng too.
+. "$TEST_ROOT/test/unit/docopt/_testcases.sh"
+. "$TEST_ROOT/test/unit/docopt/_extracases.sh"
 
 # tc N EXPECTED DOC ARG...: one case; failures are collected in TC_FAILS
 tc() {
     _tc_n=$1 _tc_exp=$2 _tc_doc=$3
     shift 3
-    DOCOPT_NO_HELP=1 docopts.parse "$_tc_doc" "$@" 2>/dev/null
+    DOCOPT_NO_HELP=1 docopt.parse "$_tc_doc" "$@" 2>/dev/null
     _tc_rc=$?
     if [ "$_tc_exp" = user-error ]; then
         [ "$_tc_rc" != 0 ] || TC_FAILS="$TC_FAILS $_tc_n"
@@ -48,5 +53,12 @@ test_python_docopt_testcases() {
     TC_FAILS='' TC_NL='
 '
     tc_all
-    assert_eq "" "$TC_FAILS" "failing cases (numbered in order in _testcases.sh)"
+    assert_eq "" "$TC_FAILS" "failing cases (the N of tc N in _testcases.sh)"
+}
+
+test_docopt_ng_extra_cases() {
+    TC_FAILS='' TC_NL='
+'
+    tc_extra
+    assert_eq "" "$TC_FAILS" "failing cases (the N of tc N in _extracases.sh)"
 }

@@ -1,8 +1,8 @@
-# import: docopts
+# import: docopt
 
 test_extracts_the_usage_block_from_comments() {
     printf '#!/bin/sh\n# Usage:\n#   prog list\n#   prog add <url>\n\nrest of the file\n' > script
-    run 'docopts.read script'
+    run 'docopt.read script'
     assert_contains "$OUT" "Usage:"
     assert_contains "$OUT" "  prog list"
     assert_contains "$OUT" "  prog add <url>"
@@ -11,7 +11,7 @@ test_extracts_the_usage_block_from_comments() {
 
 test_file_without_usage_gives_nothing() {
     printf '#!/bin/sh\necho hi\n' > script
-    run 'docopts.read script'
+    run 'docopt.read script'
     assert_empty "$OUTL"
 }
 
@@ -19,5 +19,5 @@ test_file_without_usage_gives_nothing() {
 
 test_perf() {
     printf '#!/bin/sh\n# Usage:\n#   prog list\n#   prog add <url>\n\nrest\n' > script
-    assert_perf 10000 50 'docopts.read script'
+    assert_perf 10000 50 'docopt.read script'
 }

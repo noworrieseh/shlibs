@@ -1,7 +1,7 @@
 #
-#shlibs.import docopts
+#shlibs.import docopt
 
-__docopts_read() {
+__docopt_read() {
 
     shlibs.log "Arg $*"
     local myfname=$1

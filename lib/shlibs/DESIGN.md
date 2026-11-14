@@ -22,7 +22,7 @@ ksh yet. Making it POSIX is a separate job from the libraries.
 | `shlibs.compat CMD...` | run CMD with bash-style semantics (see below) |
 | `shlibs.optionuse OPT...` / `shlibs.optiondone` | turn shell options on and put them back; per-shell files (`.bash`, `.zsh`, `.ksh`; `.bash3` sources `.bash`) and a POSIX default that handles `set -o` options only (no shopt in sh; one subshell per call) |
 | `shlibs.pwd`, `shlibs.realpath`, `shlibs.dirname`, `shlibs.basename`, `shlibs.which`, `shlibs.parentshell`, `shlibs.running` | small helpers used by the loader and the command line |
-| `shlibs.cmdline` | the command line of `./shlibs`: parses the usage in the `shlibs` header with docopts and dispatches |
+| `shlibs.cmdline` | the command line of `./shlibs`: parses the usage in the `shlibs` header with docopt and dispatches |
 
 ## `shlibs.compat`
 
@@ -51,7 +51,7 @@ every alias is treated alike.
 
 An alias only exists for code parsed after the import, so a function that calls another module's alias
 needs that module imported first. `shlibs/__init__` imports `retvar` and `compat` before `cmdline` for this
-reason (cmdline imports docopts, which needs them).
+reason (cmdline imports docopt, which needs them).
 
 ## Known bugs (marked `xfail_on` in test/unit/shlibs)
 

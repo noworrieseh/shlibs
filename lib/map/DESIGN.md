@@ -27,7 +27,7 @@ contain the control characters 0x1E or 0x1F. An empty key cannot be stored.
 `keys` and `values` do not promise a real array (POSIX has none): the contract is "iterate with an
 unquoted `for k in $OUTVAR`", which holds for a newline-separated string (bash, POSIX) and for an array
 (zsh). Keys that contain white space are split by such a loop. Code that needs every key intact keeps
-its own `array.*` list of them (`DOCOPT_NAMES` in lib/docopts/parse).
+its own `array.*` list of them (`DOCOPT_NAMES` in lib/docopt/parse).
 
 ## Files (naming rule: see AGENTS.md)
 
@@ -106,7 +106,7 @@ for `SYS_ARCHINFO`.
 
 ## Users
 
-`lib/docopts` keeps its results in the map `DOCOPT` and its option tables in maps. `lib/shlibs/cmdline`
+`lib/docopt` keeps its results in the map `DOCOPT` and its option tables in maps. `lib/shlibs/cmdline`
 reads `DOCOPT` with `map.get`.
 
 ## Tests and benchmark

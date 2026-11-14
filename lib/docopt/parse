@@ -1,8 +1,7 @@
-# docopt parser, a shlibs module (shlibs.import docopts; docopts.parse "$doc" "$@").
-# This file only parses.  Running docopts as a command is lib/docopts/cmd, which sources
-# this file.  It follows Python docopt (the reference implementation, github.com/docopt/docopt
-# master, which docopt-ng also follows) and passes its language-agnostic test suite,
-# testcases.docopt; see DESIGN.md.
+# docopt parser, a shlibs module (shlibs.import docopt; docopt.parse "$doc" "$@").
+# This file only parses.  Running docopt as a command is lib/docopt/cmd, which sources
+# this file.  It follows docopt-ng (github.com/jazzband/docopt-ng, the maintained Python
+# docopt) and passes its language-agnostic test suite, testcases.docopt; see DESIGN.md.
 # Uses shell builtins only; it never runs a process.
 #
 # Results are stored in two lib/map maps, so the parser works wherever lib/map does (bash 3.2,
@@ -20,7 +19,7 @@
 #   DOCOPT_VERSION=TEXT      enables --version, which prints TEXT and exits
 #   DOCOPT_CLI_MODE=1        return instead of printing and exiting: help sets
 #                            DOCOPT_HELP_REQUESTED and DOCOPT_HELP_OUTPUT, --version sets
-#                            DOCOPT_VERSION_REQUESTED (this is how lib/docopts/cmd uses it)
+#                            DOCOPT_VERSION_REQUESTED (this is how lib/docopt/cmd uses it)
 #
 # This file does not know which shell it runs in; that is shlibs' job.  Shell
 # differences come from shlibs: shlibs.compat (bash-style word splitting), array.* (indexed
@@ -30,7 +29,7 @@
 # global variables in sh, so the recursive functions (the usage grammar, the matcher) keep
 # their own state in locals and strings and only append to or read the tables.
 
-# This file can be sourced more than once (shlibs imports it, and so does lib/docopts/cmd);
+# This file can be sourced more than once (shlibs imports it, and so does lib/docopt/cmd);
 # only the first time may define anything.
 [[ -n ${_DOCOPT_LOADED-} ]] && return 0
 _DOCOPT_LOADED=1
@@ -38,7 +37,7 @@ _DOCOPT_LOADED=1
 # This is a library: it needs the aliases shlibs creates (map.*, array.*, shlibs.compat)
 # to exist before the functions below are defined.
 if ! alias shlibs.import >/dev/null 2>&1; then
-    echo "docopts/parse is a shlibs library: use shlibs.import docopts, or run lib/docopts/cmd" >&2
+    echo "docopt/parse is a shlibs library: use shlibs.import docopt, or run lib/docopt/cmd" >&2
     return 2 2>/dev/null || exit 2
 fi
 shlibs.import shlibs.compat map array
@@ -51,10 +50,10 @@ docopt_usage_error() { printf 'docopt: %s\n' "$1" >&2; return 64; }
 #   _DO_SHORT _DO_LONG  the spellings (either may be empty)
 #   _DO_ARGC            1 if it takes a value
 #   _DO_DEFT _DO_DEF    the default: type b (False), n (None) or s (the string _DO_DEF)
-#   _DO_DOC             1 if it comes from an options: section ([options] adds those)
+#   _DO_DOC             1 if it comes from an option description ([options] adds those)
 #   _DO_NID             its name id: entries with the same name (long, else short) share one
 # and the maps _DO_BYSHORT, _DO_BYLONG (spelling to first entry) and _DO_NAMEID (name to id).
-# Usage options that are not in an options: section, and unknown options in ARGV, are added
+# Usage options that have no description, and unknown options in ARGV, are added
 # as they are found, as Python does.
 #
 # Pattern nodes, in the array _DN, one string each: "R kids" Required, "O kids" Optional,
@@ -73,12 +72,13 @@ map.declare DOCOPT_TYPE
 map.declare _DO_BYSHORT
 map.declare _DO_BYLONG
 map.declare _DO_NAMEID
+map.declare _DO_DUPS
 map.declare _DL_ID
 
 _docopt_reset() {
     array.clear _DO_SHORT; array.clear _DO_LONG; array.clear _DO_ARGC; array.clear _DO_DEFT
     array.clear _DO_DEF; array.clear _DO_DOC; array.clear _DO_NID
-    map.clear _DO_BYSHORT; map.clear _DO_BYLONG; map.clear _DO_NAMEID; map.clear _DL_ID
+    map.clear _DO_BYSHORT; map.clear _DO_BYLONG; map.clear _DO_NAMEID; map.clear _DO_DUPS; map.clear _DL_ID
     array.clear _DN; array.clear _DL_KIND; array.clear _DL_NAME; array.clear _DL_OPT
     array.clear _DL_ACC; array.clear _DA
     _DO_N=0 _DO_NN=0 _DN_N=0 _DL_N=0
@@ -92,10 +92,35 @@ _docopt_new_option() {
     if map.has _DO_NAMEID "$__no_name"; then map.get _DO_NAMEID "$__no_name" __no_nid
     else __no_nid=$_DO_NN; map.set _DO_NAMEID "$__no_name" "$__no_nid"; ((_DO_NN+=1)); fi
     array.push _DO_NID "$__no_nid"
-    if [[ -n $1 ]] && ! map.has _DO_BYSHORT "$1"; then map.set _DO_BYSHORT "$1" "$_DO_N"; fi
-    if [[ -n $2 ]] && ! map.has _DO_BYLONG "$2"; then map.set _DO_BYLONG "$2" "$_DO_N"; fi
+    if [[ -n $1 ]]; then
+        if map.has _DO_BYSHORT "$1"; then _docopt_dup "$1"; else map.set _DO_BYSHORT "$1" "$_DO_N"; fi
+    fi
+    if [[ -n $2 ]]; then
+        if map.has _DO_BYLONG "$2"; then _docopt_dup "$2"; else map.set _DO_BYLONG "$2" "$_DO_N"; fi
+    fi
     REPLY=$_DO_N
     ((_DO_N+=1))
+}
+
+# _docopt_dup SPELLING: count one more option with SPELLING in _DO_DUPS (docopt-ng rejects such a
+# spelling where it is used, in Usage or ARGV: _docopt_ambiguous)
+_docopt_dup() {
+    local __du_n
+    map.get _DO_DUPS "$1" __du_n
+    map.set _DO_DUPS "$1" $(( ${__du_n:-1} + 1 ))
+}
+
+# _docopt_ambiguous SPELLING: status 0, with the message in _DP_ERR, if several options are
+# described with SPELLING
+_docopt_ambiguous() {
+    local __am_n
+    map.has _DO_DUPS "$1" || return 1
+    map.get _DO_DUPS "$1" __am_n
+    case $1 in
+        --*) _DP_ERR="$1 is not a unique prefix: $1 is described $__am_n times" ;;
+        *) _DP_ERR="$1 is specified ambiguously $__am_n times" ;;
+    esac
+    return 0
 }
 
 # _dn_add INFO: a new pattern node; its number in REPLY
@@ -119,59 +144,96 @@ _docopt_strip() {
     REPLY=${REPLY%"${REPLY##*[![:space:]]}"}
 }
 
-# _docopt_sections usage|options DOC: Python's parse_section: each line that contains
-# "usage:" (or "options:"), case-insensitive, with the lines after it that start with a space
-# or a tab, stripped, in the array _DS
-_docopt_sections() {
-    local __se_rest=$2$'\n' __se_line __se_cur='' __se_in=0
-    array.clear _DS
-    while [[ -n $__se_rest ]]; do
-        __se_line=${__se_rest%%$'\n'*}; __se_rest=${__se_rest#*$'\n'}
-        if ((__se_in)); then
-            case $__se_line in
-                [' 	']*) __se_cur+=$'\n'$__se_line; continue ;;
-            esac
-            _docopt_strip "$__se_cur"; array.push _DS "$REPLY"; __se_in=0
+# _docopt_doc_sections DOC: docopt-ng's parse_docstring_sections and lint_docstring.  The
+# usage section is the first line with the word "usage:" (any case), from after its last
+# "usage:", and the lines after it that start with a space or a tab.  Sets _DS_BEFORE,
+# _DS_BODY and _DS_AFTER (the text before, the section, the text after).  Status 1, with
+# _DP_ERR set, for a missing, empty or second usage section, or "options:" inside it.
+_DS_WORD=abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_
+_docopt_doc_sections() {
+    local __ds_rest=$1 __ds_line __ds_state=0 __ds_nl=$'\n'
+    _DS_BEFORE='' _DS_BODY='' _DS_AFTER=''
+    while [[ -n $__ds_rest ]]; do
+        case $__ds_rest in
+            *"$__ds_nl"*) __ds_line=${__ds_rest%%"$__ds_nl"*}$__ds_nl; __ds_rest=${__ds_rest#*"$__ds_nl"} ;;
+            *) __ds_line=$__ds_rest; __ds_rest='' ;;
+        esac
+        case $__ds_state in
+            0)
+                case $__ds_line in
+                    [Uu][Ss][Aa][Gg][Ee]:*|*[!"$_DS_WORD"][Uu][Ss][Aa][Gg][Ee]:*)
+                        _DS_BODY=${__ds_line##*[Uu][Ss][Aa][Gg][Ee]:}; __ds_state=1 ;;
+                    *) _DS_BEFORE+=$__ds_line ;;
+                esac ;;
+            1)
+                case $__ds_line in
+                    [' 	']*) _DS_BODY+=$__ds_line ;;
+                    *) _DS_AFTER=$__ds_line$__ds_rest; break ;;
+                esac ;;
+        esac
+    done
+    if ((__ds_state == 0)); then _DP_ERR='"usage:" section (case-insensitive) not found.'; return 1; fi
+    case $_DS_BODY in
+        *[Oo][Pp][Tt][Ii][Oo][Nn][Ss]:*)
+            _DP_ERR='"options:" (case-insensitive) was found in "usage:" section. Use a blank line after the usage, or start the next section without leading whitespace.'
+            return 1 ;;
+    esac
+    case $_DS_BODY$_DS_AFTER in
+        *[Uu][Ss][Aa][Gg][Ee]:*) _DP_ERR='More than one "usage:" (case-insensitive) section found.'; return 1 ;;
+    esac
+    case $_DS_BODY in
+        *[![:space:]]*) ;;
+        *) _DP_ERR='"usage:" section is empty.'; return 1 ;;
+    esac
+    return 0
+}
+
+# _docopt_option_start LINE: docopt-ng's option_start: does an option description begin on LINE?
+# It does where the line, after an optional "...options:" (the last one that works) and blanks,
+# has - followed by a non-blank.  The description from there in REPLY; status 1 if none.
+_docopt_option_start() {
+    local __st_t=$1 __st_a
+    while :; do
+        case $__st_t in *[Oo][Pp][Tt][Ii][Oo][Nn][Ss]:*) ;; *) break ;; esac
+        __st_a=${__st_t##*[Oo][Pp][Tt][Ii][Oo][Nn][Ss]:}
+        __st_a=${__st_a#"${__st_a%%[!' 	']*}"}
+        case $__st_a in -[![:space:]]*) REPLY=$__st_a; return 0 ;; esac
+        __st_t=${__st_t%[Oo][Pp][Tt][Ii][Oo][Nn][Ss]:*}
+    done
+    __st_a=${1#"${1%%[!' 	']*}"}
+    case $__st_a in -[![:space:]]*) REPLY=$__st_a; return 0 ;; esac
+    return 1
+}
+
+# _docopt_parse_options TEXT: docopt-ng's parse_options: every option description in TEXT (the
+# text before or after the usage section).  A description runs from its start to the next one,
+# so wrapped descriptions and their [default: x] belong to it.
+_docopt_parse_options() {
+    local __po_rest=$1$'\n' __po_line __po_piece='' __po_open=0
+    while [[ -n $__po_rest ]]; do
+        __po_line=${__po_rest%%$'\n'*}; __po_rest=${__po_rest#*$'\n'}
+        if _docopt_option_start "$__po_line"; then
+            __po_line=$REPLY
+            ((__po_open)) && _docopt_option_text "$__po_piece"
+            __po_piece=$__po_line; __po_open=1
+        elif ((__po_open)); then __po_piece+=$'\n'$__po_line
         fi
-        case $1 in
-            usage) case $__se_line in *[Uu][Ss][Aa][Gg][Ee]:*) __se_in=1 ;; esac ;;
-            *) case $__se_line in *[Oo][Pp][Tt][Ii][Oo][Nn][Ss]:*) __se_in=1 ;; esac ;;
-        esac
-        ((__se_in)) && __se_cur=$__se_line
     done
-    if ((__se_in)); then _docopt_strip "$__se_cur"; array.push _DS "$REPLY"; fi
+    ((__po_open)) && _docopt_option_text "$__po_piece"
     return 0
 }
 
-# _docopt_option_section SECTION: Python's parse_defaults for one options: section.  An option
-# starts at each line whose first non-blank character is - followed by a non-blank; the lines
-# after it, up to the next option, are its description.
-_docopt_option_section() {
-    local __os_rest=${1#*:}$'\n' __os_line __os_l __os_piece='' __os_open=0
-    while [[ -n $__os_rest ]]; do
-        __os_line=${__os_rest%%$'\n'*}; __os_rest=${__os_rest#*$'\n'}
-        __os_l=${__os_line#"${__os_line%%[!' 	']*}"}
-        case $__os_l in
-            -[![:space:]]*)
-                ((__os_open)) && _docopt_option_text "$__os_piece"
-                __os_piece=$__os_l; __os_open=1 ;;
-            *) ((__os_open)) && __os_piece+=$'\n'$__os_line ;;
-        esac
-    done
-    ((__os_open)) && _docopt_option_text "$__os_piece"
-    return 0
-}
-
-# _docopt_option_text TEXT: Python's Option.parse: the spellings are what comes before the
-# first double space; a word that is not an option (FILE, <path>) means it takes a value,
-# whose default is [default: X] (case-insensitive) in the description, else None
+# _docopt_option_text TEXT: docopt-ng's Option.parse: the spellings are what comes before the
+# first double space or the end of the first line; a word that is not an option (FILE, <path>)
+# means it takes a value, whose default is [default: X] (case-insensitive) in the rest, else None
 _docopt_option_text() {
     local __ot_s __ot_opts __ot_desc='' __ot_t __ot_short='' __ot_long='' __ot_argc=0
     local __ot_deft=b __ot_def='' __ot_rest __ot_line __ot_w=$-
     _docopt_strip "$1"; __ot_s=$REPLY
-    case $__ot_s in
-        *'  '*) __ot_opts=${__ot_s%%'  '*}; __ot_desc=${__ot_s#*'  '} ;;
-        *) __ot_opts=$__ot_s ;;
+    __ot_opts=${__ot_s%%$'\n'*}
+    case $__ot_opts in
+        *'  '*) __ot_opts=${__ot_opts%%'  '*}; __ot_desc=${__ot_s#*'  '} ;;
+        *) __ot_desc=${__ot_s#"$__ot_opts"} ;;
     esac
     __ot_opts=${__ot_opts//,/ }; __ot_opts=${__ot_opts//=/ }
     set -f
@@ -235,13 +297,13 @@ _docopt_pad() {
     REPLY=${REPLY//'|'/$_DP_BAR}; REPLY=${REPLY//'...'/$_DP_DOTS}
 }
 
-# _docopt_formal SECTION: Python's formal_usage: the text after the first colon, with each
-# appearance of the program name (its first word) starting a new alternative, as one ( ) group.
+# _docopt_formal BODY: Python's formal_usage: the usage section's body, with each appearance of
+# the program name (its first word) starting a new alternative, as one ( ) group.
 # Leaves the tokens in _DT, each followed by one space.
 _docopt_formal() {
     local __fu_prog __fu_out='( ' __fu_word __fu_w=$-
     set -f
-    set -- ${1#*:}
+    set -- $1
     case $__fu_w in *f*) ;; *) set +f ;; esac
     (($#)) || { _DP_ERR='no program name after "usage:"'; return 1; }
     __fu_prog=$1; shift
@@ -353,6 +415,7 @@ _dp_long() {
     __lo_long=${__lo_t%%=*}
     [[ $__lo_t == *=* ]] && __lo_eq=1
     if map.has _DO_BYLONG "$__lo_long"; then
+        _docopt_ambiguous "$__lo_long" && return 1
         map.get _DO_BYLONG "$__lo_long" __lo_i
         array.get _DO_ARGC "$__lo_i" __lo_argc
         if ((__lo_argc == 0)); then
@@ -375,6 +438,7 @@ _dp_shorts() {
     while [[ -n $__sh_left ]]; do
         __sh_s=-${__sh_left:0:1}; __sh_left=${__sh_left:1}
         if map.has _DO_BYSHORT "$__sh_s"; then
+            _docopt_ambiguous "$__sh_s" && return 1
             map.get _DO_BYSHORT "$__sh_s" __sh_i
             array.get _DO_ARGC "$__sh_i" __sh_argc
             if ((__sh_argc)); then
@@ -404,8 +468,38 @@ _da_option() {
     array.push _DA "$2"; _M_L+="$_DA_N.o$__ao_nid "; ((_DA_N+=1))
 }
 
-# _da_prefix LONG: the one long option that LONG is a prefix of, in REPLY (empty if none);
-# status 1, with a message, if there are several
+# _da_isnumber WORD: does Python's float() accept WORD?  docopt-ng takes a word like -1, -2.5,
+# -1e3, -1_000 or -inf for an argument, not an option.
+_da_isnumber() {
+    local __nu_s __nu_m __nu_e=''
+    _docopt_strip "$1"; __nu_s=${REPLY#[-+]}
+    case $__nu_s in
+        [Ii][Nn][Ff]|[Ii][Nn][Ff][Ii][Nn][Ii][Tt][Yy]|[Nn][Aa][Nn]) return 0 ;;
+    esac
+    __nu_m=${__nu_s%%[eE]*}
+    if [[ $__nu_m != "$__nu_s" ]]; then
+        __nu_e=${__nu_s#*[eE]}; __nu_e=${__nu_e#[-+]}
+        _da_digits "$__nu_e" || return 1
+    fi
+    case $__nu_m in
+        *.*) [[ $__nu_m != *.*.* ]] || return 1
+             [[ -z ${__nu_m%%.*} ]] || _da_digits "${__nu_m%%.*}" || return 1
+             [[ -z ${__nu_m#*.} ]] || _da_digits "${__nu_m#*.}" || return 1
+             [[ $__nu_m != . ]] ;;
+        *) _da_digits "$__nu_m" ;;
+    esac
+}
+
+# _da_digits WORD: digits, with single underscores between them (Python's float())
+_da_digits() {
+    case $1 in
+        ''|*[!0123456789_]*|_*|*_|*__*) return 1 ;;
+    esac
+    return 0
+}
+
+# _da_prefix LONG: the one long option that LONG is a prefix of, in REPLY; empty if there is none
+# or more than one (docopt-ng then treats LONG as an unknown option; _DA_AMBIG says why)
 _da_prefix() {
     local __pf_i=0 __pf_l __pf_found='' __pf_names=''
     while ((__pf_i < _DO_N)); do
@@ -417,7 +511,7 @@ _da_prefix() {
         ((__pf_i+=1))
     done
     case $__pf_found in
-        *' '?*) docopt_usage_error "$1 is not a unique prefix: $__pf_names?"; return 1 ;;
+        *' '?*) [[ -n $_DA_AMBIG ]] || _DA_AMBIG="$1 is not a unique prefix: $__pf_names?"; REPLY=''; return 0 ;;
     esac
     REPLY=${__pf_found% }
 }
@@ -425,7 +519,7 @@ _da_prefix() {
 # _docopt_parse_argv ARG...: ARGV into _DA and _M_L.  Status 64 on an error.
 _docopt_parse_argv() {
     local __pa_t __pa_long __pa_eq __pa_v __pa_i __pa_argc __pa_left __pa_s
-    array.clear _DA; _DA_N=0 _M_L=' ' _DA_HELP=0 _DA_VERSION=0 _DA_UNKNOWN=''
+    array.clear _DA; _DA_N=0 _M_L=' ' _DA_HELP=0 _DA_VERSION=0 _DA_UNKNOWN='' _DA_AMBIG=''
     while (($#)); do
         __pa_t=$1
         if [[ $__pa_t == -- ]]; then
@@ -436,8 +530,10 @@ _docopt_parse_argv() {
             shift
             __pa_long=${__pa_t%%=*} __pa_eq=0 __pa_v=''
             [[ $__pa_t == *=* ]] && { __pa_eq=1; __pa_v=${__pa_t#*=}; }
-            if map.has _DO_BYLONG "$__pa_long"; then map.get _DO_BYLONG "$__pa_long" __pa_i
-            else _da_prefix "$__pa_long" || return 64; __pa_i=$REPLY
+            if map.has _DO_BYLONG "$__pa_long"; then
+                _docopt_ambiguous "$__pa_long" && { docopt_usage_error "$_DP_ERR"; return 64; }
+                map.get _DO_BYLONG "$__pa_long" __pa_i
+            else _da_prefix "$__pa_long"; __pa_i=$REPLY
             fi
             if [[ -z $__pa_i ]]; then
                 [[ -n $_DA_UNKNOWN ]] || _DA_UNKNOWN=$__pa_long
@@ -457,12 +553,13 @@ _docopt_parse_argv() {
                 fi
             fi
             _da_option "$__pa_i" "$__pa_v"
-        elif [[ $__pa_t == -?* ]]; then
+        elif [[ $__pa_t == -?* ]] && ! _da_isnumber "$__pa_t"; then
             shift
             __pa_left=${__pa_t#-}
             while [[ -n $__pa_left ]]; do
                 __pa_s=-${__pa_left:0:1}; __pa_left=${__pa_left:1}
                 if map.has _DO_BYSHORT "$__pa_s"; then
+                    _docopt_ambiguous "$__pa_s" && { docopt_usage_error "$_DP_ERR"; return 64; }
                     map.get _DO_BYSHORT "$__pa_s" __pa_i
                     array.get _DO_ARGC "$__pa_i" __pa_argc
                     if ((__pa_argc == 0)); then __pa_v=true
@@ -673,14 +770,14 @@ _docopt_results() {
 # API: docopt_parse DOC ARG...
 # Populates DOCOPT and DOCOPT_TYPE.  Returns 64, with a docopt: message on stderr, when the
 # usage text is malformed or the arguments do not match it.
-# __docopts_parse is the shlibs entry point (docopts.parse); docopt_parse is the
+# __docopt_parse is the shlibs entry point (docopt.parse); docopt_parse is the
 # standalone name. Both run the parser under the options shlibs.compat sets up.
-__docopts_parse() { shlibs.compat _docopt_parse "$@"; }
-docopt_parse() { __docopts_parse "$@"; }
+__docopt_parse() { shlibs.compat _docopt_parse "$@"; }
+docopt_parse() { __docopt_parse "$@"; }
 
 _docopt_parse() {
     (($# >= 1)) || { docopt_usage_error 'usage string required'; return 64; }
-    local __pp_doc=$1 __pp_usage __pp_n __pp_i __pp_s __pp_root __pp_kids='' __pp_nid __pp_doco
+    local __pp_doc=$1 __pp_i __pp_s __pp_root __pp_kids='' __pp_nid __pp_doco
     local __pp_nl=$'\n'
     # every function below splits words on this IFS
     local IFS=$' \t\n'
@@ -689,34 +786,27 @@ _docopt_parse() {
     DOCOPT_HELP_REQUESTED=0
     map.clear DOCOPT; map.clear DOCOPT_TYPE; array.clear DOCOPT_NAMES
 
-    _docopt_sections usage "$__pp_doc"
-    array.length _DS __pp_n
-    ((__pp_n == 0)) && { docopt_usage_error '"usage:" (case-insensitive) not found.'; return 64; }
-    ((__pp_n > 1)) && { docopt_usage_error 'More than one "usage:" (case-insensitive).'; return 64; }
-    array.get _DS 0 __pp_usage
-
-    _docopt_sections options "$__pp_doc"
-    array.length _DS __pp_n
-    for ((__pp_i=0; __pp_i<__pp_n; __pp_i++)); do
-        array.get _DS "$__pp_i" __pp_s
-        _docopt_option_section "$__pp_s"
-    done
-
     _DP_ERR='' _DP_OPTS=' ' _DP_SHORTCUTS=''
-    _docopt_formal "$__pp_usage" || { docopt_usage_error "$_DP_ERR"; return 64; }
+    _docopt_doc_sections "$__pp_doc" || { docopt_usage_error "$_DP_ERR"; return 64; }
+    _docopt_parse_options "$_DS_BEFORE"
+    _docopt_parse_options "$_DS_AFTER"
+
+    _docopt_formal "$_DS_BODY" || { docopt_usage_error "$_DP_ERR"; return 64; }
     _dp_expr || { docopt_usage_error "$_DP_ERR"; return 64; }
     [[ -z $_DT ]] || { docopt_usage_error "unexpected ending: '${_DT% }'"; return 64; }
     _dn_add "R$REPLY"; __pp_root=$REPLY
 
     _docopt_parse_argv "$@" || return 64
 
-    # [options]: the options of the options: sections that are not elsewhere in Usage
+    # [options]: the described options that are not elsewhere in Usage (a list, as in
+    # docopt-ng: an option described twice is there twice)
     if [[ -n $_DP_SHORTCUTS ]]; then
+        __pp_s=$_DP_OPTS
         for ((__pp_i=0; __pp_i<_DO_N; __pp_i++)); do
             array.get _DO_DOC "$__pp_i" __pp_doco
             [[ $__pp_doco == 1 ]] || continue
             array.get _DO_NID "$__pp_i" __pp_nid
-            [[ $_DP_OPTS == *" $__pp_nid "* ]] && continue
+            [[ $__pp_s == *" $__pp_nid "* ]] && continue
             _dp_optleaf "$__pp_i"; __pp_kids+=$REPLY
         done
         for __pp_s in $_DP_SHORTCUTS; do array.set _DN "$__pp_s" "S$__pp_kids"; done
@@ -740,7 +830,8 @@ _docopt_parse() {
     _docopt_fix "$__pp_root"
     _M_C=''
     if ! _dm "$__pp_root" || [[ $_M_L == *.* ]]; then
-        if [[ -n $_DA_UNKNOWN ]]; then docopt_usage_error "unknown option: $_DA_UNKNOWN"
+        if [[ -n $_DA_AMBIG ]]; then docopt_usage_error "$_DA_AMBIG"
+        elif [[ -n $_DA_UNKNOWN ]]; then docopt_usage_error "unknown option: $_DA_UNKNOWN"
         else docopt_usage_error 'arguments do not match Usage patterns'
         fi
         return 64
@@ -753,5 +844,5 @@ _docopt_parse() {
 # remaining tokens are positional even when they begin with a dash.
 docopt_parse_options_first() {
     local DOCOPT_OPTIONS_FIRST=1
-    __docopts_parse "$@"
+    __docopt_parse "$@"
 }
