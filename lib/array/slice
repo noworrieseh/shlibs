@@ -9,53 +9,54 @@ shlibs.import array.declare
 # and positions past either end are clamped.  An absent SRC counts as empty.  Status 2 for a bad
 # name or a START or LEN that is not an integer.
 #
-# __array_slice_range works out the positions (in __ar_ss and __ar_sl) in every shell; the default
-# then copies element by element (see declare), slice.bash with ${SRC[@]:START:LEN}.
+# __array_slice_range works out the positions in every shell; the default then copies element by
+# element (see declare), slice.bash with ${SRC[@]:START:LEN}.
+
+# __array_slice_int VALUE OUTVAR   status 0 when VALUE is an integer; its value (no leading zeros)
+# in OUTVAR
 __array_slice_int() {
-    # __array_slice_int VALUE   status 0 when VALUE is an integer; its value in __ar_sv
     case ${1#[+-]} in ''|*[!0123456789]*) return 1 ;; esac
-    __ar_sv=${1#[+-]}
-    __ar_sv=${__ar_sv#"${__ar_sv%%[!0]*}"}
-    __ar_sv=${__ar_sv:-0}
-    case $1 in -*) __ar_sv=-$__ar_sv ;; esac
-    return 0
+    local __arsi_v=${1#[+-]}
+    __arsi_v=${__arsi_v#"${__arsi_v%%[!0]*}"}
+    __arsi_v=${__arsi_v:-0}
+    case $1 in -*) __arsi_v=-$__arsi_v ;; esac
+    eval "$2=\$__arsi_v"
 }
 
+# __array_slice_range LENGTH START LEN STARTVAR LENVAR   the clamped start and length of the
+# slice, into STARTVAR and LENVAR; status 2 for a START or LEN that is not an integer
 __array_slice_range() {
-    # __array_slice_range LENGTH START LEN
-    __array_slice_int "$2" || return 2
-    __ar_ss=$__ar_sv
-    [ "$__ar_ss" -ge 0 ] || __ar_ss=$(($1 + __ar_ss))
-    [ "$__ar_ss" -ge 0 ] || __ar_ss=0
-    [ "$__ar_ss" -le "$1" ] || __ar_ss=$1
+    local __arsr_s __arsr_l
+    __array_slice_int "$2" __arsr_s || return 2
+    [ "$__arsr_s" -ge 0 ] || __arsr_s=$(($1 + __arsr_s))
+    [ "$__arsr_s" -ge 0 ] || __arsr_s=0
+    [ "$__arsr_s" -le "$1" ] || __arsr_s=$1
     if [ -z "$3" ]; then
-        __ar_sl=$(($1 - __ar_ss))
-        return 0
+        __arsr_l=$(($1 - __arsr_s))
+    else
+        __array_slice_int "$3" __arsr_l || return 2
+        if [ "$__arsr_l" -lt 0 ]; then
+            __arsr_l=$(($1 + __arsr_l - __arsr_s))
+            [ "$__arsr_l" -ge 0 ] || __arsr_l=0
+        elif [ $((__arsr_s + __arsr_l)) -gt "$1" ]; then
+            __arsr_l=$(($1 - __arsr_s))
+        fi
     fi
-    __array_slice_int "$3" || return 2
-    __ar_sl=$__ar_sv
-    if [ "$__ar_sl" -lt 0 ]; then
-        __ar_sl=$(($1 + __ar_sl - __ar_ss))
-        [ "$__ar_sl" -ge 0 ] || __ar_sl=0
-    elif [ $((__ar_ss + __ar_sl)) -gt "$1" ]; then
-        __ar_sl=$(($1 - __ar_ss))
-    fi
-    return 0
+    eval "$4=\$__arsr_s; $5=\$__arsr_l"
 }
 
 __array_slice() {
     [ $# -eq 4 ] || return 2
     shlibs.isvarname "$1" || return 2
     shlibs.isvarname "$4" || return 2
-    eval "__ar_sn=\${${1}__a_n:-0}"
-    __array_slice_range "$__ar_sn" "$2" "$3" || return 2
-    __ar_src=$1
-    __ar_dst=$4
+    local __arsl_n __arsl_s __arsl_l __arsl_i __arsl_src=$1 __arsl_dst=$4
+    eval "__arsl_n=\${${1}__a_n:-0}"
+    __array_slice_range "$__arsl_n" "$2" "$3" __arsl_s __arsl_l || return 2
     set --
-    __ar_si=$__ar_ss
-    while [ "$__ar_si" -lt $((__ar_ss + __ar_sl)) ]; do
-        eval "set -- \"\$@\" \"\$${__ar_src}__a_$__ar_si\""
-        __ar_si=$((__ar_si + 1))
+    __arsl_i=$__arsl_s
+    while [ "$__arsl_i" -lt $((__arsl_s + __arsl_l)) ]; do
+        eval "set -- \"\$@\" \"\$${__arsl_src}__a_$__arsl_i\""
+        __arsl_i=$((__arsl_i + 1))
     done
-    __array_fill "$__ar_dst" "$@"
+    __array_fill "$__arsl_dst" "$@"
 }

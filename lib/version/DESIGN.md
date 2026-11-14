@@ -80,11 +80,12 @@ supported (status 2): `~>` (Ruby), `===`, and spaces inside a version.
 
 ## Files
 
-One file per function, the same in every shell: POSIX code with no process and no per-shell variant.
-`_common` holds the internal helpers: `__version_split` (validation and parts), `__version_cmp` and
-the number, prerelease and identifier comparisons under it, `__version_test` (the six predicates),
-`__version_inc` (add one to a string of digits), `__version_comps` / `__version_join` (numbers without
-leading zeros, padded), and `__version_unset`. `satisfies` has its range reader in the same file.
+One file per function, the same in every shell: no process and no per-shell variant. `_common` holds the
+internal helpers: `__version_split VERSION [CORE PRE BUILD PREFIX]` (validation, and the parts into the
+variables named), `__version_cmp` and `__version_cmpparsed` with the number, prerelease and identifier
+comparisons under them, `__version_test` (the six predicates), `__version_inc` (add one to a string of
+digits of any length), `__version_strip0` and `__version_pad` (numbers without leading zeros, padded to
+three). `satisfies` has its range reader in the same file, `extract` its identifier reader.
 
 ## Decisions
 
@@ -93,9 +94,14 @@ leading zeros, padded), and `__version_unset`. `satisfies` has its range reader 
   string of those characters in ASCII order (`__V_ORD`). Numbers of up to 18 digits go to `test -lt`;
   longer ones are compared by length and then nine digits at a time, with a `1` in front of each chunk
   so that `$(( ))` neither overflows nor reads a leading `0` as octal.
-- **Temporaries** start with `__v_` (there is no `local` in POSIX sh) and every public function unsets
-  them, those of the helpers and its own, before it stores its result. Callers must not use `__v_`
-  names.
+- **No global state.** Every function keeps its working values in `local`s and hands results back only
+  through its exit status and the variables its caller names (assigned with `eval`, so a caller's own
+  locals receive them). A parsed version travels as two values, its core and its prerelease (empty when
+  there is none: `1.0-` is not a version), so `satisfies` parses its VERSION once and compares the parts
+  with each bound. Each function's locals carry a prefix of its own (`__vs_` in `__version_split`,
+  `__vcm_` in `version.compare` ...) so that no local hides a variable a caller passes in. A test
+  (`isvalid.test.sh`) calls every function and checks that no variable is left behind. `local` is
+  used in these default files: see "File naming rule" in AGENTS.md.
 - **Loose and strict.** Tools print `5.9`, `1.2.3.4` and `v2`, so every function takes the loose form,
   and `issemver` is a separate check rather than a mode.
 - **`version.extract`** takes a number only at the start of a word (after a character that is not a
@@ -103,7 +109,7 @@ leading zeros, padded), and `__version_unset`. `satisfies` has its range reader 
   a dotted number is preferred to a single one. `-PRERELEASE` and `+BUILD` right after the numbers are
   kept when they start with a letter or digit (`5.3.15(1)-release` stops at the `(`).
 - **`between` is half-open** (`LOW <= V < HIGH`), the usual way to ask for "4.x".
-- **Speed.** About 70 us for `isvalid`, 100 to 250 us for a comparison or a part, about 1 ms for a range
+- **Speed.** About 35 us for `isvalid`, 100 to 250 us for a comparison or a part, about 1 ms for a range
   of a few comparators, in every shell (bash 5.3, bash 3.2, zsh 5.9, sh on an M-series Mac): plenty for
   checking requirements, slow for sorting thousands of versions.
 

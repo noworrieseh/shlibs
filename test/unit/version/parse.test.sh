@@ -37,7 +37,7 @@ test_bad_version_leaves_map_alone() {
     assert_rc 2 'version.parse 1.x P'
     g P major 7
     assert_rc 2 'version.parse 1.x Q'
-    assert_rc 1 'map.has Q major'
+    assert_rc 1 'map.ismap Q'
 }
 
 test_readonly_map() {

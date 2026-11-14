@@ -10,31 +10,36 @@ shlibs.import version._common
 __version_bump() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    local __vbu_i __vbu_c __vbu_p __vbu_v __vbu_in __vbu_out= __vbu_k=0 __vbu_x __vbu_tail=
     case $2 in
-        major) __v_bi=0 ;;
-        minor) __v_bi=1 ;;
-        patch) __v_bi=2 ;;
+        major) __vbu_i=0 ;;
+        minor) __vbu_i=1 ;;
+        patch) __vbu_i=2 ;;
         *) return 2 ;;
     esac
-    if ! __version_split "$1"; then __version_unset __v_bi __v_pick __v_i; return 2; fi
-    __version_comps "$__v_core"
-    # a prerelease whose numbers after the one bumped are all 0 is released, not bumped
-    __v_pick=$__v_haspre __v_i=$((__v_bi + 1))
-    while [ -n "$__v_pick" ] && [ "$__v_i" -lt "$__v_n" ]; do
-        eval "[ \"\$__v_n$__v_i\" = 0 ]" || __v_pick=
-        __v_i=$((__v_i + 1))
-    done
-    if [ -z "$__v_pick" ]; then
-        eval "__version_inc \"\$__v_n$__v_bi\""
-        eval "__v_n$__v_bi=\$__v_z"
-        __v_i=$((__v_bi + 1))
-        while [ "$__v_i" -lt "$__v_n" ]; do
-            eval "__v_n$__v_i=0"
-            __v_i=$((__v_i + 1))
+    __version_split "$1" __vbu_c __vbu_p "" __vbu_v || return 2
+    __version_pad "$__vbu_c" __vbu_in
+    # a prerelease whose numbers after the one named are all 0 is released, not bumped
+    if [ -n "$__vbu_p" ]; then
+        __vbu_x=$__vbu_in.
+        while [ "$__vbu_k" -le "$__vbu_i" ]; do
+            __vbu_x=${__vbu_x#*.} __vbu_k=$((__vbu_k + 1))
         done
+        case .$__vbu_x in
+            *.[123456789]*) ;;
+            *) __shlibs_retvar "$3" "$__vbu_v$__vbu_in"; return 0 ;;
+        esac
+        __vbu_k=0
     fi
-    __version_join
-    set -- "$__v_vp$__v_j" "$3"
-    __version_unset __v_bi __v_pick __v_i
-    __shlibs_retvar "$2" "$1"
+    __vbu_in=$__vbu_in.
+    while [ -n "$__vbu_in" ]; do
+        __vbu_x=${__vbu_in%%.*} __vbu_in=${__vbu_in#*.}
+        if [ "$__vbu_k" = "$__vbu_i" ]; then
+            __version_inc "$__vbu_x" __vbu_x
+        elif [ "$__vbu_k" -gt "$__vbu_i" ]; then
+            __vbu_x=0
+        fi
+        __vbu_out=$__vbu_out${__vbu_out:+.}$__vbu_x __vbu_k=$((__vbu_k + 1))
+    done
+    __shlibs_retvar "$3" "$__vbu_v$__vbu_out"
 }

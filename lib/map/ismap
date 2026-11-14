@@ -1,0 +1,14 @@
+
+# map.ismap NAME   status 0 if NAME is a map (made by map.declare or map.copy, empty or not), 1 if it
+# is not (unset, an ordinary variable, an array); 2 for a bad name or not one argument.  Every other
+# map.* function checks this first and returns 2 for a NAME that is not a map, so a plain variable
+# or an array handed to them is never read as a map or written over.
+#
+# Portable default: a map NAME is its key table NAME__tab (see common).
+__map_ismap() {
+    [ $# -eq 1 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    local __ami_x
+    eval "__ami_x=\${${1}__tab+x}"
+    [ -n "$__ami_x" ]
+}

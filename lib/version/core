@@ -7,8 +7,7 @@ shlibs.import version._common
 __version_core() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
-    if ! __version_split "$1"; then __version_unset; return 2; fi
-    set -- "$__v_core" "$2"
-    __version_unset
-    __shlibs_retvar "$2" "$1"
+    local __vco_c
+    __version_split "$1" __vco_c || return 2
+    __shlibs_retvar "$2" "$__vco_c"
 }

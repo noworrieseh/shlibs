@@ -56,10 +56,10 @@ test_other_maps_stay_writable() {
     assert_eq z "$r"
 }
 
-test_not_a_map_is_status_1() {
-    assert_rc 1 'map.readonly NOPE'
+test_not_a_map_is_status_2() {
+    assert_rc 2 'map.readonly NOPE'
     S='-A x'
-    assert_rc 1 'map.readonly S'
+    assert_rc 2 'map.readonly S'
 }
 
 test_bad_name_is_status_2() {

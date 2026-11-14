@@ -2,26 +2,26 @@
 # map.keys NAME [OUTVAR]   the keys, one per line, in OUTVAR or printed.  Iterate with an
 # unquoted $OUTVAR (keys containing white space would be split).
 shlibs.import map.common
+shlibs.import map.ismap
 __map_keys() {
-    __map_check "$1" || return 2
-    eval "__as_rest=\$${1}__tab"
-    __as_res=
-    __as_first=1
-    while [ -n "$__as_rest" ]; do
-        __as_rest=${__as_rest#"$__as_RS"}
-        __as_entry=${__as_rest%%"$__as_RS"*}
-        __as_rest=${__as_rest#"$__as_entry"}
-        __as_key=${__as_entry%"$__as_US"*}
-        if [ "$__as_first" = 1 ]; then
-            __as_res=$__as_key
-            __as_first=0
+    __map_ismap "$1" || return 2
+    local __amk_rest __amk_entry __amk_v __amk_res= __amk_first=1
+    eval "__amk_rest=\$${1}__tab"
+    while [ -n "$__amk_rest" ]; do
+        __amk_rest=${__amk_rest#"$__as_RS"}
+        __amk_entry=${__amk_rest%%"$__as_RS"*}
+        __amk_rest=${__amk_rest#"$__amk_entry"}
+        __amk_v=${__amk_entry%"$__as_US"*}
+        if [ "$__amk_first" = 1 ]; then
+            __amk_res=$__amk_v
+            __amk_first=0
         else
-            __as_res=$__as_res$__as_nl$__as_key
+            __amk_res=$__amk_res$__as_nl$__amk_v
         fi
     done
     if [ -n "$2" ]; then
-        __map_assign "$2" "$__as_res"
-    elif [ "$__as_first" = 0 ]; then
-        printf '%s\n' "$__as_res"
+        __map_assign "$2" "$__amk_res"
+    elif [ "$__amk_first" = 0 ]; then
+        printf '%s\n' "$__amk_res"
     fi
 }

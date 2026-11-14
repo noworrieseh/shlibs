@@ -5,9 +5,12 @@
 shlibs.import map.common
 __map_equals() {
     [ $# -eq 3 ] || return 2
+    # map.ismap, inline on this hot path: a map is its key table NAME__tab
     __map_check "$1" || return 2
+    eval "[ -n \"\${${1}__tab+x}\" ]" || return 2
     [ -n "$2" ] || return 1
-    __map_find "$1" "$2" || return 1
-    eval "__as_val=\$${1}__${__as_id}_v"
-    [ "$__as_val" = "$3" ]
+    local __ame_id __ame_v
+    __map_find "$1" "$2" __ame_id || return 1
+    eval "__ame_v=\$${1}__${__ame_id}_v"
+    [ "$__ame_v" = "$3" ]
 }

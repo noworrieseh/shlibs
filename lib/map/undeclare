@@ -2,13 +2,15 @@
 # Portable default: empty the map, drop its variables and its aliases.
 shlibs.import map.clear
 shlibs.import map.common
+shlibs.import map.ismap
 __map_undeclare() {
-    __map_check "$1" || return 2
+    __map_ismap "$1" || return 2
     eval "[ -z \"\${${1}__ro+x}\" ]" || return 1   # map.readonly
+    local __amu_f
     __map_clear "$1"
     eval "unset ${1}__tab ${1}__n"
-    for __as_item in get set delete keys values has equals istrue isfalse undeclare; do
-        unalias "$1.$__as_item" 2>/dev/null
+    for __amu_f in get set delete keys values has equals istrue isfalse undeclare; do
+        unalias "$1.$__amu_f" 2>/dev/null
     done
     return 0
 }

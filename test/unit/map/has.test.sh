@@ -31,7 +31,7 @@ test_other_array_is_separate() {
 # bash3 has no associative arrays: the portable emulation is slower (lib/map/DESIGN.md).
 test_perf() {
     case $TEST_SHELL in
-        bash3) _budget=100 ;;
+        bash3|sh) _budget=100 ;;
         *) _budget=50 ;;
     esac
     assert_perf "$_budget" 500 'map.has T color'

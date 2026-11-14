@@ -1,16 +1,17 @@
 
 # Portable default: remove every item (its value variable), the key table and the counter.
 shlibs.import map.common
+shlibs.import map.ismap
 __map_clear() {
-    __map_check "$1" || return 2
+    __map_ismap "$1" || return 2
     eval "[ -z \"\${${1}__ro+x}\" ]" || return 1   # map.readonly
-    eval "__as_rest=\$${1}__tab"
-    while [ -n "$__as_rest" ]; do
-        __as_rest=${__as_rest#"$__as_RS"}
-        __as_entry=${__as_rest%%"$__as_RS"*}
-        __as_rest=${__as_rest#"$__as_entry"}
-        __as_id=${__as_entry#*"$__as_US"}
-        eval "unset ${1}__${__as_id}_v"
+    local __amc_rest __amc_entry
+    eval "__amc_rest=\$${1}__tab"
+    while [ -n "$__amc_rest" ]; do
+        __amc_rest=${__amc_rest#"$__as_RS"}
+        __amc_entry=${__amc_rest%%"$__as_RS"*}
+        __amc_rest=${__amc_rest#"$__amc_entry"}
+        eval "unset ${1}__${__amc_entry#*"$__as_US"}_v"
     done
     eval "${1}__tab="
     eval "${1}__n=0"

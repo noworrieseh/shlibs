@@ -2,14 +2,16 @@
 # map.get NAME KEY [OUTVAR]   the value (empty if there is none), in OUTVAR or printed
 shlibs.import map.common
 __map_get() {
+    # map.ismap, inline on this hot path: a map is its key table NAME__tab
     __map_check "$1" || return 2
-    __as_val=
-    if __map_find "$1" "$2"; then
-        eval "__as_val=\$${1}__${__as_id}_v"
+    eval "[ -n \"\${${1}__tab+x}\" ]" || return 2
+    local __amg_id __amg_v=
+    if __map_find "$1" "$2" __amg_id; then
+        eval "__amg_v=\$${1}__${__amg_id}_v"
     fi
     if [ -n "$3" ]; then
-        __map_assign "$3" "$__as_val"
+        __map_assign "$3" "$__amg_v"
     else
-        printf '%s\n' "$__as_val"
+        printf '%s\n' "$__amg_v"
     fi
 }

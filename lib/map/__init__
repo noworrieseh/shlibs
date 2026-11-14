@@ -11,6 +11,7 @@
 #   map.keys <name> [<outvar>]
 #   map.values <name> [<outvar>]
 #   map.has <name> <key>
+#   map.ismap <name>
 #   map.equals <name> <key> <string>
 #   map.istrue <name> <key>
 #   map.isfalse <name> <key>
@@ -30,7 +31,7 @@ esac
 
 SHLIBS_MAP_CORE=(get set delete keys values has equals istrue isfalse )
 
-for __map_init_i in "${SHLIBS_MAP_CORE[@]}" declare undeclare clear readonly copy; do
+for __map_init_i in ismap "${SHLIBS_MAP_CORE[@]}" declare undeclare clear readonly copy; do
     shlibs.import map.${__map_init_i}
 done
 unset __map_init_i   # a top-level loop variable would leak into the caller (and take the name "item")

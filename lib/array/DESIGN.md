@@ -50,9 +50,11 @@ All variants define the same function, `__array_NAME`.
   handed to `array.*` in these shells. That is a convenience, not a contract: code that may run under
   `sh` must create its arrays with `array.declare`.
 - **default (POSIX):** variables `NAME__a_n` (the count) and `NAME__a_0`, `NAME__a_1`, ... (the
-  elements). Index lookups are constant time. There is no `local` in POSIX sh, so the functions use
-  temporaries that start with `__ar_`; callers must not use those names. Element text is only ever
-  copied between variables, never put in `eval` text.
+  elements). Index lookups are constant time. Working values are `local`s, each function's with a
+  prefix of its own (`__arg_` in get, `__arf_` in `__array_fill` ...), so nothing is left behind and a
+  local cannot hide a variable a caller names; internal helpers return through caller-named variables
+  (`__array_slice_range LENGTH START LEN STARTVAR LENVAR`). Element text is only ever copied between
+  variables, never put in `eval` text.
 
 ## Decisions and limits
 

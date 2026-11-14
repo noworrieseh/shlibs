@@ -44,7 +44,7 @@ test_keys_with_spaces() {
 # bash3 has no associative arrays: the portable emulation is slower (lib/map/DESIGN.md).
 test_perf() {
     case $TEST_SHELL in
-        bash3) _budget=500 ;;
+        bash3|sh) _budget=500 ;;
         *) _budget=500 ;;
     esac
     map.declare T

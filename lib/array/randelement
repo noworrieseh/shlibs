@@ -2,13 +2,13 @@
 # Portable default: see declare.  POSIX has no $RANDOM, so the number comes from /dev/urandom.
 __array_randelement() {
     shlibs.isvarname "$1" || return 2
-    eval "__ar_n=\${${1}__a_n:-0}"
-    if [ "$__ar_n" -eq 0 ]; then
-        [ -n "$2" ] && __shlibs_retvar "$2" ""
+    local __arr_n __arr_r __arr_v
+    eval "__arr_n=\${${1}__a_n:-0}"
+    if [ "$__arr_n" -eq 0 ]; then
+        [ -z "$2" ] || __shlibs_retvar "$2" ""
         return 1
     fi
-    __ar_r=$(od -An -N4 -tu4 /dev/urandom | tr -d ' \n')
-    __ar_i=$((__ar_r % __ar_n))
-    eval "__ar_v=\$${1}__a_$__ar_i"
-    __shlibs_retvar "$2" "$__ar_v"
+    __arr_r=$(od -An -N4 -tu4 /dev/urandom | tr -d ' \n')
+    eval "__arr_v=\$${1}__a_$((__arr_r % __arr_n))"
+    __shlibs_retvar "$2" "$__arr_v"
 }

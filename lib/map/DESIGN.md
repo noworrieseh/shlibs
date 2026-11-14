@@ -10,8 +10,9 @@ Code that needs a map uses `map.*` so it runs in every shell. Indexed arrays are
 |---|---|
 | `map.declare NAME` | create an empty map and the aliases `NAME.get`, `NAME.set`, `NAME.delete`, `NAME.keys`, `NAME.values`, `NAME.has`, `NAME.equals`, `NAME.istrue`, `NAME.isfalse`, `NAME.undeclare` (each calls the function with NAME filled in); status 1 when NAME is already taken, by a map or any other variable: `map.undeclare` it first |
 | `map.undeclare NAME` | remove the map and its aliases |
-| `map.copy SRC DST` | copy SRC into a new map DST (declared with its aliases; a copy of a read-only map is writable); status 1 when SRC is not a map or DST is taken |
-| `map.readonly NAME` | make the map read-only until the shell ends: reads work, `set`, `delete`, `clear`, `undeclare` return 1 and change nothing; status 1 when NAME is not a map |
+| `map.copy SRC DST` | copy SRC into a new map DST (declared with its aliases; a copy of a read-only map is writable); status 1 when DST is taken, 2 when SRC is not a map |
+| `map.readonly NAME` | make the map read-only until the shell ends: reads work, `set`, `delete`, `clear`, `undeclare` return 1 and change nothing; status 2 when NAME is not a map |
+| `map.ismap NAME` | status 0 if NAME is a map (made by `map.declare` or `map.copy`, empty or not; natively, any associative array), 1 if not (unset, an ordinary variable, an array); 2 bad name. bash 5 `${NAME@a}`, zsh `${(tP)1}`, the default `NAME__tab`; bash 4.3 and 4.4 use `declare -p` in a subshell |
 | `map.clear NAME` | remove every key, keep the map |
 | `map.get NAME KEY [OUTVAR]` | the value; a missing key gives an empty string |
 | `map.set NAME KEY VALUE` | store; an existing key is overwritten |
@@ -21,8 +22,11 @@ Code that needs a map uses `map.*` so it runs in every shell. Indexed arrays are
 | `map.delete NAME KEY` | remove one key; a missing key is harmless |
 | `map.keys NAME [OUTVAR]` / `map.values NAME [OUTVAR]` | one per line, in no defined order |
 
-Status: 0 ok, 1 not found (`has`), not equal (`equals`, `istrue`, `isfalse`), name taken (`declare`), read-only map (writes), not a map
-(`readonly`, `copy`) or taken (`copy`'s DST), 2 bad name. Keys and values may be any text (spaces, `$(...)`,
+Status: 0 ok, 1 not found (`has`), not equal (`equals`, `istrue`, `isfalse`), name taken (`declare`, `copy`'s
+DST), read-only map (writes), 2 bad name, or a NAME that is not a map: every function but `declare` and
+`ismap` checks `map.ismap` first, so an ordinary variable or an array (a `local M` included) is refused
+rather than read as a map, written over, or turned into one; nothing is changed or printed and OUTVAR is
+left alone. Keys and values may be any text (spaces, `$(...)`,
 quotes, `]`, `*`, `@`, leading dashes, ...). One exception in the default implementation: a key must not
 contain the control characters 0x1E or 0x1F. An empty key cannot be stored.
 
@@ -50,8 +54,10 @@ being the control characters 0x1E and 0x1F); `NAME__n`, the next id number; and 
 value of the item whose id is `itemN`. A key is found by pattern matching on the table
 (`case $tab in *"$RS$key$US"*`, then `${tab#*"$RS$key$US"}`), so a lookup is a fixed number of
 expansions however many keys there are. Keys and values are copied between variables, never put in
-`eval` text. There is no `local` in POSIX sh, so temporaries start with `__as_`; callers must not use
-those names.
+`eval` text. Working values are `local`s, each function's with a prefix of its own, and `__map_find NAME
+KEY IDVAR [TABVAR]` returns the item id (and the table) through the variables its caller names, so
+nothing is left behind; the only globals are the constants `__as_RS`, `__as_US` and `__as_nl`, set when
+`common` is loaded.
 
 Speed depends on how fast the shell does pattern matching on a long string. At 50 keys: about 100 us
 per operation in bash 3.2, 15 us in ksh93, 400 us in dash. Hashing the key into a variable name would

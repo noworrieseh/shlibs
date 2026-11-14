@@ -6,9 +6,9 @@ shlibs.import version._common
 __version_minor() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
-    if ! __version_split "$1"; then __version_unset; return 2; fi
-    __version_comps "$__v_core"
-    set -- "$__v_n1" "$2"
-    __version_unset
-    __shlibs_retvar "$2" "$1"
+    local __vpt_c __vpt_p
+    __version_split "$1" __vpt_c || return 2
+    __version_pad "$__vpt_c" __vpt_p
+    __vpt_p=${__vpt_p#*.}
+    __shlibs_retvar "$2" "${__vpt_p%%.*}"
 }

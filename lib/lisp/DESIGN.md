@@ -44,8 +44,8 @@ a glob or pattern.
 
 Every function is a single default file; there are no `.bash`, `.bash3` or `.zsh` variants. The
 work is done by `array.*`, whose per-shell variants are already the fast ones. All files are POSIX
-sh: no `local`, no arrays, no `[[ ]]`. Temporaries are prefixed `__lisp_`, like `__ar_` in
-lib/array, so a caller's variables cannot collide with them.
+sh: no `local`, no arrays, no `[[ ]]`. Temporaries are prefixed `__lisp_`, so a caller's
+variables cannot collide with them (lib/array and lib/version now use `local`s instead).
 
 `first` and `rest` are aliases, not copies: the module imports `lisp.car`/`lisp.cdr` and sets
 `SHLIBS_ALIAS`, so `lisp.first` and `lisp.car` are the same function.

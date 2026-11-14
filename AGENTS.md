@@ -21,8 +21,10 @@ avoid forking a subshell on hot paths.
 `sh`; see `test/shells.conf`), and every unit test runs under `sh` too.
 
 **File naming rule.** A function's implementation is a file in `lib/<library>/`. The file with no
-extension is the default and must work in every shell, including POSIX sh (no arrays, `local`,
-`[[ ]]`, `printf -v`, `${!x}`). A shell-specific version, used only when it is faster or needs
+extension is the default and must work in every shell, including POSIX sh (no arrays, `[[ ]]`,
+`printf -v`, `${!x}`). `local` is the one exception: it is not POSIX, but bash, zsh, dash and busybox sh
+have it and the loader already needs it, so a default may keep its working values in `local`s rather
+than in globals (ksh93, which lacks it, will need its own handling when it is supported). A shell-specific version, used only when it is faster or needs
 different syntax, is `name.<SHLIBS_SHELL_INT>` (`name.bash`, `name.bash3`, `name.zsh`). If an
 implementation works everywhere except zsh there are two files, `name` and `name.zsh`. bash 3 uses the
 default unless a `.bash3` file exists, and `.bash3` is usually one line that sources `name.bash` when that
@@ -118,7 +120,9 @@ shlibs.import array path str.trim     # a whole library, or one module
   starting with a digit) and return 2 on a bad one: `shlibs.isvarname NAME || return 2`, or
   `[ -z "$OUTVAR" ] || shlibs.isvarname "$OUTVAR" || return 2` for an optional OUTVAR. Do
   not write the `case` check inline. In zsh an invalid `typeset` name aborts the whole script.
-- Do not leak globals. Prefix locals in functions that take caller-supplied variable
+- Do not leak globals, and do not pass data between functions through global state: keep working
+  values in `local`s and return results through the exit status and caller-named output variables
+  (lib/version is written this way). Prefix locals in functions that take caller-supplied variable
   names (`__map_ref`, not `_arr`), so a caller's variable cannot collide with them.
 - Library code outside the per-shell files (`*.bash`, `*.bash3`, `*.zsh`) must not test
   for a shell or use shell-only syntax. Put the difference in shlibs: a per-shell file

@@ -1,7 +1,6 @@
 
-# Portable default: associative arrays emulated with ordinary variables.  Nothing here uses bash,
-# zsh or ksh features (no arrays, [[ ]], local, ${!x} or printf -v), so it runs in dash, ksh, bash
-# 3 and every other shell alike.
+# Portable default: associative arrays emulated with ordinary variables.  No arrays, [[ ]], ${!x} or
+# printf -v, so it runs in dash, ksh, bash 3 and every other shell alike.
 #
 # A map NAME is a few ordinary variables:
 #   NAME__tab         the key table: RS key US id  RS key US id ...   (RS, US: see below)
@@ -12,8 +11,9 @@
 # text), so any text is safe, except that a key must not contain the two control characters RS
 # (0x1E) and US (0x1F).
 #
-# There is no "local" in POSIX sh, so the functions use temporary variables that start with
-# __as_ ; do not use those names in code that calls them.
+# Working values are `local`s (see "File naming rule" in AGENTS.md), each function's with a prefix
+# of its own, so the functions leave nothing behind and a local cannot hide a variable a caller
+# names.  The three constants below are set once, when the module is loaded.
 
 __as_nl='
 '
@@ -29,17 +29,18 @@ __map_assign() {
     eval "$1=\$2"
 }
 
-# __map_find NAME KEY   sets __as_id to the item id of KEY and __as_tab to the table;
-# returns 1 if there is no such key
+# __map_find NAME KEY IDVAR [TABVAR]   the item id of KEY into IDVAR (empty when there is no such
+# key, status 1), and the key table into TABVAR when one is named
 __map_find() {
-    eval "__as_tab=\$${1}__tab"
-    case $__as_tab in
+    local __amf_tab __amf_id=
+    eval "__amf_tab=\$${1}__tab"
+    case $__amf_tab in
         *"$__as_RS$2$__as_US"*)
-            __as_id=${__as_tab#*"$__as_RS$2$__as_US"}
-            __as_id=${__as_id%%"$__as_RS"*}
-            return 0
+            __amf_id=${__amf_tab#*"$__as_RS$2$__as_US"}
+            __amf_id=${__amf_id%%"$__as_RS"*}
             ;;
     esac
-    __as_id=
-    return 1
+    eval "$3=\$__amf_id"
+    [ -z "$4" ] || eval "$4=\$__amf_tab"
+    [ -n "$__amf_id" ]
 }

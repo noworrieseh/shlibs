@@ -16,18 +16,20 @@ shlibs.import map.set
 __version_parse() {
     [ $# -eq 2 ] || return 2
     shlibs.isvarname "$2" || return 2
-    if ! __version_split "$1"; then __version_unset; return 2; fi
-    __version_comps "$__v_core"
+    local __vpp_c __vpp_p __vpp_b __vpp_v __vpp_n
+    __version_split "$1" __vpp_c __vpp_p __vpp_b __vpp_v || return 2
+    __version_pad "$__vpp_c" __vpp_n
     if ! __map_declare "$2" 2>/dev/null; then
-        if ! __map_clear "$2"; then __version_unset; return 2; fi
+        __map_clear "$2" || return 2
     fi
-    __map_set "$2" major "$__v_n0"
-    __map_set "$2" minor "$__v_n1"
-    __map_set "$2" patch "$__v_n2"
-    __map_set "$2" core "$__v_core"
-    __map_set "$2" prerelease "$__v_pre"
-    __map_set "$2" build "$__v_build"
-    __map_set "$2" prefix "$__v_vp"
-    __version_unset
+    __map_set "$2" major "${__vpp_n%%.*}"
+    __vpp_n=${__vpp_n#*.}
+    __map_set "$2" minor "${__vpp_n%%.*}"
+    __vpp_n=${__vpp_n#*.}
+    __map_set "$2" patch "${__vpp_n%%.*}"
+    __map_set "$2" core "$__vpp_c"
+    __map_set "$2" prerelease "$__vpp_p"
+    __map_set "$2" build "$__vpp_b"
+    __map_set "$2" prefix "$__vpp_v"
     return 0
 }

@@ -7,10 +7,5 @@ shlibs.import version._common
 # superset of SemVer 2.0.0: use version.issemver for the strict form.
 __version_isvalid() {
     [ $# -eq 1 ] || return 2
-    if __version_split "$1"; then
-        __version_unset
-        return 0
-    fi
-    __version_unset
-    return 1
+    __version_split "$1"
 }

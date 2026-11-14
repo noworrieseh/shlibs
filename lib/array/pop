@@ -2,14 +2,15 @@
 # Portable default: see declare.
 __array_pop() {
     shlibs.isvarname "$1" || return 2
-    eval "__ar_n=\${${1}__a_n:-0}"
-    if [ "$__ar_n" -eq 0 ]; then
-        [ -n "$2" ] && __shlibs_retvar "$2" ""
+    local __arp_n __arp_v
+    eval "__arp_n=\${${1}__a_n:-0}"
+    if [ "$__arp_n" -eq 0 ]; then
+        [ -z "$2" ] || __shlibs_retvar "$2" ""
         return 1
     fi
-    __ar_n=$((__ar_n - 1))
-    eval "__ar_v=\$${1}__a_$__ar_n"
-    eval "unset ${1}__a_$__ar_n"
-    eval "${1}__a_n=$__ar_n"
-    __shlibs_retvar "$2" "$__ar_v"
+    __arp_n=$((__arp_n - 1))
+    eval "__arp_v=\$${1}__a_$__arp_n"
+    eval "unset ${1}__a_$__arp_n"
+    eval "${1}__a_n=$__arp_n"
+    __shlibs_retvar "$2" "$__arp_v"
 }

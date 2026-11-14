@@ -2,7 +2,10 @@
 # map.has NAME KEY   status 0 if KEY exists (even with an empty value), 1 if not
 shlibs.import map.common
 __map_has() {
+    # map.ismap, inline on this hot path: a map is its key table NAME__tab
     __map_check "$1" || return 2
+    eval "[ -n \"\${${1}__tab+x}\" ]" || return 2
     [ -n "$2" ] || return 1
-    __map_find "$1" "$2"
+    local __amh_id
+    __map_find "$1" "$2" __amh_id
 }

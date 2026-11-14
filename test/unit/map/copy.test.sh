@@ -73,8 +73,8 @@ test_taken_destination_is_status_1() {
     assert_rc 1 'map.copy S S' "onto itself"
 }
 
-test_missing_source_is_status_1() {
-    assert_rc 1 'map.copy NOPE D'
+test_missing_source_is_status_2() {
+    assert_rc 2 'map.copy NOPE D'
     assert_ok 'map.declare D' "nothing was declared"
 }
 

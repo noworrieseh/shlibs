@@ -2,19 +2,19 @@
 # Portable default: see declare.
 __array_shift() {
     shlibs.isvarname "$1" || return 2
-    eval "__ar_n=\${${1}__a_n:-0}"
-    if [ "$__ar_n" -eq 0 ]; then
-        [ -n "$2" ] && __shlibs_retvar "$2" ""
+    local __arh_n __arh_v __arh_i=1
+    eval "__arh_n=\${${1}__a_n:-0}"
+    if [ "$__arh_n" -eq 0 ]; then
+        [ -z "$2" ] || __shlibs_retvar "$2" ""
         return 1
     fi
-    eval "__ar_v=\$${1}__a_0"
-    __ar_i=1
-    while [ "$__ar_i" -lt "$__ar_n" ]; do
-        eval "${1}__a_$((__ar_i - 1))=\$${1}__a_$__ar_i"
-        __ar_i=$((__ar_i + 1))
+    eval "__arh_v=\$${1}__a_0"
+    while [ "$__arh_i" -lt "$__arh_n" ]; do
+        eval "${1}__a_$((__arh_i - 1))=\$${1}__a_$__arh_i"
+        __arh_i=$((__arh_i + 1))
     done
-    __ar_n=$((__ar_n - 1))
-    eval "unset ${1}__a_$__ar_n"
-    eval "${1}__a_n=$__ar_n"
-    __shlibs_retvar "$2" "$__ar_v"
+    __arh_n=$((__arh_n - 1))
+    eval "unset ${1}__a_$__arh_n"
+    eval "${1}__a_n=$__arh_n"
+    __shlibs_retvar "$2" "$__arh_v"
 }

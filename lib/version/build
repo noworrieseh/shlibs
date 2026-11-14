@@ -1,16 +1,16 @@
 shlibs.import version._common
 
-# version.build VERSION [OUTVAR]   the build metadata (1.0.0+exp.sha.5114f85 -> exp.sha.5114f85), printed or stored in OUTVAR.
+# version.build VERSION [OUTVAR]   the build metadata (1.0.0+exp.sha.5114f85 -> exp.sha.5114f85), printed
+# or stored in OUTVAR.
 # Status 0; 1 when VERSION has none (OUTVAR is set to empty, nothing is printed); 2 when VERSION is
 # not a version, for a bad OUTVAR or wrong arguments.
 __version_build() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
-    if ! __version_split "$1"; then __version_unset; return 2; fi
-    set -- "$__v_build" "$2" "${__v_hasbuild:-0}"
-    __version_unset
-    if [ "$3" = 1 ]; then
-        __shlibs_retvar "$2" "$1"
+    local __vpb_v
+    __version_split "$1" "" "" __vpb_v || return 2
+    if [ -n "$__vpb_v" ]; then
+        __shlibs_retvar "$2" "$__vpb_v"
         return 0
     fi
     [ -z "$2" ] || __shlibs_retvar "$2" ""

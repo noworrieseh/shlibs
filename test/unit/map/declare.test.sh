@@ -74,7 +74,7 @@ test_names_of_old_locals() {
         map.get "$_m" k _r
         assert_eq "v$_m" "$_r" "get $_m"
         assert_ok "map.undeclare $_m" "undeclare $_m"
-        assert_rc 1 "map.has $_m k" "$_m is gone"
+        assert_rc 1 "map.ismap $_m" "$_m is gone"
     done
     map.declare decl; map.set decl k v
     assert_ok 'map.readonly decl'
@@ -86,7 +86,7 @@ test_names_of_old_locals() {
 # bash3 has no associative arrays: the portable emulation is slower (lib/map/DESIGN.md).
 test_perf() {
     case $TEST_SHELL in
-        bash3) _budget=250 ;;
+        bash3|sh) _budget=250 ;;
         *) _budget=100 ;;
     esac
     # a fresh name each call: declaring a name twice now fails

@@ -18,215 +18,240 @@ shlibs.import version._common
 # Upper ends made from a partial version or ~ ^ end below the next version's prereleases
 # (<5.0.0-0), so ^4 is not met by 5.0.0-rc.1.  Unlike npm, a prerelease VERSION is compared like any
 # other: 4.5.0-beta satisfies ^4.2.
+#
+# VERSION is parsed once; each comparator compares its parsed core and prerelease with a bound.
 __version_satisfies() {
     [ $# -eq 2 ] || return 2
-    if ! __version_split "$1"; then __version_unset __v_ver __v_rest __v_any __v_bad __v_alt __v_line __v_tok __v_op __v_cur __v_save __v_ok \
-        __v_ct __v_ps __v_po __v_pr __v_pc __v_qn __v_q0 __v_q1 __v_q2 __v_qw __v_qfull __v_lo __v_hi; return 2; fi
-    __v_ver=$1 __v_rest=$2 __v_any= __v_bad=
+    local __vsa_core __vsa_pre __vsa_rest=$2 __vsa_alt __vsa_any=
+    __version_split "$1" __vsa_core __vsa_pre || return 2
     # commas are AND, like spaces
     while :; do
-        case $__v_rest in
-            *,*) __v_rest="${__v_rest%%,*} ${__v_rest#*,}" ;;
+        case $__vsa_rest in
+            *,*) __vsa_rest="${__vsa_rest%%,*} ${__vsa_rest#*,}" ;;
             *) break ;;
         esac
     done
     # every alternative is read, even after one matched, so that a bad RANGE is always 2
     while :; do
-        __v_alt=${__v_rest%%"||"*}
-        __version_alt "$__v_alt"
+        __vsa_alt=${__vsa_rest%%"||"*}
+        __version_alt "$__vsa_core" "$__vsa_pre" "$__vsa_alt"
         case $? in
-            0) __v_any=1 ;;
-            2) __v_bad=1; break ;;
+            0) __vsa_any=1 ;;
+            2) return 2 ;;
         esac
-        case $__v_rest in
-            *"||"*) __v_rest=${__v_rest#*"||"} ;;
+        case $__vsa_rest in
+            *"||"*) __vsa_rest=${__vsa_rest#*"||"} ;;
             *) break ;;
         esac
     done
-    if [ -n "$__v_bad" ]; then set -- 2; elif [ -n "$__v_any" ]; then set -- 0; else set -- 1; fi
-    __version_unset __v_ver __v_rest __v_any __v_bad __v_alt __v_line __v_tok __v_op __v_cur __v_save __v_ok \
-        __v_ct __v_ps __v_po __v_pr __v_pc __v_qn __v_q0 __v_q1 __v_q2 __v_qw __v_qfull __v_lo __v_hi
-    return "$1"
+    [ -n "$__vsa_any" ]
 }
 
-# __version_nexttok   the next word of __v_line into __v_tok (status 1 when there is none)
+# __version_nexttok LINEVAR TOKVAR   move the next word of the variable LINEVAR into TOKVAR;
+# status 1 when there is none
 __version_nexttok() {
+    local __vx_l __vx_t
+    eval "__vx_l=\$$1"
     while :; do
-        case $__v_line in
-            [[:space:]]*) __v_line=${__v_line#?} ;;
+        case $__vx_l in
+            [[:space:]]*) __vx_l=${__vx_l#?} ;;
             *) break ;;
         esac
     done
-    [ -n "$__v_line" ] || return 1
-    __v_tok=${__v_line%%[[:space:]]*}
-    __v_line=${__v_line#"$__v_tok"}
+    if [ -z "$__vx_l" ]; then
+        eval "$1="
+        return 1
+    fi
+    __vx_t=${__vx_l%%[[:space:]]*}
+    __vx_l=${__vx_l#"$__vx_t"}
+    eval "$1=\$__vx_l; $2=\$__vx_t"
 }
 
-# __version_alt ALT   one alternative (comparators that must all hold): 0, 1, or 2 when bad
+# __version_alt CORE PRE ALT   one alternative, comparators that must all hold: 0, 1, or 2 when bad
 __version_alt() {
-    __v_line=$1 __v_ok=0
-    while __version_nexttok; do
-        case $__v_tok in
+    local __va_line=$3 __va_tok __va_op __va_cur __va_save __va_ok=0
+    while __version_nexttok __va_line __va_tok; do
+        case $__va_tok in
             ">"|">="|"<"|"<="|"="|"=="|"!="|"~"|"^")
-                __v_op=$__v_tok
-                __version_nexttok || return 2
-                __v_tok=$__v_op$__v_tok
+                __va_op=$__va_tok
+                __version_nexttok __va_line __va_tok || return 2
+                __va_tok=$__va_op$__va_tok
                 ;;
         esac
-        __v_cur=$__v_tok __v_save=$__v_line
-        if __version_nexttok && [ "$__v_tok" = - ]; then
-            __version_nexttok || return 2
-            __version_hyphen "$__v_cur" "$__v_tok"
+        __va_cur=$__va_tok __va_save=$__va_line
+        if __version_nexttok __va_line __va_tok && [ "$__va_tok" = - ]; then
+            __version_nexttok __va_line __va_tok || return 2
+            __version_hyphen "$1" "$2" "$__va_cur" "$__va_tok"
         else
-            __v_line=$__v_save
-            __version_comp "$__v_cur"
+            __va_line=$__va_save
+            __version_comp "$1" "$2" "$__va_cur"
         fi
         case $? in
-            1) __v_ok=1 ;;
+            1) __va_ok=1 ;;
             2) return 2 ;;
         esac
     done
-    return "$__v_ok"
+    return "$__va_ok"
 }
 
-# __version_partial V   read V, a full or partial version: __v_qn (how many numbers are given,
-# before any x), __v_q0 __v_q1 __v_q2 (the first three, 0 when not given), __v_qw (1 when there is
-# a wildcard) and __v_qfull (V when it is a full version, used as it is: three or more numbers and
-# no wildcard, or a prerelease or build part).  Status 2 when it is neither.
+# __version_partial V NVAR LOWVAR FULLVAR   read V, a full or partial version: NVAR gets how many
+# numbers are given (before any x), LOWVAR the first three of them without leading zeros, padded
+# with 0 (4.x -> 4.0.0), FULLVAR V itself when it is a full version to compare as it is (three or
+# more numbers and no wildcard, or a prerelease or build part), else empty.  Status 2 when V is
+# neither.
 __version_partial() {
-    __v_ps=$1 __v_po= __v_qn=0 __v_q0=0 __v_q1=0 __v_q2=0 __v_qw= __v_qfull=
-    case $__v_ps in
-        [vV][0123456789xX*]*) __v_ps=${__v_ps#?} ;;
+    local __vr_s=$1 __vr_orig= __vr_core __vr_rest __vr_c __vr_n=0 __vr_w= __vr_lo= __vr_z
+    case $__vr_s in
+        [vV][0123456789xX*]*) __vr_s=${__vr_s#?} ;;
     esac
-    case $__v_ps in
+    case $__vr_s in
         *[-+]*)
-            __version_split "$__v_ps" || return 2
-            __v_po=$__v_ps __v_ps=$__v_core
+            __version_split "$__vr_s" __vr_core || return 2
+            __vr_orig=$__vr_s __vr_s=$__vr_core
             ;;
     esac
-    [ -n "$__v_ps" ] || return 2
-    __v_pr=$__v_ps.
-    while [ -n "$__v_pr" ]; do
-        __v_pc=${__v_pr%%.*} __v_pr=${__v_pr#*.}
-        case $__v_pc in
-            x|X|"*") __v_qw=1 ;;
+    [ -n "$__vr_s" ] || return 2
+    __vr_rest=$__vr_s.
+    while [ -n "$__vr_rest" ]; do
+        __vr_c=${__vr_rest%%.*} __vr_rest=${__vr_rest#*.}
+        case $__vr_c in
+            x|X|"*") __vr_w=1 ;;
             ""|*[!0123456789]*) return 2 ;;
             *)
-                [ -z "$__v_qw" ] || return 2        # a number after a wildcard
-                __version_strip0 "$__v_pc"
-                case $__v_qn in
-                    0) __v_q0=$__v_z ;;
-                    1) __v_q1=$__v_z ;;
-                    2) __v_q2=$__v_z ;;
-                esac
-                __v_qn=$((__v_qn + 1))
+                [ -z "$__vr_w" ] || return 2        # a number after a wildcard
+                if [ "$__vr_n" -lt 3 ]; then
+                    __version_strip0 "$__vr_c" __vr_z
+                    __vr_lo=$__vr_lo${__vr_lo:+.}$__vr_z
+                fi
+                __vr_n=$((__vr_n + 1))
                 ;;
         esac
     done
-    if [ -n "$__v_po" ]; then
-        __v_qfull=$__v_po
-    elif [ -z "$__v_qw" ] && [ "$__v_qn" -ge 3 ]; then
-        __v_qfull=$__v_ps
+    case $__vr_lo in
+        "") __vr_lo=0.0.0 ;;
+        *.*.*) ;;
+        *.*) __vr_lo=$__vr_lo.0 ;;
+        *) __vr_lo=$__vr_lo.0.0 ;;
+    esac
+    eval "$2=\$__vr_n; $3=\$__vr_lo"
+    if [ -n "$__vr_orig" ]; then
+        eval "$4=\$__vr_orig"
+    elif [ -z "$__vr_w" ] && [ "$__vr_n" -ge 3 ]; then
+        eval "$4=\$__vr_s"
+    else
+        eval "$4="
     fi
-    return 0
 }
 
-# __version_hibump I   __v_hi: the version after __v_q0.__v_q1.__v_q2 in number I (0 major, 1
-# minor, 2 patch), below all of that version's prereleases: 4.3.2 and 1 give 4.4.0-0
+# __version_hibump LOW I OUTVAR   the version after LOW (a.b.c) in number I (0 major, 1 minor,
+# 2 patch), below all of that version's prereleases: 4.3.2 and 1 give 4.4.0-0
 __version_hibump() {
-    case $1 in
-        0) __version_inc "$__v_q0"; __v_hi=$__v_z.0.0-0 ;;
-        1) __version_inc "$__v_q1"; __v_hi=$__v_q0.$__v_z.0-0 ;;
-        *) __version_inc "$__v_q2"; __v_hi=$__v_q0.$__v_q1.$__v_z-0 ;;
+    local __vh_a=${1%%.*} __vh_b __vh_c __vh_z
+    __vh_b=${1#*.} __vh_c=${1##*.}
+    __vh_b=${__vh_b%%.*}
+    case $2 in
+        0) __version_inc "$__vh_a" __vh_z; eval "$3=\$__vh_z.0.0-0" ;;
+        1) __version_inc "$__vh_b" __vh_z; eval "$3=\$__vh_a.\$__vh_z.0-0" ;;
+        *) __version_inc "$__vh_c" __vh_z; eval "$3=\$__vh_a.\$__vh_b.\$__vh_z-0" ;;
     esac
 }
 
-# __version_caret N   __v_hi for ^ with N numbers given: the left-most non-zero one is bumped
+# __version_caret N LOW OUTVAR   the upper end of ^ with N numbers given: the left-most non-zero
+# one is bumped
 __version_caret() {
-    if [ "$1" -ge 1 ] && [ "$__v_q0" != 0 ]; then __version_hibump 0
-    elif [ "$1" -ge 2 ] && [ "$__v_q1" != 0 ]; then __version_hibump 1
-    elif [ "$1" -ge 3 ]; then __version_hibump 2
-    else __version_hibump $(($1 - 1))
+    local __vj_a=${2%%.*} __vj_b=${2#*.}
+    __vj_b=${__vj_b%%.*}
+    if [ "$1" -ge 1 ] && [ "$__vj_a" != 0 ]; then __version_hibump "$2" 0 "$3"
+    elif [ "$1" -ge 2 ] && [ "$__vj_b" != 0 ]; then __version_hibump "$2" 1 "$3"
+    elif [ "$1" -ge 3 ]; then __version_hibump "$2" 2 "$3"
+    else __version_hibump "$2" $(($1 - 1)) "$3"
     fi
 }
 
-# __version_vcmp BOUND   __v_r: __v_ver compared with BOUND (both are known to be versions)
-__version_vcmp() { __version_cmp "$__v_ver" "$1"; }
-
-# __version_in LOW HIGH   status 0 if LOW <= __v_ver < HIGH
-__version_in() {
-    __version_vcmp "$1"
-    [ "$__v_r" != -1 ] || return 1
-    __version_vcmp "$2"
-    [ "$__v_r" = -1 ]
+# __version_vcmp CORE PRE BOUND OUTVAR   -1, 0 or 1: the parsed version against BOUND (a version)
+__version_vcmp() {
+    local __vv_c __vv_p
+    __version_split "$3" __vv_c __vv_p
+    __version_cmpparsed "$1" "$2" "$__vv_c" "$__vv_p" "$4"
 }
 
-# __version_comp COMPARATOR   one comparator (>=4.3, ~1.2, 4.x ...): 0, 1, or 2 when bad
-__version_comp() {
-    __v_ct=$1
-    case $__v_ct in
-        ">="*|"<="*|"=="*|"!="*) __v_op=${__v_ct%"${__v_ct#??}"} __v_ct=${__v_ct#??} ;;
-        ">"*|"<"*|"="*|"~"*|"^"*) __v_op=${__v_ct%"${__v_ct#?}"} __v_ct=${__v_ct#?} ;;
-        *) __v_op= ;;
-    esac
-    [ "$__v_op" != "==" ] || __v_op="="
-    __version_partial "$__v_ct" || return 2
+# __version_in CORE PRE LOW HIGH   status 0 if LOW <= the parsed version < HIGH
+__version_in() {
+    local __vw_r
+    __version_vcmp "$1" "$2" "$3" __vw_r
+    [ "$__vw_r" != -1 ] || return 1
+    __version_vcmp "$1" "$2" "$4" __vw_r
+    [ "$__vw_r" = -1 ]
+}
 
-    if [ -n "$__v_qfull" ]; then
-        case $__v_op in
-            ""|"=") __version_vcmp "$__v_qfull"; [ "$__v_r" = 0 ] ;;
-            "!=") __version_vcmp "$__v_qfull"; [ "$__v_r" != 0 ] ;;
-            ">")  __version_vcmp "$__v_qfull"; [ "$__v_r" = 1 ] ;;
-            ">=") __version_vcmp "$__v_qfull"; [ "$__v_r" != -1 ] ;;
-            "<")  __version_vcmp "$__v_qfull"; [ "$__v_r" = -1 ] ;;
-            "<=") __version_vcmp "$__v_qfull"; [ "$__v_r" != 1 ] ;;
-            "~")  __version_hibump 1; __version_in "$__v_qfull" "$__v_hi" ;;
-            "^")  __version_caret 3; __version_in "$__v_qfull" "$__v_hi" ;;
+# __version_comp CORE PRE COMPARATOR   one comparator (>=4.3, ~1.2, 4.x ...): 0, 1, or 2 when bad
+__version_comp() {
+    local __vo_t=$3 __vo_op __vo_n __vo_lo __vo_full __vo_hi __vo_r
+    case $__vo_t in
+        ">="*|"<="*|"=="*|"!="*) __vo_op=${__vo_t%"${__vo_t#??}"} __vo_t=${__vo_t#??} ;;
+        ">"*|"<"*|"="*|"~"*|"^"*) __vo_op=${__vo_t%"${__vo_t#?}"} __vo_t=${__vo_t#?} ;;
+        *) __vo_op= ;;
+    esac
+    [ "$__vo_op" != "==" ] || __vo_op="="
+    __version_partial "$__vo_t" __vo_n __vo_lo __vo_full || return 2
+
+    if [ -n "$__vo_full" ]; then
+        case $__vo_op in
+            "~") __version_hibump "$__vo_lo" 1 __vo_hi; __version_in "$1" "$2" "$__vo_full" "$__vo_hi"; return ;;
+            "^") __version_caret 3 "$__vo_lo" __vo_hi; __version_in "$1" "$2" "$__vo_full" "$__vo_hi"; return ;;
+        esac
+        __version_vcmp "$1" "$2" "$__vo_full" __vo_r
+        case $__vo_op in
+            ""|"=") [ "$__vo_r" = 0 ] ;;
+            "!=") [ "$__vo_r" != 0 ] ;;
+            ">")  [ "$__vo_r" = 1 ] ;;
+            ">=") [ "$__vo_r" != -1 ] ;;
+            "<")  [ "$__vo_r" = -1 ] ;;
+            "<=") [ "$__vo_r" != 1 ] ;;
         esac
         return
     fi
 
-    if [ "$__v_qn" = 0 ]; then
-        case $__v_op in
+    if [ "$__vo_n" = 0 ]; then
+        case $__vo_op in
             ""|"="|">="|"<="|"~"|"^") return 0 ;;
         esac
         return 1
     fi
-    __v_lo=$__v_q0.$__v_q1.$__v_q2
-    if [ "$__v_op" = "^" ]; then
-        __version_caret "$__v_qn"
+    if [ "$__vo_op" = "^" ]; then
+        __version_caret "$__vo_n" "$__vo_lo" __vo_hi
     else
-        __version_hibump $((__v_qn - 1))
+        __version_hibump "$__vo_lo" $((__vo_n - 1)) __vo_hi
     fi
-    case $__v_op in
-        ""|"="|"~"|"^") __version_in "$__v_lo" "$__v_hi" ;;
-        "!=") ! __version_in "$__v_lo" "$__v_hi" ;;
-        ">=") __version_vcmp "$__v_lo"; [ "$__v_r" != -1 ] ;;
-        "<")  __version_vcmp "$__v_lo"; [ "$__v_r" = -1 ] ;;
-        ">")  __version_vcmp "$__v_hi"; [ "$__v_r" != -1 ] ;;
-        "<=") __version_vcmp "$__v_hi"; [ "$__v_r" = -1 ] ;;
+    case $__vo_op in
+        ""|"="|"~"|"^") __version_in "$1" "$2" "$__vo_lo" "$__vo_hi" ;;
+        "!=") ! __version_in "$1" "$2" "$__vo_lo" "$__vo_hi" ;;
+        ">=") __version_vcmp "$1" "$2" "$__vo_lo" __vo_r; [ "$__vo_r" != -1 ] ;;
+        "<")  __version_vcmp "$1" "$2" "$__vo_lo" __vo_r; [ "$__vo_r" = -1 ] ;;
+        ">")  __version_vcmp "$1" "$2" "$__vo_hi" __vo_r; [ "$__vo_r" != -1 ] ;;
+        "<=") __version_vcmp "$1" "$2" "$__vo_hi" __vo_r; [ "$__vo_r" = -1 ] ;;
     esac
 }
 
-# __version_hyphen LOW HIGH   LOW - HIGH: 0, 1, or 2 when bad
+# __version_hyphen CORE PRE LOW HIGH   LOW - HIGH: 0, 1, or 2 when bad
 __version_hyphen() {
-    __v_cur=$2
-    __version_partial "$1" || return 2
-    if [ -n "$__v_qfull" ]; then
-        __version_vcmp "$__v_qfull"
-        [ "$__v_r" != -1 ] || __v_ok=1
-    elif [ "$__v_qn" != 0 ]; then
-        __version_vcmp "$__v_q0.$__v_q1.$__v_q2"
-        [ "$__v_r" != -1 ] || __v_ok=1
+    local __vy_n __vy_lo __vy_full __vy_hi __vy_r __vy_ok=0
+    __version_partial "$3" __vy_n __vy_lo __vy_full || return 2
+    if [ -n "$__vy_full" ]; then
+        __version_vcmp "$1" "$2" "$__vy_full" __vy_r
+        [ "$__vy_r" != -1 ] || __vy_ok=1
+    elif [ "$__vy_n" != 0 ]; then
+        __version_vcmp "$1" "$2" "$__vy_lo" __vy_r
+        [ "$__vy_r" != -1 ] || __vy_ok=1
     fi
-    __version_partial "$__v_cur" || return 2
-    if [ -n "$__v_qfull" ]; then
-        __version_vcmp "$__v_qfull"
-        [ "$__v_r" != 1 ] || __v_ok=1
-    elif [ "$__v_qn" != 0 ]; then
-        __version_hibump $((__v_qn - 1))
-        __version_vcmp "$__v_hi"
-        [ "$__v_r" = -1 ] || __v_ok=1
+    __version_partial "$4" __vy_n __vy_lo __vy_full || return 2
+    if [ -n "$__vy_full" ]; then
+        __version_vcmp "$1" "$2" "$__vy_full" __vy_r
+        [ "$__vy_r" != 1 ] || __vy_ok=1
+    elif [ "$__vy_n" != 0 ]; then
+        __version_hibump "$__vy_lo" $((__vy_n - 1)) __vy_hi
+        __version_vcmp "$1" "$2" "$__vy_hi" __vy_r
+        [ "$__vy_r" = -1 ] || __vy_ok=1
     fi
-    return 0
+    return "$__vy_ok"
 }

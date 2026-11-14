@@ -2,31 +2,30 @@
 # Portable default: see declare.  Keeps the first of each element, compacting in place.
 __array_rmdups() {
     shlibs.isvarname "$1" || return 2
-    eval "__ar_n=\${${1}__a_n:-0}"
-    __ar_k=0
-    __ar_i=0
-    while [ "$__ar_i" -lt "$__ar_n" ]; do
-        eval "__ar_v=\$${1}__a_$__ar_i"
-        __ar_j=0
-        __ar_seen=0
-        while [ "$__ar_j" -lt "$__ar_k" ]; do
-            eval "__ar_w=\$${1}__a_$__ar_j"
-            if [ "$__ar_w" = "$__ar_v" ]; then
-                __ar_seen=1
+    local __ard2_n __ard2_k=0 __ard2_i=0 __ard2_j __ard2_v __ard2_w __ard2_seen
+    eval "__ard2_n=\${${1}__a_n:-0}"
+    while [ "$__ard2_i" -lt "$__ard2_n" ]; do
+        eval "__ard2_v=\$${1}__a_$__ard2_i"
+        __ard2_j=0
+        __ard2_seen=0
+        while [ "$__ard2_j" -lt "$__ard2_k" ]; do
+            eval "__ard2_w=\$${1}__a_$__ard2_j"
+            if [ "$__ard2_w" = "$__ard2_v" ]; then
+                __ard2_seen=1
                 break
             fi
-            __ar_j=$((__ar_j + 1))
+            __ard2_j=$((__ard2_j + 1))
         done
-        if [ "$__ar_seen" -eq 0 ]; then
-            eval "${1}__a_$__ar_k=\$__ar_v"
-            __ar_k=$((__ar_k + 1))
+        if [ "$__ard2_seen" -eq 0 ]; then
+            eval "${1}__a_$__ard2_k=\$__ard2_v"
+            __ard2_k=$((__ard2_k + 1))
         fi
-        __ar_i=$((__ar_i + 1))
+        __ard2_i=$((__ard2_i + 1))
     done
-    __ar_i=$__ar_k
-    while [ "$__ar_i" -lt "$__ar_n" ]; do
-        eval "unset ${1}__a_$__ar_i"
-        __ar_i=$((__ar_i + 1))
+    __ard2_i=$__ard2_k
+    while [ "$__ard2_i" -lt "$__ard2_n" ]; do
+        eval "unset ${1}__a_$__ard2_i"
+        __ard2_i=$((__ard2_i + 1))
     done
-    eval "${1}__a_n=$__ar_k"
+    eval "${1}__a_n=$__ard2_k"
 }

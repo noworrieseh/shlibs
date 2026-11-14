@@ -9,12 +9,8 @@ shlibs.import version._common
 __version_normalize() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
-    if ! __version_split "$1"; then __version_unset; return 2; fi
-    __version_comps "$__v_core"
-    __version_join
-    [ -z "$__v_haspre" ] || __v_j=$__v_j-$__v_pre
-    [ -z "$__v_hasbuild" ] || __v_j=$__v_j+$__v_build
-    set -- "$__v_j" "$2"
-    __version_unset
-    __shlibs_retvar "$2" "$1"
+    local __vno_c __vno_p __vno_b __vno_r
+    __version_split "$1" __vno_c __vno_p __vno_b || return 2
+    __version_pad "$__vno_c" __vno_r
+    __shlibs_retvar "$2" "$__vno_r${__vno_p:+-$__vno_p}${__vno_b:++$__vno_b}"
 }

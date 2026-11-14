@@ -3,26 +3,25 @@
 # (one process) in the C locale; elements must not contain newlines.
 __array_sort() {
     shlibs.isvarname "$1" || return 2
-    eval "__ar_n=\${${1}__a_n:-0}"
-    [ "$__ar_n" -gt 1 ] || return 0
-    __ar_sorted=$(
-        __ar_i=0
-        while [ "$__ar_i" -lt "$__ar_n" ]; do
-            eval "printf '%s\\n' \"\$${1}__a_$__ar_i\""
-            __ar_i=$((__ar_i + 1))
+    local __arso_n __arso_i=0 __arso_v __arso_sorted
+    eval "__arso_n=\${${1}__a_n:-0}"
+    [ "$__arso_n" -gt 1 ] || return 0
+    __arso_sorted=$(
+        while [ "$__arso_i" -lt "$__arso_n" ]; do
+            eval "printf '%s\\n' \"\$${1}__a_$__arso_i\""
+            __arso_i=$((__arso_i + 1))
         done | LC_ALL=C sort
     )
-    __ar_i=0
-    while IFS= read -r __ar_v; do
-        eval "${1}__a_$__ar_i=\$__ar_v"
-        __ar_i=$((__ar_i + 1))
+    while IFS= read -r __arso_v; do
+        eval "${1}__a_$__arso_i=\$__arso_v"
+        __arso_i=$((__arso_i + 1))
     done <<__ARRAY_SORT_EOF__
-$__ar_sorted
+$__arso_sorted
 __ARRAY_SORT_EOF__
     # empty strings sort first and the shell drops trailing blank lines, so only an array that
     # is nothing but empty strings can come up short; fill the rest with empty strings
-    while [ "$__ar_i" -lt "$__ar_n" ]; do
-        eval "${1}__a_$__ar_i="
-        __ar_i=$((__ar_i + 1))
+    while [ "$__arso_i" -lt "$__arso_n" ]; do
+        eval "${1}__a_$__arso_i="
+        __arso_i=$((__arso_i + 1))
     done
 }

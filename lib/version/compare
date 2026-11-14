@@ -11,14 +11,11 @@ shlibs.import version._common
 __version_compare() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
-    if __version_cmp "$1" "$2"; then
-        set -- "$__v_r" "$3"
-        __version_unset
-        __shlibs_retvar "$2" "$1"
+    local __vcm_r
+    if __version_cmp "$1" "$2" __vcm_r; then
+        __shlibs_retvar "$3" "$__vcm_r"
         return 0
     fi
-    set -- "$3"
-    __version_unset
-    [ -z "$1" ] || __shlibs_retvar "$1" ""
+    [ -z "$3" ] || __shlibs_retvar "$3" ""
     return 2
 }

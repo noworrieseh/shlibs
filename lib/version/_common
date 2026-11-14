@@ -1,265 +1,241 @@
 
-# Internal helpers of lib/version (not public functions): splitting a version into its parts and
-# comparing two of them.  Everything here is POSIX shell with no process, one file for every shell.
-# There is no `local` in POSIX sh, so temporaries start with __v_, and every public function
-# removes them (with the unset helper at the end of this file) before it stores its result;
-# callers must not use __v_ names.
-
-# the characters of a prerelease or build identifier, and the same in ASCII order (for comparing
-# alphanumeric identifiers without a process: test(1) has no string ordering in POSIX)
-__V_IDCH='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-'
-__V_ORD='-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+# Internal helpers of lib/version (not public functions).  One file for every shell, no process.
+#
+# No global state: every function keeps its working values in `local`s and hands results back only
+# through its exit status and the variables its caller names (OUTVAR arguments, assigned with eval,
+# so a caller's own locals receive them).  Each function's locals start with a prefix of its own
+# (__vs_ for __version_split ...), so no local can hide a variable a caller passes in.  A parsed
+# version travels as two values, its CORE (the dotted numbers as written) and its PRE (the
+# prerelease, empty when there is none: "1.0-" is not a version, so empty always means none).
 
 # __version_ids STR   status 0 if STR is dot-separated non-empty identifiers of [0-9A-Za-z-]
 __version_ids() {
     case $1 in
-        ""|.*|*.|*..*|*[!"$__V_IDCH".]*) return 1 ;;
+        ""|.*|*.|*..*) return 1 ;;
+        *[!0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.-]*) return 1 ;;
     esac
     return 0
 }
 
-# __version_split VERSION   status 0 for a valid version, 1 if not.  Sets __v_vp (the "v" or "V"
-# in front, or empty), __v_core (1.2.3: the dotted numbers as written), __v_pre and __v_haspre (the
-# prerelease after the first -, and 1 when there is one), __v_build and __v_hasbuild (after +).
+# __version_split VERSION [COREVAR [PREVAR [BUILDVAR [PREFIXVAR]]]]   status 0 for a valid version,
+# 1 if not.  The parts go to the variables named (an empty name skips one): CORE the dotted numbers
+# as written, PRE the prerelease after the first -, BUILD the metadata after +, PREFIX the v or V in
+# front; each is empty when VERSION has none.  Nothing is assigned for an invalid VERSION.
 __version_split() {
-    __v_vp= __v_pre= __v_haspre= __v_build= __v_hasbuild=
+    local __vs_s=$1 __vs_vp= __vs_pre= __vs_build=
     # the common case first: only digits and dots
-    case $1 in
-        *[!0123456789.]*) ;;
-        ""|.*|*.|*..*) __v_core=; return 1 ;;
-        *) __v_core=$1; return 0 ;;
-    esac
-    __v_s=$1 __v_core=
-    case $__v_s in
-        [vV][0123456789]*) __v_vp=${__v_s%"${__v_s#?}"}; __v_s=${__v_s#?} ;;
-    esac
-    case $__v_s in
-        *+*)
-            __v_hasbuild=1 __v_build=${__v_s#*+} __v_s=${__v_s%%+*}
-            __version_ids "$__v_build" || return 1
+    case $__vs_s in
+        *[!0123456789.]*)
+            case $__vs_s in
+                [vV][0123456789]*) __vs_vp=${__vs_s%"${__vs_s#?}"} __vs_s=${__vs_s#?} ;;
+            esac
+            case $__vs_s in
+                *+*)
+                    __vs_build=${__vs_s#*+} __vs_s=${__vs_s%%+*}
+                    __version_ids "$__vs_build" || return 1
+                    ;;
+            esac
+            case $__vs_s in
+                *-*)
+                    __vs_pre=${__vs_s#*-} __vs_s=${__vs_s%%-*}
+                    __version_ids "$__vs_pre" || return 1
+                    ;;
+            esac
+            case $__vs_s in
+                *[!0123456789.]*) return 1 ;;
+            esac
             ;;
     esac
-    case $__v_s in
-        *-*)
-            __v_haspre=1 __v_pre=${__v_s#*-} __v_s=${__v_s%%-*}
-            __version_ids "$__v_pre" || return 1
-            ;;
+    case $__vs_s in
+        ""|.*|*.|*..*) return 1 ;;
     esac
-    case $__v_s in
-        ""|.*|*.|*..*|*[!0123456789.]*) return 1 ;;
-    esac
-    __v_core=$__v_s
+    [ -z "$2" ] || eval "$2=\$__vs_s"
+    [ -z "$3" ] || eval "$3=\$__vs_pre"
+    [ -z "$4" ] || eval "$4=\$__vs_build"
+    [ -z "$5" ] || eval "$5=\$__vs_vp"
     return 0
 }
 
-# __version_strip0 NUMBER   __v_z: NUMBER without leading zeros ("007" -> "7", "" -> "0")
+# __version_strip0 NUMBER OUTVAR   NUMBER without leading zeros ("007" -> "7", "" -> "0")
 __version_strip0() {
-    __v_z=${1:-0}
-    case $__v_z in
-        0?*) ;;
-        *) return 0 ;;
-    esac
+    local __vz_n=${1:-0}
     while :; do
-        case $__v_z in
-            0?*) __v_z=${__v_z#0} ;;
+        case $__vz_n in
+            0?*) __vz_n=${__vz_n#0} ;;
             *) break ;;
         esac
     done
+    eval "$2=\$__vz_n"
 }
 
-# __version_numcmp A B   __v_r: -1, 0 or 1 for two strings of digits (empty is 0), of any length:
-# no overflow, and no octal (a leading 0 is not read as octal anywhere).
+# __version_numcmp A B OUTVAR   -1, 0 or 1 for two strings of digits (empty is 0), of any length:
+# no overflow, and no octal (a leading 0 is never read as octal).
 __version_numcmp() {
-    if [ "$1" = "$2" ]; then __v_r=0; return 0; fi
+    if [ "$1" = "$2" ]; then eval "$3=0"; return 0; fi
+    local __vn_a=$1 __vn_b=$2 __vn_ha __vn_hb
     # the common case: no leading zero and short enough for test(1)
-    case $1:$2 in
-        [123456789]*:[123456789]*)
-            if [ "${#1}" -le 18 ] && [ "${#2}" -le 18 ]; then
-                if [ "$1" -lt "$2" ]; then __v_r=-1; else __v_r=1; fi
-                return 0
-            fi
+    case $__vn_a:$__vn_b in
+        [123456789]*:[123456789]*) ;;
+        *)
+            __version_strip0 "$__vn_a" __vn_a
+            __version_strip0 "$__vn_b" __vn_b
             ;;
     esac
-    __version_strip0 "$1"; __v_a=$__v_z
-    __version_strip0 "$2"; __v_b=$__v_z
-    if [ "${#__v_a}" -ne "${#__v_b}" ]; then
-        if [ "${#__v_a}" -lt "${#__v_b}" ]; then __v_r=-1; else __v_r=1; fi
+    if [ "${#__vn_a}" -ne "${#__vn_b}" ]; then
+        if [ "${#__vn_a}" -lt "${#__vn_b}" ]; then eval "$3=-1"; else eval "$3=1"; fi
         return 0
     fi
     # the same length: past 18 digits, compare 9 at a time (the 1 in front keeps $(( )) in range
     # and stops a chunk that starts with 0 from being octal)
-    while [ "${#__v_a}" -gt 18 ]; do
-        __v_ha=${__v_a%"${__v_a#?????????}"} __v_hb=${__v_b%"${__v_b#?????????}"}
-        if [ "$__v_ha" != "$__v_hb" ]; then
-            __v_a=$__v_ha __v_b=$__v_hb
+    while [ "${#__vn_a}" -gt 18 ]; do
+        __vn_ha=${__vn_a%"${__vn_a#?????????}"} __vn_hb=${__vn_b%"${__vn_b#?????????}"}
+        if [ "$__vn_ha" != "$__vn_hb" ]; then
+            __vn_a=$__vn_ha __vn_b=$__vn_hb
             break
         fi
-        __v_a=${__v_a#?????????} __v_b=${__v_b#?????????}
+        __vn_a=${__vn_a#?????????} __vn_b=${__vn_b#?????????}
     done
-    if [ "$__v_a" = "$__v_b" ]; then
-        __v_r=0
-    elif [ "$((1$__v_a < 1$__v_b))" = 1 ]; then
-        __v_r=-1
+    if [ "$__vn_a" = "$__vn_b" ]; then
+        eval "$3=0"
+    elif [ "$((1$__vn_a < 1$__vn_b))" = 1 ]; then
+        eval "$3=-1"
     else
-        __v_r=1
+        eval "$3=1"
     fi
 }
 
-# __version_corecmp A B   __v_r for two dotted cores; a missing number is 0 (4.3 = 4.3.0)
+# __version_corecmp A B OUTVAR   -1, 0 or 1 for two dotted cores; a missing number is 0 (4.3 = 4.3.0)
 __version_corecmp() {
-    if [ "$1" = "$2" ]; then __v_r=0; return 0; fi
-    __v_ca=$1. __v_cb=$2.
-    while [ -n "$__v_ca" ] || [ -n "$__v_cb" ]; do
-        __version_numcmp "${__v_ca%%.*}" "${__v_cb%%.*}"
-        [ "$__v_r" = 0 ] || return 0
-        __v_ca=${__v_ca#*.} __v_cb=${__v_cb#*.}
+    if [ "$1" = "$2" ]; then eval "$3=0"; return 0; fi
+    local __vc_a=$1. __vc_b=$2. __vc_r=0
+    while [ -n "$__vc_a" ] || [ -n "$__vc_b" ]; do
+        __version_numcmp "${__vc_a%%.*}" "${__vc_b%%.*}" __vc_r
+        [ "$__vc_r" = 0 ] || break
+        __vc_a=${__vc_a#*.} __vc_b=${__vc_b#*.}
     done
-    __v_r=0
+    eval "$3=\$__vc_r"
 }
 
-# __version_strcmp A B   __v_r for two identifiers in ASCII order
+# __version_strcmp A B OUTVAR   -1, 0 or 1 for two identifiers in ASCII order (identifiers are
+# [0-9A-Za-z-], whose places in the string below are their ASCII order: no process for test(1),
+# which has no string ordering in POSIX)
 __version_strcmp() {
-    __v_sa=$1 __v_sb=$2
+    local __vt_a=$1 __vt_b=$2 __vt_x __vt_y __vt_t __vt_o \
+        __vt_ord='-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
     while :; do
-        if [ -z "$__v_sa" ]; then
-            if [ -z "$__v_sb" ]; then __v_r=0; else __v_r=-1; fi
+        if [ -z "$__vt_a" ]; then
+            if [ -z "$__vt_b" ]; then eval "$3=0"; else eval "$3=-1"; fi
             return 0
         fi
-        if [ -z "$__v_sb" ]; then __v_r=1; return 0; fi
-        __v_xa=${__v_sa%"${__v_sa#?}"} __v_xb=${__v_sb%"${__v_sb#?}"}
-        if [ "$__v_xa" != "$__v_xb" ]; then
-            __v_t=${__V_ORD%%"$__v_xa"*}; __v_oa=${#__v_t}
-            __v_t=${__V_ORD%%"$__v_xb"*}; __v_ob=${#__v_t}
-            if [ "$__v_oa" -lt "$__v_ob" ]; then __v_r=-1; else __v_r=1; fi
+        if [ -z "$__vt_b" ]; then eval "$3=1"; return 0; fi
+        __vt_x=${__vt_a%"${__vt_a#?}"} __vt_y=${__vt_b%"${__vt_b#?}"}
+        if [ "$__vt_x" != "$__vt_y" ]; then
+            __vt_t=${__vt_ord%%"$__vt_x"*}; __vt_o=${#__vt_t}
+            __vt_t=${__vt_ord%%"$__vt_y"*}
+            if [ "$__vt_o" -lt "${#__vt_t}" ]; then eval "$3=-1"; else eval "$3=1"; fi
             return 0
         fi
-        __v_sa=${__v_sa#?} __v_sb=${__v_sb#?}
+        __vt_a=${__vt_a#?} __vt_b=${__vt_b#?}
     done
 }
 
-# __version_precmp A B   __v_r for two prerelease strings, as SemVer 2.0.0 orders them: identifier
-# by identifier, numbers numerically, others in ASCII order, a number before a word, and a shorter
-# list first when the longer one starts with it (alpha < alpha.1 < alpha.beta < beta < beta.2 <
-# beta.11 < rc.1)
+# __version_precmp A B OUTVAR   -1, 0 or 1 for two non-empty prerelease strings, as SemVer 2.0.0
+# orders them: identifier by identifier, numbers numerically, others in ASCII order, a number before
+# a word, a shorter list first when the longer one starts with it (alpha < alpha.1 < alpha.beta <
+# beta < beta.2 < beta.11 < rc.1)
 __version_precmp() {
-    __v_la=$1. __v_lb=$2.
+    local __vp_a=$1. __vp_b=$2. __vp_x __vp_y __vp_r=0
     while :; do
-        if [ -z "$__v_la" ]; then
-            if [ -z "$__v_lb" ]; then __v_r=0; else __v_r=-1; fi
-            return 0
+        if [ -z "$__vp_a" ]; then
+            [ -z "$__vp_b" ] || __vp_r=-1
+            break
         fi
-        if [ -z "$__v_lb" ]; then __v_r=1; return 0; fi
-        __v_ia=${__v_la%%.*} __v_ib=${__v_lb%%.*}
-        case $__v_ia in *[!0123456789]*) __v_na= ;; *) __v_na=1 ;; esac
-        case $__v_ib in *[!0123456789]*) __v_nb= ;; *) __v_nb=1 ;; esac
-        if [ -n "$__v_na" ] && [ -n "$__v_nb" ]; then
-            __version_numcmp "$__v_ia" "$__v_ib"
-        elif [ -n "$__v_na" ]; then
-            __v_r=-1
-        elif [ -n "$__v_nb" ]; then
-            __v_r=1
-        else
-            __version_strcmp "$__v_ia" "$__v_ib"
-        fi
-        [ "$__v_r" = 0 ] || return 0
-        __v_la=${__v_la#*.} __v_lb=${__v_lb#*.}
+        if [ -z "$__vp_b" ]; then __vp_r=1; break; fi
+        __vp_x=${__vp_a%%.*} __vp_y=${__vp_b%%.*}
+        case $__vp_x:$__vp_y in
+            *[!0123456789]*:*[!0123456789]*) __version_strcmp "$__vp_x" "$__vp_y" __vp_r ;;
+            *[!0123456789]*:*) __vp_r=1 ;;
+            *:*[!0123456789]*) __vp_r=-1 ;;
+            *) __version_numcmp "$__vp_x" "$__vp_y" __vp_r ;;
+        esac
+        [ "$__vp_r" = 0 ] || break
+        __vp_a=${__vp_a#*.} __vp_b=${__vp_b#*.}
     done
+    eval "$3=\$__vp_r"
 }
 
-# __version_cmp A B   __v_r: -1, 0 or 1; status 2 when A or B is not a version.  The cores first;
-# for equal cores a version without a prerelease is the higher (1.0.0-rc.1 < 1.0.0); build
-# metadata is ignored (1.0.0+a = 1.0.0+b).
-__version_cmp() {
-    __version_split "$1" || return 2
-    __v_c1=$__v_core __v_e1=$__v_pre __v_h1=$__v_haspre
-    __version_split "$2" || return 2
-    __version_corecmp "$__v_c1" "$__v_core"
-    [ "$__v_r" = 0 ] || return 0
-    if [ -z "$__v_h1" ]; then
-        if [ -z "$__v_haspre" ]; then __v_r=0; else __v_r=1; fi
-    elif [ -z "$__v_haspre" ]; then
-        __v_r=-1
-    else
-        __version_precmp "$__v_e1" "$__v_pre"
+# __version_cmpparsed CORE1 PRE1 CORE2 PRE2 OUTVAR   -1, 0 or 1 for two parsed versions: the cores
+# first; for equal cores no prerelease is the higher (1.0.0-rc.1 < 1.0.0)
+__version_cmpparsed() {
+    local __vq_r
+    __version_corecmp "$1" "$3" __vq_r
+    if [ "$__vq_r" = 0 ]; then
+        if [ -z "$2" ]; then
+            [ -z "$4" ] || __vq_r=1
+        elif [ -z "$4" ]; then
+            __vq_r=-1
+        else
+            __version_precmp "$2" "$4" __vq_r
+        fi
     fi
-    return 0
+    eval "$5=\$__vq_r"
+}
+
+# __version_cmp A B OUTVAR   -1, 0 or 1; status 2 (OUTVAR untouched) when A or B is not a version.
+# Build metadata is ignored (1.0.0+a = 1.0.0+b).
+__version_cmp() {
+    local __vk_c1 __vk_p1 __vk_c2 __vk_p2
+    __version_split "$1" __vk_c1 __vk_p1 || return 2
+    __version_split "$2" __vk_c2 __vk_p2 || return 2
+    __version_cmpparsed "$__vk_c1" "$__vk_p1" "$__vk_c2" "$__vk_p2" "$3"
 }
 
 # __version_test OP A B   status 0/1 for A OP B (eq ne lt le gt ge); 2 when one is not a version
 __version_test() {
     [ $# -eq 3 ] || return 2
-    if ! __version_cmp "$2" "$3"; then
-        __version_unset
-        return 2
-    fi
-    set -- "$1" "$__v_r"
-    __version_unset
+    local __ve_r
+    __version_cmp "$2" "$3" __ve_r || return 2
     case $1 in
-        eq) [ "$2" = 0 ] ;;
-        ne) [ "$2" != 0 ] ;;
-        lt) [ "$2" = -1 ] ;;
-        le) [ "$2" != 1 ] ;;
-        gt) [ "$2" = 1 ] ;;
-        ge) [ "$2" != -1 ] ;;
+        eq) [ "$__ve_r" = 0 ] ;;
+        ne) [ "$__ve_r" != 0 ] ;;
+        lt) [ "$__ve_r" = -1 ] ;;
+        le) [ "$__ve_r" != 1 ] ;;
+        gt) [ "$__ve_r" = 1 ] ;;
+        ge) [ "$__ve_r" != -1 ] ;;
     esac
 }
 
-# __version_inc NUMBER   __v_z: NUMBER + 1, for a string of digits of any length
+# __version_inc NUMBER OUTVAR   NUMBER + 1, for a string of digits of any length
 __version_inc() {
-    __version_strip0 "$1"
-    __v_in=$__v_z __v_z= __v_cy=1
-    while [ -n "$__v_in" ]; do
-        __v_d=${__v_in#"${__v_in%?}"} __v_in=${__v_in%?}
-        if [ "$__v_cy" = 1 ]; then
-            if [ "$__v_d" = 9 ]; then
-                __v_z=0$__v_z
+    local __vi_in __vi_out= __vi_d __vi_cy=1
+    __version_strip0 "$1" __vi_in
+    while [ -n "$__vi_in" ]; do
+        __vi_d=${__vi_in#"${__vi_in%?}"} __vi_in=${__vi_in%?}
+        if [ "$__vi_cy" = 1 ]; then
+            if [ "$__vi_d" = 9 ]; then
+                __vi_out=0$__vi_out
             else
-                __v_z=$((__v_d + 1))$__v_z __v_cy=0
+                __vi_out=$((__vi_d + 1))$__vi_out __vi_cy=0
             fi
         else
-            __v_z=$__v_d$__v_z
+            __vi_out=$__vi_d$__vi_out
         fi
     done
-    [ "$__v_cy" = 0 ] || __v_z=1$__v_z
+    [ "$__vi_cy" = 0 ] || __vi_out=1$__vi_out
+    eval "$2=\$__vi_out"
 }
 
-# __version_comps CORE   the dotted numbers of CORE without leading zeros, padded to at least
-# three: __v_n (how many there are, padding included) and __v_n0 __v_n1 ... (each one)
-__version_comps() {
-    __v_cl=$1. __v_n=0
-    while [ -n "$__v_cl" ]; do
-        __version_strip0 "${__v_cl%%.*}"
-        eval "__v_n$__v_n=\$__v_z"
-        __v_n=$((__v_n + 1))
-        __v_cl=${__v_cl#*.}
+# __version_pad CORE OUTVAR   CORE with no leading zeros in its numbers, padded with .0 to at least
+# three of them: 4.03 -> 4.3.0, 1.2.3.4 stays
+__version_pad() {
+    local __vd_in=$1. __vd_out= __vd_k=0 __vd_z
+    while [ -n "$__vd_in" ]; do
+        __version_strip0 "${__vd_in%%.*}" __vd_z
+        __vd_out=$__vd_out${__vd_out:+.}$__vd_z
+        __vd_in=${__vd_in#*.} __vd_k=$((__vd_k + 1))
     done
-    while [ "$__v_n" -lt 3 ]; do
-        eval "__v_n$__v_n=0"
-        __v_n=$((__v_n + 1))
+    while [ "$__vd_k" -lt 3 ]; do
+        __vd_out=$__vd_out.0 __vd_k=$((__vd_k + 1))
     done
-}
-
-# __version_join   __v_j: __v_n0.__v_n1... (the __v_n numbers of __version_comps)
-__version_join() {
-    __v_j=$__v_n0 __v_ji=1
-    while [ "$__v_ji" -lt "$__v_n" ]; do
-        eval "__v_j=\$__v_j.\$__v_n$__v_ji"
-        __v_ji=$((__v_ji + 1))
-    done
-}
-
-# __version_unset [NAME...]   remove the __v_ temporaries of the helpers above, and the NAMEs (the
-# public functions' own __v_ names)
-__version_unset() {
-    if [ -n "${__v_n+x}" ]; then
-        __v_ui=0
-        while [ "$__v_ui" -lt "$__v_n" ]; do
-            unset "__v_n$__v_ui"
-            __v_ui=$((__v_ui + 1))
-        done
-        unset __v_n __v_ui __v_cl __v_j __v_ji
-    fi
-    unset __v_s __v_vp __v_pre __v_haspre __v_build __v_hasbuild __v_core __v_z __v_a __v_b \
-        __v_ha __v_hb __v_r __v_ca __v_cb __v_sa __v_sb __v_xa __v_xb __v_t __v_oa __v_ob \
-        __v_la __v_lb __v_ia __v_ib __v_na __v_nb __v_c1 __v_e1 __v_h1 __v_in __v_cy __v_d "$@"
+    eval "$2=\$__vd_out"
 }

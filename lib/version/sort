@@ -12,35 +12,33 @@ shlibs.import array.set
 # One file for every shell: an insertion sort through array.get and array.set (meant for the short
 # lists versions come in).
 __version_sort() {
-    __v_rev=
-    if [ "$1" = -r ]; then __v_rev=1; shift; fi
+    local __vso_rev= __vso_n __vso_i=0 __vso_j __vso_k __vso_e __vso_r
+    if [ "$1" = -r ]; then __vso_rev=1; shift; fi
     [ $# -eq 1 ] || return 2
     shlibs.isvarname "$1" || return 2
-    __array_length "$1" __v_len
-    __v_i=0
-    while [ "$__v_i" -lt "$__v_len" ]; do
-        __array_get "$1" "$__v_i" __v_e
-        if ! __version_split "$__v_e"; then __version_unset __v_rev __v_len __v_i __v_e __v_k __v_x; return 2; fi
-        __v_i=$((__v_i + 1))
+    __array_length "$1" __vso_n
+    while [ "$__vso_i" -lt "$__vso_n" ]; do
+        __array_get "$1" "$__vso_i" __vso_e
+        __version_split "$__vso_e" || return 2
+        __vso_i=$((__vso_i + 1))
     done
-    __v_i=1
-    while [ "$__v_i" -lt "$__v_len" ]; do
-        __array_get "$1" "$__v_i" __v_k
-        __v_x=$((__v_i - 1))
-        while [ "$__v_x" -ge 0 ]; do
-            __array_get "$1" "$__v_x" __v_e
-            __version_cmp "$__v_e" "$__v_k"
-            if [ -n "$__v_rev" ]; then
-                [ "$__v_r" = -1 ] || break
+    __vso_i=1
+    while [ "$__vso_i" -lt "$__vso_n" ]; do
+        __array_get "$1" "$__vso_i" __vso_k
+        __vso_j=$((__vso_i - 1))
+        while [ "$__vso_j" -ge 0 ]; do
+            __array_get "$1" "$__vso_j" __vso_e
+            __version_cmp "$__vso_e" "$__vso_k" __vso_r
+            if [ -n "$__vso_rev" ]; then
+                [ "$__vso_r" = -1 ] || break
             else
-                [ "$__v_r" = 1 ] || break
+                [ "$__vso_r" = 1 ] || break
             fi
-            __array_set "$1" $((__v_x + 1)) "$__v_e"
-            __v_x=$((__v_x - 1))
+            __array_set "$1" $((__vso_j + 1)) "$__vso_e"
+            __vso_j=$((__vso_j - 1))
         done
-        __array_set "$1" $((__v_x + 1)) "$__v_k"
-        __v_i=$((__v_i + 1))
+        __array_set "$1" $((__vso_j + 1)) "$__vso_k"
+        __vso_i=$((__vso_i + 1))
     done
-    __version_unset __v_rev __v_len __v_i __v_e __v_k __v_x
     return 0
 }

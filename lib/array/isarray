@@ -7,6 +7,7 @@
 __array_isarray() {
     [ $# -eq 1 ] || return 2
     shlibs.isvarname "$1" || return 2
-    eval "__ar_x=\${${1}__a_n+x}"
-    [ -n "$__ar_x" ]
+    local __ari_x
+    eval "__ari_x=\${${1}__a_n+x}"
+    [ -n "$__ari_x" ]
 }

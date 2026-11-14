@@ -2,13 +2,13 @@
 # Portable default: see declare.
 __array_push() {
     shlibs.isvarname "$1" || return 2
-    __ar_name=$1
+    local __aru_name=$1 __aru_n
     shift
-    eval "__ar_n=\${${__ar_name}__a_n:-0}"
+    eval "__aru_n=\${${__aru_name}__a_n:-0}"
     while [ $# -gt 0 ]; do
-        eval "${__ar_name}__a_$__ar_n=\$1"
-        __ar_n=$((__ar_n + 1))
+        eval "${__aru_name}__a_$__aru_n=\$1"
+        __aru_n=$((__aru_n + 1))
         shift
     done
-    eval "${__ar_name}__a_n=$__ar_n"
+    eval "${__aru_name}__a_n=$__aru_n"
 }

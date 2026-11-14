@@ -6,8 +6,9 @@ shlibs.import version._common
 # 1.2.3-rc.1+b5, "OpenSSH_9.6p1, LibreSSL 3.3.6" -> 9.6.  A number counts only at the start of a
 # word (after a character that is not a letter or digit, or after such a v), so the 86 of x86 and
 # the 64 of arm64 do not; one with a dot is preferred to a single number, which is taken only when
-# there is no dotted one ("build 1234" -> 1234).  A -PRERELEASE or +BUILD right after the numbers is kept when it
-# starts with a letter or digit.  The v is not part of the result.  Printed, or stored in OUTVAR.
+# there is no dotted one ("build 1234" -> 1234).  A -PRERELEASE or +BUILD right after the numbers
+# is kept when it starts with a letter or digit.  The v is not part of the result.  Printed, or
+# stored in OUTVAR.
 # Status 0; 1 when TEXT holds no version (OUTVAR is set to empty, nothing is printed); 2 for a bad
 # OUTVAR or wrong arguments.
 #
@@ -15,70 +16,75 @@ shlibs.import version._common
 __version_extract() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
-    __v_rest=$1 __v_first= __v_cand= __v_x=" "
+    local __vex_rest=$1 __vex_first= __vex_cand= __vex_prev=" " __vex_t __vex_skip __vex_line
     while :; do
-        __v_t=${__v_rest%%[0123456789]*}
-        [ "$__v_t" != "$__v_rest" ] || break          # no digit left
-        __v_rest=${__v_rest#"$__v_t"}
+        __vex_t=${__vex_rest%%[0123456789]*}
+        [ "$__vex_t" != "$__vex_rest" ] || break          # no digit left
+        __vex_rest=${__vex_rest#"$__vex_t"}
         # the character before the digit, and the one before that if it is a v
-        [ -z "$__v_t" ] || __v_x=${__v_t#"${__v_t%?}"}
-        __v_skip=
-        case $__v_x in
+        [ -z "$__vex_t" ] || __vex_prev=${__vex_t#"${__vex_t%?}"}
+        __vex_skip=
+        case $__vex_prev in
             [vV])
-                __v_t=${__v_t%?}
-                case ${__v_t#"${__v_t%?}"} in
-                    [0123456789]|[[:alpha:]]) __v_skip=1 ;;
+                __vex_t=${__vex_t%?}
+                case ${__vex_t#"${__vex_t%?}"} in
+                    [0123456789]|[[:alpha:]]) __vex_skip=1 ;;
                 esac
                 ;;
-            [0123456789]|[[:alpha:]]) __v_skip=1 ;;
+            [0123456789]|[[:alpha:]]) __vex_skip=1 ;;
         esac
         # the dotted numbers here: digits and dots, cut at "..", no trailing dot
-        __v_cand=${__v_rest%%[!0123456789.]*}
-        __v_cand=${__v_cand%%..*}
-        while :; do case $__v_cand in *.) __v_cand=${__v_cand%.} ;; *) break ;; esac; done
-        __v_line=${__v_rest#"$__v_cand"}
-        if [ -z "$__v_skip" ]; then
-            case $__v_cand in
+        __vex_cand=${__vex_rest%%[!0123456789.]*}
+        __vex_cand=${__vex_cand%%..*}
+        while :; do
+            case $__vex_cand in
+                *.) __vex_cand=${__vex_cand%.} ;;
+                *) break ;;
+            esac
+        done
+        __vex_line=${__vex_rest#"$__vex_cand"}
+        if [ -z "$__vex_skip" ]; then
+            case $__vex_cand in
                 *.*)
-                    __version_xid -
-                    __version_xid +
+                    __version_xid - __vex_line __vex_cand
+                    __version_xid + __vex_line __vex_cand
                     break
                     ;;
-                *) [ -n "$__v_first" ] || __v_first=$__v_cand ;;
+                *) [ -n "$__vex_first" ] || __vex_first=$__vex_cand ;;
             esac
         fi
         # go on after these numbers
-        __v_rest=$__v_line
-        __v_x=${__v_cand#"${__v_cand%?}"}
-        __v_cand=
+        __vex_rest=$__vex_line
+        __vex_prev=${__vex_cand#"${__vex_cand%?}"}
+        __vex_cand=
     done
-    [ -n "$__v_cand" ] || __v_cand=$__v_first
-    set -- "$__v_cand" "$2"
-    __version_unset __v_rest __v_first __v_cand __v_x __v_skip __v_line __v_tok
-    if [ -n "$1" ]; then
-        __shlibs_retvar "$2" "$1"
+    [ -n "$__vex_cand" ] || __vex_cand=$__vex_first
+    if [ -n "$__vex_cand" ]; then
+        __shlibs_retvar "$2" "$__vex_cand"
         return 0
     fi
     [ -z "$2" ] || __shlibs_retvar "$2" ""
     return 1
 }
 
-# __version_xid SIGN   when __v_line starts with SIGN (- or +) and an identifier character, add
-# SIGN and the identifiers after it to __v_cand
+# __version_xid SIGN LINEVAR CANDVAR   when the variable LINEVAR starts with SIGN (- or +) and an
+# identifier character, move SIGN and the identifiers after it to the end of the variable CANDVAR
 __version_xid() {
-    case $__v_line in
+    local __vxi_l __vxi_t
+    eval "__vxi_l=\$$2"
+    case $__vxi_l in
         "$1"[0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz]*)
-            __v_tok=${__v_line#?}
-            __v_tok=${__v_tok%%[!"$__V_IDCH".]*}
-            __v_tok=${__v_tok%%..*}
+            __vxi_t=${__vxi_l#?}
+            __vxi_t=${__vxi_t%%[!0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.-]*}
+            __vxi_t=${__vxi_t%%..*}
             while :; do
-                case $__v_tok in
-                    *[.-]) __v_tok=${__v_tok%?} ;;
+                case $__vxi_t in
+                    *[.-]) __vxi_t=${__vxi_t%?} ;;
                     *) break ;;
                 esac
             done
-            __v_cand=$__v_cand$1$__v_tok
-            __v_line=${__v_line#?"$__v_tok"}
+            __vxi_l=${__vxi_l#?"$__vxi_t"}
+            eval "$2=\$__vxi_l; $3=\$$3\$1\$__vxi_t"
             ;;
     esac
 }

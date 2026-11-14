@@ -9,13 +9,12 @@ shlibs.import array.declare
 __array_repeat() {
     shlibs.isvarname "$1" || return 2
     case $2 in ''|*[!0123456789]*) return 2 ;; esac
-    __ar_rn=${2#"${2%%[!0]*}"}
-    __ar_rn=${__ar_rn:-0}
+    local __arrp_n=${2#"${2%%[!0]*}"} __arrp_i=0
+    __arrp_n=${__arrp_n:-0}
     __array_fill "$1"
-    __ar_ri=0
-    while [ "$__ar_ri" -lt "$__ar_rn" ]; do
-        eval "${1}__a_$__ar_ri=\$3"
-        __ar_ri=$((__ar_ri + 1))
+    while [ "$__arrp_i" -lt "$__arrp_n" ]; do
+        eval "${1}__a_$__arrp_i=\$3"
+        __arrp_i=$((__arrp_i + 1))
     done
-    eval "${1}__a_n=$__ar_rn"
+    eval "${1}__a_n=$__arrp_n"
 }

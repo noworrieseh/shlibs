@@ -7,20 +7,20 @@
 # so the copy keeps SRC's item ids.
 shlibs.import map.declare
 shlibs.import map.common
+shlibs.import map.ismap
 __map_copy() {
-    __map_check "$1" || return 2
+    __map_ismap "$1" || return 2
     __map_check "$2" || return 2
-    eval "__as_rest=\${${1}__tab+x}"
-    [ -n "$__as_rest" ] || return 1
+    local __amcp_rest __amcp_entry __amcp_id
     __map_declare "$2" || return
-    eval "__as_rest=\$${1}__tab"
-    eval "${2}__tab=\$__as_rest"
+    eval "__amcp_rest=\$${1}__tab"
+    eval "${2}__tab=\$__amcp_rest"
     eval "${2}__n=\$${1}__n"
-    while [ -n "$__as_rest" ]; do
-        __as_rest=${__as_rest#"$__as_RS"}
-        __as_entry=${__as_rest%%"$__as_RS"*}
-        __as_rest=${__as_rest#"$__as_entry"}
-        __as_id=${__as_entry#*"$__as_US"}
-        eval "${2}__${__as_id}_v=\$${1}__${__as_id}_v"
+    while [ -n "$__amcp_rest" ]; do
+        __amcp_rest=${__amcp_rest#"$__as_RS"}
+        __amcp_entry=${__amcp_rest%%"$__as_RS"*}
+        __amcp_rest=${__amcp_rest#"$__amcp_entry"}
+        __amcp_id=${__amcp_entry#*"$__as_US"}
+        eval "${2}__${__amcp_id}_v=\$${1}__${__amcp_id}_v"
     done
 }
