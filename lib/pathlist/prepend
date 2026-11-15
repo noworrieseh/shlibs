@@ -18,7 +18,7 @@ __pathlist_prepend() {
         if [ -z "$__plp_d" ]; then unset __plp_var __plp_new __plp_d; return 2; fi
         __plp_new=${__plp_new:+$__plp_new:}$__plp_d
     done
-    __pathlist_remove "$__plp_var" "$@"
+    pathlist.remove "$__plp_var" "$@"
     eval "__plp_old=\${$__plp_var-}"
     eval "$__plp_var=\$__plp_new\${__plp_old:+:\$__plp_old}"
     unset __plp_var __plp_new __plp_d __plp_old

@@ -25,5 +25,5 @@ __str_indent() {
                 ;;
         esac
     done
-    __shlibs_retvar "$3" "$__str_indent_out"
+    shlibs.retvar "$3" "$__str_indent_out"
 }

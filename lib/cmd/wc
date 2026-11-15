@@ -13,7 +13,7 @@ shlibs.import cmd._helpers
 # 2.  Status 0; 1 when a FILE cannot be read (the others are still counted); 2 for a bad VAR.
 #
 # Default (POSIX sh, which cannot read NUL bytes): after the options are checked, wc itself (one
-# process).  wc.bash (wc.bash3 and wc.zsh source it) counts in
+# process).  wc.bash (wc.zsh sources it) counts in
 # shell code, without a process.
 __cmd_wc() {
     __cmd_takevar "$@" || return 2
@@ -71,6 +71,6 @@ __cmd_wc() {
         set -- "$__cwc_v" "$__cwc_o" "$__cwc_rc" raw
     fi
     unset __cwc_v __cwc_n __cwc_k __cwc_opt __cwc_a __cwc_o __cwc_rc __cwc_r
-    __shlibs_retvar "$1" "$2" $4 || return
+    shlibs.retvar "$1" "$2" $4 || return
     return "$3"
 }

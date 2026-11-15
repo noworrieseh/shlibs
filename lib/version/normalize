@@ -12,5 +12,5 @@ __version_normalize() {
     local __vno_c __vno_p __vno_b __vno_r
     __version_split "$1" __vno_c __vno_p __vno_b || return 2
     __version_pad "$__vno_c" __vno_r
-    __shlibs_retvar "$2" "$__vno_r${__vno_p:+-$__vno_p}${__vno_b:++$__vno_b}"
+    shlibs.retvar "$2" "$__vno_r${__vno_p:+-$__vno_p}${__vno_b:++$__vno_b}"
 }

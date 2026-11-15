@@ -10,7 +10,6 @@ test_only_the_exact_word() {
     assert_rc 1 'map.isfalse T c'
     assert_rc 1 'map.isfalse T u'
 }
-test_alias_on_the_map() { assert_ok 'T.isfalse a'; }
 test_wrong_arguments() {
     assert_rc 2 'map.isfalse T'
     assert_rc 2 'map.isfalse T a false'

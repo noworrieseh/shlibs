@@ -8,12 +8,6 @@ test_array_no_longer_exists() {
     assert_rc 2 'map.has T a'
 }
 
-test_instance_aliases_are_removed() {
-    map.declare T
-    map.undeclare T
-    run_allow_missing 'T.get a r'
-    [ "$RC" -ne 0 ] || fail "T.get should no longer exist"
-}
 
 test_can_declare_again() {
     map.declare T

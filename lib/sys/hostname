@@ -15,8 +15,8 @@ __sys_hostname() {
         set -- "$1" "$(command uname -n 2>/dev/null)"
     fi
     if [ -z "$2" ]; then
-        [ -z "$1" ] || __shlibs_retvar "$1" ""
+        [ -z "$1" ] || shlibs.retvar "$1" ""
         return 1
     fi
-    __shlibs_retvar "$1" "$2"
+    shlibs.retvar "$1" "$2"
 }

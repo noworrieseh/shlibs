@@ -55,5 +55,5 @@ __str_dedent() {
                 ;;
         esac
     done
-    __shlibs_retvar "$2" "$__str_dedent_out"
+    shlibs.retvar "$2" "$__str_dedent_out"
 }

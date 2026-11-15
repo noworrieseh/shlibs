@@ -1,7 +1,7 @@
 
 # See fromstr.  bash and zsh: one printf -v '%d' per character, in the C locale.  bash 3.2 gives a
 # byte above 127 as a negative number, so 256 is added back.
-shlibs.import array.declare str.words
+shlibs.import array.global str.words
 
 __bytes_fromstr() {
     [[ $# -eq 2 ]] || return 2

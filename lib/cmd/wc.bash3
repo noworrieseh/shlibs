@@ -1,3 +1,0 @@
-
-# bash 3.2 has read -d: same as bash.
-. "${SHLIBS_LIB}/cmd/wc.bash"

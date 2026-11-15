@@ -5,8 +5,8 @@
 __env_shellversion() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
     if [ -z "${SHLIBS_SHELL_VERSION:-}" ]; then
-        [ -z "$1" ] || __shlibs_retvar "$1" ""
+        [ -z "$1" ] || shlibs.retvar "$1" ""
         return 1
     fi
-    __shlibs_retvar "$1" "$SHLIBS_SHELL_VERSION"
+    shlibs.retvar "$1" "$SHLIBS_SHELL_VERSION"
 }

@@ -26,5 +26,5 @@ __path_dirname() {
     else
         __dnz_p=.
     fi
-    __shlibs_retvar "$__dnz_v" "$__dnz_p"
+    shlibs.retvar "$__dnz_v" "$__dnz_p"
 }

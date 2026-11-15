@@ -21,7 +21,7 @@ Only in two cases:
 
 1. **POSIX sh is the only limitation.** sh has no `read` that keeps NUL bytes or reads a byte count, so the
    default (sh) file checks the options and then runs the binary: `cat` and `wc` (NUL bytes), `head -c` and
-   `tail -c` (byte counts). The bash, bash3 and zsh files do the same work with builtins only. Regular
+   `tail -c` (byte counts). The bash and zsh files (bash 3.2 included) do the same work with builtins only. Regular
    expressions in sh go through `regex.match`, which for now runs awk (lib/regex/DESIGN.md).
 2. **The stat translators.** `cmd.stat`, `cmd.bsdstat` and `cmd.gnustat` exist to translate stat's two
    syntaxes, and run the system stat (below).
@@ -32,7 +32,7 @@ set file times) and `mktemp -d` outside zsh (no shell can make a directory witho
 
 ## Commands
 
-| function | options | default (sh) | `.bash` (`.bash3`, `.zsh`) |
+| function | options | default (sh) | `.bash` (`.zsh`) |
 |---|---|---|---|
 | `cmd.cat [--var VAR] [-nbsu] [FILE...]` | `-n` number lines (`%6d\t`), `-b` number non-empty lines, `-s` squeeze empty lines, `-u` accepted; stdin for none or `-` | checks options, runs cat | pure shell, NUL-safe |
 | `cmd.wc [--var VAR] [-clw] [FILE...]` | lines, words, bytes in that order, all three by default; a total line for several FILEs. `--var` stores only the counts for one input ("3 5 20"), the table for several | checks options, runs wc | pure shell, no process |
@@ -45,7 +45,7 @@ set file times) and `mktemp -d` outside zsh (no shell can make a directory witho
 | `cmd.stat [--var VAR] ARG...` | exactly the system's stat: `cmd.bsdstat` on macOS and the BSDs, `cmd.gnustat` elsewhere | runs stat | |
 | `cmd.bsdstat [--var VAR] [-L] [-n] [-q] [-t FMT] -f FORMAT FILE...` | BSD syntax everywhere. Native: the real stat, every option. Elsewhere: `%p %Hp %Mp %Lp %Sp %HT %T %z %b %k %l %i %d %u %Su %g %Sg %N %Y %a %m %c %B` (`S` forms through `-t`), `%%` | runs stat (native) or formats one `__file_statall` | |
 | `cmd.gnustat [--var VAR] [-L] -c FMT \| --format=FMT \| --printf=FMT FILE...` | GNU syntax everywhere. Native: the real stat. Elsewhere: `%a %A %f %F %s %b %B %o %u %U %g %G %h %i %d %n %N %X %Y %Z %W %%` | as bsdstat | |
-| `cmd.shlibs [OPTIONS] COMMAND` | the `shlibs` tool (`list`, `info`, `add`, `remove`, `help`, `clean`), parsed with docopt | one file | |
+| `cmd.shlibs [OPTIONS] COMMAND` | the `shlibs` tool (`list`, `info`, `add`, `remove`, `help`, `clean`, `-c SCRIPT`), parsed with docopt. `-c` runs SCRIPT with `eval` after importing every `lib.func` it names, because an alias made by `shlibs.import` on a line is too late for the rest of that line (`shlibs -c 'shlibs.import sys; sys.arch'`) | one file | |
 | `cmd.curl [OPTIONS] URL` | a small curl on `http.fetch`: `-X -H -d --data-raw --data-binary --data-urlencode -o -O -D -w -i -I -L -u -A -k --cacert -b -c --proxy --connect-timeout --max-time --tls -f -s -S -v` | one file | |
 | `cmd.wget [OPTIONS] URL` | a small wget on `http.fetch`: `-O -P -q -S -U --header --no-check-certificate --ca-certificate -T --max-time --max-redirect --proxy --tls` | one file | |
 
@@ -90,7 +90,7 @@ name, the same on every system and with no process in zsh, use `file.statfield`,
   option that must come first cannot clash with any of them. `cmd.grep -v` now inverts, as grep does (the
   old `-V` is gone).
 - **One front end, per-shell cores.** `head` and `tail` parse options, headers and files once (default
-  file); `.bash`, `.bash3` and `.zsh` source it and replace only `__cmd_head_one` / `__cmd_tail_one`.
+  file); `.bash` and `.zsh` source it and replace only `__cmd_head_one` / `__cmd_tail_one`.
 - **grep's regexes go through lib/regex**, the shared matcher: `[[ =~ ]]` in bash and zsh, awk in sh for
   now, so sh `cmd.grep` on a regex is slow (one awk per line) until a matcher in sh code is written.
   `regex.frombre` turns a BRE into an ERE; what an ERE cannot say gives 2.

@@ -1,5 +1,5 @@
 
-shlibs.import array.declare
+shlibs.import array.global
 
 # array.slice SRC START LEN DST
 #

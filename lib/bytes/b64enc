@@ -38,5 +38,5 @@ __bytes_b64enc() {
             shift "$__bytes_b64enc_k"
         fi
     done
-    __shlibs_retvar "$__bytes_b64enc_var" "$__bytes_b64enc_out"
+    shlibs.retvar "$__bytes_b64enc_var" "$__bytes_b64enc_out"
 }

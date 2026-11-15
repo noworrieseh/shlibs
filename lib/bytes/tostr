@@ -16,5 +16,5 @@ __bytes_tostr() {
         shift
     done
     shlibs.printf __bytes_tostr_v "$__bytes_tostr_f"
-    __shlibs_retvar "$1" "$__bytes_tostr_v"
+    shlibs.retvar "$1" "$__bytes_tostr_v"
 }

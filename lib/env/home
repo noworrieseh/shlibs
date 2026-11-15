@@ -7,16 +7,16 @@ shlibs.import path.expanduser
 __env_home() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
     if [ -n "${HOME:-}" ]; then
-        __shlibs_retvar "$1" "$HOME"
+        shlibs.retvar "$1" "$HOME"
         return
     fi
-    if __env_user __ehm_u && __path_expanduser "~$__ehm_u" __ehm_h; then
+    if env.user __ehm_u && path.expanduser "~$__ehm_u" __ehm_h; then
         set -- "$1" "$__ehm_h"
         unset __ehm_u __ehm_h
-        __shlibs_retvar "$1" "$2"
+        shlibs.retvar "$1" "$2"
         return
     fi
     unset __ehm_u __ehm_h
-    [ -z "$1" ] || __shlibs_retvar "$1" ""
+    [ -z "$1" ] || shlibs.retvar "$1" ""
     return 1
 }

@@ -7,10 +7,10 @@ __array_shift() {
     local __array_shift_v
     eval "__array_shift_a=(\"\${$1[@]}\")"
     if [ "${#__array_shift_a[@]}" -eq 0 ]; then
-        [ -n "$2" ] && __shlibs_retvar "$2" ""
+        [ -n "$2" ] && shlibs.retvar "$2" ""
         return 1
     fi
     __array_shift_v=${__array_shift_a[0]}
     eval "$1=(\"\${__array_shift_a[@]:1}\")"
-    __shlibs_retvar "$2" "$__array_shift_v"
+    shlibs.retvar "$2" "$__array_shift_v"
 }

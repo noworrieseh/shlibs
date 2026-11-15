@@ -1,0 +1,69 @@
+
+# map.print NAME [OUTVAR]   the map NAME as text, one key per line in the map's own order (the order
+# keys were added in bash 3 and sh; the shell's hash order in bash 4.3+ and zsh):
+#
+#   T = {
+#       color = blue
+#       name = Andrew
+#   }
+#
+# An empty map is `T = {}`.  A value with newlines goes on under its first line, indented to where
+# that line's value starts.  Printed, or stored in OUTVAR (without the final newline).
+# Status 0; 2 when NAME is not a map, or for a bad OUTVAR.
+#
+# Every variant puts the keys in "$@" and calls __map_print_emit (here) to lay them out; this default
+# (bash 3.2 to 4.2, sh) reads them from the emulation's key table.
+shlibs.import map.common
+shlibs.import map.ismap
+shlibs.import map.get
+
+# __map_print_emit NAME OUTVAR KEY...   lay out the map NAME with these KEYs, in the order given
+__map_print_emit() {
+    local __mpe_m=$1 __mpe_o=$2 __mpe_k __mpe_v __mpe_ind __mpe_l __mpe_r __mpe_nl='
+'
+    shift 2
+    if [ $# -eq 0 ]; then
+        __mpe_r="$__mpe_m = {}"
+    else
+        __mpe_r="$__mpe_m = {$__mpe_nl"
+        for __mpe_k in "$@"; do
+            map.get "$__mpe_m" "$__mpe_k" __mpe_v
+            __mpe_l="    $__mpe_k = "
+            # continuation lines of a multi-line value start under its first line
+            __mpe_ind=
+            while [ "${#__mpe_ind}" -lt "${#__mpe_l}" ]; do __mpe_ind="$__mpe_ind "; done
+            while :; do
+                case $__mpe_v in
+                    *"$__mpe_nl"*)
+                        __mpe_l=$__mpe_l${__mpe_v%%"$__mpe_nl"*}$__mpe_nl$__mpe_ind
+                        __mpe_v=${__mpe_v#*"$__mpe_nl"}
+                        ;;
+                    *) break ;;
+                esac
+            done
+            __mpe_r=$__mpe_r$__mpe_l$__mpe_v$__mpe_nl
+        done
+        __mpe_r="$__mpe_r}"
+    fi
+    if [ -n "$__mpe_o" ]; then
+        shlibs.retvar "$__mpe_o" "$__mpe_r"
+    else
+        printf '%s\n' "$__mpe_r"
+    fi
+}
+
+__map_print() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    map.ismap "$1" || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    local __mpr_rest __mpr_entry
+    eval "__mpr_rest=\$${1}__tab"
+    set -- "$1" "$2"
+    while [ -n "$__mpr_rest" ]; do
+        __mpr_rest=${__mpr_rest#"$__as_RS"}
+        __mpr_entry=${__mpr_rest%%"$__as_RS"*}
+        __mpr_rest=${__mpr_rest#"$__mpr_entry"}
+        set -- "$@" "${__mpr_entry%"$__as_US"*}"
+    done
+    __map_print_emit "$@"
+}

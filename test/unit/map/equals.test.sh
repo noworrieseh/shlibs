@@ -25,7 +25,6 @@ test_after_set_and_delete() {
     map.delete T color
     assert_rc 1 "map.equals T color red"
 }
-test_alias_on_the_map() { assert_ok 'T.equals color blue'; }
 test_works_on_a_readonly_map() {
     map.copy T R
     map.readonly R

@@ -3,6 +3,9 @@
 # worker does it and writes CONNECTED, then DONE (or an error marker), which are read with read -t:
 # the first against the connect timeout or the deadline, whichever is sooner, the second against the
 # deadline.  A worker that misses its time is killed.
+# Written for bash 4.3+: an older bash runs the portable default instead.
+if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/net/exchange"; return; fi
+
 . "${SHLIBS_LIB}/net/exchange"
 shlibs.import net.open net.close net.sendfile net.capture
 

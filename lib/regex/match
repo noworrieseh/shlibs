@@ -26,7 +26,7 @@ __regex_match() {
     unset __rxm_i __rxm_o __rxm_rc
     case $3 in 0|1) ;; *) return 2 ;; esac
     if [ -n "$1" ]; then
-        if [ "$3" = 0 ]; then __shlibs_retvar "$1" "$2" raw; else __shlibs_retvar "$1" ""; fi
+        if [ "$3" = 0 ]; then shlibs.retvar "$1" "$2" raw; else shlibs.retvar "$1" ""; fi
     fi
     return "$3"
 }

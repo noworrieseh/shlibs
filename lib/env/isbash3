@@ -1,8 +1,7 @@
 
-# env.isbash3   status 0 when the shell is bash older than 4.3: the bash versions that shlibs serves
-# with its .bash3 files (no namerefs, no ${x@a}, ...).  This is the same test the shlibs script makes,
-# so it is also true for /bin/sh on macOS, which is bash 3.2 in POSIX mode.  (It used to test only
-# for major version 3, and so said no for bash 4.0 to 4.2, which shlibs loads .bash3 files for.)
+# env.isbash3   status 0 when the shell is bash older than 4.3 (no namerefs, no associative arrays
+# ...): the versions whose .bash files hand over to the portable default (shlibs.bashbefore 4 3).
+# It is also true for /bin/sh on macOS, which is bash 3.2 in POSIX mode.
 # Reads BASH_VERSION, not the BASH_VERSINFO array, so the file is plain POSIX.
 __env_isbash3() {
     [ "$SHLIBS_SHELL" = bash ] || return 1

@@ -8,11 +8,12 @@ Code that needs a map uses `map.*` so it runs in every shell. Indexed arrays are
 
 | function | meaning |
 |---|---|
-| `map.declare NAME` | create an empty map and the aliases `NAME.get`, `NAME.set`, `NAME.delete`, `NAME.keys`, `NAME.values`, `NAME.has`, `NAME.equals`, `NAME.istrue`, `NAME.isfalse`, `NAME.undeclare` (each calls the function with NAME filled in); status 1 when NAME is already taken, by a map or any other variable: `map.undeclare` it first |
-| `map.undeclare NAME` | remove the map and its aliases |
-| `map.copy SRC DST` | copy SRC into a new map DST (declared with its aliases; a copy of a read-only map is writable); status 1 when DST is taken, 2 when SRC is not a map |
+| `map.global NAME` | create an empty map as a global variable, so it outlives the function that makes it; status 1 when NAME is already taken, by a map or any other variable (`map.undeclare` it first). `map.declare` is its old name, kept for now (the same function) |
+| `map.local NAME...` | inside a function, make each NAME an empty map local to that function: write `map.local M` where you would write `local M`. bash 4.3+ and zsh: the alias `map.local` is `local -A`, so the shell reads it as `local -A M` in your function, a real local that is gone when it returns. bash 3.2 to 4.2 and sh: no associative arrays, and an emulated map is several variables one `local` cannot cover, so there the map is global: `map.local` creates it with `map.global`, or empties it when it is already a map (a function can run it on every call); it outlives the function, and functions that call each other share a map of the same name |
+| `map.undeclare NAME` | remove the map |
+| `map.copy SRC DST` | copy SRC into a new map DST (created with `map.global`; a copy of a read-only map is writable); status 1 when DST is taken, 2 when SRC is not a map |
 | `map.readonly NAME` | make the map read-only until the shell ends: reads work, `set`, `delete`, `clear`, `undeclare` return 1 and change nothing; status 2 when NAME is not a map |
-| `map.ismap NAME` | status 0 if NAME is a map (made by `map.declare` or `map.copy`, empty or not; natively, any associative array), 1 if not (unset, an ordinary variable, an array); 2 bad name. bash 5 `${NAME@a}`, zsh `${(tP)1}`, the default `NAME__tab`; bash 4.3 and 4.4 use `declare -p` in a subshell |
+| `map.ismap NAME` | status 0 if NAME is a map (made by `map.global`, `map.local` or `map.copy`, empty or not; natively, any associative array), 1 if not (unset, an ordinary variable, an array); 2 bad name. bash 5 `${NAME@a}`, zsh `${(tP)1}`, the default `NAME__tab`; bash 4.3 and 4.4 use `declare -p` in a subshell |
 | `map.clear NAME` | remove every key, keep the map |
 | `map.get NAME KEY [OUTVAR]` | the value; a missing key gives an empty string |
 | `map.set NAME KEY VALUE` | store; an existing key is overwritten |
@@ -20,6 +21,7 @@ Code that needs a map uses `map.*` so it runs in every shell. Indexed arrays are
 | `map.equals NAME KEY STRING` | status 0 if the key exists and its value is exactly STRING (text, not a pattern); 1 if it differs or the key is missing (a missing key does not equal ""); 2 bad name or not three arguments |
 | `map.istrue NAME KEY` / `map.isfalse NAME KEY` | status 0 if the value is exactly `true` / `false` (as `docopt.parse` stores flags and commands); 1 otherwise, a missing key included, so `isfalse` is not "not `istrue`"; 2 bad name or not two arguments. One file for every shell, on `map.equals` |
 | `map.delete NAME KEY` | remove one key; a missing key is harmless |
+| `map.print NAME [OUTVAR]` | the map as text: a `NAME = {` line, one `    key = value` line per key in the map's own order (the order keys were added in bash3 and sh, the hash order in bash 4.3+ and zsh), then `}`; an empty map is `NAME = {}`; a value with newlines goes on under its first line, indented to where that value starts; printed, or stored in OUTVAR without the final newline |
 | `map.keys NAME [OUTVAR]` / `map.values NAME [OUTVAR]` | one per line, in no defined order |
 
 Status: 0 ok, 1 not found (`has`), not equal (`equals`, `istrue`, `isfalse`), name taken (`declare`, `copy`'s
@@ -65,15 +67,30 @@ make it constant in dash too; it has not been needed yet. The native variants ta
 
 ## Declaring a taken name
 
-`map.declare` refuses a name that is already in use rather than reusing or emptying it, so a typo or a
+`map.global` refuses a name that is already in use rather than reusing or emptying it, so a typo or a
 second declaration cannot silently wipe someone else's data. The native version asks `typeset -p NAME`,
 which sees every kind of variable in bash and zsh, even one declared without a value. The default can
 only test `${NAME+x}` and `${NAME__tab+x}` (the emulated map's key table), so it misses a variable
 declared without a value and an empty bash 3 array. The declare perf test declares a new name per call.
 
+## Why `map.local` is an alias
+
+A function can only create a variable local to itself (gone when it returns) or global: nothing it runs
+can declare a variable in its caller's scope or change the type of one. bash's `declare -gA` inside a
+function goes straight to the true global, and `eval` runs in the function's own scope. An alias is
+different: the shell replaces it with its text while it reads the code, so `map.local M` becomes
+`local -A M` inside the calling function, which owns the local. The alias holds only `local -A`, which
+is why it works only inside a function, like `local`.
+
+## No per-map aliases
+
+`map.declare` used to make an alias for each map (`NAME.get`, `NAME.set` ...). They are gone: an alias
+exists only for code parsed after it is made, so they worked only through `eval` in the code that
+declared the map, and they cannot be local.
+
 ## Copying
 
-`map.copy` declares DST first, so it refuses a taken name the way `map.declare` does. The default
+`map.copy` declares DST first, so it refuses a taken name the way `map.global` does. The default
 copies the emulation's variables as they are (key table, counter, each `NAME__itemN_v`), so the copy
 keeps SRC's item ids and needs no key lookups; bash copies key by key through namerefs; zsh assigns
 `"${(@kv)SRC}"` in one go. Measured on macOS, 13 keys: about 67 us in zsh, 97 us in bash 5.3, 190-245

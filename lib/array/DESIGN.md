@@ -11,9 +11,10 @@ assign; without it the result is printed (a subshell costs about 750 us, an outp
 
 | function | meaning |
 |---|---|
-| `array.declare NAME [VALUE...]` | create NAME with these elements; status 1 if NAME is already taken, by an array or any other variable (`array.undeclare` it first, or `array.clear` to empty it) |
+| `array.global NAME [VALUE...]` | create NAME, a global array, with these elements, so it outlives the function that makes it; status 1 if NAME is already taken, by an array or any other variable (`array.undeclare` it first, or `array.clear` to empty it). `array.declare` is its old name, kept for now (the same function) |
+| `array.local NAME...` | inside a function, make each NAME an empty array local to that function: write `array.local A` where you would write `local A`, then fill it with `array.push`. bash (4.3+ and 3.2) and zsh: the alias `array.local` is `local -a`, so the shell reads it as `local -a A` in your function, a real local that is gone when it returns. sh: no arrays, and an emulated array is several variables one `local` cannot cover, so there the array is global: `array.local` creates it with `array.global`, or empties it when it is already an array (a function can run it on every call); it outlives the function, and functions that call each other share an array of the same name |
 | `array.undeclare NAME` | remove it |
-| `array.copy SRC DST` | copy SRC into a new array DST; status 1 when SRC is not an array or DST is taken (it is created with `array.declare`) |
+| `array.copy SRC DST` | copy SRC into a new array DST; status 1 when SRC is not an array or DST is taken (it is created with `array.global`) |
 | `array.clear NAME` | remove every element, keep the array; an absent NAME becomes an empty array, so this is the way to (re)initialise a working array that may already exist |
 | `array.isarray NAME` | status 0 if NAME is an array, an empty one included; 1 if not (unset, an ordinary variable, a map); 2 bad name. Native: an indexed array made by `array.declare` or by the shell (global or local to a caller): `${NAME@a}` in bash 5, `${(tP)1}` in zsh, `declare -p` in a subshell in bash 3.2 to 4.x (about 850 us: 4.3 has no `@a`, 4.4 gets it wrong for an empty array). Default: `NAME__a_n` is set |
 | `array.length NAME [OUTVAR]` | number of elements (0 for an array that was never declared) |
@@ -39,7 +40,6 @@ empty strings, glob characters, `$(...)`, quotes. There are no holes: `set` beyo
 |---|---|---|
 | `NAME` (no extension) | `sh`: `/bin/sh` (bash in POSIX mode) today, dash and ksh later | POSIX emulation (below) |
 | `NAME.bash` | bash 4.3+ | native arrays |
-| `NAME.bash3` | bash 3.2 to 4.2 | one line that sources `NAME.bash`: bash 3 has native indexed arrays |
 | `NAME.zsh` | zsh | native arrays, 1-based, so `get`, `set`, `shift`, `pop`, `reverse`, `rmdups`, `randelement`, `sort` are written out; for `declare`, `undeclare`, `clear`, `length`, `push`, `unshift`, `join` it sources `NAME.bash` |
 
 All variants define the same function, `__array_NAME`.
@@ -58,7 +58,7 @@ All variants define the same function, `__array_NAME`.
 
 ## Decisions and limits
 
-- **`declare` refuses a taken name**, like `map.declare`, so a typo or a second declaration cannot
+- **`global` refuses a taken name**, like `map.global`, so a typo or a second declaration cannot
   silently wipe someone else's data. The native version asks `typeset -p NAME`, which sees every kind
   of variable, even one declared without a value or `local` to a calling function (so
   `local a; array.declare a` fails: use `array.clear a`). The default tests `${NAME+x}` and
@@ -68,7 +68,7 @@ All variants define the same function, `__array_NAME`.
 
 - **Why an API at all:** POSIX has no arrays, and zsh arrays start at 1. Hiding both behind
   `array.*` is what lets one caller run everywhere.
-- **No per-array aliases** (`NAME.get`): unlike maps they would add alias-ordering problems for
+- **No per-array aliases** (`NAME.get`): like maps (which dropped theirs), they would add alias-ordering problems for
   little gain.
 - **`sort`:** the native versions use an insertion sort (zsh uses its own `(o)` flag) with
   `LC_ALL=C` set locally, so order does not depend on the caller's locale, which is restored on

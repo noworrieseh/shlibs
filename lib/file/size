@@ -5,5 +5,5 @@ shlibs.import file.statfield
 __file_size() {
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
     [ -n "$1" ] || return 1
-    __file_statfield size "$1" "$2"
+    file.statfield size "$1" "$2"
 }

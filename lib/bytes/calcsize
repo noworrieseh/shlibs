@@ -63,5 +63,5 @@ __bytes_calcsize() {
         __bytes_calcsize_t=$((__bytes_calcsize_t + __bytes_fmt_n * __bytes_fmt_size))
     done
     [ "$__bytes_calcsize_rc" -eq 1 ] || return 2
-    __shlibs_retvar "$2" "$__bytes_calcsize_t"
+    shlibs.retvar "$2" "$__bytes_calcsize_t"
 }

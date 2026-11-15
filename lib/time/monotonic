@@ -12,5 +12,5 @@ __time_monotonic() {
     case $__time_monotonic_v in
         ''|*[!0123456789]*) return 1 ;;
     esac
-    __shlibs_retvar "$1" "$__time_monotonic_v"
+    shlibs.retvar "$1" "$__time_monotonic_v"
 }

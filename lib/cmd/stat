@@ -17,8 +17,8 @@ shlibs.import cmd.gnustat
 __cmd_stat() {
     __cmd_flavor
     if [ "$__SHLIBS_CMD_FLAVOR" = bsd ]; then
-        __cmd_bsdstat "$@"
+        cmd.bsdstat "$@"
     else
-        __cmd_gnustat "$@"
+        cmd.gnustat "$@"
     fi
 }

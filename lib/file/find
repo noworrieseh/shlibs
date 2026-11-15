@@ -31,10 +31,10 @@ __file_find() {
     [ -z "$__ffd_n" ] || set -- "$@" -name "$__ffd_n"
     __ffd_out=$(command find "$@" -print 2>/dev/null)
     __ffd_rc=$?
-    __array_clear "$__ffd_v"
+    array.clear "$__ffd_v"
     if [ -n "$__ffd_out" ]; then
         while IFS= read -r __ffd_l; do
-            __array_push "$__ffd_v" "$__ffd_l"
+            array.push "$__ffd_v" "$__ffd_l"
         done <<__FILE_FIND_EOF__
 $__ffd_out
 __FILE_FIND_EOF__

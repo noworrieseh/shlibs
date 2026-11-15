@@ -15,5 +15,5 @@ __time_iso8601() {
     shlibs.printf __time_iso8601_v '%04d-%02d-%02dT%02d:%02d:%02dZ' \
         "$__time_iso8601_y" "$__time_iso8601_m" "$__time_iso8601_d" \
         "$__time_iso8601_h" "$__time_iso8601_mi" "$__time_iso8601_s" || return $?
-    __shlibs_retvar "$2" "$__time_iso8601_v"
+    shlibs.retvar "$2" "$__time_iso8601_v"
 }

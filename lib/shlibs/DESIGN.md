@@ -1,7 +1,7 @@
 # lib/shlibs: the core
 
 The loader (`./shlibs`) sets `SHLIBS_SHELL` (`bash`, `zsh`), `SHLIBS_SHELL_INT` (which implementation files to
-use: `bash`, `bash3`, `zsh`, and `sh` when bash runs in POSIX mode, detected from `$SHELLOPTS`, as
+use: `bash` (every version), `zsh`, and `sh` when bash runs in POSIX mode, detected from `$SHELLOPTS`, as
 `/bin/sh` does on macOS; see AGENTS.md), `SHLIBS_SHELL_VERSION`, `SHLIBS_SRC`, `SHLIBS_CALLER` and
 `SHLIBS_LIB`, defines `shlibs.import`, and imports this library. Run as a command it is the `shlibs` tool,
 `cmd.shlibs` in lib/cmd (`list`, `info`, `add`, `remove`, `help`, `clean`; no arguments prints the usage,
@@ -25,7 +25,8 @@ ksh yet. Making it POSIX is a separate job from the libraries.
 | `shlibs.retvar VAR VALUE [FLAG]` | assign VAR (validated name; status 2 if invalid), or print the value when VAR is empty; the helper every output-variable function uses. Default is POSIX; `.bash` uses `printf -v`, `.zsh` `typeset -g` |
 | `shlibs.printf OUTVAR FORMAT [ARG...]` | printf whose result goes into OUTVAR (or is printed, with no newline added, when OUTVAR is empty), the same in every shell and without a subshell; see below. OUTVAR comes first, as in `printf -v`, because the arguments are open-ended. Status 1 for an invalid number or conversion, 2 for a bad OUTVAR or no FORMAT |
 | `shlibs.compat CMD...` | run CMD with bash-style semantics (see below) |
-| `shlibs.optionuse OPT...` / `shlibs.optiondone` | turn shell options on and put them back; per-shell files (`.bash`, `.zsh`, `.ksh`; `.bash3` sources `.bash`) and a POSIX default that handles `set -o` options only (no shopt in sh; one subshell per call) |
+| `shlibs.bashbefore MAJOR [MINOR]` | status 0 when the shell is bash older than MAJOR.MINOR (1 otherwise, and outside bash): the guard every `.bash` file that needs a newer bash starts with, `if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/lib/func"; return; fi`, run once at source time; imported right after `isvarname`, before any `.bash` module |
+| `shlibs.optionuse OPT...` / `shlibs.optiondone` | turn shell options on and put them back; per-shell files (`.bash`, `.zsh`, `.ksh`) and a POSIX default that handles `set -o` options only (no shopt in sh; one subshell per call) |
 | `shlibs.pwd`, `shlibs.realpath`, `shlibs.dirname`, `shlibs.basename`, `shlibs.which`, `shlibs.parentshell`, `shlibs.running` | small helpers used by the loader and the command line |
 
 ## `shlibs.compat`
@@ -45,7 +46,7 @@ POSIX sh can only get printf's text into a variable through `$(...)`, which fork
 **Files.** `printf` (default, used by `sh`) is a printf written in shell code: it walks FORMAT with
 `case` and parameter expansion, takes the arguments from its own positional parameters, and assigns the
 result with one `eval`. `printf.bash` and `printf.zsh` call `printf -v` (zsh with `octalzeroes`).
-`printf.bash3` sources the default and uses `printf -v` too, except for a call with an argument that
+In bash older than 4.3, `printf.bash` sources the default and uses `printf -v` too, except for a call with an argument that
 starts with `'` or `"`, which goes to the shell-code formatter, because bash 3.2 gives a byte above 127
 as a negative number. In `sh` the alias goes straight to the formatter (`SHLIBS_ALIAS`), saving a call.
 

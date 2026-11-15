@@ -11,11 +11,11 @@ __file_writelines() {
     [ $# -eq 2 ] && [ -n "$1" ] || return 2
     shlibs.isvarname "$2" || return 2
     __file_writable "$1" || return 1
-    __array_length "$2" __fwl_n
+    array.length "$2" __fwl_n
     if [ "$__fwl_n" = 0 ]; then
         __fwl_s=
     else
-        __array_join "$2" '
+        array.join "$2" '
 ' __fwl_s
         __fwl_s=$__fwl_s'
 '

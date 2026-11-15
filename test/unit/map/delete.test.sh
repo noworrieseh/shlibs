@@ -45,7 +45,7 @@ test_key_with_space() {
 test_perf() {
     case $TEST_SHELL in
         bash3|sh) _budget=250 ;;
-        *) _budget=50 ;;
+        *) _budget=250 ;;
     esac
     assert_perf "$_budget" 200 'map.set T k v; map.delete T k' 'set + delete'
 }

@@ -67,13 +67,13 @@ docopt_usage_error() { printf 'docopt: %s\n' "$1" >&2; return 64; }
 # space).  Tags have no white space or glob characters, so searching and removing are
 # parameter expansions.  The matcher's "collected" list is the string _M_C of " LEAF:N".
 
-map.declare DOCOPT
-map.declare DOCOPT_TYPE
-map.declare _DO_BYSHORT
-map.declare _DO_BYLONG
-map.declare _DO_NAMEID
-map.declare _DO_DUPS
-map.declare _DL_ID
+map.global DOCOPT
+map.global DOCOPT_TYPE
+map.global _DO_BYSHORT
+map.global _DO_BYLONG
+map.global _DO_NAMEID
+map.global _DO_DUPS
+map.global _DL_ID
 
 _docopt_reset() {
     array.clear _DO_SHORT; array.clear _DO_LONG; array.clear _DO_ARGC; array.clear _DO_DEFT

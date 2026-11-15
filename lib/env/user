@@ -7,8 +7,8 @@ __env_user() {
     set -- "$1" "${USER:-${LOGNAME:-}}"
     [ -n "$2" ] || set -- "$1" "$(command id -un 2>/dev/null)"
     if [ -z "$2" ]; then
-        [ -z "$1" ] || __shlibs_retvar "$1" ""
+        [ -z "$1" ] || shlibs.retvar "$1" ""
         return 1
     fi
-    __shlibs_retvar "$1" "$2"
+    shlibs.retvar "$1" "$2"
 }

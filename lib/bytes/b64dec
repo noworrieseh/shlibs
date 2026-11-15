@@ -1,5 +1,5 @@
 
-shlibs.import array.declare str.words
+shlibs.import array.global str.words
 
 # bytes.b64dec TEXT ARRAYVAR   decode the Base64 TEXT (RFC 4648; white space is ignored, = padding
 # is required) into the byte array ARRAYVAR (created or replaced).  Status 1 when TEXT is not valid

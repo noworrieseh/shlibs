@@ -37,7 +37,7 @@ __time_parse_impl() {
     case ${__tpp_v#-} in
         ''|*[!0123456789]*) return 1 ;;
     esac
-    __shlibs_retvar "$__tpp_out" "$__tpp_v"
+    shlibs.retvar "$__tpp_out" "$__tpp_v"
 }
 
 __time_parse() {

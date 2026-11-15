@@ -1,5 +1,8 @@
 
 # See close.
+# Written for bash 4.3+: an older bash runs the portable default instead.
+if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/net/close"; return; fi
+
 __net_close() {
     case $1 in ''|*[!0123456789]*) return 2 ;; esac
     local __net_close_fd=$1

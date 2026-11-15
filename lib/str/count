@@ -6,7 +6,7 @@
 __str_count() {
     [ $# -ge 2 ] || return 2
     if [ -z "$2" ]; then
-        __shlibs_retvar "$3" "$((${#1} + 1))"
+        shlibs.retvar "$3" "$((${#1} + 1))"
         return
     fi
     __str_count_n=0
@@ -20,5 +20,5 @@ __str_count() {
             *) break ;;
         esac
     done
-    __shlibs_retvar "$3" "$__str_count_n"
+    shlibs.retvar "$3" "$__str_count_n"
 }

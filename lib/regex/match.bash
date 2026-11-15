@@ -16,8 +16,8 @@ __regex_match() {
     __rxm_rc=$?
     (( __rxm_i && ! __rxm_nc )) && shopt -u nocasematch
     case $__rxm_rc in
-        0) [[ -z $3 ]] || __shlibs_retvar "$3" "${BASH_REMATCH[0]}" raw ;;
-        1) [[ -z $3 ]] || __shlibs_retvar "$3" "" ;;
+        0) [[ -z $3 ]] || shlibs.retvar "$3" "${BASH_REMATCH[0]}" raw ;;
+        1) [[ -z $3 ]] || shlibs.retvar "$3" "" ;;
         *) return 2 ;;
     esac
     return $__rxm_rc

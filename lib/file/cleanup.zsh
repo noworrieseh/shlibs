@@ -13,7 +13,7 @@ __file_cleanup() {
     done
     for __fcl_p in "$@"; do
         [[ "$__fcl_p" == /* ]] || __fcl_p=$PWD/$__fcl_p
-        __array_push __file_cleanup_paths "$__fcl_p"
+        array.push __file_cleanup_paths "$__fcl_p"
     done
     if [[ -z "${__file_cleanup_set-}" ]]; then
         typeset -g __file_cleanup_set=1

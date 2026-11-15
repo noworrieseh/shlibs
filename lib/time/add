@@ -9,5 +9,5 @@ __time_add() {
     __time_add_e=$__str_isint_d
     __str_isint_n "$2" || return 2
     __time_add_d=$__str_isint_d
-    __shlibs_retvar "$3" "$((__time_add_e + __time_add_d))"
+    shlibs.retvar "$3" "$((__time_add_e + __time_add_d))"
 }

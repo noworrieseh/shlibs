@@ -25,5 +25,5 @@ __time_duration() {
     [ "$__time_duration_m" -gt 0 ] && __time_duration_out="${__time_duration_out}${__time_duration_out:+ }${__time_duration_m}m"
     [ "$__time_duration_s" -gt 0 ] && __time_duration_out="${__time_duration_out}${__time_duration_out:+ }${__time_duration_s}s"
     [ -n "$__time_duration_out" ] || __time_duration_out=0s
-    __shlibs_retvar "$2" "${__time_duration_sign}${__time_duration_out}"
+    shlibs.retvar "$2" "${__time_duration_sign}${__time_duration_out}"
 }

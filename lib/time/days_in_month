@@ -13,5 +13,5 @@ __time_days_in_month() {
     [ "$__time_days_in_month_y" -ge 1 ] || return 1
     [ "$__time_days_in_month_m" -ge 1 ] && [ "$__time_days_in_month_m" -le 12 ] || return 1
     __time_civil_days_in_month "$__time_days_in_month_y" "$__time_days_in_month_m"
-    __shlibs_retvar "$3" "$__time_civil_dim"
+    shlibs.retvar "$3" "$__time_civil_dim"
 }

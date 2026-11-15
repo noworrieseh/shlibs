@@ -2,7 +2,7 @@
 shlibs.log "Entered"
 
 # normpath first: abspath, relpath, isunder and commonpath build on it.  Modules call each other by
-# function name (__path_x), and import what they use at the top of their own file.
+# their public names (path.normpath), and import what they use at the top of their own file.
 shlibs.import path.normpath
 shlibs.import path.trimslash
 shlibs.import path.abspath

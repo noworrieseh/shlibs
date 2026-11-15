@@ -9,5 +9,5 @@ __env_uid() {
         ''|*[!0123456789]*) set -- "$1" "$(command id -u)" ;;
         *) set -- "$1" "$EUID" ;;
     esac
-    __shlibs_retvar "$1" "$2"
+    shlibs.retvar "$1" "$2"
 }

@@ -4,7 +4,9 @@
 # passed by name and indexed from 0.  Associative arrays (key/value maps) are in lib/map.
 #
 # Usage:
-#   array.declare <name> [<value>...]    create an array with these elements (fails if <name> is taken)
+#   array.global <name> [<value>...]     a global array with these elements (fails if <name> is taken);
+#                                        array.declare is the old name
+#   array.local <name>...                arrays local to the function (global in sh)
 #   array.undeclare <name>               remove it
 #   array.clear <name>                   remove every element
 #   array.copy <src> <dst>               copy <src> into a new array <dst>
@@ -29,7 +31,7 @@
 
 shlibs.log "Entered"
 
-for __array_init_i in declare undeclare clear isarray length get set push pop unshift shift join reverse rmdups randelement sort copy repeat slice; do
+for __array_init_i in global declare local undeclare clear isarray length get set push pop unshift shift join reverse rmdups randelement sort copy repeat slice; do
     shlibs.import array.${__array_init_i}
 done
 unset __array_init_i   # a top-level loop variable would leak into the caller (and take the name "item")

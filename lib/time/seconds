@@ -6,5 +6,5 @@ __time_seconds() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
     time.now __time_seconds_now
     __time_seconds_v=$((__time_seconds_now / 1000000))
-    __shlibs_retvar "$1" "$__time_seconds_v"
+    shlibs.retvar "$1" "$__time_seconds_v"
 }

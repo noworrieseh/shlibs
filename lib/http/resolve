@@ -24,5 +24,5 @@ __http_resolve() {
             __http_resolve_r=$__http_u_scheme://$__http_u_hosthdr$__http_resolve_d/$__http_resolve_loc
             ;;
     esac
-    __shlibs_retvar "$__http_resolve_out" "$__http_resolve_r"
+    shlibs.retvar "$__http_resolve_out" "$__http_resolve_r"
 }

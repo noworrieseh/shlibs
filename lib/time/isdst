@@ -25,5 +25,5 @@ __time_isdst() {
         0|1) ;;
         *) return 1 ;;
     esac
-    __shlibs_retvar "$__time_isdst_out" "$__time_isdst_v"
+    shlibs.retvar "$__time_isdst_out" "$__time_isdst_v"
 }

@@ -1,6 +1,9 @@
 
 # See x25519 for the contract.  bash 4.3+: pure-bash code from bashcurl's bash_crypto.sh (no external
 # tools); byte arrays are passed by name (namerefs).
+# Written for bash 4.3+: an older bash runs the portable default instead.
+if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/x25519"; return; fi
+
 shlibs.import crypto.util
 
 # ---------------------------------------------------------------------------

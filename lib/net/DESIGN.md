@@ -6,10 +6,10 @@ that talks to a server. Adapted from bashcurl's `bash_net.sh`, which was bash-on
 | function | meaning | files |
 |---|---|---|
 | `net.deadline SECONDS [OUTVAR]` | the absolute deadline SECONDS (a decimal) from now, in ms since the epoch; empty or 0 gives 0, "none" | default only (`time.now`) |
-| `net.open HOST PORT FDVAR` | open a TCP connection; its descriptor in FDVAR. Status 1 connect failed, 2 the shell has no sockets | default fails (2); `.bash` `exec {fd}<>/dev/tcp`; `.bash3` first free fd from 10 with `eval`; `.zsh` `ztcp` |
+| `net.open HOST PORT FDVAR` | open a TCP connection; its descriptor in FDVAR. Status 1 connect failed, 2 the shell has no sockets | default fails (2); `.bash` `exec {fd}<>/dev/tcp` (bash 3.2: the first free fd from 10, with `eval`); `.zsh` `ztcp` |
 | `net.close FD` | close a descriptor from `net.open` | default `eval "exec N>&-"`; `.bash` `exec {fd}>&-`; `.zsh` `ztcp -c` |
 | `net.send FD STRING`, `net.sendfile FD FILE`, `net.sendbytes FD ARRAY` | write a string, a file (`cmd.cat`) or a byte array (`bytes.write`) | default only |
-| `net.recv FD COUNT ARRAY` | exactly COUNT bytes, NULs included, into a byte array; status 1 at end of stream | default `dd bs=1` and `od`; `.bash` (`.bash3`) `read -r -d '' -n`; `.zsh` `read -k` |
+| `net.recv FD COUNT ARRAY` | exactly COUNT bytes, NULs included, into a byte array; status 1 at end of stream | default `dd bs=1` and `od`; `.bash` `read -r -d '' -n`; `.zsh` `read -k` |
 | `net.capture [-d DL] [-e ERRVAR] FD FILE` | copy everything until the peer closes to FILE | default `cmd.cat` (under the watchdog with `-d`); `.bash` a `read -t` loop |
 | `net.exchange [-c CT] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | connect, send the file REQ, save the whole reply in RESP | default `nc`; `.bash` `/dev/tcp` (a coproc worker when there are limits); `.zsh` `ztcp`, or `nc` when there are limits |
 | `net.tlsexchange [-k] [-C CA] [-x PROXY] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | the same over TLS | default only: `openssl s_client` |

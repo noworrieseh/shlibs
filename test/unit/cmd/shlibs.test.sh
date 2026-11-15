@@ -28,6 +28,34 @@ test_help_shows_the_usage() {
     assert_contains "$OUT" "shlibs list"
 }
 
+# ---- -c: run script code ------------------------------------------------------
+
+test_c_runs_code() {
+    run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" -c "echo hello"'
+    assert_eq 0 "$RC"
+    assert_eq hello "$(printf %s "$OUT")"
+}
+
+test_c_import_and_use_on_one_line() {
+    run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" -c "shlibs.import sys; sys.os"'
+    assert_eq 0 "$RC" "$ERR"
+    assert_nonempty "$OUTL"
+}
+
+test_c_imports_the_modules_it_names() {
+    run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" -c "map.global M; map.set M k v; map.get M k"'
+    assert_eq 0 "$RC" "$ERR"
+    assert_eq v "$(printf %s "$OUT")"
+    run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" -c "version.atleast 4.3.2 5.0.0"'
+    assert_eq 1 "$RC" "the status of the code"
+}
+
+test_c_leaves_lookalike_words_alone() {
+    run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" -c "echo file.txt 1.2.3 nosuchlib.fn"'
+    assert_eq 0 "$RC" "$ERR"
+    assert_eq 'file.txt 1.2.3 nosuchlib.fn' "$(printf %s "$OUT")"
+}
+
 # ---- run through a link: the lib/cmd function of that name --------------------
 
 # link NAME   a symbolic link NAME to the shlibs script in TEST_DIR

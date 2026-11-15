@@ -136,7 +136,7 @@ __cmd_mktemp() {
     set -- "$__cmk_v" "$__cmk_out" "$__cmk_rc"
     __cmk_clean
     if [ -n "$1" ]; then
-        __shlibs_retvar "$1" "${2%
+        shlibs.retvar "$1" "${2%
 }" || return
     else
         printf '%s' "$2"
@@ -158,7 +158,7 @@ __cmk_clean() {
 # values past the 62 letters and digits are drawn again)
 __cmk_char() {
     while :; do
-        __rand_rand __cmk_r
+        rand.rand __cmk_r
         __cmk_r=$((__cmk_r % 64))
         [ "$__cmk_r" -lt 62 ] && break
     done

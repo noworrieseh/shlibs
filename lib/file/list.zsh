@@ -32,7 +32,7 @@ __file_list() {
     else
         __fls_m=( ${__fls_m:#.*} )
     fi
-    __array_clear "$2"
+    array.clear "$2"
     (( ${#__fls_m} )) || return 0
-    __array_push "$2" "${__fls_m[@]}"
+    array.push "$2" "${__fls_m[@]}"
 }

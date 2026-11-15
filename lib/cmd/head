@@ -79,7 +79,7 @@ __cmd_head() {
     done
     set -- "$__chd_v" "$__chd_out" "$__chd_rc"
     __cmd_head_clean
-    [ -z "$1" ] || __shlibs_retvar "$1" "$2" raw || return
+    [ -z "$1" ] || shlibs.retvar "$1" "$2" raw || return
     return "$3"
 }
 

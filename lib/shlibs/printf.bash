@@ -1,13 +1,46 @@
 
 # See printf.  bash: printf -v, in the C locale (the caller's LC_ALL comes back on return).  The --
 # keeps a FORMAT that starts with - from being read as an option.
-__shlibs_printf() {
-    [[ $# -ge 2 ]] || return 2
-    local LC_ALL=C
-    if [[ -z $1 ]]; then
-        printf -- "${@:2}"
-        return
-    fi
-    shlibs.isvarname "$1" || return 2
-    printf -v "$1" -- "${@:2}"
-}
+#
+# bash older than 4.3 (bash 3.2 has printf -v, but gives the value of a byte above 127 ('c) as a
+# negative number): a call with any argument that starts with ' or " goes to the shell-code
+# formatter in the default file, which reads 'c from its byte table.  An empty FORMAT leaves the
+# variable as it was in bash 3.2, so it is emptied here.
+if shlibs.bashbefore 4 3; then
+    . "${SHLIBS_LIB}/shlibs/printf"
+    SHLIBS_ALIAS=__shlibs_printf
+    __shlibs_printf() {
+        [[ $# -ge 2 ]] || return 2
+        local __shlibs_printf_a
+        for __shlibs_printf_a in "${@:3}"; do
+            case $__shlibs_printf_a in
+                [\'\"]?*)
+                    __shlibs_printf_sh "$@"
+                    return
+                    ;;
+            esac
+        done
+        local LC_ALL=C
+        if [[ -z $1 ]]; then
+            printf -- "${@:2}"
+            return
+        fi
+        shlibs.isvarname "$1" || return 2
+        if [[ -z $2 ]]; then
+            printf -v "$1" '%s' ''
+            return 0
+        fi
+        printf -v "$1" -- "${@:2}"
+    }
+else
+    __shlibs_printf() {
+        [[ $# -ge 2 ]] || return 2
+        local LC_ALL=C
+        if [[ -z $1 ]]; then
+            printf -- "${@:2}"
+            return
+        fi
+        shlibs.isvarname "$1" || return 2
+        printf -v "$1" -- "${@:2}"
+    }
+fi

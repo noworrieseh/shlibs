@@ -5,12 +5,12 @@ __array_pop() {
     local __arp_n __arp_v
     eval "__arp_n=\${${1}__a_n:-0}"
     if [ "$__arp_n" -eq 0 ]; then
-        [ -z "$2" ] || __shlibs_retvar "$2" ""
+        [ -z "$2" ] || shlibs.retvar "$2" ""
         return 1
     fi
     __arp_n=$((__arp_n - 1))
     eval "__arp_v=\$${1}__a_$__arp_n"
     eval "unset ${1}__a_$__arp_n"
     eval "${1}__a_n=$__arp_n"
-    __shlibs_retvar "$2" "$__arp_v"
+    shlibs.retvar "$2" "$__arp_v"
 }

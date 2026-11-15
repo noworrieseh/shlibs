@@ -32,7 +32,7 @@ __file_list() {
     __fls_v=$2
     __fls_f=
     case $- in *f*) __fls_f=1; set +f ;; esac
-    __array_clear "$__fls_v"
+    array.clear "$__fls_v"
     if [ -n "$__fls_a" ]; then
         __file_list_add 1 "$__fls_d"/.[!.]* "$__fls_d"/..?*
     fi
@@ -56,7 +56,7 @@ __file_list_add() {
             d) [ -d "$__fls_e" ] && [ ! -L "$__fls_e" ] || continue ;;
             l) [ -L "$__fls_e" ] || continue ;;
         esac
-        __array_push "$__fls_v" "$__fls_n"
+        array.push "$__fls_v" "$__fls_n"
     done
     unset __fls_dots __fls_e
 }

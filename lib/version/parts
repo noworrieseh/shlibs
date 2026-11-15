@@ -13,10 +13,10 @@ __version_parts() {
     local __vpa_c __vpa_p
     __version_split "$1" __vpa_c || return 2
     __version_pad "$__vpa_c" __vpa_p
-    __array_clear "$2"
+    array.clear "$2"
     __vpa_p=$__vpa_p.
     while [ -n "$__vpa_p" ]; do
-        __array_push "$2" "${__vpa_p%%.*}"
+        array.push "$2" "${__vpa_p%%.*}"
         __vpa_p=${__vpa_p#*.}
     done
     return 0

@@ -33,5 +33,5 @@ __time_tzoffset() {
     [ "$__time_tzoffset_h" -le 23 ] && [ "$__time_tzoffset_m" -le 59 ] || return 1
     __time_tzoffset_v=$((__time_tzoffset_h * 3600 + __time_tzoffset_m * 60))
     [ "$__time_tzoffset_sign" = - ] && __time_tzoffset_v=$(( -__time_tzoffset_v ))
-    __shlibs_retvar "$2" "$__time_tzoffset_v"
+    shlibs.retvar "$2" "$__time_tzoffset_v"
 }

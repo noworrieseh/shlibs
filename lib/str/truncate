@@ -13,11 +13,11 @@ __str_truncate() {
     __str_truncate_w=$__str_isint_d
     [ "$__str_truncate_w" -ge 0 ] || return 2
     if [ "${#1}" -le "$__str_truncate_w" ]; then
-        __shlibs_retvar "$4" "$1"
+        shlibs.retvar "$4" "$1"
         return
     fi
     __str_truncate_k=$((__str_truncate_w - ${#3}))
     [ "$__str_truncate_k" -ge 0 ] || return 2
     __str_sub_take "$1" 0 "$__str_truncate_k"
-    __shlibs_retvar "$4" "$__str_sub_r$3"
+    shlibs.retvar "$4" "$__str_sub_r$3"
 }

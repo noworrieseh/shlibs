@@ -21,11 +21,11 @@ __file_atomicwrite() {
     [ $# -eq 2 ] && [ -n "$1" ] || return 2
     __faw_f=$1
     if [ -L "$__faw_f" ]; then
-        __path_realpath "$__faw_f" __faw_f || { unset __faw_f; return 1; }
+        path.realpath "$__faw_f" __faw_f || { unset __faw_f; return 1; }
     fi
     if [ -d "$__faw_f" ] || ! __file_writable "$__faw_f"; then unset __faw_f; return 1; fi
-    __path_dirname -- "$__faw_f" __faw_d
-    __path_basename -- "$__faw_f" __faw_b
+    path.dirname -- "$__faw_f" __faw_d
+    path.basename -- "$__faw_f" __faw_b
     [ -w "$__faw_d" ] || { unset __faw_f __faw_d __faw_b; return 1; }
 
     __faw_i=0
@@ -38,7 +38,7 @@ __file_atomicwrite() {
     done
 
     __faw_rc=0
-    if [ -e "$__faw_f" ] && __file_statfield mode "$__faw_f" __faw_m; then
+    if [ -e "$__faw_f" ] && file.statfield mode "$__faw_f" __faw_m; then
         command chmod "$__faw_m" "$__faw_t" 2>/dev/null
     fi
     printf '%s' "$2" > "$__faw_t" || __faw_rc=1

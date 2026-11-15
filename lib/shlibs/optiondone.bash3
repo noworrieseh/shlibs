@@ -1,3 +1,0 @@
-
-# bash 3.2 has everything the bash version uses (+=, shopt, [[ -o ]], declare -p): same as bash.
-. "${SHLIBS_LIB}/shlibs/optiondone.bash"

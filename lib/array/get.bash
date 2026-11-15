@@ -9,9 +9,9 @@ __array_get() {
     eval "__array_get_n=\${#$1[@]}"
     [ "$__array_get_i" -lt 0 ] && __array_get_i=$((__array_get_n + __array_get_i))
     if [ "$__array_get_i" -lt 0 ] || [ "$__array_get_i" -ge "$__array_get_n" ]; then
-        [ -n "$3" ] && __shlibs_retvar "$3" ""
+        [ -n "$3" ] && shlibs.retvar "$3" ""
         return 1
     fi
     eval "__array_get_v=\${$1[$__array_get_i]}"
-    __shlibs_retvar "$3" "$__array_get_v"
+    shlibs.retvar "$3" "$__array_get_v"
 }

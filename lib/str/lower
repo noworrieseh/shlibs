@@ -4,5 +4,5 @@
 # keeps trailing newlines, which $(...) would otherwise drop.
 __str_lower() {
     __str_lower_v=$(printf '%s.' "$1" | tr '[:upper:]' '[:lower:]')
-    __shlibs_retvar "$2" "${__str_lower_v%.}"
+    shlibs.retvar "$2" "${__str_lower_v%.}"
 }

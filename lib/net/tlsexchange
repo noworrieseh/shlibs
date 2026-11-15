@@ -43,7 +43,7 @@ __net_tlsexchange() {
         shlibs.isvarname "$__net_tls_err" || return 2
     fi
     if ! command -v openssl >/dev/null 2>&1; then
-        [ -z "$__net_tls_err" ] || __shlibs_retvar "$__net_tls_err" 'openssl is required for https'
+        [ -z "$__net_tls_err" ] || shlibs.retvar "$__net_tls_err" 'openssl is required for https'
         return 1
     fi
     __net_tls_host=$1
@@ -78,6 +78,6 @@ __net_tlsexchange() {
         124) __net_tls_msg='maximum time exceeded' ;;
         *) __net_tls_msg='TLS connection failed' ;;
     esac
-    [ -z "$__net_tls_err" ] || __shlibs_retvar "$__net_tls_err" "$__net_tls_msg"
+    [ -z "$__net_tls_err" ] || shlibs.retvar "$__net_tls_err" "$__net_tls_msg"
     return 1
 }

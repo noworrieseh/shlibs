@@ -1,4 +1,4 @@
 
 __str_upper() {
-    __shlibs_retvar "$2" "${(U)1}"
+    shlibs.retvar "$2" "${(U)1}"
 }

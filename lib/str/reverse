@@ -8,5 +8,5 @@ __str_reverse() {
         __str_reverse_out=${__str_reverse_s%"$__str_reverse_r"}$__str_reverse_out
         __str_reverse_s=$__str_reverse_r
     done
-    __shlibs_retvar "$2" "$__str_reverse_out"
+    shlibs.retvar "$2" "$__str_reverse_out"
 }

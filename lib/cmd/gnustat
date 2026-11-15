@@ -73,7 +73,7 @@ __cmd_gnustat() {
     set -- "$__cgs_v" "$__cgs_out" "$__cgs_rc"
     __cmd_gnustat_clean
     if [ "$3" = 2 ]; then return 2; fi
-    if [ -n "$1" ]; then __shlibs_retvar "$1" "$2" raw; else printf '%s' "$2"; fi
+    if [ -n "$1" ]; then shlibs.retvar "$1" "$2" raw; else printf '%s' "$2"; fi
     return "$3"
 }
 

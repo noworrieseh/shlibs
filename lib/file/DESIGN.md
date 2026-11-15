@@ -75,9 +75,9 @@ check `__file_writable` (in `write`) first.
 
 | module | default | per-shell |
 |---|---|---|
-| `read` | read loop that adds the newlines back | `.bash` (`.bash3`, `.zsh` source it): one `read -r -d ''` |
+| `read` | read loop that adds the newlines back | `.bash` (`.zsh` sources it): one `read -r -d ''` |
 | `lines` | read loop, `array.push` per line | `.bash` (4+): `mapfile -t` |
-| `find` | `find -print` | `.bash` (`.bash3`, `.zsh` source it): `-print0`, process substitution |
+| `find` | `find -print` | `.bash` (`.zsh` sources it): `-print0`, process substitution |
 | `glob`, `list`, `isempty` | globs in code | `.zsh`: `(N)`, `(D)` and type qualifiers (an unmatched zsh glob is an error) |
 | `cleanup` | EXIT trap | `.zsh`: zshexit hook |
 | all others | one file for every shell | — |

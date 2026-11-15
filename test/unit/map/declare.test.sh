@@ -7,15 +7,6 @@ test_declared_array_starts_empty() {
     assert_eq 0 "$#" "key count"
 }
 
-test_instance_aliases_are_created() {
-    map.declare T
-    run 'T.set color blue'
-    assert_eq 0 "$RC" "T.set rc"
-    run 'T.get color r'
-    assert_eq blue "$r" "T.get"
-    run 'T.has color'
-    assert_eq 0 "$RC" "T.has rc"
-}
 
 test_two_arrays_are_independent() {
     map.declare A1

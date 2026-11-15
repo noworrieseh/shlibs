@@ -4,5 +4,5 @@ __array_length() {
     shlibs.isvarname "$1" || return 2
     local __arl_n
     eval "__arl_n=\${${1}__a_n:-0}"
-    __shlibs_retvar "$2" "$__arl_n"
+    shlibs.retvar "$2" "$__arl_n"
 }

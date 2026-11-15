@@ -25,7 +25,7 @@ __path_ext() {
         esac
     done
     case $__pe_n in
-        *.*) set -- ".${__pe_n##*.}" "$2"; unset __pe_n; __shlibs_retvar "$2" "$1" ;;
-        *)   unset __pe_n; [ -z "$2" ] || __shlibs_retvar "$2" ""; return 1 ;;
+        *.*) set -- ".${__pe_n##*.}" "$2"; unset __pe_n; shlibs.retvar "$2" "$1" ;;
+        *)   unset __pe_n; [ -z "$2" ] || shlibs.retvar "$2" ""; return 1 ;;
     esac
 }

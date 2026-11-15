@@ -5,10 +5,10 @@ __array_pop() {
     shlibs.isvarname "$1" || return 2
     local __array_pop_v
     if (( ${(P)#1} == 0 )); then
-        [[ -n $2 ]] && __shlibs_retvar "$2" ""
+        [[ -n $2 ]] && shlibs.retvar "$2" ""
         return 1
     fi
     __array_pop_v=${${(P)1}[-1]}
     eval "$1=(\"\${(@)$1[1,-2]}\")"
-    __shlibs_retvar "$2" "$__array_pop_v"
+    shlibs.retvar "$2" "$__array_pop_v"
 }

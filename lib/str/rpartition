@@ -12,12 +12,12 @@ __str_rpartition() {
     shlibs.isvarname "$4" || return 2
     case $1 in
         *"$2"*)
-            __shlibs_retvar "$3" "${1%"$2"*}"
-            __shlibs_retvar "$4" "${1##*"$2"}"
+            shlibs.retvar "$3" "${1%"$2"*}"
+            shlibs.retvar "$4" "${1##*"$2"}"
             return 0
             ;;
     esac
-    __shlibs_retvar "$3" ''
-    __shlibs_retvar "$4" "$1"
+    shlibs.retvar "$3" ''
+    shlibs.retvar "$4" "$1"
     return 1
 }

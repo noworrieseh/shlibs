@@ -12,5 +12,5 @@ __str_regex() {
         1) return 1 ;;
         *) return 2 ;;
     esac
-    __shlibs_retvar "$3" "${BASH_REMATCH[1]-}"
+    shlibs.retvar "$3" "${BASH_REMATCH[1]-}"
 }

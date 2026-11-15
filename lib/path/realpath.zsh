@@ -10,5 +10,5 @@ __path_realpath() {
     [[ -L "$__pq_r" ]] && return 1
     # the directory that holds the last component must exist
     [[ -d "$__pq_r" || -d "${__pq_r:h}" ]] || return 1
-    __shlibs_retvar "$2" "$__pq_r"
+    shlibs.retvar "$2" "$__pq_r"
 }

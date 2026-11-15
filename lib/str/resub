@@ -19,5 +19,5 @@ __str_resub() {
         shlibs.isvarname "$4" || return 2
     fi
     __str_resub_v=$(printf '%s\n' "$1" | sed -E "s${__str_resub_D}$2${__str_resub_D}$3${__str_resub_D}g" 2>/dev/null) || return 2
-    __shlibs_retvar "$4" "$__str_resub_v"
+    shlibs.retvar "$4" "$__str_resub_v"
 }

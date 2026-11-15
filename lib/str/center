@@ -18,12 +18,12 @@ __str_center() {
     esac
     __str_center_n=$((__str_center_w - ${#1}))
     if [ "$__str_center_n" -le 0 ]; then
-        __shlibs_retvar "$4" "$1"
+        shlibs.retvar "$4" "$1"
         return
     fi
     __str_repeat_b "$__str_center_c" "$((__str_center_n / 2))"
     __str_center_l=$__str_repeat_out
     __str_repeat_b "$__str_center_c" "$((__str_center_n - __str_center_n / 2))"
     __str_center_r=$__str_repeat_out
-    __shlibs_retvar "$4" "$__str_center_l$1$__str_center_r"
+    shlibs.retvar "$4" "$__str_center_l$1$__str_center_r"
 }

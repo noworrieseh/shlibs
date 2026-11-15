@@ -30,7 +30,7 @@ __cmd_which() {
     OPTIND=$__cmd_which_oi
     [ $# -ge 1 ] || return 2
     [ -z "$__cmd_which_v" ] || shlibs.isvarname "$__cmd_which_v" || return 2
-    [ -z "$__cmd_which_v" ] || __shlibs_retvar "$__cmd_which_v" ""
+    [ -z "$__cmd_which_v" ] || shlibs.retvar "$__cmd_which_v" ""
 
     __cmd_which_rc=0
     __cmd_which_got=0
@@ -70,7 +70,7 @@ __cmd_which() {
 __cmd_which_hit() {
     if [ -n "$__cmd_which_v" ]; then
         if [ "$__cmd_which_got" = 0 ]; then
-            __shlibs_retvar "$__cmd_which_v" "$1"
+            shlibs.retvar "$__cmd_which_v" "$1"
             __cmd_which_got=1
         fi
     elif [ "$__cmd_which_s" = 0 ]; then

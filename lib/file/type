@@ -7,7 +7,7 @@
 __file_type() {
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
     if [ -z "$1" ]; then
-        [ -z "$2" ] || __shlibs_retvar "$2" missing
+        [ -z "$2" ] || shlibs.retvar "$2" missing
         return 1
     fi
     if   [ -L "$1" ]; then set -- link "$2"
@@ -19,8 +19,8 @@ __file_type() {
     elif [ -c "$1" ]; then set -- char "$2"
     elif [ -e "$1" ]; then set -- other "$2"
     else
-        __shlibs_retvar "$2" missing
+        shlibs.retvar "$2" missing
         return 1
     fi
-    __shlibs_retvar "$2" "$1"
+    shlibs.retvar "$2" "$1"
 }

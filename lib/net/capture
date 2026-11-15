@@ -32,11 +32,11 @@ __net_capture_opts() {
 }
 
 __net_capture_run() { # FD FILE   (redirections inside, see __net_limited)
-    __cmd_cat <&"$1" >"$2"
+    cmd.cat <&"$1" >"$2"
 }
 
 __net_capture_fail() {
-    [ -z "$__net_cap_err" ] || __shlibs_retvar "$__net_cap_err" "$1"
+    [ -z "$__net_cap_err" ] || shlibs.retvar "$__net_cap_err" "$1"
     return 1
 }
 

@@ -18,9 +18,9 @@ __file_statfield() {
     local -a __fsf_v
     zstat -L -A __fsf_v "+$1" -- "$2" 2>/dev/null || return 1
     if [[ "$1" == mode ]]; then
-        __shlibs_retvar "$3" "$(( [##8] __fsf_v[1] & 8#7777 ))"
+        shlibs.retvar "$3" "$(( [##8] __fsf_v[1] & 8#7777 ))"
     else
-        __shlibs_retvar "$3" "$__fsf_v[1]"
+        shlibs.retvar "$3" "$__fsf_v[1]"
     fi
 }
 

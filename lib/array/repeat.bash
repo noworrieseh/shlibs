@@ -1,5 +1,5 @@
 
-# array.repeat NAME COUNT VALUE   (see repeat)  bash, bash 3 and zsh (repeat.bash3 and repeat.zsh
+# array.repeat NAME COUNT VALUE   (see repeat)  bash, bash 3 and zsh (repeat.zsh
 # source this file): the copies are built in a local array and assigned at once.
 __array_repeat() {
     shlibs.isvarname "$1" || return 2

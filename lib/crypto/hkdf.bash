@@ -1,11 +1,14 @@
 
 # See hkdf for the contract.  bash 4.3+: pure-bash code from bashcurl's bash_crypto.sh (no external
 # tools); byte arrays are passed by name (namerefs).
+# Written for bash 4.3+: an older bash runs the portable default instead.
+if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hkdf"; return; fi
+
 shlibs.import crypto.util crypto.hmac
 
 __crypto_hkdf_extract() { # SALT IKM OUT
   local -n _he_salt=$1 _he_ikm=$2 _he_out=$3
-  __crypto_hmac _he_salt _he_ikm _he_out
+  crypto.hmac _he_salt _he_ikm _he_out
 }
 
 __crypto_hkdf_expand() { # PRK INFO OUT LEN
@@ -16,7 +19,7 @@ __crypto_hkdf_expand() { # PRK INFO OUT LEN
   local -a block th
   while (( ${#result[@]} < len )); do
     block=("${t[@]}" "${_ex_info[@]}" "$counter")
-    __crypto_hmac _ex_prk block th
+    crypto.hmac _ex_prk block th
     t=("${th[@]}")
     result+=("${th[@]}")
     counter=$((counter + 1))

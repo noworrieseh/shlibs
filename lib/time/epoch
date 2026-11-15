@@ -45,5 +45,5 @@ __time_epoch() {
     case ${__time_epoch_v#-} in
         ''|*[!0123456789]*) return 1 ;;
     esac
-    __shlibs_retvar "$__time_epoch_out" "$__time_epoch_v"
+    shlibs.retvar "$__time_epoch_out" "$__time_epoch_v"
 }

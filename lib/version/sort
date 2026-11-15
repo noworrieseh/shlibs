@@ -16,28 +16,28 @@ __version_sort() {
     if [ "$1" = -r ]; then __vso_rev=1; shift; fi
     [ $# -eq 1 ] || return 2
     shlibs.isvarname "$1" || return 2
-    __array_length "$1" __vso_n
+    array.length "$1" __vso_n
     while [ "$__vso_i" -lt "$__vso_n" ]; do
-        __array_get "$1" "$__vso_i" __vso_e
+        array.get "$1" "$__vso_i" __vso_e
         __version_split "$__vso_e" || return 2
         __vso_i=$((__vso_i + 1))
     done
     __vso_i=1
     while [ "$__vso_i" -lt "$__vso_n" ]; do
-        __array_get "$1" "$__vso_i" __vso_k
+        array.get "$1" "$__vso_i" __vso_k
         __vso_j=$((__vso_i - 1))
         while [ "$__vso_j" -ge 0 ]; do
-            __array_get "$1" "$__vso_j" __vso_e
+            array.get "$1" "$__vso_j" __vso_e
             __version_cmp "$__vso_e" "$__vso_k" __vso_r
             if [ -n "$__vso_rev" ]; then
                 [ "$__vso_r" = -1 ] || break
             else
                 [ "$__vso_r" = 1 ] || break
             fi
-            __array_set "$1" $((__vso_j + 1)) "$__vso_e"
+            array.set "$1" $((__vso_j + 1)) "$__vso_e"
             __vso_j=$((__vso_j - 1))
         done
-        __array_set "$1" $((__vso_j + 1)) "$__vso_k"
+        array.set "$1" $((__vso_j + 1)) "$__vso_k"
         __vso_i=$((__vso_i + 1))
     done
     return 0

@@ -9,6 +9,6 @@ shlibs.import path.dirname path.basename
 __path_split() {
     [ -n "$1" ] || return 1
     shlibs.isvarname "$2" && shlibs.isvarname "$3" || return 2
-    __path_dirname -- "$1" "$2"
-    __path_basename -- "$1" "$3"
+    path.dirname -- "$1" "$2"
+    path.basename -- "$1" "$3"
 }

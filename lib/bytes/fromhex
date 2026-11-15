@@ -1,5 +1,5 @@
 
-shlibs.import array.declare str.words
+shlibs.import array.global str.words
 
 # bytes.fromhex HEX ARRAYVAR   the bytes written in HEX (two hex digits each, either case; white
 # space between them is ignored), into the byte array ARRAYVAR (created or replaced).  Status 1

@@ -22,8 +22,8 @@ __file_find() {
     set -- "$1" -mindepth 1
     [[ -z "$__ffd_t" ]] || set -- "$@" -type "$__ffd_t"
     [[ -z "$__ffd_n" ]] || set -- "$@" -name "$__ffd_n"
-    __array_clear "$__ffd_v"
+    array.clear "$__ffd_v"
     while IFS= read -r -d '' __ffd_l; do
-        __array_push "$__ffd_v" "$__ffd_l"
+        array.push "$__ffd_v" "$__ffd_l"
     done < <(command find "$@" -print0 2>/dev/null)
 }

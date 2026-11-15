@@ -23,7 +23,7 @@ __cmd_takevar() {
 # column widths, stat syntax).
 __cmd_flavor() {
     [ -z "${__SHLIBS_CMD_FLAVOR:-}" ] || return 0
-    __sys_os __cfl_os
+    sys.os __cfl_os
     case $__cfl_os in
         macos|bsd) __SHLIBS_CMD_FLAVOR=bsd ;;
         *)         __SHLIBS_CMD_FLAVOR=gnu ;;
@@ -46,7 +46,7 @@ __cmd_binary() {
     __cbn_o=$(command "$@"; printf '.%s' "$?")
     set -- "$__cbn_v" "${__cbn_o%.*}" "${__cbn_o##*.}"
     unset __cbn_v __cbn_o
-    __shlibs_retvar "$1" "$2" raw || return
+    shlibs.retvar "$1" "$2" raw || return
     return "$3"
 }
 

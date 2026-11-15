@@ -13,5 +13,6 @@ shlibs.import sys.big
 shlibs.import sys.nproc
 shlibs.import sys.hostname
 shlibs.import sys.vendor
+shlibs.import sys.distro
 
 shlibs.log "Done"

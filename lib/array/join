@@ -13,5 +13,5 @@ __array_join() {
         fi
         __arj_i=$((__arj_i + 1))
     done
-    __shlibs_retvar "$3" "$__arj_r"
+    shlibs.retvar "$3" "$__arj_r"
 }

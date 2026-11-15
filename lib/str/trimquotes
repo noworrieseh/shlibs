@@ -12,5 +12,5 @@ __str_trimquotes() {
             *) break ;;
         esac
     done
-    __shlibs_retvar "$2" "$__str_trimquotes_out$__str_trimquotes_rest"
+    shlibs.retvar "$2" "$__str_trimquotes_out$__str_trimquotes_rest"
 }

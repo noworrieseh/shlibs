@@ -11,5 +11,5 @@ __str_chr() {
     __str_chr_n=$__str_isint_d
     [ "$__str_chr_n" -ge 1 ] && [ "$__str_chr_n" -le 255 ] || return 2
     shlibs.printf __str_chr_v "\\$((__str_chr_n / 64))$((__str_chr_n / 8 % 8))$((__str_chr_n % 8))"
-    __shlibs_retvar "$2" "$__str_chr_v"
+    shlibs.retvar "$2" "$__str_chr_v"
 }

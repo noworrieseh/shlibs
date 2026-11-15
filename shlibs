@@ -7,6 +7,7 @@ current_shell="${BASH:-${ZSH_ARGZERO:-$_}}"
 #   shlibs remove <name>
 #   shlibs help <package>
 #   shlibs clean
+#   shlibs -c <script>
 #
 # Options:
 #   -L, --libdir=LIBDIR          Path to SHLIB libraries
@@ -52,11 +53,9 @@ elif [ -n "${BASH_VERSION}" ]; then
     SHLIBS_SHELL_VERSION="${BASH_VERSION}"
     SHLIBS_SRC=${BASH_SOURCE[0]}
     SHLIBS_CALLER=${BASH_SOURCE[1]}
-    if [ "${BASH_VERSINFO[0]}" -lt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -lt 3 ]; }; then
-        SHLIBS_SHELL_INT='bash3'
-    else
-        SHLIBS_SHELL_INT='bash'
-    fi
+    # every bash loads the .bash files; a file that needs a newer bash than the one running hands it
+    # the portable default itself (shlibs.bashbefore)
+    SHLIBS_SHELL_INT='bash'
     # bash in POSIX mode (/bin/sh on macOS, bash --posix) is the "sh" target: it gets the
     # portable defaults, not the bash variants
     case ":${SHELLOPTS}:" in *:posix:*) SHLIBS_SHELL_INT='sh' ;; esac

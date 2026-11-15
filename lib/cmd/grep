@@ -98,8 +98,8 @@ __cmd_grep() {
             __cgr_p=${__cgr_t%%"$__cgr_nl"*}
             __cgr_t=${__cgr_t#*"$__cgr_nl"}
             case $__cgr_type in
-                F) __regex_escape "$__cgr_p" __cgr_m ;;
-                G) if ! __regex_frombre "$__cgr_p" __cgr_m; then
+                F) regex.escape "$__cgr_p" __cgr_m ;;
+                G) if ! regex.frombre "$__cgr_p" __cgr_m; then
                        __cmd_unsupported grep "back reference or GNU escape in '$__cgr_p'"; __cmd_grep_clean; return 2
                    fi ;;
                 E) __cgr_m=$__cgr_p ;;
@@ -111,7 +111,7 @@ __cmd_grep() {
         [ -z "$__cgr_x" ] || __cgr_re="^($__cgr_re)\$"
         [ -z "$__cgr_w" ] || __cgr_re="(^|[^[:alnum:]_])($__cgr_re)([^[:alnum:]_]|\$)"
         # a bad ERE is an error before any file is read
-        __regex_match x "$__cgr_re"
+        regex.match x "$__cgr_re"
         if [ $? -eq 2 ]; then printf 'cmd.grep: bad regular expression\n' >&2; __cmd_grep_clean; return 2; fi
     fi
 
@@ -158,7 +158,7 @@ __cmd_grep() {
         set -- '' '' "$__cgr_rc"
     fi
     __cmd_grep_clean
-    [ -z "$1" ] || __shlibs_retvar "$1" "$2" raw || return
+    [ -z "$1" ] || shlibs.retvar "$1" "$2" raw || return
     return "$3"
 }
 
@@ -206,7 +206,7 @@ __cmd_grep_test() {
         done
         return 1
     fi
-    if [ -n "$__cgr_i" ]; then __regex_match -i "$__cgr_line" "$__cgr_re"; else __regex_match "$__cgr_line" "$__cgr_re"; fi
+    if [ -n "$__cgr_i" ]; then regex.match -i "$__cgr_line" "$__cgr_re"; else regex.match "$__cgr_line" "$__cgr_re"; fi
 }
 
 # -o: every non-empty match in __cgr_line, one per line.  An anchored pattern (^...) only matches at
@@ -215,9 +215,9 @@ __cmd_grep_only() {
     __cgr_rest=$__cgr_line
     while [ -n "$__cgr_rest" ]; do
         if [ -n "$__cgr_i" ]; then
-            __regex_match -i "$__cgr_rest" "$__cgr_re" __cgr_mt || break
+            regex.match -i "$__cgr_rest" "$__cgr_re" __cgr_mt || break
         else
-            __regex_match "$__cgr_rest" "$__cgr_re" __cgr_mt || break
+            regex.match "$__cgr_rest" "$__cgr_re" __cgr_mt || break
         fi
         [ -n "$__cgr_mt" ] || break
         __cgr_out=$__cgr_out$__cgr_pre$__cgr_mt$__cgr_nl

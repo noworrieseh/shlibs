@@ -43,7 +43,7 @@ __docopt_read() {
                 *) break ;;
             esac
         done
-        __shlibs_retvar "$2" "$__dor_text"
+        shlibs.retvar "$2" "$__dor_text"
     else
         printf '%s' "$__dor_text"
     fi

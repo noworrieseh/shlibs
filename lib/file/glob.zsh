@@ -9,7 +9,7 @@ __file_glob() {
     shlibs.isvarname "$2" || return 2
     local -a __fgl_m
     __fgl_m=( ${~1}(N) )
-    __array_clear "$2"
+    array.clear "$2"
     (( ${#__fgl_m} )) || return 1
-    __array_push "$2" "${__fgl_m[@]}"
+    array.push "$2" "${__fgl_m[@]}"
 }

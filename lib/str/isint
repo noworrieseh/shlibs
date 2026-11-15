@@ -27,11 +27,11 @@ __str_isint_n() {
 __str_isint() {
     if __str_isint_n "$1"; then
         [ -n "$2" ] || return 0
-        __shlibs_retvar "$2" "$__str_isint_d"
+        shlibs.retvar "$2" "$__str_isint_d"
         return
     fi
     if [ -n "$2" ]; then
-        __shlibs_retvar "$2" '' || return 2
+        shlibs.retvar "$2" '' || return 2
     fi
     return 1
 }

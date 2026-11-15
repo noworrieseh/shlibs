@@ -42,7 +42,7 @@ a glob or pattern.
 
 ## Files (naming rule: see AGENTS.md)
 
-Every function is a single default file; there are no `.bash`, `.bash3` or `.zsh` variants. The
+Every function is a single default file; there are no `.bash` or `.zsh` variants. The
 work is done by `array.*`, whose per-shell variants are already the fast ones. All files are POSIX
 sh: no `local`, no arrays, no `[[ ]]`. Temporaries are prefixed `__lisp_`, so a caller's
 variables cannot collide with them (lib/array and lib/version now use `local`s instead).

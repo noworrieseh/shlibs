@@ -11,13 +11,13 @@ data. Adapted from `bash_data.sh` (its `tb_*` functions), which was bash 4.3-onl
 | `bytes.valid ARRAYVAR [OUTVAR]` | status 0 when ARRAYVAR is a byte array (an absent one is empty); OUTVAR gets the bytes as one space-separated string | default only: patterns and an element count |
 | `bytes.fromhex HEX ARRAYVAR` | hex text (either case, white space ignored) to bytes; status 1 for bad hex | default only |
 | `bytes.tohex ARRAYVAR [OUTVAR]` | bytes to lower-case hex | default only: a table of the 256 digit pairs |
-| `bytes.fromstr STRING ARRAYVAR` | the bytes of STRING (C locale) | default `od` (one process); `.bash` (`.bash3`, `.zsh`) `printf -v` per character |
+| `bytes.fromstr STRING ARRAYVAR` | the bytes of STRING (C locale) | default `od` (one process); `.bash` (`.zsh`) `printf -v` per character |
 | `bytes.tostr ARRAYVAR [OUTVAR]` | bytes to a string; status 1 if there is a 0 byte | default only, through `shlibs.printf` |
-| `bytes.read FILE ARRAYVAR` | every byte of FILE, NULs included | default `od`; `.bash` (`.bash3`, `.zsh`) `read -r -d ''` |
+| `bytes.read FILE ARRAYVAR` | every byte of FILE, NULs included | default `od`; `.bash` (`.zsh`) `read -r -d ''` |
 | `bytes.write ARRAYVAR [FILE]` | write the bytes, NULs included, to FILE or stdout | default only: the shell's own printf with a `\ooo` per byte |
 | `bytes.xor A B OUT` | byte-wise exclusive or; status 1 when the lengths differ | default only |
 | `bytes.eq A B` | equal; same-length arrays are compared in constant time (no early exit), for secrets | default only |
-| `bytes.random COUNT ARRAYVAR` | COUNT bytes from `/dev/urandom` | default `od -N`; `.bash` (`.bash3`) `read -d '' -n`; zsh uses the default |
+| `bytes.random COUNT ARRAYVAR` | COUNT bytes from `/dev/urandom` | default `od -N`; `.bash` `read -d '' -n`; zsh uses the default |
 | `bytes.b64enc ARRAYVAR [OUTVAR]`, `bytes.b64dec TEXT ARRAYVAR` | Base64 (RFC 4648, `=` padding, no line breaks; decoding ignores white space and rejects anything else) | default only |
 | `bytes.calcsize FORMAT [OUTVAR]` | the size FORMAT describes | default only |
 | `bytes.pack FORMAT ARRAYVAR [VALUE...]` | values to bytes, like Python's `struct.pack` | default only |

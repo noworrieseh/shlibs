@@ -1,18 +1,18 @@
 
-# map.copy SRC DST   copy the map SRC into a new map DST (declared here, with its aliases).
-# Status 0; 1 when SRC is not a map or DST is already taken (map.declare refuses it); 2 for a bad
+# map.copy SRC DST   copy the map SRC into a new map DST (created here with map.global).
+# Status 0; 1 when SRC is not a map or DST is already taken (map.global refuses it); 2 for a bad
 # name. The copy is an ordinary, writable map even when SRC is read-only (map.readonly).
 #
 # Portable default: the key table, the counter and each item's value variable are copied as they are,
 # so the copy keeps SRC's item ids.
-shlibs.import map.declare
+shlibs.import map.global
 shlibs.import map.common
 shlibs.import map.ismap
 __map_copy() {
-    __map_ismap "$1" || return 2
+    map.ismap "$1" || return 2
     __map_check "$2" || return 2
     local __amcp_rest __amcp_entry __amcp_id
-    __map_declare "$2" || return
+    map.global "$2" || return
     eval "__amcp_rest=\$${1}__tab"
     eval "${2}__tab=\$__amcp_rest"
     eval "${2}__n=\$${1}__n"

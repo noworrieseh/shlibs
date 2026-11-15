@@ -6,7 +6,7 @@
 # STRING does not match, 2 for a bad OUTVAR name or a bad REGEX.
 #
 # Portable default: POSIX has no regular expressions in the shell, so this runs sed -E (two
-# processes), marking the leftmost match.  STRING must be a single line.  The .bash, .bash3 and
+# processes), marking the leftmost match.  STRING must be a single line.  The .bash and
 # .zsh versions use the shell's own matching.
 shlibs.import shlibs.printf
 shlibs.printf __str_regex_D '\001'
@@ -23,7 +23,7 @@ __str_regex() {
         *"$__str_regex_RS"*"$__str_regex_US"*)
             __str_regex_g=${__str_regex_out#*"$__str_regex_RS"}
             __str_regex_g=${__str_regex_g%%"$__str_regex_US"*}
-            __shlibs_retvar "$3" "$__str_regex_g"
+            shlibs.retvar "$3" "$__str_regex_g"
             return
             ;;
     esac

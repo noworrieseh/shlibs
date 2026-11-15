@@ -1,0 +1,17 @@
+
+# map.global NAME   create the empty map NAME as a global variable, so it outlives the function that
+# makes it (map.local makes one that does not).
+# Status 0; 1 when NAME is already taken (a variable, or a map: undeclare it first); 2 for a bad name.
+#
+# Portable default: a map is the variables NAME__tab, NAME__n and NAME__itemN_v, so NAME is taken when
+# NAME or NAME__tab is set. (POSIX sh cannot see a variable that is declared but has no value, nor an
+# empty bash 3 array: those are not detected.)
+shlibs.import map.common
+__map_global() {
+    __map_check "$1" || return 2
+    local __amd_x
+    eval "__amd_x=\${$1+x}\${${1}__tab+x}"
+    [ -z "$__amd_x" ] || return 1
+    eval "${1}__tab="
+    eval "${1}__n=0"
+}

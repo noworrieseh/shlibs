@@ -1,5 +1,5 @@
 
-shlibs.import array.declare
+shlibs.import array.global
 
 # array.repeat NAME COUNT VALUE   make NAME hold COUNT copies of VALUE (created, or replaced if it
 # exists), e.g. array.repeat zeros 16 0.  Status 2 for a bad name or a COUNT that is not a whole

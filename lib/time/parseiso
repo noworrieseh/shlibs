@@ -127,5 +127,5 @@ __time_parseiso() {
     fi
     __time_civil_ymd_to_days "$__time_parseiso_y" "$__time_parseiso_m" "$__time_parseiso_d"
     __time_parseiso_e=$(( __time_civil_days * 86400 + __time_parseiso_h * 3600 + __time_parseiso_mi * 60 + __time_parseiso_sec - __time_parseiso_off ))
-    __shlibs_retvar "$2" "$__time_parseiso_e"
+    shlibs.retvar "$2" "$__time_parseiso_e"
 }

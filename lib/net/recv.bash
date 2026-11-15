@@ -1,6 +1,6 @@
 
 # See recv.
-shlibs.import array.declare str.words
+shlibs.import array.global str.words
 
 __net_recv() {
     [[ $# -eq 3 ]] || return 2

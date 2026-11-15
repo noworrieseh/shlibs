@@ -17,7 +17,7 @@ __pathlist_append() {
         if [ -z "$__pla_d" ]; then unset __pla_var __pla_new __pla_d; return 2; fi
         __pla_new=${__pla_new:+$__pla_new:}$__pla_d
     done
-    __pathlist_remove "$__pla_var" "$@"
+    pathlist.remove "$__pla_var" "$@"
     eval "__pla_old=\${$__pla_var-}"
     eval "$__pla_var=\${__pla_old:+\$__pla_old:}\$__pla_new"
     unset __pla_var __pla_new __pla_d __pla_old

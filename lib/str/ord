@@ -10,5 +10,5 @@ shlibs.import shlibs.printf
 __str_ord() {
     [ -n "$1" ] || return 2
     shlibs.printf __str_ord_v '%d' "'$1"
-    __shlibs_retvar "$2" "$__str_ord_v"
+    shlibs.retvar "$2" "$__str_ord_v"
 }

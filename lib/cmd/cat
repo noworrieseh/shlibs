@@ -12,7 +12,7 @@ shlibs.import cmd._helpers
 # option or VAR.
 #
 # Default (POSIX sh): sh has no read that keeps NUL bytes, so after the options are checked this runs
-# cat (one process): the one case where POSIX sh is the only limitation.  cat.bash (cat.bash3 and
+# cat (one process): the one case where POSIX sh is the only limitation.  cat.bash (and
 # cat.zsh source it) does everything in shell code.
 __cmd_cat() {
     __cmd_takevar "$@" || return 2

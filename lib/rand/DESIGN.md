@@ -17,7 +17,7 @@ more, or more than three arguments. Neither is suitable for passwords, keys or t
 | file | used by | how |
 |---|---|---|
 | `rand` | default (sh) | the shell's own `$RANDOM` if reading it twice gives two values (ksh, mksh, busybox ash); otherwise a 31-bit LCG (ANSI C `rand()` constants, top 15 bits returned) in `__rand_rand_state`, seeded on the first call from `$$` and `date +%s` (one process, once) |
-| `rand.bash`, `rand.bash3` | bash, bash 3 | `$RANDOM`; `.bash3` sources `.bash` |
+| `rand.bash` | every bash | `$RANDOM` |
 | `rand.zsh` | zsh | `$RANDOM`, reseeded once per subshell (see below) |
 | `random` | every shell | portable; built on `rand.rand`, which it imports itself |
 

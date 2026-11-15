@@ -4,7 +4,7 @@
 shlibs.import map.common
 shlibs.import map.ismap
 __map_keys() {
-    __map_ismap "$1" || return 2
+    map.ismap "$1" || return 2
     local __amk_rest __amk_entry __amk_v __amk_res= __amk_first=1
     eval "__amk_rest=\$${1}__tab"
     while [ -n "$__amk_rest" ]; do

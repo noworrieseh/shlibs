@@ -12,9 +12,9 @@ __env_tmpdir() {
         esac
     done
     if [ -n "$2" ] && [ -d "$2" ] && [ -w "$2" ]; then
-        __shlibs_retvar "$1" "$2"
+        shlibs.retvar "$1" "$2"
         return
     fi
-    __shlibs_retvar "$1" /tmp || return
+    shlibs.retvar "$1" /tmp || return
     [ -d /tmp ] && [ -w /tmp ]
 }

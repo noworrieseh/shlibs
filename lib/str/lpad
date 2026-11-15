@@ -18,10 +18,10 @@ __str_lpad() {
     esac
     __str_lpad_n=$((__str_lpad_w - ${#1}))
     if [ "$__str_lpad_n" -le 0 ]; then
-        __shlibs_retvar "$4" "$1"
+        shlibs.retvar "$4" "$1"
         return
     fi
     __str_repeat_b "$__str_lpad_c" "$__str_lpad_n"
     __str_lpad_f=$__str_repeat_out
-    __shlibs_retvar "$4" "$__str_lpad_f$1"
+    shlibs.retvar "$4" "$__str_lpad_f$1"
 }

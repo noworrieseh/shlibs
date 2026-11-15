@@ -14,11 +14,11 @@ __lisp_position() {
     while [ "$__lisp_position_i" -lt "$__lisp_position_n" ]; do
         array.get "$2" "$__lisp_position_i" __lisp_position_v || return $?
         if [ "$__lisp_position_v" = "$1" ]; then
-            __shlibs_retvar "$3" "$__lisp_position_i"
+            shlibs.retvar "$3" "$__lisp_position_i"
             return 0
         fi
         __lisp_position_i=$((__lisp_position_i + 1))
     done
-    __shlibs_retvar "$3" ""
+    shlibs.retvar "$3" ""
     return 1
 }

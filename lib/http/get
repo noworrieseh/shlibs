@@ -25,5 +25,5 @@ __http_get() {
     fi
     __http_get_v=$(cmd.cat "$HTTP_BODY"; printf .)
     http.cleanup
-    __shlibs_retvar "$__http_get_out" "${__http_get_v%.}"
+    shlibs.retvar "$__http_get_out" "${__http_get_v%.}"
 }

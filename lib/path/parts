@@ -26,7 +26,7 @@ __path_parts() {
     done
     set -- "$__pp_a" "$@"
     unset __pp_in __pp_a
-    __array_clear "$1"
+    array.clear "$1"
     [ $# -gt 1 ] || return 0
-    __array_push "$@"
+    array.push "$@"
 }

@@ -1,5 +1,5 @@
 
-# See slice.  bash, bash 3 and zsh (slice.bash3 and slice.zsh source this file): the positions come
+# See slice.  bash, bash 3 and zsh (slice.zsh sources this file): the positions come
 # from __array_slice_range in the default file; ${SRC[@]:START:LEN} then counts from 0 in both bash
 # and zsh.
 . "${SHLIBS_LIB}/array/slice"

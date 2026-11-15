@@ -20,5 +20,5 @@ __str_regex() {
         [[ ${__str_regex_valid[$2]} == y ]] && return 1
         return 2
     fi
-    __shlibs_retvar "$3" "${match[1]-}"
+    shlibs.retvar "$3" "${match[1]-}"
 }

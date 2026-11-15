@@ -1,5 +1,8 @@
 
 # bash 4+: case conversion expansion.
+# Written for bash 4.3+: an older bash runs the portable default instead.
+if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/str/lower"; return; fi
+
 __str_lower() {
-    __shlibs_retvar "$2" "${1,,}"
+    shlibs.retvar "$2" "${1,,}"
 }

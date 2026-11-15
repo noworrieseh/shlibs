@@ -1,5 +1,5 @@
 
-# array.isarray NAME   status 0 if NAME is an array: one made by array.declare (or array.clear,
+# array.isarray NAME   status 0 if NAME is an array: one made by array.global (or array.clear,
 # array.copy ...), even an empty one; 1 if it is not (unset, an ordinary variable, a map); 2 for a
 # bad name.
 #

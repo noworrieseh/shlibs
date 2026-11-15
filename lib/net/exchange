@@ -45,7 +45,7 @@ __net_exchange_opts() {
 }
 
 __net_exchange_fail() {
-    [ -z "$__net_ex_err" ] || __shlibs_retvar "$__net_ex_err" "$1"
+    [ -z "$__net_ex_err" ] || shlibs.retvar "$__net_ex_err" "$1"
     return 1
 }
 

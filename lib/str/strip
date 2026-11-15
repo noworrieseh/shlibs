@@ -11,5 +11,5 @@ shlibs.import str.replace
 __str_strip() {
     __str_strip_v=$1
     str.replace __str_strip_v "$2" ''
-    __shlibs_retvar "$3" "$__str_strip_v"
+    shlibs.retvar "$3" "$__str_strip_v"
 }

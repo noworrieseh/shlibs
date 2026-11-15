@@ -1,0 +1,32 @@
+# __sys_distro   read Linux distribution from /etc/os-release
+__sys_distro() {
+    local _d
+    if [ -r /etc/os-release ]; then
+        while IFS= read -r _l; do
+            case "$_l" in
+                ID=*)    _d="${_l#ID=}" ;;
+                ID_LIKE=*) _d="${_l#ID_LIKE=}" ;;
+            esac
+            case "$_d" in
+                *\"*)    _d="${_d#\"}"   ; _d="${_d%\"}" ;;
+            esac
+            case "$_d" in
+                debian)   _d=debian ;;
+                ubuntu)   _d=ubuntu ;;
+                linuxmint) _d=linuxmint ;;
+                fedora)   _d=fedora ;;
+                redhat)   _d=redhat ;;
+                centos)   _d=centos ;;
+                rocky)    _d=rocky ;;
+                almalinux) _d=almalinux ;;
+                arch)     _d=arch ;;
+                alpine)   _d=alpine ;;
+                *)        _d=linux ;;
+            esac
+        done < /etc/os-release
+    else
+        _d=linux
+    fi
+    __sys_distro_v="$_d"
+    printf '%s' "$_d"
+}

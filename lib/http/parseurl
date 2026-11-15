@@ -37,7 +37,7 @@ __http_parseurl() {
     [ $# -eq 2 ] || return 2
     shlibs.isvarname "$2" || return 2
     __http_parse "$1" || return 1
-    map.declare "$2" 2>/dev/null || map.clear "$2"
+    map.global "$2" 2>/dev/null || map.clear "$2"
     map.set "$2" scheme "$__http_u_scheme"
     map.set "$2" host "$__http_u_host"
     map.set "$2" port "$__http_u_port"

@@ -60,9 +60,9 @@ call `env.with` itself. Status is COMMAND's.
 |---|---|
 | `env.isbash` | `SHLIBS_SHELL` is bash (POSIX mode included) |
 | `env.iszsh` | `SHLIBS_SHELL` is zsh |
-| `env.isbash3` | bash older than 4.3, the versions shlibs gives its `.bash3` files (also /bin/sh on macOS: bash 3.2) |
+| `env.isbash3` | bash older than 4.3, the versions whose `.bash` files hand over to the default (also /bin/sh on macOS: bash 3.2) |
 | `env.issh` | the POSIX target (`SHLIBS_SHELL_INT` is sh) |
-| `env.shell [OUTVAR]` | `bash`, `bash3`, `zsh` or `sh`: the loader's name for the shell |
+| `env.shell [OUTVAR]` | `bash` (any version), `zsh` or `sh`: the loader's name for the shell |
 | `env.shellversion [OUTVAR]` | `$BASH_VERSION` or `$ZSH_VERSION`, as the shlibs script recorded it |
 | `env.isinteractive` | `i` in `$-` |
 | `env.islogin` | a login shell: bash's `login_shell`, zsh's `[[ -o login ]]` (islogin.zsh), or `$0` starting with `-` |
@@ -75,7 +75,7 @@ Library code still should not branch on the shell with these: put the difference
 or behind `shlibs.compat` (AGENTS.md). They are for scripts.
 
 `env.isbash3` used to test only `BASH_VERSINFO[0] == 3`, which said no for bash 4.0 to 4.2 although shlibs
-loads `.bash3` files for them; it now makes the same test as the shlibs script, from `BASH_VERSION`, so the
+treated them the same; it now tests bash older than 4.3, from `BASH_VERSION`, so the
 default file has no array syntax.
 
 ## User

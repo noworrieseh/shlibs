@@ -12,7 +12,7 @@ shlibs.import cmd._helpers
 __cmd_touch() {
     __cmd_takevar "$@" || return 2
     shift "$__cmd_shift"
-    [ -z "$__cmd_var" ] || __shlibs_retvar "$__cmd_var" ""
+    [ -z "$__cmd_var" ] || shlibs.retvar "$__cmd_var" ""
     __ctc_c=0
     __ctc_k=0
     for __ctc_a in "$@"; do

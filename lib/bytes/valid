@@ -24,5 +24,5 @@ __bytes_valid() {
     __bytes_valid_out=$2
     eval "set -- $__bytes_valid_l"
     [ $# -eq "$__bytes_valid_n" ] || return 1
-    [ -z "$__bytes_valid_out" ] || __shlibs_retvar "$__bytes_valid_out" "$__bytes_valid_l"
+    [ -z "$__bytes_valid_out" ] || shlibs.retvar "$__bytes_valid_out" "$__bytes_valid_l"
 }

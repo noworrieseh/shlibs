@@ -27,8 +27,8 @@ __regex_match() {
         if (( ${+builtins[zf_rm]} )); then zf_rm -f -- "$__rxm_f"; else : >"$__rxm_f"; fi
     fi
     case $__rxm_rc in
-        0) [[ -z $3 ]] || __shlibs_retvar "$3" "${BASH_REMATCH[0]}" raw ;;
-        1) [[ -z $3 ]] || __shlibs_retvar "$3" "" ;;
+        0) [[ -z $3 ]] || shlibs.retvar "$3" "${BASH_REMATCH[0]}" raw ;;
+        1) [[ -z $3 ]] || shlibs.retvar "$3" "" ;;
         *) return 2 ;;
     esac
     return $__rxm_rc

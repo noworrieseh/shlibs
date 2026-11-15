@@ -1,3 +1,0 @@
-
-# bash 3.2 has [[ =~ ]] and BASH_REMATCH: same as bash.
-. "${SHLIBS_LIB}/str/regex.bash"

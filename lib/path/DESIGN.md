@@ -43,9 +43,9 @@ not run a process. `path.realpath` reads the filesystem (see below).
   `__dn_`, `__pj_` ...) and unset them before storing the result: the result is moved into the positional
   parameters (`set -- "$result" "$outvar"`), the temporaries are unset, and `__shlibs_retvar` is the
   last command, so its status is the function's and an OUTVAR may even have a temporary's name.
-- **Modules call each other by function name** (`__path_normpath`, not `path.normpath`), after importing
-  the module at the top of their own file. So a module does not depend on an alias being defined before
-  it is parsed, and the call skips an alias expansion.
+- **Modules call each other by their public names** (`path.normpath`, not `__path_normpath`), after
+  importing the module at the top of their own file, so that the alias exists before the calling
+  function is read (the rule in AGENTS.md).
 
 ## Lexical, not physical
 

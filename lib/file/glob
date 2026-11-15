@@ -29,7 +29,7 @@ __file_glob() {
     fi
     set -- "$__fgl_a" "$@"
     unset __fgl_f __fgl_ifs __fgl_hasifs __fgl_a __fgl_pat
-    __array_clear "$1"
+    array.clear "$1"
     [ $# -gt 1 ] || return 1
-    __array_push "$@"
+    array.push "$@"
 }

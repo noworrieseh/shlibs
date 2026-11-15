@@ -4,6 +4,9 @@
 # (validation on every call).  Byte arrays are bash arrays of 0-255; OUT arguments are namerefs.
 # crypto.util itself (__crypto_util) only reports that the helpers are loaded.
 
+# Written for bash 4.3+: an older bash runs the portable default instead.
+if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/util"; return; fi
+
 __crypto_emit() { # VALUE [OUT] [binary]
   if [[ -n ${2:-} ]]; then
     printf -v "$2" '%s' "$1"

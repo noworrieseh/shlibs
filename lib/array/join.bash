@@ -13,5 +13,5 @@ __array_join() {
             __array_join_r=$__array_join_r$__array_join_s$__array_join_e
         fi
     done
-    __shlibs_retvar "$3" "$__array_join_r"
+    shlibs.retvar "$3" "$__array_join_r"
 }

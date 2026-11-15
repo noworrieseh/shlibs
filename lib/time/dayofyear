@@ -11,5 +11,5 @@ __time_dayofyear() {
     esac
     __time_dayofyear_v=${__time_dayofyear_v#"${__time_dayofyear_v%%[!0]*}"}
     [ -n "$__time_dayofyear_v" ] || __time_dayofyear_v=0
-    __shlibs_retvar "$2" "$__time_dayofyear_v"
+    shlibs.retvar "$2" "$__time_dayofyear_v"
 }

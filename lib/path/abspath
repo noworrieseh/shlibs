@@ -12,7 +12,7 @@ shlibs.import path.normpath
 __path_abspath() {
     [ -n "$1" ] || return 1
     case $1 in
-        /*) __path_normpath "$1" "$2" ;;
-        *)  __path_normpath "$PWD/$1" "$2" ;;
+        /*) path.normpath "$1" "$2" ;;
+        *)  path.normpath "$PWD/$1" "$2" ;;
     esac
 }

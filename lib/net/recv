@@ -1,12 +1,12 @@
 
-shlibs.import array.declare str.words
+shlibs.import array.global str.words
 
 # net.recv FD COUNT ARRAYVAR   read exactly COUNT bytes, NULs included, from the descriptor FD into
 # the byte array ARRAYVAR (lib/bytes; created or replaced).  Status 1 when the stream ends first
 # (ARRAYVAR is left alone), 2 for a bad FD, COUNT or name.
 #
 # Portable default: dd with a one-byte block size, so that it never takes more than COUNT bytes
-# from the stream, and od: one pipeline.  recv.bash (recv.bash3 sources it) uses read -d '' -n,
+# from the stream, and od: one pipeline.  recv.bash uses read -d '' -n,
 # which stops at a NUL (a 0 byte) or after the bytes still wanted; recv.zsh read -k.
 __net_recv() {
     [ $# -eq 3 ] || return 2

@@ -4,6 +4,9 @@
 # chain and CertificateVerify are checked after the connection is closed, because the pure-bash
 # signature checks take longer than servers wait for the client's Finished (see DESIGN.md).
 # TLS_DEBUG=1 prints timings to stderr.
+# Written for bash 4.3+: an older bash runs the portable default instead.
+if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/tls/fetch"; return; fi
+
 shlibs.import crypto.util crypto.sha256 crypto.hmac crypto.hkdf crypto.gcmseal crypto.gcmopen crypto.x25519
 shlibs.import x509.verify net.open net.close net.recv
 
@@ -221,7 +224,7 @@ __tls_tls_fetch_impl() { # HOST PORT SNI REQ_FILE RESP_FILE CA_BUNDLE [INSECURE]
   __crypto_randhex 32 _tf_priv_hex
   __crypto_hex2b "$_tf_priv_hex" client_priv
   local -a base=(9 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)
-  __crypto_x25519 client_priv base client_pub
+  crypto.x25519 client_priv base client_pub
 
   local -a client_hello
   __TLS_SNI=$sni
@@ -274,21 +277,21 @@ __tls_tls_fetch_impl() { # HOST PORT SNI REQ_FILE RESP_FILE CA_BUNDLE [INSECURE]
 
   # X25519 shared secret
   local -a shared
-  __crypto_x25519 client_priv __TLS_SERVER_PUB shared
+  crypto.x25519 client_priv __TLS_SERVER_PUB shared
 
   __TLS_TRANSCRIPT+=("${sh_msg[@]}")
 
   # ---- key schedule (TLS 1.3, SHA-256) ----
   local -a zeros32 empty_hash empty_ctx transcript_hash empty_msg
   __crypto_zero 32 zeros32
-  __crypto_sha256 empty_msg empty_hash
+  crypto.sha256 empty_msg empty_hash
 
   local -a early_secret derived hs_secret
   __crypto_hkdf_extract zeros32 zeros32 early_secret
   __crypto_hkdf_label early_secret "derived" empty_hash derived 32
   __crypto_hkdf_extract derived shared hs_secret
 
-  __crypto_sha256 __TLS_TRANSCRIPT transcript_hash
+  crypto.sha256 __TLS_TRANSCRIPT transcript_hash
   local -a c_hs_secret s_hs_secret
   __crypto_hkdf_label hs_secret "c hs traffic" transcript_hash c_hs_secret 32
   __crypto_hkdf_label hs_secret "s hs traffic" transcript_hash s_hs_secret 32
@@ -361,8 +364,8 @@ __tls_tls_fetch_impl() { # HOST PORT SNI REQ_FILE RESP_FILE CA_BUNDLE [INSECURE]
           ((${#msg_body[@]}==32)) || { TLS_ERROR='invalid TLS Finished length'; net.close "$fd"; return 1; }
           local -a server_finished_key server_finished_hash expected_server_finished=()
           __crypto_hkdf_label s_hs_secret 'finished' empty_ctx server_finished_key 32
-          __crypto_sha256 __TLS_TRANSCRIPT server_finished_hash
-          __crypto_hmac server_finished_key server_finished_hash expected_server_finished
+          crypto.sha256 __TLS_TRANSCRIPT server_finished_hash
+          crypto.hmac server_finished_key server_finished_hash expected_server_finished
           __crypto_eq expected_server_finished msg_body || { TLS_ERROR='server Finished verification failed'; net.close "$fd"; return 1; }
           [[ ${TLS_DEBUG:-0} != 1 ]] || printf 'server Finished verified after %ds\n' "$((SECONDS-tls_started))" >&2
           __TLS_TRANSCRIPT+=("${msg[@]}")
@@ -372,7 +375,7 @@ __tls_tls_fetch_impl() { # HOST PORT SNI REQ_FILE RESP_FILE CA_BUNDLE [INSECURE]
     done
   done
 
-  __crypto_sha256 __TLS_TRANSCRIPT finished_transcript_hash
+  crypto.sha256 __TLS_TRANSCRIPT finished_transcript_hash
 
   # ---- application secrets ----
   local -a derived2 master_secret
@@ -390,7 +393,7 @@ __tls_tls_fetch_impl() { # HOST PORT SNI REQ_FILE RESP_FILE CA_BUNDLE [INSECURE]
   # ---- client Finished ----
   local -a finished_key verify_data finished_msg
   __crypto_hkdf_label c_hs_secret "finished" empty_ctx finished_key 32
-  __crypto_hmac finished_key finished_transcript_hash verify_data
+  crypto.hmac finished_key finished_transcript_hash verify_data
   __tls_build_finished_msg verify_data finished_msg
 
   local -a fin_rec

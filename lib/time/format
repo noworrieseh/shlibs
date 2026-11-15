@@ -35,7 +35,7 @@ __time_format_impl() {
             print POSIX::strftime($ENV{TF_FMT}, @t);
         ' 2>/dev/null) || return 1
     fi
-    __shlibs_retvar "$__tf_out" "$__tf_v"
+    shlibs.retvar "$__tf_out" "$__tf_v"
 }
 
 __time_format() {

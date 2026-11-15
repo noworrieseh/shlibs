@@ -32,5 +32,5 @@ __str_wrap() {
             __str_wrap_line=$__str_wrap_word
         fi
     done
-    __shlibs_retvar "$3" "$__str_wrap_out$__str_wrap_line"
+    shlibs.retvar "$3" "$__str_wrap_out$__str_wrap_line"
 }

@@ -40,7 +40,7 @@ __env_with() {
         eval "__ewt_${__ewt_d}_n$__ewt_i=\$__ewt_k"
         if eval "[ -n \"\${$__ewt_k+x}\" ]"; then
             eval "__ewt_${__ewt_d}_s$__ewt_i=1; __ewt_${__ewt_d}_v$__ewt_i=\$$__ewt_k"
-            if __env_isexported "$__ewt_k"; then
+            if env.isexported "$__ewt_k"; then
                 eval "__ewt_${__ewt_d}_x$__ewt_i=1"
             else
                 eval "__ewt_${__ewt_d}_x$__ewt_i="

@@ -4,8 +4,8 @@
 # fails (quietly), 2 for a bad FDVAR or not exactly three arguments, or when the shell cannot open
 # sockets.
 #
-# Files: open.bash (bash 4.1+: exec {fd}<>/dev/tcp/HOST/PORT), open.bash3 (bash 3.2 has /dev/tcp but
-# not {fd}: the first free descriptor from 10 up), open.zsh (the zsh/net/tcp module's ztcp).  POSIX
+# Files: open.bash (exec {fd}<>/dev/tcp/HOST/PORT; in bash 3.2, which has
+# /dev/tcp but not {fd}, the first free descriptor from 10 up), open.zsh (the zsh/net/tcp module's ztcp).  POSIX
 # sh has no sockets, so the default only fails: use net.exchange, which runs nc there.
 __net_open() {
     [ $# -eq 3 ] || return 2

@@ -14,7 +14,7 @@
 shlibs.import map.common
 shlibs.import map.ismap
 __map_readonly() {
-    __map_ismap "$1" || return 2
+    map.ismap "$1" || return 2
     local __amr_x __amr_n __amr_i=0
     eval "[ -z \"\${${1}__ro+x}\" ]" || return 0   # already read-only
     eval "__amr_n=\${${1}__n:-0}"

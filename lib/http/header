@@ -20,11 +20,11 @@ __http_header() {
             __http_header_v=${__http_header_h#*:}
             __http_header_v=${__http_header_v#"${__http_header_v%%[![:space:]]*}"}
             __http_header_v=${__http_header_v%"${__http_header_v##*[![:space:]]}"}
-            __shlibs_retvar "$2" "$__http_header_v"
+            shlibs.retvar "$2" "$__http_header_v"
             return
         fi
         __http_header_i=$((__http_header_i + 1))
     done
-    [ -z "$2" ] || __shlibs_retvar "$2" ''
+    [ -z "$2" ] || shlibs.retvar "$2" ''
     return 1
 }

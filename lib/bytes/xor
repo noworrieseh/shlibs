@@ -1,5 +1,5 @@
 
-shlibs.import bytes.valid array.declare str.words
+shlibs.import bytes.valid array.global str.words
 
 # bytes.xor A B OUT   the byte arrays A and B combined with exclusive or, byte by byte, into OUT
 # (created or replaced; it may be A or B).  Status 1 when A and B differ in length (OUT is left

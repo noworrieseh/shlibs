@@ -1,5 +1,5 @@
 
-shlibs.import bytes.calcsize bytes.valid bytes.fromstr str.isint array.declare str.words
+shlibs.import bytes.calcsize bytes.valid bytes.fromstr str.isint array.global str.words
 
 # bytes.pack FORMAT ARRAYVAR [VALUE...]
 #

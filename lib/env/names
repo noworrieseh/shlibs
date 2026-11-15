@@ -14,7 +14,7 @@ __env_names() {
     shlibs.isvarname "$1" || return 2
     __enm_a=$1
     __enm_out=$(export -p)
-    __array_clear "$__enm_a"
+    array.clear "$__enm_a"
     set --
     while IFS= read -r __enm_l; do
         case $__enm_l in
@@ -33,5 +33,5 @@ __ENV_NAMES_EOF__
     set -- "$__enm_a" "$@"
     unset __enm_a __enm_out __enm_l
     [ $# -gt 1 ] || return 0
-    __array_push "$@"
+    array.push "$@"
 }

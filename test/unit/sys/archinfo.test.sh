@@ -4,6 +4,7 @@
 # import: sys.bits
 # import: sys.endian
 # import: sys.os
+# import: sys.distro
 
 # Most tests reload SYS_ARCHINFO, so keep it writable (see __sys_archinfo_load). The read-only tests
 # unset this first; each test runs in its own subshell, so nothing leaks between them.
@@ -18,11 +19,11 @@ test_fills_the_map() {
     map.get SYS_ARCHINFO os _o;     assert_eq "$(sys.os)" "$_o"
 }
 
-test_has_exactly_four_keys() {
+test_has_exactly_five_keys() {
     sys.archinfo
     map.keys SYS_ARCHINFO _k
     _c=0; for _x in $_k; do _c=$((_c + 1)); done
-    assert_eq 4 "$_c"
+    assert_eq 5 "$_c"
 }
 
 # ---- sys.archinfo KEY [OUTVAR] -----------------------------------------------
@@ -32,6 +33,7 @@ test_key_printed() {
     assert_out "$(sys.bits)" 'sys.archinfo bits'
     assert_out "$(sys.endian)" 'sys.archinfo endian'
     assert_out "$(sys.os)" 'sys.archinfo os'
+    assert_out "$(sys.distro)" 'sys.archinfo distro'
 }
 
 test_key_into_variable() {
@@ -186,12 +188,6 @@ test_read_only_functions_still_work() {
     assert_ok 'sys.archinfo'
 }
 
-test_map_aliases() {
-    sys.archinfo
-    # SYS_ARCHINFO.get exists only for code parsed after the map is declared, hence the eval
-    eval 'SYS_ARCHINFO.get name _n'
-    assert_eq "$(sys.arch)" "$_n"
-}
 
 # ---- performance ------------------------------------------------------------
 

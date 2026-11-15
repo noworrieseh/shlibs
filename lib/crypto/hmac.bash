@@ -1,6 +1,9 @@
 
 # See hmac for the contract.  bash 4.3+: pure-bash code from bashcurl's bash_crypto.sh (no external
 # tools); byte arrays are passed by name (namerefs).
+# Written for bash 4.3+: an older bash runs the portable default instead.
+if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hmac"; return; fi
+
 shlibs.import crypto.util crypto.sha256
 
 # ---------------------------------------------------------------------------
@@ -14,7 +17,7 @@ __crypto_hmac() { # KEY MSG OUT
   local i
   if (( ${#_h_key[@]} > 64 )); then
     local -a _h_kh
-    __crypto_sha256 _h_key _h_kh
+    crypto.sha256 _h_key _h_kh
     k=("${_h_kh[@]}")
   else
     k=("${_h_key[@]}")
@@ -27,9 +30,9 @@ __crypto_hmac() { # KEY MSG OUT
     opad+=("$(( k[i] ^ 0x5c ))")
   done
   local -a imsg=("${ipad[@]}" "${_h_msg[@]}")
-  __crypto_sha256 imsg innerhash
+  crypto.sha256 imsg innerhash
   local -a omsg=("${opad[@]}" "${innerhash[@]}")
-  __crypto_sha256 omsg _h_out
+  crypto.sha256 omsg _h_out
 }
 
 __crypto_hmac256() { # KEY MSG OUT (alias)

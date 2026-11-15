@@ -1,3 +1,0 @@
-
-# bash 3.2 has native indexed arrays: same as bash.
-. "${SHLIBS_LIB}/array/rmdups.bash"

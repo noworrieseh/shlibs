@@ -29,5 +29,5 @@ __bytes_tohex() {
         eval "__bytes_tohex_out=\$__bytes_tohex_out\$__bytes_tohex_$1"
         shift
     done
-    __shlibs_retvar "$1" "$__bytes_tohex_out"
+    shlibs.retvar "$1" "$__bytes_tohex_out"
 }

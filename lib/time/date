@@ -4,5 +4,5 @@ shlibs.import time.format
 # OUTVAR or printed.  This is time.format with an empty EPOCH.
 __time_date() {
     [ $# -ge 1 ] || return 2
-    __time_format '' "$1" "$2"
+    time.format '' "$1" "$2"
 }

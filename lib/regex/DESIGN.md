@@ -3,7 +3,7 @@
 One regex API for all shells, so `cmd.grep` and other libraries need not care which shell runs them.
 Each shell uses what it has built in; where it has nothing, a default file does the work.
 
-| function | meaning | default (sh) | `.bash` (`.bash3`), `.zsh` |
+| function | meaning | default (sh) | `.bash`, `.zsh` |
 |---|---|---|---|
 | `regex.match [-i] STRING ERE [MATCHVAR]` | status 0 when STRING contains a match of the POSIX ERE (leftmost, longest; not anchored), 1 when not; `-i` ignores case; MATCHVAR gets the matched text | awk `match()`, STRING and ERE passed through `ENVIRON` so awk does not read escapes in them; `-i` lower-cases both | `[[ =~ ]]`, nocasematch for `-i`; zsh with `emulate -L zsh -o bashrematch -o ksharrays` |
 | `regex.escape STRING [OUTVAR]` | STRING as an ERE matching exactly that text: a backslash before each of `\ . [ ] ( ) * + ? { } \| ^ $` | one file for every shell, a loop with `${s#?}` | |

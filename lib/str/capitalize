@@ -7,5 +7,5 @@ shlibs.import str.upper
 __str_capitalize() {
     __str_capitalize_r=${1#?}
     str.upper "${1%"$__str_capitalize_r"}" __str_capitalize_f
-    __shlibs_retvar "$2" "$__str_capitalize_f$__str_capitalize_r"
+    shlibs.retvar "$2" "$__str_capitalize_f$__str_capitalize_r"
 }

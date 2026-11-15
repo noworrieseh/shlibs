@@ -83,7 +83,7 @@ __cmd_tail() {
     done
     set -- "$__ctl_v" "$__ctl_out" "$__ctl_rc"
     __cmd_tail_clean
-    [ -z "$1" ] || __shlibs_retvar "$1" "$2" raw || return
+    [ -z "$1" ] || shlibs.retvar "$1" "$2" raw || return
     return "$3"
 }
 

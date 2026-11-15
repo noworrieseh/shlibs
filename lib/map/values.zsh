@@ -3,7 +3,7 @@ shlibs.import map.ismap
 # map.values NAME [OUTVAR]   the values, in OUTVAR as an array (like keys), or one per line
 __map_values() {
     setopt localoptions noksharrays
-    __map_ismap "$1" || return 2
+    map.ismap "$1" || return 2
     if [[ -n "$2" ]]; then
         shlibs.isvarname "$2" || return 2
         eval "$2=(\"\${(@vP)1}\")"

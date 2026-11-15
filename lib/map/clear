@@ -3,7 +3,7 @@
 shlibs.import map.common
 shlibs.import map.ismap
 __map_clear() {
-    __map_ismap "$1" || return 2
+    map.ismap "$1" || return 2
     eval "[ -z \"\${${1}__ro+x}\" ]" || return 1   # map.readonly
     local __amc_rest __amc_entry
     eval "__amc_rest=\$${1}__tab"

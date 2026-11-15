@@ -1,5 +1,5 @@
 
 # str.rtrim STRING [OUTVAR]   remove trailing white space
 __str_rtrim() {
-    __shlibs_retvar "$2" "${1%"${1##*[![:space:]]}"}"
+    shlibs.retvar "$2" "${1%"${1##*[![:space:]]}"}"
 }

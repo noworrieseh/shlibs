@@ -25,7 +25,7 @@ __path_realpath() {
         __pq_t=$(command readlink -- "$__pq_p") || { unset __pq_p __pq_i __pq_t; return 1; }
         case $__pq_t in
             /*) __pq_p=$__pq_t ;;
-            *)  __path_dirname -- "$__pq_p" __pq_d
+            *)  path.dirname -- "$__pq_p" __pq_d
                 __pq_p=$__pq_d/$__pq_t ;;
         esac
     done
@@ -34,8 +34,8 @@ __path_realpath() {
         __pq_d=$__pq_p
         __pq_b=
     else
-        __path_dirname -- "$__pq_p" __pq_d
-        __path_basename -- "$__pq_p" __pq_b
+        path.dirname -- "$__pq_p" __pq_d
+        path.basename -- "$__pq_p" __pq_b
     fi
 
     __pq_pwd=$PWD
@@ -56,5 +56,5 @@ __path_realpath() {
     set -- "$__pq_r" "$2" "$__pq_rc"
     unset __pq_p __pq_i __pq_t __pq_d __pq_b __pq_pwd __pq_old __pq_r __pq_rc
     [ "$3" = 0 ] || return 1
-    __shlibs_retvar "$2" "$1"
+    shlibs.retvar "$2" "$1"
 }

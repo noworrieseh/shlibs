@@ -57,5 +57,5 @@ __str_sub() {
         fi
     fi
     __str_sub_take "$1" "$__str_sub_st" "$__str_sub_ln"
-    __shlibs_retvar "$4" "$__str_sub_r"
+    shlibs.retvar "$4" "$__str_sub_r"
 }

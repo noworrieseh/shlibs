@@ -1,5 +1,8 @@
 # bash: printf's %(FORMAT)T formats the time without a process.
 
+# Written for bash 4.3+: an older bash runs the portable default instead.
+if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/time/format"; return; fi
+
 __time_format_impl() {
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
     local __tf_e __tf_rc __tf_now __tf_v
@@ -21,7 +24,7 @@ __time_format_impl() {
                     my @t = $ENV{TF_UTC} ? gmtime($ENV{TF_EPOCH}) : localtime($ENV{TF_EPOCH});
                     print POSIX::strftime($ENV{TF_FMT}, @t);
                 ' 2>/dev/null) || return 1
-                __shlibs_retvar "$3" "$__tf_v"
+                shlibs.retvar "$3" "$__tf_v"
                 return
                 ;;
         esac

@@ -15,12 +15,12 @@ __docopt_value() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
     local __dov_v="" __dov_n=0 __dov_i=0 __dov_e="" __dov_rc=0
-    if __map_has DOCOPT "$1"; then
-        __map_get DOCOPT "$1" __dov_v
-    elif __map_equals DOCOPT_TYPE "$1" list; then
-        __map_get DOCOPT "$1,#" __dov_n
+    if map.has DOCOPT "$1"; then
+        map.get DOCOPT "$1" __dov_v
+    elif map.equals DOCOPT_TYPE "$1" list; then
+        map.get DOCOPT "$1,#" __dov_n
         while [ "$__dov_i" -lt "${__dov_n:-0}" ]; do
-            __map_get DOCOPT "$1,$__dov_i" __dov_e
+            map.get DOCOPT "$1,$__dov_i" __dov_e
             if [ "$__dov_i" -eq 0 ]; then
                 __dov_v=$__dov_e
             else
@@ -33,7 +33,7 @@ $__dov_e"
         __dov_rc=1
     fi
     if [ -n "$2" ]; then
-        __shlibs_retvar "$2" "$__dov_v"
+        shlibs.retvar "$2" "$__dov_v"
     elif [ "$__dov_rc" = 0 ]; then
         printf '%s\n' "$__dov_v"
     fi

@@ -3,7 +3,7 @@
 | function | meaning |
 |---|---|
 | `sys.os [OUTVAR]` | normalised OS name: `linux`, `macos`, `windows` (msys, cygwin, mingw), `bsd` (free, open, net, dragonfly), `solaris` (and illumos), `haiku`, or `unknown` (status 1) |
-| `sys.archinfo` | load the read-only map `SYS_ARCHINFO` (lib/map) with the keys `name`, `bits`, `endian` (the values of `sys.arch`, `sys.bits`, `sys.endian`) and `os` (`sys.os`); status 1 when any is `unknown` |
+| `sys.archinfo` | load the read-only map `SYS_ARCHINFO` (lib/map) with the keys `name`, `bits`, `endian`, `distro` (the values of `sys.arch`, `sys.bits`, `sys.endian`, `sys.dist`) and `os` (`sys.os`); status 1 when any is `unknown` |
 | `sys.archinfo KEY [OUTVAR]` | one value (KEY is `name`, `bits`, `endian` or `os`); status 1 when it is `unknown`, 2 for a bad OUTVAR |
 | `sys.archinfo map MAPVAR` | copy `SYS_ARCHINFO` into a new, writable map MAPVAR (any name); status 1 when any value is `unknown`, 2 for a missing, bad or taken name |
 | `sys.arch [OUTVAR]` | normalised architecture from `uname -m`: `amd64`, `arm64`, `386`, `armv7`, `ppc`, `ppc64`, `ppc64le`; any other name passes through unchanged (`riscv64`, `s390x`, ...); `unknown` (status 1) when uname gives nothing |
@@ -14,6 +14,7 @@
 | `sys.nproc [OUTVAR]` | number of online CPUs; `1` with status 1 when no method works |
 | `sys.hostname [OUTVAR]` | the host name as `uname -n` gives it: `$HOSTNAME` in bash and `$HOST` in zsh (no process), else `uname -n`; status 1 when it cannot be found |
 | `sys.vendor [OUTVAR]` | hardware vendor in lower case: `apple` on macOS, else the DMI/SMBIOS system vendor (`dell inc.`, `lenovo`, `qemu`, ...); `unknown` (status 1) |
+| `sys.dist [OUTVAR]` | Linux distribution name from `/etc/os-release`: `debian`, `ubuntu`, `linuxmint`, `fedora`, `redhat`, `centos`, `rocky`, `almalinux`, `arch`, `alpine`, or `linux` when unknown; status 0; 1 when not Linux or `/etc/os-release` unreadable; 2 for a bad OUTVAR name |
 
 Every function except `sys.archinfo` and the predicates (`sys.bit64`, `sys.bit32`, `sys.little`, `sys.big`) prints its value, or stores it in OUTVAR. Status is 0 found,
 1 not found, 2 for a bad OUTVAR name. `shlibs.import sys` imports them all (`__init__`).

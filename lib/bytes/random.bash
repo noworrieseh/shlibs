@@ -1,6 +1,6 @@
 
 # See random.
-shlibs.import array.declare str.words
+shlibs.import array.global str.words
 
 __bytes_random() {
     [[ $# -eq 2 ]] || return 2

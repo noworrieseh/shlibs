@@ -19,7 +19,7 @@ __file_read() {
     fi
     set -- "$__frd_s" "$2"
     unset __frd_s __frd_l
-    __shlibs_retvar "$2" "$1" raw
+    shlibs.retvar "$2" "$1" raw
 }
 
 # read standard input into __frd_s

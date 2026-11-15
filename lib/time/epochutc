@@ -33,5 +33,5 @@ __time_epochutc() {
     [ "$__time_epochutc_s" -ge 0 ] && [ "$__time_epochutc_s" -le 59 ] || return 1
     __time_civil_ymd_to_days "$__time_epochutc_y" "$__time_epochutc_m" "$__time_epochutc_d"
     __time_epochutc_e=$((__time_civil_days * 86400 + __time_epochutc_h * 3600 + __time_epochutc_mi * 60 + __time_epochutc_s))
-    __shlibs_retvar "$__time_epochutc_out" "$__time_epochutc_e"
+    shlibs.retvar "$__time_epochutc_out" "$__time_epochutc_e"
 }

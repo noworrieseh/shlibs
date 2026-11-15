@@ -9,7 +9,7 @@ __env_names() {
     shlibs.isvarname "$1" || return 2
     local -a __enm_n
     __enm_n=( ${(ko)parameters[(R)*export*]} )
-    __array_clear "$1"
+    array.clear "$1"
     (( ${#__enm_n} )) || return 0
-    __array_push "$1" "${__enm_n[@]}"
+    array.push "$1" "${__enm_n[@]}"
 }

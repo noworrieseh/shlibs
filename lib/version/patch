@@ -10,5 +10,5 @@ __version_patch() {
     __version_split "$1" __vpt_c || return 2
     __version_pad "$__vpt_c" __vpt_p
     __vpt_p=${__vpt_p#*.*.}
-    __shlibs_retvar "$2" "${__vpt_p%%.*}"
+    shlibs.retvar "$2" "${__vpt_p%%.*}"
 }

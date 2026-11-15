@@ -1,5 +1,8 @@
 
 # See gcmopen.  bash 4.3+: the decryption in gcmseal.bash (from bashcurl's bash_crypto.sh).
+# Written for bash 4.3+: an older bash runs the portable default instead.
+if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/gcmopen"; return; fi
+
 shlibs.import crypto.gcmseal
 
 # crypto.gcmopen KEY IV AAD CIPHERTEXT TAG OUT   AES-128-GCM decryption; status 1 when the tag does not match

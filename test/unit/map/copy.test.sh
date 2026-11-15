@@ -24,11 +24,6 @@ test_copy_is_independent() {
     map.get D color r;  assert_eq red "$r" "copy unchanged"
 }
 
-test_copy_has_aliases() {
-    map.copy S D
-    eval 'D.get color r'   # an alias made at run time: eval, see map/DESIGN.md
-    assert_eq blue "$r"
-}
 
 test_empty_map() {
     map.declare E

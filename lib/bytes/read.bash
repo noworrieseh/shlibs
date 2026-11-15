@@ -1,6 +1,6 @@
 
 # See read.
-shlibs.import array.declare str.words
+shlibs.import array.global str.words
 
 __bytes_read_piece() {
     # append the byte values of $1 to __bytes_read_r

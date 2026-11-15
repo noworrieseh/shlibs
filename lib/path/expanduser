@@ -32,6 +32,6 @@ __path_expanduser() {
     esac
     set -- "$__px_r" "$2" "$__px_rc"
     unset __px_r __px_u __px_h __px_rc
-    __shlibs_retvar "$2" "$1" || return
+    shlibs.retvar "$2" "$1" || return
     return "$3"
 }

@@ -8,10 +8,10 @@ __str_rindex() {
     case $1 in
         *"$2"*)
             __str_rindex_p=${1%"$2"*}
-            __shlibs_retvar "$3" "${#__str_rindex_p}"
+            shlibs.retvar "$3" "${#__str_rindex_p}"
             ;;
         *)
-            __shlibs_retvar "$3" '' || return 2
+            shlibs.retvar "$3" '' || return 2
             return 1
             ;;
     esac

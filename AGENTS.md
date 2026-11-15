@@ -2,7 +2,8 @@
 
 A standard library of shell functions that hides the differences between shells,
 so scripts can call `str.trim`, `map.get`, `path.abspath` and the like without
-caring which shell runs them. Performance matters: prefer constant-time code and
+caring which shell runs them. `GUIDE.md` is the guide to writing shlibs code (scripts and modules);
+this file adds the rules for working on the repository. Performance matters: prefer constant-time code and
 avoid forking a subshell on hot paths.
 
 ## Supported shells
@@ -11,27 +12,40 @@ avoid forking a subshell on hot paths.
 
 | `SHLIBS_SHELL_INT` | shells |
 |---|---|
-| `bash` | bash 4.3+ |
-| `bash3` | bash 3.2 and 4.0 to 4.2: native indexed arrays, `[[ =~ ]]` and `printf -v`, but no namerefs, no associative arrays, no `${x,,}` |
+| `bash` | every bash, 3.2 to 5.x: the `.bash` files, each of which hands a bash too old for it the portable default (`shlibs.bashbefore`, below) |
 | `zsh` | zsh 5.9 |
 | `sh` | POSIX sh: today `/bin/sh` (on macOS bash 3.2 in POSIX mode, or any bash started with `--posix`); dash and ksh later. Only the default files load (and any `name.sh`) |
 
+There is no separate bash 3 file type any more. bash 3.2 and 4.0 to 4.2 (no namerefs, no associative
+arrays, no `${x,,}` before 4.0) still run in the test suite, as the `bash3` test shell (`/bin/bash` on
+macOS), and every `.bash` file must work there or step aside for the default.
+
 `SHLIBS_SHELL` is the shell's real name (`bash`, `zsh`): it stays `bash` in bash's POSIX mode, where
-`SHLIBS_SHELL_INT` is `sh`. The test framework labels its shells the same way (`bash`, `bash3`, `zsh`,
-`sh`; see `test/shells.conf`), and every unit test runs under `sh` too.
+`SHLIBS_SHELL_INT` is `sh`. The test framework labels its shells `bash`, `bash3` (bash 3.2), `zsh` and
+`sh` (see `test/shells.conf`), and every unit test runs under `sh` too.
 
 **File naming rule.** A function's implementation is a file in `lib/<library>/`. The file with no
 extension is the default and must work in every shell, including POSIX sh (no arrays, `[[ ]]`,
 `printf -v`, `${!x}`). `local` is the one exception: it is not POSIX, but bash, zsh, dash and busybox sh
 have it and the loader already needs it, so a default may keep its working values in `local`s rather
 than in globals (ksh93, which lacks it, will need its own handling when it is supported). A shell-specific version, used only when it is faster or needs
-different syntax, is `name.<SHLIBS_SHELL_INT>` (`name.bash`, `name.bash3`, `name.zsh`). If an
-implementation works everywhere except zsh there are two files, `name` and `name.zsh`. bash 3 uses the
-default unless a `.bash3` file exists, and `.bash3` is usually one line that sources `name.bash` when that
-code also works in bash 3. A variant that would only repeat another one sources it
-(`name.zsh` contains `. "${SHLIBS_LIB}/lib/name.bash"`) instead of copying it. Use extension files, not
-per-shell subdirectories, and keep every variant defining the same function name (`__lib_func`) and
-behaving the same.
+different syntax, is `name.<SHLIBS_SHELL_INT>` (`name.bash`, `name.zsh`). If an implementation works
+everywhere except zsh there are two files, `name` and `name.zsh`. A variant that would only repeat another
+one sources it (`name.zsh` contains `. "${SHLIBS_LIB}/lib/name.bash"`) instead of copying it. Use
+extension files, not per-shell subdirectories, and keep every variant defining the same function name
+(`__lib_func`) and behaving the same.
+
+**bash versions.** A `.bash` file is loaded by every bash, so it must say what it needs. How depends
+on the difference:
+
+| difference | where it goes |
+|---|---|
+| the file's whole approach needs a newer bash (associative arrays, namerefs: lib/map, the crypto libraries) | a guard at its top hands an older bash the portable default: `if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/map/get"; return; fi` |
+| one feature varies by version, same approach (`${x@a}` from 5.0, `exec {fd}<>` from 4.1, bash 3.2's `printf 'c` bug) | an `if shlibs.bashbefore ...; then ... else ... fi` in the file that defines the function one way or the other (`map/ismap.bash`, `net/open.bash`, `shlibs/printf.bash`) |
+
+Both run once, when the file is sourced, never per call. A zsh file that sources a `.bash` file passes
+through the guard (`shlibs.bashbefore` is false outside bash). Files written before this rule use 4.3
+(the old bash 3 boundary) in their guard; lower it where the code needs less.
 
 The `sh` target runs the defaults, but in bash: bash's POSIX mode still accepts `local`, `[[ ]]` and
 arrays, so it shows that a default behaves correctly, not that it is strictly POSIX. ksh and dash are
@@ -116,6 +130,14 @@ shlibs.import array path str.trim     # a whole library, or one module
   (about 750 us) while an output variable costs a few microseconds. To format text into a
   variable, use `shlibs.printf OUTVAR FORMAT ARG...`, never `v=$(printf ...)`: it is `printf -v` in
   bash and zsh and a fork-free printf in sh (see lib/shlibs/DESIGN.md).
+- **Call other modules by their public names** (`map.get`, `str.trim`, `shlibs.retvar`), never by
+  their functions (`__map_get`), and import each module a file calls at the top of that file: an
+  alias expands only in code read after it exists, so the import must come before the functions
+  that use it. Call a `__lib_func` directly only where there is no alias to use: internal helpers
+  that have no public name (`__version_split`, `__map_find`), a function of the same module (its
+  alias is made only after its file is read; a per-shell file that sources the default counts as
+  the same module), the shlibs bootstrap in lib/shlibs, and places that need a function's name
+  rather than a call (`SHLIBS_ALIAS=__map_global`, `command -v __tls_fetch`).
 - Validate output-variable names before assigning (letters, digits, underscore, not
   starting with a digit) and return 2 on a bad one: `shlibs.isvarname NAME || return 2`, or
   `[ -z "$OUTVAR" ] || shlibs.isvarname "$OUTVAR" || return 2` for an optional OUTVAR. Do
@@ -124,7 +146,7 @@ shlibs.import array path str.trim     # a whole library, or one module
   values in `local`s and return results through the exit status and caller-named output variables
   (lib/version is written this way). Prefix locals in functions that take caller-supplied variable
   names (`__map_ref`, not `_arr`), so a caller's variable cannot collide with them.
-- Library code outside the per-shell files (`*.bash`, `*.bash3`, `*.zsh`) must not test
+- Library code outside the per-shell files (`*.bash`, `*.zsh`) must not test
   for a shell or use shell-only syntax. Put the difference in shlibs: a per-shell file
   variant, or `shlibs.compat` for code written in bash style. Functions that `shlibs.compat`
   code calls (`map.*`, `array.*`, `str.*`) must work under its zsh options too: use
@@ -170,7 +192,7 @@ failure. A test file lives at `test/unit/<library>/<function>.test.sh`:
 
 ```sh
 # import: map
-setup() { map.declare T; }                       # optional; teardown() too
+setup() { map.global T; }                       # optional; teardown() too
 test_roundtrip() {
     map.set T color blue
     map.get T color r
@@ -202,7 +224,7 @@ or a per-shell variant of it.
 
 ```sh
 test_perf() {
-    map.declare T; map.set T color blue
+    map.global T; map.set T color blue
     assert_perf 50 500 'map.get T color r'       # at most 50 us per call, over 500 calls
 }
 ```
@@ -215,7 +237,7 @@ test_perf() {
 - Budget: about 4 times the measured cost (8 times for work that grows with the input), rounded up to 50, 100, 250, 500,
   1000, 2500 ... and at least 50 for a call that runs no process. 50 us is far below one fork (about
   750 us), so a budget that tight catches a subshell or external command added to a hot path. Where a shell runs a
-  slower implementation (bash3 using the portable map, or `tr` for `str.lower`), give that shell its own
+  slower implementation (bash 3.2 using the portable map, or `tr` for `str.lower`), give that shell its own
   budget with a `case $TEST_SHELL` and say why in a comment. When a function gets faster, lower its budget.
 - `TEST_PERF_SCALE` (`run.sh -p`) multiplies every budget: use it on slow hardware (a G5) rather than
   raising budgets in the tests.

@@ -8,5 +8,5 @@
 shlibs.import map.istrue
 __docopt_enabled() {
     [ $# -eq 1 ] || return 2
-    __map_istrue DOCOPT "$1"
+    map.istrue DOCOPT "$1"
 }

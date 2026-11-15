@@ -1,0 +1,34 @@
+
+# array.local NAME...   make each NAME an empty array local to the function that runs it, the same way
+# in every shell: write `array.local A` where you would write `local A`, inside a function, then fill
+# it with array.push (array.local takes names only, as local does).
+#
+#   f() {
+#       array.local files
+#       array.push files a.txt b.txt
+#   }                                   # files is gone when f returns (bash, bash 3, zsh)
+#
+# bash (4.3+ and 3.2) and zsh (local.bash, local.zsh): array.local is an alias whose
+# text is `local -a`, so the shell reads `array.local A` as `local -a A` in the function itself: a
+# real local array.  Like `local`, it works only inside a function.
+#
+# This default (sh): POSIX sh has no arrays, and an emulated array is several variables (NAME__a_n,
+# NAME__a_0 ...) that one `local` cannot cover, so the array is global there: array.local creates it
+# with array.global, or empties it when it is already an array (so a function that runs array.local
+# each time it is called works). It outlives the function, and functions that call each other share
+# an array of the same name; array.undeclare it before returning where that matters.
+# Status 0; 1 when NAME is taken by something that is not an array; 2 for a bad name or no NAME.
+shlibs.import array.global
+shlibs.import array.isarray
+shlibs.import array.clear
+__array_local() {
+    [ $# -ge 1 ] || return 2
+    local __arlo_n
+    for __arlo_n in "$@"; do
+        if array.isarray "$__arlo_n"; then
+            array.clear "$__arlo_n"
+        else
+            array.global "$__arlo_n" || return
+        fi
+    done
+}

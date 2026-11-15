@@ -23,8 +23,8 @@ __file_cleanup() {
     done
     for __fcl_p in "$@"; do
         case $__fcl_p in
-            /*) __array_push __file_cleanup_paths "$__fcl_p" ;;
-            *)  __array_push __file_cleanup_paths "$PWD/$__fcl_p" ;;
+            /*) array.push __file_cleanup_paths "$__fcl_p" ;;
+            *)  array.push __file_cleanup_paths "$PWD/$__fcl_p" ;;
         esac
     done
     unset __fcl_p
@@ -55,10 +55,10 @@ __file_cleanup_grab() {
 }
 
 __file_cleanup_run() {
-    __array_length __file_cleanup_paths __fcl_n
+    array.length __file_cleanup_paths __fcl_n
     while [ "$__fcl_n" -gt 0 ]; do
         __fcl_n=$((__fcl_n - 1))
-        __array_get __file_cleanup_paths "$__fcl_n" __fcl_p
+        array.get __file_cleanup_paths "$__fcl_n" __fcl_p
         command rm -rf -- "$__fcl_p"
     done
     unset __fcl_n __fcl_p

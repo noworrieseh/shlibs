@@ -5,10 +5,10 @@ __array_randelement() {
     local __arr_n __arr_r __arr_v
     eval "__arr_n=\${${1}__a_n:-0}"
     if [ "$__arr_n" -eq 0 ]; then
-        [ -z "$2" ] || __shlibs_retvar "$2" ""
+        [ -z "$2" ] || shlibs.retvar "$2" ""
         return 1
     fi
     __arr_r=$(od -An -N4 -tu4 /dev/urandom | tr -d ' \n')
     eval "__arr_v=\$${1}__a_$((__arr_r % __arr_n))"
-    __shlibs_retvar "$2" "$__arr_v"
+    shlibs.retvar "$2" "$__arr_v"
 }

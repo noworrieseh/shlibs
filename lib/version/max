@@ -11,24 +11,24 @@ __version_max() {
     shlibs.isvarname "$1" || return 2
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
     local __vmx_n __vmx_i=1 __vmx_e __vmx_best __vmx_r
-    __array_length "$1" __vmx_n
+    array.length "$1" __vmx_n
     if [ "$__vmx_n" = 0 ]; then
-        [ -z "$2" ] || __shlibs_retvar "$2" ""
+        [ -z "$2" ] || shlibs.retvar "$2" ""
         return 1
     fi
-    __array_get "$1" 0 __vmx_best
+    array.get "$1" 0 __vmx_best
     if ! __version_split "$__vmx_best"; then
-        [ -z "$2" ] || __shlibs_retvar "$2" ""
+        [ -z "$2" ] || shlibs.retvar "$2" ""
         return 2
     fi
     while [ "$__vmx_i" -lt "$__vmx_n" ]; do
-        __array_get "$1" "$__vmx_i" __vmx_e
+        array.get "$1" "$__vmx_i" __vmx_e
         if ! __version_cmp "$__vmx_e" "$__vmx_best" __vmx_r; then
-            [ -z "$2" ] || __shlibs_retvar "$2" ""
+            [ -z "$2" ] || shlibs.retvar "$2" ""
             return 2
         fi
         [ "$__vmx_r" != 1 ] || __vmx_best=$__vmx_e
         __vmx_i=$((__vmx_i + 1))
     done
-    __shlibs_retvar "$2" "$__vmx_best"
+    shlibs.retvar "$2" "$__vmx_best"
 }

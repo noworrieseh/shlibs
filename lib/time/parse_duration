@@ -152,5 +152,5 @@ __time_parse_duration() {
         [ "$__time_parse_duration_seen" = 1 ] || return 1
     fi
     __time_parse_duration_total=$((__time_parse_duration_total * __time_parse_duration_sign))
-    __shlibs_retvar "$2" "$__time_parse_duration_total"
+    shlibs.retvar "$2" "$__time_parse_duration_total"
 }

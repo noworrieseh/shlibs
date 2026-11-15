@@ -15,7 +15,7 @@ __file_ensureline() {
     __file_writable "$1" || return 1
     __fel_s=
     if [ -e "$1" ]; then
-        __file_read "$1" __fel_s || { unset __fel_s; return 1; }
+        file.read "$1" __fel_s || { unset __fel_s; return 1; }
     fi
     case '
 '$__fel_s'

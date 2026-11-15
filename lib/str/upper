@@ -4,5 +4,5 @@
 # keeps trailing newlines, which $(...) would otherwise drop.
 __str_upper() {
     __str_upper_v=$(printf '%s.' "$1" | tr '[:lower:]' '[:upper:]')
-    __shlibs_retvar "$2" "${__str_upper_v%.}"
+    shlibs.retvar "$2" "${__str_upper_v%.}"
 }

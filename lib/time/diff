@@ -9,5 +9,5 @@ __time_diff() {
     __time_diff_a=$__str_isint_d
     __str_isint_n "$2" || return 2
     __time_diff_b=$__str_isint_d
-    __shlibs_retvar "$3" "$((__time_diff_a - __time_diff_b))"
+    shlibs.retvar "$3" "$((__time_diff_a - __time_diff_b))"
 }

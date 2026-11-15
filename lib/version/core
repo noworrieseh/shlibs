@@ -9,5 +9,5 @@ __version_core() {
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
     local __vco_c
     __version_split "$1" __vco_c || return 2
-    __shlibs_retvar "$2" "$__vco_c"
+    shlibs.retvar "$2" "$__vco_c"
 }

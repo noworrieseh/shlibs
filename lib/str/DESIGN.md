@@ -4,7 +4,7 @@ Functions that produce a string take an optional last argument, OUTVAR: the resu
 or printed with a newline when OUTVAR is left out (see "Return values" in AGENTS.md). Use OUTVAR on hot
 paths: `$(...)` costs a subshell (about 750 us in bash) and drops trailing newlines, while OUTVAR costs a
 few microseconds and keeps the value exactly. Tests (`str.eq`, `str.isint`, ...) only set their status.
-The file with no extension works in every POSIX shell; `.bash`, `.bash3` and `.zsh` exist only where the
+The file with no extension works in every POSIX shell; `.bash` and `.zsh` exist only where the
 shell can do it faster or needs other syntax. When two variants exist they must behave identically.
 
 Conventions for every function:
@@ -31,7 +31,7 @@ Conventions for every function:
 |---|---|---|
 | `str.eq S1 S2` | equal; literal, glob characters are not patterns | default |
 | `str.ieq S1 S2` | equal ignoring case | default: equal or different-length strings are settled at once, otherwise both go through `str.lower` (a process each in `sh` and bash 3) |
-| `str.lt S1 S2`, `str.gt S1 S2` | S1 sorts before (after) S2 in byte order, the order `array.sort` uses (`B` before `a`, `10` before `9`) | default runs `expr` (one process: test(1) has no ordering in POSIX); `.bash` (`.bash3`, `.zsh` source it) uses `[[ < ]]` with `local LC_ALL=C`; `gt` calls `lt` |
+| `str.lt S1 S2`, `str.gt S1 S2` | S1 sorts before (after) S2 in byte order, the order `array.sort` uses (`B` before `a`, `10` before `9`) | default runs `expr` (one process: test(1) has no ordering in POSIX); `.bash` (`.zsh` sources it) uses `[[ < ]]` with `local LC_ALL=C`; `gt` calls `lt` |
 | `str.startswith S PREFIX`, `str.endswith S SUFFIX`, `str.contains S SUB` | literal; an empty PREFIX, SUFFIX or SUB is always found | default |
 | `str.match S PAT` | the whole of S matches the glob PAT | default; `.zsh` (`${~2}`) |
 | `str.isempty S` | S is empty; status 2 for no argument, so an unquoted empty variable is caught | default |
@@ -48,7 +48,7 @@ All tests return 2 unless given exactly the arguments shown.
 | `str.len S [OUTVAR]` | length in characters | default (`${#1}`) |
 | `str.index S SUB [OUTVAR]`, `str.rindex S SUB [OUTVAR]` | 0-based position of the first (last) SUB; status 1 if absent. An empty SUB is at 0 (at the end) | default |
 | `str.count S SUB [OUTVAR]` | non-overlapping occurrences from the left (`aaaa` holds `aa` twice); an empty SUB gives length + 1, as in Python | default |
-| `str.sub S START LEN [OUTVAR]` | LEN characters from START. Negative START counts from the end; LEN empty means to the end, negative LEN stops that many before the end (bash's `${s:START:LEN}`). Out-of-range positions are clamped, never an error | default cuts with a pattern of N `?` built by doubling; `.bash` (`.bash3`, `.zsh` source it) replaces only `__str_sub_take` with `${1:$2:$3}` |
+| `str.sub S START LEN [OUTVAR]` | LEN characters from START. Negative START counts from the end; LEN empty means to the end, negative LEN stops that many before the end (bash's `${s:START:LEN}`). Out-of-range positions are clamped, never an error | default cuts with a pattern of N `?` built by doubling; `.bash` (`.zsh` sources it) replaces only `__str_sub_take` with `${1:$2:$3}` |
 | `str.field S DELIM N [OUTVAR]` | field N (1-based, as in cut and awk); status 1 when S has fewer fields; empty DELIM is status 2 | default |
 | `str.ord S [OUTVAR]` | value 0-255 of the first byte of S, in the C locale (`é` gives 195) | one file: `shlibs.printf '%d' "'c"` |
 
@@ -92,15 +92,15 @@ All tests return 2 unless given exactly the arguments shown.
 |---|---|---|
 | `str.split S DELIM [ARRAYVAR]` | the parts into ARRAYVAR, or printed one per line. Empty parts are kept (`a,,b`; a trailing DELIM gives a trailing empty part); an empty DELIM gives the whole string | default: the parts are collected in the function's positional parameters, the one list POSIX has, then `array.push`ed |
 | `str.lines S ARRAYVAR` | the lines of S; a final newline does not start another line; the empty string has none | default, uses `str.split` |
-| `str.words S ARRAYVAR` | split on white space (space, tab, newline), empty fields dropped | default `set -- $1` with `set -f`; `.bash`, `.bash3`, `.zsh` build the native array |
+| `str.words S ARRAYVAR` | split on white space (space, tab, newline), empty fields dropped | default `set -- $1` with `set -f`; `.bash`, `.zsh` build the native array |
 | `str.partition S DELIM HEADVAR TAILVAR`, `str.rpartition ...` | split at the first (last) DELIM; status 1 when absent, with HEAD = S (`rpartition`: TAIL = S) and the other empty, as Python does | default |
 
 ### Regular expressions
 
 | function | meaning | files |
 |---|---|---|
-| `str.regex S REGEX [OUTVAR]` | capture group 1 (empty if none) in OUTVAR or printed; status 0 match, 1 no match, 2 bad OUTVAR or REGEX | default `sed -E` (two processes); `.bash`, `.bash3` (`[[ =~ ]]`, `BASH_REMATCH`), `.zsh` (`$match`) |
-| `str.rematch S REGEX ARRAYVAR` | the match (element 0) and every group (1, 2, ...; empty when it took no part) into ARRAYVAR | default `sed -E`, at most nine groups; `.bash`, `.bash3` (`BASH_REMATCH`), `.zsh` (`$MATCH`, `$match`) |
+| `str.regex S REGEX [OUTVAR]` | capture group 1 (empty if none) in OUTVAR or printed; status 0 match, 1 no match, 2 bad OUTVAR or REGEX | default `sed -E` (two processes); `.bash` (`[[ =~ ]]`, `BASH_REMATCH`), `.zsh` (`$match`) |
+| `str.rematch S REGEX ARRAYVAR` | the match (element 0) and every group (1, 2, ...; empty when it took no part) into ARRAYVAR | default `sed -E`, at most nine groups; `.bash` (`BASH_REMATCH`), `.zsh` (`$MATCH`, `$match`) |
 | `str.resub S REGEX REP [OUTVAR]` | every match replaced by REP in sed syntax (`&`, `\1` to `\9`, `\&`, `\\`); status 0 whether or not it matched, 2 for a bad REGEX or REP | one file: `sed -E` in every shell (see Decisions) |
 
 The `sed` versions treat S line by line (`^` and `$` match at each line), and S must not hold the bytes
@@ -123,7 +123,7 @@ The `sed` versions treat S line by line (`^` and `$` match at each line), and S 
   redefines that helper, so the logic exists once.
 - **No `$(printf)`.** `ord`, `chr`, `urlencode`, `urldecode` and the marker bytes of `regex`, `rematch` and
   `resub` format through `shlibs.printf` (lib/shlibs/DESIGN.md): `printf -v` in bash and zsh, a printf in
-  shell code in `sh`. They used to have `.bash`, `.bash3` and `.zsh` files only to swap `$(printf)` for
+  shell code in `sh`. They used to have `.bash` and `.zsh` files only to swap `$(printf)` for
   `printf -v`; those were removed, and `sh` lost a subshell per call (`ord` 0.75 ms to about 0.24 ms).
 - **No `${s/PAT/REP}` anywhere** (only `${s//PAT}` with an empty replacement in `stripall.bash` and
   `.zsh`). It differs between shells: a PAT from a variable that starts with `#` or `%` is an anchor in

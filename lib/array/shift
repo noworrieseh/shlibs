@@ -5,7 +5,7 @@ __array_shift() {
     local __arh_n __arh_v __arh_i=1
     eval "__arh_n=\${${1}__a_n:-0}"
     if [ "$__arh_n" -eq 0 ]; then
-        [ -z "$2" ] || __shlibs_retvar "$2" ""
+        [ -z "$2" ] || shlibs.retvar "$2" ""
         return 1
     fi
     eval "__arh_v=\$${1}__a_0"
@@ -16,5 +16,5 @@ __array_shift() {
     __arh_n=$((__arh_n - 1))
     eval "unset ${1}__a_$__arh_n"
     eval "${1}__a_n=$__arh_n"
-    __shlibs_retvar "$2" "$__arh_v"
+    shlibs.retvar "$2" "$__arh_v"
 }

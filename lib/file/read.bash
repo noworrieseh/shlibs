@@ -11,5 +11,5 @@ __file_read() {
         [[ -d "$1" || ! -r "$1" ]] && return 1
         IFS= read -r -d '' __frd_s < "$1"
     fi
-    __shlibs_retvar "$2" "$__frd_s" raw
+    shlibs.retvar "$2" "$__frd_s" raw
 }

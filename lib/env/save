@@ -40,6 +40,6 @@ __env_save() {
     done
     set -- "$__esv_f" "$__esv_out" "$__esv_rc"
     unset __esv_f __esv_n __esv_out __esv_rc __esv_s __esv_e __esv_c
-    __file_write "$1" "$2" || return 1
+    file.write "$1" "$2" || return 1
     return "$3"
 }

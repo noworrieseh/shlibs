@@ -1,11 +1,11 @@
 
-shlibs.import array.declare str.words
+shlibs.import array.global str.words
 
 # bytes.random COUNT ARRAYVAR   COUNT random bytes from /dev/urandom, suitable for keys and nonces,
 # into the byte array ARRAYVAR (created or replaced).  Status 1 when /dev/urandom cannot be read,
 # 2 when COUNT is not a whole number, for a bad name, or not exactly two arguments.
 #
-# Portable default: od -N, one process.  random.bash (random.bash3 sources it) reads with
+# Portable default: od -N, one process.  random.bash reads with
 # read -r -d '' -n, without a process: read stops either at a NUL, which stands for a 0 byte, or
 # after the bytes still wanted.  zsh's read has other options, so zsh uses the default.
 __bytes_random() {

@@ -4,6 +4,9 @@
 # time checks, and RSA PKCS#1 v1.5, RSA-PSS (SHA-256), ECDSA P-256 and P-384 signatures.  The tls
 # module uses the internal functions (__x509_tls_certificate_message, __x509_verify_peer_chain,
 # __x509_verify_certificate_verify); x509.verify checks a PEM chain file.  Errors in X509_ERROR.
+# Written for bash 4.3+: an older bash runs the portable default instead.
+if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/x509/verify"; return; fi
+
 shlibs.import crypto.util crypto.sha256 crypto.sha384
 
 __X509_RADIX=67108864
@@ -524,7 +527,7 @@ __x509_cert_parse() { # DER_ARRAY
 
 __x509_sha256_bytes() { # BYTES OUT
   local -n _sh_in=$1 _sh_out=$2
-  __crypto_sha256 _sh_in _sh_out
+  crypto.sha256 _sh_in _sh_out
 }
 
 __x509_rsa_public_op() { # N E SIGNATURE_BYTES OUT_BYTES
@@ -565,7 +568,7 @@ __x509_mgf1_sha256() { # SEED LENGTH OUT
   _mg_out=(); counter=0
   while ((${#_mg_out[@]}<needed)); do
     msg=("${_mg_seed[@]}" $(((counter>>24)&255)) $(((counter>>16)&255)) $(((counter>>8)&255)) $((counter&255)))
-    __crypto_sha256 msg digest
+    crypto.sha256 msg digest
     take=${#digest[@]}; (( ${#_mg_out[@]}+take>needed )) && take=$((needed-${#_mg_out[@]}))
     _mg_out+=("${digest[@]:0:take}"); counter=$((counter+1))
   done
@@ -988,7 +991,7 @@ __x509_rsa_verify_pss_sha256() { # N E SIGNATURE MESSAGE_HASH
   salt=("${db[@]:$((i+1))}")
   (( ${#salt[@]}==32 )) || return 1
   mprime=(0 0 0 0 0 0 0 0 "${_ps_mhash[@]}" "${salt[@]}")
-  __crypto_sha256 mprime check
+  crypto.sha256 mprime check
   __crypto_eq h check
 }
 
@@ -1109,9 +1112,9 @@ __x509_cert_signature_check() { # CHILD_DER_ARRAY ISSUER_KEY_TYPE ISSUER_KEY_1 I
   local -a digest=()
   __x509_cert_parse _csc_der || return 1
   if [[ $__X509_CERT_SIG_OID == 1.2.840.10045.4.3.3 ]]; then
-    __crypto_sha384 __X509_CERT_TBS digest
+    crypto.sha384 __X509_CERT_TBS digest
   else
-    __crypto_sha256 __X509_CERT_TBS digest
+    crypto.sha256 __X509_CERT_TBS digest
   fi
   local verify_rc=0
   if [[ $__X509_CERT_SIG_OID == 1.2.840.113549.1.1.11 && $issuer_type == rsa ]]; then
@@ -1250,28 +1253,28 @@ __x509_verify_certificate_verify() { # SCHEME MESSAGE_TRANSCRIPT HASH_SIGNATURE
   local -n _vcv_transcript=$2 _vcv_sig=$3
   local -a th=() signed=() prefix=() checkhash=()
   local i
-  __crypto_sha256 _vcv_transcript th
+  crypto.sha256 _vcv_transcript th
   for ((i=0;i<64;i++)); do prefix+=(32); done
   local -a ctx=()
   local s='TLS 1.3, server CertificateVerify'
   local j cp
   for ((j=0;j<${#s};j++)); do printf -v cp '%d' "'${s:j:1}"; ctx+=("$cp"); done
   signed=("${prefix[@]}" "${ctx[@]}" 0 "${th[@]}")
-  __crypto_sha256 signed checkhash
+  crypto.sha256 signed checkhash
   case $scheme in
     2052) __x509_rsa_verify_pss_sha256 __X509_RSA_N __X509_RSA_E _vcv_sig checkhash ;;
     1025) __x509_rsa_verify_pkcs1_sha256 __X509_RSA_N __X509_RSA_E _vcv_sig checkhash ;;
     1027) __x509_ecdsa_verify_p256_sha256 __X509_EC_QX __X509_EC_QY _vcv_sig checkhash ;;
     1283)
       local -a checkhash384=()
-      __crypto_sha384 _vcv_transcript th
+      crypto.sha384 _vcv_transcript th
       local -a signed384=()
       signed384=()
       for ((i=0;i<64;i++)); do signed384+=(32); done
       s='TLS 1.3, server CertificateVerify'
       for ((j=0;j<${#s};j++)); do printf -v cp '%d' "'${s:j:1}"; signed384+=("$cp"); done
       signed384+=(0 "${th[@]}")
-      __crypto_sha384 signed384 checkhash384
+      crypto.sha384 signed384 checkhash384
       if ((${#__X509_EC_QX[@]}==32)); then
         local -a checkhash256=("${checkhash384[@]:0:32}")
         __x509_ecdsa_verify_p256_sha256 __X509_EC_QX __X509_EC_QY _vcv_sig checkhash256

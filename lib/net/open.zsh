@@ -7,5 +7,5 @@ __net_open() {
     shlibs.isvarname "$3" || return 2
     local REPLY
     ztcp "$1" "$2" 2>/dev/null || return 1
-    __shlibs_retvar "$3" "$REPLY"
+    shlibs.retvar "$3" "$REPLY"
 }

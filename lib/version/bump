@@ -27,7 +27,7 @@ __version_bump() {
         done
         case .$__vbu_x in
             *.[123456789]*) ;;
-            *) __shlibs_retvar "$3" "$__vbu_v$__vbu_in"; return 0 ;;
+            *) shlibs.retvar "$3" "$__vbu_v$__vbu_in"; return 0 ;;
         esac
         __vbu_k=0
     fi
@@ -41,5 +41,5 @@ __version_bump() {
         fi
         __vbu_out=$__vbu_out${__vbu_out:+.}$__vbu_x __vbu_k=$((__vbu_k + 1))
     done
-    __shlibs_retvar "$3" "$__vbu_v$__vbu_out"
+    shlibs.retvar "$3" "$__vbu_v$__vbu_out"
 }

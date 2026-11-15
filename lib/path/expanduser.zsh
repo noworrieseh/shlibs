@@ -24,6 +24,6 @@ __path_expanduser() {
                     fi ;;
             esac ;;
     esac
-    __shlibs_retvar "$2" "$__pxz_r" || return
+    shlibs.retvar "$2" "$__pxz_r" || return
     return $__pxz_rc
 }

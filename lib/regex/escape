@@ -17,5 +17,5 @@ __regex_escape() {
     done
     set -- "$__rxe_o" "$2"
     unset __rxe_t __rxe_o __rxe_c
-    __shlibs_retvar "$2" "$1"
+    shlibs.retvar "$2" "$1"
 }

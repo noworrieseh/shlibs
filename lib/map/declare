@@ -1,21 +1,4 @@
 
-# map.declare NAME   create an empty map and the NAME.get, NAME.set, ... aliases.
-# Status 0; 1 when NAME is already taken (a variable, or a map: undeclare it first); 2 for a bad name.
-#
-# Portable default: a map is the variables NAME__tab, NAME__n and NAME__itemN_v, so NAME is taken when
-# NAME or NAME__tab is set. (POSIX sh cannot see a variable that is declared but has no value, nor an
-# empty bash 3 array: those are not detected.)
-shlibs.import map.undeclare
-shlibs.import map.common
-__map_declare() {
-    __map_check "$1" || return 2
-    local __amd_x __amd_f
-    eval "__amd_x=\${$1+x}\${${1}__tab+x}"
-    [ -z "$__amd_x" ] || return 1
-    eval "${1}__tab="
-    eval "${1}__n=0"
-    for __amd_f in get set delete keys values has equals istrue isfalse; do
-        alias "$1.$__amd_f=__map_$__amd_f $1"
-    done
-    alias "$1.undeclare=__map_undeclare $1"
-}
+# map.declare NAME   the old name of map.global, kept for now: the same function.
+shlibs.import map.global
+SHLIBS_ALIAS=__map_global

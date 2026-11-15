@@ -18,11 +18,11 @@ __str_field() {
         case $__str_field_s in
             *"$2"*) __str_field_s=${__str_field_s#*"$2"} ;;
             *)
-                __shlibs_retvar "$4" '' || return 2
+                shlibs.retvar "$4" '' || return 2
                 return 1
                 ;;
         esac
         __str_field_n=$((__str_field_n - 1))
     done
-    __shlibs_retvar "$4" "${__str_field_s%%"$2"*}"
+    shlibs.retvar "$4" "${__str_field_s%%"$2"*}"
 }

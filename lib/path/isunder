@@ -9,8 +9,8 @@ shlibs.import path.abspath
 # it the results of path.realpath.
 __path_isunder() {
     [ -n "$1" ] && [ -n "$2" ] || return 1
-    __path_abspath "$1" __pu_p
-    __path_abspath "$2" __pu_d
+    path.abspath "$1" __pu_p
+    path.abspath "$2" __pu_d
     case $__pu_d in
         /)  __pu_rc=0 ;;
         *)  case $__pu_p in

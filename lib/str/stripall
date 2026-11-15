@@ -6,5 +6,5 @@ shlibs.import str.replaceall
 __str_stripall() {
     __str_stripall_v=$1
     str.replaceall __str_stripall_v "$2" ''
-    __shlibs_retvar "$3" "$__str_stripall_v"
+    shlibs.retvar "$3" "$__str_stripall_v"
 }

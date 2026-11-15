@@ -14,7 +14,7 @@
 #
 # Status 0; 1 when the value asked for (KEY), or any value (no argument, map), is unknown; 2 for a
 # first argument that is not name, bits, endian, os or map, a bad OUTVAR, a missing, bad or taken MAPVAR
-# (map.declare refuses a taken name), or more than two arguments.
+# (map.global refuses a taken name), or more than two arguments.
 #
 # The first call reads uname -m (plus getconf LONG_BIT or od(1) only for a name the tables below do
 # not know) and $OSTYPE (or uname -s where the shell does not set it: sh), fills SYS_ARCHINFO and makes it read-only with map.readonly: map.set and the other
@@ -23,6 +23,7 @@
 # are sys.archinfo KEY.
 
 shlibs.import map
+shlibs.import sys.dist
 
 # __sys_os_norm RAW   map a uname -s or $OSTYPE string to a sys.os name in __sys_os_n.
 # Status 0, or 1 for "unknown".
@@ -82,6 +83,38 @@ __sys_endian_norm() {
     return 0
 }
 
+__sys_distro_norm() {
+    local _d
+    if [ -r /etc/os-release ]; then
+        while IFS= read -r _l; do
+            case "$_l" in
+                ID=*)    _d="${_l#ID=}" ;;
+                ID_LIKE=*) _d="${_l#ID_LIKE=}" ;;
+            esac
+            case "$_d" in
+                *\"*)    _d="${_d#\"}"   ; _d="${_d%\"}" ;;
+            esac
+            case "$_d" in
+                debian)   _d=debian ;;
+                ubuntu)   _d=ubuntu ;;
+                linuxmint) _d=linuxmint ;;
+                fedora)   _d=fedora ;;
+                redhat)   _d=redhat ;;
+                centos)   _d=centos ;;
+                rocky)    _d=rocky ;;
+                almalinux) _d=almalinux ;;
+                arch)     _d=arch ;;
+                alpine)   _d=alpine ;;
+                *)        _d=linux ;;
+            esac
+        done < /etc/os-release
+    else
+        _d=linux
+    fi
+    __sys_distro_v="$_d"
+    #printf '%s' "$_d"
+}
+
 # __sys_archinfo_load [RAW [OSRAW]]   fill SYS_ARCHINFO, once, and make it read-only. With RAW (a
 # uname -m string, possibly empty) it reloads from RAW instead of uname, and with OSRAW (a uname -s or
 # $OSTYPE string) takes the OS from it instead of $OSTYPE or uname -s. Tests set __sys_archinfo_rw first so
@@ -106,13 +139,15 @@ __sys_archinfo_load() {
             *)      __sys_endian_n=unknown ;;
         esac
     fi
+    __sys_distro_norm
     if [ -z "$__sys_archinfo_made" ]; then
-        map.declare SYS_ARCHINFO
+        map.global SYS_ARCHINFO
         __sys_archinfo_made=1
     fi
     map.set SYS_ARCHINFO name "$__sys_arch_n"
     map.set SYS_ARCHINFO bits "$__sys_bits_n"
     map.set SYS_ARCHINFO endian "$__sys_endian_n"
+    map.set SYS_ARCHINFO distro "$__sys_distro_v"
     if [ $# -ge 2 ]; then
         __sys_os_norm "$2"
     else
@@ -136,7 +171,7 @@ __sys_archinfo() {
             [ $# -eq 0 ] || return 2
             return "$__sys_archinfo_rc"
             ;;
-        name|bits|endian|os)
+        name|bits|endian|os|distro)
             [ -z "$2" ] || shlibs.isvarname "$2" || return 2
             map.get SYS_ARCHINFO "$1" __sys_archinfo_v
             if [ -n "$2" ]; then

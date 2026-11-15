@@ -1,3 +1,0 @@
-
-# bash 3.2 has $RANDOM and reseeds it in subshells: same as bash.
-. "${SHLIBS_LIB}/rand/rand.bash"

@@ -5,9 +5,9 @@
 # array.* array (see lib/array).  Returns 2 for a bad ARRAYVAR name.
 #
 # Portable default: it builds the array with __array_fill from lib/array/declare, which replaces an
-# existing array (lib/array is imported by str/__init__).  The .bash, .bash3 and .zsh versions
+# existing array (lib/array is imported by str/__init__).  The .bash and .zsh versions
 # make the native array directly, which is the same thing in those shells.
-shlibs.import array.declare
+shlibs.import array.global
 __str_words() {
     shlibs.isvarname "$2" || return 2
     __str_words_name=$2
