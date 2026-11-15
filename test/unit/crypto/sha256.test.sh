@@ -10,10 +10,14 @@ test_vectors() {
 }
 test_block_boundaries() {
     for c in 55:9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318 \
+             56:b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a \
              64:ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb \
              65:635361c48bb9eab14198e76ea8ab7f1a41685d6ad62aa9146d301d4f17eb0ae0; do
         array.repeat I "${c%%:*}" 97; crypto.sha256 I O; assert_eq "${c#*:}" "$(hx O)" "length ${c%%:*}"
     done
+}
+test_same_array() {
+    h 616263 I; crypto.sha256 I I; assert_eq ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad "$(hx I)"
 }
 test_bad_arguments() { assert_rc 2 "crypto.sha256 I"; }
 
@@ -22,7 +26,7 @@ test_bad_arguments() { assert_rc 2 "crypto.sha256 I"; }
 test_perf() {
     h 616263 I
     case $TEST_SHELL in
-        bash) _budget=12000 _n=5 ;;    # pure bash: one block
+        bash) _budget=6000 _n=5 ;;     # pure bash: one block, one arithmetic command per round (~1.2 ms)
         *) _budget=50000 _n=5 ;;       # openssl
     esac
     assert_perf "$_budget" "$_n" "crypto.sha256 I O"

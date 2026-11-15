@@ -41,6 +41,11 @@ shares: `__crypto_hex2b`, `b2hex`, `b2esc`, `writeb`, `file2b`, `randhex`, `zero
   constants are an integer array. That is about 15 times faster than the first version (pairs of 32-bit
   halves, a function call per rotation and addition): roughly 2 ms per block, faster than the openssl
   default's process and temporary file.
+- **sha256 uses the same one-command round.** `sha256.bash` keeps its words masked to 32 bits and rotates
+  by doubling the word (`X = x | x<<32`, then `rotr(x,n)` is the low 32 bits of `X>>n`), so a sigma's
+  three rotations share one mask. About 2.5 times faster than the first version (which was already
+  inline, but used a dozen commands per round); hmac and hkdf gain with it. Unrolling eight rounds per
+  command to drop the register moves was measured at only ~12% more, so it was not done.
 - **Not constant time.** Shell arithmetic and array indexing leak timing; do not use this where an
   attacker can measure it. The tag comparison in `gcmopen` (`__crypto_eq`) does not exit early.
 - **Generated, then maintained.** The `.bash` files were produced from `bash_crypto.sh` by renaming

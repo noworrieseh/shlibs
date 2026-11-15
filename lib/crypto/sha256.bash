@@ -1,6 +1,6 @@
 
-# See sha256 for the contract.  bash 4.3+: pure-bash code from bashcurl's bash_crypto.sh (no external
-# tools); byte arrays are passed by name (namerefs).
+# See sha256 for the contract.  bash 4.3+: pure bash (no external tools), first taken from bashcurl's
+# bash_crypto.sh and then rewritten for speed; byte arrays are passed by name (namerefs).
 # Written for bash 4.3+: an older bash runs the portable default instead.
 if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/sha256"; return; fi
 
@@ -9,6 +9,12 @@ shlibs.import crypto.util
 # ---------------------------------------------------------------------------
 # SHA-256
 # ---------------------------------------------------------------------------
+
+# Performance notes (see DESIGN.md): a whole round is ONE arithmetic command.  Words are kept
+# masked to 32 bits inside bash's 64-bit integers, and a rotation is done by doubling the word
+# (X = x | x<<32): then rotr(x,n) is the low 32 bits of X>>n, so the three rotations of a sigma
+# share one mask.  The masks are expanded to literals once, when this file is sourced.
+# Operator precedence does the grouping: + binds tighter than >> <<, then &, then ^, then |.
 
 __CRYPTO_SHA256_K=(
   0x428a2f98 0x71374491 0xb5c0fbcf 0xe9b5dba5 0x3956c25b 0x59f111f1 0x923f82a4 0xab1c5ed5
@@ -21,60 +27,47 @@ __CRYPTO_SHA256_K=(
   0x748f82ee 0x78a5636f 0x84c87814 0x8cc70208 0x90befffa 0xa4506ceb 0xbef9a3f7 0xc67178f2
 )
 
+# Message schedule, i >= 16:  w[i] = s1(w[i-2]) + w[i-7] + s0(w[i-15]) + w[i-16]
+#   s0(x) = rotr7 ^ rotr18 ^ shr3     s1(y) = rotr17 ^ rotr19 ^ shr10
+__CRYPTO_SHA256_SCHED="_x=_w[_i-15],_y=_w[_i-2],_X=_x|_x<<32,_Y=_y|_y<<32,\
+_w[_i]=_w[_i-16]+_w[_i-7]+((_X>>7^_X>>18)&$((0xffffffff))^_x>>3)+((_Y>>17^_Y>>19)&$((0xffffffff))^_y>>10)&$((0xffffffff))"
+
+# One round:  t = h + S1(e) + Ch(e,f,g) + K[i] + w[i];  new a = t + S0(a) + Maj(a,b,c);  new e = d + t
+#   S1(e) = rotr6 ^ rotr11 ^ rotr25     S0(a) = rotr2 ^ rotr13 ^ rotr22
+#   Ch = g ^ (e & (f ^ g))              Maj = (a & b) | (c & (a | b))
+# (S0 and Maj are computed after the registers have moved down, so they read b, c, d.)
+__CRYPTO_SHA256_ROUND="_X=_e|_e<<32,\
+_t=_h+__CRYPTO_SHA256_K[_i]+_w[_i]+(_g^_e&(_f^_g))+((_X>>6^_X>>11^_X>>25)&$((0xffffffff))),\
+_h=_g,_g=_f,_f=_e,_e=_d+_t&$((0xffffffff)),_d=_c,_c=_b,_b=_a,_X=_b|_b<<32,\
+_a=_t+(_b&_c|_d&(_b|_c))+((_X>>2^_X>>13^_X>>22)&$((0xffffffff)))&$((0xffffffff))"
+
 __crypto_sha256() { # IN OUT
   [[ $# -eq 2 ]] || return 2
   local -n _s_in=$1 _s_out=$2
-  local mask=0xffffffff
-  local -a msg=("${_s_in[@]}")
-  local bitlen=$(( ${#msg[@]} * 8 ))
-  msg+=("$((0x80))")
-  while (( (${#msg[@]} % 64) != 56 )); do msg+=(0); done
-  local hi=$(( (bitlen >> 32) & mask )) lo=$(( bitlen & mask ))
-  msg+=("$(( (hi >> 24) & 255 ))" "$(( (hi >> 16) & 255 ))" "$(( (hi >> 8) & 255 ))" "$(( hi & 255 ))")
-  msg+=("$(( (lo >> 24) & 255 ))" "$(( (lo >> 16) & 255 ))" "$(( (lo >> 8) & 255 ))" "$(( lo & 255 ))")
+  # every local starts with "_" so that none can shadow the caller's IN or OUT array
+  local _i _j _n _o _t _x _y _X _Y _a _b _c _d _e _f _g _h
+  local -a _m=("${_s_in[@]}") _w=()
+  local -a _H=(0x6a09e667 0xbb67ae85 0x3c6ef372 0xa54ff53a 0x510e527f 0x9b05688c 0x1f83d9ab 0x5be0cd19)
+  # padding: 0x80, zeros up to 8 bytes short of a block, then the bit length as 64 bits
+  _n=$(( ${#_m[@]} * 8 ))
+  _m+=(128)
+  while (( ${#_m[@]} % 64 != 56 )); do _m+=(0); done
+  for ((_i = 56; _i >= 0; _i -= 8)); do _m+=("$(( _n >> _i & 255 ))"); done
 
-  local h0=0x6a09e667 h1=0xbb67ae85 h2=0x3c6ef372 h3=0xa54ff53a
-  local h4=0x510e527f h5=0x9b05688c h6=0x1f83d9ab h7=0x5be0cd19
-  local -a w=()
-  local i
-  for ((i = 0; i < 64; i++)); do w+=(0); done
-
-  local off=0 total=${#msg[@]}
-  local a b c d e f g h s0 s1 ch maj t1 t2 x y j
-  while (( off < total )); do
-    for ((i = 0; i < 16; i++)); do
-      j=$((off + i * 4))
-      w[i]=$(( (msg[j] << 24) | (msg[j+1] << 16) | (msg[j+2] << 8) | msg[j+3] ))
+  for ((_o = 0, _n = ${#_m[@]}; _o < _n; _o += 64)); do
+    ((_a=_H[0], _b=_H[1], _c=_H[2], _d=_H[3], _e=_H[4], _f=_H[5], _g=_H[6], _h=_H[7]))
+    for ((_i = 0, _j = _o; _i < 16; _i++, _j += 4)); do
+      ((_w[_i]=_m[_j]<<24|_m[_j+1]<<16|_m[_j+2]<<8|_m[_j+3], __CRYPTO_SHA256_ROUND))
     done
-    for ((i = 16; i < 64; i++)); do
-      x=${w[i-15]} y=${w[i-2]}
-      s0=$(( ((x >> 7) | (x << 25)) ^ ((x >> 18) | (x << 14)) ^ (x >> 3) )) ; s0=$((s0 & mask))
-      s1=$(( ((y >> 17) | (y << 15)) ^ ((y >> 19) | (y << 13)) ^ (y >> 10) )) ; s1=$((s1 & mask))
-      w[i]=$(( (w[i-16] + s0 + w[i-7] + s1) & mask ))
+    for ((; _i < 64; _i++)); do
+      ((__CRYPTO_SHA256_SCHED, __CRYPTO_SHA256_ROUND))
     done
-
-    a=$h0; b=$h1; c=$h2; d=$h3; e=$h4; f=$h5; g=$h6; h=$h7
-    for ((i = 0; i < 64; i++)); do
-      s1=$(( ((e >> 6) | (e << 26)) ^ ((e >> 11) | (e << 21)) ^ ((e >> 25) | (e << 7)) )) ; s1=$((s1 & mask))
-      ch=$(( (e & f) ^ ((~e & mask) & g) ))
-      t1=$(( (h + s1 + ch + __CRYPTO_SHA256_K[i] + w[i]) & mask ))
-      s0=$(( ((a >> 2) | (a << 30)) ^ ((a >> 13) | (a << 19)) ^ ((a >> 22) | (a << 10)) )) ; s0=$((s0 & mask))
-      maj=$(( (a & b) ^ (a & c) ^ (b & c) ))
-      t2=$(( (s0 + maj) & mask ))
-      h=$g; g=$f; f=$e; e=$(( (d + t1) & mask ))
-      d=$c; c=$b; b=$a; a=$(( (t1 + t2) & mask ))
-    done
-    h0=$(( (h0 + a) & mask )); h1=$(( (h1 + b) & mask ))
-    h2=$(( (h2 + c) & mask )); h3=$(( (h3 + d) & mask ))
-    h4=$(( (h4 + e) & mask )); h5=$(( (h5 + f) & mask ))
-    h6=$(( (h6 + g) & mask )); h7=$(( (h7 + h) & mask ))
-    off=$((off + 64))
+    ((_H[0]=_H[0]+_a&0xffffffff, _H[1]=_H[1]+_b&0xffffffff, _H[2]=_H[2]+_c&0xffffffff, _H[3]=_H[3]+_d&0xffffffff,
+      _H[4]=_H[4]+_e&0xffffffff, _H[5]=_H[5]+_f&0xffffffff, _H[6]=_H[6]+_g&0xffffffff, _H[7]=_H[7]+_h&0xffffffff))
   done
-
   _s_out=()
-  local v
-  for v in "$h0" "$h1" "$h2" "$h3" "$h4" "$h5" "$h6" "$h7"; do
-    _s_out+=("$(( (v >> 24) & 255 ))" "$(( (v >> 16) & 255 ))" "$(( (v >> 8) & 255 ))" "$(( v & 255 ))")
+  for ((_i = 0; _i < 8; _i++)); do
+    _s_out+=("$(( _H[_i] >> 24 ))" "$(( _H[_i] >> 16 & 255 ))" "$(( _H[_i] >> 8 & 255 ))" "$(( _H[_i] & 255 ))")
   done
 }
 
