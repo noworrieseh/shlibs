@@ -15,6 +15,17 @@ test_usage_errors() {
     run "cmd.curl --tls gnutls http://x/"; assert_eq 2 "$RC"
     run "cmd.curl -d @/nonexistent http://x/"; assert_eq 1 "$RC"; assert_contains "$ERR" 'cannot read data file'
 }
+# --tls bash without --cacert or -k finds a CA bundle (here $CURL_CA_BUNDLE), so the request reaches
+# the engine instead of stopping at http.fetch's "needs -C (a CA file) or -k"
+test_bash_tls_finds_a_ca_bundle() {
+    : >ca.pem; CURL_CA_BUNDLE=$PWD/ca.pem
+    run "cmd.curl --tls bash https://127.0.0.1:1/"; unset CURL_CA_BUNDLE
+    assert_eq 1 "$RC"
+    case $TEST_SHELL in
+        bash) assert_contains "$ERR" 'failed to connect to 127.0.0.1:1' ;;
+        *)    assert_contains "$ERR" 'needs bash 4.3 or later' ;;
+    esac
+}
 test_invalid_url_and_scheme() { run "cmd.curl nope"; assert_eq 1 "$RC"; assert_contains "$ERR" 'invalid URL'; run "cmd.curl ftp://x/"; assert_contains "$ERR" 'unsupported scheme'; }
 test_post_data_forms() {
     need && return 0

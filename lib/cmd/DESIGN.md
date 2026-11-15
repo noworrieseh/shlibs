@@ -80,6 +80,8 @@ name, the same on every system and with no process in zsh, use `file.statfield`,
 - `__cmd_flavor`: sets `__SHLIBS_CMD_FLAVOR` to `bsd` or `gnu`.
 - `__cmd_binary VAR NAME [ARG...]`: runs a binary and captures its output exactly (trailing newlines
   kept), into VAR or to stdout. The only way a `cmd.*` runs one.
+- `__cmd_cabundle VAR [FILE...]`: the first readable CA bundle (each FILE, `$SSL_CERT_FILE`, then the
+  usual system paths), for `curl --tls bash` and `wget --tls=bash`; status 1 for none.
 - `__cmd_unsupported NAME WHAT`: the status-2 message.
 
 `cmd.real` (run the real command past a shlibs link) was removed; `__cmd_binary` replaces it inside lib/cmd.

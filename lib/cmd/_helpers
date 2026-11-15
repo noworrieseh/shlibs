@@ -50,6 +50,29 @@ __cmd_binary() {
     return "$3"
 }
 
+# __cmd_cabundle VAR [FILE...]   the first readable CA bundle into VAR: each FILE given (empty ones are
+# skipped), then $SSL_CERT_FILE, then the usual system places.  For the bash TLS engine, which has no
+# trust store of its own (cmd.curl passes $CURL_CA_BUNDLE first, as curl does).  Status 1 when there
+# is none, 2 for a bad VAR.
+__cmd_cabundle() {
+    shlibs.isvarname "$1" || return 2
+    __ccb_v=$1
+    shift
+    for __ccb_f in "$@" "${SSL_CERT_FILE:-}" /etc/ssl/cert.pem /etc/ssl/certs/ca-certificates.crt \
+        /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem /opt/homebrew/etc/openssl@3/cert.pem \
+        /opt/homebrew/etc/ca-certificates/cert.pem /usr/local/etc/openssl@3/cert.pem \
+        /usr/local/etc/ca-certificates/cert.pem; do
+        if [ -n "$__ccb_f" ] && [ -f "$__ccb_f" ] && [ -r "$__ccb_f" ]; then
+            shlibs.retvar "$__ccb_v" "$__ccb_f"
+            set -- "$?"
+            unset __ccb_v __ccb_f
+            return "$1"
+        fi
+    done
+    unset __ccb_v __ccb_f
+    return 1
+}
+
 # __cmd_unsupported NAME WHAT   the message every cmd.* gives for an option or feature it does not
 # implement (it never runs the binary instead); the caller returns 2
 __cmd_unsupported() {

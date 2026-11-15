@@ -1,5 +1,5 @@
 
-shlibs.import http array cmd.cat
+shlibs.import http array cmd.cat cmd._helpers
 
 # cmd.wget [OPTIONS] URL   a small wget, on http.fetch (from bashcurl's bashwget).  Redirects are
 # followed; the body is saved under the final URL's last path part (index.html for none) in the
@@ -44,19 +44,6 @@ __cmd_wget_usage() {
 __cmd_wget_msg() { [ "$__cmd_wget_quiet" = 1 ] || printf 'cmd.wget: %s\n' "$*" >&2; }
 __cmd_wget_die() { printf 'cmd.wget: %s\n' "$*" >&2; return 2; }
 
-# __cmd_wget_ca   the first readable CA bundle: $SSL_CERT_FILE, then the usual system places
-__cmd_wget_ca() {
-    for __cmd_wget_c in "${SSL_CERT_FILE:-}" /etc/ssl/cert.pem /etc/ssl/certs/ca-certificates.crt \
-        /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem /opt/homebrew/etc/openssl@3/cert.pem \
-        /opt/homebrew/etc/ca-certificates/cert.pem /usr/local/etc/openssl@3/cert.pem \
-        /usr/local/etc/ca-certificates/cert.pem; do
-        if [ -n "$__cmd_wget_c" ] && [ -r "$__cmd_wget_c" ]; then
-            __cmd_wget_cacert=$__cmd_wget_c
-            return 0
-        fi
-    done
-    return 1
-}
 
 __cmd_wget() {
     __cmd_wget_quiet=0 __cmd_wget_server=0 __cmd_wget_insecure=0 __cmd_wget_cacert= __cmd_wget_out=
@@ -129,7 +116,7 @@ __cmd_wget() {
         [ -z "$__cmd_wget_v" ] || __net_secs_to_ms "$__cmd_wget_v" || { __cmd_wget_die 'timeouts must be nonnegative numbers'; return; }
     done
     if [ "$__cmd_wget_engine" = bash ] && [ "$__cmd_wget_insecure" = 0 ] && [ -z "$__cmd_wget_cacert" ]; then
-        __cmd_wget_ca || { __cmd_wget_die 'bash TLS needs a PEM CA bundle; use --ca-certificate FILE or --no-check-certificate'; return; }
+        __cmd_cabundle __cmd_wget_cacert || { __cmd_wget_die 'bash TLS needs a PEM CA bundle; use --ca-certificate FILE or --no-check-certificate'; return; }
     fi
     set -- -L -M "$__cmd_wget_max" -A "$__cmd_wget_agent" -T "$__cmd_wget_engine"
     [ "$__cmd_wget_insecure" = 0 ] || set -- "$@" -k

@@ -1,5 +1,6 @@
 
 shlibs.import http array bytes.read bytes.write bytes.valid bytes.fromstr cmd.cat cmd.mktemp shlibs.printf
+shlibs.import cmd._helpers
 shlibs.import str.lower str.words
 
 # cmd.curl [OPTIONS] URL   a small curl, on http.fetch (from bashcurl).  Its status is what curl's
@@ -24,7 +25,8 @@ shlibs.import str.lower str.words
 #   -b, --cookie DATA|FILE      cookies to send;  -c, --cookie-jar FILE  save received cookies
 #       --proxy URL             an HTTP proxy
 #       --connect-timeout S     the time limit for connecting;  --max-time S  for everything
-#       --tls ENGINE            openssl (default) or bash (lib/tls; needs --cacert or -k)
+#       --tls ENGINE            openssl (default) or bash (lib/tls; uses $CURL_CA_BUNDLE, $SSL_CERT_FILE
+#                               or a system CA bundle unless --cacert or -k)
 #   -f, --fail                  status 22 for an HTTP status of 400 or more
 #   -s, --silent  -S, --show-error  -v, --verbose  -h, --help  --version
 __cmd_curl_usage() {
@@ -59,7 +61,9 @@ __cmd_curl_usage() {
         '  -S, --show-error       Show errors when used with --silent' \
         '  -v, --verbose          Show request/response details on stderr' \
         '  -h, --help             Show this help' \
-        '      --version          Show version'
+        '      --version          Show version' '' \
+        'The bash TLS engine uses CURL_CA_BUNDLE, SSL_CERT_FILE or a common system CA' \
+        'bundle path by default.'
 }
 
 __cmd_curl_err() {
@@ -311,6 +315,10 @@ __cmd_curl() {
         return
     fi
     [ "$__cmd_curl_head" = 0 ] || __cmd_curl_method=HEAD
+    # the bash TLS engine has no trust store: find a bundle as curl would (none found: http.fetch says so)
+    if [ "$__cmd_curl_engine" = bash ] && [ "$__cmd_curl_insecure" = 0 ] && [ -z "$__cmd_curl_ca" ]; then
+        __cmd_cabundle __cmd_curl_ca "${CURL_CA_BUNDLE:-}" || :
+    fi
 
     # the http.fetch call
     set -- -A "$__cmd_curl_agent" -T "$__cmd_curl_engine"
