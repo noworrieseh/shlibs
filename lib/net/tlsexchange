@@ -1,5 +1,5 @@
 
-shlibs.import net.deadline cmd.cat
+shlibs.import net.deadline
 
 # net.tlsexchange [-k] [-C CAFILE] [-x PROXY_HOST:PORT] [-d DEADLINE_MS] [-e ERRVAR] HOST PORT
 #                 REQUEST_FILE RESPONSE_FILE
@@ -14,7 +14,8 @@ __net_tlsexchange_run() { # REQUEST_FILE RESPONSE_FILE OPENSSL_ARGS...
     __net_tls_req=$1
     __net_tls_resp=$2
     shift 2
-    { cmd.cat "$__net_tls_req"; :; } | openssl s_client "$@" >"$__net_tls_resp" 2>/dev/null
+    # the request file as stdin: no pipe; -quiet implies -ign_eof, so s_client still waits for the reply
+    openssl s_client "$@" <"$__net_tls_req" >"$__net_tls_resp" 2>/dev/null
 }
 
 __net_tlsexchange() {

@@ -4,6 +4,7 @@
 shlibs.import str.regex array.clear array.push
 
 __str_rematch() {
+    local __str_rematch_x
     setopt localoptions noksharrays
     [[ $# -eq 3 ]] || return 2
     shlibs.isvarname "$3" || return 2

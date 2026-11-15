@@ -1,8 +1,16 @@
+shlibs.import str._case
 
 # str.upper STRING [OUTVAR]   STRING in upper case, stored in OUTVAR or printed.
-# Portable default: tr, so this costs a process (.bash and .zsh do not).  The . after STRING
-# keeps trailing newlines, which $(...) would otherwise drop.
+# Portable default (sh, bash 3.2): ASCII text is converted in shell code, no process (str._case);
+# text with other characters goes through tr, one process, so the locale's letters convert too.
+# The . after STRING keeps trailing newlines, which $(...) would otherwise drop.  .bash and .zsh
+# use the shells' own case conversion.
 __str_upper() {
+    local __str_upper_v
+    if __str_case upper "$1"; then
+        shlibs.retvar "$2" "$__str_case_r"
+        return
+    fi
     __str_upper_v=$(printf '%s.' "$1" | tr '[:lower:]' '[:upper:]')
     shlibs.retvar "$2" "${__str_upper_v%.}"
 }

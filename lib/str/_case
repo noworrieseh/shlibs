@@ -1,0 +1,66 @@
+
+# Internal helper of str.lower and str.upper (not a public function): case conversion of ASCII
+# letters in shell code, so the portable default (sh, bash 3.2) runs no process for ASCII text.
+#
+# __str_case lower|upper STRING   STRING converted, in __str_case_r.  Status 1 (nothing set) when
+# STRING holds a character outside printable ASCII, tab and newline: such text may have letters
+# that only the locale knows (É, ß), and the caller hands it to tr instead.
+#
+# Letters are found with explicit bracket lists, never ranges such as [A-Z], whose meaning depends
+# on the locale's collation.  Each pass copies the text before the next letter to convert in one
+# expansion, so the cost grows with the number of letters to change, not the length of STRING.
+
+# every character the fast path accepts: printable ASCII, tab, newline (quoted in the pattern,
+# so ] ! ^ - \ are literal there)
+__str_case_ok=' !"#$%&'"'"'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~	
+'
+
+__str_case() {
+    local __sc_s=$2 __sc_t __sc_c
+    case $__sc_s in
+        *[!"$__str_case_ok"]*) return 1 ;;
+    esac
+    __str_case_r=
+    if [ "$1" = lower ]; then
+        while :; do
+            case $__sc_s in
+                *[ABCDEFGHIJKLMNOPQRSTUVWXYZ]*) ;;
+                *) break ;;
+            esac
+            __sc_t=${__sc_s%%[ABCDEFGHIJKLMNOPQRSTUVWXYZ]*}
+            __sc_s=${__sc_s#"$__sc_t"}
+            __sc_c=${__sc_s%"${__sc_s#?}"}
+            __sc_s=${__sc_s#?}
+            case $__sc_c in
+                A) __sc_c=a ;; B) __sc_c=b ;; C) __sc_c=c ;; D) __sc_c=d ;; E) __sc_c=e ;;
+                F) __sc_c=f ;; G) __sc_c=g ;; H) __sc_c=h ;; I) __sc_c=i ;; J) __sc_c=j ;;
+                K) __sc_c=k ;; L) __sc_c=l ;; M) __sc_c=m ;; N) __sc_c=n ;; O) __sc_c=o ;;
+                P) __sc_c=p ;; Q) __sc_c=q ;; R) __sc_c=r ;; S) __sc_c=s ;; T) __sc_c=t ;;
+                U) __sc_c=u ;; V) __sc_c=v ;; W) __sc_c=w ;; X) __sc_c=x ;; Y) __sc_c=y ;;
+                Z) __sc_c=z ;;
+            esac
+            __str_case_r=$__str_case_r$__sc_t$__sc_c
+        done
+    else
+        while :; do
+            case $__sc_s in
+                *[abcdefghijklmnopqrstuvwxyz]*) ;;
+                *) break ;;
+            esac
+            __sc_t=${__sc_s%%[abcdefghijklmnopqrstuvwxyz]*}
+            __sc_s=${__sc_s#"$__sc_t"}
+            __sc_c=${__sc_s%"${__sc_s#?}"}
+            __sc_s=${__sc_s#?}
+            case $__sc_c in
+                a) __sc_c=A ;; b) __sc_c=B ;; c) __sc_c=C ;; d) __sc_c=D ;; e) __sc_c=E ;;
+                f) __sc_c=F ;; g) __sc_c=G ;; h) __sc_c=H ;; i) __sc_c=I ;; j) __sc_c=J ;;
+                k) __sc_c=K ;; l) __sc_c=L ;; m) __sc_c=M ;; n) __sc_c=N ;; o) __sc_c=O ;;
+                p) __sc_c=P ;; q) __sc_c=Q ;; r) __sc_c=R ;; s) __sc_c=S ;; t) __sc_c=T ;;
+                u) __sc_c=U ;; v) __sc_c=V ;; w) __sc_c=W ;; x) __sc_c=X ;; y) __sc_c=Y ;;
+                z) __sc_c=Z ;;
+            esac
+            __str_case_r=$__str_case_r$__sc_t$__sc_c
+        done
+    fi
+    __str_case_r=$__str_case_r$__sc_s
+}

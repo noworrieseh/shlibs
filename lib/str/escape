@@ -7,6 +7,7 @@
 # str.strip, str.stripall, str.replace, str.replaceall and str.match.  A backslash in front of an
 # ordinary character is harmless in every shell, so this errs on the side of escaping.
 __str_escape() {
+    local __str_escape_out __str_escape_p __str_escape_s
     __str_escape_s=$1
     __str_escape_out=
     while :; do

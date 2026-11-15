@@ -5,9 +5,7 @@ shlibs.import str.isint
 __time_add() {
     [ $# -ge 2 ] || return 2
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
-    __str_isint_n "$1" || return 2
-    __time_add_e=$__str_isint_d
-    __str_isint_n "$2" || return 2
-    __time_add_d=$__str_isint_d
+    str.isint "$1" __time_add_e || return 2
+    str.isint "$2" __time_add_d || return 2
     shlibs.retvar "$3" "$((__time_add_e + __time_add_d))"
 }

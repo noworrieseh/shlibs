@@ -14,48 +14,46 @@ shlibs.import str.isint
 # with ${s#???...}, a pattern of N question marks (built by doubling); sub.bash replaces
 # __str_sub_take with ${1:START:LEN}.
 __str_sub_take() {
-    # __str_sub_take STRING START LEN   (both in range) -> __str_sub_r
-    __str_sub_q=
-    __str_sub_b='?'
-    __str_sub_k=$2
-    while [ "$__str_sub_k" -gt 0 ]; do
-        [ $((__str_sub_k % 2)) -eq 1 ] && __str_sub_q=$__str_sub_q$__str_sub_b
-        __str_sub_k=$((__str_sub_k / 2))
-        [ "$__str_sub_k" -gt 0 ] && __str_sub_b=$__str_sub_b$__str_sub_b
+    # __str_sub_take STRING START LEN OUTVAR   (START and LEN already in range)
+    local __sst_q __sst_b __sst_k __sst_r
+    __sst_q= __sst_b='?' __sst_k=$2
+    while [ "$__sst_k" -gt 0 ]; do
+        [ $((__sst_k % 2)) -eq 1 ] && __sst_q=$__sst_q$__sst_b
+        __sst_k=$((__sst_k / 2))
+        [ "$__sst_k" -gt 0 ] && __sst_b=$__sst_b$__sst_b
     done
-    __str_sub_r=${1#$__str_sub_q}
-    __str_sub_q=
-    __str_sub_b='?'
-    __str_sub_k=$3
-    while [ "$__str_sub_k" -gt 0 ]; do
-        [ $((__str_sub_k % 2)) -eq 1 ] && __str_sub_q=$__str_sub_q$__str_sub_b
-        __str_sub_k=$((__str_sub_k / 2))
-        [ "$__str_sub_k" -gt 0 ] && __str_sub_b=$__str_sub_b$__str_sub_b
+    __sst_r=${1#$__sst_q}
+    __sst_q=
+    __sst_b='?'
+    __sst_k=$3
+    while [ "$__sst_k" -gt 0 ]; do
+        [ $((__sst_k % 2)) -eq 1 ] && __sst_q=$__sst_q$__sst_b
+        __sst_k=$((__sst_k / 2))
+        [ "$__sst_k" -gt 0 ] && __sst_b=$__sst_b$__sst_b
     done
-    __str_sub_k=${__str_sub_r#$__str_sub_q}
-    __str_sub_r=${__str_sub_r%"$__str_sub_k"}
+    __sst_k=${__sst_r#$__sst_q}
+    eval "$4=\${__sst_r%\"\$__sst_k\"}"
 }
 
 __str_sub() {
     [ $# -ge 3 ] || return 2
-    __str_isint_n "$2" || return 2
-    __str_sub_st=$__str_isint_d
-    __str_sub_n=${#1}
-    [ "$__str_sub_st" -ge 0 ] || __str_sub_st=$((__str_sub_n + __str_sub_st))
-    [ "$__str_sub_st" -ge 0 ] || __str_sub_st=0
-    [ "$__str_sub_st" -le "$__str_sub_n" ] || __str_sub_st=$__str_sub_n
+    local __ssb_st __ssb_n __ssb_ln __ssb_r
+    str.isint "$2" __ssb_st || return 2
+    __ssb_n=${#1}
+    [ "$__ssb_st" -ge 0 ] || __ssb_st=$((__ssb_n + __ssb_st))
+    [ "$__ssb_st" -ge 0 ] || __ssb_st=0
+    [ "$__ssb_st" -le "$__ssb_n" ] || __ssb_st=$__ssb_n
     if [ -z "$3" ]; then
-        __str_sub_ln=$((__str_sub_n - __str_sub_st))
+        __ssb_ln=$((__ssb_n - __ssb_st))
     else
-        __str_isint_n "$3" || return 2
-        __str_sub_ln=$__str_isint_d
-        if [ "$__str_sub_ln" -lt 0 ]; then
-            __str_sub_ln=$((__str_sub_n + __str_sub_ln - __str_sub_st))
-            [ "$__str_sub_ln" -ge 0 ] || __str_sub_ln=0
-        elif [ $((__str_sub_st + __str_sub_ln)) -gt "$__str_sub_n" ]; then
-            __str_sub_ln=$((__str_sub_n - __str_sub_st))
+        str.isint "$3" __ssb_ln || return 2
+        if [ "$__ssb_ln" -lt 0 ]; then
+            __ssb_ln=$((__ssb_n + __ssb_ln - __ssb_st))
+            [ "$__ssb_ln" -ge 0 ] || __ssb_ln=0
+        elif [ $((__ssb_st + __ssb_ln)) -gt "$__ssb_n" ]; then
+            __ssb_ln=$((__ssb_n - __ssb_st))
         fi
     fi
-    __str_sub_take "$1" "$__str_sub_st" "$__str_sub_ln"
-    shlibs.retvar "$4" "$__str_sub_r"
+    __str_sub_take "$1" "$__ssb_st" "$__ssb_ln" __ssb_r
+    shlibs.retvar "$4" "$__ssb_r"
 }

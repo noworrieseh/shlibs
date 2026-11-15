@@ -27,7 +27,8 @@ test_bad_arguments() { assert_rc 2 "http.parseurl http://x/"; assert_rc 2 "http.
 
 test_perf() {
     case $TEST_SHELL in
-        sh|bash3) _budget=30000 _n=20 ;;   # str.rematch runs sed in sh; str.lower runs tr in both
+        bash3) _budget=5000 _n=50 ;;   # about 900 us in bash 3.2
+        sh) _budget=25000 _n=20 ;;   # about 4.5 ms: str.rematch runs sed
         *) _budget=1500 _n=200 ;;
     esac
     assert_perf "$_budget" "$_n" "http.parseurl http://example.com:8080/a U"

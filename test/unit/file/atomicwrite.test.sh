@@ -48,6 +48,22 @@ test_failures() {
     assert_rc 2 "file.atomicwrite f"
 }
 
+test_caller_noclobber_off_is_kept() {
+    set +C
+    file.atomicwrite f one
+    case $- in *C*) set +C; fail "noclobber left on" ;; esac
+    assert_eq one "$(cat f)"
+}
+
+test_caller_noclobber_on_is_kept() {
+    printf 'old' > f
+    set -C
+    file.atomicwrite f new; _rc=$?
+    case $- in *C*) set +C ;; *) fail "noclobber turned off" ;; esac
+    assert_eq 0 "$_rc"
+    assert_eq new "$(cat f)"
+}
+
 # ---- performance ------------------------------------------------------------
 
 # Processes: the subshell for the temporary name, mv, and stat and chmod for an existing file.

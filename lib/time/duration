@@ -6,8 +6,7 @@ shlibs.import str.isint
 __time_duration() {
     [ $# -ge 1 ] || return 2
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
-    __str_isint_n "$1" || return 2
-    __time_duration_s=$__str_isint_d
+    str.isint "$1" __time_duration_s || return 2
     __time_duration_sign=
     if [ "$__time_duration_s" -lt 0 ]; then
         __time_duration_sign=-

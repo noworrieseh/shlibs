@@ -51,9 +51,13 @@ test_wrong_number_of_arguments() {
     assert_rc 2 'str.replace V a'
     assert_rc 2 'str.replace V a b c'
 }
+# any name works but the reserved __str_* ones (the functions' own locals): short names that a
+# careless implementation would use for its own temporaries included
 test_any_variable_name_works() {
-    __str_replace_s=hello; str.replace __str_replace_s l L
-    assert_eq heLlo "$__str_replace_s" "a name the function uses itself"
+    for _n in s pre out r v; do
+        eval "$_n=hello"; str.replace "$_n" l L
+        eval "_v=\$$_n"; assert_eq heLlo "$_v" "$_n"
+    done
 }
 
 # ---- performance ------------------------------------------------------------

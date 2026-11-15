@@ -4,5 +4,5 @@
 . "${SHLIBS_LIB}/str/sub"
 
 __str_sub_take() {
-    __str_sub_r=${1:$2:$3}
+    eval "$4=\${1:\$2:\$3}"
 }

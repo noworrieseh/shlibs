@@ -1,6 +1,7 @@
 
 # str.reverse STRING [OUTVAR]   STRING with its characters in reverse order
 __str_reverse() {
+    local __str_reverse_out __str_reverse_r __str_reverse_s
     __str_reverse_s=$1
     __str_reverse_out=
     while [ -n "$__str_reverse_s" ]; do

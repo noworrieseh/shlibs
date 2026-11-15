@@ -19,7 +19,7 @@ for text.
 | `file.write FILE TEXT` | replace the contents with TEXT exactly (no newline added) | none |
 | `file.append FILE TEXT` | add TEXT at the end | none |
 | `file.writelines FILE ARRAY` | one element per line, each with a newline (`file.lines` reads it back) | none |
-| `file.atomicwrite FILE TEXT` | temporary file in the same directory, then rename: a reader sees the old or the new file, never part; keeps the mode; follows a symlink | subshell, mv (+ stat, chmod for an existing file) |
+| `file.atomicwrite FILE TEXT` | temporary file in the same directory, then rename: a reader sees the old or the new file, never part; keeps the mode; follows a symlink | mv (+ stat, chmod for an existing file) |
 | `file.replace FILE OLD NEW [COUNTVAR]` | replace every literal OLD with NEW, written back atomically; the portable `sed -i` | as atomicwrite |
 | `file.ensureline FILE LINE` | add LINE unless a line equals it (idempotent setup) | none |
 | `file.backup FILE [OUTVAR]` | copy to `FILE.YYYYmmdd-HHMMSS.bak` (`.N.bak` if taken), mode and times kept | cp (+ the clock in sh) |
@@ -49,10 +49,16 @@ check `__file_writable` (in `write`) first.
 - **Exact text.** `read` keeps trailing newlines and `write` adds none, so `file.read f s; file.write g
   "$s"` copies a text file exactly. `lines`/`writelines` are the line-oriented pair.
 - **atomicwrite** creates its temporary name itself (`.NAME.<pid>.<rand>.tmp` beside FILE, made with
-  noclobber in a subshell so an existing file is never reused) instead of using `cmd.mktemp`, because a
+  noclobber so an existing file is never reused) instead of using `cmd.mktemp`, because a
   new FILE must get the caller's umask, not mktemp's 600. An existing FILE's permission bits are copied
   with chmod; its owner is not (only root could). A symlink is resolved with `path.realpath` so the link
   survives and its target is replaced.
+- **atomicwrite and noclobber, without a subshell.** The temporary file is made in the current shell:
+  `set -C`, then `true 2>/dev/null >TMP`, then the caller's setting is put back (read from `$-`). It
+  must be `true`, not `:`: a failed redirection on a special builtin exits a POSIX shell (bash in POSIX
+  mode does, even inside `{ }`), which is why this used to be `(set -C; : >TMP)`. TEXT is then written
+  with `>|`, because the file already exists and the caller may have noclobber on (that write used
+  to fail for such a caller).
 - **replace** is literal on purpose: `sed -i` differs between BSD (`-i ''`) and GNU (`-i`), and its
   pattern needs escaping. `${s%%"$old"*}` and `${s#*"$old"}` find each occurrence; the quotes make it
   literal in every shell.

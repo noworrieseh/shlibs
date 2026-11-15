@@ -10,7 +10,7 @@ test_lookup() { array.declare HTTP_HEADERS 2>/dev/null; array.clear HTTP_HEADERS
 test_perf() {
     array.clear HTTP_HEADERS; array.push HTTP_HEADERS "HTTP/1.1 200 OK" "A: 1" "B: 2" "Content-Type: x"
     case $TEST_SHELL in
-        sh|bash3) _budget=50000 _n=20 ;;   # str.lower runs tr per header
+        sh|bash3) _budget=2500 _n=200 ;;   # about 500 us: str.lower in shell code per header (no ${x,,})
         *) _budget=1000 _n=200 ;;
     esac
     assert_perf "$_budget" "$_n" "http.header content-type v"

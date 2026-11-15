@@ -3,7 +3,7 @@
 #
 # Match STRING against the extended regular expression REGEX.  On a match the first capture group
 # (empty if there is none) is stored in OUTVAR, or printed when OUTVAR is left out.  Returns 1 when
-# STRING does not match, 2 for a bad OUTVAR name or a bad REGEX.
+# STRING does not match (OUTVAR is set to empty), 2 for a bad OUTVAR name or a bad REGEX.
 #
 # Portable default: POSIX has no regular expressions in the shell, so this runs sed -E (two
 # processes), marking the leftmost match.  STRING must be a single line.  The .bash and
@@ -14,6 +14,7 @@ shlibs.printf __str_regex_RS '\036'
 shlibs.printf __str_regex_US '\037'
 
 __str_regex() {
+    local __str_regex_g __str_regex_out
     __str_regex_out=$(printf '%s\n' "$1" | sed -E "s${__str_regex_D}$2${__str_regex_D}${__str_regex_RS}\\1${__str_regex_US}${__str_regex_D}" 2>/dev/null)
     if [ $? -ne 0 ]; then
         # no group 1 in the regex: mark the match without one
@@ -27,5 +28,6 @@ __str_regex() {
             return
             ;;
     esac
+    [ -z "$3" ] || shlibs.retvar "$3" '' || return 2
     return 1
 }

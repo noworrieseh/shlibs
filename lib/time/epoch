@@ -12,21 +12,15 @@ __time_epoch() {
     [ $# -le 7 ] || return 2
     __time_epoch_out=${7:-}
     [ -z "$__time_epoch_out" ] || shlibs.isvarname "$__time_epoch_out" || return 2
-    __str_isint_n "$1" || return 2
-    __time_epoch_y=$__str_isint_d
-    __str_isint_n "$2" || return 2
-    __time_epoch_m=$__str_isint_d
-    __str_isint_n "$3" || return 2
-    __time_epoch_d=$__str_isint_d
+    str.isint "$1" __time_epoch_y || return 2
+    str.isint "$2" __time_epoch_m || return 2
+    str.isint "$3" __time_epoch_d || return 2
     __time_epoch_h=${4:-0}
     __time_epoch_mi=${5:-0}
     __time_epoch_s=${6:-0}
-    __str_isint_n "$__time_epoch_h" || return 2
-    __time_epoch_h=$__str_isint_d
-    __str_isint_n "$__time_epoch_mi" || return 2
-    __time_epoch_mi=$__str_isint_d
-    __str_isint_n "$__time_epoch_s" || return 2
-    __time_epoch_s=$__str_isint_d
+    str.isint "$__time_epoch_h" __time_epoch_h || return 2
+    str.isint "$__time_epoch_mi" __time_epoch_mi || return 2
+    str.isint "$__time_epoch_s" __time_epoch_s || return 2
     [ "$__time_epoch_y" -ge 1 ] && [ "$__time_epoch_y" -le 9999 ] || return 1
     [ "$__time_epoch_m" -ge 1 ] && [ "$__time_epoch_m" -le 12 ] || return 1
     __time_civil_days_in_month "$__time_epoch_y" "$__time_epoch_m" || return 1

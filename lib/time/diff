@@ -5,9 +5,7 @@ shlibs.import str.isint
 __time_diff() {
     [ $# -ge 2 ] || return 2
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
-    __str_isint_n "$1" || return 2
-    __time_diff_a=$__str_isint_d
-    __str_isint_n "$2" || return 2
-    __time_diff_b=$__str_isint_d
+    str.isint "$1" __time_diff_a || return 2
+    str.isint "$2" __time_diff_b || return 2
     shlibs.retvar "$3" "$((__time_diff_a - __time_diff_b))"
 }

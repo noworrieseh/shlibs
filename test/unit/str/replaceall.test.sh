@@ -23,7 +23,13 @@ test_bad_arguments() {
     assert_rc 2 'str.replaceall V a'
     assert_rc 2 'str.replaceall V a b c'
 }
-test_any_variable_name_works() { __str_replaceall_s=a-b; str.replaceall __str_replaceall_s - +; assert_eq a+b "$__str_replaceall_s"; }
+# any name works but the reserved __str_* ones (the functions' own locals)
+test_any_variable_name_works() {
+    for _n in s pre out rest n; do
+        eval "$_n=a-b"; str.replaceall "$_n" - +
+        eval "_v=\$$_n"; assert_eq a+b "$_v" "$_n"
+    done
+}
 
 # ---- performance ------------------------------------------------------------
 

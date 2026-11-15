@@ -14,13 +14,29 @@ test_output_variable_keeps_trailing_newlines() {
 }
 test_bad_output_variable_name() { assert_rc 2 "str.lower A 'bad name'"; }
 
+test_bracket_and_glob_characters_unchanged() { assert_out 'a]!^\-[z]*?' "str.lower 'A]!^\\-[Z]*?'"; }
+test_tab_and_quotes() { str.lower "Q	\"'\`" v; assert_eq "q	\"'\`" "$v"; }
+# Non-ASCII text goes through tr (sh, bash 3.2) or the shell: the ASCII letters still convert,
+# whatever the locale does with the others.
+test_non_ascii_text_still_converts_ascii() { str.lower 'É-AB' v; assert_contains "$v" '-ab'; }
+
 # ---- performance ------------------------------------------------------------
 
-# bash3 has no ${x,,}: the portable default pipes through tr, one fork.
+# bash3 and sh have no ${x,,}: the portable default converts ASCII in shell code
+# (str._case, a loop per letter to change), no process.
 test_perf() {
+    case $TEST_SHELL in
+        bash3|sh) _budget=500 ;;
+        *) _budget=50 ;;
+    esac
+    assert_perf "$_budget" 200 "str.lower 'HeLLo WORLD' v"
+}
+
+# Text that is not ASCII still costs the tr process in the default.
+test_perf_non_ascii() {
     case $TEST_SHELL in
         bash3|sh) _budget=5000 ;;
         *) _budget=50 ;;
     esac
-    assert_perf "$_budget" 200 "str.lower 'HeLLo WORLD' v"
+    assert_perf "$_budget" 50 "str.lower 'ÉCOLE' v"
 }

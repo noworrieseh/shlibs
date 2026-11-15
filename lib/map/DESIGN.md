@@ -13,7 +13,7 @@ Code that needs a map uses `map.*` so it runs in every shell. Indexed arrays are
 | `map.undeclare NAME` | remove the map |
 | `map.copy SRC DST` | copy SRC into a new map DST (created with `map.global`; a copy of a read-only map is writable); status 1 when DST is taken, 2 when SRC is not a map |
 | `map.readonly NAME` | make the map read-only until the shell ends: reads work, `set`, `delete`, `clear`, `undeclare` return 1 and change nothing; status 2 when NAME is not a map |
-| `map.ismap NAME` | status 0 if NAME is a map (made by `map.global`, `map.local` or `map.copy`, empty or not; natively, any associative array), 1 if not (unset, an ordinary variable, an array); 2 bad name. bash 5 `${NAME@a}`, zsh `${(tP)1}`, the default `NAME__tab`; bash 4.3 and 4.4 use `declare -p` in a subshell |
+| `map.ismap NAME` | status 0 if NAME is a map (made by `map.global`, `map.local` or `map.copy`, empty or not; natively, any associative array), 1 if not (unset, an ordinary variable, an array); 2 bad name. bash 5 `${NAME@a}`, zsh `${(tP)1}`, the default `NAME__tab`; bash 4.4 `${NAME@a}` when it shows `A`, else `declare -p` in a subshell (only an empty map, or a name that is not one, forks); bash 4.3 always `declare -p` in a subshell |
 | `map.clear NAME` | remove every key, keep the map |
 | `map.get NAME KEY [OUTVAR]` | the value; a missing key gives an empty string |
 | `map.set NAME KEY VALUE` | store; an existing key is overwritten |

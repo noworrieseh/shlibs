@@ -63,7 +63,7 @@ shlibs.import array str.regex   # array.sort orders the keys we print
 
 _DOCOPT_BASH_VERSION=unknown
 if [[ -r $SHLIBS_LIB/docopt/VERSION ]]; then IFS= read -r _DOCOPT_BASH_VERSION < "$SHLIBS_LIB/docopt/VERSION"; fi
-_DOCOPT_BASH_HELP_TEXT=$(docopt.read "$_cmd_file")
+docopt.read "$_cmd_file" _DOCOPT_BASH_HELP_TEXT
 
 _docopt_cli_read_stdin() {
     local line data='' first=1

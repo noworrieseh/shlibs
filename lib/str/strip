@@ -9,6 +9,7 @@ shlibs.import str.replace
 # ${1/$2}: a PATTERN from a variable that starts with # or % is an anchor there, and literal in the
 # other shells.
 __str_strip() {
+    local __str_strip_v
     __str_strip_v=$1
     str.replace __str_strip_v "$2" ''
     shlibs.retvar "$3" "$__str_strip_v"

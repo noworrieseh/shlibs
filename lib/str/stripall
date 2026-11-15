@@ -4,6 +4,7 @@ shlibs.import str.replaceall
 # str.stripall STRING PATTERN [OUTVAR]   remove every match of the glob PATTERN (leftmost-longest,
 # non-overlapping).  Portable default: str.replaceall with an empty replacement.
 __str_stripall() {
+    local __str_stripall_v
     __str_stripall_v=$1
     str.replaceall __str_stripall_v "$2" ''
     shlibs.retvar "$3" "$__str_stripall_v"

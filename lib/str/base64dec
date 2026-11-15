@@ -4,10 +4,15 @@ shlibs.import bytes.b64dec bytes.tostr
 # str.base64dec TEXT [OUTVAR]   the string that the Base64 TEXT encodes (white space in TEXT is
 # ignored), in OUTVAR or printed.  Status 1 when TEXT is not valid Base64 or decodes to data with a
 # NUL byte (decode that with bytes.b64dec into a byte array instead); 2 for a bad OUTVAR name.
+shlibs.import array.local
 __str_base64dec() {
+    array.local __str_base64dec_a
     if [ -n "$2" ]; then
         shlibs.isvarname "$2" || return 2
     fi
-    bytes.b64dec "$1" __str_base64dec_a || return 1
+    if ! bytes.b64dec "$1" __str_base64dec_a; then
+        [ -z "$2" ] || shlibs.retvar "$2" ''
+        return 1
+    fi
     bytes.tostr __str_base64dec_a "$2"
 }

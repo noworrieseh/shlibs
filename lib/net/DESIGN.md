@@ -39,7 +39,9 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   `read`, where a short `read -d ''` means a NUL.
 - **TLS uses openssl.** `tlsexchange` passes `-servername` unless HOST is an IPv4 address, and checks
   the certificate with `-verify_return_error` plus `-verify_hostname` or `-verify_ip` (`-k` turns this
-  off). The pure-bash TLS 1.3 engine is lib/tls.
+  off). The request file is s_client's stdin (`<REQ`, no pipe or subshell: it used to be
+  `{ cmd.cat REQ; :; } | openssl ...`); `-quiet` implies `-ign_eof`, so the end of the request does not
+  close the connection before the reply. The pure-bash TLS 1.3 engine is lib/tls.
 
 Tests: `test/unit/net` (fixtures from `test/support/net.sh`: a Python TCP server; tests skip without
 python3, and the socket tests skip in sh).

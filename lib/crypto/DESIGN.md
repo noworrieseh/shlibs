@@ -34,6 +34,13 @@ shares: `__crypto_hex2b`, `b2hex`, `b2esc`, `writeb`, `file2b`, `randhex`, `zero
 - **Native helpers, not lib/bytes.** lib/bytes validates every array on every call, which is right for
   public use and too slow for inner loops, so util.bash keeps bashcurl's own helpers. The public
   functions still check their argument counts.
+- **sha384 uses 64-bit words.** bash arithmetic is 64-bit, so `sha384.bash` keeps each SHA-512 word in
+  one integer: additions wrap mod 2^64, and because `>>` is an arithmetic shift every right shift is
+  masked. Each round is a single arithmetic command (the round and message-schedule expressions are
+  built once at load, with the masks expanded to literals) with no function calls, and the round
+  constants are an integer array. That is about 15 times faster than the first version (pairs of 32-bit
+  halves, a function call per rotation and addition): roughly 2 ms per block, faster than the openssl
+  default's process and temporary file.
 - **Not constant time.** Shell arithmetic and array indexing leak timing; do not use this where an
   attacker can measure it. The tag comparison in `gcmopen` (`__crypto_eq`) does not exit early.
 - **Generated, then maintained.** The `.bash` files were produced from `bash_crypto.sh` by renaming

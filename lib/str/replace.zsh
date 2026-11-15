@@ -1,6 +1,7 @@
 
 # See replace.  ${~2}: zsh treats a variable as a glob pattern only when asked to.
 __str_replace() {
+    local __str_replace_pre __str_replace_s
     [[ $# -eq 3 ]] || return 2
     shlibs.isvarname "$1" || return 2
     [[ -n $2 ]] || return 1

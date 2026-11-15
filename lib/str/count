@@ -4,6 +4,7 @@
 # between characters, the length plus one, as in Python.  Status 2 for a bad OUTVAR name or fewer
 # than two arguments.
 __str_count() {
+    local __str_count_n __str_count_s
     [ $# -ge 2 ] || return 2
     if [ -z "$2" ]; then
         shlibs.retvar "$3" "$((${#1} + 1))"

@@ -10,6 +10,8 @@ __str_dedent_nl='
 '
 
 __str_dedent() {
+    local __str_dedent_c __str_dedent_first __str_dedent_l __str_dedent_out __str_dedent_s
+    local __str_dedent_ws
     # the blanks common to every line that is not blank
     __str_dedent_s=$1
     __str_dedent_c=

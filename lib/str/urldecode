@@ -7,23 +7,27 @@
 shlibs.import shlibs.printf
 
 __str_urldecode_lit() {
-    # append $1 to the format with % and \ doubled
-    __str_urldecode_l=$1
+    # __str_urldecode_lit TEXT FMTVAR   append TEXT to the variable FMTVAR with % and \ doubled
+    local __sul_l=$1 __sul_p __sul_f
+    eval "__sul_f=\$$2"
     while :; do
-        case $__str_urldecode_l in
+        case $__sul_l in
             *[%\\]*)
-                __str_urldecode_p=${__str_urldecode_l%%[%\\]*}
-                __str_urldecode_l=${__str_urldecode_l#"$__str_urldecode_p"}
-                __str_urldecode_fmt=$__str_urldecode_fmt$__str_urldecode_p${__str_urldecode_l%"${__str_urldecode_l#?}"}${__str_urldecode_l%"${__str_urldecode_l#?}"}
-                __str_urldecode_l=${__str_urldecode_l#?}
+                __sul_p=${__sul_l%%[%\\]*}
+                __sul_l=${__sul_l#"$__sul_p"}
+                __sul_f=$__sul_f$__sul_p${__sul_l%"${__sul_l#?}"}${__sul_l%"${__sul_l#?}"}
+                __sul_l=${__sul_l#?}
                 ;;
             *) break ;;
         esac
     done
-    __str_urldecode_fmt=$__str_urldecode_fmt$__str_urldecode_l
+    __sul_f=$__sul_f$__sul_l
+    eval "$2=\$__sul_f"
 }
 
 __str_urldecode() {
+    local __str_urldecode_fmt __str_urldecode_hex __str_urldecode_pre __str_urldecode_rest
+    local __str_urldecode_s __str_urldecode_v
     __str_urldecode_s=$1
     while :; do
         case $__str_urldecode_s in
@@ -40,7 +44,7 @@ __str_urldecode() {
                 __str_urldecode_hex=${__str_urldecode_rest%"${__str_urldecode_rest#??}"}
                 __str_urldecode_s=${__str_urldecode_rest#??}
                 __str_urldecode_v=$((0x$__str_urldecode_hex))
-                __str_urldecode_lit "$__str_urldecode_pre"
+                __str_urldecode_lit "$__str_urldecode_pre" __str_urldecode_fmt
                 if [ "$__str_urldecode_v" -eq 0 ]; then
                     __str_urldecode_fmt=$__str_urldecode_fmt%%$__str_urldecode_hex
                 else
@@ -50,7 +54,7 @@ __str_urldecode() {
             *) break ;;
         esac
     done
-    __str_urldecode_lit "$__str_urldecode_s"
+    __str_urldecode_lit "$__str_urldecode_s" __str_urldecode_fmt
     shlibs.printf __str_urldecode_v "$__str_urldecode_fmt"
     shlibs.retvar "$2" "$__str_urldecode_v"
 }

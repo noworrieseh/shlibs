@@ -8,9 +8,9 @@ shlibs.import str.isint str.sub
 # gives abc...  Status 2 when WIDTH is not a whole number, when SUFFIX is longer than WIDTH and
 # STRING must be cut, for a bad OUTVAR name, or for fewer than three arguments.
 __str_truncate() {
+    local __str_truncate_k __str_truncate_r __str_truncate_w
     [ $# -ge 3 ] || return 2
-    __str_isint_n "$2" || return 2
-    __str_truncate_w=$__str_isint_d
+    str.isint "$2" __str_truncate_w || return 2
     [ "$__str_truncate_w" -ge 0 ] || return 2
     if [ "${#1}" -le "$__str_truncate_w" ]; then
         shlibs.retvar "$4" "$1"
@@ -18,6 +18,6 @@ __str_truncate() {
     fi
     __str_truncate_k=$((__str_truncate_w - ${#3}))
     [ "$__str_truncate_k" -ge 0 ] || return 2
-    __str_sub_take "$1" 0 "$__str_truncate_k"
-    shlibs.retvar "$4" "$__str_sub_r$3"
+    str.sub "$1" 0 "$__str_truncate_k" __str_truncate_r
+    shlibs.retvar "$4" "$__str_truncate_r$3"
 }

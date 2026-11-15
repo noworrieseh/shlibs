@@ -30,7 +30,7 @@ Conventions for every function:
 | function | meaning | files |
 |---|---|---|
 | `str.eq S1 S2` | equal; literal, glob characters are not patterns | default |
-| `str.ieq S1 S2` | equal ignoring case | default: equal or different-length strings are settled at once, otherwise both go through `str.lower` (a process each in `sh` and bash 3) |
+| `str.ieq S1 S2` | equal ignoring case | default: equal or different-length strings are settled at once, otherwise both go through `str.lower` (shell code for ASCII in `sh` and bash 3; a process each only for other text) |
 | `str.lt S1 S2`, `str.gt S1 S2` | S1 sorts before (after) S2 in byte order, the order `array.sort` uses (`B` before `a`, `10` before `9`) | default runs `expr` (one process: test(1) has no ordering in POSIX); `.bash` (`.zsh` sources it) uses `[[ < ]]` with `local LC_ALL=C`; `gt` calls `lt` |
 | `str.startswith S PREFIX`, `str.endswith S SUFFIX`, `str.contains S SUB` | literal; an empty PREFIX, SUFFIX or SUB is always found | default |
 | `str.match S PAT` | the whole of S matches the glob PAT | default; `.zsh` (`${~2}`) |
@@ -56,8 +56,8 @@ All tests return 2 unless given exactly the arguments shown.
 
 | function | meaning | files |
 |---|---|---|
-| `str.lower S [OUTVAR]`, `str.upper S [OUTVAR]` | | default `tr` (a process; a `.` after S keeps trailing newlines); `.bash` (`${1,,}`), `.zsh` (`${(L)1}`). bash 3 uses the default: case conversion needs bash 4 |
-| `str.capitalize S [OUTVAR]` | first character upper case, the rest unchanged (bash's `${s^}`; Python also lowers the rest) | default: `str.upper` on one character; `.bash` (`${1^}`), `.zsh` |
+| `str.lower S [OUTVAR]`, `str.upper S [OUTVAR]` | | default: ASCII text converted in shell code by `str._case` (no process, about 120 us on bash 3.2), other text through `tr` (a process; a `.` after S keeps trailing newlines); `.bash` (`${1,,}`), `.zsh` (`${(L)1}`). bash 3 uses the default: case conversion needs bash 4 |
+| `str.capitalize S [OUTVAR]` | first character upper case, the rest unchanged (bash's `${s^}`; Python also lowers the rest) | default: `str.upper` on one character (no process for ASCII); `.bash` (`${1^}`), `.zsh` |
 
 ### Removing and replacing
 
@@ -99,7 +99,7 @@ All tests return 2 unless given exactly the arguments shown.
 
 | function | meaning | files |
 |---|---|---|
-| `str.regex S REGEX [OUTVAR]` | capture group 1 (empty if none) in OUTVAR or printed; status 0 match, 1 no match, 2 bad OUTVAR or REGEX | default `sed -E` (two processes); `.bash` (`[[ =~ ]]`, `BASH_REMATCH`), `.zsh` (`$match`) |
+| `str.regex S REGEX [OUTVAR]` | capture group 1 (empty if none) in OUTVAR or printed; status 0 match, 1 no match (OUTVAR emptied), 2 bad OUTVAR or REGEX | default `sed -E` (two processes); `.bash` (`[[ =~ ]]`, `BASH_REMATCH`), `.zsh` (`$match`) |
 | `str.rematch S REGEX ARRAYVAR` | the match (element 0) and every group (1, 2, ...; empty when it took no part) into ARRAYVAR | default `sed -E`, at most nine groups; `.bash` (`BASH_REMATCH`), `.zsh` (`$MATCH`, `$match`) |
 | `str.resub S REGEX REP [OUTVAR]` | every match replaced by REP in sed syntax (`&`, `\1` to `\9`, `\&`, `\\`); status 0 whether or not it matched, 2 for a bad REGEX or REP | one file: `sed -E` in every shell (see Decisions) |
 
@@ -117,6 +117,15 @@ The `sed` versions treat S line by line (`^` and `$` match at each line), and S 
 | `str.urldecode S [OUTVAR]` | `+` becomes a space, `%XX` is decoded; a `%` not followed by two hex digits, and `%00`, are left as they are | the result is built as a printf format (literal `%` and `\` doubled, escapes as `\ooo`) and formatted once with `shlibs.printf`; one file |
 
 ## Decisions and limits
+
+- **No global state.** Every function keeps its working values in `local`s prefixed with its own
+  name (`__str_center_w`, `__sst_q` in `__str_sub_take`), and helpers hand results back through a
+  variable their caller names (`__str_sub_take STRING START LEN OUTVAR`, `__str_urldecode_lit TEXT
+  FMTVAR`, `__str_urlencode_hex CHAR OUTVAR`). Other modules use the public names: `str.isint S VAR`
+  and `str.repeat S N VAR` replace the old `__str_isint_n`/`__str_isint_d` and `__str_repeat_b`/
+  `__str_repeat_out` pairs, which passed results through globals. A caller may name any variable but
+  the reserved `__str_*` ones. The only module-level values are constants (`__str_wrap_nl`, the sed
+  delimiters of `str.regex`) and the zsh cache `__str_regex_valid`.
 
 - **Variants that override one helper.** Where only one step needs a faster shell feature, the default
   is written around a small helper (`__str_sub_take`) and the `.bash` file sources the default and
@@ -155,10 +164,18 @@ The `sed` versions treat S line by line (`^` and `$` match at each line), and S 
   when a regex has no groups, and `"${match[@]}"` then gives one empty word. Nested expansions inside
   double quotes are scalars unless flagged `@`. The zsh functions that expand arrays set
   `localoptions noksharrays`, so they work under `shlibs.compat`.
-- **Processes that remain in `sh`:** `lower`, `upper`, `capitalize`, `ieq` (only for different strings
-  of equal length) through `tr`; `lt`, `gt` through `expr`; `regex`, `rematch`, `resub` through `sed`;
-  nothing else (`ord`, `chr`, `urlencode` and `urldecode` start no process in any shell). bash 3 also runs
-  `tr` for the case functions. Use the native shells for hot paths.
+- **Processes that remain in `sh`:** `lower`, `upper`, `capitalize`, `ieq` through `tr`, but only for
+  text that is not ASCII; `lt`, `gt` through `expr`; `regex`, `rematch`, `resub` through `sed`; nothing
+  else (`ord`, `chr`, `urlencode` and `urldecode` start no process in any shell). bash 3 runs the same
+  default case functions. Use the native shells for hot paths.
+- **`str._case` (internal), the ASCII case converter of the defaults.** `__str_case lower|upper S`
+  leaves the result in `__str_case_r`, or returns 1 when S holds anything outside printable ASCII, tab
+  and newline, and the caller then runs `tr` so the locale's letters (`É`, `ß`) convert as before. The
+  letters are matched with explicit lists (`[ABC...Z]`), never `[A-Z]`, whose meaning follows the
+  locale's collation; the set of accepted characters is quoted inside the bracket, so `]`, `!`, `^`,
+  `-` and `\` are literal. Each pass copies everything up to the next letter to change in one
+  expansion, so the cost grows with the letters changed, not the length. It replaced `printf | tr`
+  (about 3 ms) for the `http.*` header names, which are lowered once per header in `sh` and bash 3.
 
 ## Tests
 

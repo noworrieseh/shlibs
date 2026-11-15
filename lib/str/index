@@ -3,6 +3,7 @@
 # the literal text SUB in STRING; an empty SUB is found at 0.  Status 1 when SUB does not occur
 # (OUTVAR is set to the empty string), 2 for a bad OUTVAR name or fewer than two arguments.
 __str_index() {
+    local __str_index_p
     [ $# -ge 2 ] || return 2
     case $1 in
         *"$2"*)

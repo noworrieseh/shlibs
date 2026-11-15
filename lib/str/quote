@@ -6,6 +6,7 @@
 # back as it is, an empty one as '', anything else in single quotes, with each ' written '\''.
 # The same in every shell (unlike printf %q, whose output differs).
 __str_quote() {
+    local __str_quote_out __str_quote_s
     case $1 in
         '')
             shlibs.retvar "$2" "''"

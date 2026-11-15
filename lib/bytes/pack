@@ -27,8 +27,7 @@ __bytes_pack_dle() {
 __bytes_pack_int() {
     # __bytes_pack_int VALUE CODE   VALUE as a 64-bit two's complement number in __bytes_pack_v;
     # status 1 when it is not an integer or does not fit CODE
-    __str_isint_n "$1" || return 1
-    __bytes_pack_d=$__str_isint_d
+    str.isint "$1" __bytes_pack_d || return 1
     __bytes_pack_m=${__bytes_pack_d#-}
     case $2 in
         b) __bytes_pack_lo=128 __bytes_pack_hi=127 ;;

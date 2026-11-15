@@ -1,6 +1,7 @@
 
 # str.trimquotes STRING [OUTVAR]   remove every ' and " character
 __str_trimquotes() {
+    local __str_trimquotes_out __str_trimquotes_rest
     __str_trimquotes_rest=$1
     __str_trimquotes_out=
     while :; do

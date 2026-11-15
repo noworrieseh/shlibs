@@ -11,8 +11,7 @@ shlibs.import str.isint
 __time_add_months() {
     [ $# -ge 2 ] || return 2
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
-    __str_isint_n "$2" || return 2
-    __time_add_months_n=$__str_isint_d
+    str.isint "$2" __time_add_months_n || return 2
     time.parts "$1" __time_add_months_p || return $?
     array.get __time_add_months_p 0 __time_add_months_y
     array.get __time_add_months_p 1 __time_add_months_m

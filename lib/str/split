@@ -12,6 +12,7 @@ shlibs.import array.clear array.push
 # One file for every shell: the parts are collected in the function's own positional parameters,
 # the one list POSIX sh has, and then handed to array.push.
 __str_split() {
+    local __str_split_a __str_split_d __str_split_rest
     if [ -n "$3" ]; then
         shlibs.isvarname "$3" || return 2
     fi

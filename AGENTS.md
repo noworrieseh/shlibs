@@ -136,8 +136,10 @@ shlibs.import array path str.trim     # a whole library, or one module
   that use it. Call a `__lib_func` directly only where there is no alias to use: internal helpers
   that have no public name (`__version_split`, `__map_find`), a function of the same module (its
   alias is made only after its file is read; a per-shell file that sources the default counts as
-  the same module), the shlibs bootstrap in lib/shlibs, and places that need a function's name
-  rather than a call (`SHLIBS_ALIAS=__map_global`, `command -v __tls_fetch`).
+  the same module), the shlibs bootstrap in lib/shlibs, a module imported lazily inside a function
+  body (its alias is made after the function was read: `http.fetch` imports `tls.fetch` only for
+  `-T bash` and calls `__tls_fetch`), and places that need a function's name rather than a call
+  (`SHLIBS_ALIAS=__map_global`, `command -v __tls_fetch`).
 - Validate output-variable names before assigning (letters, digits, underscore, not
   starting with a digit) and return 2 on a bad one: `shlibs.isvarname NAME || return 2`, or
   `[ -z "$OUTVAR" ] || shlibs.isvarname "$OUTVAR" || return 2` for an optional OUTVAR. Do

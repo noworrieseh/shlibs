@@ -16,8 +16,8 @@ __time_parts() {
     __time_parts_i=0
     while [ "$__time_parts_i" -lt 8 ]; do
         array.get "$2" "$__time_parts_i" __time_parts_v || return $?
-        __str_isint_n "$__time_parts_v" || return 1
-        array.set "$2" "$__time_parts_i" "$__str_isint_d" || return $?
+        str.isint "$__time_parts_v" __time_parts_v || return 1
+        array.set "$2" "$__time_parts_i" "$__time_parts_v" || return $?
         __time_parts_i=$((__time_parts_i + 1))
     done
     return 0

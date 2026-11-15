@@ -8,9 +8,9 @@ shlibs.import str.isint str.repeat
 # comes back as it is.  Status 2 when WIDTH is not an integer, CHAR is longer than one character,
 # for a bad OUTVAR name, or for fewer than three arguments.
 __str_lpad() {
+    local __str_lpad_c __str_lpad_f __str_lpad_n __str_lpad_w
     [ $# -ge 3 ] || return 2
-    __str_isint_n "$2" || return 2
-    __str_lpad_w=$__str_isint_d
+    str.isint "$2" __str_lpad_w || return 2
     case $3 in
         '') __str_lpad_c=' ' ;;
         ?) __str_lpad_c=$3 ;;
@@ -21,7 +21,6 @@ __str_lpad() {
         shlibs.retvar "$4" "$1"
         return
     fi
-    __str_repeat_b "$__str_lpad_c" "$__str_lpad_n"
-    __str_lpad_f=$__str_repeat_out
+    str.repeat "$__str_lpad_c" "$__str_lpad_n" __str_lpad_f
     shlibs.retvar "$4" "$__str_lpad_f$1"
 }

@@ -7,8 +7,7 @@ shlibs.import str.isint
 __time_rel() {
     [ $# -ge 1 ] || return 2
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
-    __str_isint_n "$1" || return 2
-    __time_rel_epoch=$__str_isint_d
+    str.isint "$1" __time_rel_epoch || return 2
     time.now __time_rel_now
     __time_rel_now=$((__time_rel_now / 1000000))
     __time_rel_diff=$((__time_rel_epoch - __time_rel_now))

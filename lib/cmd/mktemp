@@ -101,7 +101,8 @@ __cmd_mktemp() {
         fi
         case $__cmk_tpl in */*) __cmk_pd=${__cmk_tpl%/*}; __cmk_pd=${__cmk_pd:-/} ;; *) __cmk_pd=. ;; esac
         if [ ! -d "$__cmk_pd" ] || [ ! -w "$__cmk_pd" ]; then
-            __cmk_bad "failed to create $([ -n "$__cmk_d" ] && echo directory || echo file) via template '$__cmk_tpl': No such file or directory"
+            if [ -n "$__cmk_d" ]; then __cmk_what=directory; else __cmk_what=file; fi
+            __cmk_bad "failed to create $__cmk_what via template '$__cmk_tpl': No such file or directory"
             __cmk_rc=1
             continue
         fi
@@ -149,7 +150,7 @@ __cmk_bad() {
 }
 
 __cmk_clean() {
-    unset __cmk_v __cmk_d __cmk_q __cmk_u __cmk_p __cmk_hasp __cmk_t __cmk_pre __cmk_fb __cmk_x __cmk_a \
+    unset __cmk_v __cmk_what __cmk_d __cmk_q __cmk_u __cmk_p __cmk_hasp __cmk_t __cmk_pre __cmk_fb __cmk_x __cmk_a \
           __cmk_dir __cmk_n __cmk_out __cmk_rc __cmk_tpl __cmk_base __cmk_k __cmk_pd __cmk_try __cmk_ok \
           __cmk_name __cmk_i __cmk_c __cmk_r __cmk_s
 }

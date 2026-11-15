@@ -6,6 +6,7 @@ __str_indent_nl='
 '
 
 __str_indent() {
+    local __str_indent_l __str_indent_out __str_indent_s
     [ $# -ge 2 ] || return 2
     __str_indent_s=$1
     __str_indent_out=

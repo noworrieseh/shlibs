@@ -8,22 +8,27 @@
 shlibs.import shlibs.printf
 
 __str_urlencode_hex() {
+    # __str_urlencode_hex CHAR OUTVAR   the two hex digits of one byte
+    local __suh_h
     case $1 in
-        ' ') __str_urlencode_h=20 ;; '!') __str_urlencode_h=21 ;; '"') __str_urlencode_h=22 ;;
-        '#') __str_urlencode_h=23 ;; '$') __str_urlencode_h=24 ;; '%') __str_urlencode_h=25 ;;
-        '&') __str_urlencode_h=26 ;; "'") __str_urlencode_h=27 ;; '(') __str_urlencode_h=28 ;;
-        ')') __str_urlencode_h=29 ;; '*') __str_urlencode_h=2A ;; '+') __str_urlencode_h=2B ;;
-        ',') __str_urlencode_h=2C ;; '/') __str_urlencode_h=2F ;; ':') __str_urlencode_h=3A ;;
-        ';') __str_urlencode_h=3B ;; '<') __str_urlencode_h=3C ;; '=') __str_urlencode_h=3D ;;
-        '>') __str_urlencode_h=3E ;; '?') __str_urlencode_h=3F ;; '@') __str_urlencode_h=40 ;;
-        '[') __str_urlencode_h=5B ;; '\') __str_urlencode_h=5C ;; ']') __str_urlencode_h=5D ;;
-        '^') __str_urlencode_h=5E ;; '`') __str_urlencode_h=60 ;; '{') __str_urlencode_h=7B ;;
-        '|') __str_urlencode_h=7C ;; '}') __str_urlencode_h=7D ;;
-        *) shlibs.printf __str_urlencode_h '%02X' "'$1" ;;
+        ' ') __suh_h=20 ;; '!') __suh_h=21 ;; '"') __suh_h=22 ;;
+        '#') __suh_h=23 ;; '$') __suh_h=24 ;; '%') __suh_h=25 ;;
+        '&') __suh_h=26 ;; "'") __suh_h=27 ;; '(') __suh_h=28 ;;
+        ')') __suh_h=29 ;; '*') __suh_h=2A ;; '+') __suh_h=2B ;;
+        ',') __suh_h=2C ;; '/') __suh_h=2F ;; ':') __suh_h=3A ;;
+        ';') __suh_h=3B ;; '<') __suh_h=3C ;; '=') __suh_h=3D ;;
+        '>') __suh_h=3E ;; '?') __suh_h=3F ;; '@') __suh_h=40 ;;
+        '[') __suh_h=5B ;; '\') __suh_h=5C ;; ']') __suh_h=5D ;;
+        '^') __suh_h=5E ;; '`') __suh_h=60 ;; '{') __suh_h=7B ;;
+        '|') __suh_h=7C ;; '}') __suh_h=7D ;;
+        *) shlibs.printf __suh_h '%02X' "'$1" ;;
     esac
+    eval "$2=\$__suh_h"
 }
 
 __str_urlencode() {
+    local __str_urlencode_h __str_urlencode_had __str_urlencode_in __str_urlencode_lc
+    local __str_urlencode_out __str_urlencode_pre __str_urlencode_rest
     __str_urlencode_in=$1
     if [ "${LC_ALL+set}" = set ]; then
         __str_urlencode_lc=$LC_ALL
@@ -39,7 +44,7 @@ __str_urlencode() {
         __str_urlencode_in=${__str_urlencode_in#"$__str_urlencode_pre"}
         [ -n "$__str_urlencode_in" ] || break
         __str_urlencode_rest=${__str_urlencode_in#?}
-        __str_urlencode_hex "${__str_urlencode_in%"$__str_urlencode_rest"}"
+        __str_urlencode_hex "${__str_urlencode_in%"$__str_urlencode_rest"}" __str_urlencode_h
         __str_urlencode_out=$__str_urlencode_out%$__str_urlencode_h
         __str_urlencode_in=$__str_urlencode_rest
     done

@@ -7,8 +7,9 @@
 # Portable default: it builds the array with __array_fill from lib/array/declare, which replaces an
 # existing array (lib/array is imported by str/__init__).  The .bash and .zsh versions
 # make the native array directly, which is the same thing in those shells.
-shlibs.import array.global
+shlibs.import array.clear array.push
 __str_words() {
+    local __str_words_ifs __str_words_name __str_words_noglob
     shlibs.isvarname "$2" || return 2
     __str_words_name=$2
     __str_words_ifs=$IFS
@@ -18,5 +19,6 @@ __str_words() {
     set -- $1
     IFS=$__str_words_ifs
     [ "$__str_words_noglob" = 1 ] || set +f
-    __array_fill "$__str_words_name" "$@"
+    array.clear "$__str_words_name"
+    array.push "$__str_words_name" "$@"
 }

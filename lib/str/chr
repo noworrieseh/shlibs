@@ -7,8 +7,8 @@ shlibs.import str.isint shlibs.printf
 #
 # One file for every shell: an octal escape through shlibs.printf, without a subshell.
 __str_chr() {
-    __str_isint_n "$1" || return 2
-    __str_chr_n=$__str_isint_d
+    local __str_chr_n __str_chr_v
+    str.isint "$1" __str_chr_n || return 2
     [ "$__str_chr_n" -ge 1 ] && [ "$__str_chr_n" -le 255 ] || return 2
     shlibs.printf __str_chr_v "\\$((__str_chr_n / 64))$((__str_chr_n / 8 % 8))$((__str_chr_n % 8))"
     shlibs.retvar "$2" "$__str_chr_v"

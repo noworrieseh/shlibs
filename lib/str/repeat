@@ -5,26 +5,17 @@ shlibs.import str.isint
 # Built by doubling, so it takes log2(COUNT) steps.  Status 2 when COUNT is not a whole number 0 or
 # more, for a bad OUTVAR name, or for fewer than two arguments.
 
-# __str_repeat_b STRING COUNT   the result in __str_repeat_out; COUNT must already be a whole
-# number.  Other str modules call this directly.
-__str_repeat_b() {
-    __str_repeat_out=
-    __str_repeat_d=$1
-    __str_repeat_n=$2
-    while [ "$__str_repeat_n" -gt 0 ]; do
-        case $__str_repeat_n in
-            *[13579]) __str_repeat_out=$__str_repeat_out$__str_repeat_d ;;
-        esac
-        __str_repeat_n=$((__str_repeat_n / 2))
-        [ "$__str_repeat_n" -gt 0 ] && __str_repeat_d=$__str_repeat_d$__str_repeat_d
-    done
-    return 0
-}
-
 __str_repeat() {
     [ $# -ge 2 ] || return 2
-    __str_isint_n "$2" || return 2
-    [ "$__str_isint_d" -ge 0 ] || return 2
-    __str_repeat_b "$1" "$__str_isint_d"
-    shlibs.retvar "$3" "$__str_repeat_out"
+    local __srp_n __srp_d=$1 __srp_out=
+    str.isint "$2" __srp_n || return 2
+    [ "$__srp_n" -ge 0 ] || return 2
+    while [ "$__srp_n" -gt 0 ]; do
+        case $__srp_n in
+            *[13579]) __srp_out=$__srp_out$__srp_d ;;
+        esac
+        __srp_n=$((__srp_n / 2))
+        [ "$__srp_n" -gt 0 ] && __srp_d=$__srp_d$__srp_d
+    done
+    shlibs.retvar "$3" "$__srp_out"
 }

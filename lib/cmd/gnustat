@@ -2,6 +2,9 @@ shlibs.import cmd._helpers
 shlibs.import file.statfield
 shlibs.import shlibs.printf
 
+# a carriage return, for the \r escape of --printf, made once when this file is sourced
+shlibs.printf __cgs_cr '\r'
+
 # cmd.gnustat [--var VAR] [-L] -c FORMAT | --format=FORMAT | --printf=FORMAT  FILE...
 #
 # GNU stat(1) syntax on every system.  On a GNU system it is the real stat, with every option.
@@ -153,7 +156,7 @@ __cmd_gnustat_lit() {
             n*) __cgs_r=$__cgs_r'
 ' ;;
             t*) __cgs_r=$__cgs_r'	' ;;
-            r*) __cgs_r=$__cgs_r$(printf '\r') ;;
+            r*) __cgs_r=$__cgs_r$__cgs_cr ;;
             \\*|\"*) __cgs_r=$__cgs_r${1%"${1#?}"} ;;
             '') __cgs_r=$__cgs_r'\'; return 0 ;;
             *) __cgs_r=$__cgs_r'\'${1%"${1#?}"} ;;

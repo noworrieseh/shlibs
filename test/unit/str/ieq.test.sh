@@ -9,7 +9,7 @@ test_wrong_number_of_arguments() { assert_rc 2 "str.ieq a"; assert_rc 2 "str.ieq
 
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=10000 _n=20 ;;   # str.lower through tr: two processes, about 6 ms
+        bash3|sh) _budget=1000 _n=500 ;;   # str.lower in shell code (str._case), twice: about 150 us
         *) _budget=250 _n=500 ;;   # about 45 us
     esac
     assert_perf "$_budget" "$_n" "str.ieq Hello hELLO"

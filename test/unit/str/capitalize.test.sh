@@ -12,7 +12,7 @@ test_bad_output_variable_name() { assert_rc 2 "str.capitalize a 'bad name'"; }
 
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=5000 _n=50 ;;   # str.upper through tr: one process
+        bash3|sh) _budget=500 _n=500 ;;   # str.upper in shell code (str._case): about 70 us
         *) _budget=100 _n=500 ;;   # about 17 us
     esac
     assert_perf "$_budget" "$_n" "str.capitalize hello v"

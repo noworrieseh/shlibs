@@ -16,7 +16,7 @@ assign; without it the result is printed (a subshell costs about 750 us, an outp
 | `array.undeclare NAME` | remove it |
 | `array.copy SRC DST` | copy SRC into a new array DST; status 1 when SRC is not an array or DST is taken (it is created with `array.global`) |
 | `array.clear NAME` | remove every element, keep the array; an absent NAME becomes an empty array, so this is the way to (re)initialise a working array that may already exist |
-| `array.isarray NAME` | status 0 if NAME is an array, an empty one included; 1 if not (unset, an ordinary variable, a map); 2 bad name. Native: an indexed array made by `array.declare` or by the shell (global or local to a caller): `${NAME@a}` in bash 5, `${(tP)1}` in zsh, `declare -p` in a subshell in bash 3.2 to 4.x (about 850 us: 4.3 has no `@a`, 4.4 gets it wrong for an empty array). Default: `NAME__a_n` is set |
+| `array.isarray NAME` | status 0 if NAME is an array, an empty one included; 1 if not (unset, an ordinary variable, a map); 2 bad name. Native: an indexed array made by `array.declare` or by the shell (global or local to a caller): `${NAME@a}` in bash 5, `${(tP)1}` in zsh, in bash 4.4 `${NAME@a}` when it shows `a` and `declare -p` in a subshell otherwise (4.4 loses the flags of an empty array, so only that case forks), `declare -p` in a subshell in bash 3.2 to 4.3 (about 850 us: no `@a`). Default: `NAME__a_n` is set |
 | `array.length NAME [OUTVAR]` | number of elements (0 for an array that was never declared) |
 | `array.get NAME INDEX [OUTVAR]` | element at INDEX; a negative INDEX counts from the end (`-1` is the last) |
 | `array.set NAME INDEX VALUE` | store at INDEX; INDEX equal to the length appends |
@@ -74,7 +74,7 @@ All variants define the same function, `__array_NAME`.
   `LC_ALL=C` set locally, so order does not depend on the caller's locale, which is restored on
   return. The POSIX version calls `sort(1)` (one process, C locale) because `test(1)` has no string
   comparison; elements must not contain newlines there. Both are meant for short lists.
-- **`randelement`:** `$RANDOM` natively; the POSIX version reads `/dev/urandom` with `od`.
+- **`randelement`:** `$RANDOM` natively; the POSIX version draws two 15-bit numbers from `rand.rand` (no process; it used to fork `od | tr` on `/dev/urandom` per call). Where `rand.rand` emulates `$RANDOM`, its state lives in the shell, so the print form `x=$(array.randelement a)` repeats itself: use OUTVAR.
 - **`rmdups`** is quadratic.
 - **zsh:** `${$name[@]}` inside `eval` is read as a subscript of `$name`; write `${${name}[@]}`.
   `set -A name --foo` drops a first word that starts with `-`.

@@ -7,6 +7,8 @@
 # nothing matched (VAR is unchanged; an empty PATTERN never matches), 2 for a bad VAR name or not
 # exactly three arguments.  Same technique as str.replace (see its comment); replaceall.zsh adds ${~2}.
 __str_replaceall() {
+    local __str_replaceall_n __str_replaceall_out __str_replaceall_pre __str_replaceall_rest
+    local __str_replaceall_s
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$1" || return 2
     [ -n "$2" ] || return 1

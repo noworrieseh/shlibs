@@ -372,7 +372,7 @@ __HTTP_EOF__
             __http_fail 'the bash TLS engine (lib/tls) is not available in this shell'
             return 1
         fi
-        if ! tls.fetch "$__http_u_host" "$__http_u_port" "$__http_u_host" "$__http_reqf" "$__http_raw" "$__http_opt_ca" "$__http_opt_insecure"; then
+        if ! __tls_fetch "$__http_u_host" "$__http_u_port" "$__http_u_host" "$__http_reqf" "$__http_raw" "$__http_opt_ca" "$__http_opt_insecure"; then
             __http_fail "${TLS_ERROR:-TLS connection to $__http_u_host:$__http_u_port failed}"
             return 1
         fi

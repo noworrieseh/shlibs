@@ -1,3 +1,4 @@
+shlibs.import str.lower
 
 # sys.vendor [OUTVAR]   hardware vendor in lower case, in OUTVAR or printed: "apple" on macOS;
 #   on Linux the DMI system vendor ("dell inc.", "lenovo", "qemu", ...); on FreeBSD the SMBIOS
@@ -7,7 +8,7 @@
 # Sources, first that answers: $OSTYPE or uname -s (Darwin is apple); /sys/class/dmi/id/sys_vendor,
 # then board_vendor (read with the read builtin, no root needed); dmidecode when root; kenv on
 # FreeBSD. A virtual machine reports its hypervisor's DMI vendor. The answer is cached in
-# __sys_vendor_v; tr(1) runs once, only when the value has capitals.
+# __sys_vendor_v; it is lowered with str.lower (no process for ASCII).
 __sys_vendor() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
     if [ -z "$__sys_vendor_v" ]; then
@@ -30,7 +31,7 @@ __sys_vendor() {
         fi
         case $__sys_vendor_v in
             '') __sys_vendor_v=unknown __sys_vendor_rc=1 ;;
-            *[A-Z]*) __sys_vendor_v=$(printf '%s\n' "$__sys_vendor_v" | tr '[:upper:]' '[:lower:]') ;;
+            *[A-Z]*) str.lower "$__sys_vendor_v" __sys_vendor_v ;;
         esac
     fi
     if [ -n "$1" ]; then

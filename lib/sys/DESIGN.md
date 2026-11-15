@@ -93,8 +93,8 @@ unsets the hook to test the read-only map. Each test runs in its own subshell.
 - `sys.vendor`: `apple` when the OS is Darwin (from `$OSTYPE` or `uname -s`); else
   `/sys/class/dmi/id/sys_vendor`, then `board_vendor`, read with the `read` builtin (world-readable,
   no root, no process); else `dmidecode -s system-manufacturer` when root (skipping its `# ...`
-  notice lines); else `kenv -q smbios.system.maker` (FreeBSD). `tr` lowercases only when the value
-  has capitals. A virtual machine reports its hypervisor's DMI vendor (`qemu`, `vmware, inc.`, ...);
+  notice lines); else `kenv -q smbios.system.maker` (FreeBSD). `str.lower` lowercases it (no
+  process for ASCII; it used to be `tr`), only when the value has capitals. A virtual machine reports its hypervisor's DMI vendor (`qemu`, `vmware, inc.`, ...);
   telling whether you are in a VM would be a separate function (`sys.virt`).
 
 ## Tests

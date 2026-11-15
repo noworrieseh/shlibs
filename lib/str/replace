@@ -14,6 +14,7 @@
 # drops the longest match there.  replace.zsh is the same with ${~2}, which zsh needs to treat a
 # variable as a pattern.
 __str_replace() {
+    local __str_replace_pre __str_replace_s
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$1" || return 2
     [ -n "$2" ] || return 1

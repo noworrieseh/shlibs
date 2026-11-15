@@ -4,12 +4,9 @@ shlibs.import str.isint
 # Status 2 for a bad number.
 __time_between() {
     [ $# -eq 3 ] || return 2
-    __str_isint_n "$1" || return 2
-    __time_between_e=$__str_isint_d
-    __str_isint_n "$2" || return 2
-    __time_between_start=$__str_isint_d
-    __str_isint_n "$3" || return 2
-    __time_between_end=$__str_isint_d
+    str.isint "$1" __time_between_e || return 2
+    str.isint "$2" __time_between_start || return 2
+    str.isint "$3" __time_between_end || return 2
     [ "$__time_between_e" -ge "$__time_between_start" ] &&
         [ "$__time_between_e" -le "$__time_between_end" ]
 }

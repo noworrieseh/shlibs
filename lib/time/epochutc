@@ -9,21 +9,15 @@ __time_epochutc() {
     [ $# -le 7 ] || return 2
     __time_epochutc_out=${7:-}
     [ -z "$__time_epochutc_out" ] || shlibs.isvarname "$__time_epochutc_out" || return 2
-    __str_isint_n "$1" || return 2
-    __time_epochutc_y=$__str_isint_d
-    __str_isint_n "$2" || return 2
-    __time_epochutc_m=$__str_isint_d
-    __str_isint_n "$3" || return 2
-    __time_epochutc_d=$__str_isint_d
+    str.isint "$1" __time_epochutc_y || return 2
+    str.isint "$2" __time_epochutc_m || return 2
+    str.isint "$3" __time_epochutc_d || return 2
     __time_epochutc_h=${4:-0}
     __time_epochutc_mi=${5:-0}
     __time_epochutc_s=${6:-0}
-    __str_isint_n "$__time_epochutc_h" || return 2
-    __time_epochutc_h=$__str_isint_d
-    __str_isint_n "$__time_epochutc_mi" || return 2
-    __time_epochutc_mi=$__str_isint_d
-    __str_isint_n "$__time_epochutc_s" || return 2
-    __time_epochutc_s=$__str_isint_d
+    str.isint "$__time_epochutc_h" __time_epochutc_h || return 2
+    str.isint "$__time_epochutc_mi" __time_epochutc_mi || return 2
+    str.isint "$__time_epochutc_s" __time_epochutc_s || return 2
     [ "$__time_epochutc_y" -ge 1 ] && [ "$__time_epochutc_y" -le 9999 ] || return 1
     [ "$__time_epochutc_m" -ge 1 ] && [ "$__time_epochutc_m" -le 12 ] || return 1
     __time_civil_days_in_month "$__time_epochutc_y" "$__time_epochutc_m" || return 1

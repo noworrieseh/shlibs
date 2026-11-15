@@ -11,9 +11,9 @@ __str_wrap_nl='
 '
 
 __str_wrap() {
+    local __str_wrap_line __str_wrap_out __str_wrap_s __str_wrap_w __str_wrap_word
     [ $# -ge 2 ] || return 2
-    __str_isint_n "$2" || return 2
-    __str_wrap_w=$__str_isint_d
+    str.isint "$2" __str_wrap_w || return 2
     [ "$__str_wrap_w" -ge 1 ] || return 2
     __str_wrap_s=$1
     __str_wrap_out=

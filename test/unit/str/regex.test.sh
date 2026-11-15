@@ -9,10 +9,10 @@ test_output_variable() {
     assert_eq 123 "$r"
 }
 
-test_output_variable_is_left_alone_when_there_is_no_match() {
+test_output_variable_is_emptied_when_there_is_no_match() {
     r=keep
-    str.regex abc '([0-9]+)' r
-    assert_eq keep "$r"
+    assert_rc 1 "str.regex abc '([0-9]+)' r"
+    assert_eq '' "$r" "status 1 leaves no stale value (GUIDE.md section 5)"
 }
 
 test_match_without_a_group_gives_an_empty_value() {

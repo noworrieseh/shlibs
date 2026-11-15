@@ -6,32 +6,23 @@
 # it: no + sign and no leading zeros, so 007 gives 7 rather than an octal number and -0 gives 0.
 # On status 1 OUTVAR is set to the empty string.  Status 2 for a bad OUTVAR name.  The digits are
 # spelled out because [0-9] can match other characters outside the C locale.
-# __str_isint_n STRING   the test, without OUTVAR: status 0 or 1, and on 0 the value in
-# __str_isint_d.  The other str modules call this directly (it skips the alias and retvar).
-__str_isint_n() {
-    case $1 in
-        [+-]*) __str_isint_d=${1#?} ;;
-        *) __str_isint_d=$1 ;;
-    esac
-    case $__str_isint_d in
-        ''|*[!0123456789]*) return 1 ;;
-    esac
-    __str_isint_d=${__str_isint_d#"${__str_isint_d%%[!0]*}"}
-    case $__str_isint_d in
-        '') __str_isint_d=0 ;;
-        *) case $1 in -*) __str_isint_d=-$__str_isint_d ;; esac ;;
-    esac
-    return 0
-}
-
 __str_isint() {
-    if __str_isint_n "$1"; then
-        [ -n "$2" ] || return 0
-        shlibs.retvar "$2" "$__str_isint_d"
-        return
-    fi
-    if [ -n "$2" ]; then
-        shlibs.retvar "$2" '' || return 2
-    fi
-    return 1
+    local __sii_d
+    case $1 in
+        [+-]*) __sii_d=${1#?} ;;
+        *) __sii_d=$1 ;;
+    esac
+    case $__sii_d in
+        ''|*[!0123456789]*)
+            [ -z "$2" ] || shlibs.retvar "$2" '' || return 2
+            return 1
+            ;;
+    esac
+    __sii_d=${__sii_d#"${__sii_d%%[!0]*}"}
+    case $__sii_d in
+        '') __sii_d=0 ;;
+        *) case $1 in -*) __sii_d=-$__sii_d ;; esac ;;
+    esac
+    [ -n "$2" ] || return 0
+    shlibs.retvar "$2" "$__sii_d"
 }

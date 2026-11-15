@@ -8,9 +8,9 @@ shlibs.import str.isint str.repeat
 # comes back as it is.  Status 2 when WIDTH is not an integer, CHAR is longer than one character,
 # for a bad OUTVAR name, or for fewer than three arguments.
 __str_center() {
+    local __str_center_c __str_center_l __str_center_n __str_center_r __str_center_w
     [ $# -ge 3 ] || return 2
-    __str_isint_n "$2" || return 2
-    __str_center_w=$__str_isint_d
+    str.isint "$2" __str_center_w || return 2
     case $3 in
         '') __str_center_c=' ' ;;
         ?) __str_center_c=$3 ;;
@@ -21,9 +21,7 @@ __str_center() {
         shlibs.retvar "$4" "$1"
         return
     fi
-    __str_repeat_b "$__str_center_c" "$((__str_center_n / 2))"
-    __str_center_l=$__str_repeat_out
-    __str_repeat_b "$__str_center_c" "$((__str_center_n - __str_center_n / 2))"
-    __str_center_r=$__str_repeat_out
+    str.repeat "$__str_center_c" "$((__str_center_n / 2))" __str_center_l
+    str.repeat "$__str_center_c" "$((__str_center_n - __str_center_n / 2))" __str_center_r
     shlibs.retvar "$4" "$__str_center_l$1$__str_center_r"
 }

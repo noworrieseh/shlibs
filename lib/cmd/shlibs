@@ -45,8 +45,10 @@ __cmd_shlibs() {
     #map.print DOCOPT
 
     if docopt.enabled list; then
-        for _lib in $(ls "${SHLIBS_LIB}"); do
-            echo "Library: $_lib"
+        for _lib in "${SHLIBS_LIB}"/*/; do
+            [ -d "$_lib" ] || continue
+            _lib=${_lib%/}
+            echo "Library: ${_lib##*/}"
         done
     elif docopt.enabled info; then
         echo info

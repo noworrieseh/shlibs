@@ -1,6 +1,7 @@
 
 # str.trim STRING [OUTVAR]   remove leading and trailing white space
 __str_trim() {
+    local __str_trim_s
     __str_trim_s=${1#"${1%%[![:space:]]*}"}
     shlibs.retvar "$2" "${__str_trim_s%"${__str_trim_s##*[![:space:]]}"}"
 }
