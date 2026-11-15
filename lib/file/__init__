@@ -26,6 +26,7 @@ shlibs.import file.isnewer
 shlibs.import file.same
 shlibs.import file.size
 shlibs.import file.mtime
+shlibs.import file.setmtime
 shlibs.import file.mode
 
 shlibs.log "Done"

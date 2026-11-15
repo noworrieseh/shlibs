@@ -34,6 +34,11 @@ shlibs.import http.parseurl http.resolve http.cleanup http.header
 #   -j FILE       a Netscape cookie jar: cookies the server sets are saved there
 #   -T ENGINE     the TLS engine: openssl (default; openssl s_client) or bash (lib/tls, pure bash
 #                 TLS 1.3: slow, needs -C or -k, no -x, -c or -m)
+#   -K            keep the connection for the next http.fetch -K (with -T bash, over https; the
+#                 other transports close it): each new connection's certificate is checked in a
+#                 background subshell, so a response may arrive before its check ends.
+#                 HTTP_UNVERIFIED is 1 while a check is pending: call http.verify before trusting
+#                 the responses, and http.close when done
 #   -v            show the request and the response status on stderr
 #
 # One file for every shell: the transport is net.exchange or net.tlsexchange; the response is
@@ -41,7 +46,10 @@ shlibs.import http.parseurl http.resolve http.cleanup http.header
 
 shlibs.printf __http_cr '\r'
 shlibs.printf __http_tab '\t'
-HTTP_STATUS= HTTP_URL= HTTP_ERROR= HTTP_BODY= HTTP_SIZE=0
+HTTP_STATUS= HTTP_URL= HTTP_ERROR= HTTP_BODY= HTTP_SIZE=0 HTTP_UNVERIFIED=0
+__http_ka_key= __http_ka_chains=
+array.clear __http_ka_pids
+array.clear __http_ka_vfiles
 array.clear HTTP_HEADERS
 array.clear HTTP_ALLHEADERS
 array.clear __http_reqh
@@ -289,12 +297,16 @@ __http_once() {
     __http_tmp __http_raw || return 1
     __http_tmp __http_bodyf || { __http_fail "$HTTP_ERROR"; return 1; }
     __http_tmp __http_reqf || { __http_fail "$HTTP_ERROR"; return 1; }
+    __http_connhdr=close
+    if [ "$__http_opt_keep" = 1 ] && [ "$__http_opt_engine" = bash ] && [ "$__http_u_scheme" = https ]; then
+        __http_connhdr=keep-alive
+    fi
 
     __http_req="$__http_opt_method $__http_target HTTP/1.1$__http_cr
 Host: $__http_u_hosthdr$__http_cr
 User-Agent: $__http_opt_agent$__http_cr
 Accept: */*$__http_cr
-Connection: close$__http_cr
+Connection: $__http_connhdr$__http_cr
 "
     __http_cookies "$__http_u_host" "${__http_u_path%%\?*}" "$__http_u_scheme"
     __http_has_ck=0 __http_has_ct=0 __http_has_cl=0
@@ -367,12 +379,17 @@ __HTTP_EOF__
         [ -z "$__http_opt_ct" ] && [ -z "$__http_opt_mt" ] || { __http_fail 'time limits are not supported by the bash TLS engine'; return 1; }
         [ "$__http_opt_insecure" = 1 ] || [ -n "$__http_opt_ca" ] || { __http_fail 'the bash TLS engine needs -C (a CA file) or -k'; return 1; }
         [ -z "$__http_proxy" ] || { __http_fail 'HTTP proxies are not supported with the bash TLS engine'; return 1; }
-        shlibs.import tls.fetch 2>/dev/null
+        shlibs.import tls 2>/dev/null
         if ! command -v __tls_fetch >/dev/null 2>&1; then
             __http_fail 'the bash TLS engine (lib/tls) is not available in this shell'
             return 1
         fi
-        if ! __tls_fetch "$__http_u_host" "$__http_u_port" "$__http_u_host" "$__http_reqf" "$__http_raw" "$__http_opt_ca" "$__http_opt_insecure"; then
+        if [ "$__http_opt_keep" = 1 ]; then
+            if ! __http_ka_exchange; then
+                __http_fail "${TLS_ERROR:-TLS connection to $__http_u_host:$__http_u_port failed}"
+                return 1
+            fi
+        elif ! __tls_fetch "$__http_u_host" "$__http_u_port" "$__http_u_host" "$__http_reqf" "$__http_raw" "$__http_opt_ca" "$__http_opt_insecure"; then
             __http_fail "${TLS_ERROR:-TLS connection to $__http_u_host:$__http_u_port failed}"
             return 1
         fi
@@ -502,6 +519,101 @@ __http_pick_proxy() {
     esac
 }
 
+# ---- keep-alive (-K with -T bash): one lib/tls connection kept between calls ------------------
+# lib/tls is imported inside __http_once, after this file was read, so its functions are called by
+# their __tls_ names here (their aliases do not exist for this code).
+
+# __http_ka_exchange   the request in __http_reqf on the kept connection (a new one when there is
+# none for this host, port and CA), the response in __http_raw.  A kept connection that the server
+# closed before answering is replaced once, except for POST and PATCH.
+__http_ka_exchange() {
+    __http_ka_want="$__http_u_host|$__http_u_port|$__http_opt_ca|$__http_opt_insecure"
+    __http_ka_try=0
+    __http_ka_head=0
+    [ "$__http_opt_method" != HEAD ] || __http_ka_head=1
+    while :; do
+        if [ "$__http_ka_key" != "$__http_ka_want" ] || ! __tls_isopen; then
+            __tls_close
+            __http_ka_key=
+            __tls_open "$__http_u_host" "$__http_u_port" "$__http_u_host" "$__http_opt_ca" "$__http_opt_insecure" || return 1
+            __http_ka_key=$__http_ka_want
+            __http_ka_fresh=1
+            __http_ka_startverify
+        else
+            __http_ka_fresh=0
+        fi
+        if __tls_exchange "$__http_reqf" "$__http_raw" "$__http_ka_head"; then
+            if [ "$TLS_REUSABLE" != 1 ]; then
+                __tls_close
+                __http_ka_key=
+            fi
+            return 0
+        fi
+        __tls_close
+        __http_ka_key=
+        [ "$__http_ka_fresh" = 0 ] && [ "$TLS_GOT" = 0 ] && [ "$__http_ka_try" = 0 ] || return 1
+        case $__http_opt_method in POST|PATCH) return 1 ;; esac
+        [ "$__http_opt_verbose" = 0 ] || printf '* the kept connection was closed: reconnecting\n' >&2
+        __http_ka_try=1
+    done
+}
+
+# __http_ka_startverify   check the new connection's certificate in a background subshell (the
+# CertificateVerify signature only, -s, when the chain is one already being checked); the result
+# goes to a file that http.verify reads
+__http_ka_startverify() {
+    [ "$__http_opt_insecure" = 1 ] && return 0
+    __tls_chain __http_ka_chain
+    __http_ka_skip=
+    case $__http_ka_chains in *"|$__http_ka_chain|"*) __http_ka_skip=-s ;; esac
+    __http_ka_chains="$__http_ka_chains|$__http_ka_chain|"
+    __http_tmp __http_ka_vf || return 1
+    if [ -n "$__http_ka_skip" ]; then
+        ( __tls_detach; __tls_verify -s; printf '%s\n%s\n' "$?" "$TLS_ERROR" >"$__http_ka_vf" ) &
+    else
+        ( __tls_detach; __tls_verify; printf '%s\n%s\n' "$?" "$TLS_ERROR" >"$__http_ka_vf" ) &
+    fi
+    array.push __http_ka_pids "$!"
+    array.push __http_ka_vfiles "$__http_ka_vf"
+    HTTP_UNVERIFIED=1
+}
+
+# __http_verify   see verify
+__http_verify() {
+    __http_v_rc=0
+    HTTP_ERROR=
+    array.length __http_ka_pids __http_v_n
+    __http_v_i=0
+    while [ "$__http_v_i" -lt "$__http_v_n" ]; do
+        array.get __http_ka_pids "$__http_v_i" __http_v_pid
+        array.get __http_ka_vfiles "$__http_v_i" __http_v_f
+        __http_v_i=$((__http_v_i + 1))
+        wait "$__http_v_pid" 2>/dev/null
+        __http_v_s= __http_v_e=
+        { IFS= read -r __http_v_s; IFS= read -r __http_v_e; } <"$__http_v_f" 2>/dev/null
+        rm -f "$__http_v_f"
+        if [ "$__http_v_s" != 0 ] && [ "$__http_v_rc" = 0 ]; then
+            __http_v_rc=1
+            HTTP_ERROR="certificate check failed: ${__http_v_e:-no result}"
+        fi
+    done
+    array.clear __http_ka_pids
+    array.clear __http_ka_vfiles
+    HTTP_UNVERIFIED=0
+    if [ "$__http_v_rc" != 0 ]; then
+        __http_ka_chains=
+        __http_close
+    fi
+    return "$__http_v_rc"
+}
+
+# __http_close   see close
+__http_close() {
+    ! command -v __tls_close >/dev/null 2>&1 || __tls_close
+    __http_ka_key=
+    return 0
+}
+
 __http_done() { # STATUS: remove the -d body file this call made
     if [ "$__http_own_data" = 1 ]; then
         rm -f "$__http_dataf"
@@ -515,10 +627,10 @@ __http_fetch() {
     __http_opt_method= __http_opt_data= __http_opt_dataset=0 __http_opt_file= __http_opt_auth=
     __http_opt_agent=shlibs-http/1.0 __http_opt_follow=0 __http_opt_max=10 __http_opt_insecure=0
     __http_opt_ca= __http_opt_proxy= __http_opt_ct= __http_opt_mt= __http_opt_cookie= __http_opt_jar=
-    __http_opt_engine=openssl __http_opt_verbose=0
+    __http_opt_engine=openssl __http_opt_verbose=0 __http_opt_keep=0
     array.clear __http_reqh
     OPTIND=1
-    while getopts ":X:H:d:f:u:A:LM:kC:x:c:m:b:j:T:v" __http_opt; do
+    while getopts ":X:H:d:f:u:A:LM:kC:x:c:m:b:j:T:vK" __http_opt; do
         case $__http_opt in
             X) __http_opt_method=$OPTARG ;;
             H) array.push __http_reqh "$OPTARG" ;;
@@ -537,6 +649,7 @@ __http_fetch() {
             j) __http_opt_jar=$OPTARG ;;
             T) __http_opt_engine=$OPTARG ;;
             v) __http_opt_verbose=1 ;;
+            K) __http_opt_keep=1 ;;
             *) OPTIND=$__http_oi; return 2 ;;
         esac
     done

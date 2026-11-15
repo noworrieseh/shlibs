@@ -1,10 +1,12 @@
 
-shlibs.import http array cmd.cat cmd._helpers
+shlibs.import http array cmd.cat cmd._helpers file.mtime file.setmtime
 
 # cmd.wget [OPTIONS] URL   a small wget, on http.fetch (from bashcurl's bashwget).  Redirects are
 # followed; the body is saved under the final URL's last path part (index.html for none) in the
-# current directory, or where -O and -P say.  Status as wget's: 0 ok, 1 failure, 2 usage error, 8 an
-# HTTP status of 400 or more (the body is still saved).  Messages go to stderr as "cmd.wget: ...".
+# current directory, or where -O and -P say, with the server's Last-Modified time.  With -r or -m it
+# mirrors instead, with http.crawl: URL and what it links to on the same host, into host/path
+# directories.  Status as wget's: 0 ok, 1 failure, 2 usage error, 8 an HTTP status of 400 or more (a
+# single document is still saved).  Messages go to stderr as "cmd.wget: ...".
 #
 #   -O, --output-document=FILE  write the document to FILE (- for stdout; a FILE ending in / is a
 #                               directory, the name is added)
@@ -17,6 +19,12 @@ shlibs.import http array cmd.cat cmd._helpers
 #       --proxy=URL             an HTTP proxy
 #       --tls=ENGINE            openssl (default) or bash (lib/tls; uses $SSL_CERT_FILE or a system
 #                               CA bundle unless --ca-certificate or --no-check-certificate)
+#   -N, --timestamping          send If-Modified-Since with the local file's time; keep it on 304
+#   -r, --recursive             follow links (http.crawl);  -l, --level=NUM  NUM levels (default 5;
+#                               inf or 0: no limit);  -m, --mirror  is -r -N -l inf
+#   -np, --no-parent            never go above the start directory
+#   -nH, --no-host-directories  no host[:port] directory;  --cut-dirs=NUM  drop NUM directory names
+#   -e, --execute=robots=off    do not read robots.txt (read and obeyed by default with -r)
 #   -h, --help, --version
 __cmd_wget_usage() {
     printf '%s\n' 'Usage: cmd.wget [OPTION]... URL' '' \
@@ -34,11 +42,19 @@ __cmd_wget_usage() {
         '      --max-redirect=NUM      maximum redirects to follow (default: 20)' \
         '      --proxy=URL             use an HTTP proxy' \
         '      --tls=ENGINE            use openssl or bash TLS' \
+        '  -N, --timestamping          only download files newer than the local copy' \
+        '  -r, --recursive             download recursively (links on the same host)' \
+        "  -l, --level=NUM             maximum recursion depth (default 5; 'inf' or 0: none)" \
+        '  -m, --mirror                mirror: -r -N -l inf' \
+        '  -np, --no-parent            do not ascend to the parent directory' \
+        '  -nH, --no-host-directories  do not create host directories' \
+        '      --cut-dirs=NUM          ignore NUM leading directory components' \
+        '  -e, --execute=robots=off    ignore robots.txt (the only -e command supported)' \
         '  -h, --help                  display this help and exit' \
         '      --version               output version information' '' \
         'The bash TLS engine uses SSL_CERT_FILE or a common system CA bundle path by' \
         "default. Without -O, the final URL's path basename is saved in the current" \
-        'directory.'
+        'directory; with -r, each file is saved as host/path under it.'
 }
 
 __cmd_wget_msg() { [ "$__cmd_wget_quiet" = 1 ] || printf 'cmd.wget: %s\n' "$*" >&2; }
@@ -49,6 +65,8 @@ __cmd_wget() {
     __cmd_wget_quiet=0 __cmd_wget_server=0 __cmd_wget_insecure=0 __cmd_wget_cacert= __cmd_wget_out=
     __cmd_wget_outset=0 __cmd_wget_prefix=. __cmd_wget_ct= __cmd_wget_mt= __cmd_wget_max=20
     __cmd_wget_agent='Wget/1.0 (cmd.wget)' __cmd_wget_proxy= __cmd_wget_engine=openssl __cmd_wget_url=
+    __cmd_wget_rec=0 __cmd_wget_level=5 __cmd_wget_ts=0 __cmd_wget_np=0 __cmd_wget_nh=0 __cmd_wget_cut=0
+    __cmd_wget_robots=1
     array.clear __cmd_wget_hdrs
     while [ $# -gt 0 ]; do
         __cmd_wget_opt=$1
@@ -58,7 +76,7 @@ __cmd_wget() {
             --*=*) __cmd_wget_opt=${1%%=*}; __cmd_wget_val=${1#*=}; __cmd_wget_has=1 ;;
         esac
         case $__cmd_wget_opt in
-            -O|--output-document|-P|--directory-prefix|-U|--user-agent|--header|--ca-certificate|-T|--timeout|--max-time|--max-redirect|--proxy|--tls)
+            -O|--output-document|-P|--directory-prefix|-U|--user-agent|--header|--ca-certificate|-T|--timeout|--max-time|--max-redirect|--proxy|--tls|-l|--level|--cut-dirs|-e|--execute)
                 if [ "$__cmd_wget_has" = 0 ]; then
                     [ $# -ge 2 ] && [ -n "$2" ] || { __cmd_wget_die "option $1 requires an argument"; return; }
                     __cmd_wget_val=$2
@@ -93,6 +111,26 @@ __cmd_wget() {
             --proxy) __cmd_wget_proxy=$__cmd_wget_val ;;
             --tls)
                 case $__cmd_wget_val in openssl|bash) __cmd_wget_engine=$__cmd_wget_val ;; *) __cmd_wget_die "unsupported TLS engine: $__cmd_wget_val"; return ;; esac ;;
+            -N|--timestamping) __cmd_wget_ts=1 ;;
+            -r|--recursive) __cmd_wget_rec=1 ;;
+            -m|--mirror) __cmd_wget_rec=1 __cmd_wget_ts=1 __cmd_wget_level=0 ;;
+            -l|--level)
+                case $__cmd_wget_val in
+                    inf) __cmd_wget_level=0 ;;
+                    ''|*[!0123456789]*) __cmd_wget_die "invalid level: $__cmd_wget_val"; return ;;
+                    *) __cmd_wget_level=$__cmd_wget_val ;;
+                esac ;;
+            -np|--no-parent) __cmd_wget_np=1 ;;
+            -nH|--no-host-directories) __cmd_wget_nh=1 ;;
+            --cut-dirs)
+                case $__cmd_wget_val in ''|*[!0123456789]*) __cmd_wget_die 'cut-dirs must be a nonnegative integer'; return ;; esac
+                __cmd_wget_cut=$__cmd_wget_val ;;
+            -e|--execute)
+                case $__cmd_wget_val in
+                    robots=off|robots=0|robots=no) __cmd_wget_robots=0 ;;
+                    robots=on|robots=1|robots=yes) __cmd_wget_robots=1 ;;
+                    *) __cmd_wget_die "unsupported -e command: $__cmd_wget_val (only robots=on|off)"; return ;;
+                esac ;;
             -h|--help) __cmd_wget_usage; return 0 ;;
             --version) printf 'cmd.wget 1.0 (shlibs)\n'; return 0 ;;
             --) shift; break ;;
@@ -118,7 +156,13 @@ __cmd_wget() {
     if [ "$__cmd_wget_engine" = bash ] && [ "$__cmd_wget_insecure" = 0 ] && [ -z "$__cmd_wget_cacert" ]; then
         __cmd_cabundle __cmd_wget_cacert || { __cmd_wget_die 'bash TLS needs a PEM CA bundle; use --ca-certificate FILE or --no-check-certificate'; return; }
     fi
-    set -- -L -M "$__cmd_wget_max" -A "$__cmd_wget_agent" -T "$__cmd_wget_engine"
+    if [ "$__cmd_wget_rec" = 1 ]; then
+        [ "$__cmd_wget_outset" = 0 ] || { __cmd_wget_die '-O cannot be used with -r or -m'; return; }
+        [ "$__cmd_wget_server" = 0 ] || { __cmd_wget_die '-S cannot be used with -r or -m'; return; }
+        set -- -T "$__cmd_wget_engine"
+    else
+        set -- -L -M "$__cmd_wget_max" -A "$__cmd_wget_agent" -T "$__cmd_wget_engine"
+    fi
     [ "$__cmd_wget_insecure" = 0 ] || set -- "$@" -k
     [ -z "$__cmd_wget_cacert" ] || set -- "$@" -C "$__cmd_wget_cacert"
     [ -z "$__cmd_wget_ct" ] || set -- "$@" -c "$__cmd_wget_ct"
@@ -131,12 +175,34 @@ __cmd_wget() {
         set -- "$@" -H "$__cmd_wget_h"
         __cmd_wget_i=$((__cmd_wget_i + 1))
     done
+    [ "$__cmd_wget_rec" = 0 ] || { __cmd_wget_mirror "$@"; return; }
+    # -N: If-Modified-Since with the time of the file the URL would be saved as
+    __cmd_wget_pre=
+    if [ "$__cmd_wget_ts" = 1 ] && [ "$__cmd_wget_out" != - ] && __http_parse "${__cmd_wget_url%%\#*}"; then
+        __cmd_wget_name=${__http_u_path%%\?*}
+        __cmd_wget_name=${__cmd_wget_name##*/}
+        [ -n "$__cmd_wget_name" ] || __cmd_wget_name=index.html
+        case $__cmd_wget_outset$__cmd_wget_out in
+            1*/) __cmd_wget_pre=$__cmd_wget_out$__cmd_wget_name ;;
+            1*) __cmd_wget_pre=$__cmd_wget_out ;;
+            *) __cmd_wget_pre=${__cmd_wget_prefix%/}/$__cmd_wget_name ;;
+        esac
+        if [ -f "$__cmd_wget_pre" ] && file.mtime "$__cmd_wget_pre" __cmd_wget_t; then
+            http.date "$__cmd_wget_t" __cmd_wget_t
+            set -- "$@" -H "If-Modified-Since: $__cmd_wget_t"
+        fi
+    fi
     http.fetch "$@" "$__cmd_wget_url"
     case $? in
         0) ;;
         2) __cmd_wget_die 'invalid arguments'; return ;;
         *) __cmd_wget_msg "$HTTP_ERROR"; http.cleanup; return 1 ;;
     esac
+    if [ "$HTTP_STATUS" = 304 ] && [ -n "$__cmd_wget_pre" ]; then
+        __cmd_wget_msg "'$__cmd_wget_pre' not modified on server; not retrieving"
+        http.cleanup
+        return 0
+    fi
     if [ "$__cmd_wget_server" = 1 ]; then
         array.length HTTP_ALLHEADERS __cmd_wget_n
         __cmd_wget_i=0
@@ -169,10 +235,35 @@ __cmd_wget() {
             mkdir -p "$__cmd_wget_dir" || { __cmd_wget_msg "cannot create directory $__cmd_wget_dir"; http.cleanup; return 1; }
         fi
         cmd.cat "$HTTP_BODY" >"$__cmd_wget_dest" 2>/dev/null || { __cmd_wget_msg "cannot write $__cmd_wget_dest"; http.cleanup; return 1; }
+        if http.header last-modified __cmd_wget_t && http.parsedate "$__cmd_wget_t" __cmd_wget_t; then
+            file.setmtime "$__cmd_wget_dest" "$__cmd_wget_t"
+        fi
         __cmd_wget_msg "'$__cmd_wget_dest' saved [$HTTP_SIZE]"
     fi
     __cmd_wget_status=$HTTP_STATUS
     http.cleanup
     [ "$__cmd_wget_status" -lt 400 ] || return 8
+    return 0
+}
+
+# __cmd_wget_mirror FETCH_OPTION...   -r and -m: http.crawl from __cmd_wget_url.  Status as wget's: 0 ok,
+# 8 when a URL gave an HTTP error, 1 when one got no response or could not be saved.
+__cmd_wget_mirror() {
+    set -- -l "$__cmd_wget_level" -P "$__cmd_wget_prefix" -c "$__cmd_wget_cut" -A "$__cmd_wget_agent" \
+        "$__cmd_wget_url" -- "$@"
+    [ "$__cmd_wget_quiet" = 1 ] || set -- -v cmd.wget "$@"
+    [ "$__cmd_wget_ts" = 0 ] || set -- -N "$@"
+    [ "$__cmd_wget_np" = 0 ] || set -- -p "$@"
+    [ "$__cmd_wget_nh" = 0 ] || set -- -n "$@"
+    [ "$__cmd_wget_robots" = 1 ] || set -- -R "$@"
+    http.crawl "$@"
+    case $? in
+        0) ;;
+        2) return 2 ;;
+        *)
+            [ "$HTTP_CRAWL_FAILED" = 0 ] || return 1
+            return 8 ;;
+    esac
+    __cmd_wget_msg "downloaded $HTTP_CRAWL_SAVED files, $HTTP_CRAWL_KEPT not modified"
     return 0
 }

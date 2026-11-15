@@ -4,6 +4,7 @@
 #                             MODE: exchange, delayed_response, read_exact, stall, capture_request
 #                             (the request is then in $NET_CAPTURE)
 #   http_server               start test/support/http_server.py, port in HTTP_PORT
+#   https_server CERT KEY     the same over TLS 1.3, keep-alive, port in HTTPS_PORT
 #   servers_stop              stop them (call it from teardown)
 
 net_have_python() { command -v python3 >/dev/null 2>&1; }
@@ -42,7 +43,25 @@ http_server() {
     return 1
 }
 
+# https_server CERT KEY: test/support/http_server.py over TLS 1.3 with keep-alive, port in HTTPS_PORT
+https_server() {
+    HTTPS_PORTFILE=$TEST_DIR/https.port
+    python3 -u "$TEST_ROOT/test/support/http_server.py" --tls "$1" "$2" >"$HTTPS_PORTFILE" 2>/dev/null &
+    HTTPS_PID=$!
+    __n=0
+    while [ "$__n" -lt 200 ]; do
+        if [ -s "$HTTPS_PORTFILE" ]; then
+            HTTPS_PORT=$(head -1 "$HTTPS_PORTFILE")
+            return 0
+        fi
+        sleep 0.02
+        __n=$((__n + 1))
+    done
+    return 1
+}
+
 servers_stop() {
+    [ -z "${HTTPS_PID:-}" ] || { kill "$HTTPS_PID" 2>/dev/null; wait "$HTTPS_PID" 2>/dev/null; HTTPS_PID=; }
     [ -z "${NET_PID:-}" ] || { kill "$NET_PID" 2>/dev/null; wait "$NET_PID" 2>/dev/null; NET_PID=; }
     [ -z "${HTTP_PID:-}" ] || { kill "$HTTP_PID" 2>/dev/null; wait "$HTTP_PID" 2>/dev/null; HTTP_PID=; }
     return 0

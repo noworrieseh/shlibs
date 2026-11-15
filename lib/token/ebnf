@@ -1,0 +1,209 @@
+
+#!/usr/bin/env bash
+# ebnf.sh
+# EBNF grammar lexer
+# Bash 4.3+
+
+declare -a EG_TYPE=()
+declare -a EG_VALUE=()
+declare -a EG_LINE=()
+declare -a EG_COLUMN=()
+
+EG_SOURCE=
+EG_LENGTH=0
+EG_POS=0
+EG_LN=1
+EG_COL=1
+EG_COUNT=0
+EG_ERROR=
+
+eg_advance() {
+    local c=${EG_SOURCE:EG_POS:1}
+    EG_POS=$((EG_POS + 1))
+
+    if [[ $c == $'\n' ]]; then
+        EG_LN=$((EG_LN + 1))
+        EG_COL=1
+    else
+        EG_COL=$((EG_COL + 1))
+    fi
+}
+
+eg_emit() {
+    EG_TYPE[EG_COUNT]=$1
+    EG_VALUE[EG_COUNT]=$2
+    EG_LINE[EG_COUNT]=$EG_LN
+    EG_COLUMN[EG_COUNT]=$EG_COL
+    EG_COUNT=$((EG_COUNT + 1))
+}
+
+__token_ebnf() {
+    EG_SOURCE=$1
+    EG_LENGTH=${#EG_SOURCE}
+    EG_POS=0
+    EG_LN=1
+    EG_COL=1
+    EG_COUNT=0
+    EG_ERROR=
+
+    EG_TYPE=()
+    EG_VALUE=()
+    EG_LINE=()
+    EG_COLUMN=()
+
+    local c pair start value quote
+
+    while (( EG_POS < EG_LENGTH )); do
+        c=${EG_SOURCE:EG_POS:1}
+        pair=${EG_SOURCE:EG_POS:2}
+
+        # Whitespace
+        case $c in
+            ' '|$'\t'|$'\r'|$'\n')
+                eg_advance
+                continue
+                ;;
+        esac
+
+        # Comments
+        if [[ $pair == '(*' ]]; then
+            eg_advance
+            eg_advance
+            local depth=1
+
+            while (( EG_POS < EG_LENGTH && depth > 0 )); do
+                pair=${EG_SOURCE:EG_POS:2}
+
+                case $pair in
+                    '(*')
+                        depth=$((depth + 1))
+                        eg_advance
+                        eg_advance
+                        ;;
+                    '*)')
+                        depth=$((depth - 1))
+                        eg_advance
+                        eg_advance
+                        ;;
+                    *)
+                        eg_advance
+                        ;;
+                esac
+            done
+
+            if (( depth != 0 )); then
+                EG_ERROR="Unterminated comment at $EG_LN:$EG_COL"
+                return 1
+            fi
+
+            continue
+        fi
+
+        start=$EG_POS
+
+        # Annotations
+        if [[ $c == '@' ]]; then
+            eg_advance
+
+            while (( EG_POS < EG_LENGTH )); do
+                c=${EG_SOURCE:EG_POS:1}
+                [[ $c == [a-zA-Z_] ]] || break
+                eg_advance
+            done
+
+            value=${EG_SOURCE:start:EG_POS-start}
+            eg_emit ANNOTATION "$value"
+            continue
+        fi
+
+        # Identifiers
+        if [[ $c == [a-zA-Z_] ]]; then
+            eg_advance
+
+            while (( EG_POS < EG_LENGTH )); do
+                c=${EG_SOURCE:EG_POS:1}
+                [[ $c == [a-zA-Z0-9_] ]] || break
+                eg_advance
+            done
+
+            value=${EG_SOURCE:start:EG_POS-start}
+            eg_emit IDENTIFIER "$value"
+            continue
+        fi
+
+        # Quoted terminals
+        if [[ $c == '"' || $c == "'" ]]; then
+            quote=$c
+            eg_advance
+            local closed=0
+
+            while (( EG_POS < EG_LENGTH )); do
+                c=${EG_SOURCE:EG_POS:1}
+
+                if [[ $c == '\' ]]; then
+                    eg_advance
+                    (( EG_POS < EG_LENGTH )) && eg_advance
+                    continue
+                fi
+
+                if [[ $c == "$quote" ]]; then
+                    eg_advance
+                    closed=1
+                    break
+                fi
+
+                eg_advance
+            done
+
+            if (( ! closed )); then
+                EG_ERROR="Unterminated terminal at $EG_LN:$EG_COL"
+                return 1
+            fi
+
+            value=${EG_SOURCE:start:EG_POS-start}
+            eg_emit TERMINAL "$value"
+            continue
+        fi
+
+        # Definition operator
+        if [[ ${EG_SOURCE:EG_POS:3} == '::=' ]]; then
+            eg_advance
+            eg_advance
+            eg_advance
+            eg_emit DEFINE '::='
+            continue
+        fi
+
+        # Single-character operators
+        case $c in
+            '='|'|'|','|'('|')'|'['|']'|'{'|'}'|';')
+                eg_advance
+                eg_emit "$c" "$c"
+                ;;
+            *)
+                EG_ERROR="Unexpected character '$c' at $EG_LN:$EG_COL"
+                return 1
+                ;;
+        esac
+    done
+
+    EG_TYPE[EG_COUNT]=EOF
+    EG_VALUE[EG_COUNT]=''
+    EG_LINE[EG_COUNT]=$EG_LN
+    EG_COLUMN[EG_COUNT]=$EG_COL
+
+    return 0
+}
+
+eg_dump() {
+    local i
+
+    for ((i=0; i<EG_COUNT; i++)); do
+        printf '%-12s %4d:%-4d %s\n' \
+            "${EG_TYPE[i]}" \
+            "${EG_LINE[i]}" \
+            "${EG_COLUMN[i]}" \
+            "${EG_VALUE[i]}"
+    done
+}
+

@@ -22,17 +22,7 @@ if ((${#__X509_BASE64_INDEX[@]}==0)); then
 fi
 
 __x509_bn_from_bytes() { # BYTE_ARRAY OUT LIMBS
-  local -n _bfb_in=$1 _bfb_out=$2
-  local count=$3 i j v carry
-  _bfb_out=(); for ((i=0;i<count;i++)); do _bfb_out+=(0); done
-  for ((i=0;i<${#_bfb_in[@]};i++)); do
-    carry=${_bfb_in[i]}
-    for ((j=0;j<count;j++)); do
-      v=$(( _bfb_out[j] * 256 + carry ))
-      _bfb_out[j]=$((v & __X509_MASK)); carry=$((v >> 26))
-    done
-    ((carry == 0)) || return 1
-  done
+  __x509_ff_from_bytes "$1" 26 "$3" "$2"
 }
 
 __x509_bn_compare() { # A B OUT
@@ -186,33 +176,6 @@ __x509_mont_setup() { # MOD OUT_N0INV OUT_R OUT_R2
   for ((i=0;i<_bms_count*26;i++)); do __x509_bn_add _bms_r _bms_r _bms_m _bms_double; _bms_r=("${_bms_double[@]}"); done
   _bms_r2=("${_bms_r[@]}")
   for ((i=0;i<_bms_count*26;i++)); do __x509_bn_add _bms_r2 _bms_r2 _bms_m _bms_double; _bms_r2=("${_bms_double[@]}"); done
-}
-
-__x509_bn_pow_public() { # BASE EXP_BYTES MOD OUT_BYTES
-  local -n _bp_base=$1 _bp_exp=$2 _bp_mod=$3 _bp_out=$4
-  local _bp_limb_count=${#_bp_mod[@]} n0inv cmp i bit j v carry borrow
-  local -a _bp_r=() _bp_r2=() _bp_one=() _bp_mont_base=() _bp_acc=() _bp_tmp=() _bp_normal=()
-  __x509_mont_setup _bp_mod n0inv _bp_r _bp_r2 || return 1
-  __x509_bn_compare _bp_base _bp_mod cmp; ((cmp<0)) || return 1
-  __x509_mont_mul _bp_base _bp_r2 _bp_mod "$n0inv" _bp_mont_base
-  _bp_acc=("${_bp_r[@]}")
-  for ((i=0;i<${#_bp_exp[@]};i++)); do
-    for ((bit=7;bit>=0;bit--)); do
-      __x509_mont_mul _bp_acc _bp_acc _bp_mod "$n0inv" _bp_tmp; _bp_acc=("${_bp_tmp[@]}")
-      if (((_bp_exp[i]>>bit)&1)); then __x509_mont_mul _bp_acc _bp_mont_base _bp_mod "$n0inv" _bp_tmp; _bp_acc=("${_bp_tmp[@]}"); fi
-    done
-  done
-  _bp_one=(); for ((i=0;i<_bp_limb_count;i++)); do _bp_one+=(0); done; _bp_one[0]=1
-  __x509_mont_mul _bp_acc _bp_one _bp_mod "$n0inv" _bp_normal
-  _bp_out=()
-  # Convert limbs to a fixed-width big-endian byte string.
-  local width=$(((_bp_limb_count*26+7)/8))
-  for ((i=0;i<width;i++)); do _bp_out+=(0); done
-  for ((i=width-1;i>=0;i--)); do
-    local q=0
-    for ((j=_bp_limb_count-1;j>=0;j--)); do v=$((q*__X509_RADIX+_bp_normal[j])); _bp_normal[j]=$((v/256)); q=$((v%256)); done
-    _bp_out[i]=$q
-  done
 }
 
 __x509_der_read() { # ARRAY POS TAG CONTENT_OFFSET LENGTH NEXT
@@ -612,15 +575,7 @@ __x509_mod_exp_mont() { # BASE_MONT EXPONENT_BYTES OUT_MONT
 }
 
 __x509_int_to_bytes() { # LIMBS OUT WIDTH
-  local -n _ib_in=$1 _ib_out=$2
-  local width=$3 i j q v
-  local -a work=("${_ib_in[@]}")
-  _ib_out=(); for ((i=0;i<width;i++)); do _ib_out+=(0); done
-  for ((i=width-1;i>=0;i--)); do
-    q=0
-    for ((j=${#work[@]}-1;j>=0;j--)); do v=$((q*__X509_RADIX+work[j])); work[j]=$((v/256)); q=$((v%256)); done
-    _ib_out[i]=$q
-  done
+  __x509_ff_to_bytes "$1" 26 "$3" "$2"
 }
 
 __x509_mod_inverse_exp() { # MODULUS OUT_EXPONENT_BYTES
@@ -855,7 +810,18 @@ __x509_p256_projective_x_matches_r() { # X_M Z_M R N P
   __crypto_eq _pm_x candidate
 }
 
+# The checks proper are __x509_ecdsa_fast (below); these two "_slow" functions are the original
+# array code, used only when the fast code meets an exceptional case of the point arithmetic.
 __x509_ecdsa_verify_p256_sha256() { # QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_HASH
+  __x509_ecdsa_fast "$@"
+  case $? in 0) return 0 ;; 2) __x509_ecdsa_verify_p256_sha256_slow "$@" ;; *) return 1 ;; esac
+}
+__x509_ecdsa_verify() { # QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_HASH
+  __x509_ecdsa_fast "$@"
+  case $? in 0) return 0 ;; 2) __x509_ecdsa_verify_slow "$@" ;; *) return 1 ;; esac
+}
+
+__x509_ecdsa_verify_p256_sha256_slow() { # QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_HASH
   local -n _ev_qx_bytes=$1 _ev_qy_bytes=$2 _ev_sig=$3 _ev_hash=$4
   local tag off len next t1 t2 scheme i
   local -a sigseq=() sbytes=() rbytes=() tbsig=() hashbytes=() orderbytes=() pbytes=()
@@ -906,7 +872,7 @@ __x509_ecdsa_verify_p256_sha256() { # QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_
   __x509_p256_projective_x_matches_r point_x_m point_z_m r order prime
 }
 
-__x509_ecdsa_verify() { # QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_HASH
+__x509_ecdsa_verify_slow() { # QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_HASH
   local -n _ev_qx_bytes=$1 _ev_qy_bytes=$2 _ev_sig=$3 _ev_hash=$4
   local tag off len next t1 width limbs order_hex prime_hex b_hex gx_hex gy_hex pexp_hex
   width=${#_ev_qx_bytes[@]}; limbs=$(((width*8+25)/26))
@@ -995,35 +961,640 @@ __x509_rsa_verify_pss_sha256() { # N E SIGNATURE MESSAGE_HASH
   __crypto_eq h check
 }
 
-# Decode PEM certificate bundles using only Bash; output is DER hex per cert.
-__x509_pem_bundle() { # FILE OUT_HEX_ARRAY
+# ---------------------------------------------------------------------------
+# Fast modular arithmetic (used by the ECDSA and RSA checks below)
+# ---------------------------------------------------------------------------
+#
+# The array code above costs a few commands per limb operation, and a signature check is millions
+# of those.  Here a whole field operation, or a whole point operation, is ONE arithmetic
+# expression (the method of lib/crypto: see its DESIGN.md), generated for one modulus:
+#
+# - a number is N limbs of B bits, each limb a scalar variable PREFIX0..PREFIX<N-1>; limbs are
+#   kept below 2^B except the top one, which holds whatever is left (values are never negative);
+# - multiplication is Montgomery's, with R = 2^(B*N).  N is chosen so that R is well above the
+#   modulus m (by SLACK bits): then results need no final subtraction.  For operands a, b with
+#   a*b < R*m the result is below 2m, and values are simply left unreduced ("lazy") in between:
+#   an addition adds limbs, a subtraction adds a multiple of m first to stay positive, and both
+#   then carry.  The comments on the point formulas give the size of each value in units of m;
+# - a product column is at most 2N-1 limb products plus a carry, which must stay below 2^63:
+#   B = 29 for N <= 16 (the curves), B = 26 for N up to 1000 (RSA);
+# - the modulus limbs are literals in the generated text, and zero limbs produce no terms;
+# - every expression ends in ",1" (status 0 under set -e).
+#
+# Templates use F and G for the operands' variable prefixes and H for the result's; temporaries
+# are _u, _c, _q<i>, _t<i>.  H may be one of the operands.
+
+# __x509_ff_gen MOD N B OUT_MUL OUT_SQR [F G H]   templates for H = F*G/R and H = F*F/R mod MOD
+# (MOD: limbs of B bits, lowest first, odd; missing high limbs are zero.  Any digits that add up
+# to the modulus will do, negative ones too: see __x509_ec_init).  With F, G and H given,
+# the text is written for those variable prefixes at once: replacing the placeholders in a
+# template of an RSA modulus's size (100 KB and more) would take longer than the arithmetic.
+__x509_ff_gen() {
+  local -n _fg_m=$1 _fg_mul=$4 _fg_sqr=$5
+  local -i _fg_n=$2 _fg_b=$3 _fg_j _fg_k _fg_x=1 _fg_mask=$(( (1 << $3) - 1 )) _fg_lo _fg_hi _fg_m0=${_fg_m[0]}
+  local _fg_i _fg_s _fg_e _fg_mulx= _fg_sqrx= _fg_n0 _fg_f=${6:-F} _fg_g=${7:-G} _fg_h=${8:-H}
+  local -a _fg_red=()
+  # _fg_n0 = -1/m mod 2^B (Newton's iteration doubles the correct bits each round)
+  for ((_fg_k = 0; _fg_k < 6; _fg_k++)); do _fg_x=$(( _fg_x * (2 - _fg_m0 * _fg_x) & _fg_mask )); done
+  _fg_n0=$(( (_fg_mask + 1 - _fg_x) & _fg_mask ))
+  # reduction terms of column k: q[k-j] * m[j] for j >= 1 (j = 0 goes into the carry)
+  for ((_fg_k = 0; _fg_k < 2 * _fg_n - 1; _fg_k++)); do
+    _fg_s=
+    ((_fg_lo = _fg_k - _fg_n + 1, _fg_lo < 1 ? _fg_lo = 1 : 1, _fg_hi = _fg_k < _fg_n - 1 ? _fg_k : _fg_n - 1, 1))
+    for ((_fg_j = _fg_lo; _fg_j <= _fg_hi; _fg_j++)); do
+      ((${_fg_m[_fg_j]:-0})) && _fg_s+="+_q$((_fg_k - _fg_j))*${_fg_m[_fg_j]}"
+    done
+    _fg_red[_fg_k]=$_fg_s
+  done
+  for ((_fg_k = 0; _fg_k < 2 * _fg_n - 1; _fg_k++)); do
+    ((_fg_lo = _fg_k - _fg_n + 1, _fg_lo < 0 ? _fg_lo = 0 : 1, _fg_hi = _fg_k < _fg_n - 1 ? _fg_k : _fg_n - 1, 1))
+    # the products of column k: all of them for F*G; for F*F each pair once, doubled
+    _fg_s= _fg_e=
+    for ((_fg_i = _fg_lo; _fg_i <= _fg_hi; _fg_i++)); do
+      _fg_j=$((_fg_k - _fg_i))
+      _fg_s+="+$_fg_f$_fg_i*$_fg_g$_fg_j"
+      ((_fg_i < _fg_j)) && _fg_e+="+$_fg_f$_fg_i*$_fg_f$_fg_j"
+    done
+    [[ -z $_fg_e ]] || _fg_e="+2*(${_fg_e#+})"
+    ((_fg_k & 1)) || _fg_e+="+$_fg_f$((_fg_k / 2))*$_fg_f$((_fg_k / 2))"
+    ((_fg_k)) && { _fg_s="_c$_fg_s" _fg_e="_c$_fg_e"; }
+    _fg_s=${_fg_s#+}${_fg_red[_fg_k]} _fg_e=${_fg_e#+}${_fg_red[_fg_k]}
+    if ((_fg_k < _fg_n)); then
+      # low half: choose q so that the column becomes a multiple of 2^B, and carry it away
+      _fg_i="_q$_fg_k=(_u&$_fg_mask)*$_fg_n0&$_fg_mask,_c=_u+_q$_fg_k*$_fg_m0>>$_fg_b,"
+      _fg_mulx+="_u=$_fg_s,$_fg_i" _fg_sqrx+="_u=$_fg_e,$_fg_i"
+    else
+      _fg_i="_c=_t$((_fg_k - _fg_n))>>$_fg_b,_t$((_fg_k - _fg_n))&=$_fg_mask,"
+      _fg_mulx+="_t$((_fg_k - _fg_n))=$_fg_s,$_fg_i" _fg_sqrx+="_t$((_fg_k - _fg_n))=$_fg_e,$_fg_i"
+    fi
+  done
+  _fg_s="$_fg_h$((_fg_n - 1))=_c"
+  for ((_fg_i = 0; _fg_i < _fg_n - 1; _fg_i++)); do _fg_s+=",$_fg_h$_fg_i=_t$_fg_i"; done
+  _fg_mul=$_fg_mulx$_fg_s _fg_sqr=$_fg_sqrx$_fg_s
+}
+
+# __x509_ff_op VAR TEMPLATE H [F [G]]   append TEMPLATE, specialised, and a comma to VAR
+__x509_ff_op() {
+  local -n _fo_e=$1
+  local _fo_s=${2//H/$3}
+  _fo_s=${_fo_s//F/${4:-}}
+  _fo_e+=${_fo_s//G/${5:-}},
+}
+
+# __x509_ff_lin VAR MOD N B H EXPR K   append  H = EXPR + K*MOD, carried.  EXPR is written for one
+# limb, with # for the limb number ("_ex#-_ed#"); it must be positive as a whole number once
+# K*MOD is added (single limbs may go negative on the way: the carry is a floor).
+__x509_ff_lin() {
+  local -n _fl_e=$1 _fl_m=$2
+  local -i _fl_n=$3 _fl_b=$4 _fl_i _fl_v _fl_mask=$(( (1 << $4) - 1 ))
+  local _fl_s=
+  for ((_fl_i = 0; _fl_i < _fl_n; _fl_i++)); do
+    _fl_v=$(( $7 * ${_fl_m[_fl_i]:-0} ))
+    _fl_s+="_t$_fl_i=${6//#/$_fl_i}"
+    ((_fl_v)) && _fl_s+="+$_fl_v"
+    _fl_s+=,
+  done
+  for ((_fl_i = 0; _fl_i < _fl_n - 1; _fl_i++)); do _fl_s+="_t$((_fl_i + 1))+=_t$_fl_i>>$_fl_b,_t$_fl_i&=$_fl_mask,"; done
+  for ((_fl_i = 0; _fl_i < _fl_n; _fl_i++)); do _fl_s+="$5$_fl_i=_t$_fl_i,"; done
+  _fl_e+=$_fl_s
+}
+
+# __x509_ff_zt VAR MULTEMPLATE MOD N SRC ONE TMP   append  _zt = (SRC is 0 mod MOD).  SRC/R is
+# computed into TMP (ONE holds the plain number 1): that is fully reduced except that it may be
+# MOD itself, so it is compared with 0 and with MOD.
+__x509_ff_zt() {
+  local -n _fz_e=$1 _fz_m=$3
+  local -i _fz_n=$4 _fz_i
+  local _fz_a= _fz_b=
+  __x509_ff_op "$1" "$2" "$7" "$5" "$6"
+  for ((_fz_i = 0; _fz_i < _fz_n; _fz_i++)); do _fz_a+="|$7$_fz_i" _fz_b+="&&$7$_fz_i==${_fz_m[_fz_i]:-0}"; done
+  _fz_e+="_zt=(${_fz_a#|})==0||(${_fz_b#&&}),"
+}
+
+# __x509_ff_from_bytes BYTES B N OUT   big-endian bytes -> N limbs of B bits; status 1 when the
+# number does not fit
+__x509_ff_from_bytes() {
+  local -n _fb_in=$1 _fb_out=$4
+  local -i _fb_b=$2 _fb_n=$3 _fb_i _fb_j=0 _fb_acc=0 _fb_bits=0 _fb_mask=$(( (1 << $2) - 1 ))
+  local -a _fb_r=()
+  for ((_fb_i = ${#_fb_in[@]} - 1; _fb_i >= 0; _fb_i--)); do
+    ((_fb_acc |= _fb_in[_fb_i] << _fb_bits, _fb_bits += 8,
+      _fb_bits >= _fb_b ? (_fb_r[_fb_j++] = _fb_acc & _fb_mask, _fb_acc >>= _fb_b, _fb_bits -= _fb_b) : 1, 1))
+  done
+  _fb_r[_fb_j++]=$_fb_acc
+  for ((; _fb_j < _fb_n; _fb_j++)); do _fb_r[_fb_j]=0; done
+  for ((_fb_i = _fb_n; _fb_i < _fb_j; _fb_i++)); do ((_fb_r[_fb_i] == 0)) || return 1; done
+  _fb_out=("${_fb_r[@]:0:_fb_n}")
+}
+
+# __x509_ff_to_bytes LIMBS B WIDTH OUT   limbs (each below 2^B) -> WIDTH big-endian bytes
+__x509_ff_to_bytes() {
+  local -n _tb_in=$1 _tb_out=$4
+  local -i _tb_b=$2 _tb_i _tb_j=0 _tb_acc=0 _tb_bits=0 _tb_cnt=${#_tb_in[@]}
+  local -a _tb_r=()
+  for ((_tb_i = $3 - 1; _tb_i >= 0; _tb_i--)); do
+    ((_tb_bits < 8 && _tb_j < _tb_cnt ? (_tb_acc |= _tb_in[_tb_j++] << _tb_bits, _tb_bits += _tb_b) : 1,
+      _tb_r[_tb_i] = _tb_acc & 255, _tb_acc >>= 8, _tb_bits -= 8, 1))
+  done
+  _tb_out=("${_tb_r[@]}")
+}
+
+# __x509_ff_load PREFIX ARRAY N / __x509_ff_store PREFIX N ARRAY   limbs between an array and the
+# caller's scalar variables PREFIX0..
+__x509_ff_load() {
+  local -n _ld_a=$2
+  local -i _ld_i
+  for ((_ld_i = 0; _ld_i < $3; _ld_i++)); do printf -v "$1$_ld_i" %d "${_ld_a[_ld_i]:-0}"; done
+}
+__x509_ff_store() {
+  local -n _st_a=$3
+  local -i _st_i
+  local _st_v
+  _st_a=()
+  for ((_st_i = 0; _st_i < $2; _st_i++)); do _st_v=$1$_st_i; _st_a+=("${!_st_v}"); done
+}
+
+# __x509_ff_cmp A B   limb arrays of the same length, fully carried: status 0 when A < B
+__x509_ff_less() {
+  local -n _fc_a=$1 _fc_b=$2
+  local -i _fc_i
+  for ((_fc_i = ${#_fc_a[@]} - 1; _fc_i >= 0; _fc_i--)); do
+    ((_fc_a[_fc_i] < _fc_b[_fc_i])) && return 0
+    ((_fc_a[_fc_i] > _fc_b[_fc_i])) && return 1
+  done
+  return 1
+}
+
+# __x509_ff_r2 MOD N B SQR_EXPR MUL_EXPR ACC BASE OUT_RM
+# Leaves R^2 mod MOD (lazy) in the caller's scalars ACC0.., and R mod MOD (reduced) in the array
+# OUT_RM.  SQR_EXPR and MUL_EXPR are the names of variables holding the expressions
+# "ACC = ACC^2" and "ACC = ACC*BASE" for this modulus.
+#   R mod m: 2^L - m for L the bit length of m, doubled mod m up to 2^(B*N);
+#   R^2 mod m: (2R)^(B*N) by Montgomery square-and-multiply, as (2R)^k stands for 2^k.
+__x509_ff_r2() {
+  local -n _r2_m=$1 _r2_rm=$8
+  local -i _r2_n=$2 _r2_b=$3 _r2_i _r2_k _r2_l=0 _r2_v _r2_c _r2_mask=$(( (1 << $3) - 1 )) _r2_e=$(( $2 * $3 ))
+  local -a _r2_x=() _r2_mm=()
+  local _r2_sq=${!4}1 _r2_mul=${!5}1
+  for ((_r2_i = 0; _r2_i < _r2_n; _r2_i++)); do _r2_mm[_r2_i]=${_r2_m[_r2_i]:-0}; done
+  for ((_r2_i = _r2_n - 1; _r2_i >= 0; _r2_i--)); do
+    if ((_r2_mm[_r2_i])); then
+      _r2_v=${_r2_mm[_r2_i]}; _r2_l=$((_r2_i * _r2_b))
+      while ((_r2_v)); do ((_r2_l++, _r2_v >>= 1, 1)); done
+      break
+    fi
+  done
+  ((_r2_l > 1 && _r2_l + 2 <= _r2_e)) || return 1
+  # x = 2^L - m
+  _r2_c=0
+  for ((_r2_i = 0; _r2_i < _r2_n; _r2_i++)); do
+    ((_r2_v = (_r2_i == _r2_l / _r2_b ? 1 << _r2_l % _r2_b : 0) - _r2_mm[_r2_i] - _r2_c,
+      _r2_c = _r2_v < 0, _r2_x[_r2_i] = _r2_v & _r2_mask, 1))
+  done
+  # double mod m: L+1 .. B*N for R, and once more for 2R
+  for ((_r2_k = _r2_l; _r2_k <= _r2_e; _r2_k++)); do
+    ((_r2_k == _r2_e)) && _r2_rm=("${_r2_x[@]}")
+    _r2_c=0
+    for ((_r2_i = 0; _r2_i < _r2_n; _r2_i++)); do
+      ((_r2_v = _r2_x[_r2_i] << 1 | _r2_c, _r2_c = _r2_v >> _r2_b, _r2_x[_r2_i] = _r2_v & _r2_mask, 1))
+    done
+    if ! __x509_ff_less _r2_x _r2_mm; then
+      _r2_c=0
+      for ((_r2_i = 0; _r2_i < _r2_n; _r2_i++)); do
+        ((_r2_v = _r2_x[_r2_i] - _r2_mm[_r2_i] - _r2_c, _r2_c = _r2_v < 0, _r2_x[_r2_i] = _r2_v & _r2_mask, 1))
+      done
+    fi
+  done
+  __x509_ff_load "$6" _r2_x "$_r2_n"; __x509_ff_load "$7" _r2_x "$_r2_n"
+  for ((_r2_k = 0; _r2_e >> _r2_k > 1; _r2_k++)); do :; done      # _r2_k = index of the top bit of B*N
+  for ((_r2_k--; _r2_k >= 0; _r2_k--)); do
+    ((_r2_sq, 1))
+    ((_r2_e >> _r2_k & 1)) && ((_r2_mul, 1))
+  done
+  return 0
+}
+
+# ---------------------------------------------------------------------------
+# ECDSA on P-256 and P-384 with the fast arithmetic
+# ---------------------------------------------------------------------------
+#
+# Limbs of 29 bits: 10 for P-256 (R = 2^290), 14 for P-384 (R = 2^406), which leaves R at least
+# 2^22 times the prime, far more than the lazy values below need.  All of it is generated once per
+# curve (__x509_ec_init) and kept in __X509_EC, keyed "WIDTH:name":
+#   dbl                        the point doubling, one expression
+#   addg addgn addq addqn      adding G, -G, Q, -Q to the running point, one expression each
+#   ldg ldgn ldq ldqn          the same when the running point is still "nothing": a copy
+#   qin, zz, chk, s0, ssq, smul, su   the smaller steps (see __x509_ecdsa_fast)
+#   loadp, loadn               the constants, as assignments
+# The running point (X:Y:Z) is Jacobian, in Montgomery form, in the scalars _ex, _ey, _ez.
+#
+# Unlike the array code there is no test for the exceptional cases of the addition (adding a
+# point to itself or to its negative).  They make Z zero, and Z then stays zero to the end, so
+# __x509_ecdsa_fast reports "undecided" for a zero Z and the caller runs the array code, which
+# handles them.  They do not happen for honest signatures.
+
+declare -Ag __X509_EC=()
+__X509_EC_VARS=()
+
+__x509_ec_init() { # WIDTH (32 or 48)
+  local _ei_w=$1 _ei_p _ei_o _ei_b _ei_gx _ei_gy _ei_o2 _ei_k _ei_v _ei_s _ei_e _ei_i
+  local -i _ei_n
+  case $_ei_w in
+    32) _ei_n=10
+      _ei_p=ffffffff00000001000000000000000000000000ffffffffffffffffffffffff
+      _ei_o=ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551
+      _ei_o2=ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc63254f
+      _ei_b=5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b
+      _ei_gx=6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296
+      _ei_gy=4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5 ;;
+    48) _ei_n=14
+      _ei_p=fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff
+      _ei_o=ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973
+      _ei_o2=ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52971
+      _ei_b=b3312fa7e23ee7e4988e056be3f82d19181d9c6efe8141120314088f5013875ac656398d8a2ed19d2a85c8edd3ec2aef
+      _ei_gx=aa87ca22be8b05378eb1c71ef320ad746e1d3b628ba79b9859f741e082542a385502f25dbf55296c3a545e3872760ab7
+      _ei_gy=3617de4a96262c6f5d9e98bf9292dc29f8f41dbd289a147ce9da3113b5f0b8c00a60b1ce1d7e819d7a431d7c90ea0e5f ;;
+    *) return 1 ;;
+  esac
+  if ((${#__X509_EC_VARS[@]} == 0)); then
+    for _ei_k in _ex _ey _ez _e1 _e2 _e3 _e4 _e5 _e6 _e7 _ea _eb _ed _eg _egx _egy _egn _eqx _eqy _eqn \
+                 _err _erm _eone _ebm _sa _sb _sw _su _sv _sz _sr _s1 _t _q; do
+      for ((_ei_i = 0; _ei_i < 14; _ei_i++)); do __X509_EC_VARS+=("$_ei_k$_ei_i"); done
+    done
+    __X509_EC_VARS+=(_u _c _zt)
+  fi
+  local "${__X509_EC_VARS[@]}"
+  local -a _ei_bytes=() _ei_P=() _ei_N=() _ei_rm=() _ei_t=()
+  local _ei_pmul _ei_psqr _ei_nmul _ei_nsqr _ei_sq= _ei_mul=
+  __crypto_hex2b "$_ei_p" _ei_bytes; __x509_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_P || return 1
+  __crypto_hex2b "$_ei_o" _ei_bytes; __x509_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_N || return 1
+  # For the multiplication the prime is given as signed digits instead of limbs (the same number:
+  # the sum of digit*2^(29 i)).  Both primes are a few powers of two, so that is four small
+  # digits, and four terms per reduction step where the limbs would give six (P-256) or thirteen.
+  #   P-256: 2^256 - 2^224 + 2^192 + 2^96 - 1       P-384: 2^384 - 2^128 - 2^96 + 2^32 - 1
+  local -a _ei_D=(-1 0 0 512 0 0 262144 -2097152 16777216 0)
+  ((_ei_n == 14)) && _ei_D=(-1 8 0 -512 -4096 0 0 0 0 0 0 0 0 128)
+  __x509_ff_gen _ei_D "$_ei_n" 29 _ei_pmul _ei_psqr
+  __x509_ff_gen _ei_N "$_ei_n" 29 _ei_nmul _ei_nsqr
+
+  # -- constants of the field mod p: R^2, R (= 1 in Montgomery form), 1, G, -G, b
+  __x509_ff_op _ei_sq "$_ei_psqr" _e1 _e1; __x509_ff_op _ei_mul "$_ei_pmul" _e1 _e1 _e2
+  __x509_ff_r2 _ei_P "$_ei_n" 29 _ei_sq _ei_mul _e1 _e2 _ei_rm || return 1
+  _ei_e=
+  __crypto_hex2b "$_ei_gx" _ei_bytes; __x509_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_t; __x509_ff_load _e3 _ei_t "$_ei_n"
+  __x509_ff_op _ei_e "$_ei_pmul" _egx _e3 _e1
+  _ei_e+=1; ((_ei_e))
+  _ei_e=
+  __crypto_hex2b "$_ei_gy" _ei_bytes; __x509_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_t; __x509_ff_load _e3 _ei_t "$_ei_n"
+  __x509_ff_op _ei_e "$_ei_pmul" _egy _e3 _e1
+  __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _egn "-_egy#" 2
+  _ei_e+=1; ((_ei_e))
+  _ei_e=
+  __crypto_hex2b "$_ei_b" _ei_bytes; __x509_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_t; __x509_ff_load _e3 _ei_t "$_ei_n"
+  __x509_ff_op _ei_e "$_ei_pmul" _ebm _e3 _e1
+  _ei_e+=1; ((_ei_e))
+  _ei_s=
+  for ((_ei_i = 0; _ei_i < _ei_n; _ei_i++)); do
+    for _ei_k in _egx _egy _egn _ebm; do _ei_v=$_ei_k$_ei_i; _ei_s+="$_ei_v=${!_ei_v},"; done
+    _ei_v=_e1$_ei_i
+    _ei_s+="_err$_ei_i=${!_ei_v},_erm$_ei_i=${_ei_rm[_ei_i]},_eone$_ei_i=$((_ei_i == 0)),"
+  done
+  __X509_EC[$_ei_w:loadp]=${_ei_s}1
+
+  # -- constants mod the group order n: R^2
+  _ei_sq= _ei_mul=
+  __x509_ff_op _ei_sq "$_ei_nsqr" _sa _sa; __x509_ff_op _ei_mul "$_ei_nmul" _sa _sa _sb
+  __x509_ff_r2 _ei_N "$_ei_n" 29 _ei_sq _ei_mul _sa _sb _ei_rm || return 1
+  _ei_s=
+  for ((_ei_i = 0; _ei_i < _ei_n; _ei_i++)); do _ei_v=_sa$_ei_i; _ei_s+="_sw$_ei_i=${!_ei_v},"; done
+  __X509_EC[$_ei_w:loadn]=${_ei_s}1
+  __X509_EC[$_ei_w:ssq]=${_ei_sq}1
+  __X509_EC[$_ei_w:smul]=${_ei_mul}1
+  # s0: _sb = s in Montgomery form (s itself in _s1), _sa = _sb.   su: u1 = z/s, u2 = r/s
+  # (z in _sz, r in _sr, 1/s in Montgomery form in _sa; plain * Montgomery = plain)
+  _ei_e=
+  __x509_ff_op _ei_e "$_ei_nmul" _sb _s1 _sw
+  for ((_ei_i = 0; _ei_i < _ei_n; _ei_i++)); do _ei_e+="_sa$_ei_i=_sb$_ei_i,"; done
+  __X509_EC[$_ei_w:s0]=${_ei_e}1
+  _ei_e=
+  __x509_ff_op _ei_e "$_ei_nmul" _su _sz _sa; __x509_ff_op _ei_e "$_ei_nmul" _sv _sr _sa
+  __X509_EC[$_ei_w:su]=${_ei_e}1
+  # the bits of n-2 after the leading one (the exponent of the inversion mod n)
+  __crypto_hex2b "$_ei_o2" _ei_bytes
+  _ei_s=
+  for _ei_v in "${_ei_bytes[@]}"; do
+    for ((_ei_i = 7; _ei_i >= 0; _ei_i--)); do _ei_s+=$((_ei_v >> _ei_i & 1)); done
+  done
+  _ei_s=${_ei_s#"${_ei_s%%1*}"}; __X509_EC[$_ei_w:nbits]=${_ei_s#1}
+
+  # -- point doubling (a = -3; dbl-2001-b).  In brackets: the value is below that many p.
+  # In: X, Y [18], Z [6].  Out: X, Y [18], Z [6].  A product is [2].
+  _ei_e=
+  __x509_ff_op  _ei_e "$_ei_psqr" _ed _ez                                # delta = Z^2
+  __x509_ff_op  _ei_e "$_ei_psqr" _eg _ey                                # gamma = Y^2
+  __x509_ff_op  _ei_e "$_ei_pmul" _eb _ex _eg                            # beta = X*gamma
+  __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _e1 "3*(_ex#-_ed#)" 6            # 3(X - delta)     [60]
+  __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _e2 "_ex#+_ed#" 0                # X + delta        [20]
+  __x509_ff_op  _ei_e "$_ei_pmul" _ea _e1 _e2                            # alpha
+  __x509_ff_op  _ei_e "$_ei_psqr" _e1 _ea                                # alpha^2
+  __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _e2 "_ey#+_ez#" 0                # Y + Z            [24]
+  __x509_ff_op  _ei_e "$_ei_psqr" _e3 _e2
+  __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _ez "_e3#-_eg#-_ed#" 4           # Z3 = (Y+Z)^2 - gamma - delta   [6]
+  __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _ex "_e1#-8*_eb#" 16             # X3 = alpha^2 - 8 beta          [18]
+  __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _e2 "4*_eb#-_ex#" 18             # 4 beta - X3      [26]
+  __x509_ff_op  _ei_e "$_ei_pmul" _e3 _ea _e2
+  __x509_ff_op  _ei_e "$_ei_psqr" _e1 _eg                                # gamma^2
+  __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _ey "_e3#-8*_e1#" 16             # Y3 = alpha(4 beta - X3) - 8 gamma^2   [18]
+  __X509_EC[$_ei_w:dbl]=${_ei_e}1
+
+  # -- adding an affine point (x, y), both [2] (madd-2007-bl), and the plain copy
+  local _ei_ax _ei_ay
+  for _ei_k in g gn q qn; do
+    case $_ei_k in g) _ei_ax=_egx _ei_ay=_egy ;; gn) _ei_ax=_egx _ei_ay=_egn ;; q) _ei_ax=_eqx _ei_ay=_eqy ;; qn) _ei_ax=_eqx _ei_ay=_eqn ;; esac
+    _ei_e=
+    __x509_ff_op  _ei_e "$_ei_psqr" _e1 _ez                              # Z^2
+    __x509_ff_op  _ei_e "$_ei_pmul" _e2 "$_ei_ax" _e1                    # U2 = x Z^2
+    __x509_ff_op  _ei_e "$_ei_pmul" _e3 _e1 _ez                          # Z^3
+    __x509_ff_op  _ei_e "$_ei_pmul" _e4 "$_ei_ay" _e3                    # S2 = y Z^3
+    __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _e5 "_e2#-_ex#" 18             # H = U2 - X       [20]
+    __x509_ff_op  _ei_e "$_ei_psqr" _e6 _e5                              # H^2
+    __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _e3 "_ez#+_e5#" 0              # Z + H            [26]
+    __x509_ff_op  _ei_e "$_ei_psqr" _e7 _e3
+    __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _ez "_e7#-_e1#-_e6#" 4         # Z3 = (Z+H)^2 - Z^2 - H^2   [6]
+    __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _e3 "4*_e6#" 0                 # I = 4 H^2        [8]
+    __x509_ff_op  _ei_e "$_ei_pmul" _e7 _e5 _e3                          # J = H I
+    __x509_ff_op  _ei_e "$_ei_pmul" _e2 _ex _e3                          # V = X I
+    __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _e4 "2*(_e4#-_ey#)" 36         # r = 2(S2 - Y)    [40]
+    __x509_ff_op  _ei_e "$_ei_psqr" _e1 _e4
+    __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _ex "_e1#-_e7#-2*_e2#" 6       # X3 = r^2 - J - 2V   [8]
+    __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _e3 "_e2#-_ex#" 8              # V - X3           [10]
+    __x509_ff_op  _ei_e "$_ei_pmul" _e1 _e4 _e3
+    __x509_ff_op  _ei_e "$_ei_pmul" _e3 _ey _e7                          # Y J
+    __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _ey "_e1#-2*_e3#" 4            # Y3 = r(V - X3) - 2 Y J   [6]
+    __X509_EC[$_ei_w:add$_ei_k]=${_ei_e}1
+    _ei_e=
+    for ((_ei_i = 0; _ei_i < _ei_n; _ei_i++)); do _ei_e+="_ex$_ei_i=$_ei_ax$_ei_i,_ey$_ei_i=$_ei_ay$_ei_i,_ez$_ei_i=_erm$_ei_i,"; done
+    __X509_EC[$_ei_w:ld$_ei_k]=${_ei_e}1
+  done
+
+  # qin: Q into Montgomery form (x in _e1, y in _e2), -Q, and _zt = (y^2 = x^3 - 3x + b)
+  _ei_e=
+  __x509_ff_op  _ei_e "$_ei_pmul" _eqx _e1 _err
+  __x509_ff_op  _ei_e "$_ei_pmul" _eqy _e2 _err
+  __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _eqn "-_eqy#" 2
+  __x509_ff_op  _ei_e "$_ei_psqr" _e1 _eqy
+  __x509_ff_op  _ei_e "$_ei_psqr" _e2 _eqx
+  __x509_ff_op  _ei_e "$_ei_pmul" _e3 _e2 _eqx
+  __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _e4 "_e1#-_e3#+3*_eqx#-_ebm#" 4
+  __x509_ff_zt  _ei_e "$_ei_pmul" _ei_P "$_ei_n" _e4 _eone _e6
+  __X509_EC[$_ei_w:qin]=${_ei_e}1
+  # zz: _zt = (Z = 0)
+  _ei_e=
+  __x509_ff_zt  _ei_e "$_ei_pmul" _ei_P "$_ei_n" _ez _eone _e6
+  __X509_EC[$_ei_w:zz]=${_ei_e}1
+  # chk: _zt = (X = c Z^2), the affine x coordinate being X/Z^2 (c, plain, in _e2)
+  _ei_e=
+  __x509_ff_op  _ei_e "$_ei_psqr" _e1 _ez
+  __x509_ff_op  _ei_e "$_ei_pmul" _e3 _e2 _err
+  __x509_ff_op  _ei_e "$_ei_pmul" _e4 _e3 _e1
+  __x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _e5 "_ex#-_e4#" 2
+  __x509_ff_zt  _ei_e "$_ei_pmul" _ei_P "$_ei_n" _e5 _eone _e6
+  __X509_EC[$_ei_w:chk]=${_ei_e}1
+  __X509_EC[$_ei_w:p]=${_ei_P[*]}
+  __X509_EC[$_ei_w:n]=${_ei_N[*]}
+  __X509_EC[$_ei_w:limbs]=$_ei_n
+}
+
+# __x509_ff_naf LIMBS B OUT   the non-adjacent form of a number (limbs below 2^B but for the top
+# one): digits -1, 0, 1, lowest first.  Digit i is bit i+1 of 3x minus bit i+1 of x.
+__x509_ff_naf() {
+  local -n _nf_in=$1 _nf_out=$3
+  local -i _nf_b=$2 _nf_i _nf_c=0 _nf_v _nf_n=${#_nf_in[@]} _nf_mask=$(( (1 << $2) - 1 )) _nf_top
+  local -a _nf_x=() _nf_y=() _nf_d=()
+  for ((_nf_i = 0; _nf_i < _nf_n; _nf_i++)); do
+    ((_nf_v = _nf_in[_nf_i] + _nf_c, _nf_c = _nf_v >> _nf_b, _nf_x[_nf_i] = _nf_v & _nf_mask, 1))
+  done
+  _nf_x+=("$_nf_c" 0 0); _nf_c=0
+  for ((_nf_i = 0; _nf_i < _nf_n + 3; _nf_i++)); do
+    ((_nf_v = 3 * _nf_x[_nf_i] + _nf_c, _nf_c = _nf_v >> _nf_b, _nf_y[_nf_i] = _nf_v & _nf_mask, 1))
+  done
+  _nf_top=$(( (_nf_n + 2) * _nf_b ))
+  for ((_nf_i = 1; _nf_i < _nf_top; _nf_i++)); do
+    _nf_d[_nf_i-1]=$(( (_nf_y[_nf_i / _nf_b] >> _nf_i % _nf_b & 1) - (_nf_x[_nf_i / _nf_b] >> _nf_i % _nf_b & 1) ))
+  done
+  _nf_out=("${_nf_d[@]}")
+}
+
+# __x509_ecdsa_fast QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_HASH
+# Status 0: the signature is valid.  1: it is not.  2: undecided (an exceptional case of the
+# point arithmetic): the caller must decide with the array code.
+__x509_ecdsa_fast() {
+  local -n _ef_qx=$1 _ef_qy=$2 _ef_sig=$3 _ef_hash=$4
+  local _ef_w=${#_ef_qx[@]} _ef_e _ef_bits _ef_dbl _ef_d
+  local -i _ef_n _ef_i _ef_tag _ef_off _ef_len _ef_next _ef_on=0 _ef_c
+  local IFS=$' \t\n'
+  ((_ef_w == 32 || _ef_w == 48)) && ((${#_ef_qy[@]} == _ef_w)) || return 1
+  [[ -n ${__X509_EC[$_ef_w:limbs]:-} ]] || __x509_ec_init "$_ef_w" || return 2
+  _ef_n=${__X509_EC[$_ef_w:limbs]}
+  local "${__X509_EC_VARS[@]}"
+  local -a _ef_seq=() _ef_rb=() _ef_sb=() _ef_zb=() _ef_r=() _ef_s=() _ef_z=() _ef_x=() _ef_y=()
+  local -a _ef_P=(${__X509_EC[$_ef_w:p]}) _ef_N=(${__X509_EC[$_ef_w:n]}) _ef_u1=() _ef_u2=() _ef_n1=() _ef_n2=() _ef_zero=()
+
+  # the signature: SEQUENCE { INTEGER r, INTEGER s }, 0 < r, s < n
+  __x509_der_read _ef_sig 0 _ef_tag _ef_off _ef_len _ef_next || return 1
+  ((_ef_tag == 48 && _ef_next == ${#_ef_sig[@]})) || return 1
+  _ef_seq=("${_ef_sig[@]:_ef_off:_ef_len}")
+  __x509_der_read _ef_seq 0 _ef_tag _ef_off _ef_len _ef_next || return 1; ((_ef_tag == 2)) || return 1
+  _ef_rb=("${_ef_seq[@]:_ef_off:_ef_len}")
+  __x509_der_read _ef_seq "$_ef_next" _ef_tag _ef_off _ef_len _ef_next || return 1; ((_ef_tag == 2)) || return 1
+  _ef_sb=("${_ef_seq[@]:_ef_off:_ef_len}")
+  _ef_zb=("${_ef_hash[@]:0:_ef_w}")
+  __x509_ff_from_bytes _ef_rb 29 "$_ef_n" _ef_r || return 1
+  __x509_ff_from_bytes _ef_sb 29 "$_ef_n" _ef_s || return 1
+  __x509_ff_from_bytes _ef_zb 29 "$_ef_n" _ef_z || return 1
+  __x509_ff_from_bytes _ef_qx 29 "$_ef_n" _ef_x || return 1
+  __x509_ff_from_bytes _ef_qy 29 "$_ef_n" _ef_y || return 1
+  for ((_ef_i = 0; _ef_i < _ef_n; _ef_i++)); do _ef_zero[_ef_i]=0; done
+  __x509_ff_less _ef_zero _ef_r && __x509_ff_less _ef_r _ef_N || return 1
+  __x509_ff_less _ef_zero _ef_s && __x509_ff_less _ef_s _ef_N || return 1
+  __x509_ff_less _ef_x _ef_P && __x509_ff_less _ef_y _ef_P || return 1
+
+  # mod n: 1/s = s^(n-2), then u1 = z/s and u2 = r/s
+  __x509_ff_load _s1 _ef_s "$_ef_n"; __x509_ff_load _sz _ef_z "$_ef_n"; __x509_ff_load _sr _ef_r "$_ef_n"
+  local _ef_sq=${__X509_EC[$_ef_w:ssq]} _ef_mul=${__X509_EC[$_ef_w:smul]}
+  _ef_e=${__X509_EC[$_ef_w:loadn]}; ((_ef_e))
+  _ef_e=${__X509_EC[$_ef_w:s0]}; ((_ef_e))
+  _ef_bits=${__X509_EC[$_ef_w:nbits]}
+  for ((_ef_i = 0; _ef_i < ${#_ef_bits}; _ef_i++)); do
+    ((_ef_sq))
+    [[ ${_ef_bits:_ef_i:1} == 0 ]] || ((_ef_mul))
+  done
+  _ef_e=${__X509_EC[$_ef_w:su]}; ((_ef_e))
+  __x509_ff_store _su "$_ef_n" _ef_u1; __x509_ff_store _sv "$_ef_n" _ef_u2
+  __x509_ff_naf _ef_u1 29 _ef_n1; __x509_ff_naf _ef_u2 29 _ef_n2
+
+  # mod p: the constants, Q (which must be on the curve), then u1*G + u2*Q
+  _ef_e=${__X509_EC[$_ef_w:loadp]}; ((_ef_e))
+  __x509_ff_load _e1 _ef_x "$_ef_n"; __x509_ff_load _e2 _ef_y "$_ef_n"
+  _ef_e=${__X509_EC[$_ef_w:qin]}; ((_ef_e))
+  ((_zt)) || return 1
+  _ef_dbl=${__X509_EC[$_ef_w:dbl]}
+  local _ef_ag=${__X509_EC[$_ef_w:addg]} _ef_agn=${__X509_EC[$_ef_w:addgn]} _ef_aq=${__X509_EC[$_ef_w:addq]} _ef_aqn=${__X509_EC[$_ef_w:addqn]}
+  local _ef_lg=${__X509_EC[$_ef_w:ldg]} _ef_lgn=${__X509_EC[$_ef_w:ldgn]} _ef_lq=${__X509_EC[$_ef_w:ldq]} _ef_lqn=${__X509_EC[$_ef_w:ldqn]}
+  for ((_ef_i = ${#_ef_n1[@]} - 1; _ef_i >= 0; _ef_i--)); do
+    ((_ef_on)) && ((_ef_dbl))
+    case ${_ef_n1[_ef_i]}$_ef_on in
+      11) ((_ef_ag)) ;; -11) ((_ef_agn)) ;;
+      10) ((_ef_lg)); _ef_on=1 ;; -10) ((_ef_lgn)); _ef_on=1 ;;
+    esac
+    case ${_ef_n2[_ef_i]}$_ef_on in
+      11) ((_ef_aq)) ;; -11) ((_ef_aqn)) ;;
+      10) ((_ef_lq)); _ef_on=1 ;; -10) ((_ef_lqn)); _ef_on=1 ;;
+    esac
+  done
+  ((_ef_on)) || return 2
+  _ef_e=${__X509_EC[$_ef_w:zz]}; ((_ef_e))
+  ((_zt)) && return 2
+
+  # valid when the x coordinate of the point is r mod n: x = r, or x = r + n when that is below p
+  _ef_e=${__X509_EC[$_ef_w:chk]}
+  __x509_ff_load _e2 _ef_r "$_ef_n"; ((_ef_e))
+  ((_zt)) && return 0
+  _ef_c=0
+  for ((_ef_i = 0; _ef_i < _ef_n; _ef_i++)); do
+    ((_ef_c += _ef_r[_ef_i] + _ef_N[_ef_i], _ef_r[_ef_i] = _ef_c & 536870911, _ef_c >>= 29, 1))
+  done
+  ((_ef_c == 0)) && __x509_ff_less _ef_r _ef_P || return 1
+  __x509_ff_load _e2 _ef_r "$_ef_n"; ((_ef_e))
+  ((_zt)) && return 0
+  return 1
+}
+
+
+# ---------------------------------------------------------------------------
+# RSA public operation with the fast arithmetic: limbs of 26 bits (the array format of this file)
+# ---------------------------------------------------------------------------
+
+__x509_bn_pow_public() { # BASE EXP_BYTES MOD OUT_BYTES   (BASE, MOD: 26-bit limbs; MOD odd)
+  local -n _bp_base=$1 _bp_exp=$2 _bp_mod=$3 _bp_out=$4
+  local -i _bp_count=${#_bp_mod[@]} _bp_n _bp_i _bp_bit _bp_l=0 _bp_v _bp_on=0
+  local _bp_cmp _bp_sq _bp_ml
+  local -a _bp_rm=() _bp_res=() _bp_one=(1) _bp_vars=() _bp_m=()
+  ((_bp_count > 0 && (_bp_mod[0] & 1) == 1)) || return 1
+  __x509_bn_compare _bp_base _bp_mod _bp_cmp; ((_bp_cmp < 0)) || return 1
+  for ((_bp_i = _bp_count - 1; _bp_i >= 0; _bp_i--)); do
+    if ((_bp_mod[_bp_i])); then
+      _bp_v=${_bp_mod[_bp_i]}; _bp_l=$((_bp_i * 26))
+      while ((_bp_v)); do ((_bp_l++, _bp_v >>= 1, 1)); done
+      break
+    fi
+  done
+  ((_bp_l > 1)) || return 1
+  _bp_n=$(( (_bp_l + 2 + 25) / 26 ))              # R = 2^(26 n) is at least 4 times the modulus
+  for ((_bp_i = 0; _bp_i < _bp_n; _bp_i++)); do
+    _bp_m[_bp_i]=${_bp_mod[_bp_i]:-0}
+    _bp_vars+=("_ra$_bp_i" "_rb$_bp_i" "_t$_bp_i" "_q$_bp_i")
+  done
+  local "${_bp_vars[@]}" _u _c
+  # the two expressions: _ra = _ra^2 and _ra = _ra * _rb
+  __x509_ff_gen _bp_m "$_bp_n" 26 _bp_ml _bp_sq _ra _rb _ra
+  _bp_ml+=, _bp_sq+=,
+  # _ra = R^2; then BASE into Montgomery form (BASE * R^2), kept in _rb
+  __x509_ff_r2 _bp_m "$_bp_n" 26 _bp_sq _bp_ml _ra _rb _bp_rm || return 1
+  _bp_sq+=1 _bp_ml+=1
+  __x509_ff_load _rb _bp_base "$_bp_n"; ((_bp_ml))
+  __x509_ff_store _ra "$_bp_n" _bp_res; __x509_ff_load _rb _bp_res "$_bp_n"
+  # square and multiply from the top bit of the exponent; the result is 1 (that is R) for exponent 0
+  __x509_ff_load _ra _bp_rm "$_bp_n"
+  for ((_bp_i = 0; _bp_i < ${#_bp_exp[@]}; _bp_i++)); do
+    for ((_bp_bit = 7; _bp_bit >= 0; _bp_bit--)); do
+      ((_bp_on)) && ((_bp_sq))
+      if ((_bp_exp[_bp_i] >> _bp_bit & 1)); then ((_bp_ml)); _bp_on=1; fi
+    done
+  done
+  # out of Montgomery form: a result in [0, m], where m itself stands for 0
+  __x509_ff_load _rb _bp_one "$_bp_n"; ((_bp_ml))
+  __x509_ff_store _ra "$_bp_n" _bp_res
+  if [[ "${_bp_res[*]}" == "${_bp_m[*]}" ]]; then
+    for ((_bp_i = 0; _bp_i < _bp_n; _bp_i++)); do _bp_res[_bp_i]=0; done
+  fi
+  __x509_ff_to_bytes _bp_res 26 "$(( (_bp_count * 26 + 7) / 8 ))" _bp_out
+}
+
+# PEM certificate bundles, using only Bash.
+# __x509_pem_read FILE OUT_B64_ARRAY   one element per certificate: its base64 text, checked for
+# alphabet and length but not decoded (a CA bundle has over a hundred certificates and a chain
+# needs one of them: see __x509_verify_peer_chain).
+__x509_pem_read() { # FILE OUT_B64_ARRAY
   local file=$1 line in_pem=0 encoded=
-  local i ch a b c d
-  local -n _pem_out=$2
-  local -a bytes=()
-  _pem_out=()
+  local -n _pr_out=$2
+  _pr_out=()
   [[ -r $file ]] || { X509_ERROR="cannot read CA bundle: $file"; return 1; }
   while IFS= read -r line || [[ -n $line ]]; do
     case $line in
       '-----BEGIN CERTIFICATE-----') ((in_pem==0)) || return 1; in_pem=1; encoded= ;;
       '-----END CERTIFICATE-----')
-        ((in_pem==1 && ${#encoded}%4==0)) || return 1
-        bytes=()
-        for ((i=0;i<${#encoded};i+=4)); do
-          a=0; b=0; c=0; d=0
-          ch=${encoded:i:1}; a=${__X509_BASE64_INDEX[$ch]:-0}
-          ch=${encoded:i+1:1}; b=${__X509_BASE64_INDEX[$ch]:-0}
-          ch=${encoded:i+2:1}; c=0; [[ $ch == = ]] || c=${__X509_BASE64_INDEX[$ch]:-0}
-          ch=${encoded:i+3:1}; d=0; [[ $ch == = ]] || d=${__X509_BASE64_INDEX[$ch]:-0}
-          bytes+=("$(((a<<2)|(b>>4)))")
-          [[ ${encoded:i+2:1} == = ]] || bytes+=("$((((b&15)<<4)|(c>>2)))")
-          [[ ${encoded:i+3:1} == = ]] || bytes+=("$((((c&3)<<6)|d))")
-        done
-        local hex; __crypto_b2hex bytes hex; _pem_out+=("$hex"); in_pem=0 ;;
+        ((in_pem==1 && ${#encoded}%4==0 && ${#encoded}>0)) || return 1
+        [[ ${encoded%=} != *=?* ]] || return 1              # padding only at the very end
+        _pr_out+=("$encoded"); in_pem=0 ;;
       *) if ((in_pem)); then line=${line//[[:space:]]/}; [[ $line != *[^A-Za-z0-9+\/=]* ]] || return 1; encoded+=$line; fi ;;
     esac
   done <"$file"
-  ((in_pem==0 && ${#_pem_out[@]}>0)) || { X509_ERROR='CA bundle contains no PEM certificates'; return 1; }
+  ((in_pem==0 && ${#_pr_out[@]}>0)) || { X509_ERROR='CA bundle contains no PEM certificates'; return 1; }
+}
+
+# __x509_b64_hex BASE64 OUTVAR   decode to hex: eight characters (six bytes) per step, and the
+# last four, which may be padded, on their own
+__x509_b64_hex() {
+  local _bx_e=$1 _bx_c _bx_h _bx_hex= _bx_ch
+  local -i _bx_i _bx_n=$(( ${#1} - 4 )) _bx_a _bx_b _bx_c2 _bx_d
+  ((_bx_n >= 0 && _bx_n % 4 == 0)) || return 1
+  for ((_bx_i = 0; _bx_i + 8 <= _bx_n; _bx_i += 8)); do
+    _bx_c=${_bx_e:_bx_i:8}
+    printf -v _bx_h '%012x' "$(( ${__X509_BASE64_INDEX[${_bx_c:0:1}]}<<42 | ${__X509_BASE64_INDEX[${_bx_c:1:1}]}<<36 | ${__X509_BASE64_INDEX[${_bx_c:2:1}]}<<30 | ${__X509_BASE64_INDEX[${_bx_c:3:1}]}<<24 | ${__X509_BASE64_INDEX[${_bx_c:4:1}]}<<18 | ${__X509_BASE64_INDEX[${_bx_c:5:1}]}<<12 | ${__X509_BASE64_INDEX[${_bx_c:6:1}]}<<6 | ${__X509_BASE64_INDEX[${_bx_c:7:1}]} ))"
+    _bx_hex+=$_bx_h
+  done
+  for ((; _bx_i < ${#_bx_e}; _bx_i += 4)); do
+    _bx_c=${_bx_e:_bx_i:4}
+    _bx_a=${__X509_BASE64_INDEX[${_bx_c:0:1}]:-0}; _bx_b=${__X509_BASE64_INDEX[${_bx_c:1:1}]:-0}
+    _bx_ch=${_bx_c:2:1}; _bx_c2=0; [[ $_bx_ch == = ]] || _bx_c2=${__X509_BASE64_INDEX[$_bx_ch]:-0}
+    _bx_ch=${_bx_c:3:1}; _bx_d=0; [[ $_bx_ch == = ]] || _bx_d=${__X509_BASE64_INDEX[$_bx_ch]:-0}
+    printf -v _bx_h '%02x' "$(( _bx_a << 2 | _bx_b >> 4 ))"; _bx_hex+=$_bx_h
+    [[ ${_bx_c:2:1} == = ]] || { printf -v _bx_h '%02x' "$(( (_bx_b & 15) << 4 | _bx_c2 >> 2 ))"; _bx_hex+=$_bx_h; }
+    [[ ${_bx_c:3:1} == = ]] || { printf -v _bx_h '%02x' "$(( (_bx_c2 & 3) << 6 | _bx_d ))"; _bx_hex+=$_bx_h; }
+  done
+  printf -v "$2" %s "$_bx_hex"
+}
+
+# __x509_pem_bundle FILE OUT_HEX_ARRAY   every certificate of FILE, decoded: DER as hex
+__x509_pem_bundle() { # FILE OUT_HEX_ARRAY
+  local -n _pem_out=$2
+  local -a _pem_b64=()
+  local _pem_e _pem_hex
+  _pem_out=()
+  __x509_pem_read "$1" _pem_b64 || return 1
+  for _pem_e in "${_pem_b64[@]}"; do
+    __x509_b64_hex "$_pem_e" _pem_hex || return 1
+    _pem_out+=("$_pem_hex")
+  done
+}
+
+# __x509_b64_needles BYTES OUT_ARRAY   three base64 strings, one of which occurs in the base64
+# text of any data that contains BYTES: BYTES can start at a position that is 0, 1 or 2 past a
+# multiple of three, and for each case the whole 3-byte groups inside it encode to fixed text.
+__x509_b64_needles() {
+  local -n _bn_in=$1 _bn_out=$2
+  local _bn_al='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/' _bn_s
+  local -i _bn_k _bn_i _bn_v _bn_len=${#_bn_in[@]}
+  _bn_out=()
+  for _bn_k in 0 1 2; do
+    _bn_s=
+    for ((_bn_i = _bn_k; _bn_i + 3 <= _bn_len; _bn_i += 3)); do
+      _bn_v=$(( _bn_in[_bn_i] << 16 | _bn_in[_bn_i+1] << 8 | _bn_in[_bn_i+2] ))
+      _bn_s+=${_bn_al:_bn_v>>18:1}${_bn_al:_bn_v>>12&63:1}${_bn_al:_bn_v>>6&63:1}${_bn_al:_bn_v&63:1}
+    done
+    _bn_out+=("$_bn_s")
+  done
 }
 
 __x509_dns_match() { # HOST PATTERN
@@ -1187,9 +1758,9 @@ __x509_verify_peer_chain() { # HOST CA_BUNDLE
   local host=$1 ca_bundle=$2 depth=0 i match_index matched_peer_index=0 child_hex
   local issuer_type= saved_key1=() saved_key2=() leaf_key_type= leaf_key_curve=
   local -a leaf_rsa_n=() leaf_rsa_e=() leaf_ec_qx=() leaf_ec_qy=()
-  local -a trust_hex=() child_der=() child_issuer=() parent_der=() parent_issuer=() saved_n=() saved_e=() saved_qx=() saved_qy=()
+  local -a trust_b64=() child_der=() child_issuer=() parent_der=() parent_issuer=() saved_n=() saved_e=() saved_qx=() saved_qy=()
   ((${#__X509_PEER_HEX[@]}>0)) || { X509_ERROR='server did not send a certificate'; return 1; }
-  __x509_pem_bundle "$ca_bundle" trust_hex || return 1
+  __x509_pem_read "$ca_bundle" trust_b64 || return 1
   __crypto_hex2b "${__X509_PEER_HEX[0]}" child_der || return 1
   __x509_cert_parse child_der || return 1
   leaf_key_type=$__X509_KEY_TYPE; leaf_key_curve=$__X509_KEY_CURVE
@@ -1224,9 +1795,15 @@ __x509_verify_peer_chain() { # HOST CA_BUNDLE
 
     # A trust anchor terminates the path; its own signature is not checked.
     match_index=-1
-    local -a cand_subject=()
-    for ((i=0;i<${#trust_hex[@]};i++)); do
-      __crypto_hex2b "${trust_hex[i]}" parent_der || continue
+    local -a cand_subject=() needles=()
+    local cand_hex
+    # Only a certificate that contains the wanted name can have it as its Subject, and that
+    # can be seen in its base64 text, so only such certificates are decoded.
+    __x509_b64_needles child_issuer needles
+    for ((i=0;i<${#trust_b64[@]};i++)); do
+      [[ -z ${needles[0]} || ${trust_b64[i]} == *"${needles[0]}"* || ${trust_b64[i]} == *"${needles[1]}"* || ${trust_b64[i]} == *"${needles[2]}"* ]] || continue
+      __x509_b64_hex "${trust_b64[i]}" cand_hex || continue
+      __crypto_hex2b "$cand_hex" parent_der || continue
       __x509_cert_subject parent_der cand_subject || continue
       if [[ ${child_issuer[*]} == "${cand_subject[*]}" ]]; then
         __x509_cert_parse parent_der || continue

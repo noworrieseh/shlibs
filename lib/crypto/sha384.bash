@@ -14,6 +14,8 @@ shlibs.import crypto.util
 # (additions wrap mod 2^64 by themselves; ">>" is an arithmetic shift, so every right shift is
 # masked).  A whole round is ONE arithmetic command with no function calls, and the round
 # constants are integers, not hex strings sliced on every round.
+# Each arithmetic command ends in ",1": a "((...))" whose value is 0 has status 1, which would
+# end a script running under set -e.
 
 # Round constants K[0..79] as integers (those above 2^63 wrap to negative, which is the same bits).
 __CRYPTO_SHA384_K=(
@@ -56,7 +58,7 @@ __CRYPTO_SHA384_ROUND="_t=_h+__CRYPTO_SHA384_K[_i]+_w[_i]+(_g^_e&(_f^_g))\
 +((_e>>14&$(((1<<50)-1))|_e<<50)^(_e>>18&$(((1<<46)-1))|_e<<46)^(_e>>41&$(((1<<23)-1))|_e<<23)),\
 _h=_g,_g=_f,_f=_e,_e=_d+_t,_d=_c,_c=_b,_b=_a,\
 _a=_t+(_b&_c|_d&(_b|_c))\
-+((_b>>28&$(((1<<36)-1))|_b<<36)^(_b>>34&$(((1<<30)-1))|_b<<30)^(_b>>39&$(((1<<25)-1))|_b<<25))"
++((_b>>28&$(((1<<36)-1))|_b<<36)^(_b>>34&$(((1<<30)-1))|_b<<30)^(_b>>39&$(((1<<25)-1))|_b<<25)),1"
 
 __crypto_sha384() { # IN OUT
   [[ $# -eq 2 ]] || return 2
@@ -75,7 +77,7 @@ __crypto_sha384() { # IN OUT
   for ((_i = 56; _i >= 0; _i -= 8)); do _m+=("$(( _n >> _i & 255 ))"); done
 
   for ((_o = 0, _n = ${#_m[@]}; _o < _n; _o += 128)); do
-    ((_a=_H[0], _b=_H[1], _c=_H[2], _d=_H[3], _e=_H[4], _f=_H[5], _g=_H[6], _h=_H[7]))
+    ((_a=_H[0], _b=_H[1], _c=_H[2], _d=_H[3], _e=_H[4], _f=_H[5], _g=_H[6], _h=_H[7], 1))
     for ((_i = 0, _j = _o; _i < 16; _i++, _j += 8)); do
       ((_w[_i]=_m[_j]<<56|_m[_j+1]<<48|_m[_j+2]<<40|_m[_j+3]<<32|_m[_j+4]<<24|_m[_j+5]<<16|_m[_j+6]<<8|_m[_j+7],
         __CRYPTO_SHA384_ROUND))
@@ -83,7 +85,7 @@ __crypto_sha384() { # IN OUT
     for ((; _i < 80; _i++)); do
       ((__CRYPTO_SHA384_SCHED, __CRYPTO_SHA384_ROUND))
     done
-    ((_H[0]+=_a, _H[1]+=_b, _H[2]+=_c, _H[3]+=_d, _H[4]+=_e, _H[5]+=_f, _H[6]+=_g, _H[7]+=_h))
+    ((_H[0]+=_a, _H[1]+=_b, _H[2]+=_c, _H[3]+=_d, _H[4]+=_e, _H[5]+=_f, _H[6]+=_g, _H[7]+=_h, 1))
   done
   _s384_out=()
   for ((_i = 0; _i < 6; _i++)); do

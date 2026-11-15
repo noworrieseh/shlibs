@@ -22,14 +22,14 @@ argument count, an input that is not a byte array, or (default files) a shell wi
 `crypto.util` (internal, `util.bash`) holds the bash-only byte helpers the crypto, x509 and tls code
 shares: `__crypto_hex2b`, `b2hex`, `b2esc`, `writeb`, `file2b`, `randhex`, `zero`, `xor`, `eq`, `emit`,
 `mktemp`. Internal steps are also functions: `__crypto_hkdf_extract`, `__crypto_hkdf_expand`,
-`__crypto_hkdf_label` (TLS 1.3 HKDF-Expand-Label), `__crypto_aes_expand`, `__crypto_gcm_crypt`,
-`__crypto_fe_*` (field arithmetic mod 2^255-19).
+`__crypto_hkdf_label` (TLS 1.3 HKDF-Expand-Label), `__crypto_aes_expandw` (key schedule as 44 words),
+`__crypto_gcm_crypt` and `__crypto_gcm_decrypt` (both through `__crypto_gcm_core`).
 
 ## Decisions
 
 - **Bash-only, not portable.** The pure code was written for bash's namerefs and integer arrays and runs
-  hot loops (AES rounds, 16-limb field multiplication); a portable version through `array.*` would be far
-  slower than its current several seconds per handshake. So it is a set of `.bash` files, and the other
+  hot loops (AES rounds, field multiplication) as single large arithmetic expressions; a portable version
+  through `array.*` would be many times slower. So it is a set of `.bash` files, and the other
   shells use openssl where a one-process call does the job.
 - **Native helpers, not lib/bytes.** lib/bytes validates every array on every call, which is right for
   public use and too slow for inner loops, so util.bash keeps bashcurl's own helpers. The public
@@ -46,6 +46,38 @@ shares: `__crypto_hex2b`, `b2hex`, `b2esc`, `writeb`, `file2b`, `randhex`, `zero
   three rotations share one mask. About 2.5 times faster than the first version (which was already
   inline, but used a dozen commands per round); hmac and hkdf gain with it. Unrolling eight rounds per
   command to drop the register moves was measured at only ~12% more, so it was not done.
+- **Hot paths are generated arithmetic expressions.** The cost of bash code is the number of commands
+  and function calls, not the amount of arithmetic inside one `((...))`. So each hot path is one long
+  comma expression kept in a variable and evaluated inline (`((__CRYPTO_AES_ENC))`): an expression that
+  names a variable holding an expression evaluates it in place, with no function call. The expressions
+  are generated from short templates on first use (`__crypto_aes_ttable_init`, `__crypto_gcm_init`,
+  `__crypto_x25519_init`; about 14 ms once for x25519) rather than written out, which keeps the files
+  readable. They read and write the caller's local variables by fixed names (`_ae_x0`, `_gc_zh`, `_p0`
+  ...): that is passing data through names, accepted here, inside one module family, because it is what
+  removes the function calls. Every such expression ends in `,1` so that its status is 0 under `set -e`.
+- **aes: one expression per block.** State as four 32-bit words, T-tables, all ten rounds unrolled with
+  literal round-key indices (`__CRYPTO_AES_ENC`, working on `_ae_x0.._ae_x3` and the word array
+  `_ae_k`). `__crypto_aes_expand`/`__crypto_aes_block` keep their byte-array round-key interface;
+  `__crypto_aes_block1` is the earlier byte-at-a-time version, unused.
+- **gcm: 64-bit GHASH with a 4-bit table.** A GHASH value is two 64-bit integers; multiplying by H uses
+  Shoup's 4-bit table (16 multiples of H per key, built in one command; 32 table steps per block, in one
+  expression) instead of 128 bit steps over byte arrays. Counter mode evaluates `__CRYPTO_AES_ENC`
+  inline, so a block is two commands. About 30 times faster: roughly 0.5 ms per block plus 1.5 ms per
+  call. An 8-bit table would halve the steps but costs 256 entries per key, too much for the short
+  records of a handshake.
+- **x25519: ten limbs of 25.5 bits, one command per ladder step.** Ten alternating 26/25-bit limbs is
+  the fewest whose products fit signed 64-bit arithmetic (100 limb products per multiplication, against
+  256 with sixteen 16-bit limbs), each limb a scalar variable. A ladder step (18 field operations) is one
+  generated expression; two copies with the points' roles exchanged replace the conditional swap; the
+  inversion is the standard 254-squaring addition chain. About 40 times faster (6 s to 0.15 s). The
+  bounds that keep it from overflowing are in the comment at the top of `x25519.bash`.
+- **util: hex in 64-bit steps.** `__crypto_hex2b` converts sixteen digits per step after cutting the
+  text into 256-digit pieces (substrings far into a long string are slow, and the old loop also
+  re-measured the string on every byte: 4 KB went from 200 ms to 13 ms). `__crypto_b2hex`/`b2esc`
+  format the whole array with one `printf`, and fall back to byte-at-a-time masking only if an element
+  is outside 0-255. `xor`, `eq`, `zero` were measured and left alone (no gain from restructuring).
+- **hmac/hkdf** are four and eight SHA-256 blocks and little else; only the pad construction was
+  tightened.
 - **Not constant time.** Shell arithmetic and array indexing leak timing; do not use this where an
   attacker can measure it. The tag comparison in `gcmopen` (`__crypto_eq`) does not exit early.
 - **Generated, then maintained.** The `.bash` files were produced from `bash_crypto.sh` by renaming

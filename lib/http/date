@@ -1,0 +1,36 @@
+
+shlibs.import time.partsutc array.get shlibs.printf
+
+# http.date EPOCH [OUTVAR]   EPOCH as an HTTP date (RFC 9110 IMF-fixdate, always in English and GMT:
+# "Sun, 06 Nov 1994 08:49:37 GMT"), for If-Modified-Since, in OUTVAR or printed.  Status 2 for a bad
+# EPOCH or OUTVAR name.
+__http_date() {
+    [ $# -ge 1 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    time.partsutc "$1" __http_date_p || return 2
+    array.get __http_date_p 6 __http_date_wd
+    array.get __http_date_p 1 __http_date_mo
+    case $__http_date_wd in
+        0) __http_date_wd=Sun ;; 1) __http_date_wd=Mon ;; 2) __http_date_wd=Tue ;; 3) __http_date_wd=Wed ;;
+        4) __http_date_wd=Thu ;; 5) __http_date_wd=Fri ;; *) __http_date_wd=Sat ;;
+    esac
+    case $__http_date_mo in
+        1) __http_date_mo=Jan ;; 2) __http_date_mo=Feb ;; 3) __http_date_mo=Mar ;; 4) __http_date_mo=Apr ;;
+        5) __http_date_mo=May ;; 6) __http_date_mo=Jun ;; 7) __http_date_mo=Jul ;; 8) __http_date_mo=Aug ;;
+        9) __http_date_mo=Sep ;; 10) __http_date_mo=Oct ;; 11) __http_date_mo=Nov ;; *) __http_date_mo=Dec ;;
+    esac
+    array.get __http_date_p 0 __http_date_y
+    array.get __http_date_p 2 __http_date_d
+    array.get __http_date_p 3 __http_date_h
+    array.get __http_date_p 4 __http_date_mi
+    array.get __http_date_p 5 __http_date_s
+    set -- "$2" '%s, %02d %s %04d %02d:%02d:%02d GMT' "$__http_date_wd" "$__http_date_d" "$__http_date_mo" \
+        "$__http_date_y" "$__http_date_h" "$__http_date_mi" "$__http_date_s"
+    if [ -n "$1" ]; then
+        shlibs.printf "$@"
+    else
+        shift
+        printf "$@"
+        printf '\n'
+    fi
+}

@@ -1,0 +1,3 @@
+shlibs.import tls.session
+
+# tls.isopen   status 0 when a connection from tls.open is open and has not ended, 1 otherwise.

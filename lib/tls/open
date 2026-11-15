@@ -1,0 +1,8 @@
+shlibs.import tls.session
+
+# tls.open HOST PORT SNI [CA_BUNDLE] [INSECURE]   connect to HOST:PORT and do a TLS 1.3 handshake for
+# the server name SNI; the connection stays open for tls.exchange until tls.close (one at a time: an
+# open one is closed first).  The certificate is not checked here: tls.verify checks it against
+# CA_BUNDLE (PEM), unless INSECURE is 1, and nothing received may be trusted until it has.  Status 0;
+# 1 on failure (TLS_ERROR says why; CA_BUNDLE is needed unless INSECURE); 2 for missing arguments or
+# a shell other than bash 4.3+.  One handshake costs about 20 s (pure bash).

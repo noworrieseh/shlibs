@@ -1,0 +1,127 @@
+
+shlibs.import array.clear array.push
+
+# html.links FILE ARRAY [BASEVAR]   the links in the HTML file FILE: the value of every href and src
+# attribute, in document order, into ARRAY (created or replaced), with the entities &amp; &lt; &gt;
+# &quot; &#39; &apos; decoded and the spaces around them removed.  Comments and the contents of
+# <script> and <style> are skipped (a <script src> still counts).  BASEVAR gets the href of the first
+# <base> element (empty when there is none), which is not in ARRAY: resolve the links against it.
+# Status 0; 1 when FILE cannot be read; 2 for a bad name.
+#
+# One tag per line: tr turns newlines into spaces and starts a line at each "<" (one tr pipeline per
+# file), then the lines are read with `read` and the tags parsed in shell code, so the time is
+# linear in the size of the file.  Values are not checked: the caller resolves them (http.resolve)
+# and drops the schemes it does not follow (mailto:, javascript:, data:).
+__html_links() {
+    [ $# -ge 2 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -f "$1" ] && [ -r "$1" ] || return 1
+    __html_l_arr=$2 __html_l_base= __html_l_hasbase=0 __html_l_skip=
+    array.clear "$2"
+    while IFS= read -r __html_l_seg || [ -n "$__html_l_seg" ]; do
+        __html_l_tag=${__html_l_seg%%>*}
+        case $__html_l_skip in
+            comment)
+                case $__html_l_seg in *'-->'*) __html_l_skip= ;; esac
+                continue ;;
+            script)
+                case $__html_l_tag in /[Ss][Cc][Rr][Ii][Pp][Tt]*) __html_l_skip= ;; esac
+                continue ;;
+            style)
+                case $__html_l_tag in /[Ss][Tt][Yy][Ll][Ee]*) __html_l_skip= ;; esac
+                continue ;;
+        esac
+        case $__html_l_tag in
+            '!--'*)
+                case $__html_l_seg in '!--'*'-->'*) ;; *) __html_l_skip=comment ;; esac
+                continue ;;
+            [A-Za-z]*) ;;
+            *) continue ;;   # an end tag, <!DOCTYPE>, <?xml?>, or text
+        esac
+        __html_l_name=${__html_l_tag%%[[:space:]/]*}
+        __html_l_parse "${__html_l_tag#"$__html_l_name"}"
+        case $__html_l_name in
+            [Ss][Cc][Rr][Ii][Pp][Tt]) case $__html_l_tag in */) ;; *) __html_l_skip=script ;; esac ;;
+            [Ss][Tt][Yy][Ll][Ee]) case $__html_l_tag in */) ;; *) __html_l_skip=style ;; esac ;;
+        esac
+    done <<__HTML_LINKS_EOF__
+$(tr -d '\000\r' <"$1" | tr '\n<' ' \n')
+__HTML_LINKS_EOF__
+    [ -z "$3" ] || shlibs.retvar "$3" "$__html_l_base"
+    unset __html_l_seg __html_l_tag __html_l_name __html_l_skip __html_l_t __html_l_an __html_l_av
+    return 0
+}
+
+# __html_l_parse ATTRIBUTES   the attributes of one tag (__html_l_name): each href or src value goes to
+# __html_l_arr, or to __html_l_base for <base href>
+__html_l_parse() {
+    __html_l_t=$1
+    while :; do
+        __html_l_t=${__html_l_t#"${__html_l_t%%[![:space:]/]*}"}
+        [ -n "$__html_l_t" ] || return 0
+        __html_l_an=${__html_l_t%%[=[:space:]/]*}
+        if [ -z "$__html_l_an" ]; then   # a stray "=": drop it
+            __html_l_t=${__html_l_t#?}
+            continue
+        fi
+        __html_l_t=${__html_l_t#"$__html_l_an"}
+        __html_l_t=${__html_l_t#"${__html_l_t%%[![:space:]]*}"}
+        case $__html_l_t in
+            '='*) ;;         # quoted: zsh's EQUALS reads =* as a command name
+            *) continue ;;   # an attribute with no value
+        esac
+        __html_l_t=${__html_l_t#'='}
+        __html_l_t=${__html_l_t#"${__html_l_t%%[![:space:]]*}"}
+        case $__html_l_t in
+            \"*)
+                __html_l_t=${__html_l_t#\"}
+                __html_l_av=${__html_l_t%%\"*}
+                case $__html_l_t in *\"*) __html_l_t=${__html_l_t#*\"} ;; *) __html_l_t= ;; esac ;;
+            \'*)
+                __html_l_t=${__html_l_t#\'}
+                __html_l_av=${__html_l_t%%\'*}
+                case $__html_l_t in *\'*) __html_l_t=${__html_l_t#*\'} ;; *) __html_l_t= ;; esac ;;
+            *)
+                __html_l_av=${__html_l_t%%[[:space:]]*}
+                __html_l_t=${__html_l_t#"$__html_l_av"} ;;
+        esac
+        case $__html_l_an in
+            [Hh][Rr][Ee][Ff]|[Ss][Rr][Cc]) ;;
+            *) continue ;;
+        esac
+        __html_l_av=${__html_l_av#"${__html_l_av%%[![:space:]]*}"}
+        __html_l_av=${__html_l_av%"${__html_l_av##*[![:space:]]}"}
+        case $__html_l_av in *'&'*) __html_l_unent ;; esac
+        [ -n "$__html_l_av" ] || continue
+        case $__html_l_name in
+            [Bb][Aa][Ss][Ee])
+                if [ "$__html_l_hasbase" = 0 ]; then
+                    __html_l_base=$__html_l_av __html_l_hasbase=1
+                fi ;;
+            *) array.push "$__html_l_arr" "$__html_l_av" ;;
+        esac
+    done
+}
+
+# __html_l_unent   decode the common entities in __html_l_av
+__html_l_unent() {
+    __html_l_u=
+    while :; do
+        case $__html_l_av in
+            *'&'*)
+                __html_l_u=$__html_l_u${__html_l_av%%&*}
+                __html_l_av=\&${__html_l_av#*&}
+                case $__html_l_av in
+                    '&amp;'*) __html_l_u=$__html_l_u'&'; __html_l_av=${__html_l_av#'&amp;'} ;;
+                    '&lt;'*) __html_l_u=$__html_l_u'<'; __html_l_av=${__html_l_av#'&lt;'} ;;
+                    '&gt;'*) __html_l_u=$__html_l_u'>'; __html_l_av=${__html_l_av#'&gt;'} ;;
+                    '&quot;'*) __html_l_u=$__html_l_u'"'; __html_l_av=${__html_l_av#'&quot;'} ;;
+                    '&#39;'*) __html_l_u=$__html_l_u"'"; __html_l_av=${__html_l_av#'&#39;'} ;;
+                    '&apos;'*) __html_l_u=$__html_l_u"'"; __html_l_av=${__html_l_av#'&apos;'} ;;
+                    *) __html_l_u=$__html_l_u'&'; __html_l_av=${__html_l_av#?} ;;
+                esac ;;
+            *) __html_l_av=$__html_l_u$__html_l_av; return 0 ;;
+        esac
+    done
+}

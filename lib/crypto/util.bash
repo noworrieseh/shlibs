@@ -42,38 +42,53 @@ __crypto_mktemp() { # PREFIX [OUT] [DIRECTORY]
   fi
 }
 
+# Eight bytes (sixteen digits, one 64-bit number) per step.  The text is first cut into 256-digit
+# pieces, because taking a substring far into a long string gets slower with its length.
 __crypto_hex2b() { # HEX OUT
-  local hex=$1
+  local _hx_hex=${1//[[:space:]]/} _hx_c
   local -n _hx_out=$2
+  local -i _hx_i _hx_j _hx_n=${#_hx_hex} _hx_m _hx_v
   _hx_out=()
-  local i
-  hex=${hex//[[:space:]]/}
-  hex=${hex,,}
-  if (( ${#hex} % 2 != 0 )) || [[ $hex == *[!0-9a-f]* ]]; then
+  if (( _hx_n & 1 )) || [[ $_hx_hex == *[!0-9a-fA-F]* ]]; then
     return 1
   fi
-  for ((i = 0; i < ${#hex}; i += 2)); do
-    _hx_out+=("$((16#${hex:i:2}))")
+  for ((_hx_i = 0; _hx_i < _hx_n; _hx_i += 256)); do
+    _hx_c=${_hx_hex:_hx_i:256} _hx_m=${#_hx_c}
+    for ((_hx_j = 0; _hx_j + 16 <= _hx_m; _hx_j += 16)); do
+      _hx_v=16#${_hx_c:_hx_j:16}
+      _hx_out+=("$((_hx_v >> 56 & 255))" "$((_hx_v >> 48 & 255))" "$((_hx_v >> 40 & 255))" "$((_hx_v >> 32 & 255))"
+                "$((_hx_v >> 24 & 255))" "$((_hx_v >> 16 & 255))" "$((_hx_v >> 8 & 255))" "$((_hx_v & 255))")
+    done
+    for ((; _hx_j < _hx_m; _hx_j += 2)); do _hx_out+=("$((16#${_hx_c:_hx_j:2}))"); done
+  done
+}
+
+# __crypto_b2fmt ARR FORMAT WIDTH OUTVAR   every byte through one printf FORMAT (WIDTH characters
+# each).  One printf call formats the whole array; if the result is not WIDTH characters per byte,
+# some element was outside 0-255, and the bytes are redone one at a time, masked (as before).
+__crypto_b2fmt() {
+  local -n _bf_in=$1 _bf_s=$4
+  local _bf_b _bf_h
+  _bf_s=
+  (( ${#_bf_in[@]} )) || return 0
+  printf -v _bf_s "$2" "${_bf_in[@]}"
+  (( ${#_bf_s} == $3 * ${#_bf_in[@]} )) && return 0
+  _bf_s=
+  for _bf_b in "${_bf_in[@]}"; do
+    printf -v _bf_h "$2" "$((_bf_b & 255))"
+    _bf_s+=$_bf_h
   done
 }
 
 __crypto_b2hex() { # ARR [OUT]
-  local -n _bh_in=$1
-  local _bh_s= _bh_b _bh_h
-  for _bh_b in "${_bh_in[@]}"; do
-    printf -v _bh_h '%02x' "$((_bh_b & 255))"
-    _bh_s+=$_bh_h
-  done
+  local _bh_s
+  __crypto_b2fmt "$1" '%02x' 2 _bh_s
   __crypto_emit "$_bh_s" "${2:-}"
 }
 
 __crypto_b2esc() { # ARR [OUT]
-  local -n _be_in=$1
-  local _be_s= _be_b _be_h
-  for _be_b in "${_be_in[@]}"; do
-    printf -v _be_h '\\x%02x' "$((_be_b & 255))"
-    _be_s+=$_be_h
-  done
+  local _be_s
+  __crypto_b2fmt "$1" '\\x%02x' 4 _be_s
   __crypto_emit "$_be_s" "${2:-}"
 }
 

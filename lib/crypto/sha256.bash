@@ -15,6 +15,8 @@ shlibs.import crypto.util
 # (X = x | x<<32): then rotr(x,n) is the low 32 bits of X>>n, so the three rotations of a sigma
 # share one mask.  The masks are expanded to literals once, when this file is sourced.
 # Operator precedence does the grouping: + binds tighter than >> <<, then &, then ^, then |.
+# Each arithmetic command ends in ",1": a "((...))" whose value is 0 has status 1, which would
+# end a script running under set -e.
 
 __CRYPTO_SHA256_K=(
   0x428a2f98 0x71374491 0xb5c0fbcf 0xe9b5dba5 0x3956c25b 0x59f111f1 0x923f82a4 0xab1c5ed5
@@ -39,7 +41,7 @@ _w[_i]=_w[_i-16]+_w[_i-7]+((_X>>7^_X>>18)&$((0xffffffff))^_x>>3)+((_Y>>17^_Y>>19
 __CRYPTO_SHA256_ROUND="_X=_e|_e<<32,\
 _t=_h+__CRYPTO_SHA256_K[_i]+_w[_i]+(_g^_e&(_f^_g))+((_X>>6^_X>>11^_X>>25)&$((0xffffffff))),\
 _h=_g,_g=_f,_f=_e,_e=_d+_t&$((0xffffffff)),_d=_c,_c=_b,_b=_a,_X=_b|_b<<32,\
-_a=_t+(_b&_c|_d&(_b|_c))+((_X>>2^_X>>13^_X>>22)&$((0xffffffff)))&$((0xffffffff))"
+_a=_t+(_b&_c|_d&(_b|_c))+((_X>>2^_X>>13^_X>>22)&$((0xffffffff)))&$((0xffffffff)),1"
 
 __crypto_sha256() { # IN OUT
   [[ $# -eq 2 ]] || return 2
@@ -55,7 +57,7 @@ __crypto_sha256() { # IN OUT
   for ((_i = 56; _i >= 0; _i -= 8)); do _m+=("$(( _n >> _i & 255 ))"); done
 
   for ((_o = 0, _n = ${#_m[@]}; _o < _n; _o += 64)); do
-    ((_a=_H[0], _b=_H[1], _c=_H[2], _d=_H[3], _e=_H[4], _f=_H[5], _g=_H[6], _h=_H[7]))
+    ((_a=_H[0], _b=_H[1], _c=_H[2], _d=_H[3], _e=_H[4], _f=_H[5], _g=_H[6], _h=_H[7], 1))
     for ((_i = 0, _j = _o; _i < 16; _i++, _j += 4)); do
       ((_w[_i]=_m[_j]<<24|_m[_j+1]<<16|_m[_j+2]<<8|_m[_j+3], __CRYPTO_SHA256_ROUND))
     done
@@ -63,7 +65,7 @@ __crypto_sha256() { # IN OUT
       ((__CRYPTO_SHA256_SCHED, __CRYPTO_SHA256_ROUND))
     done
     ((_H[0]=_H[0]+_a&0xffffffff, _H[1]=_H[1]+_b&0xffffffff, _H[2]=_H[2]+_c&0xffffffff, _H[3]=_H[3]+_d&0xffffffff,
-      _H[4]=_H[4]+_e&0xffffffff, _H[5]=_H[5]+_f&0xffffffff, _H[6]=_H[6]+_g&0xffffffff, _H[7]=_H[7]+_h&0xffffffff))
+      _H[4]=_H[4]+_e&0xffffffff, _H[5]=_H[5]+_f&0xffffffff, _H[6]=_H[6]+_g&0xffffffff, _H[7]=_H[7]+_h&0xffffffff, 1))
   done
   _s_out=()
   for ((_i = 0; _i < 8; _i++)); do

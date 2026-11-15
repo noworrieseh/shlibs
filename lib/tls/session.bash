@@ -1,0 +1,639 @@
+
+# See session.  bash 4.3+: one TLS 1.3 connection kept open between calls, from bashcurl's
+# tls_bash.sh (TLS_AES_128_GCM_SHA256, X25519; no ALPN, resumption or client certificates).
+# tls.open does the handshake; tls.exchange sends a request and reads one HTTP response, so the
+# connection can carry the next; tls.verify checks the certificate chain and CertificateVerify,
+# which take longer than servers wait, so they run after the handshake (and can run in a
+# background subshell while requests go on); tls.close.  tls.fetch is one request on top of them.
+# TLS_DEBUG=1 prints timings to stderr.  Written for bash 4.3+: an older bash gets the stubs.
+if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/tls/session"; return; fi
+
+shlibs.import crypto.util crypto.sha256 crypto.hmac crypto.hkdf crypto.gcmseal crypto.gcmopen crypto.x25519
+shlibs.import x509.verify net.open net.close net.recv
+
+# __tls_sendbytes FD ARRAY   write a byte array to the descriptor
+__tls_sendbytes() { __crypto_writeb "$2" >&"$1"; }
+
+# The session: one connection at a time.
+__TLS_S_OPEN=0 __TLS_S_FD= __TLS_S_CSEQ=0 __TLS_S_SSEQ=0 __TLS_S_EOF=0
+__TLS_S_SNI= __TLS_S_CA= __TLS_S_INSECURE=0 __TLS_S_CVSCHEME=0 __TLS_S_VERIFIED=0
+__TLS_S_CKEY=() __TLS_S_CIV=() __TLS_S_SKEY=() __TLS_S_SIV=()
+__TLS_S_CERT=() __TLS_S_CVSIG=() __TLS_S_CVTRANS=() __TLS_S_BUF=()
+TLS_REUSABLE=0 TLS_GOT=0
+
+TLS_VERSION=1.0
+
+
+# Globals used while building/parsing.
+__TLS_W=()
+__TLS_TRANSCRIPT=()
+__TLS_HS_BUF=()
+
+__tls_w_reset() { __TLS_W=(); }
+__tls_w_u8() { __TLS_W+=("$(( $1 & 255 ))"); }
+__tls_w_u16() { __TLS_W+=("$(( ($1 >> 8) & 255 ))" "$(( $1 & 255 ))"); }
+__tls_w_u24() { __TLS_W+=("$(( ($1 >> 16) & 255 ))" "$(( ($1 >> 8) & 255 ))" "$(( $1 & 255 ))"); }
+__tls_w_arr() { local -n _wa=$1; __TLS_W+=("${_wa[@]}"); }
+__tls_w_hex() { local -a _wx; __crypto_hex2b "$1" _wx; __TLS_W+=("${_wx[@]}"); }
+__tls_w_ascii() {
+  local s=$1 i cp
+  for ((i = 0; i < ${#s}; i++)); do
+    printf -v cp '%d' "'${s:i:1}"
+    __TLS_W+=("$cp")
+  done
+}
+
+# Encrypt a TLSInnerPlaintext (content + type) into an application_data record.
+__tls_record_encrypt() { # KEY IV SEQ CONTENT INNER_TYPE OUT_RECORD
+  local -n _ra_key=$1 _ra_iv=$2 _ra_content=$4 _ra_out=$6
+  local seq=$3 inner=$5
+  local -a nonce=("${_ra_iv[@]}")
+  local i
+  for ((i = 0; i < 8; i++)); do
+    nonce[4+i]=$(( nonce[4+i] ^ ((seq >> (8 * (7 - i))) & 255) ))
+  done
+  local -a inner_pt=("${_ra_content[@]}" "$inner")
+  local -a ct tag
+  # the AAD is the record header, whose length field is the ciphertext's: GCM's output is as long
+  # as its input, plus the 16-byte tag, so the header is known before encrypting (once)
+  local clen=$(( ${#inner_pt[@]} + 16 ))
+  local -a header=(23 3 3 $(( (clen >> 8) & 255 )) $(( clen & 255 )))
+  __crypto_gcm_crypt _ra_key nonce header inner_pt ct tag
+  _ra_out=("${header[@]}" "${ct[@]}" "${tag[@]}")
+}
+
+# Decrypt an application_data record payload (after the 5-byte header).
+__tls_record_decrypt() { # KEY IV SEQ HEADER CT TAG OUT_CONTENT OUT_TYPE OK
+  local -n _rd_key=$1 _rd_iv=$2 _rd_hdr=$4 _rd_ct=$5 _rd_tag=$6 _rd_out=$7
+  local seq=$3
+  local -n _rd_type=$8 _rd_ok=$9
+  local -a nonce=("${_rd_iv[@]}")
+  local i
+  for ((i = 0; i < 8; i++)); do
+    nonce[4+i]=$(( nonce[4+i] ^ ((seq >> (8 * (7 - i))) & 255) ))
+  done
+  local -a pt
+  __crypto_gcm_decrypt _rd_key nonce _rd_hdr _rd_ct _rd_tag pt _rd_ok
+  if (( _rd_ok == 0 )); then
+    _rd_out=(); _rd_type=-1; return 1
+  fi
+  # strip trailing zero padding; last non-zero byte is the content type
+  local n=${#pt[@]}
+  local idx=$((n - 1))
+  while (( idx >= 0 )) && (( pt[idx] == 0 )); do idx=$((idx - 1)); done
+  if (( idx < 0 )); then _rd_out=(); _rd_type=-1; return 1; fi
+  _rd_type=${pt[idx]}
+  _rd_out=("${pt[@]:0:idx}")
+  return 0
+}
+
+# Read one TLS record from FD. Sets __TLS_REC_TYPE, __TLS_REC_HDR, __TLS_REC_PAYLOAD.
+__tls_read_record() { # FD
+  local fd=$1
+  local -a hdr
+  net.recv "$fd" 5 hdr || return 1
+  __TLS_REC_TYPE=${hdr[0]}
+  __TLS_REC_HDR=("${hdr[@]}")
+  local len=$(( (hdr[3] << 8) | hdr[4] ))
+  __TLS_REC_PAYLOAD=()
+  (( len > 0 )) && { net.recv "$fd" "$len" __TLS_REC_PAYLOAD || return 1; }
+  return 0
+}
+
+# Parse an X25519 key_share extension from a ServerHello extensions blob.
+__tls_parse_server_hello() { # BODY
+  local -n _sh=$1
+  local i=${#_sh[@]}
+  # body: legacy_version(2) random(32) sid_len(1) sid sid...
+  # We parse from fixed offsets.
+  local pos=0
+  pos=$((pos + 2 + 32))
+  local sid_len=${_sh[pos]}; pos=$((pos + 1 + sid_len))
+  local cipher=$(( (_sh[pos] << 8) | _sh[pos+1] )); pos=$((pos + 2))
+  local comp=${_sh[pos]}; pos=$((pos + 1))
+  if (( cipher != 0x1301 )); then
+    local cipher_hex
+    printf -v cipher_hex '%04x' "$cipher"
+    TLS_ERROR="server selected unsupported cipher 0x$cipher_hex"
+    return 1
+  fi
+  # extensions
+  local ext_total=$(( (_sh[pos] << 8) | _sh[pos+1] )); pos=$((pos + 2))
+  local ext_end=$((pos + ext_total))
+  __TLS_SERVER_PUB=()
+  while (( pos + 4 <= ext_end )); do
+    local etype=$(( (_sh[pos] << 8) | _sh[pos+1] ))
+    local elen=$(( (_sh[pos+2] << 8) | _sh[pos+3] ))
+    pos=$((pos + 4))
+    if (( etype == 0x0033 )); then # key_share
+      local group=$(( (_sh[pos] << 8) | _sh[pos+1] ))
+      local klen=$(( (_sh[pos+2] << 8) | _sh[pos+3] ))
+      if (( group != 0x001d )); then
+        local group_hex
+        printf -v group_hex '%04x' "$group"
+        TLS_ERROR="server selected unsupported group 0x$group_hex"
+        return 1
+      fi
+      __TLS_SERVER_PUB=("${_sh[@]:pos+4:klen}")
+    fi
+    pos=$((pos + elen))
+  done
+  if (( ${#__TLS_SERVER_PUB[@]} != 32 )); then
+    TLS_ERROR="server did not send an X25519 key share"
+    return 1
+  fi
+  return 0
+}
+
+__tls_build_client_hello() { # CLIENT_PRIV_PUB OUT
+  local -n _ch_pub=$1 _ch_out=$2
+  local -a ch=()
+
+  __TLS_W=()
+  __tls_w_u16 0x0303
+  local _ch_randhex
+  local -a _ch_sid
+  __crypto_randhex 32 _ch_randhex
+  __tls_w_hex "$_ch_randhex"
+  __crypto_randhex 32 _ch_randhex
+  __crypto_hex2b "$_ch_randhex" _ch_sid
+  __tls_w_u8 32
+  __tls_w_arr _ch_sid
+  __tls_w_u16 2
+  __tls_w_u16 0x1301
+  __tls_w_u8 1
+  __tls_w_u8 0
+  ch=("${__TLS_W[@]}")
+  # extensions
+  local -a exts=()
+  # server_name
+  __TLS_W=()
+  __tls_w_u16 $(( ${#__TLS_SNI} + 3 ))
+  __tls_w_u8 0
+  __tls_w_u16 ${#__TLS_SNI}
+  __tls_w_ascii "$__TLS_SNI"
+  exts+=(0x00 0x00 $(( (${#__TLS_W[@]} >> 8) & 255 )) $(( ${#__TLS_W[@]} & 255 )))
+  exts+=("${__TLS_W[@]}")
+  # supported_groups
+  __TLS_W=()
+  __tls_w_u16 2
+  __tls_w_u16 0x001d
+  exts+=(0x00 0x0a $(( (${#__TLS_W[@]} >> 8) & 255 )) $(( ${#__TLS_W[@]} & 255 )))
+  exts+=("${__TLS_W[@]}")
+  # signature_algorithms
+  __TLS_W=()
+  __tls_w_u16 8
+  __tls_w_u16 0x0403
+  __tls_w_u16 0x0503
+  __tls_w_u16 0x0804
+  __tls_w_u16 0x0401
+  exts+=(0x00 0x0d $(( (${#__TLS_W[@]} >> 8) & 255 )) $(( ${#__TLS_W[@]} & 255 )))
+  exts+=("${__TLS_W[@]}")
+  # supported_versions
+  __TLS_W=()
+  __tls_w_u8 2
+  __tls_w_u16 0x0304
+  exts+=(0x00 0x2b $(( (${#__TLS_W[@]} >> 8) & 255 )) $(( ${#__TLS_W[@]} & 255 )))
+  exts+=("${__TLS_W[@]}")
+  # key_share
+  __TLS_W=()
+  __tls_w_u16 36
+  __tls_w_u16 0x001d
+  __tls_w_u16 32
+  __tls_w_arr _ch_pub
+  exts+=(0x00 0x33 $(( (${#__TLS_W[@]} >> 8) & 255 )) $(( ${#__TLS_W[@]} & 255 )))
+  exts+=("${__TLS_W[@]}")
+
+  ch+=($(( (${#exts[@]} >> 8) & 255 )) $(( ${#exts[@]} & 255 )))
+  ch+=("${exts[@]}")
+
+  local -a hs
+  hs=(1)
+  hs+=("$(( (${#ch[@]} >> 16) & 255 ))" "$(( (${#ch[@]} >> 8) & 255 ))" "$(( ${#ch[@]} & 255 ))")
+  hs+=("${ch[@]}")
+  _ch_out=("${hs[@]}")
+}
+
+__tls_build_finished_msg() { # VERIFY_DATA OUT
+  local -n _fv=$1 _fo=$2
+  _fo=(20 0 0 32 "${_fv[@]}")
+}
+
+# __tls_open_impl HOST PORT SNI CA_BUNDLE INSECURE   the handshake; the session keeps the traffic
+# keys and what tls.verify needs.  No certificate is checked here.
+__tls_open_impl() {
+  local host=$1 port=$2 sni=$3 ca_bundle=${4:-} insecure=${5:-0}
+  local tls_started=$SECONDS
+  ((__TLS_S_OPEN)) && __tls_close_impl
+  ((insecure)) || [[ -n $ca_bundle ]] || { TLS_ERROR='the bash TLS engine needs a CA bundle or insecure mode'; return 1; }
+  local -a client_priv client_pub
+  local _tf_priv_hex
+  __crypto_randhex 32 _tf_priv_hex
+  __crypto_hex2b "$_tf_priv_hex" client_priv
+  local -a base=(9 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)
+  crypto.x25519 client_priv base client_pub
+
+  local -a client_hello
+  __TLS_SNI=$sni
+  __tls_build_client_hello client_pub client_hello
+
+  local fd
+  if ! net.open "$host" "$port" fd; then
+    TLS_ERROR="failed to connect to $host:$port"
+    return 1
+  fi
+
+  # Send ClientHello as a plaintext handshake record.
+  local -a rec
+  rec=(22 3 1 $(( (${#client_hello[@]} >> 8) & 255 )) $(( ${#client_hello[@]} & 255 )) "${client_hello[@]}")
+  __tls_sendbytes "$fd" rec || { TLS_ERROR='failed writing ClientHello'; net.close "$fd"; return 1; }
+  # TLS 1.3 middlebox compatibility CCS belongs after ClientHello and before
+  # the client's Finished. Send it here so slow pure-Bash certificate checks
+  # do not leave middleboxes waiting for the client's first post-hello bytes.
+  local -a ccs=(20 3 3 0 1 1)
+  __tls_sendbytes "$fd" ccs || { TLS_ERROR='failed writing ChangeCipherSpec'; net.close "$fd"; return 1; }
+
+  __TLS_TRANSCRIPT=("${client_hello[@]}")
+  __TLS_HS_BUF=()
+
+  # Read ServerHello (plaintext), possibly skipping ChangeCipherSpec.
+  local got_sh=0
+  local -a sh_body
+  local sh_msg
+  while (( got_sh == 0 )); do
+    __tls_read_record "$fd" || { TLS_ERROR="connection closed before ServerHello"; net.close "$fd"; return 1; }
+    if (( __TLS_REC_TYPE == 20 )); then continue; fi
+    if (( __TLS_REC_TYPE != 22 )); then
+      TLS_ERROR="unexpected record type $__TLS_REC_TYPE before ServerHello"
+      net.close "$fd"; return 1
+    fi
+    local -a payload=("${__TLS_REC_PAYLOAD[@]}")
+    # expect a single complete ServerHello handshake message
+    local mtype=${payload[0]}
+    local mlen=$(( (payload[1] << 16) | (payload[2] << 8) | payload[3] ))
+    if (( mtype != 2 )) || (( mlen + 4 > ${#payload[@]} )); then
+      TLS_ERROR="malformed ServerHello"
+      net.close "$fd"; return 1
+    fi
+    sh_msg=("${payload[@]:0:mlen+4}")
+    sh_body=("${payload[@]:4:mlen}")
+    got_sh=1
+  done
+
+  __tls_parse_server_hello sh_body || { net.close "$fd"; return 1; }
+
+  # X25519 shared secret
+  local -a shared
+  crypto.x25519 client_priv __TLS_SERVER_PUB shared
+
+  __TLS_TRANSCRIPT+=("${sh_msg[@]}")
+
+  # ---- key schedule (TLS 1.3, SHA-256) ----
+  local -a zeros32 empty_hash empty_ctx transcript_hash empty_msg
+  __crypto_zero 32 zeros32
+  crypto.sha256 empty_msg empty_hash
+
+  local -a early_secret derived hs_secret
+  __crypto_hkdf_extract zeros32 zeros32 early_secret
+  __crypto_hkdf_label early_secret "derived" empty_hash derived 32
+  __crypto_hkdf_extract derived shared hs_secret
+
+  crypto.sha256 __TLS_TRANSCRIPT transcript_hash
+  local -a c_hs_secret s_hs_secret
+  __crypto_hkdf_label hs_secret "c hs traffic" transcript_hash c_hs_secret 32
+  __crypto_hkdf_label hs_secret "s hs traffic" transcript_hash s_hs_secret 32
+
+  local -a c_hs_key c_hs_iv s_hs_key s_hs_iv
+  __crypto_hkdf_label c_hs_secret "key" empty_ctx c_hs_key 16
+  __crypto_hkdf_label c_hs_secret "iv" empty_ctx c_hs_iv 12
+  __crypto_hkdf_label s_hs_secret "key" empty_ctx s_hs_key 16
+  __crypto_hkdf_label s_hs_secret "iv" empty_ctx s_hs_iv 12
+
+  # ---- read encrypted handshake messages until Finished ----
+  local server_hs_seq=0
+  local got_finished=0 got_certificate=0 got_certificate_verify=0
+  local -a cert_msg_body=() cv_sig=() cv_transcript=()
+  local cv_scheme=0
+  local -a finished_transcript_hash
+  while (( got_finished == 0 )); do
+    __tls_read_record "$fd" || { TLS_ERROR="connection closed during handshake"; net.close "$fd"; return 1; }
+    if (( __TLS_REC_TYPE == 20 )); then continue; fi
+    if (( __TLS_REC_TYPE != 23 )); then
+      TLS_ERROR="unexpected record type $__TLS_REC_TYPE during handshake"
+      net.close "$fd"; return 1
+    fi
+    local -a ct=("${__TLS_REC_PAYLOAD[@]}")
+    local -a tag ct_only content
+    local inner_type=0 ok=0
+    local clen=$(( ${#ct[@]} - 16 ))
+    ct_only=("${ct[@]:0:clen}")
+    tag=("${ct[@]:clen:16}")
+    local -a hdr=("${__TLS_REC_HDR[@]}")
+    __tls_record_decrypt s_hs_key s_hs_iv "$server_hs_seq" hdr ct_only tag content inner_type ok
+    server_hs_seq=$((server_hs_seq + 1))
+    if (( ok == 0 )); then
+      TLS_ERROR="server handshake record failed authentication"
+      net.close "$fd"; return 1
+    fi
+    if (( inner_type != 22 )); then
+      TLS_ERROR="unexpected inner content type $inner_type during handshake"
+      net.close "$fd"; return 1
+    fi
+    __TLS_HS_BUF+=("${content[@]}")
+
+    # consume complete handshake messages
+    while (( ${#__TLS_HS_BUF[@]} >= 4 )); do
+      local mt=${__TLS_HS_BUF[0]}
+      local ml=$(( (__TLS_HS_BUF[1] << 16) | (__TLS_HS_BUF[2] << 8) | __TLS_HS_BUF[3] ))
+      (( ${#__TLS_HS_BUF[@]} >= ml + 4 )) || break
+      local -a msg=("${__TLS_HS_BUF[@]:0:ml+4}")
+      __TLS_HS_BUF=("${__TLS_HS_BUF[@]:ml+4}")
+      local -a msg_body=("${msg[@]:4}")
+      case $mt in
+        11) # Certificate
+          got_certificate=1
+          cert_msg_body=("${msg_body[@]}")
+          __TLS_TRANSCRIPT+=("${msg[@]}") ;;
+        15) # CertificateVerify
+          if ((!insecure)); then
+            ((got_certificate)) || { TLS_ERROR='CertificateVerify arrived before Certificate'; net.close "$fd"; return 1; }
+            ((${#msg_body[@]}>=4)) || { TLS_ERROR='truncated CertificateVerify message'; net.close "$fd"; return 1; }
+            cv_scheme=$(( (msg_body[0]<<8) | msg_body[1] ))
+            local sig_len=$(( (msg_body[2]<<8) | msg_body[3] ))
+            ((sig_len>0 && sig_len==${#msg_body[@]}-4)) || { TLS_ERROR='invalid CertificateVerify signature length'; net.close "$fd"; return 1; }
+            cv_sig=("${msg_body[@]:4}")
+            cv_transcript=("${__TLS_TRANSCRIPT[@]}")
+            got_certificate_verify=1
+          fi
+          __TLS_TRANSCRIPT+=("${msg[@]}") ;;
+        20) # Finished
+          ((!insecure)) && ((got_certificate && got_certificate_verify)) || ((insecure)) || { TLS_ERROR='server omitted certificate authentication messages'; net.close "$fd"; return 1; }
+          ((${#msg_body[@]}==32)) || { TLS_ERROR='invalid TLS Finished length'; net.close "$fd"; return 1; }
+          local -a server_finished_key server_finished_hash expected_server_finished=()
+          __crypto_hkdf_label s_hs_secret 'finished' empty_ctx server_finished_key 32
+          crypto.sha256 __TLS_TRANSCRIPT server_finished_hash
+          crypto.hmac server_finished_key server_finished_hash expected_server_finished
+          __crypto_eq expected_server_finished msg_body || { TLS_ERROR='server Finished verification failed'; net.close "$fd"; return 1; }
+          [[ ${TLS_DEBUG:-0} != 1 ]] || printf 'server Finished verified after %ds\n' "$((SECONDS-tls_started))" >&2
+          __TLS_TRANSCRIPT+=("${msg[@]}")
+          got_finished=1 ;;
+        *) __TLS_TRANSCRIPT+=("${msg[@]}") ;;
+      esac
+    done
+  done
+
+  crypto.sha256 __TLS_TRANSCRIPT finished_transcript_hash
+
+  # ---- application secrets ----
+  local -a derived2 master_secret
+  __crypto_hkdf_label hs_secret "derived" empty_hash derived2 32
+  __crypto_hkdf_extract derived2 zeros32 master_secret
+  local -a c_ap_secret s_ap_secret
+  __crypto_hkdf_label master_secret "c ap traffic" finished_transcript_hash c_ap_secret 32
+  __crypto_hkdf_label master_secret "s ap traffic" finished_transcript_hash s_ap_secret 32
+  local -a c_ap_key c_ap_iv s_ap_key s_ap_iv
+  __crypto_hkdf_label c_ap_secret "key" empty_ctx c_ap_key 16
+  __crypto_hkdf_label c_ap_secret "iv" empty_ctx c_ap_iv 12
+  __crypto_hkdf_label s_ap_secret "key" empty_ctx s_ap_key 16
+  __crypto_hkdf_label s_ap_secret "iv" empty_ctx s_ap_iv 12
+
+  # ---- client Finished ----
+  local -a finished_key verify_data finished_msg
+  __crypto_hkdf_label c_hs_secret "finished" empty_ctx finished_key 32
+  crypto.hmac finished_key finished_transcript_hash verify_data
+  __tls_build_finished_msg verify_data finished_msg
+
+  local -a fin_rec
+  __tls_record_encrypt c_hs_key c_hs_iv 0 finished_msg 22 fin_rec
+  __tls_sendbytes "$fd" fin_rec || { TLS_ERROR='failed writing Finished record'; net.close "$fd"; return 1; }
+
+
+  # the session
+  __TLS_S_FD=$fd __TLS_S_OPEN=1 __TLS_S_EOF=0 __TLS_S_CSEQ=0 __TLS_S_SSEQ=0 __TLS_S_VERIFIED=0
+  __TLS_S_SNI=$sni __TLS_S_CA=$ca_bundle __TLS_S_INSECURE=$insecure __TLS_S_CVSCHEME=$cv_scheme
+  __TLS_S_CKEY=("${c_ap_key[@]}") __TLS_S_CIV=("${c_ap_iv[@]}")
+  __TLS_S_SKEY=("${s_ap_key[@]}") __TLS_S_SIV=("${s_ap_iv[@]}")
+  __TLS_S_CERT=("${cert_msg_body[@]}") __TLS_S_CVSIG=("${cv_sig[@]}") __TLS_S_CVTRANS=("${cv_transcript[@]}")
+  __TLS_S_BUF=()
+  [[ ${TLS_DEBUG:-0} != 1 ]] || printf 'handshake done after %ds\n' "$((SECONDS-tls_started))" >&2
+  return 0
+}
+
+# __tls_send_impl ARRAY   send the bytes as application data records (16 KB each)
+__tls_send_impl() {
+  local -n _ts_in=$1
+  local off=0 total=${#_ts_in[@]} chunk=16384
+  local -a piece app_rec
+  while (( off < total )); do
+    piece=("${_ts_in[@]:off:chunk}")
+    __tls_record_encrypt __TLS_S_CKEY __TLS_S_CIV "$__TLS_S_CSEQ" piece 23 app_rec
+    __tls_sendbytes "$__TLS_S_FD" app_rec || { TLS_ERROR='failed writing application data'; __TLS_S_EOF=1; return 1; }
+    __TLS_S_CSEQ=$((__TLS_S_CSEQ + 1))
+    off=$((off + chunk))
+  done
+  return 0
+}
+
+# __tls_fill   decrypt the next application data record onto __TLS_S_BUF.  Status 1 when the
+# connection ends (closed, close_notify or another alert, or a record that fails to decrypt).
+__tls_fill() {
+  ((__TLS_S_EOF)) && return 1
+  local -a ct ct_only tag content hdr
+  local clen inner_type ok
+  while :; do
+    __tls_read_record "$__TLS_S_FD" || { __TLS_S_EOF=1; return 1; }
+    (( __TLS_REC_TYPE == 20 )) && continue
+    (( __TLS_REC_TYPE == 23 )) || { __TLS_S_EOF=1; return 1; }
+    ct=("${__TLS_REC_PAYLOAD[@]}")
+    clen=$(( ${#ct[@]} - 16 ))
+    (( clen >= 0 )) || { __TLS_S_EOF=1; return 1; }
+    ct_only=("${ct[@]:0:clen}") tag=("${ct[@]:clen:16}") hdr=("${__TLS_REC_HDR[@]}")
+    inner_type=0 ok=0
+    __tls_record_decrypt __TLS_S_SKEY __TLS_S_SIV "$__TLS_S_SSEQ" hdr ct_only tag content inner_type ok || { __TLS_S_EOF=1; return 1; }
+    __TLS_S_SSEQ=$((__TLS_S_SSEQ + 1))
+    case $inner_type in
+      23) __TLS_S_BUF+=("${content[@]}"); TLS_GOT=$((TLS_GOT + ${#content[@]})); return 0 ;;
+      21) __TLS_S_EOF=1; return 1 ;;       # an alert: close_notify, or an error
+      *) ;;                                # NewSessionTicket and other handshake messages
+    esac
+  done
+}
+
+# __tls_b2s ARRAY START END OUTVAR   bytes START..END-1 of ARRAY as text (header lines)
+__tls_b2s() {
+  local -n _bs_a=$1 _bs_o=$4
+  local i c
+  _bs_o=
+  for ((i = $2; i < $3; i++)); do
+    printf -v c '\\%03o' "${_bs_a[i]}"
+    printf -v c "$c"
+    _bs_o+=$c
+  done
+}
+
+# __tls_findcrlf FROM [DOUBLE]   the index just after the first CRLF (CRLFCRLF with DOUBLE=1) in
+# __TLS_S_BUF at or after FROM, in __tls_at; reads more records as needed.  Status 1 at the end.
+__tls_findcrlf() {
+  local i=$1 double=${2:-0} n
+  while :; do
+    n=${#__TLS_S_BUF[@]}
+    if ((double)); then
+      for ((; i + 3 < n; i++)); do
+        if (( __TLS_S_BUF[i] == 13 && __TLS_S_BUF[i+1] == 10 && __TLS_S_BUF[i+2] == 13 && __TLS_S_BUF[i+3] == 10 )); then
+          __tls_at=$((i + 4)); return 0
+        fi
+      done
+    else
+      for ((; i + 1 < n; i++)); do
+        if (( __TLS_S_BUF[i] == 13 && __TLS_S_BUF[i+1] == 10 )); then
+          __tls_at=$((i + 2)); return 0
+        fi
+      done
+    fi
+    __tls_fill || return 1
+  done
+}
+
+# __tls_need COUNT   read records until __TLS_S_BUF holds COUNT bytes; status 1 at the end
+__tls_need() {
+  while (( ${#__TLS_S_BUF[@]} < $1 )); do __tls_fill || return 1; done
+}
+
+# __tls_exchange_impl REQUEST_FILE RESPONSE_FILE HEAD   see exchange
+__tls_exchange_impl() {
+  local reqf=$1 respf=$2 head=${3:-0}
+  TLS_REUSABLE=0 TLS_GOT=0
+  ((__TLS_S_OPEN)) && ((!__TLS_S_EOF)) || { TLS_ERROR='no open TLS connection'; return 1; }
+  local -a req out
+  __crypto_file2b "$reqf" req || { TLS_ERROR="cannot read $reqf"; return 1; }
+  __tls_send_impl req || return 1
+  local start=0 hend status text lc len chunked close keep ver end p size line
+  while :; do   # the header block; 1xx interim responses are kept and skipped
+    if ! __tls_findcrlf "$start" 1; then
+      (( ${#__TLS_S_BUF[@]} > 0 )) || { TLS_ERROR='the connection closed before a response'; return 1; }
+      out=("${__TLS_S_BUF[@]}"); __TLS_S_BUF=()
+      __crypto_writeb out >"$respf"
+      return 0
+    fi
+    hend=$__tls_at
+    __tls_b2s __TLS_S_BUF "$start" "$hend" text
+    status=${text#* }; status=${status%% *}; status=${status%%$'\r'*}
+    [[ $status == 1[0-9][0-9] && $status != 101 ]] || break
+    start=$hend
+  done
+  lc=${text,,}
+  ver=${lc%% *}
+  len= chunked=0 close=0 keep=0
+  local nl=$'\n' re
+  re="${nl}content-length:[[:space:]]*([0-9]+)"; [[ $lc =~ $re ]] && len=${BASH_REMATCH[1]}
+  re="${nl}transfer-encoding:[^${nl}]*chunked"; [[ $lc =~ $re ]] && chunked=1
+  re="${nl}connection:[^${nl}]*close"; [[ $lc =~ $re ]] && close=1
+  re="${nl}connection:[^${nl}]*keep-alive"; [[ $lc =~ $re ]] && keep=1
+  [[ $ver == http/1.0 ]] && ((!keep)) && close=1
+  if ((head)) || [[ $status == 204 || $status == 304 ]]; then
+    end=$hend
+  elif ((chunked)); then
+    p=$hend
+    while :; do
+      __tls_findcrlf "$p" || { TLS_ERROR='the connection closed inside a chunked body'; return 1; }
+      __tls_b2s __TLS_S_BUF "$p" "$((__tls_at - 2))" line
+      line=${line%%;*}; line=${line//[[:space:]]/}
+      [[ $line =~ ^[0-9A-Fa-f]+$ ]] || { TLS_ERROR="bad chunk size: $line"; return 1; }
+      size=$((16#$line))
+      p=$__tls_at
+      if ((size == 0)); then   # the trailer section ends with an empty line
+        __tls_need $((p + 2)) || { TLS_ERROR='the connection closed inside a chunked body'; return 1; }
+        if (( __TLS_S_BUF[p] == 13 && __TLS_S_BUF[p+1] == 10 )); then end=$((p + 2))
+        else __tls_findcrlf "$p" 1 || { TLS_ERROR='the connection closed inside the trailers'; return 1; }; end=$__tls_at
+        fi
+        break
+      fi
+      p=$((p + size + 2))
+      __tls_need "$p" || { TLS_ERROR='the connection closed inside a chunked body'; return 1; }
+    done
+  elif [[ -n $len ]]; then
+    end=$((hend + 10#$len))
+    __tls_need "$end" || { TLS_ERROR='the connection closed inside the body'; return 1; }
+  else   # the body ends with the connection
+    while __tls_fill; do :; done
+    end=${#__TLS_S_BUF[@]}
+    close=1
+  fi
+  out=("${__TLS_S_BUF[@]:0:end}")
+  __TLS_S_BUF=("${__TLS_S_BUF[@]:end}")
+  __crypto_writeb out >"$respf" || { TLS_ERROR="cannot write $respf"; return 1; }
+  ((close)) || ((__TLS_S_EOF)) || TLS_REUSABLE=1
+  return 0
+}
+
+# __tls_readall   every application byte until the connection ends, onto __TLS_S_BUF
+__tls_readall() { while __tls_fill; do :; done; }
+
+# __tls_verify_impl [-s]   check the session's certificate chain for its SNI against its CA bundle,
+# and the CertificateVerify signature; -s skips the chain (already checked: same chain as an earlier
+# connection).  Status 0 at once for an insecure session.
+__tls_verify_impl() {
+  local skip=0 tls_started=$SECONDS
+  [[ ${1:-} == -s ]] && skip=1
+  ((__TLS_S_INSECURE)) && return 0
+  ((__TLS_S_VERIFIED)) && return 0
+  [[ -n $__TLS_S_CA ]] || { TLS_ERROR='the bash TLS engine needs a CA bundle or insecure mode'; return 1; }
+  if ((!skip)); then
+    __x509_tls_certificate_message __TLS_S_CERT && __x509_verify_peer_chain "$__TLS_S_SNI" "$__TLS_S_CA" || {
+      TLS_ERROR="${X509_ERROR:-server certificate validation failed}"; return 1;
+    }
+    [[ ${TLS_DEBUG:-0} != 1 ]] || printf 'certificate chain verified after %ds\n' "$((SECONDS-tls_started))" >&2
+  else
+    __x509_tls_certificate_message __TLS_S_CERT || { TLS_ERROR="${X509_ERROR:-bad Certificate message}"; return 1; }
+  fi
+  __x509_verify_certificate_verify "$__TLS_S_CVSCHEME" __TLS_S_CVTRANS __TLS_S_CVSIG || {
+    TLS_ERROR="${X509_ERROR:-CertificateVerify signature failed}"; return 1;
+  }
+  [[ ${TLS_DEBUG:-0} != 1 ]] || printf 'CertificateVerify accepted after %ds\n' "$((SECONDS-tls_started))" >&2
+  __TLS_S_VERIFIED=1
+  return 0
+}
+
+# __tls_close_impl   end the connection (a close_notify alert first, when it is still up)
+__tls_close_impl() {
+  ((__TLS_S_OPEN)) || return 0
+  if ((!__TLS_S_EOF)); then
+    local -a alert=(1 0) rec
+    __tls_record_encrypt __TLS_S_CKEY __TLS_S_CIV "$__TLS_S_CSEQ" alert 21 rec
+    __tls_sendbytes "$__TLS_S_FD" rec 2>/dev/null
+  fi
+  net.close "$__TLS_S_FD"
+  __TLS_S_OPEN=0 __TLS_S_EOF=1 __TLS_S_FD= __TLS_S_BUF=()
+  return 0
+}
+
+# The public functions: set +u around the work (the crypto code was written without it), and a
+# fresh TLS_ERROR.
+__tls_wrap() {
+  local old_opts=$- rc=0
+  set +u
+  TLS_ERROR=
+  "$@" || rc=$?
+  [[ $old_opts == *u* ]] && set -u
+  return "$rc"
+}
+
+# tls.open HOST PORT SNI [CA_BUNDLE] [INSECURE]: see open
+__tls_open() { [[ $# -ge 3 ]] || return 2; __tls_wrap __tls_open_impl "$1" "$2" "$3" "${4:-}" "${5:-0}"; }
+# tls.exchange REQUEST_FILE RESPONSE_FILE [HEAD]: see exchange
+__tls_exchange() { [[ $# -ge 2 ]] || return 2; __tls_wrap __tls_exchange_impl "$1" "$2" "${3:-0}"; }
+# tls.verify [-s]: see verify
+__tls_verify() { __tls_wrap __tls_verify_impl "$@"; }
+# tls.close: see close
+__tls_close() { __tls_close_impl; }
+# tls.isopen: see isopen
+__tls_isopen() { ((__TLS_S_OPEN)) && ((!__TLS_S_EOF)); }
+# __tls_detach   forget the connection without a word to the server: its descriptor is closed in
+# this process only.  For a subshell that runs tls.verify while its parent keeps the connection.
+__tls_detach() {
+  ((__TLS_S_OPEN)) && net.close "$__TLS_S_FD"
+  __TLS_S_OPEN=0 __TLS_S_EOF=1 __TLS_S_FD= __TLS_S_BUF=()
+  return 0
+}
+# __tls_chain OUTVAR   the session's certificate chain as one string, to compare connections
+__tls_chain() { local -n _tc_o=$1; _tc_o="${__TLS_S_CERT[*]}"; }

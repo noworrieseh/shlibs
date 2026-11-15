@@ -1,4 +1,5 @@
 # import: cmd.wget
+# import: file.mtime
 . "$TEST_ROOT/test/support/net.sh"
 
 setup() { net_have_python && http_server; }
@@ -31,6 +32,53 @@ test_quiet_and_server_response() {
     run "cmd.wget -q -S '$(u /final)'"; assert_contains "$ERR" 'HTTP/1.1 200'; case $ERR in *saved*) fail 'quiet printed a message' ;; esac
 }
 test_agent_and_header() { need && return 0; cmd.wget -q -O e -U ua/3 --header='X-Test: 7' "$(u /echo)"; assert_contains "$(cat e)" 'user-agent=ua/3'; assert_contains "$(cat e)" 'x-test=7'; }
+files() { (cd "$1" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | tr '\n' ' '); }
+
+# the /site/ tree of test/support/http_server.py: robots.txt disallows /site/private/, /site/missing.html
+# is a 404, /site/go redirects to /site/target.html, and every file has the same Last-Modified time
+test_recursive_no_parent_no_host_cut_dirs() {
+    need && return 0
+    run "cmd.wget -q --recursive --no-parent --no-host-directories --cut-dirs=1 -P out '$(u /site/)'"
+    assert_eq 8 "$RC" "the 404 gives 8, as wget does"
+    assert_eq 'a.html a.html?v=1 index.html pic.png robots.txt sub/deep.html sub/deeper.txt sub/index.html target.html ' "$(files out)"
+    assert_eq '' "$ERR" "-q"
+}
+test_short_forms_and_level() {
+    need && return 0
+    cmd.wget -q -r -np -nH -l 1 -P out "$(u /site/)"
+    assert_eq 'robots.txt site/a.html site/a.html?v=1 site/index.html site/pic.png site/sub/index.html site/target.html ' "$(files out)"
+}
+test_mirror_and_update() {
+    need && return 0
+    run "cmd.wget -m -np -P out '$(u /site/sub/)'"
+    assert_eq 0 "$RC"
+    h=127.0.0.1:$HTTP_PORT
+    assert_eq "$h/robots.txt $h/site/sub/deep.html $h/site/sub/deeper.txt $h/site/sub/index.html " "$(files out)"
+    assert_contains "$ERR" "cmd.wget: 'out/$h/site/sub/deeper.txt' saved [11]"
+    assert_contains "$ERR" 'downloaded 3 files, 0 not modified'
+    file.mtime "out/$h/site/sub/deeper.txt" m; assert_eq 784111777 "$m" "the server's time"
+    run "cmd.wget -m -np -P out '$(u /site/sub/)'"
+    assert_eq 0 "$RC"; assert_contains "$ERR" 'downloaded 0 files, 3 not modified'
+}
+test_robots_off() {
+    need && return 0
+    cmd.wget -q -r -l 1 -np -nH --cut-dirs=1 -e robots=off -P out "$(u /site/)"
+    assert_eq 'a.html a.html?v=1 index.html pic.png private/p.html sub/index.html target.html ' "$(files out)"
+}
+test_timestamping_one_file() {
+    need && return 0
+    cmd.wget -q -N "$(u /site/sub/deeper.txt)"; file.mtime deeper.txt m; assert_eq 784111777 "$m"
+    run "cmd.wget -N '$(u /site/sub/deeper.txt)'"; assert_eq 0 "$RC"; assert_contains "$ERR" "not modified on server"
+    cmd.wget -q "$(u /site/sub/deeper.txt)"; file.mtime deeper.txt m; assert_eq 784111777 "$m" "Last-Modified is kept without -N too"
+}
+test_recursive_errors() {
+    run "cmd.wget -r -O x http://h/"; assert_eq 2 "$RC"; assert_contains "$ERR" '-O cannot be used'
+    run "cmd.wget -r -S http://h/"; assert_eq 2 "$RC"
+    run "cmd.wget -l many -r http://h/"; assert_eq 2 "$RC"
+    run "cmd.wget --cut-dirs=-1 -r http://h/"; assert_eq 2 "$RC"
+    run "cmd.wget -e foo=bar -r http://h/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'only robots=on|off'
+    run "cmd.wget -q -r -e robots=off http://127.0.0.1:1/"; assert_eq 1 "$RC" "no response"
+}
 test_argument_validation() {
     run "cmd.wget"; assert_eq 2 "$RC"
     run "cmd.wget -x http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'unsupported option'

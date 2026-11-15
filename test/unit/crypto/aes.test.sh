@@ -8,7 +8,11 @@ test_fips197() {
     only_bash || { assert_rc 2 "crypto.aes K P O 2>/dev/null"; return 0; }
     h 000102030405060708090a0b0c0d0e0f K; h 00112233445566778899aabbccddeeff P
     crypto.aes K P O; assert_eq 69c4e0d86a7b0430d8cdb78070b4c55a "$(hx O)"
+    # SP 800-38A F.1.1 (ECB-AES128), first block; OUT may be the input block
+    h 2b7e151628aed2a6abf7158809cf4f3c K; h 6bc1bee22e409f96e93d7e117393172a P
+    crypto.aes K P P; assert_eq 3ad77bb40d7a3660a89ecaf32466ef97 "$(hx P)"
 }
+test_bad_arguments() { only_bash || return 0; assert_rc 2 "crypto.aes K P"; }
 test_xtime() {
     only_bash || return 0
     assert_eq 0 "$(__crypto_aes_xtime 0)"; assert_eq 2 "$(__crypto_aes_xtime 1)"
@@ -20,5 +24,5 @@ test_xtime() {
 test_perf() {
     only_bash || return 0
     h 000102030405060708090a0b0c0d0e0f K; h 00112233445566778899aabbccddeeff P
-    assert_perf 12000 5 "crypto.aes K P O"
+    assert_perf 5000 5 "crypto.aes K P O"   # key schedule + one block (~0.7 ms)
 }

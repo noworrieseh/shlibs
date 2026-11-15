@@ -1,0 +1,4 @@
+shlibs.import tls.session
+
+# tls.close   end the open connection (a close_notify alert, then close); nothing when none is open.
+# Status 0.

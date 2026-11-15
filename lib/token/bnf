@@ -1,0 +1,316 @@
+
+# EBNF tokenizer - Bash 4.3+
+#
+# API:
+#   bnf_reset "$source"
+#   bnf_next
+#
+# Results:
+#   BNF_TYPE
+#   BNF_VALUE
+#   BNF_TOKEN_LINE
+#   BNF_TOKEN_COLUMN
+#   BNF_ERROR
+#
+# Return:
+#   0 = token available
+#   1 = end of input
+#
+# No external commands or subprocesses.
+
+BNF_INPUT=
+BNF_LENGTH=0
+BNF_POS=0
+BNF_LINE=1
+BNF_COLUMN=1
+
+BNF_TYPE=
+BNF_VALUE=
+BNF_TOKEN_LINE=0
+BNF_TOKEN_COLUMN=0
+BNF_ERROR=
+
+bnf_reset() {
+    BNF_INPUT=$1
+    BNF_LENGTH=${#BNF_INPUT}
+    BNF_POS=0
+    BNF_LINE=1
+    BNF_COLUMN=1
+    BNF_TYPE=
+    BNF_VALUE=
+    BNF_ERROR=
+}
+
+bnf_advance() {
+    local c=${BNF_INPUT:BNF_POS:1}
+
+    BNF_POS=$((BNF_POS + 1))
+
+    if [[ $c == $'\n' ]]; then
+        BNF_LINE=$((BNF_LINE + 1))
+        BNF_COLUMN=1
+    else
+        BNF_COLUMN=$((BNF_COLUMN + 1))
+    fi
+}
+
+# Scan quoted terminals and special sequences.
+# BNF_QUOTE_END receives the closing delimiter.
+
+bnf_scan_quoted() {
+    local quote=$1
+    local c
+
+    bnf_advance
+
+    while (( BNF_POS < BNF_LENGTH )); do
+        c=${BNF_INPUT:BNF_POS:1}
+
+        case $c in
+            '\\')
+                bnf_advance
+                if (( BNF_POS < BNF_LENGTH )); then
+                    bnf_advance
+                fi
+                ;;
+
+            "$quote")
+                bnf_advance
+                return 0
+                ;;
+
+            *)
+                bnf_advance
+                ;;
+        esac
+    done
+
+    return 1
+}
+
+# Scan nested (* ... *) comments.
+
+bnf_scan_comment() {
+    local depth=1
+    local pair
+
+    bnf_advance
+    bnf_advance
+
+    while (( BNF_POS < BNF_LENGTH )); do
+        pair=${BNF_INPUT:BNF_POS:2}
+
+        case $pair in
+            '(*')
+                depth=$((depth + 1))
+                bnf_advance
+                bnf_advance
+                ;;
+
+            '*)')
+                depth=$((depth - 1))
+                bnf_advance
+                bnf_advance
+
+                if (( depth == 0 )); then
+                    return 0
+                fi
+                ;;
+
+            *)
+                bnf_advance
+                ;;
+        esac
+    done
+
+    return 1
+}
+
+bnf_next() {
+    local c pair start depth
+
+    BNF_TYPE=
+    BNF_VALUE=
+    BNF_ERROR=
+
+    # Skip whitespace.
+    while (( BNF_POS < BNF_LENGTH )); do
+        c=${BNF_INPUT:BNF_POS:1}
+
+        case $c in
+            ' '|$'\t'|$'\r'|$'\n')
+                bnf_advance
+                ;;
+            *)
+                break
+                ;;
+        esac
+    done
+
+    if (( BNF_POS >= BNF_LENGTH )); then
+        BNF_TYPE=END
+        BNF_TOKEN_LINE=$BNF_LINE
+        BNF_TOKEN_COLUMN=$BNF_COLUMN
+        return 1
+    fi
+
+    start=$BNF_POS
+    BNF_TOKEN_LINE=$BNF_LINE
+    BNF_TOKEN_COLUMN=$BNF_COLUMN
+
+    c=${BNF_INPUT:BNF_POS:1}
+    pair=${BNF_INPUT:BNF_POS:2}
+
+    case $c in
+
+        # Identifiers
+        [a-zA-Z_])
+            bnf_advance
+
+            while (( BNF_POS < BNF_LENGTH )); do
+                c=${BNF_INPUT:BNF_POS:1}
+
+                case $c in
+                    [a-zA-Z0-9_])
+                        bnf_advance
+                        ;;
+                    *)
+                        break
+                        ;;
+                esac
+            done
+
+            BNF_TYPE=IDENTIFIER
+            ;;
+
+        # Quoted terminals
+        '"'|"'")
+            if bnf_scan_quoted "$c"; then
+                BNF_TYPE=TERMINAL
+            else
+                BNF_TYPE=ERROR
+                BNF_ERROR="Unterminated terminal"
+            fi
+            ;;
+
+        # Special sequences: ? ... ?
+        '?')
+            if bnf_scan_quoted '?'; then
+                BNF_TYPE=SPECIAL
+            else
+                BNF_TYPE=ERROR
+                BNF_ERROR="Unterminated special sequence"
+            fi
+            ;;
+
+        # Comments
+        '(')
+            if [[ $pair == '(*' ]]; then
+                if bnf_scan_comment; then
+                    BNF_TYPE=COMMENT
+                else
+                    BNF_TYPE=ERROR
+                    BNF_ERROR="Unterminated comment"
+                fi
+            else
+                bnf_advance
+                BNF_TYPE=LEFT_PAREN
+            fi
+            ;;
+
+        # Definition
+        ':')
+            if [[ ${BNF_INPUT:BNF_POS:3} == '::=' ]]; then
+                bnf_advance
+                bnf_advance
+                bnf_advance
+                BNF_TYPE=DEFINE
+            else
+                bnf_advance
+                BNF_TYPE=ERROR
+                BNF_ERROR="Unexpected colon"
+            fi
+            ;;
+
+        '=')
+            bnf_advance
+            BNF_TYPE=DEFINE
+            ;;
+
+        ',')
+            bnf_advance
+            BNF_TYPE=CONCAT
+            ;;
+
+        '|')
+            bnf_advance
+            BNF_TYPE=ALTERNATION
+            ;;
+
+        ')')
+            bnf_advance
+            BNF_TYPE=RIGHT_PAREN
+            ;;
+
+        '[')
+            bnf_advance
+            BNF_TYPE=LEFT_BRACKET
+            ;;
+
+        ']')
+            bnf_advance
+            BNF_TYPE=RIGHT_BRACKET
+            ;;
+
+        '{')
+            bnf_advance
+            BNF_TYPE=LEFT_BRACE
+            ;;
+
+        '}')
+            bnf_advance
+            BNF_TYPE=RIGHT_BRACE
+            ;;
+
+        ';')
+            bnf_advance
+            BNF_TYPE=TERMINATOR
+            ;;
+
+        *)
+            bnf_advance
+            BNF_TYPE=ERROR
+            BNF_ERROR="Unexpected character"
+            ;;
+    esac
+
+    BNF_VALUE=${BNF_INPUT:start:BNF_POS-start}
+
+    return 0
+}
+
+# Convenience tokenizer / diagnostic output.
+
+__token_bnf() {
+    bnf_reset "$1"
+
+    while :; do
+        bnf_next
+        local rc=$?
+
+        (( rc != 0 )) && break
+
+        printf '%-14s %4d:%-4d %q' \
+            "$BNF_TYPE" \
+            "$BNF_TOKEN_LINE" \
+            "$BNF_TOKEN_COLUMN" \
+            "$BNF_VALUE"
+
+        if [[ $BNF_TYPE == ERROR ]]; then
+            printf '  ERROR: %s' "$BNF_ERROR"
+        fi
+
+        printf '\n'
+    done
+}
+

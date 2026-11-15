@@ -35,6 +35,7 @@ for text.
 | `file.same A B` | same device and inode | none |
 | `file.statfield FIELD FILE [OUTVAR]` | one stat field by name, the same on every system: `size`, `mtime`, `atime`, `ctime`, `mode` (octal as chmod takes it: `4755`), `uid`, `gid`, `nlink`; a symlink is described itself (the old `cmd.stat -f FIELD`). `__file_statall FILE [L]` fills `__fst_*` with every field (used by `cmd.bsdstat` and `cmd.gnustat`) | stat(1), BSD or GNU syntax found on first call; `.zsh`: `zstat`, no process |
 | `file.size FILE [OUTVAR]`, `file.mtime ...`, `file.mode ...` | one `file.statfield` field (bytes, epoch seconds, octal permission bits as chmod takes them) | one stat (none in zsh) |
+| `file.setmtime FILE EPOCH` | set the modification and access times (as wget does from Last-Modified) | touch -t, with TZ=UTC0 |
 
 Status: 0 done (or true); 1 missing or unreadable file, nothing matched, false, a lock not taken, a
 write that failed; 2 a usage error (bad option, missing argument, bad variable or array name). Failures

@@ -1,0 +1,10 @@
+shlibs.import tls.session
+
+# tls.exchange REQUEST_FILE RESPONSE_FILE [HEAD]   send the HTTP request in REQUEST_FILE on the open
+# connection and save one HTTP/1.x response, exactly, in RESPONSE_FILE: the status line and headers
+# (1xx interim responses included), and the body as sent (chunked stays chunked), ended by
+# Content-Length, by the chunked encoding, or by the connection closing.  HEAD=1 for a HEAD request
+# (no body).  TLS_REUSABLE is 1 when the connection can carry another request (no "Connection: close",
+# not HTTP/1.0 without keep-alive, body length known, still open); TLS_GOT counts the bytes received,
+# 0 when the server closed an idle connection before answering (safe to reconnect and send again).
+# Status 0; 1 on failure (TLS_ERROR); 2 for missing arguments or a shell other than bash 4.3+.

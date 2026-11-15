@@ -16,7 +16,13 @@ test_bad_tag_or_data() {
     array.get T 0 t0; array.set T 0 $((t0 ^ 1)); assert_rc 1 "crypto.gcmopen K IV A C T O"
     array.set T 0 "$t0"; array.get C 0 c0; array.set C 0 $((c0 ^ 1)); assert_rc 1 "crypto.gcmopen K IV A C T O"
 }
+test_short_last_block() {
+    only_bash || return 0
+    h ceaf2ff771cc196f44c58c1d7905f1be K; h e67ed750d450a44a8443881b IV; h 4d5b00684c412ab48a31f5ef2a9b0960d5622ee1 A
+    h c769532e096b0d0e4913c86758 C; h 17b0cdd302f9e7b49727b75506f0d53b T
+    crypto.gcmopen K IV A C T O; assert_eq 0 $?; assert_eq 6a13d3fd509fa19fcf269cef22 "$(hx O)"
+}
 
 # ---- performance ------------------------------------------------------------
 
-test_perf() { only_bash || return 0; assert_perf 160000 2 "crypto.gcmopen K IV A C T O"; }
+test_perf() { only_bash || return 0; assert_perf 15000 2 "crypto.gcmopen K IV A C T O"; }

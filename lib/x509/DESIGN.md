@@ -17,10 +17,30 @@ SHA-256/384, and RSA PKCS#1 v1.5 and PSS.
 
 ## Decisions
 
-- **Slow by nature.** Elliptic-curve and RSA arithmetic in shell integers takes about 11 s for a
-  two-certificate P-256 chain, so lib/tls checks the chain after the connection is closed, not during
-  the handshake, to avoid the server timing out.
+- **Signature arithmetic is generated expressions.** The elliptic-curve and RSA arithmetic follows
+  lib/crypto (see its DESIGN.md): a number is limbs in scalar variables, and a whole field
+  multiplication, or a whole point doubling or addition, is one generated arithmetic expression
+  (`__x509_ff_gen`, `__x509_ec_init`). Montgomery multiplication with R well above the modulus, so
+  values stay unreduced between operations (the comments on the point formulas track their size).
+  For the curves: 29-bit limbs (10 for P-256, 14 for P-384), the primes written as four signed
+  power-of-two digits so a reduction step is four terms, u1*G + u2*Q with one shared run of doublings
+  and signed digits (NAF), and the inverse mod n by exponentiation. For RSA: 26-bit limbs, and the
+  expression is written for its variables directly (substituting names into a 140 KB template took
+  longer than the arithmetic).
+  Times (bash 5.3, Apple silicon): ECDSA P-256 about 0.5 s (was 11 s), P-384 about 1.2 s (was 32 s),
+  RSA-2048 about 0.3 s (was 9 s; half of that is generating the expression for the modulus).
+- **The original array code is the fallback.** The fast point addition has no branch for adding a point
+  to itself or to its negative; those cases make Z zero, which is detected at the end, and then the
+  original array code (`__x509_ecdsa_verify*_slow`) decides. It does not happen for honest signatures, and
+  the answer is the same either way. The fast code is also stricter in two places: r = 0 and public-key
+  coordinates not below the prime are rejected outright.
+- **The CA bundle is not decoded.** `__x509_pem_read` keeps each certificate's base64 text; to find an
+  issuer, the wanted name is base64-encoded at the three possible alignments (`__x509_b64_needles`) and
+  only certificates whose text contains one of them are decoded and parsed. Decoding all of a system
+  bundle (over a hundred certificates) took about 4 s.
+- lib/tls still checks the chain after the response is read (see its DESIGN.md); with these times that
+  ordering is no longer forced by server timeouts.
 - `TLS_DEBUG=1` prints the steps on stderr.
 
-Tests: `test/unit/x509` (certificates from `test/support/certs.sh`; they need openssl to be made, and
-the bash tests take about a minute).
+Tests: `test/unit/x509` (certificates from `test/support/certs.sh`; they need openssl to be made;
+`test/support/x509_vectors.txt` has fixed ECDSA and RSA signature vectors that need nothing).

@@ -1,0 +1,281 @@
+
+shlibs.import http.parseurl http.resolve http.fetch http.header http.cleanup http.date http.parsedate
+shlibs.import http.verify http.close
+shlibs.import http.robots http.robotsallow html.links
+shlibs.import array.clear array.push array.get array.length map.global map.clear map.has map.set
+shlibs.import file.mtime file.setmtime cmd.cat str.lower
+
+# http.crawl [OPTIONS] URL [-- FETCH_OPTION...]   fetch URL and, recursively, the pages and files it
+# links to on the same scheme, host and port, saving each one under a directory named after the URL
+# (as wget -r does: DIR/host[:port]/path, index.html for a path that ends in /, the query kept in the
+# name).  Breadth first; each URL once.  Redirects are followed as links at the same depth (on the same
+# host only).  FETCH_OPTIONs go to every http.fetch (-T, -k, -C, -H, -x, -c, -m, -b ...; not -L).
+# The fetches use http.fetch -K: with -T bash, one connection carries every request (a new one only
+# when the server closes it), and its certificate is checked in the background while the crawl goes
+# on; the files that arrive meanwhile wait in DIR/.shlibs-crawl.PID and are moved into place only
+# when http.verify says the check passed (none are kept when it fails).
+#
+#   -l DEPTH   follow links DEPTH levels deep (default 5; 0 means no limit)
+#   -N         timestamping: send If-Modified-Since with the local file's time, and keep the file on
+#              304 Not Modified (an HTML file kept so is still read for links); a saved file gets the
+#              Last-Modified time
+#   -p         no parent: never go above the start URL's directory
+#   -n         no host directory: DIR/path instead of DIR/host/path
+#   -c N       cut N leading directory names from the path
+#   -P DIR     save under DIR (default .)
+#   -R         do not read robots.txt (by default it is fetched first, saved, and obeyed)
+#   -A AGENT   the User-Agent, also the agent robots.txt is read for (default the fetch default)
+#   -v LABEL   report each file on stderr as "LABEL: ..."
+#
+# Results: HTTP_CRAWL_SAVED, HTTP_CRAWL_KEPT (not modified), HTTP_CRAWL_ERRORS (HTTP 400 or more, not
+# saved) and HTTP_CRAWL_FAILED (no response) count the URLs.  Status 0 when every URL was saved or
+# kept, 1 when any had an error or failed, 2 for a bad option or URL.
+__http_crawl() {
+    __http_crawl_depth=5 __http_crawl_ts=0 __http_crawl_np=0 __http_crawl_nh=0 __http_crawl_cut=0
+    __http_crawl_dir=. __http_crawl_robots=1 __http_crawl_agent= __http_crawl_label=
+    while [ $# -gt 0 ]; do
+        case $1 in
+            -l|-c|-P|-A|-v)
+                [ $# -ge 2 ] || { printf 'http.crawl: %s needs an argument\n' "$1" >&2; return 2; }
+                case $1 in
+                    -l) __http_crawl_depth=$2 ;; -c) __http_crawl_cut=$2 ;; -P) __http_crawl_dir=$2 ;;
+                    -A) __http_crawl_agent=$2 ;; -v) __http_crawl_label=$2 ;;
+                esac
+                shift 2 ;;
+            -N) __http_crawl_ts=1; shift ;;
+            -p) __http_crawl_np=1; shift ;;
+            -n) __http_crawl_nh=1; shift ;;
+            -R) __http_crawl_robots=0; shift ;;
+            --) shift; break ;;
+            -*) printf 'http.crawl: unknown option: %s\n' "$1" >&2; return 2 ;;
+            *) break ;;
+        esac
+    done
+    case $__http_crawl_depth$__http_crawl_cut in
+        *[!0-9]*|'') printf 'http.crawl: -l and -c take a number\n' >&2; return 2 ;;
+    esac
+    [ $# -ge 1 ] || { printf 'http.crawl: no URL\n' >&2; return 2; }
+    __http_crawl_start=${1%%#*}
+    shift
+    [ "${1-}" != -- ] || shift
+    array.clear __http_crawl_fo
+    array.push __http_crawl_fo -K
+    [ -z "$__http_crawl_agent" ] || array.push __http_crawl_fo -A "$__http_crawl_agent"
+    [ $# -eq 0 ] || array.push __http_crawl_fo "$@"
+
+    __http_parse "$__http_crawl_start" || { printf 'http.crawl: %s\n' "$HTTP_ERROR" >&2; return 2; }
+    __http_crawl_scheme=$__http_u_scheme __http_crawl_host=$__http_u_hosthdr
+    __http_crawl_start=$__http_u_scheme://$__http_u_hosthdr$__http_u_path
+    __http_crawl_top=${__http_u_path%%\?*}
+    case $__http_crawl_top in */) ;; *) __http_crawl_top=${__http_crawl_top%/*}/ ;; esac
+    HTTP_CRAWL_SAVED=0 HTTP_CRAWL_KEPT=0 HTTP_CRAWL_ERRORS=0 HTTP_CRAWL_FAILED=0
+    __http_crawl_stage=${__http_crawl_dir%/}/.shlibs-crawl.$$ __http_crawl_sn=0
+    array.clear __http_crawl_sf
+    array.clear __http_crawl_sd
+
+    array.clear __http_crawl_rules
+    if [ "$__http_crawl_robots" = 1 ]; then
+        __http_crawl_get "$__http_crawl_scheme://$__http_crawl_host/robots.txt" robots
+        [ -z "$__http_crawl_saved" ] || http.robots "$__http_crawl_saved" "${__http_crawl_agent:-Wget}" __http_crawl_rules
+    fi
+
+    array.clear __http_crawl_q
+    array.clear __http_crawl_qd
+    map.global __http_crawl_seen 2>/dev/null || map.clear __http_crawl_seen
+    map.set __http_crawl_seen "$__http_crawl_start" 1
+    array.push __http_crawl_q "$__http_crawl_start"
+    array.push __http_crawl_qd 0
+    __http_crawl_i=0
+    while :; do
+        array.length __http_crawl_q __http_crawl_n
+        [ "$__http_crawl_i" -lt "$__http_crawl_n" ] || break
+        array.get __http_crawl_q "$__http_crawl_i" __http_crawl_url
+        array.get __http_crawl_qd "$__http_crawl_i" __http_crawl_d
+        __http_crawl_i=$((__http_crawl_i + 1))
+        __http_crawl_get "$__http_crawl_url" "$__http_crawl_d"
+    done
+    map.clear __http_crawl_seen
+    http.close
+    __http_crawl_finish
+    [ "$HTTP_CRAWL_ERRORS" = 0 ] && [ "$HTTP_CRAWL_FAILED" = 0 ]
+}
+
+# __http_crawl_finish   wait for the certificate checks, then move the staged files into place (or
+# drop them all when a check failed)
+__http_crawl_finish() {
+    if ! http.verify; then
+        __http_crawl_msg "$HTTP_ERROR: nothing from the connection is saved"
+        HTTP_CRAWL_FAILED=$((HTTP_CRAWL_FAILED + HTTP_CRAWL_SAVED)) HTTP_CRAWL_SAVED=0
+        [ ! -d "$__http_crawl_stage" ] || rm -rf "$__http_crawl_stage"
+        [ "$HTTP_CRAWL_FAILED" -gt 0 ] || HTTP_CRAWL_FAILED=1
+        return 0
+    fi
+    array.length __http_crawl_sf __http_crawl_n
+    __http_crawl_i=0
+    while [ "$__http_crawl_i" -lt "$__http_crawl_n" ]; do
+        array.get __http_crawl_sf "$__http_crawl_i" __http_crawl_f
+        array.get __http_crawl_sd "$__http_crawl_i" __http_crawl_t
+        __http_crawl_i=$((__http_crawl_i + 1))
+        __http_crawl_m=${__http_crawl_t%/*}
+        if { [ -d "$__http_crawl_m" ] || mkdir -p "$__http_crawl_m" 2>/dev/null; } && mv -f "$__http_crawl_f" "$__http_crawl_t" 2>/dev/null; then
+            :
+        else
+            HTTP_CRAWL_FAILED=$((HTTP_CRAWL_FAILED + 1)) HTTP_CRAWL_SAVED=$((HTTP_CRAWL_SAVED - 1))
+            __http_crawl_msg "cannot write $__http_crawl_t"
+        fi
+    done
+    [ ! -d "$__http_crawl_stage" ] || rm -rf "$__http_crawl_stage"
+    return 0
+}
+
+# __http_crawl_msg TEXT   a report line, with -v
+__http_crawl_msg() { [ -z "$__http_crawl_label" ] || printf '%s: %s\n' "$__http_crawl_label" "$1" >&2; }
+
+# __http_crawl_local PATH   where the URL path PATH (with its query) is saved, in __http_crawl_dest
+__http_crawl_local() {
+    __http_crawl_lp=${1#/}
+    __http_crawl_lq=
+    case $__http_crawl_lp in *\?*) __http_crawl_lq=?${__http_crawl_lp#*\?}; __http_crawl_lp=${__http_crawl_lp%%\?*} ;; esac
+    case $__http_crawl_lp in
+        */*) __http_crawl_ld=${__http_crawl_lp%/*} __http_crawl_lf=${__http_crawl_lp##*/} ;;
+        *) __http_crawl_ld= __http_crawl_lf=$__http_crawl_lp ;;
+    esac
+    [ -n "$__http_crawl_lf" ] || __http_crawl_lf=index.html
+    __http_crawl_lc=$__http_crawl_cut
+    while [ "$__http_crawl_lc" -gt 0 ] && [ -n "$__http_crawl_ld" ]; do
+        case $__http_crawl_ld in */*) __http_crawl_ld=${__http_crawl_ld#*/} ;; *) __http_crawl_ld= ;; esac
+        __http_crawl_lc=$((__http_crawl_lc - 1))
+    done
+    __http_crawl_dest=${__http_crawl_dir%/}
+    [ "$__http_crawl_nh" = 1 ] || __http_crawl_dest=$__http_crawl_dest/$__http_crawl_host
+    [ -z "$__http_crawl_ld" ] || __http_crawl_dest=$__http_crawl_dest/$__http_crawl_ld
+    __http_crawl_dest=$__http_crawl_dest/$__http_crawl_lf$__http_crawl_lq
+}
+
+# __http_crawl_get URL DEPTH   fetch URL (DEPTH is robots for robots.txt) and save it; queue its links.
+# __http_crawl_saved is the saved file, or empty.
+__http_crawl_get() {
+    __http_crawl_saved=
+    __http_crawl_gu=$1 __http_crawl_gd=$2
+    __http_parse "$__http_crawl_gu" || return 0
+    __http_crawl_gp=$__http_u_path
+    if [ "$__http_crawl_gd" != robots ] && ! http.robotsallow __http_crawl_rules "$__http_crawl_gp"; then
+        __http_crawl_msg "$__http_crawl_gu: excluded by robots.txt"
+        return 0
+    fi
+    __http_crawl_local "$__http_crawl_gp"
+    __http_crawl_gf=$__http_crawl_dest
+    # the fetch: the options, If-Modified-Since with -N, the URL
+    set --
+    array.length __http_crawl_fo __http_crawl_fn
+    __http_crawl_fi=0
+    while [ "$__http_crawl_fi" -lt "$__http_crawl_fn" ]; do
+        array.get __http_crawl_fo "$__http_crawl_fi" __http_crawl_fv
+        set -- "$@" "$__http_crawl_fv"
+        __http_crawl_fi=$((__http_crawl_fi + 1))
+    done
+    if [ "$__http_crawl_ts" = 1 ] && [ -f "$__http_crawl_gf" ] && file.mtime "$__http_crawl_gf" __http_crawl_gm; then
+        http.date "$__http_crawl_gm" __http_crawl_gm
+        set -- "$@" -H "If-Modified-Since: $__http_crawl_gm"
+    fi
+    if ! http.fetch "$@" "$__http_crawl_gu"; then
+        [ "$__http_crawl_gd" = robots ] && return 0
+        HTTP_CRAWL_FAILED=$((HTTP_CRAWL_FAILED + 1))
+        __http_crawl_msg "$__http_crawl_gu: $HTTP_ERROR"
+        return 0
+    fi
+    __http_crawl_html=0
+    case $HTTP_STATUS in
+        2??)
+            __http_crawl_gw=$__http_crawl_gf
+            if [ "$HTTP_UNVERIFIED" = 1 ]; then   # the certificate check is pending: stage it
+                __http_crawl_sn=$((__http_crawl_sn + 1))
+                __http_crawl_gw=$__http_crawl_stage/$__http_crawl_sn
+                array.push __http_crawl_sf "$__http_crawl_gw"
+                array.push __http_crawl_sd "$__http_crawl_gf"
+            fi
+            __http_crawl_gm=${__http_crawl_gw%/*}
+            if [ ! -d "$__http_crawl_gm" ] && ! mkdir -p "$__http_crawl_gm" 2>/dev/null; then
+                HTTP_CRAWL_FAILED=$((HTTP_CRAWL_FAILED + 1))
+                __http_crawl_msg "cannot create directory $__http_crawl_gm"
+                http.cleanup
+                return 0
+            fi
+            if ! cmd.cat "$HTTP_BODY" >"$__http_crawl_gw" 2>/dev/null; then
+                HTTP_CRAWL_FAILED=$((HTTP_CRAWL_FAILED + 1))
+                __http_crawl_msg "cannot write $__http_crawl_gf"
+                http.cleanup
+                return 0
+            fi
+            if http.header last-modified __http_crawl_gm && http.parsedate "$__http_crawl_gm" __http_crawl_gm; then
+                file.setmtime "$__http_crawl_gw" "$__http_crawl_gm"
+            fi
+            __http_crawl_saved=$__http_crawl_gw
+            [ "$__http_crawl_gd" = robots ] || HTTP_CRAWL_SAVED=$((HTTP_CRAWL_SAVED + 1))
+            __http_crawl_msg "'$__http_crawl_gf' saved [$HTTP_SIZE]"
+            http.header content-type __http_crawl_gm
+            str.lower "${__http_crawl_gm%%;*}" __http_crawl_gm
+            case $__http_crawl_gm in text/html*|application/xhtml+xml*) __http_crawl_html=1 ;; esac
+            ;;
+        304)
+            __http_crawl_gw=$__http_crawl_gf
+            __http_crawl_saved=$__http_crawl_gf
+            [ "$__http_crawl_gd" = robots ] || HTTP_CRAWL_KEPT=$((HTTP_CRAWL_KEPT + 1))
+            __http_crawl_msg "'$__http_crawl_gf' not modified"
+            __http_crawl_gm=${__http_crawl_gf##*/}
+            case ${__http_crawl_gm%%\?*} in *.[Hh][Tt][Mm]|*.[Hh][Tt][Mm][Ll]|*.[Xx][Hh][Tt][Mm][Ll]) __http_crawl_html=1 ;; esac
+            ;;
+        3??)
+            http.header location __http_crawl_gm
+            http.cleanup
+            [ "$__http_crawl_gd" != robots ] && [ -n "$__http_crawl_gm" ] || return 0
+            __http_crawl_msg "$__http_crawl_gu: $HTTP_STATUS redirect"
+            __http_crawl_queue "$__http_crawl_gm" "$__http_crawl_gu" "$__http_crawl_gd"
+            return 0
+            ;;
+        *)
+            http.cleanup
+            [ "$__http_crawl_gd" != robots ] || return 0
+            case $HTTP_STATUS in
+                [45]??) HTTP_CRAWL_ERRORS=$((HTTP_CRAWL_ERRORS + 1)); __http_crawl_msg "$__http_crawl_gu: ERROR $HTTP_STATUS" ;;
+            esac
+            return 0
+            ;;
+    esac
+    http.cleanup
+    [ "$__http_crawl_html" = 1 ] && [ "$__http_crawl_gd" != robots ] || return 0
+    [ "$__http_crawl_depth" = 0 ] || [ "$__http_crawl_gd" -lt "$__http_crawl_depth" ] || return 0
+    # the links, one level deeper
+    html.links "$__http_crawl_gw" __http_crawl_links __http_crawl_base || return 0
+    __http_crawl_pu=$__http_crawl_gu
+    [ -z "$__http_crawl_base" ] || http.resolve "$__http_crawl_base" "$__http_crawl_gu" __http_crawl_pu || __http_crawl_pu=$__http_crawl_gu
+    __http_crawl_nd=$((__http_crawl_gd + 1))
+    array.length __http_crawl_links __http_crawl_ln
+    __http_crawl_li=0
+    while [ "$__http_crawl_li" -lt "$__http_crawl_ln" ]; do
+        array.get __http_crawl_links "$__http_crawl_li" __http_crawl_lv
+        __http_crawl_li=$((__http_crawl_li + 1))
+        __http_crawl_queue "$__http_crawl_lv" "$__http_crawl_pu" "$__http_crawl_nd"
+    done
+    return 0
+}
+
+# __http_crawl_queue LINK BASEURL DEPTH   queue LINK, resolved against BASEURL, unless it is on another
+# scheme, host or port, above the start directory with -p, or queued already
+__http_crawl_queue() {
+    case $1 in
+        [Mm][Aa][Ii][Ll][Tt][Oo]:*|[Jj][Aa][Vv][Aa][Ss][Cc][Rr][Ii][Pp][Tt]:*|[Dd][Aa][Tt][Aa]:*|'#'*) return 0 ;;
+    esac
+    http.resolve "$1" "$2" __http_crawl_qu || return 0
+    __http_crawl_qu=${__http_crawl_qu%%#*}
+    __http_parse "$__http_crawl_qu" 2>/dev/null || return 0
+    [ "$__http_u_scheme" = "$__http_crawl_scheme" ] && [ "$__http_u_hosthdr" = "$__http_crawl_host" ] || return 0
+    if [ "$__http_crawl_np" = 1 ]; then
+        case ${__http_u_path%%\?*} in "$__http_crawl_top"*) ;; *) return 0 ;; esac
+    fi
+    __http_crawl_qu=$__http_u_scheme://$__http_u_hosthdr$__http_u_path
+    ! map.has __http_crawl_seen "$__http_crawl_qu" || return 0
+    map.set __http_crawl_seen "$__http_crawl_qu" 1
+    array.push __http_crawl_q "$__http_crawl_qu"
+    array.push __http_crawl_qd "$3"
+}

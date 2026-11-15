@@ -5,6 +5,16 @@
 # Older Bash versions use the portable implementation.
 #
 # See aes for the contract.
+#
+# Performance design (see DESIGN.md): the state is four 32-bit words and a round is four T-table
+# lookups per word.  The whole encryption (all ten rounds, unrolled, round-key indices literal) is
+# one arithmetic expression, __CRYPTO_AES_ENC, generated once; a caller evaluates it inline with
+# "((__CRYPTO_AES_ENC))", so a block costs one command and no function call.  It works on the
+# caller's variables, by name (bash's dynamic scoping):
+#     _ae_k            array of the 44 round-key words (__crypto_aes_expandw)
+#     _ae_x0.._ae_x3   the block as big-endian words; replaced by the encrypted block
+#     _ae_y0.._ae_y3   scratch
+# gcmseal.bash uses it this way for every counter block.
 
 if shlibs.bashbefore 4 3; then
   . "${SHLIBS_LIB}/crypto/aes"
@@ -62,6 +72,55 @@ __crypto_aes_ttable_init() {
     __CRYPTO_T2[i]=$(((s << 24) | (s3 << 16) | (s2 << 8) | s))
     __CRYPTO_T3[i]=$(((s << 24) | (s << 16) | (s3 << 8) | s2))
   done
+
+  # __CRYPTO_AES_ENC (see the top of this file).  Rounds 1-9 go x -> y -> x ... so nothing is
+  # copied; after round 9 the state is in y, and the last round (no MixColumns: plain S-box)
+  # puts it back in x.  A state word is never negative, so ">>24" needs no mask.
+  local r a=_ae_x b=_ae_y t e="_ae_x0^=_ae_k[0],_ae_x1^=_ae_k[1],_ae_x2^=_ae_k[2],_ae_x3^=_ae_k[3]"
+  for ((r = 1; r <= 9; r++)); do
+    for ((i = 0; i < 4; i++)); do
+      e+=",${b}$i=__CRYPTO_T0[${a}$i>>24]^__CRYPTO_T1[${a}$(( (i + 1) & 3 ))>>16&255]"
+      e+="^__CRYPTO_T2[${a}$(( (i + 2) & 3 ))>>8&255]^__CRYPTO_T3[${a}$(( (i + 3) & 3 ))&255]^_ae_k[$((r * 4 + i))]"
+    done
+    t=$a a=$b b=$t
+  done
+  for ((i = 0; i < 4; i++)); do
+    e+=",_ae_x$i=(__CRYPTO_SBOX[_ae_y$i>>24]<<24|__CRYPTO_SBOX[_ae_y$(( (i + 1) & 3 ))>>16&255]<<16"
+    e+="|__CRYPTO_SBOX[_ae_y$(( (i + 2) & 3 ))>>8&255]<<8|__CRYPTO_SBOX[_ae_y$(( (i + 3) & 3 ))&255])^_ae_k[$((40 + i))]"
+  done
+  __CRYPTO_AES_ENC=$e,1     # ",1": status 0 whatever the last word is (set -e)
+}
+
+# ---------------------------------------------------------------------------
+# Key expansion, as words
+#
+# KEY16 -> OUT_RK[44]   (big-endian 32-bit words; what __CRYPTO_AES_ENC reads as _ae_k)
+# One command per round: w[i] = w[i-4] ^ SubWord(RotWord(w[i-1])) ^ rcon, then three plain xors.
+# ---------------------------------------------------------------------------
+
+__crypto_aes_expandw() {
+  __crypto_aes_init
+
+  local -n _kw_key=$1 _kw_rk=$2
+  local -i _kw_i _kw_t
+  local -a _kw_w=(
+    "$(( _kw_key[0] << 24 | _kw_key[1] << 16 | _kw_key[2] << 8 | _kw_key[3] ))"
+    "$(( _kw_key[4] << 24 | _kw_key[5] << 16 | _kw_key[6] << 8 | _kw_key[7] ))"
+    "$(( _kw_key[8] << 24 | _kw_key[9] << 16 | _kw_key[10] << 8 | _kw_key[11] ))"
+    "$(( _kw_key[12] << 24 | _kw_key[13] << 16 | _kw_key[14] << 8 | _kw_key[15] ))"
+  )
+
+  for ((_kw_i = 4; _kw_i < 44; _kw_i += 4)); do
+    ((_kw_t = _kw_w[_kw_i-1],
+      _kw_w[_kw_i] = _kw_w[_kw_i-4] ^ __CRYPTO_RCON[_kw_i>>2] << 24 ^
+        (__CRYPTO_SBOX[_kw_t>>16&255] << 24 | __CRYPTO_SBOX[_kw_t>>8&255] << 16 |
+         __CRYPTO_SBOX[_kw_t&255] << 8 | __CRYPTO_SBOX[_kw_t>>24]),
+      _kw_w[_kw_i+1] = _kw_w[_kw_i-3] ^ _kw_w[_kw_i],
+      _kw_w[_kw_i+2] = _kw_w[_kw_i-2] ^ _kw_w[_kw_i+1],
+      _kw_w[_kw_i+3] = _kw_w[_kw_i-1] ^ _kw_w[_kw_i+2], 1))
+  done
+
+  _kw_rk=("${_kw_w[@]}")
 }
 
 
@@ -125,137 +184,29 @@ __crypto_aes_expand() {
 __crypto_aes_block() { # IN16 RK176 OUT16
   __crypto_aes_ttable_init
 
-  local -n _ae_in=$1 _ae_rk=$2 _ae_out=$3
+  local -n _ab_in=$1 _ab_rk=$2 _ab_out=$3
 
-  local -a k=()
+  local -a _ae_k=()
+  local -i _ab_i _ab_j
+  local -i _ae_x0 _ae_x1 _ae_x2 _ae_x3 _ae_y0 _ae_y1 _ae_y2 _ae_y3
 
-  local -i i j r b
-  local -i x0 x1 x2 x3
-  local -i y0 y1 y2 y3
-
-  # Pack round keys into 32-bit words (big-endian).
-  for ((i=0; i<44; i++)); do
-    j=$((i << 2))
-
-    k[i]=$(( (_ae_rk[j]   << 24) |
-             (_ae_rk[j+1] << 16) |
-             (_ae_rk[j+2] << 8)  |
-              _ae_rk[j+3] ))
+  # Pack the round keys into 32-bit words (big-endian).
+  for ((_ab_i = 0, _ab_j = 0; _ab_i < 44; _ab_i++, _ab_j += 4)); do
+    _ae_k[_ab_i]=$(( _ab_rk[_ab_j] << 24 | _ab_rk[_ab_j+1] << 16 | _ab_rk[_ab_j+2] << 8 | _ab_rk[_ab_j+3] ))
   done
 
-  # Load input as four big-endian words.
-  x0=$(( (_ae_in[0] << 24) | (_ae_in[1] << 16) |
-         (_ae_in[2] << 8)  | _ae_in[3] ))
+  # Load the input as four big-endian words, encrypt, unpack.
+  ((_ae_x0 = _ab_in[0] << 24 | _ab_in[1] << 16 | _ab_in[2] << 8 | _ab_in[3],
+    _ae_x1 = _ab_in[4] << 24 | _ab_in[5] << 16 | _ab_in[6] << 8 | _ab_in[7],
+    _ae_x2 = _ab_in[8] << 24 | _ab_in[9] << 16 | _ab_in[10] << 8 | _ab_in[11],
+    _ae_x3 = _ab_in[12] << 24 | _ab_in[13] << 16 | _ab_in[14] << 8 | _ab_in[15],
+    __CRYPTO_AES_ENC))
 
-  x1=$(( (_ae_in[4] << 24) | (_ae_in[5] << 16) |
-         (_ae_in[6] << 8)  | _ae_in[7] ))
-
-  x2=$(( (_ae_in[8] << 24) | (_ae_in[9] << 16) |
-         (_ae_in[10] << 8) | _ae_in[11] ))
-
-  x3=$(( (_ae_in[12] << 24) | (_ae_in[13] << 16) |
-         (_ae_in[14] << 8) | _ae_in[15] ))
-
-  # Initial AddRoundKey.
-  x0=$((x0 ^ k[0]))
-  x1=$((x1 ^ k[1]))
-  x2=$((x2 ^ k[2]))
-  x3=$((x3 ^ k[3]))
-
-  # AES rounds 1-9.
-  for ((r=1; r<=9; r++)); do
-    b=$((r << 2))
-
-    y0=$(( \
-      __CRYPTO_T0[(x0 >> 24) & 255] ^ \
-      __CRYPTO_T1[(x1 >> 16) & 255] ^ \
-      __CRYPTO_T2[(x2 >> 8) & 255] ^ \
-      __CRYPTO_T3[x3 & 255] ^ \
-      k[b] \
-    ))
-
-    y1=$(( \
-      __CRYPTO_T0[(x1 >> 24) & 255] ^ \
-      __CRYPTO_T1[(x2 >> 16) & 255] ^ \
-      __CRYPTO_T2[(x3 >> 8) & 255] ^ \
-      __CRYPTO_T3[x0 & 255] ^ \
-      k[b+1] \
-    ))
-
-    y2=$(( \
-      __CRYPTO_T0[(x2 >> 24) & 255] ^ \
-      __CRYPTO_T1[(x3 >> 16) & 255] ^ \
-      __CRYPTO_T2[(x0 >> 8) & 255] ^ \
-      __CRYPTO_T3[x1 & 255] ^ \
-      k[b+2] \
-    ))
-
-    y3=$(( \
-      __CRYPTO_T0[(x3 >> 24) & 255] ^ \
-      __CRYPTO_T1[(x0 >> 16) & 255] ^ \
-      __CRYPTO_T2[(x1 >> 8) & 255] ^ \
-      __CRYPTO_T3[x2 & 255] ^ \
-      k[b+3] \
-    ))
-
-    x0=$y0
-    x1=$y1
-    x2=$y2
-    x3=$y3
-  done
-
-  # Final round: SubBytes + ShiftRows + AddRoundKey.
-  # No MixColumns in the final round.
-
-  y0=$(( \
-    ((__CRYPTO_SBOX[(x0 >> 24) & 255] << 24) |
-     (__CRYPTO_SBOX[(x1 >> 16) & 255] << 16) |
-     (__CRYPTO_SBOX[(x2 >> 8) & 255] << 8) |
-      __CRYPTO_SBOX[x3 & 255]) ^ k[40] \
-  ))
-
-  y1=$(( \
-    ((__CRYPTO_SBOX[(x1 >> 24) & 255] << 24) |
-     (__CRYPTO_SBOX[(x2 >> 16) & 255] << 16) |
-     (__CRYPTO_SBOX[(x3 >> 8) & 255] << 8) |
-      __CRYPTO_SBOX[x0 & 255]) ^ k[41] \
-  ))
-
-  y2=$(( \
-    ((__CRYPTO_SBOX[(x2 >> 24) & 255] << 24) |
-     (__CRYPTO_SBOX[(x3 >> 16) & 255] << 16) |
-     (__CRYPTO_SBOX[(x0 >> 8) & 255] << 8) |
-      __CRYPTO_SBOX[x1 & 255]) ^ k[42] \
-  ))
-
-  y3=$(( \
-    ((__CRYPTO_SBOX[(x3 >> 24) & 255] << 24) |
-     (__CRYPTO_SBOX[(x0 >> 16) & 255] << 16) |
-     (__CRYPTO_SBOX[(x1 >> 8) & 255] << 8) |
-      __CRYPTO_SBOX[x2 & 255]) ^ k[43] \
-  ))
-
-  # Unpack output into bytes.
-  _ae_out=(
-    "$(((y0 >> 24) & 255))"
-    "$(((y0 >> 16) & 255))"
-    "$(((y0 >> 8) & 255))"
-    "$((y0 & 255))"
-
-    "$(((y1 >> 24) & 255))"
-    "$(((y1 >> 16) & 255))"
-    "$(((y1 >> 8) & 255))"
-    "$((y1 & 255))"
-
-    "$(((y2 >> 24) & 255))"
-    "$(((y2 >> 16) & 255))"
-    "$(((y2 >> 8) & 255))"
-    "$((y2 & 255))"
-
-    "$(((y3 >> 24) & 255))"
-    "$(((y3 >> 16) & 255))"
-    "$(((y3 >> 8) & 255))"
-    "$((y3 & 255))"
+  _ab_out=(
+    "$((_ae_x0 >> 24))" "$((_ae_x0 >> 16 & 255))" "$((_ae_x0 >> 8 & 255))" "$((_ae_x0 & 255))"
+    "$((_ae_x1 >> 24))" "$((_ae_x1 >> 16 & 255))" "$((_ae_x1 >> 8 & 255))" "$((_ae_x1 & 255))"
+    "$((_ae_x2 >> 24))" "$((_ae_x2 >> 16 & 255))" "$((_ae_x2 >> 8 & 255))" "$((_ae_x2 & 255))"
+    "$((_ae_x3 >> 24))" "$((_ae_x3 >> 16 & 255))" "$((_ae_x3 >> 8 & 255))" "$((_ae_x3 & 255))"
   )
 }
 
@@ -512,10 +463,24 @@ __crypto_aes_block1() { # IN16 RK176 OUT16
 
 __crypto_aes() {
   [[ $# -eq 3 ]] || return 2
+  __crypto_aes_ttable_init
 
-  local -a __crypto_aes_rk
+  local -n _a_blk=$2 _a_out=$3
+  local -a _ae_k
+  local -i _ae_x0 _ae_x1 _ae_x2 _ae_x3 _ae_y0 _ae_y1 _ae_y2 _ae_y3
 
-  __crypto_aes_expand "$1" __crypto_aes_rk || return
-  __crypto_aes_block "$2" __crypto_aes_rk "$3"
+  __crypto_aes_expandw "$1" _ae_k || return
+
+  ((_ae_x0 = _a_blk[0] << 24 | _a_blk[1] << 16 | _a_blk[2] << 8 | _a_blk[3],
+    _ae_x1 = _a_blk[4] << 24 | _a_blk[5] << 16 | _a_blk[6] << 8 | _a_blk[7],
+    _ae_x2 = _a_blk[8] << 24 | _a_blk[9] << 16 | _a_blk[10] << 8 | _a_blk[11],
+    _ae_x3 = _a_blk[12] << 24 | _a_blk[13] << 16 | _a_blk[14] << 8 | _a_blk[15],
+    __CRYPTO_AES_ENC))
+
+  _a_out=(
+    "$((_ae_x0 >> 24))" "$((_ae_x0 >> 16 & 255))" "$((_ae_x0 >> 8 & 255))" "$((_ae_x0 & 255))"
+    "$((_ae_x1 >> 24))" "$((_ae_x1 >> 16 & 255))" "$((_ae_x1 >> 8 & 255))" "$((_ae_x1 & 255))"
+    "$((_ae_x2 >> 24))" "$((_ae_x2 >> 16 & 255))" "$((_ae_x2 >> 8 & 255))" "$((_ae_x2 & 255))"
+    "$((_ae_x3 >> 24))" "$((_ae_x3 >> 16 & 255))" "$((_ae_x3 >> 8 & 255))" "$((_ae_x3 & 255))"
+  )
 }
-

@@ -1,0 +1,15 @@
+
+#!/usr/bin/env bash
+
+__token_ebnfdump() {
+    local i
+
+    for ((i=0; i<EG_COUNT; i++)); do
+        printf '%-12s %4d:%-4d %s\n' \
+            "${EG_TYPE[i]}" \
+            "${EG_LINE[i]}" \
+            "${EG_COLUMN[i]}" \
+            "${EG_VALUE[i]}"
+    done
+}
+

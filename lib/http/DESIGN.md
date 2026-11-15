@@ -10,12 +10,19 @@ pure-bash TLS engine in lib/tls with `-T bash`. `cmd.curl` and `cmd.wget` (lib/c
 | `http.get URL [OUTVAR]` | the body as text, redirects followed; status 1 for HTTP 400+ |
 | `http.header NAME [OUTVAR]` | a response header of the last fetch (any case; the first of several) |
 | `http.parseurl URL MAPVAR` | split a URL into a map: scheme, host, port, path, hosthdr |
-| `http.resolve LOCATION BASEURL [OUTVAR]` | the URL a Location header points to |
+| `http.resolve LOCATION BASEURL [OUTVAR]` | the URL a Location header or a link points to (RFC 3986: `..` and `.` removed, `?query`, `#fragment`) |
+| `http.date EPOCH [OUTVAR]` | EPOCH as an HTTP date (`Sun, 06 Nov 1994 08:49:37 GMT`), for `If-Modified-Since` |
+| `http.robots FILE AGENT ARRAY` | the robots.txt rules for AGENT (its group, else `*`), as `A/path` / `D/path` elements |
+| `http.robotsallow ARRAY PATH` | status 0 when those rules allow PATH (RFC 9309: longest match, Allow wins ties, `*` and `$`) |
+| `http.parsedate STRING [OUTVAR]` | an HTTP date in any of its three forms (IMF-fixdate, RFC 850, asctime) as epoch seconds |
 | `http.cleanup` | remove the last body file |
+| `http.verify` | wait for the background certificate checks of `http.fetch -K`; status 0 when all passed |
+| `http.close` | close the connection `http.fetch -K` kept |
+| `http.crawl [OPTIONS] URL [-- FETCH_OPTION...]` | fetch URL and what it links to on the same host, recursively, into `DIR/host/path` (wget `-r`); see below |
 
 `http.fetch` options: `-X METHOD`, `-H HEADER` (repeatable), `-d DATA`, `-f FILE`, `-u USER:PASS`,
 `-A AGENT`, `-L`, `-M MAXREDIRS`, `-k`, `-C CAFILE`, `-x PROXY`, `-c CONNECT_SECONDS`, `-m MAX_SECONDS`,
-`-b COOKIES|FILE`, `-j JARFILE`, `-T openssl|bash`, `-v`.
+`-b COOKIES|FILE`, `-j JARFILE`, `-T openssl|bash`, `-K` (keep the connection: `-T bash` over https), `-v`.
 
 Results, kept until the next call: `HTTP_STATUS`, `HTTP_URL` (after redirects), `HTTP_HEADERS` (array:
 status line, then header lines), `HTTP_ALLHEADERS` (every response's, each followed by an empty
@@ -42,3 +49,38 @@ Status: 0 a response arrived, whatever its HTTP status; 1 none did (`HTTP_ERROR`
   because lib/tls has no time limits; a verified fetch takes about 45 s.
 
 Tests: `test/unit/http` (the server in `test/support/http_server.py`; the https tests need openssl).
+
+- **Keep-alive is for the bash engine** (`-K`): its handshake costs about 17 s and its certificate check
+  20 to 65 s, against milliseconds for openssl. The kept connection is keyed by host, port, CA and
+  `-k`; it is replaced when the server answers `Connection: close`, and once, for a method other
+  than POST or PATCH, when the server closed it while it was idle. Each new connection's certificate
+  is checked in the background (`HTTP_UNVERIFIED=1` until `http.verify`); a connection whose chain
+  matches one already being checked only has its CertificateVerify signature checked. openssl and
+  plain http still send `Connection: close` (one `s_client` or `/dev/tcp` per request).
+
+## Crawling (`http.crawl`, for `wget -r` and `--mirror`)
+
+`http.crawl [OPTIONS] URL [-- FETCH_OPTION...]`: `-l DEPTH` (default 5, 0 no limit), `-N`, `-p` (no
+parent), `-n` (no host directory), `-c N` (cut directories), `-P DIR`, `-R` (no robots.txt), `-A AGENT`,
+`-v LABEL`. Counts in `HTTP_CRAWL_SAVED`, `HTTP_CRAWL_KEPT`, `HTTP_CRAWL_ERRORS`, `HTTP_CRAWL_FAILED`.
+
+- **wget's layout**: `DIR/host[:port]/path`, `index.html` for a path ending in `/`, the query kept in the
+  file name (`a.html?v=1`), robots.txt saved beside the pages. Checked against wget 1.2x on the same site.
+- **Breadth first, each URL once**: a queue of URLs and depths, and a map of the URLs queued. Links are
+  resolved with `http.resolve` (dot segments removed), fragments dropped; only the start URL's scheme,
+  host and port are followed. Links come from `html.links`, read from pages served as `text/html`.
+- **Redirects are links**: the crawler fetches without `-L`, and queues a 3xx Location at the same depth,
+  so a redirect to another host is not followed and nothing is saved under the wrong name.
+- **`-N` is one request**: If-Modified-Since from the local file's mtime; 304 keeps the file. A saved
+  file gets the Last-Modified time (`file.setmtime`). A kept HTML file (by its name: `.html`, `.htm`) is
+  read for links from the local copy, so an update still walks the whole tree; wget 1.2x does not, and
+  stops at the first 304 page.
+- **One connection with `-T bash`**: every fetch uses `-K`; files that arrive while the certificate
+  check is pending go to `DIR/.shlibs-crawl.PID` and are moved into place after `http.verify` passes
+  (all dropped, and the crawl failed, when it does not). A 12-URL crawl of the test site: 37 s with
+  the check, 24 s with `-k`, where one connection per URL took 4 to 17 minutes.
+- **robots.txt** (RFC 9309) is fetched first and obeyed unless `-R`: `http.robots` picks the group for
+  the agent's product token (or `*`), `http.robotsallow` checks each URL's path before it is fetched.
+- **Not done**: other hosts (`-H`, `-D`), accept and reject lists (`-A`/`-R` in wget), link rewriting
+  (`-k`), page requisites beyond what `-r` follows (`-p`), `srcset` and CSS `url()` links, percent-decoding
+  of file names, and the renaming wget does when a file is where a directory must go.

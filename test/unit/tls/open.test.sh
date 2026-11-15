@@ -1,0 +1,33 @@
+# import: tls.open
+# import: tls.isopen
+# import: tls.close
+. "$TEST_ROOT/test/unit/tls/_helpers.sh"
+
+teardown() { tls.close; servers_stop; }
+
+test_other_shells_report_status_2() { pure_bash && return 0; assert_rc 2 "tls.open localhost 1 localhost '' 1"; }
+test_needs_a_ca_bundle() {
+    only_bash || return 0
+    tls.open 127.0.0.1 1 localhost '' 0; assert_eq 1 $?; assert_contains "$TLS_ERROR" 'needs a CA bundle'
+}
+test_connection_refused() {
+    only_bash || return 0
+    tls.open 127.0.0.1 1 localhost '' 1; assert_eq 1 $?; assert_eq 'failed to connect to 127.0.0.1:1' "$TLS_ERROR"
+    assert_fails 'tls.isopen'
+}
+test_open() {
+    only_bash || return 0
+    ka_ready || { skip_on bash "openssl and python3 are needed for the test server" && return 0; }
+    tls.open 127.0.0.1 "$HTTPS_PORT" localhost ca.pem 0; assert_eq 0 $? "$TLS_ERROR"
+    assert_ok 'tls.isopen'
+    tls.close; assert_fails 'tls.isopen'
+}
+test_bad_arguments() { assert_rc 2 'tls.open localhost 443'; }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    only_bash || return 0
+    ka_ready || return 0
+    assert_perf 85000000 1 "tls.open 127.0.0.1 $HTTPS_PORT localhost '' 1"   # one handshake: about 17 s
+}
