@@ -3,7 +3,7 @@
 Environment variables, `.env` files, which shell is running, the session and the user. Random numbers
 moved to lib/rand: `env.rand` and `env.random` remain as aliases of `rand.rand` and `rand.random` (the
 files set `SHLIBS_ALIAS`, so the alias points straight at `__rand_rand` / `__rand_random` and costs
-nothing extra). The machine itself (OS, architecture, CPUs, host name) is lib/sys.
+nothing extra). The machine itself (OS, architecture, CPUs, host name, distro, vendor) is lib/sys.
 
 ## Variables
 
@@ -17,7 +17,7 @@ nothing extra). The machine itself (OS, architecture, CPUs, host name) is lib/sy
 | `env.isexported NAME` | set and exported |
 | `env.default NAME VALUE` | assign only when unset or empty (`: "${NAME:=VALUE}"`, checked) |
 | `env.require [-q] NAME...` | status 1, and one line `env.require: not set: A B` on stderr, when any is unset or empty |
-| `env.names ARRAY` | the exported names into an array.* array |
+| `env.names ARRAY` | the exported names into a data.array.* array |
 | `env.load [-o] [-n] FILE` | read a `.env` file without running it (below) |
 | `env.save FILE NAME...` | write NAMEs as a `.env` file that `env.load` reads back |
 | `env.with NAME=VALUE... -- COMMAND [ARG...]` | run COMMAND with the NAMEs set and exported, then put each back (value and export state, or unset) |
@@ -85,7 +85,7 @@ default file has no array syntax.
 | `env.uid [OUTVAR]` | the effective uid: `$EUID` (bash, zsh; no process), else `id -u` |
 | `env.isroot` | status 0 when the uid is 0 |
 | `env.user [OUTVAR]` | `$USER`, else `$LOGNAME`, else `id -un` |
-| `env.home [OUTVAR]` | `$HOME`, else the user's home from the user database (`path.expanduser "~user"`) |
+| `env.home [OUTVAR]` | `$HOME`, else the user's home from the user database (`fs.path.expanduser "~user"`) |
 | `env.tmpdir [OUTVAR]` | `$TMPDIR` if it is a writable directory (trailing `/` dropped), else `/tmp`; status 1 when neither is writable |
 
 ## Files (naming rule: see AGENTS.md)

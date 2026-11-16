@@ -1,0 +1,32 @@
+
+shlibs.import data.array.clear data.array.push
+
+# fs.path.parts PATH ARRAY
+#
+# Split PATH into its components and store them in the array ARRAY (a data.array.* array; it is
+# created, or emptied first when it exists).  An absolute path starts with the element `/`; empty
+# components and `.` are dropped, `..` is kept (as Python's pathlib): `/a//b/` gives (`/` `a` `b`),
+# `a/./../c` gives (`a` `..` `c`), `.` gives an empty data.array.
+# Status 0; 1 for an empty PATH; 2 for a bad ARRAY name.
+#
+# One file for every shell: the components are collected in the positional parameters with
+# `set -- "$@" x`, then given to data.array.clear and data.array.push, so no shell's array syntax is needed.
+__fs_path_parts() {
+    [ -n "$1" ] || return 1
+    shlibs.isvarname "$2" || return 2
+    __pp_in=$1/
+    __pp_a=$2
+    case $1 in /*) set -- / ;; *) set -- ;; esac
+    while [ -n "$__pp_in" ]; do
+        case ${__pp_in%%/*} in
+            ''|.) ;;
+            *)    set -- "$@" "${__pp_in%%/*}" ;;
+        esac
+        __pp_in=${__pp_in#*/}
+    done
+    set -- "$__pp_a" "$@"
+    unset __pp_in __pp_a
+    data.array.clear "$1"
+    [ $# -gt 1 ] || return 0
+    data.array.push "$@"
+}

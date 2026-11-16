@@ -1,7 +1,7 @@
 
 # var.get NAME [OUTVAR]   the value of the variable NAME, in OUTVAR or printed.
 # Status 0 when NAME is set (also to an empty string); 1 when it is unset (the value is then empty);
-# 2 for a bad NAME or OUTVAR. For ordinary (scalar) variables: arrays and maps have array.* and map.*.
+# 2 for a bad NAME or OUTVAR. For ordinary (scalar) variables: arrays and maps have data.array.* and data.map.*.
 #
 # Portable, for every shell: one eval that reads ${NAME-} and ${NAME+x}, so NAME is expanded exactly
 # once and its value is never evaluated as code; then OUTVAR is assigned the same way (eval of a fixed

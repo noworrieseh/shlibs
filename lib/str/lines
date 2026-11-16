@@ -1,7 +1,7 @@
 
-shlibs.import array.clear str.split
+shlibs.import data.array.clear str.split
 
-# str.lines STRING ARRAYVAR   split STRING into its lines, as the array.* array ARRAYVAR (replaced).
+# str.lines STRING ARRAYVAR   split STRING into its lines, as the data.array.* array ARRAYVAR (replaced).
 # Empty lines are kept; a newline at the end does not start another line, so "a\nb\n" has two lines
 # and the empty string has none.  Status 2 for a bad ARRAYVAR name or not exactly two arguments.
 __str_lines_nl='
@@ -11,7 +11,7 @@ __str_lines() {
     [ $# -eq 2 ] || return 2
     shlibs.isvarname "$2" || return 2
     if [ -z "$1" ]; then
-        array.clear "$2"
+        data.array.clear "$2"
         return 0
     fi
     str.split "${1%"$__str_lines_nl"}" "$__str_lines_nl" "$2"

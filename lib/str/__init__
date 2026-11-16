@@ -1,7 +1,7 @@
 
 shlibs.log "Entered"
 
-shlibs.import array      # str.words, str.split, str.lines and str.rematch make array.* arrays
+shlibs.import data.array      # str.words, str.split, str.lines and str.rematch make data.array.* arrays
 
 # tests (status only)
 shlibs.import str.eq

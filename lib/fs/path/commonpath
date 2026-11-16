@@ -1,0 +1,67 @@
+
+shlibs.import fs.path.normpath
+
+# fs.path.commonpath [-v VAR] PATH...
+#
+# The longest path that every PATH lies in, compared by whole components after fs.path.normpath:
+# `/usr/lib /usr/local/lib` gives `/usr` (not `/usr/l`).  The paths must be all absolute or all
+# relative.  It takes any number of paths, so the result goes to VAR given with -v, or is printed.
+# `--` ends the options.
+# Status 0; 1 when relative paths share no component (VAR is set to the empty string), or no PATH or
+# an empty one is given; 2 for a mix of absolute and relative paths, a bad option or a bad VAR.
+#
+# One file for every shell.  Temporaries (__pm_) are unset before the result is stored.
+__fs_path_commonpath() {
+    __pm_v=
+    case $1 in
+        -v) [ $# -ge 2 ] || { unset __pm_v; return 2; }; __pm_v=$2; shift 2 ;;
+    esac
+    case $1 in
+        --) shift ;;
+        -?*) unset __pm_v; return 2 ;;
+    esac
+    [ -z "$__pm_v" ] || shlibs.isvarname "$__pm_v" || { unset __pm_v; return 2; }
+    if [ $# -eq 0 ]; then unset __pm_v; return 1; fi
+
+    case $1 in /*) __pm_abs=/ ;; *) __pm_abs= ;; esac
+    __pm_c=
+    __pm_first=1
+    __pm_rc=0
+    for __pm_p in "$@"; do
+        if [ -z "$__pm_p" ]; then __pm_rc=1; break; fi
+        case $__pm_p in
+            /*) [ -n "$__pm_abs" ] || { __pm_rc=2; break; } ;;
+            *)  [ -z "$__pm_abs" ] || { __pm_rc=2; break; } ;;
+        esac
+        fs.path.normpath "$__pm_p" __pm_n
+        # components as "a/b/" (no leading slash; "." and "/" are empty)
+        __pm_n=${__pm_n#/}; [ "$__pm_n" = . ] && __pm_n=
+        __pm_n=${__pm_n:+$__pm_n/}
+        if [ "$__pm_first" = 1 ]; then
+            __pm_c=$__pm_n
+            __pm_first=0
+            continue
+        fi
+        __pm_k=
+        while [ -n "$__pm_c" ] && [ -n "$__pm_n" ] &&
+              [ "${__pm_c%%/*}" = "${__pm_n%%/*}" ]; do
+            __pm_k=$__pm_k${__pm_c%%/*}/
+            __pm_c=${__pm_c#*/}
+            __pm_n=${__pm_n#*/}
+        done
+        __pm_c=$__pm_k
+    done
+
+    __pm_c=${__pm_c%/}
+    set -- "$__pm_abs$__pm_c" "$__pm_v" "$__pm_rc"
+    unset __pm_v __pm_abs __pm_c __pm_first __pm_rc __pm_p __pm_n __pm_k
+    if [ "$3" != 0 ]; then
+        [ -z "$2" ] || shlibs.retvar "$2" ""
+        return "$3"
+    fi
+    if [ -z "$1" ]; then
+        [ -z "$2" ] || shlibs.retvar "$2" ""
+        return 1
+    fi
+    shlibs.retvar "$2" "$1"
+}

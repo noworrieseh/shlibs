@@ -37,5 +37,5 @@ test_perf() {
     ka_ready || return 0
     tls.open 127.0.0.1 "$HTTPS_PORT" localhost '' 1 || { fail "$TLS_ERROR"; return; }
     rq GET /
-    assert_perf 2500000 3 'tls.exchange req resp'   # a 60-byte request, a 160-byte response: about 0.5 s
+    assert_perf 100000 3 'tls.exchange req resp'   # a 60-byte request, a 160-byte response: about 15 ms
 }

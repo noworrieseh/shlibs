@@ -1,8 +1,8 @@
 # import: crypto.gcmopen
 # import: crypto.gcmseal
-# import: bytes.fromhex
-# import: bytes.tohex
-# import: array
+# import: data.bytes.fromhex
+# import: data.bytes.tohex
+# import: data.array
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 
 setup() {
@@ -13,8 +13,8 @@ setup() {
 test_round_trip() { only_bash || { assert_rc 2 "crypto.gcmopen K I A C T O 2>/dev/null"; return 0; }; crypto.gcmopen K IV A C T O; assert_eq 0 $?; assert_eq "$(hx P)" "$(hx O)"; }
 test_bad_tag_or_data() {
     only_bash || return 0
-    array.get T 0 t0; array.set T 0 $((t0 ^ 1)); assert_rc 1 "crypto.gcmopen K IV A C T O"
-    array.set T 0 "$t0"; array.get C 0 c0; array.set C 0 $((c0 ^ 1)); assert_rc 1 "crypto.gcmopen K IV A C T O"
+    data.array.get T 0 t0; data.array.set T 0 $((t0 ^ 1)); assert_rc 1 "crypto.gcmopen K IV A C T O"
+    data.array.set T 0 "$t0"; data.array.get C 0 c0; data.array.set C 0 $((c0 ^ 1)); assert_rc 1 "crypto.gcmopen K IV A C T O"
 }
 test_short_last_block() {
     only_bash || return 0

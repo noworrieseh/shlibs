@@ -1,0 +1,62 @@
+shlibs.import fs.file.write
+shlibs.import fs.path.realpath
+shlibs.import fs.path.basename
+shlibs.import fs.path.dirname
+shlibs.import fs.file.statfield
+shlibs.import rand.rand
+
+# fs.file.atomicwrite FILE TEXT
+#
+# Replace the contents of FILE with TEXT so that a reader sees either the old file or the new one,
+# never a part: TEXT goes to a new temporary file in the same directory, which is then renamed over
+# FILE (rename is atomic within a file system).  An existing FILE's permission bits are kept (its
+# owner is not: the new file belongs to whoever runs the script); a new FILE gets the usual umask.
+# A FILE that is a symlink is followed, so the link stays and its target is replaced.
+# Status 0; 1 when the directory cannot be written or the write or rename fails (the temporary
+# file is removed); 2 for wrong arguments.
+#
+# One file for every shell.  The temporary file is created with noclobber (so an existing file is
+# never reused), in the current shell; the caller's noclobber setting is put back.  Processes: chmod
+# and stat for an existing FILE, and mv.
+__fs_file_atomicwrite() {
+    [ $# -eq 2 ] && [ -n "$1" ] || return 2
+    __faw_f=$1
+    if [ -L "$__faw_f" ]; then
+        fs.path.realpath "$__faw_f" __faw_f || { unset __faw_f; return 1; }
+    fi
+    if [ -d "$__faw_f" ] || ! __fs_file_writable "$__faw_f"; then unset __faw_f; return 1; fi
+    fs.path.dirname -- "$__faw_f" __faw_d
+    fs.path.basename -- "$__faw_f" __faw_b
+    [ -w "$__faw_d" ] || { unset __faw_f __faw_d __faw_b; return 1; }
+
+    __faw_i=0
+    while :; do
+        rand.rand __faw_r
+        __faw_t=$__faw_d/.$__faw_b.$$.$__faw_r.tmp
+        # noclobber, so an existing file is never reused, turned on only for this redirection.
+        # `true`, not `:`: a failed redirection on a special builtin such as : exits a POSIX shell,
+        # which is why this used to need a subshell.
+        case $- in *C*) __faw_nc=1 ;; *) __faw_nc= ;; esac
+        set -C
+        true 2>/dev/null >"$__faw_t"
+        __faw_ok=$?
+        [ -n "$__faw_nc" ] || set +C
+        [ "$__faw_ok" = 0 ] && break
+        __faw_i=$((__faw_i + 1))
+        if [ "$__faw_i" -ge 100 ]; then unset __faw_f __faw_d __faw_b __faw_i __faw_r __faw_t __faw_nc __faw_ok; return 1; fi
+    done
+
+    __faw_rc=0
+    if [ -e "$__faw_f" ] && fs.file.statfield mode "$__faw_f" __faw_m; then
+        command chmod "$__faw_m" "$__faw_t" 2>/dev/null
+    fi
+    # >|: the file exists already (made above), and the caller may have noclobber on
+    printf '%s' "$2" >| "$__faw_t" || __faw_rc=1
+    if [ "$__faw_rc" = 0 ]; then
+        command mv -f -- "$__faw_t" "$__faw_f" 2>/dev/null || __faw_rc=1
+    fi
+    [ "$__faw_rc" = 0 ] || command rm -f -- "$__faw_t"
+    set -- "$__faw_rc"
+    unset __faw_f __faw_d __faw_b __faw_i __faw_r __faw_t __faw_nc __faw_ok __faw_m __faw_rc
+    return "$1"
+}

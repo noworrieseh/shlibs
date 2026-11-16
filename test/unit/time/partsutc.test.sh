@@ -1,7 +1,7 @@
 # import: time.partsutc
-# import: array.length
-# import: array.get
-. "$TEST_ROOT/test/unit/array/_helpers.sh"
+# import: data.array.length
+# import: data.array.get
+. "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
 test_parts_of_a_known_epoch() {
     time.partsutc 1700000000 P

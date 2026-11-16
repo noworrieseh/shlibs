@@ -1,0 +1,12 @@
+
+# Portable default: empty the map and drop its variables.
+shlibs.import data.map.clear
+shlibs.import data.map.common
+shlibs.import data.map.ismap
+__data_map_undeclare() {
+    data.map.ismap "$1" || return 2
+    eval "[ -z \"\${${1}__ro+x}\" ]" || return 1   # data.map.readonly
+    data.map.clear "$1"
+    eval "unset ${1}__tab ${1}__n"
+    return 0
+}

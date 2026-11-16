@@ -1,0 +1,46 @@
+
+shlibs.import data.array.length
+shlibs.import data.array.get
+shlibs.import data.array.set
+shlibs.import data.array.pop
+shlibs.import data.array.clear
+shlibs.import data.array.push
+
+# data.list.remove VALUE LIST DST   a copy of LIST without every element equal to VALUE, in DST
+# (created, or replaced); the order of the others is kept.  Status 0 whether or not VALUE
+# was present.  DST may be LIST, which removes in place.
+__data_list_remove() {
+    [ $# -eq 3 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    shlibs.isvarname "$3" || return 2
+    data.array.length "$2" __data_list_remove_n || return $?
+    if [ "$2" = "$3" ]; then
+        __data_list_remove_w=0
+        __data_list_remove_i=0
+        while [ "$__data_list_remove_i" -lt "$__data_list_remove_n" ]; do
+            data.array.get "$3" "$__data_list_remove_i" __data_list_remove_v || return $?
+            if [ "$__data_list_remove_v" != "$1" ]; then
+                if [ "$__data_list_remove_w" -ne "$__data_list_remove_i" ]; then
+                    data.array.set "$3" "$__data_list_remove_w" "$__data_list_remove_v" || return $?
+                fi
+                __data_list_remove_w=$((__data_list_remove_w + 1))
+            fi
+            __data_list_remove_i=$((__data_list_remove_i + 1))
+        done
+        while [ "$__data_list_remove_w" -lt "$__data_list_remove_n" ]; do
+            data.array.pop "$3" __data_list_remove_v || return $?
+            __data_list_remove_n=$((__data_list_remove_n - 1))
+        done
+        return 0
+    fi
+    data.array.clear "$3" || return $?
+    __data_list_remove_i=0
+    while [ "$__data_list_remove_i" -lt "$__data_list_remove_n" ]; do
+        data.array.get "$2" "$__data_list_remove_i" __data_list_remove_v || return $?
+        if [ "$__data_list_remove_v" != "$1" ]; then
+            data.array.push "$3" "$__data_list_remove_v" || return $?
+        fi
+        __data_list_remove_i=$((__data_list_remove_i + 1))
+    done
+    return 0
+}

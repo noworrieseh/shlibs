@@ -1,7 +1,7 @@
 # import: version
-# import: map
+# import: data.map
 
-g() { map.get "$1" "$2" R; assert_eq "$3" "$R" "$2"; }
+g() { data.map.get "$1" "$2" R; assert_eq "$3" "$R" "$2"; }
 
 test_all_parts() {
     version.parse v1.02.3-rc.1+b5 P
@@ -13,7 +13,7 @@ test_plain_and_short() {
     version.parse 4.3 P
     g P major 4; g P minor 3; g P patch 0
     g P core 4.3; g P prerelease ''; g P build ''; g P prefix ''
-    assert_ok 'map.has P prerelease'
+    assert_ok 'data.map.has P prerelease'
 }
 
 test_more_numbers() {
@@ -22,27 +22,27 @@ test_more_numbers() {
 }
 
 test_existing_map_is_emptied() {
-    map.declare P
-    map.set P other x
+    data.map.declare P
+    data.map.set P other x
     version.parse 2.0.0-beta P
-    assert_rc 1 'map.has P other'
+    assert_rc 1 'data.map.has P other'
     g P major 2; g P prerelease beta
     version.parse 3 P
     g P major 3; g P prerelease ''
 }
 
 test_bad_version_leaves_map_alone() {
-    map.declare P
-    map.set P major 7
+    data.map.declare P
+    data.map.set P major 7
     assert_rc 2 'version.parse 1.x P'
     g P major 7
     assert_rc 2 'version.parse 1.x Q'
-    assert_rc 1 'map.ismap Q'
+    assert_rc 1 'data.map.ismap Q'
 }
 
 test_readonly_map() {
-    map.declare P
-    map.readonly P
+    data.map.declare P
+    data.map.readonly P
     assert_rc 2 'version.parse 1.2.3 P'
 }
 
@@ -53,6 +53,6 @@ test_wrong_arguments() {
 }
 
 test_perf() {
-    map.declare P
+    data.map.declare P
     assert_perf 5000 200 'version.parse v1.02.3-rc.1+b5 P'
 }

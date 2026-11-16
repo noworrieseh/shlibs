@@ -1,4 +1,0 @@
-
-# array.global NAME [VALUE...]   the old name of array.global, kept for now: the same function.
-shlibs.import array.global
-SHLIBS_ALIAS=__array_global

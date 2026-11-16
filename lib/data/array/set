@@ -1,0 +1,17 @@
+
+# Portable default: see declare.
+__data_array_set() {
+    shlibs.isvarname "$1" || return 2
+    case ${2#-} in ''|*[!0-9]*) return 2 ;; esac
+    local __ars_n __ars_i=$2
+    eval "__ars_n=\${${1}__a_n:-0}"
+    [ "$__ars_i" -ge 0 ] || __ars_i=$((__ars_n + __ars_i))
+    if [ "$__ars_i" -lt 0 ] || [ "$__ars_i" -gt "$__ars_n" ]; then
+        return 1
+    fi
+    eval "${1}__a_$__ars_i=\$3"
+    if [ "$__ars_i" -eq "$__ars_n" ]; then
+        eval "${1}__a_n=$((__ars_n + 1))"
+    fi
+    return 0
+}

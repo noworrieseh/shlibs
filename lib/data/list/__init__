@@ -1,0 +1,40 @@
+
+# Lisp-style lists built on data.array.* arrays (lib/data/array).  A list is an array whose elements are
+# its items in order, so the empty list is an empty array and there are no dotted pairs or
+# nested lists.  Functions that return a list take a destination array, so nothing is forked.
+#
+# Usage:
+#   data.list.list <dst> [<value>...]         make <dst> hold these values
+#   data.list.cons <value> <list> <dst>       prepend <value> to <list>
+#   data.list.car <list> [<outvar>]           first element
+#   data.list.cdr <list> <dst>                all but the first element
+#   data.list.first <list> [<outvar>]         data.list.car
+#   data.list.rest <list> <dst>               data.list.cdr
+#   data.list.cadr <list> [<outvar>]          second element
+#   data.list.cddr <list> <dst>               all but the first two elements
+#   data.list.length <list> [<outvar>]        number of elements
+#   data.list.nth <list> <index> [<outvar>]   0-based element access
+#   data.list.nthcdr <list> <index> <dst>     <list> from <index>
+#   data.list.last <list> [<outvar>]          last element
+#   data.list.butlast <list> <dst>            all but the last element
+#   data.list.append <list>... <dst>          concatenate lists into <dst>
+#   data.list.reverse <list> <dst>            elements in reverse order
+#   data.list.null <list>                     true (status 0) when the list is empty
+#   data.list.member <value> <list> <dst>     the tail starting at the first <value>
+#   data.list.position <value> <list> [<outvar>]  index of the first <value>
+#   data.list.remove <value> <list> <dst>     a copy without every <value>
+#
+# Status: 0 ok; 1 not found (car, cadr, last, null, member, position), with the output left
+# empty; 2 for a bad name, index or argument count.  A destination is created or replaced.
+
+shlibs.log "Entered"
+
+shlibs.import data.array
+
+for __data_list_init_i in list cons car cdr first rest cadr cddr length nth nthcdr last butlast \
+        append reverse null member position remove; do
+    shlibs.import data.list.${__data_list_init_i}
+done
+unset __data_list_init_i
+
+shlibs.log "Done"

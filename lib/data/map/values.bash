@@ -1,0 +1,10 @@
+
+# Written for bash 4.3+: an older bash runs the portable default instead.
+if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/data/map/values"; return; fi
+
+shlibs.import data.map.ismap
+__data_map_values() {
+    data.map.ismap "$1" || return 2
+    local -n __data_map_ref=$1
+    [[ -n "$2" ]] && { local -n __data_map_dest=$2; __data_map_dest="${__data_map_ref[*]}"; } || echo "${__data_map_ref[@]}"
+}

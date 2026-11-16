@@ -1,0 +1,42 @@
+
+shlibs.import data.bytes.valid
+
+# data.bytes.b64enc ARRAYVAR [OUTVAR]   the byte array ARRAYVAR in Base64 (RFC 4648, with = padding and
+# no line breaks), in OUTVAR or printed.  Status 2 for a bad name or an array that is not a byte
+# data.array.  The 64 characters are in __data_bytes_b64_0 ... __data_bytes_b64_63, made when the file is sourced.
+__data_bytes_b64_s=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/
+__data_bytes_b64_i=0
+while [ -n "$__data_bytes_b64_s" ]; do
+    __data_bytes_b64_t=${__data_bytes_b64_s#?}
+    eval "__data_bytes_b64_$__data_bytes_b64_i=\${__data_bytes_b64_s%\"\$__data_bytes_b64_t\"}"
+    __data_bytes_b64_s=$__data_bytes_b64_t
+    __data_bytes_b64_i=$((__data_bytes_b64_i + 1))
+done
+unset __data_bytes_b64_s __data_bytes_b64_t __data_bytes_b64_i
+
+__data_bytes_b64enc() {
+    data.bytes.valid "$1" __data_bytes_b64enc_l || return 2
+    __data_bytes_b64enc_var=$2
+    eval "set -- $__data_bytes_b64enc_l"
+    __data_bytes_b64enc_out=
+    while [ $# -gt 0 ]; do
+        __data_bytes_b64enc_k=$#
+        __data_bytes_b64enc_v=$(( $1 << 16 ))
+        [ $# -lt 2 ] || __data_bytes_b64enc_v=$(( __data_bytes_b64enc_v | $2 << 8 ))
+        [ $# -lt 3 ] || __data_bytes_b64enc_v=$(( __data_bytes_b64enc_v | $3 ))
+        eval "__data_bytes_b64enc_out=\$__data_bytes_b64enc_out\$__data_bytes_b64_$((__data_bytes_b64enc_v >> 18))\$__data_bytes_b64_$((__data_bytes_b64enc_v >> 12 & 63))"
+        if [ "$__data_bytes_b64enc_k" -ge 2 ]; then
+            eval "__data_bytes_b64enc_out=\$__data_bytes_b64enc_out\$__data_bytes_b64_$((__data_bytes_b64enc_v >> 6 & 63))"
+        else
+            __data_bytes_b64enc_out="$__data_bytes_b64enc_out="
+        fi
+        if [ "$__data_bytes_b64enc_k" -ge 3 ]; then
+            eval "__data_bytes_b64enc_out=\$__data_bytes_b64enc_out\$__data_bytes_b64_$((__data_bytes_b64enc_v & 63))"
+            shift 3
+        else
+            __data_bytes_b64enc_out="$__data_bytes_b64enc_out="
+            shift "$__data_bytes_b64enc_k"
+        fi
+    done
+    shlibs.retvar "$__data_bytes_b64enc_var" "$__data_bytes_b64enc_out"
+}

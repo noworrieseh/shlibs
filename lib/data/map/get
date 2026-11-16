@@ -1,0 +1,17 @@
+
+# data.map.get NAME KEY [OUTVAR]   the value (empty if there is none), in OUTVAR or printed
+shlibs.import data.map.common
+__data_map_get() {
+    # data.map.ismap, inline on this hot path: a map is its key table NAME__tab
+    __data_map_check "$1" || return 2
+    eval "[ -n \"\${${1}__tab+x}\" ]" || return 2
+    local __amg_id __amg_v=
+    if __data_map_find "$1" "$2" __amg_id; then
+        eval "__amg_v=\$${1}__${__amg_id}_v"
+    fi
+    if [ -n "$3" ]; then
+        __data_map_assign "$3" "$__amg_v"
+    else
+        printf '%s\n' "$__amg_v"
+    fi
+}

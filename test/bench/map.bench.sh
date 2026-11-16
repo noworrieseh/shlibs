@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Benchmark: lib/map against the shell's own associative arrays.
+# Benchmark: lib/data/map against the shell's own associative arrays.
 #
 #   test/run.sh -b map              all shells in test/shells.conf
 #   test/run.sh -b -s zsh map       one shell
-#   test/bench/map.bench.sh [-s SHELLS]   the same: run directly, it hands over to test/run.sh
+#   test/bench/data.map.bench.sh [-s SHELLS]   the same: run directly, it hands over to test/run.sh
 #
 # Each test times one operation on a BENCH_K-key array four ways: the public alias
-# (map.get), the per-shell function called directly (__map_get), the instance alias
-# made by map.declare (OPT.get) and, in bash 4+ and zsh, the native array (A[$k]).
+# (data.map.get), the per-shell function called directly (__data_map_get), the instance alias
+# made by data.map.declare (OPT.get) and, in bash 4+ and zsh, the native array (A[$k]).
 # Figures are microseconds per call: best of 3 runs of BENCH_N calls, with the loop
 # and the key computation subtracted.  The figures are reported, not judged (budgets
 # are in the unit tests' test_perf); a test fails only when a call cannot be run or
 # the array is wrong after the run.  Shells without native associative arrays (bash
 # 3.2) run the portable default and show "n/a" for native.  Results for one machine
-# are recorded in lib/map/DESIGN.md.
-# import: map
+# are recorded in lib/data/map/DESIGN.md.
+# import: data.map
 
 # Run directly (not sourced by the harness, which sets TEST_FILE): hand over to run.sh.
 if [ -z "${TEST_FILE:-}" ]; then
@@ -30,10 +30,10 @@ bench_has_native() {
 }
 
 setup() {
-    map.declare OPT
+    data.map.declare OPT
     __b=0
     while [ "$__b" -lt "$BENCH_K" ]; do
-        map.set OPT "k$__b" val
+        data.map.set OPT "k$__b" val
         __b=$((__b + 1))
     done
     if bench_has_native; then
@@ -94,10 +94,10 @@ bench_row() {
 
 # the array must hold every key, with the value "val", after the run
 bench_check() {
-    map.keys OPT __c_keys
+    data.map.keys OPT __c_keys
     set -- $__c_keys
     assert_eq "$BENCH_K" "$#" "map key count after $1"
-    map.get OPT k7 __c_v
+    data.map.get OPT k7 __c_v
     assert_eq val "$__c_v" "map value after $1"
     if bench_has_native; then
         eval '__c_n=${#A[@]}'
@@ -112,39 +112,39 @@ test_reference() {
 }
 
 test_set() {
-    bench_row set 'map.set OPT "$k" val' '__map_set OPT "$k" val' 'OPT.set "$k" val' \
+    bench_row set 'data.map.set OPT "$k" val' '__data_map_set OPT "$k" val' 'OPT.set "$k" val' \
         'A[$k]=val' 'A[$k]=val'
     bench_check set
 }
 
 test_get() {
-    bench_row get 'map.get OPT "$k" r' '__map_get OPT "$k" r' 'OPT.get "$k" r' \
+    bench_row get 'data.map.get OPT "$k" r' '__data_map_get OPT "$k" r' 'OPT.get "$k" r' \
         'r=${A[$k]}' 'r=${A[$k]}'
     bench_check get
 }
 
 test_has() {
-    bench_row has 'map.has OPT "$k"' '__map_has OPT "$k"' 'OPT.has "$k"' \
+    bench_row has 'data.map.has OPT "$k"' '__data_map_has OPT "$k"' 'OPT.has "$k"' \
         '[ -n "${A[$k]+x}" ]' '(( ${+A[$k]} ))'
     bench_check has
 }
 
 test_delset() {
-    bench_row delset 'map.delete OPT "$k"; map.set OPT "$k" val' \
-        '__map_delete OPT "$k"; __map_set OPT "$k" val' \
+    bench_row delset 'data.map.delete OPT "$k"; data.map.set OPT "$k" val' \
+        '__data_map_delete OPT "$k"; __data_map_set OPT "$k" val' \
         'OPT.delete "$k"; OPT.set "$k" val' \
         "unset 'A[\$k]'; A[\$k]=val" 'unset "A[$k]"; A[$k]=val'
     bench_check delete+set
 }
 
 test_keys() {
-    bench_row keys 'map.keys OPT r' '__map_keys OPT r' 'OPT.keys r' \
+    bench_row keys 'data.map.keys OPT r' '__data_map_keys OPT r' 'OPT.keys r' \
         'ks=("${!A[@]}")' 'ks=("${(@k)A}")'
     bench_check keys
 }
 
 test_values() {
-    bench_row values 'map.values OPT r' '__map_values OPT r' 'OPT.values r' \
+    bench_row values 'data.map.values OPT r' '__data_map_values OPT r' 'OPT.values r' \
         'vs=("${A[@]}")' 'vs=("${(@v)A}")'
     bench_check values
 }

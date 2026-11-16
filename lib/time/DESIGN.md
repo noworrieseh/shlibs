@@ -40,7 +40,7 @@ functions that take an `EPOCH` print or store the result in an optional final `O
 | `time.parse_duration STRING [OUTVAR]` | parse seconds, compact units or an ISO 8601 duration |
 | `time.rel EPOCH [OUTVAR]` | `3 hours ago`, `in 2 days` or `now` |
 
-`time.parts` and `time.partsutc` create or replace an `array.*` array with eight plain decimal
+`time.parts` and `time.partsutc` create or replace an `data.array.*` array with eight plain decimal
 elements, no leading zeros:
 
 | index | field |

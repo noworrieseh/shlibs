@@ -1,7 +1,7 @@
 
 # See recv.  zsh: read -k COUNT takes that many characters (bytes in the C locale), NULs included,
 # since zsh variables can hold NUL; fewer means the stream ended.
-shlibs.import array.global str.words
+shlibs.import data.array.global str.words
 
 __net_recv() {
     [[ $# -eq 3 ]] || return 2

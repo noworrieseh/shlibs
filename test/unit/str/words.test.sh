@@ -1,7 +1,7 @@
 # import: str.words
-# import: array
+# import: data.array
 # import: shlibs.compat
-. "$TEST_ROOT/test/unit/array/_helpers.sh"
+. "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
 test_splits_on_spaces() {
     str.words "a b  c" w
@@ -24,9 +24,9 @@ test_a_first_word_starting_with_dashes_is_kept() {
 }
 
 test_empty_string_gives_an_empty_array() {
-    array.declare w stale
+    data.array.declare w stale
     str.words "" w
-    array.length w n
+    data.array.length w n
     assert_eq 0 "$n"
 }
 
@@ -38,9 +38,9 @@ test_glob_characters_are_not_expanded() {
 
 test_the_result_is_an_array_array() {
     str.words "x y z" w
-    array.get w 2 v
+    data.array.get w 2 v
     assert_eq z "$v"
-    array.push w extra
+    data.array.push w extra
     assert_eq "x|y|z|extra|" "$(contents w)"
 }
 
@@ -50,7 +50,7 @@ test_bad_array_name_is_rejected() {
 }
 
 test_works_under_shlibs_compat() {
-    f() { str.words "x y z" w; array.get w 0 a; array.get w 2 b; echo "$a$b"; }
+    f() { str.words "x y z" w; data.array.get w 0 a; data.array.get w 2 b; echo "$a$b"; }
     assert_out "xz" 'shlibs.compat f'
 }
 
@@ -66,7 +66,7 @@ test_the_callers_ifs_does_not_matter() {
 test_perf() {
     case $TEST_SHELL in
         bash3) _budget=1000 ;;   # about 180 us on macOS, against 6 to 12 us in bash 5 and zsh
-        sh) _budget=500 ;;      # portable default (array.* array): about 70 us on macOS
+        sh) _budget=500 ;;      # portable default (data.array.* array): about 70 us on macOS
         *) _budget=50 ;;
     esac
     assert_perf "$_budget" 200 "str.words 'a b  c' w"

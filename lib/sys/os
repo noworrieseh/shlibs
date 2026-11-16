@@ -4,9 +4,9 @@
 #   illumos), haiku, or unknown.
 # Status 0; 1 when the OS is not recognised (the value is "unknown"); 2 for a bad OUTVAR name.
 #
-# sys.archinfo os (see there): $OSTYPE when the shell sets it (bash, zsh: no process), else uname -s
+# sys.arch.info os (see there): $OSTYPE when the shell sets it (bash, zsh: no process), else uname -s
 # (one process), through __sys_os_norm, read once into SYS_ARCHINFO.
 
-shlibs.import sys.archinfo
+shlibs.import sys.arch.info
 
-__sys_os() { sys.archinfo os "$1"; }
+__sys_os() { sys.arch.info os "$1"; }

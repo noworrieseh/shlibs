@@ -1,8 +1,8 @@
 shlibs.import version._common
-shlibs.import array.length
-shlibs.import array.get
+shlibs.import data.array.length
+shlibs.import data.array.get
 
-# version.min ARRAY [OUTVAR]   the lowest version in the array.* array ARRAY (the first of equal ones,
+# version.min ARRAY [OUTVAR]   the lowest version in the data.array.* array ARRAY (the first of equal ones,
 # as written), printed or stored in OUTVAR.
 # Status 0; 1 for an empty array (OUTVAR is set to empty); 2 when an element is not a version, for
 # a bad name or OUTVAR, or wrong arguments (OUTVAR is set to empty).
@@ -11,18 +11,18 @@ __version_min() {
     shlibs.isvarname "$1" || return 2
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
     local __vmx_n __vmx_i=1 __vmx_e __vmx_best __vmx_r
-    array.length "$1" __vmx_n
+    data.array.length "$1" __vmx_n
     if [ "$__vmx_n" = 0 ]; then
         [ -z "$2" ] || shlibs.retvar "$2" ""
         return 1
     fi
-    array.get "$1" 0 __vmx_best
+    data.array.get "$1" 0 __vmx_best
     if ! __version_split "$__vmx_best"; then
         [ -z "$2" ] || shlibs.retvar "$2" ""
         return 2
     fi
     while [ "$__vmx_i" -lt "$__vmx_n" ]; do
-        array.get "$1" "$__vmx_i" __vmx_e
+        data.array.get "$1" "$__vmx_i" __vmx_e
         if ! __version_cmp "$__vmx_e" "$__vmx_best" __vmx_r; then
             [ -z "$2" ] || shlibs.retvar "$2" ""
             return 2

@@ -1,0 +1,96 @@
+# lib/fs/file: file operations for scripts
+
+Script-level operations on files and directories: reading and writing text, changing a file safely,
+locking, cleaning up temporary files, listing directories and asking what a path is. They take output
+variables and arrays (data.array.*) rather than printing for a pipeline, and follow the 0/1/2 status rule.
+
+What is not here: commands in shell code (`cmd.cat`, `cmd.head`, `cmd.tail`, `cmd.grep`, `cmd.stat`,
+`cmd.wc`, `cmd.mktemp`, `cmd.touch`, `cmd.which`: lib/cmd), path strings (lib/fs/path), and binary content
+(`data.bytes.read` / `data.bytes.write`: lib/data/bytes). Shell variables cannot hold a NUL byte, so everything here is
+for text.
+
+## Functions
+
+| function | meaning | processes |
+|---|---|---|
+| `fs.file.read FILE [OUTVAR]` | the whole text, trailing newlines kept (`$(<f)` drops them); `-` is stdin | none |
+| `fs.file.lines FILE ARRAY` | the lines, without newlines, into ARRAY; a last line without a newline is kept | none |
+| `fs.file.each FILE FUNC [ARG...]` | `FUNC ARG... LINE` for each line, streaming; FUNC may be a shlibs name (`str.trim`); a non-zero status stops the loop and is returned; FUNC keeps the caller's stdin (the file is on fd 9) | none |
+| `fs.file.write FILE TEXT` | replace the contents with TEXT exactly (no newline added) | none |
+| `fs.file.append FILE TEXT` | add TEXT at the end | none |
+| `fs.file.writelines FILE ARRAY` | one element per line, each with a newline (`fs.file.lines` reads it back) | none |
+| `fs.file.atomicwrite FILE TEXT` | temporary file in the same directory, then rename: a reader sees the old or the new file, never part; keeps the mode; follows a symlink | mv (+ stat, chmod for an existing file) |
+| `fs.file.replace FILE OLD NEW [COUNTVAR]` | replace every literal OLD with NEW, written back atomically; the portable `sed -i` | as atomicwrite |
+| `fs.file.ensureline FILE LINE` | add LINE unless a line equals it (idempotent setup) | none |
+| `fs.file.backup FILE [OUTVAR]` | copy to `FILE.YYYYmmdd-HHMMSS.bak` (`.N.bak` if taken), mode and times kept | cp (+ the clock in sh) |
+| `fs.file.lock LOCKDIR [TIMEOUT]` | take a mkdir lock holding `$$`; retry every 0.1 s for TIMEOUT seconds; break a stale lock | mkdir (+ sleep) |
+| `fs.file.unlock LOCKDIR` | release it, only if `$$` holds it | rm, rmdir |
+| `fs.file.cleanup PATH...` | `rm -rf` the paths when the script exits; an earlier EXIT trap still runs | one subshell on the first call (bash, sh) |
+| `fs.file.glob PATTERN ARRAY` | glob matches into ARRAY; no match is an empty array (nullglob in every shell) | none |
+| `fs.file.list [-a] [-t f\|d\|l] DIR ARRAY` | entry names of DIR, sorted; `-a` dot names (first); `-t` regular files, directories or symlinks | none |
+| `fs.file.find [-t f\|d\|l] [-n NAME] DIR ARRAY` | every path below DIR, recursively | one find |
+| `fs.file.type PATH [OUTVAR]` | `link dir file fifo socket block char other missing` (a symlink is `link`, not followed) | none |
+| `fs.file.isempty PATH` | a 0-byte file or a directory with no entries | none |
+| `fs.file.isnewer A B` | A modified after B, or A exists and B does not | none |
+| `fs.file.same A B` | same device and inode | none |
+| `fs.file.statfield FIELD FILE [OUTVAR]` | one stat field by name, the same on every system: `size`, `mtime`, `atime`, `ctime`, `mode` (octal as chmod takes it: `4755`), `uid`, `gid`, `nlink`; a symlink is described itself (the old `cmd.stat -f FIELD`). `__fs_file_statall FILE [L]` fills `__fst_*` with every field (used by `cmd.bsdstat` and `cmd.gnustat`) | stat(1), BSD or GNU syntax found on first call; `.zsh`: `zstat`, no process |
+| `fs.file.size FILE [OUTVAR]`, `fs.file.mtime ...`, `fs.file.mode ...` | one `fs.file.statfield` field (bytes, epoch seconds, octal permission bits as chmod takes them) | one stat (none in zsh) |
+| `fs.file.setmtime FILE EPOCH` | set the modification and access times (as wget does from Last-Modified) | touch -t, with TZ=UTC0 |
+
+Status: 0 done (or true); 1 missing or unreadable file, nothing matched, false, a lock not taken, a
+write that failed; 2 a usage error (bad option, missing argument, bad variable or array name). Failures
+print nothing: zsh prints a failed redirection's error even with `2>/dev/null`, so the writing functions
+check `__fs_file_writable` (in `write`) first.
+
+## Decisions
+
+- **file or cmd.** A function that does what a command does, with that command's options, belongs in
+  lib/cmd; these have no single command behind them (or wrap one with a different interface, like
+  `fs.file.find`, which fills an array instead of printing).
+- **Exact text.** `read` keeps trailing newlines and `write` adds none, so `fs.file.read f s; fs.file.write g
+  "$s"` copies a text file exactly. `lines`/`writelines` are the line-oriented pair.
+- **atomicwrite** creates its temporary name itself (`.NAME.<pid>.<rand>.tmp` beside FILE, made with
+  noclobber so an existing file is never reused) instead of using `cmd.mktemp`, because a
+  new FILE must get the caller's umask, not mktemp's 600. An existing FILE's permission bits are copied
+  with chmod; its owner is not (only root could). A symlink is resolved with `fs.path.realpath` so the link
+  survives and its target is replaced.
+- **atomicwrite and noclobber, without a subshell.** The temporary file is made in the current shell:
+  `set -C`, then `true 2>/dev/null >TMP`, then the caller's setting is put back (read from `$-`). It
+  must be `true`, not `:`: a failed redirection on a special builtin exits a POSIX shell (bash in POSIX
+  mode does, even inside `{ }`), which is why this used to be `(set -C; : >TMP)`. TEXT is then written
+  with `>|`, because the file already exists and the caller may have noclobber on (that write used
+  to fail for such a caller).
+- **replace** is literal on purpose: `sed -i` differs between BSD (`-i ''`) and GNU (`-i`), and its
+  pattern needs escaping. `${s%%"$old"*}` and `${s#*"$old"}` find each occurrence; the quotes make it
+  literal in every shell.
+- **lock.** `mkdir` is the portable atomic test-and-set (`flock` is not on macOS). A pid that `kill -0`
+  cannot signal is checked with `ps` before the lock is called stale, so another user's lock is not
+  broken. A lock with no pid file (its process died between mkdir and the write) is never broken.
+  Breaking renames the directory away first, so two processes cannot both break it and take it.
+- **cleanup.** bash and sh read the existing EXIT trap once with `$(trap)` and run it after the paths
+  are removed. Only in the main shell: in a subshell bash lists the parent's EXIT trap though it is not
+  active there, and chaining it would run it when the subshell exits (it removed the test harness's
+  directory before this was fixed). zsh runs an EXIT trap set inside a function when the function
+  returns, so `cleanup.zsh` uses the `zshexit` hook (add-zsh-hook). `/` and empty paths are refused.
+- **glob and list** expand globs written in the code (or `${~1}`), never `ls`, so names with spaces or
+  newlines stay whole. They turn globbing on for the call if the caller ran `set -f`, and put IFS back.
+  `list` ignores bash's `dotglob`: dot names come only from `.[!.]*` and `..?*`.
+- **find** uses `-print0` and `read -d ''` in bash and zsh; POSIX sh has no `read -d`, so the default
+  reads `-print` lines and a name holding a newline is split there.
+
+## Files (naming rule: see AGENTS.md)
+
+| module | default | per-shell |
+|---|---|---|
+| `read` | read loop that adds the newlines back | `.bash` (`.zsh` sources it): one `read -r -d ''` |
+| `lines` | read loop, `data.array.push` per line | `.bash` (4+): `mapfile -t` |
+| `find` | `find -print` | `.bash` (`.zsh` sources it): `-print0`, process substitution |
+| `glob`, `list`, `isempty` | globs in code | `.zsh`: `(N)`, `(D)` and type qualifiers (an unmatched zsh glob is an error) |
+| `cleanup` | EXIT trap | `.zsh`: zshexit hook |
+| all others | one file for every shell | — |
+
+Temporaries in the default files use a per-function prefix (`__frd_`, `__fwl_`, `__faw_`, `__flk_` ...)
+and are unset on return.
+
+Tests: `test/unit/file`. `fs.file.cleanup` is tested by running a small script in a new shell of the kind
+under test, since cleanup happens when that shell exits.

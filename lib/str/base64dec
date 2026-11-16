@@ -1,18 +1,15 @@
+shlibs.import data.bytes.b64dec data.bytes.tostr
 
-shlibs.import bytes.b64dec bytes.tostr
-
-# str.base64dec TEXT [OUTVAR]   the string that the Base64 TEXT encodes (white space in TEXT is
-# ignored), in OUTVAR or printed.  Status 1 when TEXT is not valid Base64 or decodes to data with a
-# NUL byte (decode that with bytes.b64dec into a byte array instead); 2 for a bad OUTVAR name.
-shlibs.import array.local
+# str.base64dec STRING [OUTVAR]   deprecated: decode Base64 STRING to text.  Prefer data.bytes.b64dec;
+# this keeps the old string-taking API (fails on a NUL byte, as before).
 __str_base64dec() {
-    array.local __str_base64dec_a
-    if [ -n "$2" ]; then
-        shlibs.isvarname "$2" || return 2
+    local __str_b64d_b __str_b64d_v __str_b64d_rc
+    data.bytes.b64dec "${1-}" __str_b64d_b || return $?
+    data.bytes.tostr __str_b64d_b __str_b64d_v
+    __str_b64d_rc=$?
+    if [ "$__str_b64d_rc" -ne 0 ]; then
+        [ -n "${2-}" ] && shlibs.retvar "$2" ""
+        return "$__str_b64d_rc"
     fi
-    if ! bytes.b64dec "$1" __str_base64dec_a; then
-        [ -z "$2" ] || shlibs.retvar "$2" ''
-        return 1
-    fi
-    bytes.tostr __str_base64dec_a "$2"
+    shlibs.retvar "${2-}" "$__str_b64d_v"
 }

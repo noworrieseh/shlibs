@@ -1,6 +1,6 @@
 # import: http
 # import: cmd.cat
-# import: array
+# import: data.array
 . "$TEST_ROOT/test/support/net.sh"
 
 setup() { net_have_python && http_server; }
@@ -58,8 +58,8 @@ test_redirect_limit() {
 test_all_headers_include_redirects() {
     need && return 0
     http.fetch -L "$(u /redirect)"
-    array.get HTTP_ALLHEADERS 0 v; assert_contains "$v" 302
-    array.join HTTP_ALLHEADERS '|' all; assert_contains "$all" '200 OK'
+    data.array.get HTTP_ALLHEADERS 0 v; assert_contains "$v" 302
+    data.array.join HTTP_ALLHEADERS '|' all; assert_contains "$all" '200 OK'
 }
 test_chunked() {
     need && return 0

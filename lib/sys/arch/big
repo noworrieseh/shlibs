@@ -1,0 +1,12 @@
+
+# sys.arch.big   status 0 when sys.arch.endian is big, else 1 (also when it is unknown, so
+# "! sys.arch.big" does not mean little-endian: use sys.arch.little for that). Prints nothing.
+#
+# Reads sys.arch.info endian.
+
+shlibs.import sys.arch.info
+
+__sys_arch_big() {
+    sys.arch.info endian __sys_arch_big_v
+    [ "$__sys_arch_big_v" = big ]
+}

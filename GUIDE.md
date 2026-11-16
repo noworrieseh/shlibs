@@ -10,13 +10,13 @@ that library.
 ```sh
 #!/usr/bin/env bash
 . "$HOME/Projects/shlibs/shlibs"
-shlibs.import map str.trim version          # every import first, before any code that uses them
+shlibs.import data.map str.trim version          # every import first, before any code that uses them
 
 main() {
-    map.local opts                          # a map that belongs to main
-    map.set opts name "  Andrew  "
+    data.map.local opts                          # a map that belongs to main
+    data.map.set opts name "  Andrew  "
     local name ver
-    map.get opts name name
+    data.map.get opts name name
     str.trim "$name" name
     version.extract "$SHLIBS_SHELL_VERSION" ver      # "5.3.15(1)-release" -> 5.3.15
     version.atleast "$ver" 4.3 || echo "old shell" >&2
@@ -30,7 +30,7 @@ For a one-liner, `shlibs -c 'sys.arch; sys.os'` runs code with every `lib.func` 
 
 ## 1. Import at the top
 
-Every public name (`map.get`, `str.trim`) is an **alias**. The shell replaces an alias while it *reads*
+Every public name (`data.map.get`, `str.trim`) is an **alias**. The shell replaces an alias while it *reads*
 code, not while it runs it. So:
 
 - Put every `shlibs.import` before the code that uses those names, at the top of the file. A function
@@ -46,16 +46,16 @@ module twice costs nothing.
 
 ## 2. Call public names
 
-Call `map.get`, never `__map_get`. A `__lib_func` is an implementation detail: it can be renamed, and an
-alias can be redirected (`map.declare` now runs `__map_global`).
+Call `data.map.get`, never `__data_map_get`. A `__lib_func` is an implementation detail: it can be renamed, and an
+alias can be redirected (`data.map.declare` now runs `__data_map_global`).
 
 Call a `__` function only where there is no public name to use:
 
-- an internal helper that has no alias (`__version_split`, `__map_find`, `__cmd_takevar`)
+- an internal helper that has no alias (`__version_split`, `__data_map_find`, `__cmd_takevar`)
 - a function of the same module (its alias is made only after its file has been read; a `.bash`/`.zsh`
   file that sources the default counts as the same module)
 - the loader itself in `lib/shlibs`
-- where a function's *name* is needed rather than a call: `SHLIBS_ALIAS=__map_global`, `command -v __tls_fetch`
+- where a function's *name* is needed rather than a call: `SHLIBS_ALIAS=__data_map_global`, `command -v __tls_fetch`
 
 Prefer shlibs functions to external commands: `str.lower` rather than `tr`, `cmd.grep` rather than `grep`.
 Starting a process costs about 750 us. Most shlibs functions cost a few.
@@ -68,7 +68,7 @@ supported shells share. That means POSIX sh, plus `local`.
 | instead of | write |
 |---|---|
 | `local -a a`, `a=(x y)`, `${a[i]}`, `a+=(z)` | `array.local a` / `array.global a x y`, `array.get a i v`, `array.push a z` |
-| `declare -A m`, `${m[k]}` | `map.local m` / `map.global m`, `map.get m k v` |
+| `declare -A m`, `${m[k]}` | `data.map.local m` / `data.map.global m`, `data.map.get m k v` |
 | `[[ $s == *x* ]]`, `[[ $s =~ re ]]` | `case $s in *x*)`, `regex.match "$s" re` |
 | `${s,,}`, `${s^^}` | `str.lower "$s" v`, `str.upper "$s" v` |
 | `printf -v v ...`, `v=$(printf ...)` | `shlibs.printf v ...` |
@@ -94,10 +94,10 @@ has the same name as yours, will meet.
 - Pass data between functions through arguments, exit statuses and output variables, never through a
   global that one function sets and another reads.
 - Maps:
-  - **`map.local M`** gives a map that belongs to the function. Write it where you would write `local`.
+  - **`data.map.local M`** gives a map that belongs to the function. Write it where you would write `local`.
     It is a real local in bash 4.3+ and zsh. bash 3.2 and sh have no associative arrays, so there it is
-    a global map, emptied on each call. Use `map.undeclare M` before returning when that matters.
-  - **`map.global M`** gives a map that outlives the function.
+    a global map, emptied on each call. Use `data.map.undeclare M` before returning when that matters.
+  - **`data.map.global M`** gives a map that outlives the function.
   - The map functions refuse a name that isn't a map (status 2), so a plain `local M` is never misused
     as one.
 - Arrays: **`array.local A`** gives an array that belongs to the function (then fill it with
@@ -109,8 +109,8 @@ has the same name as yours, will meet.
 
 ## 5. Return results the shlibs way
 
-- **The output variable is the last argument, and optional.** `map.get M key value` stores the result in
-  `value`; `map.get M key` prints it. Use the variable form in your own code: `v=$(fn)` starts a
+- **The output variable is the last argument, and optional.** `data.map.get M key value` stores the result in
+  `value`; `data.map.get M key` prints it. Use the variable form in your own code: `v=$(fn)` starts a
   subshell (about 750 us), while an output variable costs a few microseconds.
 - **Check a variable name before assigning to it.** Use `shlibs.isvarname "$out" || return 2`, or
   `[ -z "$out" ] || shlibs.isvarname "$out" || return 2` when it is optional. In zsh a bad name given
@@ -140,7 +140,7 @@ on an M-series Mac (bash 3.2 and zsh are in the same range; a G5 is several time
 |---|---|
 | a builtin, an assignment, `${x#pat}`, `case`, `$((...))` | about 1 us |
 | calling a shell function, one `eval` | a few us |
-| a shlibs function with an output variable (`str.trim s v`, `map.get M k v`) | 10 to 30 us |
+| a shlibs function with an output variable (`str.trim s v`, `data.map.get M k v`) | 10 to 30 us |
 | a subshell: `v=$(fn)`, `( ... )`, one side of a pipe | about 900 us |
 | an external command (`/usr/bin/true`, `tr`, `sed`, `date`) | about 2 ms |
 | `v=$(printf %s "$x" \| tr A a)`: a subshell and two processes | about 3 ms |
@@ -228,20 +228,20 @@ A module is one public function, `lib.func`, in `lib/<lib>/<func>`.
   variable, each status, and how each variant works:
 
   ```sh
-  shlibs.import map.ismap
+  shlibs.import data.map.ismap
 
-  # map.print NAME [OUTVAR]   the map NAME as text, one key per line ...
+  # data.map.print NAME [OUTVAR]   the map NAME as text, one key per line ...
   # Status 0; 2 when NAME is not a map, or for a bad OUTVAR.
   #
   # Every variant ... this default (bash 3.2 to 4.2, sh) reads the keys from ...
-  __map_print() {
+  __data_map_print() {
   ```
 - **Arguments:** check the count and every name first, and return 2 before changing anything.
 - **Internal helpers:** name them `__lib_something` and document them where they are defined. Helpers
   several modules share go in an internal file such as `_common` or `_helpers`, imported like a module
   (`shlibs.import version._common`).
 - **Another public name:** set `SHLIBS_ALIAS=__other` in the file to make the alias point elsewhere
-  (`map.declare` → `__map_global`). An alias can even expand to shell code (`map.local` is
+  (`data.map.declare` → `__data_map_global`). An alias can even expand to shell code (`data.map.local` is
   `local -A`), when the code has to run in the caller.
 - **Loading:** add the module to its library's `__init__`, and describe it in that library's
   `DESIGN.md`.
@@ -252,7 +252,7 @@ A module is one public function, `lib.func`, in `lib/<lib>/<func>`.
 
 - [ ] every `shlibs.import` at the top, before the functions that use it
 - [ ] public names everywhere; `__` only where there is no alias
-- [ ] no shell-only syntax outside `.bash`/`.zsh` files; `array.*` and `map.*` for arrays and maps
+- [ ] no shell-only syntax outside `.bash`/`.zsh` files; `array.*` and `data.map.*` for arrays and maps
 - [ ] `local` for working values, prefixed in functions that take variable names; no shared globals
 - [ ] output variable last and optional; names checked; status 0/1/2; output variable emptied on 1
 - [ ] no `eval` of caller text; expansions quoted

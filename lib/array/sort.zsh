@@ -1,9 +1,0 @@
-
-# See sort.  zsh sorts natively; emulate -L makes the arrays behave the same whatever
-# options the caller (for example shlibs.compat) has set, and restores them on return.
-__array_sort() {
-    emulate -L zsh
-    shlibs.isvarname "$1" || return 2
-    local LC_ALL=C
-    eval "$1=(\"\${(@o)$1}\")"
-}

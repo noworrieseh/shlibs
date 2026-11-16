@@ -2,7 +2,7 @@ shlibs.import time.parts
 shlibs.import time.partsutc
 shlibs.import time.epoch
 shlibs.import time.epochutc
-shlibs.import array.get
+shlibs.import data.array.get
 shlibs.import str.isint
 
 # time.add_days EPOCH DAYS [OUTVAR]   EPOCH moved by DAYS local calendar days, keeping the local
@@ -13,22 +13,22 @@ __time_add_days() {
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
     str.isint "$2" __time_add_days_n || return 2
     time.parts "$1" __time_add_days_p || return $?
-    array.get __time_add_days_p 0 __time_add_days_y
-    array.get __time_add_days_p 1 __time_add_days_m
-    array.get __time_add_days_p 2 __time_add_days_d
-    array.get __time_add_days_p 3 __time_add_days_h
-    array.get __time_add_days_p 4 __time_add_days_mi
-    array.get __time_add_days_p 5 __time_add_days_s
+    data.array.get __time_add_days_p 0 __time_add_days_y
+    data.array.get __time_add_days_p 1 __time_add_days_m
+    data.array.get __time_add_days_p 2 __time_add_days_d
+    data.array.get __time_add_days_p 3 __time_add_days_h
+    data.array.get __time_add_days_p 4 __time_add_days_mi
+    data.array.get __time_add_days_p 5 __time_add_days_s
     time.epochutc "$__time_add_days_y" "$__time_add_days_m" "$__time_add_days_d" \
         "$__time_add_days_h" "$__time_add_days_mi" "$__time_add_days_s" __time_add_days_base || return $?
     __time_add_days_base=$((__time_add_days_base + __time_add_days_n * 86400))
     time.partsutc "$__time_add_days_base" __time_add_days_q || return $?
-    array.get __time_add_days_q 0 __time_add_days_y
-    array.get __time_add_days_q 1 __time_add_days_m
-    array.get __time_add_days_q 2 __time_add_days_d
-    array.get __time_add_days_q 3 __time_add_days_h
-    array.get __time_add_days_q 4 __time_add_days_mi
-    array.get __time_add_days_q 5 __time_add_days_s
+    data.array.get __time_add_days_q 0 __time_add_days_y
+    data.array.get __time_add_days_q 1 __time_add_days_m
+    data.array.get __time_add_days_q 2 __time_add_days_d
+    data.array.get __time_add_days_q 3 __time_add_days_h
+    data.array.get __time_add_days_q 4 __time_add_days_mi
+    data.array.get __time_add_days_q 5 __time_add_days_s
     time.epoch "$__time_add_days_y" "$__time_add_days_m" "$__time_add_days_d" \
         "$__time_add_days_h" "$__time_add_days_mi" "$__time_add_days_s" "$3"
 }

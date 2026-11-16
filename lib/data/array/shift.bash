@@ -1,0 +1,16 @@
+
+# data.array.shift NAME [OUTVAR]   remove the first element and put it in OUTVAR (or print it);
+# returns 1, and leaves OUTVAR empty, when the array is empty.
+__data_array_shift() {
+    shlibs.isvarname "$1" || return 2
+    local -a __data_array_shift_a
+    local __data_array_shift_v
+    eval "__data_array_shift_a=(\"\${$1[@]}\")"
+    if [ "${#__data_array_shift_a[@]}" -eq 0 ]; then
+        [ -n "$2" ] && shlibs.retvar "$2" ""
+        return 1
+    fi
+    __data_array_shift_v=${__data_array_shift_a[0]}
+    eval "$1=(\"\${__data_array_shift_a[@]:1}\")"
+    shlibs.retvar "$2" "$__data_array_shift_v"
+}

@@ -1,6 +1,6 @@
 # lib/crypto: cryptographic primitives
 
-The primitives a TLS 1.3 client needs, on byte arrays (lib/bytes), from bashcurl's `bash_crypto.sh`.
+The primitives a TLS 1.3 client needs, on byte arrays (lib/data/bytes), from bashcurl's `bash_crypto.sh`.
 The `.bash` files are pure bash 4.3+ (namerefs, no external tools). In bash 3.2, zsh and sh the default
 files run: `sha256`, `sha384` and `hmac` use `openssl dgst`, and the rest fail with status 2 and
 "needs bash 4.3 or later".
@@ -29,9 +29,9 @@ shares: `__crypto_hex2b`, `b2hex`, `b2esc`, `writeb`, `file2b`, `randhex`, `zero
 
 - **Bash-only, not portable.** The pure code was written for bash's namerefs and integer arrays and runs
   hot loops (AES rounds, field multiplication) as single large arithmetic expressions; a portable version
-  through `array.*` would be many times slower. So it is a set of `.bash` files, and the other
+  through `data.array.*` would be many times slower. So it is a set of `.bash` files, and the other
   shells use openssl where a one-process call does the job.
-- **Native helpers, not lib/bytes.** lib/bytes validates every array on every call, which is right for
+- **Native helpers, not data.bytes.** `data.bytes` validates every array on every call, which is right for
   public use and too slow for inner loops, so util.bash keeps bashcurl's own helpers. The public
   functions still check their argument counts.
 - **sha384 uses 64-bit words.** bash arithmetic is 64-bit, so `sha384.bash` keeps each SHA-512 word in

@@ -27,7 +27,7 @@ docopt-ng is docopt (github.com/docopt/docopt master, whose suite it extends) wi
 | `parse` | the parser, a library (`shlibs.import docopt`; `docopt.parse DOC [ARG...]`, also `docopt_parse`, and `docopt_parse_options_first`). Run directly it prints a message and exits 2 |
 | `cmd` | the docopts-compatible command (`cmd -h USAGE : ARGS`, `-A NAME`, `-G PREFIX`, `-V`, `--debug`, `-O`, `-H`, `-s SEP`, `--no-declare`, `--no-mangle`); it loads shlibs itself, so it can be run as `lib/docopt/cmd` |
 | `read` | `docopt.read FILE [OUTVAR]`: prints (or stores in OUTVAR, as `$(...)` would) the first comment block that starts with `# Usage:` and ends at the first empty line, with one level of `#` removed; one file for every shell, a `read` loop with no process (it was awk); status 1 for an unreadable FILE |
-| `enabled` | `docopt.enabled KEY`: status 0 if the last parse set KEY to `true` in DOCOPT (a command or flag that was given), 1 otherwise (false, a value, a count, or no such KEY), 2 for not one argument; `map.istrue DOCOPT KEY`, one file for every shell |
+| `enabled` | `docopt.enabled KEY`: status 0 if the last parse set KEY to `true` in DOCOPT (a command or flag that was given), 1 otherwise (false, a value, a count, or no such KEY), 2 for not one argument; `data.map.istrue DOCOPT KEY`, one file for every shell |
 | `value` | `docopt.value KEY [OUTVAR]`: the value the last parse gave KEY in DOCOPT (true/false, a count, text, empty for None); a list KEY gives its elements one per line; status 1 when KEY is not a key of the parse, 2 for wrong arguments; one file for every shell |
 | `__init__` | imports `read`, `parse`, `enabled` and `value` |
 
@@ -39,9 +39,9 @@ What Python's `docopt()` returns, in three variables (all cleared by every parse
 |---|---|
 | `DOCOPT` (map) | the values: `true`/`false`, a count, a string, or an empty string for None; a list is `KEY,#` (its length) and `KEY,0`, `KEY,1`, ... |
 | `DOCOPT_TYPE` (map) | the Python type of each KEY: `bool`, `int`, `str`, `none` or `list` (only KEY, not `KEY,#`) |
-| `DOCOPT_NAMES` (`array.*` array) | the KEYs, in Usage order. Iterate this, not `map.keys`, which splits keys with white space (`<input file>`) |
+| `DOCOPT_NAMES` (`data.array.*` array) | the KEYs, in Usage order. Iterate this, not `data.map.keys`, which splits keys with white space (`<input file>`) |
 
-Read a value with `map.get DOCOPT KEY OUTVAR`. The keys are exactly Python's: the options, arguments and
+Read a value with `data.map.get DOCOPT KEY OUTVAR`. The keys are exactly Python's: the options, arguments and
 commands of Usage, plus the described options that `[options]` stands for. An option that is only
 described, with no `[options]` in Usage, is not in the result (and is an error if given).
 Types follow Python: a flag or a command is a bool, or an int count when it can repeat; an option that takes a
@@ -89,7 +89,7 @@ follows. `docopt_parse` runs `_docopt_parse` through `shlibs.compat`:
 
 ### Data
 
-Tables are `array.*`/`map.*` (see the comment at the top of `parse`): options (`_DO_*`, with maps from
+Tables are `data.array.*`/`data.map.*` (see the comment at the top of `parse`): options (`_DO_*`, with maps from
 each spelling and from each name to its entry), pattern nodes (`_DN`, one string per node: `R kids`,
 `O kids`, `S kids` for `[options]`, `E kids`, `M kid`, and the leaves `A leaf`, `C leaf name`, `P leaf
 nid`), leaves per name (`_DL_*`, Python's `fix_identities`) and the parsed ARGV values (`_DA`).
@@ -107,9 +107,9 @@ the argument's name.
 ## Shell neutrality
 
 `parse` has no shell tests. What differs between shells comes from shlibs: `shlibs.compat` (bash-style
-word splitting and silent repeated `local`; a plain call in bash, options set in `compat.zsh`), `array.*`
-for every indexed array and `map.*` for every associative array. It never indexes an array itself
-(`${a[i]}`, `a+=(...)`, `local -a`): `array.*` arrays are ordinary variables in `sh`. `array.*` arrays
+word splitting and silent repeated `local`; a plain call in bash, options set in `compat.zsh`), `data.array.*`
+for every indexed array and `data.map.*` for every associative data.array. It never indexes an array itself
+(`${a[i]}`, `a+=(...)`, `local -a`): `data.array.*` arrays are ordinary variables in `sh`. `data.array.*` arrays
 are global variables in `sh`, so the recursive functions (the grammar, `_docopt_mult`, `_dm`) keep their
 state in locals and strings and only append to or read the tables. The code is bash-style otherwise
 (`[[ ]]`, `(( ))`, `${x:i:n}`, `${x//a/b}`, `local`): it runs in bash, bash 3, zsh and bash's POSIX mode
@@ -125,7 +125,7 @@ Gotchas met here:
 - Case-insensitive matches (`usage:`, `options:`, `[default: `) are spelled-out `case` patterns, and
   "upper-case word" spells the letters out, since `[A-Z]` can match lower case outside the C locale and
   `str.lower` is a process in `sh`.
-- `lib/map` keys must not contain 0x1E or 0x1F, hence 0x01 for the space placeholder.
+- `data.map` keys must not contain 0x1E or 0x1F, hence 0x01 for the space placeholder.
 
 ## `cmd`
 
@@ -135,7 +135,7 @@ comment block at the top of `cmd`, read by `docopt.read`, so that block must sta
 comment lines (a non-comment line ends it). It works only from `DOCOPT`, `DOCOPT_TYPE` and `DOCOPT_NAMES`:
 bool and int values are printed bare, str quoted, None empty, lists as arrays (`-A`: `KEY,N` and `KEY,#`).
 Output order is fixed: `_docopt_cli_sorted_keys` puts plain keys and list elements first and `KEY,#` last,
-each in byte order, using `array.sort`, so all shells print the same text. Names are mangled to valid
+each in byte order, using `data.array.sort`, so all shells print the same text. Names are mangled to valid
 variable names (`--dry-run` gives `dry_run`, `<name>` gives `name`) unless `--no-mangle`.
 
 ## Performance

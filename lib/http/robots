@@ -1,5 +1,5 @@
 
-shlibs.import array.clear array.push array.length array.get str.lower
+shlibs.import data.array.clear data.array.push data.array.length data.array.get str.lower
 
 # http.robots FILE AGENT ARRAY   the robots.txt rules in FILE that apply to the user agent AGENT, into
 # ARRAY (created or replaced), as RFC 9309 chooses them: the groups whose User-agent is AGENT's product
@@ -10,11 +10,11 @@ shlibs.import array.clear array.push array.length array.get str.lower
 __http_robots() {
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$3" || return 2
-    array.clear "$3"
+    data.array.clear "$3"
     [ -f "$1" ] && [ -r "$1" ] || return 1
     __http_rb_tok=${2%%[/ ]*}
     str.lower "$__http_rb_tok" __http_rb_tok
-    array.clear __http_rb_star
+    data.array.clear __http_rb_star
     __http_rb_ua=0        # the last line was a User-agent line
     __http_rb_mine=0      # the current group is for this agent
     __http_rb_isstar=0    # the current group is for *
@@ -45,18 +45,18 @@ __http_robots() {
                 __http_rb_ua=0
                 [ -n "$__http_rb_v" ] || continue
                 case $__http_rb_f in [Aa]*) __http_rb_v=A$__http_rb_v ;; *) __http_rb_v=D$__http_rb_v ;; esac
-                [ "$__http_rb_mine" = 0 ] || array.push "$3" "$__http_rb_v"
-                [ "$__http_rb_isstar" = 0 ] || array.push __http_rb_star "$__http_rb_v"
+                [ "$__http_rb_mine" = 0 ] || data.array.push "$3" "$__http_rb_v"
+                [ "$__http_rb_isstar" = 0 ] || data.array.push __http_rb_star "$__http_rb_v"
                 ;;
             *) __http_rb_ua=0 ;;
         esac
     done <"$1"
     if [ "$__http_rb_found" = 0 ]; then
-        array.length __http_rb_star __http_rb_n
+        data.array.length __http_rb_star __http_rb_n
         __http_rb_i=0
         while [ "$__http_rb_i" -lt "$__http_rb_n" ]; do
-            array.get __http_rb_star "$__http_rb_i" __http_rb_v
-            array.push "$3" "$__http_rb_v"
+            data.array.get __http_rb_star "$__http_rb_i" __http_rb_v
+            data.array.push "$3" "$__http_rb_v"
             __http_rb_i=$((__http_rb_i + 1))
         done
     fi

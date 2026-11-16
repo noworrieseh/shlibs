@@ -1,0 +1,41 @@
+
+shlibs.import fs.path.abspath
+
+# fs.path.relpath PATH [BASE [OUTVAR]]
+#
+# PATH relative to the directory BASE (default, or when BASE is empty: $PWD), worked out lexically
+# from fs.path.abspath of both: `/a/b/c` from `/a/d` gives `../b/c`; the same directory gives `.`.
+# Symlinks are not resolved, so the result is right only when the `..` steps do not cross a
+# symlinked directory (resolve both with fs.path.realpath first if they may).  With an OUTVAR, pass
+# BASE too (`''` for $PWD).
+# Status 0; 1 for an empty PATH; 2 for a bad OUTVAR name.
+#
+# One file for every shell: the common leading components are stripped, and each component left in
+# BASE becomes a `..`.  Temporaries (__pr_) are unset before the result is stored.
+__fs_path_relpath() {
+    [ -n "$1" ] || return 1
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+
+    fs.path.abspath "$1" __pr_a
+    fs.path.abspath "${2:-.}" __pr_b
+    # "/x/y" -> "x/y/"; "/" -> ""
+    __pr_a=${__pr_a#/}; __pr_a=${__pr_a:+$__pr_a/}
+    __pr_b=${__pr_b#/}; __pr_b=${__pr_b:+$__pr_b/}
+
+    while [ -n "$__pr_a" ] && [ -n "$__pr_b" ] &&
+          [ "${__pr_a%%/*}" = "${__pr_b%%/*}" ]; do
+        __pr_a=${__pr_a#*/}
+        __pr_b=${__pr_b#*/}
+    done
+    __pr_r=
+    while [ -n "$__pr_b" ]; do
+        __pr_r=$__pr_r../
+        __pr_b=${__pr_b#*/}
+    done
+    __pr_r=$__pr_r$__pr_a
+    __pr_r=${__pr_r%/}
+
+    set -- "${__pr_r:-.}" "$3"
+    unset __pr_a __pr_b __pr_r
+    shlibs.retvar "$2" "$1"
+}

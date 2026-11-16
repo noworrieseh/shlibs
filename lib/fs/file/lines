@@ -1,0 +1,31 @@
+shlibs.import data.array.clear
+shlibs.import data.array.push
+
+# fs.file.lines FILE ARRAY
+#
+# The lines of FILE (`-` for stdin) into the data.array.* array ARRAY (created, or emptied first), without
+# their newlines; a last line with no newline is kept, an empty file gives an empty data.array.
+# Status 0; 1 for an empty FILE name, a missing or unreadable file, or a directory; 2 for a bad ARRAY.
+#
+# Portable default (bash 3, zsh, sh): a read loop with one data.array.push per line.  bash 4 uses mapfile
+# (lines.bash).
+__fs_file_lines() {
+    [ -n "$1" ] || return 1
+    shlibs.isvarname "$2" || return 2
+    if [ "$1" != - ]; then
+        if [ -d "$1" ] || [ ! -r "$1" ]; then return 1; fi
+    fi
+    data.array.clear "$2"
+    if [ "$1" = - ]; then
+        __fs_file_lines_fd "$2"
+    else
+        __fs_file_lines_fd "$2" < "$1"
+    fi
+}
+
+__fs_file_lines_fd() {
+    while IFS= read -r __fln_l || [ -n "$__fln_l" ]; do
+        data.array.push "$1" "$__fln_l"
+    done
+    unset __fln_l
+}

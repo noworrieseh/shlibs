@@ -1,0 +1,14 @@
+
+shlibs.import fs.path.dirname fs.path.basename
+
+# fs.path.split PATH DIRVAR BASEVAR
+#
+# Store fs.path.dirname PATH in DIRVAR and fs.path.basename PATH in BASEVAR in one call (trailing slashes
+# ignored, so `a/b/` gives `a` and `b`; `/` gives `/` and `/`).  Both names are required.
+# Status 0; 1 for an empty PATH; 2 for a missing or bad variable name.
+__fs_path_split() {
+    [ -n "$1" ] || return 1
+    shlibs.isvarname "$2" && shlibs.isvarname "$3" || return 2
+    fs.path.dirname -- "$1" "$2"
+    fs.path.basename -- "$1" "$3"
+}

@@ -1,16 +1,16 @@
 
-shlibs.import array.clear array.push
+shlibs.import data.array.clear data.array.push
 
 # str.split STRING DELIMITER [ARRAYVAR]
 #
-# Split STRING at each DELIMITER.  The parts go into the array ARRAYVAR (an array.* array, which
+# Split STRING at each DELIMITER.  The parts go into the array ARRAYVAR (a data.array.* array, which
 # is replaced), or are printed one per line when ARRAYVAR is left out.  DELIMITER is literal text
 # (not a pattern) and may be several characters; empty parts are kept ("a,,b" is a, empty, b, and a
 # trailing DELIMITER gives a trailing empty part); an empty DELIMITER gives the whole string.
 # Returns 2 for a bad ARRAYVAR name.
 #
 # One file for every shell: the parts are collected in the function's own positional parameters,
-# the one list POSIX sh has, and then handed to array.push.
+# the one list POSIX sh has, and then handed to data.array.push.
 __str_split() {
     local __str_split_a __str_split_d __str_split_rest
     if [ -n "$3" ]; then
@@ -36,6 +36,6 @@ __str_split() {
         printf '%s\n' "$@"
         return 0
     fi
-    array.clear "$__str_split_a"
-    array.push "$__str_split_a" "$@"
+    data.array.clear "$__str_split_a"
+    data.array.push "$__str_split_a" "$@"
 }

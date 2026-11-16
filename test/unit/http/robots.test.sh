@@ -1,7 +1,7 @@
 # import: http.robots
-# import: array
+# import: data.array
 
-all() { array.join R '|' j; }
+all() { data.array.join R '|' j; }
 
 test_groups() {
     cat >robots.txt <<'X'
@@ -29,7 +29,7 @@ test_merged_groups() {
     http.robots robots.txt a R; all; assert_eq 'D/1|D/2' "$j"
 }
 test_missing_and_errors() {
-    assert_rc 1 "http.robots missing a R"; array.length R n; assert_eq 0 "$n"
+    assert_rc 1 "http.robots missing a R"; data.array.length R n; assert_eq 0 "$n"
     assert_rc 2 "http.robots robots.txt a 'bad name'"; assert_rc 2 "http.robots robots.txt a"
 }
 

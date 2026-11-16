@@ -1,5 +1,5 @@
 shlibs.import cmd._helpers
-shlibs.import file.statfield
+shlibs.import fs.file.statfield
 shlibs.import shlibs.printf
 
 # a carriage return, for the \r escape of --printf, made once when this file is sourced
@@ -63,7 +63,7 @@ __cmd_gnustat() {
     __cgs_out=
     __cgs_rc=0
     for __cgs_file in "$@"; do
-        if ! __file_statall "$__cgs_file" "$__cgs_L"; then
+        if ! __fs_file_statall "$__cgs_file" "$__cgs_L"; then
             printf "cmd.gnustat: cannot stat '%s'\n" "$__cgs_file" >&2
             __cgs_rc=1
             continue
@@ -108,7 +108,7 @@ __cmd_gnustat_render() {
             %) __cgs_t=% ;;
             a) __cgs_t=$__fst_perm
                while :; do case $__cgs_t in 0?*) __cgs_t=${__cgs_t#0} ;; *) break ;; esac; done ;;
-            A) __file_symmode; __cgs_t=$__fst_sym ;;
+            A) __fs_file_symmode; __cgs_t=$__fst_sym ;;
             f) __cmd_gnustat_typebits
                # the octal digits of __fst_perm by hand: zsh does not read a leading 0 as octal
                __cgs_c=$__fst_perm

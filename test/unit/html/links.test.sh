@@ -1,7 +1,7 @@
 # import: html.links
-# import: array
+# import: data.array
 
-all() { array.join L '|' j; }
+all() { data.array.join L '|' j; }
 
 test_links_in_order() {
     cat >p.html <<'X'
@@ -29,7 +29,7 @@ test_entities() {
 }
 test_no_links_and_errors() {
     printf 'plain text, no tags\n' >p.html
-    html.links p.html L; assert_eq 0 $?; array.length L n; assert_eq 0 "$n"
+    html.links p.html L; assert_eq 0 $?; data.array.length L n; assert_eq 0 "$n"
     assert_rc 1 "html.links missing L"
     assert_rc 2 "html.links p.html 'bad name'"
     assert_rc 2 "html.links p.html L 'bad name'"

@@ -1,20 +1,20 @@
 # import: http.parseurl
-# import: map
+# import: data.map
 
 test_parts() {
     http.parseurl 'HTTP://Example.com:8080/a/b?q=1#frag' U
-    map.get U scheme v; assert_eq http "$v"
-    map.get U host v; assert_eq Example.com "$v"
-    map.get U port v; assert_eq 8080 "$v"
-    map.get U path v; assert_eq '/a/b?q=1' "$v"
-    map.get U hosthdr v; assert_eq Example.com:8080 "$v"
+    data.map.get U scheme v; assert_eq http "$v"
+    data.map.get U host v; assert_eq Example.com "$v"
+    data.map.get U port v; assert_eq 8080 "$v"
+    data.map.get U path v; assert_eq '/a/b?q=1' "$v"
+    data.map.get U hosthdr v; assert_eq Example.com:8080 "$v"
 }
 test_default_ports_and_path() {
     http.parseurl https://example.com U
-    map.get U port v; assert_eq 443 "$v"
-    map.get U path v; assert_eq / "$v"
-    map.get U hosthdr v; assert_eq example.com "$v"
-    http.parseurl http://h:80/x U; map.get U hosthdr v; assert_eq h "$v"
+    data.map.get U port v; assert_eq 443 "$v"
+    data.map.get U path v; assert_eq / "$v"
+    data.map.get U hosthdr v; assert_eq example.com "$v"
+    http.parseurl http://h:80/x U; data.map.get U hosthdr v; assert_eq h "$v"
 }
 test_invalid() {
     assert_rc 1 "http.parseurl 'not a url' U"

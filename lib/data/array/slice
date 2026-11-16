@@ -1,0 +1,62 @@
+
+shlibs.import data.array.global
+
+# data.array.slice SRC START LEN DST
+#
+# Put the elements of SRC from index START, LEN of them, into DST (created, or replaced; DST may be
+# SRC).  START and LEN work as in str.sub and bash's ${a[@]:START:LEN}: a negative START counts from
+# the end, an empty LEN means "to the end", a negative LEN stops that many elements before the end,
+# and positions past either end are clamped.  An absent SRC counts as empty.  Status 2 for a bad
+# name or a START or LEN that is not an integer.
+#
+# __data_array_slice_range works out the positions in every shell; the default then copies element by
+# element (see declare), slice.bash with ${SRC[@]:START:LEN}.
+
+# __data_array_slice_int VALUE OUTVAR   status 0 when VALUE is an integer; its value (no leading zeros)
+# in OUTVAR
+__data_array_slice_int() {
+    case ${1#[+-]} in ''|*[!0123456789]*) return 1 ;; esac
+    local __arsi_v=${1#[+-]}
+    __arsi_v=${__arsi_v#"${__arsi_v%%[!0]*}"}
+    __arsi_v=${__arsi_v:-0}
+    case $1 in -*) __arsi_v=-$__arsi_v ;; esac
+    eval "$2=\$__arsi_v"
+}
+
+# __data_array_slice_range LENGTH START LEN STARTVAR LENVAR   the clamped start and length of the
+# slice, into STARTVAR and LENVAR; status 2 for a START or LEN that is not an integer
+__data_array_slice_range() {
+    local __arsr_s __arsr_l
+    __data_array_slice_int "$2" __arsr_s || return 2
+    [ "$__arsr_s" -ge 0 ] || __arsr_s=$(($1 + __arsr_s))
+    [ "$__arsr_s" -ge 0 ] || __arsr_s=0
+    [ "$__arsr_s" -le "$1" ] || __arsr_s=$1
+    if [ -z "$3" ]; then
+        __arsr_l=$(($1 - __arsr_s))
+    else
+        __data_array_slice_int "$3" __arsr_l || return 2
+        if [ "$__arsr_l" -lt 0 ]; then
+            __arsr_l=$(($1 + __arsr_l - __arsr_s))
+            [ "$__arsr_l" -ge 0 ] || __arsr_l=0
+        elif [ $((__arsr_s + __arsr_l)) -gt "$1" ]; then
+            __arsr_l=$(($1 - __arsr_s))
+        fi
+    fi
+    eval "$4=\$__arsr_s; $5=\$__arsr_l"
+}
+
+__data_array_slice() {
+    [ $# -eq 4 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    shlibs.isvarname "$4" || return 2
+    local __arsl_n __arsl_s __arsl_l __arsl_i __arsl_src=$1 __arsl_dst=$4
+    eval "__arsl_n=\${${1}__a_n:-0}"
+    __data_array_slice_range "$__arsl_n" "$2" "$3" __arsl_s __arsl_l || return 2
+    set --
+    __arsl_i=$__arsl_s
+    while [ "$__arsl_i" -lt $((__arsl_s + __arsl_l)) ]; do
+        eval "set -- \"\$@\" \"\$${__arsl_src}__a_$__arsl_i\""
+        __arsl_i=$((__arsl_i + 1))
+    done
+    __data_array_fill "$__arsl_dst" "$@"
+}

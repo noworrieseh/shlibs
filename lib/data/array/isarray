@@ -1,0 +1,13 @@
+
+# data.array.isarray NAME   status 0 if NAME is an array: one made by data.array.global (or data.array.clear,
+# data.array.copy ...), even an empty one; 1 if it is not (unset, an ordinary variable, a map); 2 for a
+# bad name.
+#
+# Portable default: an array NAME is the count variable NAME__a_n (see declare).
+__data_array_isarray() {
+    [ $# -eq 1 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    local __ari_x
+    eval "__ari_x=\${${1}__a_n+x}"
+    [ -n "$__ari_x" ]
+}

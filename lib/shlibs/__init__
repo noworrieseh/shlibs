@@ -8,13 +8,11 @@ shlibs.import shlibs.hasfunc
 shlibs.import shlibs.install
 shlibs.import shlibs.import
 shlibs.import shlibs.map
-shlibs.import shlibs.basename
 shlibs.import shlibs.register
 shlibs.import shlibs.hasmodule
 shlibs.import shlibs.retvar
 shlibs.import shlibs.printf   # after retvar: str and others store formatted text with it
 shlibs.import shlibs.compat
-shlibs.import shlibs.dirname
 shlibs.import shlibs.getfunc
 shlibs.import shlibs.pwd
 shlibs.import shlibs.parentshell

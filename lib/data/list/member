@@ -1,0 +1,26 @@
+
+shlibs.import data.array.length
+shlibs.import data.array.get
+shlibs.import data.array.clear
+shlibs.import data.array.slice
+
+# data.list.member VALUE LIST DST   the tail of LIST starting at the first element equal to VALUE,
+# in DST (created, or replaced).  Status 1 and DST empty when VALUE is absent.  As in Lisp,
+# VALUE is compared as text, not as a pattern.  DST may be LIST.
+__data_list_member() {
+    [ $# -eq 3 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    shlibs.isvarname "$3" || return 2
+    data.array.length "$2" __data_list_member_n || return $?
+    __data_list_member_i=0
+    while [ "$__data_list_member_i" -lt "$__data_list_member_n" ]; do
+        data.array.get "$2" "$__data_list_member_i" __data_list_member_v || return $?
+        if [ "$__data_list_member_v" = "$1" ]; then
+            data.array.slice "$2" "$__data_list_member_i" '' "$3"
+            return $?
+        fi
+        __data_list_member_i=$((__data_list_member_i + 1))
+    done
+    data.array.clear "$3"
+    return 1
+}

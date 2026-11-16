@@ -1,0 +1,8 @@
+
+shlibs.import data.array.get
+
+# data.list.nth LIST INDEX [OUTVAR]   the element at the 0-based INDEX, in OUTVAR or printed.
+# A negative INDEX counts from the end, as in data.array.get (-1 is the last element).
+__data_list_nth() {
+    data.array.get "$1" "$2" "$3"
+}

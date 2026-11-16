@@ -1,6 +1,0 @@
-
-# path.isabs PATH   status 0 when PATH starts with `/`, else 1 (an empty PATH is not absolute).
-__path_isabs() {
-    case $1 in /*) return 0 ;; esac
-    return 1
-}

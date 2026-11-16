@@ -1,0 +1,17 @@
+
+# data.map.delete NAME KEY
+shlibs.import data.map.common
+__data_map_delete() {
+    # data.map.ismap, inline on this hot path: a map is its key table NAME__tab
+    __data_map_check "$1" || return 2
+    eval "[ -n \"\${${1}__tab+x}\" ]" || return 2
+    eval "[ -z \"\${${1}__ro+x}\" ]" || return 1   # data.map.readonly
+    local __amx_id __amx_tab __amx_before __amx_after
+    __data_map_find "$1" "$2" __amx_id __amx_tab || return 0
+    eval "unset ${1}__${__amx_id}_v"
+    # cut "RS key US id" out of the table
+    __amx_before=${__amx_tab%%"$__as_RS$2$__as_US"*}
+    __amx_after=${__amx_tab#*"$__as_RS$2$__as_US"}
+    __amx_after=${__amx_after#"$__amx_id"}
+    eval "${1}__tab=\$__amx_before\$__amx_after"
+}

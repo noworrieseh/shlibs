@@ -1,5 +1,5 @@
 # import: docopt
-# import: map
+# import: data.map
 . "$TEST_ROOT/test/unit/docopt/_usage.sh"
 
 test_command_with_repeated_argument() {
@@ -210,7 +210,7 @@ test_argument_name_with_a_space() {
     assert_eq 0 "$?"
     dv '--out';        assert_eq o "$DV" "--out"
     dv '<input file>'; assert_eq v "$DV" "<input file>"
-    array.get DOCOPT_NAMES 1 _n; assert_eq '<input file>' "$_n" "DOCOPT_NAMES keeps the space"
+    data.array.get DOCOPT_NAMES 1 _n; assert_eq '<input file>' "$_n" "DOCOPT_NAMES keeps the space"
 }
 
 test_short_option_with_attached_value() {
@@ -233,7 +233,7 @@ test_usage_only_flag_before_an_argument() {
 # ---- Python docopt semantics ------------------------------------------------
 
 # dt KEY: DT = DOCOPT_TYPE[KEY]
-dt() { map.get DOCOPT_TYPE "$1" DT; }
+dt() { data.map.get DOCOPT_TYPE "$1" DT; }
 
 test_types_follow_python() {
     docopt.parse $'Usage: p [-v...] [--name=<n>] [--level=<l>] go <x> [<y>...]\n\nOptions:\n  --level=<l>  L [default: 3]\n' -vv go X
@@ -249,8 +249,8 @@ test_types_follow_python() {
 test_only_usage_and_shortcut_options_are_in_the_result() {
     docopt.parse $'Usage: p [-a]\n\nOptions:\n  -a  A\n  -b  B\n'
     assert_eq 0 "$?"
-    assert_ok 'map.has DOCOPT -a'
-    assert_fails 'map.has DOCOPT -b'
+    assert_ok 'data.map.has DOCOPT -a'
+    assert_fails 'data.map.has DOCOPT -b'
 }
 
 test_options_shortcut_excludes_usage_only_options() {

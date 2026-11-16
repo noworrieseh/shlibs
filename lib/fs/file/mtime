@@ -1,0 +1,9 @@
+shlibs.import fs.file.statfield
+
+# fs.file.mtime FILE [OUTVAR]   when FILE was last modified, in seconds since the epoch (fs.file.statfield
+# mtime).  Status 0; 1 when FILE does not exist; 2 for a bad OUTVAR.
+__fs_file_mtime() {
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -n "$1" ] || return 1
+    fs.file.statfield mtime "$1" "$2"
+}

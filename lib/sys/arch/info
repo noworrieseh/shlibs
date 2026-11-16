@@ -1,0 +1,190 @@
+
+# sys.arch.info                  load the read-only map SYS_ARCHINFO (lib/data/map), once
+# sys.arch.info KEY [OUTVAR]     one value, in OUTVAR or printed; KEY is name, bits, endian, distro or os
+# sys.arch.info map MAPVAR       copy SYS_ARCHINFO into a new map MAPVAR (a writable copy)
+#
+# Keys:
+#   name     sys.arch.name: amd64, arm64, 386, armv7, ppc, ppc64, ppc64le, or the uname -m name as is
+#   bits     sys.arch.bits: 64, 32
+#   endian   sys.arch.endian: little, big
+#   distro   sys.distro: Linux distribution name
+#   os       sys.os: linux, macos, windows (msys, cygwin, mingw), bsd (free, open, net, dragonfly),
+#            solaris (and illumos), haiku
+# A value that cannot be worked out is "unknown". SYS_ARCHINFO can also be read directly, after a
+# call, with data.map.get SYS_ARCHINFO KEY [OUTVAR].
+#
+# Status 0; 1 when the value asked for (KEY), or any value (no argument, map), is unknown; 2 for a
+# first argument that is not name, bits, endian, distro, os or map, a bad OUTVAR, a missing, bad or taken
+# MAPVAR (data.map.global refuses a taken name), or more than two arguments.
+#
+# The first call reads uname -m (plus getconf LONG_BIT or od(1) only for a name the tables below do
+# not know) and $OSTYPE (or uname -s where the shell does not set it: sh), fills SYS_ARCHINFO and makes
+# it read-only with data.map.readonly: data.map.set and the other writes return 1 and change nothing. Later calls
+# only read it. SYS_ARCHINFO is reserved for this. sys.os, sys.distro, sys.arch.name, sys.arch.bits,
+# sys.arch.endian and the predicates sys.arch.is64, sys.arch.is32, sys.arch.little and sys.arch.big are
+# sys.arch.info KEY.
+
+shlibs.import data.map
+
+# __sys_os_norm RAW   map a uname -s or $OSTYPE string to a sys.os name in __sys_os_n.
+# Status 0, or 1 for "unknown".
+__sys_os_norm() {
+    case $1 in
+        [Ll]inux*)                      __sys_os_n=linux ;;
+        [Dd]arwin*)                     __sys_os_n=macos ;;
+        [Mm][Ss][Yy][Ss]*|[Cc][Yy][Gg][Ww][Ii][Nn]*|[Mm][Ii][Nn][Gg][Ww]*|[Ww]indows*)
+                                        __sys_os_n=windows ;;
+        *[Bb][Ss][Dd]*|[Dd]ragon[Ff]ly*) __sys_os_n=bsd ;;
+        [Ss]un[Oo][Ss]*|[Ss]olaris*)    __sys_os_n=solaris ;;
+        [Hh]aiku*)                      __sys_os_n=haiku ;;
+        *)                              __sys_os_n=unknown; return 1 ;;
+    esac
+    return 0
+}
+
+# __sys_arch_norm RAW   map a uname -m string to a sys.arch.name in __sys_arch_n.
+# Status 0, or 1 for "unknown".
+__sys_arch_norm() {
+    case $1 in
+        x86_64|amd64)            __sys_arch_n=amd64 ;;
+        aarch64|arm64)           __sys_arch_n=arm64 ;;
+        i[3456]86|x86)           __sys_arch_n=386 ;;
+        armv7*)                  __sys_arch_n=armv7 ;;
+        Power*|ppc|powerpc)      __sys_arch_n=ppc ;;
+        ppc64|powerpc64)         __sys_arch_n=ppc64 ;;
+        ppc64le|powerpc64le)     __sys_arch_n=ppc64le ;;
+        '')                      __sys_arch_n=unknown; return 1 ;;
+        *)                       __sys_arch_n=$1 ;;
+    esac
+    return 0
+}
+
+# __sys_bits_norm NAME   64 or 32 for a sys.arch.name, in __sys_bits_n; status 1 (and empty) if unknown
+__sys_bits_norm() {
+    case $1 in
+        amd64|arm64|aarch64*|*64|*64le|*64el|*64be|s390x|alpha)
+            __sys_bits_n=64 ;;
+        386|armv*|arm|armel|ppc|powerpc|mips|mipsel|mipseb|s390|sparc|riscv32|m68k|sh4|hppa)
+            __sys_bits_n=32 ;;
+        *)  __sys_bits_n=; return 1 ;;
+    esac
+    return 0
+}
+
+# __sys_endian_norm NAME   little or big for a sys.arch.name, in __sys_endian_n; status 1 (and empty)
+# if unknown. The explicit big-endian suffixes come first: armeb would otherwise match armv*.
+__sys_endian_norm() {
+    case $1 in
+        *_be|*eb|armv*b|ppc|powerpc|ppc64|powerpc64|s390|s390x|sparc*|mips|mips64|m68k|hppa*|parisc*)
+            __sys_endian_n=big ;;
+        amd64|386|arm64|aarch64|armv*|arm|armel|*le|*el|riscv*|loongarch*|alpha|ia64|sh4)
+            __sys_endian_n=little ;;
+        *)  __sys_endian_n=; return 1 ;;
+    esac
+    return 0
+}
+
+# __sys_distro_norm   Linux distribution name from /etc/os-release, in __sys_distro_n.
+__sys_distro_norm() {
+    __sys_distro_n=linux
+    [ -r /etc/os-release ] || return 0
+    while IFS= read -r __sys_distro_l; do
+        case "$__sys_distro_l" in
+            ID=*)      __sys_distro_d=${__sys_distro_l#ID=} ;;
+            ID_LIKE=*) __sys_distro_d=${__sys_distro_l#ID_LIKE=} ;;
+            *)         continue ;;
+        esac
+        case $__sys_distro_d in
+            *\"*) __sys_distro_d=${__sys_distro_d#\"}; __sys_distro_d=${__sys_distro_d%\"} ;;
+        esac
+        case $__sys_distro_d in
+            debian)    __sys_distro_n=debian ;;
+            ubuntu)    __sys_distro_n=ubuntu ;;
+            linuxmint) __sys_distro_n=linuxmint ;;
+            fedora)    __sys_distro_n=fedora ;;
+            redhat|rhel) __sys_distro_n=redhat ;;
+            centos)    __sys_distro_n=centos ;;
+            rocky)     __sys_distro_n=rocky ;;
+            almalinux) __sys_distro_n=almalinux ;;
+            arch)      __sys_distro_n=arch ;;
+            alpine)    __sys_distro_n=alpine ;;
+            *)         __sys_distro_n=linux ;;
+        esac
+    done < /etc/os-release
+    unset __sys_distro_l __sys_distro_d
+    return 0
+}
+
+# __sys_arch_info_load [RAW [OSRAW]]   fill SYS_ARCHINFO, once, and make it read-only. With RAW (a
+# uname -m string, possibly empty) it reloads from RAW instead of uname, and with OSRAW (a uname -s or
+# $OSTYPE string) takes the OS from it instead of $OSTYPE or uname -s. Tests set __sys_arch_info_rw
+# first so the map stays writable and can be reloaded (a read-only map cannot be).
+__sys_arch_info_load() {
+    if [ $# -eq 0 ]; then
+        [ -n "$__sys_arch_info_ok" ] && return 0
+        __sys_arch_norm "$(uname -m 2>/dev/null)"
+    else
+        __sys_arch_norm "$1"
+    fi
+    __sys_bits_norm "$__sys_arch_n" || __sys_bits_n=$(getconf LONG_BIT 2>/dev/null)
+    case $__sys_bits_n in
+        32|64) ;;
+        *)     __sys_bits_n=unknown ;;
+    esac
+    if ! __sys_endian_norm "$__sys_arch_n"; then
+        # od -t x2 reads two bytes in native order: 0001 little-endian, 0100 big-endian
+        case $(printf '\001\000' | od -An -tx2 2>/dev/null) in
+            *0001*) __sys_endian_n=little ;;
+            *0100*) __sys_endian_n=big ;;
+            *)      __sys_endian_n=unknown ;;
+        esac
+    fi
+    __sys_distro_norm
+    if [ -z "$__sys_arch_info_made" ]; then
+        data.map.global SYS_ARCHINFO
+        __sys_arch_info_made=1
+    fi
+    data.map.set SYS_ARCHINFO name "$__sys_arch_n"
+    data.map.set SYS_ARCHINFO bits "$__sys_bits_n"
+    data.map.set SYS_ARCHINFO endian "$__sys_endian_n"
+    data.map.set SYS_ARCHINFO distro "$__sys_distro_n"
+    if [ $# -ge 2 ]; then
+        __sys_os_norm "$2"
+    else
+        __sys_os_norm "${OSTYPE:-$(uname -s 2>/dev/null)}"
+    fi
+    __sys_arch_info_os=$__sys_os_n
+    data.map.set SYS_ARCHINFO os "$__sys_arch_info_os"
+    __sys_arch_info_rc=0
+    case " $__sys_arch_n $__sys_bits_n $__sys_endian_n $__sys_arch_info_os " in
+        *' unknown '*) __sys_arch_info_rc=1 ;;
+    esac
+    [ -n "$__sys_arch_info_rw" ] || data.map.readonly SYS_ARCHINFO
+    __sys_arch_info_ok=1
+}
+
+__sys_arch_info() {
+    __sys_arch_info_load
+    [ $# -le 2 ] || return 2
+    case $1 in
+        '')
+            [ $# -eq 0 ] || return 2
+            return "$__sys_arch_info_rc"
+            ;;
+        name|bits|endian|distro|os)
+            [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+            data.map.get SYS_ARCHINFO "$1" __sys_arch_info_v
+            if [ -n "$2" ]; then
+                eval "$2=\$__sys_arch_info_v"
+            else
+                printf '%s\n' "$__sys_arch_info_v"
+            fi
+            [ "$__sys_arch_info_v" != unknown ]
+            ;;
+        map)
+            data.map.copy SYS_ARCHINFO "$2" || return 2   # also refuses a missing, bad or taken name
+            return "$__sys_arch_info_rc"
+            ;;
+        *)  return 2 ;;
+    esac
+}

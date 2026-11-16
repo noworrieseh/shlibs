@@ -1,0 +1,5 @@
+
+shlibs.import data.list.cdr
+
+# data.list.rest LIST DST   another name for data.list.cdr (the alias goes to the same function).
+SHLIBS_ALIAS=__data_list_cdr

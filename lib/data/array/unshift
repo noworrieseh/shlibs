@@ -1,0 +1,22 @@
+
+# Portable default: see declare.
+__data_array_unshift() {
+    shlibs.isvarname "$1" || return 2
+    local __arus_name=$1 __arus_k __arus_n __arus_i
+    shift
+    __arus_k=$#
+    [ "$__arus_k" -gt 0 ] || return 0
+    eval "__arus_n=\${${__arus_name}__a_n:-0}"
+    __arus_i=$((__arus_n - 1))
+    while [ "$__arus_i" -ge 0 ]; do
+        eval "${__arus_name}__a_$((__arus_i + __arus_k))=\$${__arus_name}__a_$__arus_i"
+        __arus_i=$((__arus_i - 1))
+    done
+    __arus_i=0
+    while [ $# -gt 0 ]; do
+        eval "${__arus_name}__a_$__arus_i=\$1"
+        __arus_i=$((__arus_i + 1))
+        shift
+    done
+    eval "${__arus_name}__a_n=$((__arus_n + __arus_k))"
+}

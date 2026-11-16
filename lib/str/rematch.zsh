@@ -1,7 +1,7 @@
 
 # See rematch.  zsh: $MATCH is the match and $match the groups.  An invalid regex makes [[ =~ ]]
 # return 1, as no match does; the check str.regex uses (regex.zsh) tells them apart.
-shlibs.import str.regex array.clear array.push
+shlibs.import str.regex data.array.clear data.array.push
 
 __str_rematch() {
     local __str_rematch_x
@@ -17,6 +17,6 @@ __str_rematch() {
     # empty word
     __str_rematch_m=("$MATCH")
     (( ${#match} )) && __str_rematch_m+=("${match[@]}")
-    array.clear "$3"
-    array.push "$3" "${__str_rematch_m[@]}"
+    data.array.clear "$3"
+    data.array.push "$3" "${__str_rematch_m[@]}"
 }

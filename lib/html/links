@@ -1,5 +1,5 @@
 
-shlibs.import array.clear array.push
+shlibs.import data.array.clear data.array.push
 
 # html.links FILE ARRAY [BASEVAR]   the links in the HTML file FILE: the value of every href and src
 # attribute, in document order, into ARRAY (created or replaced), with the entities &amp; &lt; &gt;
@@ -18,7 +18,7 @@ __html_links() {
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
     [ -f "$1" ] && [ -r "$1" ] || return 1
     __html_l_arr=$2 __html_l_base= __html_l_hasbase=0 __html_l_skip=
-    array.clear "$2"
+    data.array.clear "$2"
     while IFS= read -r __html_l_seg || [ -n "$__html_l_seg" ]; do
         __html_l_tag=${__html_l_seg%%>*}
         case $__html_l_skip in
@@ -99,7 +99,7 @@ __html_l_parse() {
                 if [ "$__html_l_hasbase" = 0 ]; then
                     __html_l_base=$__html_l_av __html_l_hasbase=1
                 fi ;;
-            *) array.push "$__html_l_arr" "$__html_l_av" ;;
+            *) data.array.push "$__html_l_arr" "$__html_l_av" ;;
         esac
     done
 }

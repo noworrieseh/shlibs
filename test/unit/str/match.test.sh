@@ -1,8 +1,8 @@
 # import: str.match
 
 test_glob_must_match_the_whole_string() {
-    assert_ok "str.match file.txt '*.txt'"
-    assert_fails "str.match file.txt.bak '*.txt'"
+    assert_ok "str.match fs.file.txt '*.txt'"
+    assert_fails "str.match fs.file.txt.bak '*.txt'"
     assert_ok "str.match abc 'a?c'"
     assert_ok "str.match b '[abc]'"
     assert_fails "str.match d '[abc]'"
@@ -15,4 +15,4 @@ test_wrong_number_of_arguments() { assert_rc 2 "str.match a"; }
 
 # ---- performance ------------------------------------------------------------
 
-test_perf() { assert_perf 50 500 "str.match file.txt '*.txt'"; }
+test_perf() { assert_perf 50 500 "str.match fs.file.txt '*.txt'"; }

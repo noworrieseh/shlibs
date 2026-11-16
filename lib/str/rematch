@@ -1,10 +1,10 @@
 
-shlibs.import array.clear array.push str.split shlibs.printf
+shlibs.import data.array.clear data.array.push str.split shlibs.printf
 
 # str.rematch STRING REGEX ARRAYVAR
 #
 # Match STRING against the extended regular expression REGEX, like str.regex, but put the whole
-# match and every capture group into the array.* array ARRAYVAR (replaced): element 0 is the
+# match and every capture group into the data.array.* array ARRAYVAR (replaced): element 0 is the
 # match, 1 the first group, and so on; a group that took part in no match is empty.  Status 0 on a
 # match, 1 when there is none (ARRAYVAR is left alone), 2 for a bad ARRAYVAR name, a bad REGEX, or
 # not exactly three arguments.

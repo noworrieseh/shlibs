@@ -1,5 +1,5 @@
 
-shlibs.import array map str.lower str.base64enc net.deadline net.exchange net.tlsexchange
+shlibs.import data.array data.map str.lower str.base64enc net.deadline net.exchange net.tlsexchange
 shlibs.import cmd.cat cmd.wc cmd.mktemp shlibs.printf time.now str.upper
 shlibs.import http.parseurl http.resolve http.cleanup http.header
 
@@ -9,8 +9,8 @@ shlibs.import http.parseurl http.resolve http.cleanup http.header
 # the whole response; with -L, follow redirects.  Results, kept until the next call:
 #   HTTP_STATUS      the status code of the final response ("200")
 #   HTTP_URL         the final URL (after redirects)
-#   HTTP_HEADERS     array.* array: the final response's status line, then its header lines
-#   HTTP_ALLHEADERS  array.* array: every response's status and header lines, each followed by an
+#   HTTP_HEADERS     data.array.* array: the final response's status line, then its header lines
+#   HTTP_ALLHEADERS  data.array.* array: every response's status and header lines, each followed by an
 #                    empty element (what curl -D writes)
 #   HTTP_BODY        the path of a file with the decoded body; remove it with http.cleanup
 #   HTTP_SIZE        the body's size in bytes
@@ -48,11 +48,11 @@ shlibs.printf __http_cr '\r'
 shlibs.printf __http_tab '\t'
 HTTP_STATUS= HTTP_URL= HTTP_ERROR= HTTP_BODY= HTTP_SIZE=0 HTTP_UNVERIFIED=0
 __http_ka_key= __http_ka_chains=
-array.clear __http_ka_pids
-array.clear __http_ka_vfiles
-array.clear HTTP_HEADERS
-array.clear HTTP_ALLHEADERS
-array.clear __http_reqh
+data.array.clear __http_ka_pids
+data.array.clear __http_ka_vfiles
+data.array.clear HTTP_HEADERS
+data.array.clear HTTP_ALLHEADERS
+data.array.clear __http_reqh
 
 __http_tmp() { # VAR
     cmd.mktemp --var "$1" -p "" shlibs-http.XXXXXXXXXX || { HTTP_ERROR='could not create a temporary file'; return 1; }
@@ -84,16 +84,16 @@ __http_lc() { str.lower "$1" __http_l; }
 __http_split() {
     exec 4<"$1" || return 1
     while :; do
-        array.clear HTTP_HEADERS
+        data.array.clear HTTP_HEADERS
         IFS= read -r __http_line <&4 || { exec 4<&-; return 1; }
         __http_line=${__http_line%"$__http_cr"}
         __http_status_line=$__http_line
-        array.push HTTP_HEADERS "$__http_line"
+        data.array.push HTTP_HEADERS "$__http_line"
         __http_line=x
         while IFS= read -r __http_line <&4; do
             __http_line=${__http_line%"$__http_cr"}
             [ -n "$__http_line" ] || break
-            array.push HTTP_HEADERS "$__http_line"
+            data.array.push HTTP_HEADERS "$__http_line"
         done
         [ -z "$__http_line" ] || { exec 4<&-; return 1; }
         __http_code=${__http_status_line#* }
@@ -233,10 +233,10 @@ __http_save_cookies() {
     __http_sc_host=$1
     __http_sc_dpath=${2%/*}
     [ -n "$__http_sc_dpath" ] || __http_sc_dpath=/
-    array.length HTTP_HEADERS __http_sc_n
+    data.array.length HTTP_HEADERS __http_sc_n
     __http_sc_i=1
     while [ "$__http_sc_i" -lt "$__http_sc_n" ]; do
-        array.get HTTP_HEADERS "$__http_sc_i" __http_sc_h
+        data.array.get HTTP_HEADERS "$__http_sc_i" __http_sc_h
         __http_sc_i=$((__http_sc_i + 1))
         __http_lc "${__http_sc_h%%:*}"
         [ "$__http_l" = set-cookie ] || continue
@@ -310,10 +310,10 @@ Connection: $__http_connhdr$__http_cr
 "
     __http_cookies "$__http_u_host" "${__http_u_path%%\?*}" "$__http_u_scheme"
     __http_has_ck=0 __http_has_ct=0 __http_has_cl=0
-    array.length __http_reqh __http_n
+    data.array.length __http_reqh __http_n
     __http_i=0
     while [ "$__http_i" -lt "$__http_n" ]; do
-        array.get __http_reqh "$__http_i" __http_h
+        data.array.get __http_reqh "$__http_i" __http_h
         __http_i=$((__http_i + 1))
         __http_lc "$__http_h"
         case $__http_l in
@@ -413,7 +413,7 @@ __HTTP_EOF__
     [ -s "$__http_raw" ] || { __http_fail "empty response from $__http_u_host:$__http_u_port"; return 1; }
     HTTP_ERROR=
     __http_split "$__http_raw" "$__http_bodyf" || { __http_fail "${HTTP_ERROR:-could not parse the response}"; return 1; }
-    array.get HTTP_HEADERS 0 __http_status_line
+    data.array.get HTTP_HEADERS 0 __http_status_line
     HTTP_STATUS=${__http_status_line#* }
     HTTP_STATUS=${HTTP_STATUS%% *}
     case $__http_status_line in
@@ -425,10 +425,10 @@ __HTTP_EOF__
     esac
 
     __http_te= __http_cl= __http_te_n=0 __http_cl_seen=0
-    array.length HTTP_HEADERS __http_n
+    data.array.length HTTP_HEADERS __http_n
     __http_i=1
     while [ "$__http_i" -lt "$__http_n" ]; do
-        array.get HTTP_HEADERS "$__http_i" __http_h
+        data.array.get HTTP_HEADERS "$__http_i" __http_h
         __http_i=$((__http_i + 1))
         __http_lc "$__http_h"
         case $__http_l in
@@ -573,8 +573,8 @@ __http_ka_startverify() {
     else
         ( __tls_detach; __tls_verify; printf '%s\n%s\n' "$?" "$TLS_ERROR" >"$__http_ka_vf" ) &
     fi
-    array.push __http_ka_pids "$!"
-    array.push __http_ka_vfiles "$__http_ka_vf"
+    data.array.push __http_ka_pids "$!"
+    data.array.push __http_ka_vfiles "$__http_ka_vf"
     HTTP_UNVERIFIED=1
 }
 
@@ -582,11 +582,11 @@ __http_ka_startverify() {
 __http_verify() {
     __http_v_rc=0
     HTTP_ERROR=
-    array.length __http_ka_pids __http_v_n
+    data.array.length __http_ka_pids __http_v_n
     __http_v_i=0
     while [ "$__http_v_i" -lt "$__http_v_n" ]; do
-        array.get __http_ka_pids "$__http_v_i" __http_v_pid
-        array.get __http_ka_vfiles "$__http_v_i" __http_v_f
+        data.array.get __http_ka_pids "$__http_v_i" __http_v_pid
+        data.array.get __http_ka_vfiles "$__http_v_i" __http_v_f
         __http_v_i=$((__http_v_i + 1))
         wait "$__http_v_pid" 2>/dev/null
         __http_v_s= __http_v_e=
@@ -597,8 +597,8 @@ __http_verify() {
             HTTP_ERROR="certificate check failed: ${__http_v_e:-no result}"
         fi
     done
-    array.clear __http_ka_pids
-    array.clear __http_ka_vfiles
+    data.array.clear __http_ka_pids
+    data.array.clear __http_ka_vfiles
     HTTP_UNVERIFIED=0
     if [ "$__http_v_rc" != 0 ]; then
         __http_ka_chains=
@@ -628,12 +628,12 @@ __http_fetch() {
     __http_opt_agent=shlibs-http/1.0 __http_opt_follow=0 __http_opt_max=10 __http_opt_insecure=0
     __http_opt_ca= __http_opt_proxy= __http_opt_ct= __http_opt_mt= __http_opt_cookie= __http_opt_jar=
     __http_opt_engine=openssl __http_opt_verbose=0 __http_opt_keep=0
-    array.clear __http_reqh
+    data.array.clear __http_reqh
     OPTIND=1
     while getopts ":X:H:d:f:u:A:LM:kC:x:c:m:b:j:T:vK" __http_opt; do
         case $__http_opt in
             X) __http_opt_method=$OPTARG ;;
-            H) array.push __http_reqh "$OPTARG" ;;
+            H) data.array.push __http_reqh "$OPTARG" ;;
             d) __http_opt_data=$OPTARG; __http_opt_dataset=1 ;;
             f) __http_opt_file=$OPTARG ;;
             u) __http_opt_auth=$OPTARG ;;
@@ -664,10 +664,10 @@ __http_fetch() {
     [ -z "$__http_opt_ct" ] || { __net_secs_to_ms "$__http_opt_ct"; [ "$__net_ms" -gt 0 ] || __http_opt_ct=; }
     [ -z "$__http_opt_mt" ] || { __net_secs_to_ms "$__http_opt_mt"; [ "$__net_ms" -gt 0 ] || __http_opt_mt=; }
     case $__http_opt_method in *[[:space:]]*) return 2 ;; esac
-    array.length __http_reqh __http_n
+    data.array.length __http_reqh __http_n
     __http_i=0
     while [ "$__http_i" -lt "$__http_n" ]; do
-        array.get __http_reqh "$__http_i" __http_h
+        data.array.get __http_reqh "$__http_i" __http_h
         case $__http_h in *"$__http_cr"*|*'
 '*) return 2 ;; esac
         __http_i=$((__http_i + 1))
@@ -677,8 +677,8 @@ __http_fetch() {
     __http_url=$1
     http.cleanup
     HTTP_STATUS= HTTP_URL= HTTP_ERROR= HTTP_SIZE=0
-    array.clear HTTP_HEADERS
-    array.clear HTTP_ALLHEADERS
+    data.array.clear HTTP_HEADERS
+    data.array.clear HTTP_ALLHEADERS
     __http_own_data=0
     __http_dataf=
     if [ -n "$__http_opt_file" ]; then
@@ -703,14 +703,14 @@ __http_fetch() {
         [ "$__http_redirects" -gt 0 ] || __http_auth_origin=$__http_u_scheme://$__http_u_host:$__http_u_port
         __http_pick_proxy
         __http_once "$__http_url" || __http_done 1 || return 1
-        array.length HTTP_HEADERS __http_n
+        data.array.length HTTP_HEADERS __http_n
         __http_i=0
         while [ "$__http_i" -lt "$__http_n" ]; do
-            array.get HTTP_HEADERS "$__http_i" __http_h
-            array.push HTTP_ALLHEADERS "$__http_h"
+            data.array.get HTTP_HEADERS "$__http_i" __http_h
+            data.array.push HTTP_ALLHEADERS "$__http_h"
             __http_i=$((__http_i + 1))
         done
-        array.push HTTP_ALLHEADERS ''
+        data.array.push HTTP_ALLHEADERS ''
         [ "$__http_opt_verbose" = 0 ] || printf '< %s\n' "$__http_status_line" >&2
         if [ "$__http_opt_follow" = 1 ]; then
             case $HTTP_STATUS in

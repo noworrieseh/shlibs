@@ -1,0 +1,16 @@
+
+# Portable default: see declare.
+__data_array_reverse() {
+    shlibs.isvarname "$1" || return 2
+    local __arv_n __arv_i=0 __arv_j __arv_a __arv_b
+    eval "__arv_n=\${${1}__a_n:-0}"
+    __arv_j=$((__arv_n - 1))
+    while [ "$__arv_i" -lt "$__arv_j" ]; do
+        eval "__arv_a=\$${1}__a_$__arv_i"
+        eval "__arv_b=\$${1}__a_$__arv_j"
+        eval "${1}__a_$__arv_i=\$__arv_b"
+        eval "${1}__a_$__arv_j=\$__arv_a"
+        __arv_i=$((__arv_i + 1))
+        __arv_j=$((__arv_j - 1))
+    done
+}

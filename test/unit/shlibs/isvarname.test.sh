@@ -1,7 +1,7 @@
 # import: shlibs.isvarname
 
 test_valid_names() {
-    for _n in a A _ _a a1 a_b ABC_123 __map_x x9_; do
+    for _n in a A _ _a a1 a_b ABC_123 __data_map_x x9_; do
         assert_ok 'shlibs.isvarname "$_n"' "[$_n]"
     done
 }

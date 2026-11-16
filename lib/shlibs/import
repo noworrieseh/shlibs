@@ -24,7 +24,7 @@ __shlibs_import_register() {
         shlibs.log "SOURCE ${FILE}"
         # SHLIBS_ALIAS belongs to the file being sourced: keep an outer import's value (a file may
         # set it and then import something) and put it back afterwards, so that a module this file
-        # imports cannot leave its own SHLIBS_ALIAS (map.local's `local -A`) for this one
+        # imports cannot leave its own SHLIBS_ALIAS (data.map.local's `local -A`) for this one
         local __sir_had=${SHLIBS_ALIAS+x} __sir_outer=${SHLIBS_ALIAS-}
         unset SHLIBS_ALIAS
 

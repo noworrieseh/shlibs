@@ -1,5 +1,5 @@
 # import: cmd.wget
-# import: file.mtime
+# import: fs.file.mtime
 . "$TEST_ROOT/test/support/net.sh"
 
 setup() { net_have_python && http_server; }
@@ -56,7 +56,7 @@ test_mirror_and_update() {
     assert_eq "$h/robots.txt $h/site/sub/deep.html $h/site/sub/deeper.txt $h/site/sub/index.html " "$(files out)"
     assert_contains "$ERR" "cmd.wget: 'out/$h/site/sub/deeper.txt' saved [11]"
     assert_contains "$ERR" 'downloaded 3 files, 0 not modified'
-    file.mtime "out/$h/site/sub/deeper.txt" m; assert_eq 784111777 "$m" "the server's time"
+    fs.file.mtime "out/$h/site/sub/deeper.txt" m; assert_eq 784111777 "$m" "the server's time"
     run "cmd.wget -m -np -P out '$(u /site/sub/)'"
     assert_eq 0 "$RC"; assert_contains "$ERR" 'downloaded 0 files, 3 not modified'
 }
@@ -67,9 +67,9 @@ test_robots_off() {
 }
 test_timestamping_one_file() {
     need && return 0
-    cmd.wget -q -N "$(u /site/sub/deeper.txt)"; file.mtime deeper.txt m; assert_eq 784111777 "$m"
+    cmd.wget -q -N "$(u /site/sub/deeper.txt)"; fs.file.mtime deeper.txt m; assert_eq 784111777 "$m"
     run "cmd.wget -N '$(u /site/sub/deeper.txt)'"; assert_eq 0 "$RC"; assert_contains "$ERR" "not modified on server"
-    cmd.wget -q "$(u /site/sub/deeper.txt)"; file.mtime deeper.txt m; assert_eq 784111777 "$m" "Last-Modified is kept without -N too"
+    cmd.wget -q "$(u /site/sub/deeper.txt)"; fs.file.mtime deeper.txt m; assert_eq 784111777 "$m" "Last-Modified is kept without -N too"
 }
 test_recursive_errors() {
     run "cmd.wget -r -O x http://h/"; assert_eq 2 "$RC"; assert_contains "$ERR" '-O cannot be used'

@@ -4,7 +4,7 @@
 #   test/run.sh [-s "SHELLS"] [-p SCALE] [-P] [-v] [-x] [-l] [SELECTOR...]
 #   test/run.sh -b [-s "SHELLS"] [LIBRARY...]
 #
-#   SELECTOR   a module (map) or one function (map.get); default: everything
+#   SELECTOR   a module (map) or one function (data.map.get); default: everything
 #   -b         run the benchmarks in test/bench/<library>.bench.sh instead of the
 #              unit tests, and show their figures (implies -v)
 #   -s SHELLS  shells to use, e.g. "zsh bash" (default: all in test/shells.conf)
@@ -62,14 +62,22 @@ if [ "$BENCH" -eq 1 ]; then
         [ -f "$f" ] && FILES+=("$f")
     done
 elif [ $# -eq 0 ]; then
-    for f in test/unit/*/*.test.sh; do [ -f "$f" ] && FILES+=("$f"); done
+    for f in test/unit/*/*.test.sh test/unit/*/*/*.test.sh; do [ -f "$f" ] && FILES+=("$f"); done
 else
     for sel in "$@"; do
         mod=${sel%%.*}
         if [ "$mod" = "$sel" ]; then
-            matches=(test/unit/"$mod"/*.test.sh)
+            matches=(test/unit/"$mod"/*.test.sh test/unit/"$mod"/*/*.test.sh)
         else
-            matches=(test/unit/"$mod"/"${sel#*.}".test.sh)
+            rest=${sel#*.}
+            if [ -d "test/unit/$mod/$rest" ]; then
+                matches=(test/unit/"$mod"/"$rest"/*.test.sh)
+            else
+                case $rest in
+                    *.*) sub=${rest%.*}; func=${rest##*.}; matches=(test/unit/"$mod"/"$sub"/"$func".test.sh) ;;
+                    *)   matches=(test/unit/"$mod"/"$rest".test.sh) ;;
+                esac
+            fi
         fi
         found=0
         for f in "${matches[@]}"; do [ -f "$f" ] && { FILES+=("$f"); found=1; }; done

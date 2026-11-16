@@ -1,0 +1,13 @@
+
+shlibs.log "Entered"
+
+shlibs.import sys.arch.info  # name, bits, endian, distro, os; the rest read it
+shlibs.import sys.arch.name
+shlibs.import sys.arch.bits
+shlibs.import sys.arch.endian
+shlibs.import sys.arch.is64
+shlibs.import sys.arch.is32
+shlibs.import sys.arch.little
+shlibs.import sys.arch.big
+
+shlibs.log "Done"

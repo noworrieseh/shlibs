@@ -1,0 +1,60 @@
+
+shlibs.import fs.path.dirname fs.path.basename
+
+# fs.path.realpath PATH [OUTVAR]
+#
+# The absolute physical path of PATH, every symlink resolved (realpath(1) without -e or -m): PATH
+# must exist, except that its last component may be missing when the directory holding it exists
+# (`dir/new.txt`).  Unlike the rest of lib/fs/path this reads the filesystem.
+# Status 0; 1 for an empty PATH, a directory that does not exist or cannot be entered, or a chain of
+# more than 40 symlinks; 2 for a bad OUTVAR name.
+#
+# Default (bash and sh).  A symlink in the last component is followed with readlink, the one process
+# (run only when that component is a link, never for a plain file or directory); the directory part
+# is resolved by `cd -P`, which leaves the physical path in $PWD, and the caller's $PWD and $OLDPWD
+# are put back.  CDPATH is ignored.  zsh uses ${PATH:A} instead (realpath.zsh).
+__fs_path_realpath() {
+    [ -n "$1" ] || return 1
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+
+    __pq_p=$1
+    __pq_i=0
+    while [ -L "$__pq_p" ]; do
+        __pq_i=$((__pq_i + 1))
+        if [ "$__pq_i" -gt 40 ]; then unset __pq_p __pq_i __pq_t; return 1; fi
+        __pq_t=$(command readlink -- "$__pq_p") || { unset __pq_p __pq_i __pq_t; return 1; }
+        case $__pq_t in
+            /*) __pq_p=$__pq_t ;;
+            *)  fs.path.dirname -- "$__pq_p" __pq_d
+                __pq_p=$__pq_d/$__pq_t ;;
+        esac
+    done
+
+    if [ -d "$__pq_p" ]; then
+        __pq_d=$__pq_p
+        __pq_b=
+    else
+        fs.path.dirname -- "$__pq_p" __pq_d
+        fs.path.basename -- "$__pq_p" __pq_b
+    fi
+
+    __pq_pwd=$PWD
+    __pq_old=$OLDPWD
+    if CDPATH= cd -P -- "$__pq_d" 2>/dev/null; then
+        __pq_r=$PWD
+        CDPATH= cd -- "$__pq_pwd" 2>/dev/null || CDPATH= cd -P -- "$__pq_pwd"
+        OLDPWD=$__pq_old
+        __pq_rc=0
+    else
+        __pq_rc=1
+    fi
+    case $__pq_r in
+        /) __pq_r=/$__pq_b ;;
+        *) __pq_r=$__pq_r${__pq_b:+/$__pq_b} ;;
+    esac
+
+    set -- "$__pq_r" "$2" "$__pq_rc"
+    unset __pq_p __pq_i __pq_t __pq_d __pq_b __pq_pwd __pq_old __pq_r __pq_rc
+    [ "$3" = 0 ] || return 1
+    shlibs.retvar "$2" "$1"
+}

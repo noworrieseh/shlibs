@@ -1,9 +1,0 @@
-
-# map.istrue NAME KEY   status 0 if KEY exists and its value is exactly "true" (as docopt.parse
-# stores flags and commands); 1 otherwise, a missing key included; 2 for a bad NAME or not two
-# arguments.  One file for every shell, on map.equals.
-shlibs.import map.equals
-__map_istrue() {
-    [ $# -eq 2 ] || return 2
-    map.equals "$1" "$2" true
-}

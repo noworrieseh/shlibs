@@ -1,0 +1,9 @@
+shlibs.import fs.file.statfield
+
+# fs.file.size FILE [OUTVAR]   the size of FILE in bytes (fs.file.statfield size: one stat process; none in
+# zsh, which uses zstat).  Status 0; 1 when FILE does not exist; 2 for a bad OUTVAR.
+__fs_file_size() {
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -n "$1" ] || return 1
+    fs.file.statfield size "$1" "$2"
+}

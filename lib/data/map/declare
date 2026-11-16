@@ -1,0 +1,4 @@
+
+# data.map.declare NAME   the old name of data.map.global, kept for now: the same function.
+shlibs.import data.map.global
+SHLIBS_ALIAS=__data_map_global

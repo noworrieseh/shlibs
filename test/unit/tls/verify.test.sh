@@ -35,5 +35,5 @@ test_perf() {
     ka_ready || return 0
     tls.open 127.0.0.1 "$HTTPS_PORT" localhost ca.pem 0 || { fail "$TLS_ERROR"; return; }
     # the CertificateVerify signature alone (-s: the chain was checked before); one P-256 signature
-    assert_perf 45000000 1 '__TLS_S_VERIFIED=0; tls.verify -s'
+    assert_perf 100000 1 '__TLS_S_VERIFIED=0; tls.verify -s'   # about 18 ms
 }

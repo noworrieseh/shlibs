@@ -1,0 +1,35 @@
+
+# data.map.local NAME   make NAME an empty map local to the function that runs it, the same way in every
+# shell: write `data.map.local M` where you would write `local M`, inside a function.
+#
+#   f() {
+#       data.map.local M
+#       data.map.set M key value
+#   }                                   # M is gone when f returns (bash 4.3+, zsh)
+#
+# bash 4.3+ and zsh (local.bash, local.zsh): data.map.local is an alias whose text is `local -A`, so the
+# shell reads `data.map.local M` as `local -A M` in the function itself: a real local associative data.array.
+# Like `local`, it works only inside a function.
+#
+# This default (bash 3.2 to 4.2, sh): those shells have no associative arrays, and an emulated map is
+# several variables (NAME__tab, NAME__n, one per value) that one `local` cannot cover, so the map is
+# global there: data.map.local creates it with data.map.global, or empties it when it is already a map (so a
+# function that runs data.map.local each time it is called works). It outlives the function, and
+# functions that call each other share a map of the same name; data.map.undeclare it before returning
+# where that matters.
+# Status 0; 1 when NAME is taken by something that is not a map, or is a read-only map; 2 for a bad
+# name.
+shlibs.import data.map.global
+shlibs.import data.map.ismap
+shlibs.import data.map.clear
+__data_map_local() {
+    [ $# -ge 1 ] || return 2
+    local __aml_n
+    for __aml_n in "$@"; do
+        if data.map.ismap "$__aml_n"; then
+            data.map.clear "$__aml_n" || return 1
+        else
+            data.map.global "$__aml_n" || return
+        fi
+    done
+}

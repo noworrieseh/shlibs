@@ -1,8 +1,8 @@
 shlibs.import env.user
-shlibs.import path.expanduser
+shlibs.import fs.path.expanduser
 
 # env.home [OUTVAR]   the user's home directory: $HOME when it is set and not empty, else the home of
-# env.user from the user database (the shell's own ~user expansion, through path.expanduser).
+# env.user from the user database (the shell's own ~user expansion, through fs.path.expanduser).
 # Status 0; 1 when it cannot be found; 2 for a bad OUTVAR.
 __env_home() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
@@ -10,7 +10,7 @@ __env_home() {
         shlibs.retvar "$1" "$HOME"
         return
     fi
-    if env.user __ehm_u && path.expanduser "~$__ehm_u" __ehm_h; then
+    if env.user __ehm_u && fs.path.expanduser "~$__ehm_u" __ehm_h; then
         set -- "$1" "$__ehm_h"
         unset __ehm_u __ehm_h
         shlibs.retvar "$1" "$2"

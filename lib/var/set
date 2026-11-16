@@ -2,7 +2,7 @@
 # var.set NAME VALUE   assign VALUE to the variable NAME, in the caller's scope (so a local of the
 # calling function is assigned, as with a plain NAME=VALUE).
 # Status 0; 1 when NAME is read-only (see below); 2 for a bad NAME or not exactly two arguments.
-# For ordinary (scalar) variables: arrays and maps have array.* and map.*.
+# For ordinary (scalar) variables: arrays and maps have data.array.* and data.map.*.
 #
 # Portable default (bash 3.2, sh): eval "NAME=\$2", so VALUE is copied, never evaluated. POSIX has no
 # cheap way to see that NAME is read-only (only readonly -p in a command substitution, a process per

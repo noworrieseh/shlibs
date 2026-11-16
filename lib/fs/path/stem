@@ -1,0 +1,20 @@
+
+shlibs.import fs.path.basename fs.path.ext
+
+# fs.path.stem PATH [OUTVAR]
+#
+# The last component without its extension (see fs.path.ext): `a/b.tar.gz` gives `b.tar`, `.bashrc`
+# gives `.bashrc`, `/` gives the empty string.  Trailing slashes are ignored.
+# Status 0; 1 for an empty PATH; 2 for a bad OUTVAR name.
+__fs_path_stem() {
+    [ -n "$1" ] || return 1
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    fs.path.basename -- "$1" __ps_b
+    [ "$__ps_b" = / ] && __ps_b=
+    if fs.path.ext "$__ps_b" __ps_e; then
+        __ps_b=${__ps_b%"$__ps_e"}
+    fi
+    set -- "$__ps_b" "$2"
+    unset __ps_b __ps_e
+    shlibs.retvar "$2" "$1"
+}

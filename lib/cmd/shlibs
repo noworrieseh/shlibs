@@ -2,13 +2,13 @@
 # add, remove, help, clean), parsed with docopt from the usage in the script's header.  The shlibs
 # script runs it when it is run as a command; no arguments prints the usage, as --help does.
 
-shlibs.import docopt map
+shlibs.import docopt data.map
 #shlibs.import docopt.read
 #shlibs.import docopt.parse
 
 # __cmd_shlibs_autoimport CODE   import each shlibs module CODE names (a word lib.func for which
 # lib/<lib>/<func> exists, in any variant), so that its alias is there before CODE is read.  Words
-# that only look like one (file.txt, 1.2.3) are left alone; shlibs.* is loaded already.
+# that only look like one (fs.file.txt, 1.2.3) are left alone; shlibs.* is loaded already.
 __cmd_shlibs_autoimport() {
     local __csa_rest=$1 __csa_w __csa_lib __csa_fn __csa_f
     while :; do
@@ -42,7 +42,7 @@ __cmd_shlibs() {
     (( $# )) || set -- --help
     docopt.parse "$USAGE" "$@" || return $?
 
-    #map.print DOCOPT
+    #data.map.print DOCOPT
 
     if docopt.enabled list; then
         for _lib in "${SHLIBS_LIB}"/*/; do

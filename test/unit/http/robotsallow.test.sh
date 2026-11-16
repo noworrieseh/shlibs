@@ -1,7 +1,7 @@
 # import: http.robotsallow
-# import: array
+# import: data.array
 
-rules() { array.clear R; array.push R "$@"; }
+rules() { data.array.clear R; data.array.push R "$@"; }
 
 test_longest_match_wins() {
     rules 'D/private/' 'A/private/ok.html' 'D/'
@@ -11,7 +11,7 @@ test_longest_match_wins() {
     rules 'D/a' 'A/a'; assert_rc 0 "http.robotsallow R /a/b" "Allow wins a tie"
 }
 test_no_rules_allow() {
-    array.clear R; assert_rc 0 "http.robotsallow R /anything"
+    data.array.clear R; assert_rc 0 "http.robotsallow R /anything"
     rules 'D/x/'; assert_rc 0 "http.robotsallow R /y/"
 }
 test_wildcards() {

@@ -4,8 +4,8 @@
 test_list_shows_the_libraries() {
     run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" list'
     assert_eq 0 "$RC"
-    assert_contains "$OUT" "Library: array"
-    assert_contains "$OUT" "Library: path"
+    assert_contains "$OUT" "Library: data"
+    assert_contains "$OUT" "Library: fs"
 }
 
 test_unknown_command_is_a_usage_error() {
@@ -43,7 +43,7 @@ test_c_import_and_use_on_one_line() {
 }
 
 test_c_imports_the_modules_it_names() {
-    run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" -c "map.global M; map.set M k v; map.get M k"'
+    run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" -c "data.map.global M; data.map.set M k v; data.map.get M k"'
     assert_eq 0 "$RC" "$ERR"
     assert_eq v "$(printf %s "$OUT")"
     run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" -c "version.atleast 4.3.2 5.0.0"'

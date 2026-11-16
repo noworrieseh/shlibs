@@ -12,5 +12,5 @@ Options:
   --drifting    Drifting mine.
 '
 
-# dv KEY: DV = DOCOPT[KEY], read with map.get so it works where DOCOPT is not a native array
-dv() { map.get DOCOPT "$1" DV; }
+# dv KEY: DV = DOCOPT[KEY], read with data.map.get so it works where DOCOPT is not a native array
+dv() { data.map.get DOCOPT "$1" DV; }

@@ -1,0 +1,135 @@
+
+shlibs.import data.bytes.calcsize data.bytes.valid data.bytes.fromstr str.isint data.array.global str.words
+
+# data.bytes.pack FORMAT ARRAYVAR [VALUE...]
+#
+# Encode the VALUEs as FORMAT describes (see data.bytes.calcsize) into the byte array ARRAYVAR (created
+# or replaced), like Python's struct.pack.  Numbers are decimal integers in the type's range (Q up
+# to 18446744073709551615); ? stores 0 for 0 or the empty string and 1 for anything else; c takes
+# a one-byte string; s takes a string, cut or padded with 0 bytes to its length (the bytes of
+# UTF-8 text count, not its characters).  Status 2 for a bad FORMAT or name, a value that does not
+# fit, or the wrong number of values.
+__data_bytes_pack_dle() {
+    # __data_bytes_pack_dle A B   status 0 when the decimal A <= the decimal B (no signs, no leading zeros)
+    [ "${#1}" -eq "${#2}" ] || { [ "${#1}" -lt "${#2}" ]; return; }
+    __data_bytes_pack_x=$1
+    __data_bytes_pack_y=$2
+    while [ -n "$__data_bytes_pack_x" ]; do
+        __data_bytes_pack_dx=${__data_bytes_pack_x%"${__data_bytes_pack_x#?}"}
+        __data_bytes_pack_dy=${__data_bytes_pack_y%"${__data_bytes_pack_y#?}"}
+        [ "$__data_bytes_pack_dx" -eq "$__data_bytes_pack_dy" ] || { [ "$__data_bytes_pack_dx" -lt "$__data_bytes_pack_dy" ]; return; }
+        __data_bytes_pack_x=${__data_bytes_pack_x#?}
+        __data_bytes_pack_y=${__data_bytes_pack_y#?}
+    done
+    return 0
+}
+
+__data_bytes_pack_int() {
+    # __data_bytes_pack_int VALUE CODE   VALUE as a 64-bit two's complement number in __data_bytes_pack_v;
+    # status 1 when it is not an integer or does not fit CODE
+    str.isint "$1" __data_bytes_pack_d || return 1
+    __data_bytes_pack_m=${__data_bytes_pack_d#-}
+    case $2 in
+        b) __data_bytes_pack_lo=128 __data_bytes_pack_hi=127 ;;
+        B) __data_bytes_pack_lo=0 __data_bytes_pack_hi=255 ;;
+        h) __data_bytes_pack_lo=32768 __data_bytes_pack_hi=32767 ;;
+        H) __data_bytes_pack_lo=0 __data_bytes_pack_hi=65535 ;;
+        i|l) __data_bytes_pack_lo=2147483648 __data_bytes_pack_hi=2147483647 ;;
+        I|L) __data_bytes_pack_lo=0 __data_bytes_pack_hi=4294967295 ;;
+        q) __data_bytes_pack_lo=9223372036854775808 __data_bytes_pack_hi=9223372036854775807 ;;
+        Q) __data_bytes_pack_lo=0 __data_bytes_pack_hi=18446744073709551615 ;;
+    esac
+    if [ "$__data_bytes_pack_m" != "$__data_bytes_pack_d" ]; then
+        __data_bytes_pack_dle "$__data_bytes_pack_m" "$__data_bytes_pack_lo" || return 1
+        if [ "$__data_bytes_pack_m" = 9223372036854775808 ]; then
+            # kept as an expression: zsh cannot read -9223372036854775808 back as a number
+            __data_bytes_pack_v='(-9223372036854775807 - 1)'
+        else
+            __data_bytes_pack_v=$((__data_bytes_pack_d))
+        fi
+    else
+        __data_bytes_pack_dle "$__data_bytes_pack_d" "$__data_bytes_pack_hi" || return 1
+        if __data_bytes_pack_dle "$__data_bytes_pack_d" 9223372036854775807; then
+            __data_bytes_pack_v=$((__data_bytes_pack_d))
+        else
+            # above the signed range (Q only): ten times the rest plus the last digit, which wraps
+            # around to the same 64 bits
+            __data_bytes_pack_x=${__data_bytes_pack_d%?}
+            __data_bytes_pack_v=$((__data_bytes_pack_x * 10 + ${__data_bytes_pack_d#"$__data_bytes_pack_x"}))
+            [ "$__data_bytes_pack_v" != -9223372036854775808 ] || __data_bytes_pack_v='(-9223372036854775807 - 1)'
+        fi
+    fi
+    return 0
+}
+
+__data_bytes_pack() {
+    [ $# -ge 2 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    data.bytes.calcsize "$1" __data_bytes_pack_size || return 2
+    __data_bytes_fmt_begin "$1"
+    __data_bytes_pack_out=$2
+    shift 2
+    __data_bytes_pack_r=
+    while __data_bytes_fmt_next; do
+        case $__data_bytes_fmt_code in
+            x)
+                __data_bytes_pack_c=0
+                while [ "$__data_bytes_pack_c" -lt "$__data_bytes_fmt_n" ]; do
+                    __data_bytes_pack_r="$__data_bytes_pack_r 0"
+                    __data_bytes_pack_c=$((__data_bytes_pack_c + 1))
+                done
+                continue
+                ;;
+            s)
+                [ $# -gt 0 ] || return 2
+                data.bytes.fromstr "$1" __data_bytes_pack_sa
+                data.bytes.valid __data_bytes_pack_sa __data_bytes_pack_sl
+                shift
+                __data_bytes_pack_sl="$__data_bytes_pack_sl "
+                __data_bytes_pack_c=0
+                while [ "$__data_bytes_pack_c" -lt "$__data_bytes_fmt_n" ]; do
+                    if [ -z "${__data_bytes_pack_sl# }" ]; then
+                        __data_bytes_pack_r="$__data_bytes_pack_r 0"
+                    else
+                        __data_bytes_pack_r="$__data_bytes_pack_r ${__data_bytes_pack_sl%% *}"
+                        __data_bytes_pack_sl=${__data_bytes_pack_sl#* }
+                    fi
+                    __data_bytes_pack_c=$((__data_bytes_pack_c + 1))
+                done
+                continue
+                ;;
+        esac
+        __data_bytes_pack_c=0
+        while [ "$__data_bytes_pack_c" -lt "$__data_bytes_fmt_n" ]; do
+            [ $# -gt 0 ] || return 2
+            case $__data_bytes_fmt_code in
+                c)
+                    data.bytes.fromstr "$1" __data_bytes_pack_sa
+                    data.bytes.valid __data_bytes_pack_sa __data_bytes_pack_sl
+                    case $__data_bytes_pack_sl in ''|*' '*) return 2 ;; esac
+                    __data_bytes_pack_r="$__data_bytes_pack_r $__data_bytes_pack_sl"
+                    ;;
+                '?')
+                    case $1 in ''|0) __data_bytes_pack_r="$__data_bytes_pack_r 0" ;; *) __data_bytes_pack_r="$__data_bytes_pack_r 1" ;; esac
+                    ;;
+                *)
+                    __data_bytes_pack_int "$1" "$__data_bytes_fmt_code" || return 2
+                    __data_bytes_pack_k=0
+                    while [ "$__data_bytes_pack_k" -lt "$__data_bytes_fmt_size" ]; do
+                        if [ "$__data_bytes_fmt_big" = 1 ]; then
+                            __data_bytes_pack_s=$((8 * (__data_bytes_fmt_size - 1 - __data_bytes_pack_k)))
+                        else
+                            __data_bytes_pack_s=$((8 * __data_bytes_pack_k))
+                        fi
+                        __data_bytes_pack_r="$__data_bytes_pack_r $(( ($__data_bytes_pack_v) >> __data_bytes_pack_s & 255 ))"
+                        __data_bytes_pack_k=$((__data_bytes_pack_k + 1))
+                    done
+                    ;;
+            esac
+            shift
+            __data_bytes_pack_c=$((__data_bytes_pack_c + 1))
+        done
+    done
+    [ $# -eq 0 ] || return 2
+    str.words "$__data_bytes_pack_r" "$__data_bytes_pack_out"
+}

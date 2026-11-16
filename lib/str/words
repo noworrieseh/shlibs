@@ -2,12 +2,12 @@
 # str.words STRING ARRAYVAR
 #
 # Split STRING on white space (spaces, tabs and newlines) into the array ARRAYVAR, which is an
-# array.* array (see lib/array).  Returns 2 for a bad ARRAYVAR name.
+# data.array.* array (see lib/data/array).  Returns 2 for a bad ARRAYVAR name.
 #
-# Portable default: it builds the array with __array_fill from lib/array/declare, which replaces an
-# existing array (lib/array is imported by str/__init__).  The .bash and .zsh versions
+# Portable default: it builds the array with __data_array_fill from lib/data/array/declare, which replaces an
+# existing array (lib/data/array is imported by str/__init__).  The .bash and .zsh versions
 # make the native array directly, which is the same thing in those shells.
-shlibs.import array.clear array.push
+shlibs.import data.array.clear data.array.push
 __str_words() {
     local __str_words_ifs __str_words_name __str_words_noglob
     shlibs.isvarname "$2" || return 2
@@ -19,6 +19,6 @@ __str_words() {
     set -- $1
     IFS=$__str_words_ifs
     [ "$__str_words_noglob" = 1 ] || set +f
-    array.clear "$__str_words_name"
-    array.push "$__str_words_name" "$@"
+    data.array.clear "$__str_words_name"
+    data.array.push "$__str_words_name" "$@"
 }

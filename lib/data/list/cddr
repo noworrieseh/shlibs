@@ -1,0 +1,8 @@
+
+shlibs.import data.array.slice
+
+# data.list.cddr LIST DST   all but the first two elements (cdr of cdr), in DST.
+# A shorter list, or an absent one, gives the empty list.  DST may be LIST.
+__data_list_cddr() {
+    data.array.slice "$1" 2 '' "$2"
+}

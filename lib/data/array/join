@@ -1,0 +1,17 @@
+
+# Portable default: see declare.
+__data_array_join() {
+    shlibs.isvarname "$1" || return 2
+    local __arj_n __arj_i=0 __arj_v __arj_r=
+    eval "__arj_n=\${${1}__a_n:-0}"
+    while [ "$__arj_i" -lt "$__arj_n" ]; do
+        eval "__arj_v=\$${1}__a_$__arj_i"
+        if [ "$__arj_i" -eq 0 ]; then
+            __arj_r=$__arj_v
+        else
+            __arj_r=$__arj_r$2$__arj_v
+        fi
+        __arj_i=$((__arj_i + 1))
+    done
+    shlibs.retvar "$3" "$__arj_r"
+}

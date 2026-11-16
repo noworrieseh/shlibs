@@ -1,8 +1,8 @@
 # import: crypto.hkdf
 # import: str.repeat
-# import: bytes.fromhex
-# import: bytes.tohex
-# import: array
+# import: data.bytes.fromhex
+# import: data.bytes.tohex
+# import: data.array
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 
 test_rfc5869() {

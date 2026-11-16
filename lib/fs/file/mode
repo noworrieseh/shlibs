@@ -1,0 +1,9 @@
+shlibs.import fs.file.statfield
+
+# fs.file.mode FILE [OUTVAR]   the permission bits of FILE in octal, as chmod takes them (`644`,
+# `4755`) (fs.file.statfield mode).  Status 0; 1 when FILE does not exist; 2 for a bad OUTVAR.
+__fs_file_mode() {
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -n "$1" ] || return 1
+    fs.file.statfield mode "$1" "$2"
+}

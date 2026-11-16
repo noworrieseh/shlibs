@@ -8,8 +8,8 @@ shlibs.import cmd.gnustat
 # named stat to the shlibs script is a true drop-in.  On macOS and the BSDs that is BSD syntax
 # (cmd.bsdstat: -f FORMAT ...), elsewhere GNU syntax (cmd.gnustat: -c FORMAT ...).  A script that
 # must run with one syntax everywhere calls cmd.gnustat or cmd.bsdstat itself; for one field by name
-# (size, mtime, mode ...) the same on every system, with no process in zsh, use file.statfield,
-# file.size, file.mtime or file.mode.
+# (size, mtime, mode ...) the same on every system, with no process in zsh, use fs.file.statfield,
+# fs.file.size, fs.file.mtime or fs.file.mode.
 # Status: stat's.
 #
 # One file for every shell: it hands its arguments, --var included, to the native one of the two,

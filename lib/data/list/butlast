@@ -1,0 +1,8 @@
+
+shlibs.import data.array.slice
+
+# data.list.butlast LIST DST   all but the last element, in DST (created, or replaced).
+# The empty list and a one-element list give the empty list.  DST may be LIST.
+__data_list_butlast() {
+    data.array.slice "$1" 0 -1 "$2"
+}

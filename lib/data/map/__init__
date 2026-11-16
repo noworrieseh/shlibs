@@ -1,0 +1,39 @@
+
+# Associative arrays (key/value maps).  The file with no extension is the portable default (the
+# map is emulated with ordinary variables); .bash and .zsh are the fast versions that use the
+# shell's own associative arrays.  Every version defines the same function names.
+#
+# Usage:
+#   data.map.global <name>                    a global map (data.map.declare is the old name)
+#   data.map.local <name>                     a map local to the function (global in bash 3 and sh)
+#   data.map.get <name> <key> [<outvar>]
+#   data.map.set <name> <key> <value>
+#   data.map.delete <name> <key>
+#   data.map.keys <name> [<outvar>]
+#   data.map.values <name> [<outvar>]
+#   data.map.has <name> <key>
+#   data.map.ismap <name>
+#   data.map.print <name> [<outvar>]
+#   data.map.equals <name> <key> <string>
+#   data.map.istrue <name> <key>
+#   data.map.isfalse <name> <key>
+#   data.map.clear <name>
+#   data.map.undeclare <name>
+#   data.map.readonly <name>
+#   data.map.copy <src> <dst>
+#
+
+shlibs.log "Entered"
+
+# the helpers of the portable default; the .bash and .zsh versions do not use them
+case $SHLIBS_SHELL_INT in
+    bash|zsh) ;;
+    *) shlibs.import data.map.common ;;
+esac
+
+for __data_map_init_i in ismap get set delete keys values has equals istrue isfalse print global declare local undeclare clear readonly copy; do
+    shlibs.import data.map.${__data_map_init_i}
+done
+unset __data_map_init_i   # a top-level loop variable would leak into the caller (and take the name "item")
+
+shlibs.log "Done"

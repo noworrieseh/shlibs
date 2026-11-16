@@ -1,0 +1,66 @@
+shlibs.import data.array.push
+shlibs.import data.array.length
+shlibs.import data.array.get
+
+# fs.file.cleanup PATH...
+#
+# Remove each PATH (rm -rf: files or whole directories) when the script exits, for temporary files
+# and directories made with cmd.mktemp.  Paths are removed in the reverse order of registration,
+# then any EXIT trap that was set before the first fs.file.cleanup runs, so an existing trap is kept.
+# Relative paths are made absolute now, so a later cd does not change what is removed.
+# Status 0; 2 for no PATH, an empty one, or `/`.
+#
+# bash and sh: the first call reads the EXIT trap already set ($(trap): one subshell, once) and sets
+# `trap __fs_file_cleanup_run EXIT`.  An EXIT trap the script sets after that replaces it, as any trap
+# does.  The trap is the shell's, so a call inside a subshell only cleans up when that subshell
+# exits, and there the parent's EXIT trap is not chained (bash lists it in a subshell, but it is not
+# active there).  zsh runs an EXIT trap set in a function when the function returns, so it uses the zshexit
+# hook instead (cleanup.zsh).
+__fs_file_cleanup() {
+    [ $# -ge 1 ] || return 2
+    for __fcl_p in "$@"; do
+        case $__fcl_p in ''|/|//) unset __fcl_p; return 2 ;; esac
+    done
+    for __fcl_p in "$@"; do
+        case $__fcl_p in
+            /*) data.array.push __fs_file_cleanup_paths "$__fcl_p" ;;
+            *)  data.array.push __fs_file_cleanup_paths "$PWD/$__fcl_p" ;;
+        esac
+    done
+    unset __fcl_p
+    [ -z "${__fs_file_cleanup_set-}" ] || return 0
+    __fs_file_cleanup_set=1
+    __fs_file_cleanup_prev=
+    # In a subshell bash still lists the parent's EXIT trap, but it is not active there: keeping it
+    # would run the parent's trap when the subshell exits.  So it is kept only in the main shell.
+    if [ "${BASH_SUBSHELL:-0}" != 0 ]; then
+        trap '__fs_file_cleanup_run' EXIT
+        return 0
+    fi
+    __fcl_traps=$(trap)
+    while IFS= read -r __fcl_l; do
+        case $__fcl_l in
+            'trap -- '*' EXIT') eval "__fs_file_cleanup_grab ${__fcl_l#trap }" ;;
+        esac
+    done <<__FILE_CLEANUP_EOF__
+$__fcl_traps
+__FILE_CLEANUP_EOF__
+    unset __fcl_traps __fcl_l
+    trap '__fs_file_cleanup_run' EXIT
+}
+
+# keeps the command of the earlier EXIT trap: called as __fs_file_cleanup_grab -- COMMAND EXIT
+__fs_file_cleanup_grab() {
+    __fs_file_cleanup_prev=$2
+}
+
+__fs_file_cleanup_run() {
+    data.array.length __fs_file_cleanup_paths __fcl_n
+    while [ "$__fcl_n" -gt 0 ]; do
+        __fcl_n=$((__fcl_n - 1))
+        data.array.get __fs_file_cleanup_paths "$__fcl_n" __fcl_p
+        command rm -rf -- "$__fcl_p"
+    done
+    unset __fcl_n __fcl_p
+    [ -z "$__fs_file_cleanup_prev" ] || eval "$__fs_file_cleanup_prev"
+}

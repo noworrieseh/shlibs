@@ -1,7 +1,7 @@
 shlibs.import time.parts
 shlibs.import time.epoch
 shlibs.import time.days_in_month
-shlibs.import array.get
+shlibs.import data.array.get
 shlibs.import str.isint
 
 # time.add_months EPOCH MONTHS [OUTVAR]   EPOCH moved by MONTHS local calendar months, keeping the
@@ -13,12 +13,12 @@ __time_add_months() {
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
     str.isint "$2" __time_add_months_n || return 2
     time.parts "$1" __time_add_months_p || return $?
-    array.get __time_add_months_p 0 __time_add_months_y
-    array.get __time_add_months_p 1 __time_add_months_m
-    array.get __time_add_months_p 2 __time_add_months_d
-    array.get __time_add_months_p 3 __time_add_months_h
-    array.get __time_add_months_p 4 __time_add_months_mi
-    array.get __time_add_months_p 5 __time_add_months_s
+    data.array.get __time_add_months_p 0 __time_add_months_y
+    data.array.get __time_add_months_p 1 __time_add_months_m
+    data.array.get __time_add_months_p 2 __time_add_months_d
+    data.array.get __time_add_months_p 3 __time_add_months_h
+    data.array.get __time_add_months_p 4 __time_add_months_mi
+    data.array.get __time_add_months_p 5 __time_add_months_s
     __time_add_months_total=$((__time_add_months_y * 12 + __time_add_months_m - 1 + __time_add_months_n))
     if [ "$__time_add_months_total" -ge 0 ]; then
         __time_add_months_q=$((__time_add_months_total / 12))

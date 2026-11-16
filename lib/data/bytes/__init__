@@ -1,0 +1,25 @@
+
+# Byte arrays: data.array.* arrays whose elements are the numbers 0 to 255, for binary data such as
+# file headers, keys and packed records (see DESIGN.md).
+
+shlibs.log "Entered"
+
+shlibs.import data.array    # a byte array is a data.array.* array
+
+shlibs.import data.bytes.valid
+shlibs.import data.bytes.fromhex
+shlibs.import data.bytes.tohex
+shlibs.import data.bytes.fromstr
+shlibs.import data.bytes.tostr
+shlibs.import data.bytes.read
+shlibs.import data.bytes.write
+shlibs.import data.bytes.xor
+shlibs.import data.bytes.eq
+shlibs.import data.bytes.random
+shlibs.import data.bytes.b64enc
+shlibs.import data.bytes.b64dec
+shlibs.import data.bytes.calcsize
+shlibs.import data.bytes.pack
+shlibs.import data.bytes.unpack
+
+shlibs.log "Done"

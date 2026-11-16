@@ -1,5 +1,5 @@
 
-shlibs.import http array cmd.cat cmd._helpers file.mtime file.setmtime
+shlibs.import http array cmd.cat cmd._helpers fs.file.mtime fs.file.setmtime
 
 # cmd.wget [OPTIONS] URL   a small wget, on http.fetch (from bashcurl's bashwget).  Redirects are
 # followed; the body is saved under the final URL's last path part (index.html for none) in the
@@ -67,7 +67,7 @@ __cmd_wget() {
     __cmd_wget_agent='Wget/1.0 (cmd.wget)' __cmd_wget_proxy= __cmd_wget_engine=openssl __cmd_wget_url=
     __cmd_wget_rec=0 __cmd_wget_level=5 __cmd_wget_ts=0 __cmd_wget_np=0 __cmd_wget_nh=0 __cmd_wget_cut=0
     __cmd_wget_robots=1
-    array.clear __cmd_wget_hdrs
+    data.array.clear __cmd_wget_hdrs
     while [ $# -gt 0 ]; do
         __cmd_wget_opt=$1
         __cmd_wget_val=
@@ -96,7 +96,7 @@ __cmd_wget() {
             -U|--user-agent) __cmd_wget_agent=$__cmd_wget_val ;;
             --header)
                 case $__cmd_wget_val in
-                    *:*) array.push __cmd_wget_hdrs "$__cmd_wget_val" ;;
+                    *:*) data.array.push __cmd_wget_hdrs "$__cmd_wget_val" ;;
                     *) __cmd_wget_die 'invalid HTTP header'; return ;;
                 esac ;;
             --no-check-certificate) __cmd_wget_insecure=1 ;;
@@ -168,10 +168,10 @@ __cmd_wget() {
     [ -z "$__cmd_wget_ct" ] || set -- "$@" -c "$__cmd_wget_ct"
     [ -z "$__cmd_wget_mt" ] || set -- "$@" -m "$__cmd_wget_mt"
     [ -z "$__cmd_wget_proxy" ] || set -- "$@" -x "$__cmd_wget_proxy"
-    array.length __cmd_wget_hdrs __cmd_wget_n
+    data.array.length __cmd_wget_hdrs __cmd_wget_n
     __cmd_wget_i=0
     while [ "$__cmd_wget_i" -lt "$__cmd_wget_n" ]; do
-        array.get __cmd_wget_hdrs "$__cmd_wget_i" __cmd_wget_h
+        data.array.get __cmd_wget_hdrs "$__cmd_wget_i" __cmd_wget_h
         set -- "$@" -H "$__cmd_wget_h"
         __cmd_wget_i=$((__cmd_wget_i + 1))
     done
@@ -187,7 +187,7 @@ __cmd_wget() {
             1*) __cmd_wget_pre=$__cmd_wget_out ;;
             *) __cmd_wget_pre=${__cmd_wget_prefix%/}/$__cmd_wget_name ;;
         esac
-        if [ -f "$__cmd_wget_pre" ] && file.mtime "$__cmd_wget_pre" __cmd_wget_t; then
+        if [ -f "$__cmd_wget_pre" ] && fs.file.mtime "$__cmd_wget_pre" __cmd_wget_t; then
             http.date "$__cmd_wget_t" __cmd_wget_t
             set -- "$@" -H "If-Modified-Since: $__cmd_wget_t"
         fi
@@ -204,10 +204,10 @@ __cmd_wget() {
         return 0
     fi
     if [ "$__cmd_wget_server" = 1 ]; then
-        array.length HTTP_ALLHEADERS __cmd_wget_n
+        data.array.length HTTP_ALLHEADERS __cmd_wget_n
         __cmd_wget_i=0
         while [ "$__cmd_wget_i" -lt "$__cmd_wget_n" ]; do
-            array.get HTTP_ALLHEADERS "$__cmd_wget_i" __cmd_wget_h
+            data.array.get HTTP_ALLHEADERS "$__cmd_wget_i" __cmd_wget_h
             printf '%s\r\n' "$__cmd_wget_h" >&2
             __cmd_wget_i=$((__cmd_wget_i + 1))
         done
@@ -236,7 +236,7 @@ __cmd_wget() {
         fi
         cmd.cat "$HTTP_BODY" >"$__cmd_wget_dest" 2>/dev/null || { __cmd_wget_msg "cannot write $__cmd_wget_dest"; http.cleanup; return 1; }
         if http.header last-modified __cmd_wget_t && http.parsedate "$__cmd_wget_t" __cmd_wget_t; then
-            file.setmtime "$__cmd_wget_dest" "$__cmd_wget_t"
+            fs.file.setmtime "$__cmd_wget_dest" "$__cmd_wget_t"
         fi
         __cmd_wget_msg "'$__cmd_wget_dest' saved [$HTTP_SIZE]"
     fi

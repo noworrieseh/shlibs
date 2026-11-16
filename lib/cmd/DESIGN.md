@@ -43,9 +43,9 @@ set file times) and `mktemp -d` outside zsh (no shell can make a directory witho
 | `cmd.touch [--var VAR] [-c] FILE...` | creates missing files with `: >>`; `-c` does not create. An existing FILE, or any other option, gives 2 | one file for every shell | |
 | `cmd.which [--var VAR] [-a] [-s] NAME...` | the executable each NAME runs, from `$PATH`; `-a` all matches, `-s` silent | one file, `[ -f ]` and `[ -x ]`, no process | |
 | `cmd.stat [--var VAR] ARG...` | exactly the system's stat: `cmd.bsdstat` on macOS and the BSDs, `cmd.gnustat` elsewhere | runs stat | |
-| `cmd.bsdstat [--var VAR] [-L] [-n] [-q] [-t FMT] -f FORMAT FILE...` | BSD syntax everywhere. Native: the real stat, every option. Elsewhere: `%p %Hp %Mp %Lp %Sp %HT %T %z %b %k %l %i %d %u %Su %g %Sg %N %Y %a %m %c %B` (`S` forms through `-t`), `%%` | runs stat (native) or formats one `__file_statall` | |
+| `cmd.bsdstat [--var VAR] [-L] [-n] [-q] [-t FMT] -f FORMAT FILE...` | BSD syntax everywhere. Native: the real stat, every option. Elsewhere: `%p %Hp %Mp %Lp %Sp %HT %T %z %b %k %l %i %d %u %Su %g %Sg %N %Y %a %m %c %B` (`S` forms through `-t`), `%%` | runs stat (native) or formats one `__fs_file_statall` | |
 | `cmd.gnustat [--var VAR] [-L] -c FMT \| --format=FMT \| --printf=FMT FILE...` | GNU syntax everywhere. Native: the real stat. Elsewhere: `%a %A %f %F %s %b %B %o %u %U %g %G %h %i %d %n %N %X %Y %Z %W %%` | as bsdstat | |
-| `cmd.shlibs [OPTIONS] COMMAND` | the `shlibs` tool (`list`, `info`, `add`, `remove`, `help`, `clean`, `-c SCRIPT`), parsed with docopt. `-c` runs SCRIPT with `eval` after importing every `lib.func` it names, because an alias made by `shlibs.import` on a line is too late for the rest of that line (`shlibs -c 'shlibs.import sys; sys.arch'`) | one file | |
+| `cmd.shlibs [OPTIONS] COMMAND` | the `shlibs` tool (`list`, `info`, `add`, `remove`, `help`, `clean`, `-c SCRIPT`), parsed with docopt. `-c` runs SCRIPT with `eval` after importing every `lib.func` it names, because an alias made by `shlibs.import` on a line is too late for the rest of that line (`shlibs -c 'shlibs.import sys; sys.arch.name'`) | one file | |
 | `cmd.curl [OPTIONS] URL` | a small curl on `http.fetch`: `-X -H -d --data-raw --data-binary --data-urlencode -o -O -D -w -i -I -L -u -A -k --cacert -b -c --proxy --connect-timeout --max-time --tls -f -s -S -v` | one file | |
 | `cmd.wget [OPTIONS] URL` | a small wget on `http.fetch`: `-O -P -q -S -U --header --no-check-certificate --ca-certificate -T --max-time --max-redirect --proxy --tls -N`; recursive and mirroring on `http.crawl`: `-r -l -m -np -nH --cut-dirs -e robots=off` | one file | |
 
@@ -68,11 +68,11 @@ unsupported option or argument. A FILE that cannot be read does not stop the oth
 `cmd.stat` is the system's stat: the same syntax and output as running `stat` here, so a link named stat
 is a true drop-in. A script that needs one syntax on every system calls `cmd.bsdstat` or `cmd.gnustat`:
 on the native system they run stat with every option; on the other they get the fields from one native
-stat call (`__file_statall`, lib/file/statfield) and fill in the format themselves, giving 2 for any
+stat call (`__fs_file_statall`, lib/fs/file/statfield) and fill in the format themselves, giving 2 for any
 specifier or option not in the tables above. `__SHLIBS_STAT_RENDER=1` forces the formatting path on the
 native system too; the tests use it, and on macOS its output matches the real stat. For a single field by
-name, the same on every system and with no process in zsh, use `file.statfield`, `file.size`,
-`file.mtime` or `file.mode`.
+name, the same on every system and with no process in zsh, use `fs.file.statfield`, `fs.file.size`,
+`fs.file.mtime` or `fs.file.mode`.
 
 ## Helpers (`cmd._helpers`, internal)
 

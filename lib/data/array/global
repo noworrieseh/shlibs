@@ -1,0 +1,39 @@
+
+# POSIX sh has no arrays, so an array NAME is emulated with ordinary variables:
+#   NAME__a_n   the number of elements          NAME__a_0, NAME__a_1, ...   the elements
+# No arrays, [[ ]] or printf -v, so this runs in dash, ksh, bash and zsh alike.  Working values are
+# `local`s (see "File naming rule" in AGENTS.md), each function's with a prefix of its own, so the
+# functions leave nothing behind and a local cannot hide a variable a caller names.
+
+# __data_array_fill NAME [VALUE...]   make NAME hold exactly these elements, whether or not it exists.
+# Internal: data.array.global (after its check), clear, undeclare, repeat, slice and str.words use it.
+# No name check.
+__data_array_fill() {
+    local __arf_name=$1 __arf_n __arf_i=0
+    shift
+    eval "__arf_n=\${${__arf_name}__a_n:-0}"
+    while [ "$__arf_i" -lt "$__arf_n" ]; do
+        eval "unset ${__arf_name}__a_$__arf_i"
+        __arf_i=$((__arf_i + 1))
+    done
+    __arf_n=0
+    while [ $# -gt 0 ]; do
+        eval "${__arf_name}__a_$__arf_n=\$1"
+        __arf_n=$((__arf_n + 1))
+        shift
+    done
+    eval "${__arf_name}__a_n=$__arf_n"
+}
+
+# data.array.global NAME [VALUE...]   create the array NAME, a global variable, with these elements, so it
+# outlives the function that makes it (data.array.local makes one that does not).
+# Status 0; 1 when NAME is already taken (a variable, or an array: undeclare it first, or use
+# data.array.clear to empty it); 2 for a bad name. NAME is taken when NAME or NAME__a_n is set (POSIX sh
+# cannot see a variable that is declared but has no value).
+__data_array_global() {
+    shlibs.isvarname "$1" || return 2
+    local __ard_x
+    eval "__ard_x=\${$1+x}\${${1}__a_n+x}"
+    [ -z "$__ard_x" ] || return 1
+    __data_array_fill "$@"
+}

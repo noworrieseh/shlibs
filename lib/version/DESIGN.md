@@ -44,11 +44,11 @@ not a version (status 2 from every function but the `is*` checks).
 | `version.major` `minor` `patch VERSION [OUTVAR]` | one number, without leading zeros; 0 when VERSION has fewer |
 | `version.prerelease` `build VERSION [OUTVAR]` | the part after `-` or `+`; status 1 when there is none |
 | `version.core VERSION [OUTVAR]` | the numbers as written: `v1.02.3-rc+b` gives `1.02.3` |
-| `version.parts VERSION ARRAY` | the numbers into an `array.*` array, padded to three: `4.3` gives `(4 3 0)` |
-| `version.parse VERSION MAP` | every part in one pass, into a `lib/map` map: `major` `minor` `patch` (without leading zeros, 0 when missing), `core`, `prerelease`, `build` (empty when none), `prefix` (`v`, `V` or empty); MAP is declared, or emptied when it is already a map; left alone when VERSION is not a version |
+| `version.parts VERSION ARRAY` | the numbers into an `data.array.*` array, padded to three: `4.3` gives `(4 3 0)` |
+| `version.parse VERSION MAP` | every part in one pass, into a `data.map` map: `major` `minor` `patch` (without leading zeros, 0 when missing), `core`, `prerelease`, `build` (empty when none), `prefix` (`v`, `V` or empty); MAP is declared, or emptied when it is already a map; left alone when VERSION is not a version |
 | `version.normalize VERSION [OUTVAR]` | no `v`, no leading zeros, at least three numbers: `v4.03` gives `4.3.0`; prerelease and build kept |
 | `version.bump VERSION major\|minor\|patch [OUTVAR]` | the next version: `4.3.2 minor` gives `4.4.0`; a prerelease of the target is released (`2.0.0-rc.1 major` gives `2.0.0`); a `v` is kept, extra numbers are kept and zeroed |
-| `version.sort [-r] ARRAY` | sort an `array.*` array of versions in place, lowest first (`-r` highest), stable |
+| `version.sort [-r] ARRAY` | sort an `data.array.*` array of versions in place, lowest first (`-r` highest), stable |
 | `version.max` `min ARRAY [OUTVAR]` | the highest or lowest element (the first of equal ones); status 1 for an empty array |
 | `version.extract TEXT [OUTVAR]` | the first version in TEXT: `"GNU bash, version 5.3.15(1)-release"` gives `5.3.15`; status 1 when there is none |
 

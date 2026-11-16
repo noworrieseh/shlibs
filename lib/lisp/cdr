@@ -1,8 +1,0 @@
-
-shlibs.import array.slice
-
-# lisp.cdr LIST DST   all but the first element of LIST, in DST (created, or replaced).
-# The empty list, or an absent LIST, gives the empty list.  DST may be LIST.
-__lisp_cdr() {
-    array.slice "$1" 1 '' "$2"
-}

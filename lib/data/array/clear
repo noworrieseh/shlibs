@@ -1,0 +1,8 @@
+
+# Portable default: see declare.
+# data.array.clear NAME   remove every element, keeping the array (an absent NAME becomes an empty array)
+shlibs.import data.array.global
+__data_array_clear() {
+    shlibs.isvarname "$1" || return 2
+    __data_array_fill "$1"
+}

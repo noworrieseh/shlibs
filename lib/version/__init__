@@ -13,11 +13,11 @@
 #   version.major|minor|patch <version> [<outvar>]   one number (0 when missing)
 #   version.prerelease|build <version> [<outvar>]    the part after - or +
 #   version.core <version> [<outvar>]       the numbers as written
-#   version.parts <version> <array>          the numbers into an array.* array
-#   version.parse <version> <map>            every part into a lib/map map (major minor patch core ...)
+#   version.parts <version> <array>          the numbers into a data.array.* array
+#   version.parse <version> <map>            every part into a data.map map (major minor patch core ...)
 #   version.normalize <version> [<outvar>]   4.03 -> 4.3.0
 #   version.bump <version> major|minor|patch [<outvar>]   4.3.2 minor -> 4.4.0
-#   version.sort [-r] <array>                sort an array.* array of versions
+#   version.sort [-r] <array>                sort a data.array.* array of versions
 #   version.max|min <array> [<outvar>]       the highest or lowest
 #   version.extract <text> [<outvar>]        "GNU bash, version 5.3.15(1)-release" -> 5.3.15
 #

@@ -29,6 +29,7 @@ net_fixture() {
 
 http_server() {
     HTTP_PORTFILE=$TEST_DIR/http.port
+    rm -f "$HTTP_PORTFILE"   # a stale file would read as a started server
     python3 -u "$TEST_ROOT/test/support/http_server.py" >"$HTTP_PORTFILE" 2>/dev/null &
     HTTP_PID=$!
     __n=0
@@ -46,6 +47,7 @@ http_server() {
 # https_server CERT KEY: test/support/http_server.py over TLS 1.3 with keep-alive, port in HTTPS_PORT
 https_server() {
     HTTPS_PORTFILE=$TEST_DIR/https.port
+    rm -f "$HTTPS_PORTFILE"
     python3 -u "$TEST_ROOT/test/support/http_server.py" --tls "$1" "$2" >"$HTTPS_PORTFILE" 2>/dev/null &
     HTTPS_PID=$!
     __n=0

@@ -5,7 +5,7 @@
 # Portable default (POSIX sh): only `set -o` options (errexit, noglob, nounset, ...), since POSIX
 # sh has no shopt; a shopt name such as extglob is unknown here.  Reading the options costs one
 # subshell per call ($(set +o)), so the .bash and .zsh versions are used where they exist.
-# The stack is a string with one entry (restore commands) per line, not an array.
+# The stack is a string with one entry (restore commands) per line, not a data.array.
 __shlibs_optionuse() {
     __ou_state="$(set +o)
 "

@@ -1,0 +1,9 @@
+
+# data.map.istrue NAME KEY   status 0 if KEY exists and its value is exactly "true" (as docopt.parse
+# stores flags and commands); 1 otherwise, a missing key included; 2 for a bad NAME or not two
+# arguments.  One file for every shell, on data.map.equals.
+shlibs.import data.map.equals
+__data_map_istrue() {
+    [ $# -eq 2 ] || return 2
+    data.map.equals "$1" "$2" true
+}

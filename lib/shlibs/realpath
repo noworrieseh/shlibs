@@ -1,7 +1,7 @@
 
 # shlibs.realpath PATH   print the physical absolute path of PATH (a directory, or a file in an
 # existing directory).  Status 1, with a message on stderr, when the directory does not exist.
-# A small helper for the loader, run in a subshell; scripts should use path.realpath (lib/path),
+# A small helper for the loader, run in a subshell; scripts should use fs.path.realpath (lib/fs/path),
 # which needs no subshell and also follows a symlink in the last component.
 __shlibs_realpath() {(
         if test -d "${1}"; then

@@ -27,14 +27,14 @@ ksh yet. Making it POSIX is a separate job from the libraries.
 | `shlibs.compat CMD...` | run CMD with bash-style semantics (see below) |
 | `shlibs.bashbefore MAJOR [MINOR]` | status 0 when the shell is bash older than MAJOR.MINOR (1 otherwise, and outside bash): the guard every `.bash` file that needs a newer bash starts with, `if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/lib/func"; return; fi`, run once at source time; imported right after `isvarname`, before any `.bash` module |
 | `shlibs.optionuse OPT...` / `shlibs.optiondone` | turn shell options on and put them back; per-shell files (`.bash`, `.zsh`, `.ksh`) and a POSIX default that handles `set -o` options only (no shopt in sh; one subshell per call) |
-| `shlibs.pwd`, `shlibs.realpath`, `shlibs.dirname`, `shlibs.basename`, `shlibs.which`, `shlibs.parentshell`, `shlibs.running` | small helpers used by the loader and the command line |
+| `shlibs.pwd`, `shlibs.realpath`, `shlibs.which`, `shlibs.parentshell`, `shlibs.running` | small helpers used by the loader and the command line (`fs.path.pwd/basename/dirname/realpath` are the public path functions) |
 
 ## `shlibs.compat`
 
 `compat` (default) is `"$@"`. `compat.zsh` does `emulate -L zsh; setopt ksh_arrays sh_word_split
 typeset_silent` and then `"$@"`, so code written for bash (0-based arrays, `for x in $str`, a repeated
 `local`) runs unchanged in zsh, with the caller's options restored on return. Functions that such code
-calls (`map.*`, `array.*`, `str.*`) must also work under those options; the zsh implementations use
+calls (`data.map.*`, `data.array.*`, `str.*`) must also work under those options; the zsh implementations use
 `setopt localoptions noksharrays` wherever they expand arrays.
 
 ## `shlibs.printf`
@@ -85,7 +85,7 @@ C only where bytes are counted or matched.
 
 A module whose alias exists is already loaded, so `shlibs.import` skips it. Modules import what they
 need themselves, so the same module is asked for many times (`shlibs.import sys` asks for
-`sys.archinfo` eight times, and before this check each of those re-sourced the whole of `lib/map`):
+`sys.arch.info` eight times, and before this check each of those re-sourced the whole of `lib/data/map`):
 skipping took `shlibs.import sys` from 15-39 ms to 2-9 ms (macOS, all four shells), and lets a file set
 up state when it is sourced without guarding against a second run. A library directory has no alias of
 its own, so its `__init__` is sourced each time and imports only the modules that are missing.
@@ -103,7 +103,7 @@ needs that module imported first. `shlibs/__init__` imports `retvar` and `compat
 reason. The `shlibs` tool (`cmd.shlibs`, which imports docopt) is not part of this library, so importing
 shlibs does not load docopt.
 
-`shlibs.realpath` runs in a subshell; scripts should use `path.realpath` (lib/path), which needs none and
+`shlibs.realpath` runs in a subshell; scripts should use `fs.path.realpath` (lib/fs/path), which needs none and
 also follows a symlink in the last component. It now handles a bare file name and reports a missing
 directory on stderr with status 1 (it used zsh's `print`).
 

@@ -42,12 +42,12 @@ test_reimporting_a_library_keeps_loaded_modules() {
     assert_out probe 'env.isbash'
 }
 
-# sys/archinfo is imported by nine sys files: once is enough
+# sys.arch.info is imported by several sys.arch modules: once is enough
 test_shared_dependency_is_sourced_once() {
-    shlibs.import sys.archinfo
-    __sys_archinfo() { echo probe; }
-    shlibs.import sys
-    assert_out probe 'sys.archinfo'
+    shlibs.import sys.arch.info
+    __sys_arch_info() { echo probe; }
+    shlibs.import sys.arch
+    assert_out probe 'sys.arch.info'
 }
 
 # The shlibs bootstrap's aliases (log, install, import) are replaced by the first import of each,

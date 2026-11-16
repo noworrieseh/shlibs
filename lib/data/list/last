@@ -1,0 +1,8 @@
+
+shlibs.import data.array.get
+
+# data.list.last LIST [OUTVAR]   the last element, in OUTVAR or printed.  Status 1 and OUTVAR
+# empty for the empty list or an absent LIST.
+__data_list_last() {
+    data.array.get "$1" -1 "$2"
+}

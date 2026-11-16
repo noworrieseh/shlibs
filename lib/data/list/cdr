@@ -1,0 +1,8 @@
+
+shlibs.import data.array.slice
+
+# data.list.cdr LIST DST   all but the first element of LIST, in DST (created, or replaced).
+# The empty list, or an absent LIST, gives the empty list.  DST may be LIST.
+__data_list_cdr() {
+    data.array.slice "$1" 1 '' "$2"
+}

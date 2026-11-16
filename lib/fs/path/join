@@ -1,0 +1,41 @@
+
+# fs.path.join [-v VAR] PART...
+#
+# Join the parts with `/`, as Python's os.path.join does: an absolute part discards everything
+# before it, empty parts are skipped, and no second slash is added after a part that already ends
+# in one.  The result is not normalised (call fs.path.normpath for that).  It takes any number of
+# parts, so the result goes to VAR given with -v, or is printed.  `--` ends the options.
+# Status 0; 1 when every part is empty (VAR is set to the empty string); 2 for a bad option or VAR.
+#
+# One file for every shell; temporaries (__pj_) are unset before the result is stored.
+__fs_path_join() {
+    __pj_v=
+    case $1 in
+        -v) [ $# -ge 2 ] || { unset __pj_v; return 2; }; __pj_v=$2; shift 2 ;;
+    esac
+    case $1 in
+        --) shift ;;
+        -?*) unset __pj_v; return 2 ;;
+    esac
+    [ -z "$__pj_v" ] || shlibs.isvarname "$__pj_v" || { unset __pj_v; return 2; }
+
+    __pj_r=
+    for __pj_p in "$@"; do
+        case $__pj_p in
+            '') ;;
+            /*) __pj_r=$__pj_p ;;
+            *)  case $__pj_r in
+                    ''|*/) __pj_r=$__pj_r$__pj_p ;;
+                    *)     __pj_r=$__pj_r/$__pj_p ;;
+                esac ;;
+        esac
+    done
+
+    set -- "$__pj_r" "$__pj_v"
+    unset __pj_v __pj_r __pj_p
+    if [ -z "$1" ]; then
+        [ -z "$2" ] || shlibs.retvar "$2" ""
+        return 1
+    fi
+    shlibs.retvar "$2" "$1"
+}

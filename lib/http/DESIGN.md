@@ -46,12 +46,13 @@ Status: 0 a response arrived, whatever its HTTP status; 1 none did (`HTTP_ERROR`
 - **Cookies**: `-b` takes `name=value; ...` or a Netscape file; `-j` writes the cookies the server set
   (host-only, path, secure and expiry are kept) in Netscape format.
 - **`-T bash`** needs `-C` or `-k` (it has no system trust store) and does not support `-x`, `-c` or `-m`,
-  because lib/tls has no time limits; a verified fetch takes about 45 s.
+  because lib/tls has no time limits; a verified fetch of example.com takes about 5.6 s (lib/tls/DESIGN.md).
 
 Tests: `test/unit/http` (the server in `test/support/http_server.py`; the https tests need openssl).
 
-- **Keep-alive is for the bash engine** (`-K`): its handshake costs about 17 s and its certificate check
-  20 to 65 s, against milliseconds for openssl. The kept connection is keyed by host, port, CA and
+- **Keep-alive is for the bash engine** (`-K`): its handshake costs about 0.5 to 1.7 s and its
+  certificate check up to about 4 s (lib/tls/DESIGN.md), against milliseconds for openssl, and a
+  request on a kept connection tens of milliseconds. The kept connection is keyed by host, port, CA and
   `-k`; it is replaced when the server answers `Connection: close`, and once, for a method other
   than POST or PATCH, when the server closed it while it was idle. Each new connection's certificate
   is checked in the background (`HTTP_UNVERIFIED=1` until `http.verify`); a connection whose chain
@@ -72,13 +73,13 @@ parent), `-n` (no host directory), `-c N` (cut directories), `-P DIR`, `-R` (no 
 - **Redirects are links**: the crawler fetches without `-L`, and queues a 3xx Location at the same depth,
   so a redirect to another host is not followed and nothing is saved under the wrong name.
 - **`-N` is one request**: If-Modified-Since from the local file's mtime; 304 keeps the file. A saved
-  file gets the Last-Modified time (`file.setmtime`). A kept HTML file (by its name: `.html`, `.htm`) is
+  file gets the Last-Modified time (`fs.file.setmtime`). A kept HTML file (by its name: `.html`, `.htm`) is
   read for links from the local copy, so an update still walks the whole tree; wget 1.2x does not, and
   stops at the first 304 page.
 - **One connection with `-T bash`**: every fetch uses `-K`; files that arrive while the certificate
   check is pending go to `DIR/.shlibs-crawl.PID` and are moved into place after `http.verify` passes
-  (all dropped, and the crawl failed, when it does not). A 12-URL crawl of the test site: 37 s with
-  the check, 24 s with `-k`, where one connection per URL took 4 to 17 minutes.
+  (all dropped, and the crawl failed, when it does not). The crawl tests' site, over loopback with
+  a P-256 test CA: about 2 s for the whole crawl, check included.
 - **robots.txt** (RFC 9309) is fetched first and obeyed unless `-R`: `http.robots` picks the group for
   the agent's product token (or `*`), `http.robotsallow` checks each URL's path before it is fetched.
 - **Not done**: other hosts (`-H`, `-D`), accept and reject lists (`-A`/`-R` in wget), link rewriting

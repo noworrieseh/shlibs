@@ -1,8 +1,0 @@
-
-# Portable default: see declare.
-shlibs.import array.global
-__array_undeclare() {
-    shlibs.isvarname "$1" || return 2
-    __array_fill "$1"
-    eval "unset ${1}__a_n"
-}

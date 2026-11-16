@@ -1,5 +1,5 @@
 # import: docopt
-# import: map
+# import: data.map
 
 U='Usage:
   prog ship new <name>...

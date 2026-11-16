@@ -1,16 +1,16 @@
 shlibs.import version._common
-shlibs.import map.global
-shlibs.import map.clear
-shlibs.import map.set
+shlibs.import data.map.global
+shlibs.import data.map.clear
+shlibs.import data.map.set
 
-# version.parse VERSION MAP   take VERSION apart into the lib/map map MAP, in one pass: v1.02.3-rc.1+b5
+# version.parse VERSION MAP   take VERSION apart into the data.map map MAP, in one pass: v1.02.3-rc.1+b5
 # gives
 #   major 1   minor 2   patch 3        the first three numbers, without leading zeros (0 when missing)
 #   core 1.02.3                        all the numbers as written (version.core)
 #   prerelease rc.1   build b5         the parts after - and +, empty when there is none
 #   prefix v                           the v or V in front, or empty
 # MAP is declared when the name is free; an existing map is emptied first (MAP must not be some
-# other kind of variable).  Read a part with map.get MAP major.
+# other kind of variable).  Read a part with data.map.get MAP major.
 # Status 0; 2 when VERSION is not a version (MAP is left alone), for a bad or read-only MAP, or
 # wrong arguments.
 __version_parse() {
@@ -19,17 +19,17 @@ __version_parse() {
     local __vpp_c __vpp_p __vpp_b __vpp_v __vpp_n
     __version_split "$1" __vpp_c __vpp_p __vpp_b __vpp_v || return 2
     __version_pad "$__vpp_c" __vpp_n
-    if ! map.global "$2" 2>/dev/null; then
-        map.clear "$2" || return 2
+    if ! data.map.global "$2" 2>/dev/null; then
+        data.map.clear "$2" || return 2
     fi
-    map.set "$2" major "${__vpp_n%%.*}"
+    data.map.set "$2" major "${__vpp_n%%.*}"
     __vpp_n=${__vpp_n#*.}
-    map.set "$2" minor "${__vpp_n%%.*}"
+    data.map.set "$2" minor "${__vpp_n%%.*}"
     __vpp_n=${__vpp_n#*.}
-    map.set "$2" patch "${__vpp_n%%.*}"
-    map.set "$2" core "$__vpp_c"
-    map.set "$2" prerelease "$__vpp_p"
-    map.set "$2" build "$__vpp_b"
-    map.set "$2" prefix "$__vpp_v"
+    data.map.set "$2" patch "${__vpp_n%%.*}"
+    data.map.set "$2" core "$__vpp_c"
+    data.map.set "$2" prerelease "$__vpp_p"
+    data.map.set "$2" build "$__vpp_b"
+    data.map.set "$2" prefix "$__vpp_v"
     return 0
 }

@@ -1,0 +1,32 @@
+
+# Script-level file operations (see DESIGN.md).  Commands such as head, tail, grep and stat are in
+# lib/cmd; path strings in lib/fs/path; binary content in `data.bytes`.
+
+shlibs.log "Entered"
+
+shlibs.import fs.file.read
+shlibs.import fs.file.write        # before append, writelines, atomicwrite, ensureline: __fs_file_writable
+shlibs.import fs.file.append
+shlibs.import fs.file.lines
+shlibs.import fs.file.writelines
+shlibs.import fs.file.each
+shlibs.import fs.file.atomicwrite
+shlibs.import fs.file.replace
+shlibs.import fs.file.ensureline
+shlibs.import fs.file.backup
+shlibs.import fs.file.lock
+shlibs.import fs.file.unlock
+shlibs.import fs.file.cleanup
+shlibs.import fs.file.glob
+shlibs.import fs.file.list
+shlibs.import fs.file.find
+shlibs.import fs.file.type
+shlibs.import fs.file.isempty
+shlibs.import fs.file.isnewer
+shlibs.import fs.file.same
+shlibs.import fs.file.size
+shlibs.import fs.file.mtime
+shlibs.import fs.file.setmtime
+shlibs.import fs.file.mode
+
+shlibs.log "Done"

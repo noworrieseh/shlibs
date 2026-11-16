@@ -1,7 +1,7 @@
 # import: crypto.aes
-# import: bytes.fromhex
-# import: bytes.tohex
-# import: array
+# import: data.bytes.fromhex
+# import: data.bytes.tohex
+# import: data.array
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 
 test_fips197() {

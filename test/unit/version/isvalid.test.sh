@@ -1,5 +1,5 @@
 # import: version
-# import: array
+# import: data.array
 
 test_valid() {
     for v in 5 4.3 4.3.2 1.2.3.4 0 0.0.0 v1.2.3 V2 010.02 1.0.0-rc.1 1.0.0-alpha-1 2.0+20240101 \
@@ -24,7 +24,7 @@ test_wrong_arguments() {
 _names() { (set -o posix 2>/dev/null; set) | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | sort; }
 
 test_leaves_no_global_state() {
-    array.declare L 1.10 1.9 2.0.0-rc.1
+    data.array.declare L 1.10 1.9 2.0.0-rc.1
     _before=$(_names)
     version.isvalid 1.2.3-rc.1+b; version.issemver 1.02.3; version.compare 1.0.0-rc.1 1.0.0 R
     version.lt 1 2; version.atleast 4.3.2 5.0.0; version.between 4.5 4 5

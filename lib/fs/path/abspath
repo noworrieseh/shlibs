@@ -1,0 +1,18 @@
+
+shlibs.import fs.path.normpath
+
+# fs.path.abspath PATH [OUTVAR]
+#
+# PATH made absolute against $PWD, then normalised lexically by fs.path.normpath (`.` and `..` removed,
+# slashes collapsed; symlinks are not resolved: use fs.path.realpath for that).
+# Status 0; 1 for an empty PATH; 2 for a bad OUTVAR name.
+#
+# One file for every shell.  It calls __fs_path_normpath by its function name, so it does not depend on
+# the alias being defined before this file is parsed.
+__fs_path_abspath() {
+    [ -n "$1" ] || return 1
+    case $1 in
+        /*) fs.path.normpath "$1" "$2" ;;
+        *)  fs.path.normpath "$PWD/$1" "$2" ;;
+    esac
+}

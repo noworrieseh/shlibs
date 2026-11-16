@@ -1,4 +1,3 @@
-
 # sys.nproc [OUTVAR]   number of online CPUs, in OUTVAR or printed.
 # Status 0; 1 when no method worked (the value is 1); 2 for a bad OUTVAR name.
 #

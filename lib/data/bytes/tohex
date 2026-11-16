@@ -1,0 +1,33 @@
+
+shlibs.import data.bytes.valid
+
+# data.bytes.tohex ARRAYVAR [OUTVAR]   the byte array ARRAYVAR as hex text, two lower-case digits a byte
+# ("4869"), in OUTVAR or printed.  Status 2 for a bad name or an array that is not a byte array.
+#
+# The two digits of every byte are in __data_bytes_tohex_0 ... __data_bytes_tohex_255, made once when the
+# file is sourced.
+__data_bytes_tohex_i=0
+while [ "$__data_bytes_tohex_i" -le 255 ]; do
+    __data_bytes_tohex_h=
+    for __data_bytes_tohex_d in $((__data_bytes_tohex_i / 16)) $((__data_bytes_tohex_i % 16)); do
+        case $__data_bytes_tohex_d in
+            10) __data_bytes_tohex_d=a ;; 11) __data_bytes_tohex_d=b ;; 12) __data_bytes_tohex_d=c ;;
+            13) __data_bytes_tohex_d=d ;; 14) __data_bytes_tohex_d=e ;; 15) __data_bytes_tohex_d=f ;;
+        esac
+        __data_bytes_tohex_h=$__data_bytes_tohex_h$__data_bytes_tohex_d
+    done
+    eval "__data_bytes_tohex_$__data_bytes_tohex_i=\$__data_bytes_tohex_h"
+    __data_bytes_tohex_i=$((__data_bytes_tohex_i + 1))
+done
+unset __data_bytes_tohex_i __data_bytes_tohex_h __data_bytes_tohex_d
+
+__data_bytes_tohex() {
+    data.bytes.valid "$1" __data_bytes_tohex_l || return 2
+    eval "set -- $__data_bytes_tohex_l \"\$2\""
+    __data_bytes_tohex_out=
+    while [ $# -gt 1 ]; do
+        eval "__data_bytes_tohex_out=\$__data_bytes_tohex_out\$__data_bytes_tohex_$1"
+        shift
+    done
+    shlibs.retvar "$1" "$__data_bytes_tohex_out"
+}

@@ -1,5 +1,5 @@
 shlibs.import cmd._helpers
-shlibs.import file.statfield
+shlibs.import fs.file.statfield
 shlibs.import time.format
 
 # cmd.bsdstat [--var VAR] [-L] [-n] [-q] [-t TIMEFMT] -f FORMAT FILE...
@@ -61,7 +61,7 @@ __cmd_bsdstat() {
     __cbs_out=
     __cbs_rc=0
     for __cbs_file in "$@"; do
-        if ! __file_statall "$__cbs_file" "$__cbs_L"; then
+        if ! __fs_file_statall "$__cbs_file" "$__cbs_L"; then
             [ -n "$__cbs_q" ] || printf 'cmd.bsdstat: %s: stat: No such file or directory\n' "$__cbs_file" >&2
             __cbs_rc=1
             continue
@@ -114,7 +114,7 @@ __cmd_bsdstat_render() {
                    H|OH)   __cmd_bsdstat_hp ;;
                    M|OM)   __cbs_x=${__fst_perm%???} ;;
                    L|OL)   __cbs_x=${__fst_perm#?} ;;
-                   S)      __file_symmode; __cbs_x=$__fst_sym ;;
+                   S)      __fs_file_symmode; __cbs_x=$__fst_sym ;;
                    *)      __cmd_bsdstat_unsupported; return 1 ;;
                esac ;;
             T) if [ "$__cbs_sub" = H ]; then

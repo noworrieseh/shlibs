@@ -1,7 +1,7 @@
 # import: sys.os
 
-# Some tests reload SYS_ARCHINFO, so keep it writable (see __sys_archinfo_load in lib/sys/archinfo).
-__sys_archinfo_rw=1
+# Some tests reload SYS_ARCHINFO, so keep it writable (see __sys_arch_info_load in lib/sys/arch/info).
+__sys_arch_info_rw=1
 
 test_matches_uname() {
     case "$(uname -s)" in
@@ -24,7 +24,7 @@ test_into_variable() {
 
 test_without_ostype_uses_uname() {
     _e=$(sys.os)
-    unset __sys_archinfo_ok
+    unset __sys_arch_info_ok
     OSTYPE= sys.os _v
     assert_eq "$_e" "$_v"
 }
@@ -49,14 +49,14 @@ test_normalises() {
 test_unknown_is_status_1() {
     __sys_os_norm AIX
     assert_eq 1 "$?"
-    __sys_archinfo_load x86_64 AIX
+    __sys_arch_info_load x86_64 AIX
     assert_rc 1 'sys.os'
     assert_out unknown 'sys.os'
 }
 
 test_cached() {
     sys.os _a
-    map.set SYS_ARCHINFO os sentinel
+    data.map.set SYS_ARCHINFO os sentinel
     sys.os _b
     assert_eq sentinel "$_b"
 }
@@ -68,11 +68,11 @@ test_bad_variable_name() {
 
 # ---- performance ------------------------------------------------------------
 
-# Loaded: sys.archinfo os, a map.get.
+# Loaded: sys.arch.info os, a data.map.get.
 test_perf() {
     sys.os _v
     case $TEST_SHELL in
-        bash3|sh) _budget=300 ;;   # emulated map.get (lib/map)
+        bash3|sh) _budget=300 ;;   # emulated data.map.get (lib/data/map)
         *)        _budget=100 ;;
     esac
     assert_perf "$_budget" 50 'sys.os _v'
@@ -80,5 +80,5 @@ test_perf() {
 
 # The first call loads SYS_ARCHINFO: uname -m (and uname -s in sh, which has no $OSTYPE).
 test_perf_first_call() {
-    assert_perf 10000 10 'unset __sys_archinfo_ok; sys.os _v'
+    assert_perf 10000 10 'unset __sys_arch_info_ok; sys.os _v'
 }

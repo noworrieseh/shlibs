@@ -6,9 +6,9 @@
 # import: net.recv
 # import: net.capture
 # import: net.deadline
-# import: array
+# import: data.array
 . "$TEST_ROOT/test/support/net.sh"
-. "$TEST_ROOT/test/unit/array/_helpers.sh"
+. "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
 teardown() { servers_stop; }
 no_sockets() { [ "$TEST_SHELL" = sh ]; }
@@ -41,7 +41,7 @@ test_recv_more_than_sent_fails() {
     need && return 0
     net_fixture read_exact
     net.open 127.0.0.1 "$NET_PORT" fd
-    array.declare B keep
+    data.array.declare B keep
     net.recv "$fd" 4 B; assert_eq 1 $?
     net.close "$fd"
     assert_eq "keep|" "$(contents B)"
@@ -52,7 +52,7 @@ test_recv_zero() {
     net.open 127.0.0.1 "$NET_PORT" fd
     net.recv "$fd" 0 B; assert_eq 0 $?
     net.close "$fd"
-    array.length B n; assert_eq 0 "$n"
+    data.array.length B n; assert_eq 0 "$n"
 }
 test_sendfile_and_sendbytes() {
     need && return 0
@@ -60,7 +60,7 @@ test_sendfile_and_sendbytes() {
     net.open 127.0.0.1 "$NET_PORT" fd
     printf 'file\000' >part
     net.sendfile "$fd" part
-    array.declare B 98 0 255
+    data.array.declare B 98 0 255
     net.sendbytes "$fd" B
     net.close "$fd"
     servers_stop_wait=0

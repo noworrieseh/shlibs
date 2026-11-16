@@ -29,5 +29,5 @@ test_bad_arguments() { assert_rc 2 'tls.open localhost 443'; }
 test_perf() {
     only_bash || return 0
     ka_ready || return 0
-    assert_perf 85000000 1 "tls.open 127.0.0.1 $HTTPS_PORT localhost '' 1"   # one handshake: about 17 s
+    assert_perf 2500000 1 "tls.open 127.0.0.1 $HTTPS_PORT localhost '' 1"   # one handshake: about 0.45 s
 }

@@ -1,5 +1,5 @@
 
-shlibs.import array.length array.get str.lower
+shlibs.import data.array.length data.array.get str.lower
 
 # http.header NAME [OUTVAR]   the value of the response header NAME (any case) in the last
 # http.fetch, without the spaces around it, in OUTVAR or printed; the first one when there are
@@ -11,10 +11,10 @@ __http_header() {
         shlibs.isvarname "$2" || return 2
     fi
     str.lower "$1" __http_header_want
-    array.length HTTP_HEADERS __http_header_n
+    data.array.length HTTP_HEADERS __http_header_n
     __http_header_i=1
     while [ "$__http_header_i" -lt "$__http_header_n" ]; do
-        array.get HTTP_HEADERS "$__http_header_i" __http_header_h
+        data.array.get HTTP_HEADERS "$__http_header_i" __http_header_h
         str.lower "${__http_header_h%%:*}" __http_header_name
         if [ "$__http_header_name" = "$__http_header_want" ]; then
             __http_header_v=${__http_header_h#*:}

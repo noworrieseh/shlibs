@@ -1,0 +1,17 @@
+
+shlibs.import data.array.slice
+shlibs.import data.array.reverse
+
+# data.list.reverse LIST DST   the elements of LIST in reverse order, in DST (created, or replaced).
+# DST may be LIST, which reverses in place.
+__data_list_reverse() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    shlibs.isvarname "$2" || return 2
+    if [ "$1" = "$2" ]; then
+        data.array.reverse "$1"
+        return $?
+    fi
+    data.array.slice "$1" 0 '' "$2" || return $?
+    data.array.reverse "$2"
+}

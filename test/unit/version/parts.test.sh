@@ -1,5 +1,5 @@
 # import: version
-# import: array
+# import: data.array
 
 test_major_minor_patch() {
     version.major 4.3.2 R; assert_eq 4 "$R"
@@ -31,15 +31,15 @@ test_core() {
 
 test_parts_array() {
     version.parts v4.03-rc A
-    array.join A ' ' R;  assert_eq '4 3 0' "$R"
+    data.array.join A ' ' R;  assert_eq '4 3 0' "$R"
     version.parts 1.2.3.4 A
-    array.join A ' ' R;  assert_eq '1 2 3 4' "$R"
+    data.array.join A ' ' R;  assert_eq '1 2 3 4' "$R"
 }
 
 test_parts_leaves_array_alone_on_error() {
-    array.declare A x
+    data.array.declare A x
     assert_rc 2 'version.parts 1.x A'
-    array.join A ' ' R;  assert_eq x "$R"
+    data.array.join A ' ' R;  assert_eq x "$R"
 }
 
 test_not_a_version() {

@@ -1,4 +1,0 @@
-
-# map.declare NAME   the old name of map.global, kept for now: the same function.
-shlibs.import map.global
-SHLIBS_ALIAS=__map_global

@@ -1,0 +1,5 @@
+
+shlibs.import data.list.car
+
+# data.list.first LIST [OUTVAR]   another name for data.list.car (the alias goes to the same function).
+SHLIBS_ALIAS=__data_list_car

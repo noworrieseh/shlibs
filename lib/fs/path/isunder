@@ -1,0 +1,24 @@
+
+shlibs.import fs.path.abspath
+
+# fs.path.isunder PATH DIR
+#
+# Status 0 when PATH is DIR or lies inside it, compared lexically after fs.path.abspath of both (so
+# `/a/b/../../etc` is not under `/a`, and `/ab` is not under `/a`); 1 when it is not, or PATH or DIR
+# is empty.  Symlinks are not resolved: for a check that cannot be escaped through a symlink, give
+# it the results of fs.path.realpath.
+__fs_path_isunder() {
+    [ -n "$1" ] && [ -n "$2" ] || return 1
+    fs.path.abspath "$1" __pu_p
+    fs.path.abspath "$2" __pu_d
+    case $__pu_d in
+        /)  __pu_rc=0 ;;
+        *)  case $__pu_p in
+                "$__pu_d"|"$__pu_d"/*) __pu_rc=0 ;;
+                *) __pu_rc=1 ;;
+            esac ;;
+    esac
+    set -- "$__pu_rc"
+    unset __pu_p __pu_d __pu_rc
+    return "$1"
+}

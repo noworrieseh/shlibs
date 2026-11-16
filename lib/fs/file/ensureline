@@ -1,0 +1,34 @@
+shlibs.import fs.file.read
+shlibs.import fs.file.write
+
+# fs.file.ensureline FILE LINE
+#
+# Make sure FILE has a line that is exactly LINE: add it at the end when it is missing (after a
+# newline, if the file does not end with one), and do nothing when it is there, so a setup script
+# can run again without repeating lines (like Ansible's lineinfile).  FILE is created if needed.
+# Status 0 when the line is there afterwards (added or already present); 1 when FILE cannot be read
+# or written; 2 for wrong arguments, or a LINE that is empty or holds a newline.
+__fs_file_ensureline() {
+    [ $# -eq 2 ] && [ -n "$1" ] && [ -n "$2" ] || return 2
+    case $2 in *'
+'*) return 2 ;; esac
+    __fs_file_writable "$1" || return 1
+    __fel_s=
+    if [ -e "$1" ]; then
+        fs.file.read "$1" __fel_s || { unset __fel_s; return 1; }
+    fi
+    case '
+'$__fel_s'
+' in
+        *'
+'"$2"'
+'*) unset __fel_s; return 0 ;;
+    esac
+    case $__fel_s in
+        ''|*'
+') ;;
+        *) printf '\n' >> "$1" ;;
+    esac
+    unset __fel_s
+    printf '%s\n' "$2" >> "$1"
+}

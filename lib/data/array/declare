@@ -1,0 +1,4 @@
+
+# data.array.global NAME [VALUE...]   the old name of data.array.global, kept for now: the same function.
+shlibs.import data.array.global
+SHLIBS_ALIAS=__data_array_global

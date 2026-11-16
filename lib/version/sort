@@ -1,43 +1,43 @@
 shlibs.import version._common
-shlibs.import array.length
-shlibs.import array.get
-shlibs.import array.set
+shlibs.import data.array.length
+shlibs.import data.array.get
+shlibs.import data.array.set
 
-# version.sort [-r] ARRAY   sort the array.* array ARRAY of versions in place, lowest first (-r:
+# version.sort [-r] ARRAY   sort the data.array.* array ARRAY of versions in place, lowest first (-r:
 # highest first), in version.compare's order: 1.9 before 1.10, 1.0.0-rc.1 before 1.0.0.  Equal
 # versions (1.0 and 1.0.0) keep their order.
 # Status 0; 2 when an element is not a version (the array is left as it was), for a bad name or
 # wrong arguments.
 #
-# One file for every shell: an insertion sort through array.get and array.set (meant for the short
+# One file for every shell: an insertion sort through data.array.get and data.array.set (meant for the short
 # lists versions come in).
 __version_sort() {
     local __vso_rev= __vso_n __vso_i=0 __vso_j __vso_k __vso_e __vso_r
     if [ "$1" = -r ]; then __vso_rev=1; shift; fi
     [ $# -eq 1 ] || return 2
     shlibs.isvarname "$1" || return 2
-    array.length "$1" __vso_n
+    data.array.length "$1" __vso_n
     while [ "$__vso_i" -lt "$__vso_n" ]; do
-        array.get "$1" "$__vso_i" __vso_e
+        data.array.get "$1" "$__vso_i" __vso_e
         __version_split "$__vso_e" || return 2
         __vso_i=$((__vso_i + 1))
     done
     __vso_i=1
     while [ "$__vso_i" -lt "$__vso_n" ]; do
-        array.get "$1" "$__vso_i" __vso_k
+        data.array.get "$1" "$__vso_i" __vso_k
         __vso_j=$((__vso_i - 1))
         while [ "$__vso_j" -ge 0 ]; do
-            array.get "$1" "$__vso_j" __vso_e
+            data.array.get "$1" "$__vso_j" __vso_e
             __version_cmp "$__vso_e" "$__vso_k" __vso_r
             if [ -n "$__vso_rev" ]; then
                 [ "$__vso_r" = -1 ] || break
             else
                 [ "$__vso_r" = 1 ] || break
             fi
-            array.set "$1" $((__vso_j + 1)) "$__vso_e"
+            data.array.set "$1" $((__vso_j + 1)) "$__vso_e"
             __vso_j=$((__vso_j - 1))
         done
-        array.set "$1" $((__vso_j + 1)) "$__vso_k"
+        data.array.set "$1" $((__vso_j + 1)) "$__vso_k"
         __vso_i=$((__vso_i + 1))
     done
     return 0

@@ -1,0 +1,26 @@
+
+shlibs.log "Entered"
+
+# normpath first: abspath, relpath, isunder and commonpath build on it.  Modules call each other by
+# their public names (fs.path.normpath), and import what they use at the top of their own file.
+shlibs.import fs.path.normpath
+shlibs.import fs.path.trimslash
+shlibs.import fs.path.abspath
+shlibs.import fs.path.basename
+shlibs.import fs.path.dirname
+shlibs.import fs.path.split
+shlibs.import fs.path.isabs
+shlibs.import fs.path.join
+shlibs.import fs.path.ext
+shlibs.import fs.path.stem
+shlibs.import fs.path.chext
+shlibs.import fs.path.relpath
+shlibs.import fs.path.commonpath
+shlibs.import fs.path.isunder
+shlibs.import fs.path.parts
+shlibs.import fs.path.depth
+shlibs.import fs.path.expanduser
+shlibs.import fs.path.realpath
+shlibs.import fs.path.pwd
+
+shlibs.log "Done"

@@ -1,5 +1,5 @@
 
-shlibs.import http array bytes.read bytes.write bytes.valid bytes.fromstr cmd.cat cmd.mktemp shlibs.printf
+shlibs.import http array data.bytes.read data.bytes.write data.bytes.valid data.bytes.fromstr cmd.cat cmd.mktemp shlibs.printf
 shlibs.import cmd._helpers
 shlibs.import str.lower str.words
 
@@ -73,7 +73,7 @@ __cmd_curl_err() {
 
 # __cmd_curl_urlencode_bytes ARRAYVAR   append the bytes, URL-encoded, to the body file
 __cmd_curl_urlencode_bytes() {
-    bytes.valid "$1" __cmd_curl_l || return 1
+    data.bytes.valid "$1" __cmd_curl_l || return 1
     eval "set -- $__cmd_curl_l"
     __cmd_curl_f=
     for __cmd_curl_b do
@@ -104,18 +104,18 @@ __cmd_curl_body() {
             case $2 in
                 *=*)
                     printf '%s=' "${2%%=*}" >>"$__cmd_curl_data"
-                    bytes.fromstr "${2#*=}" __cmd_curl_bytes
+                    data.bytes.fromstr "${2#*=}" __cmd_curl_bytes
                     __cmd_curl_urlencode_bytes __cmd_curl_bytes
                     ;;
                 ?*@*|@*)
                     __cmd_curl_file=${2#*@}
                     case $2 in @*) ;; *) printf '%s=' "${2%%@*}" >>"$__cmd_curl_data" ;; esac
                     [ "$__cmd_curl_file" != - ] || __cmd_curl_file=/dev/stdin
-                    bytes.read "$__cmd_curl_file" __cmd_curl_bytes || { __cmd_curl_err "cannot read data file: ${2#*@}"; return 1; }
+                    data.bytes.read "$__cmd_curl_file" __cmd_curl_bytes || { __cmd_curl_err "cannot read data file: ${2#*@}"; return 1; }
                     __cmd_curl_urlencode_bytes __cmd_curl_bytes
                     ;;
                 *)
-                    bytes.fromstr "$2" __cmd_curl_bytes
+                    data.bytes.fromstr "$2" __cmd_curl_bytes
                     __cmd_curl_urlencode_bytes __cmd_curl_bytes
                     ;;
             esac
@@ -130,15 +130,15 @@ __cmd_curl_body() {
                         cmd.cat "$__cmd_curl_file" >>"$__cmd_curl_data" 2>/dev/null || { __cmd_curl_err "cannot read data file: ${2#@}"; return 1; }
                     else
                         # --data drops CR, LF and NUL bytes, as curl does
-                        bytes.read "$__cmd_curl_file" __cmd_curl_bytes || { __cmd_curl_err "cannot read data file: ${2#@}"; return 1; }
-                        bytes.valid __cmd_curl_bytes __cmd_curl_l
+                        data.bytes.read "$__cmd_curl_file" __cmd_curl_bytes || { __cmd_curl_err "cannot read data file: ${2#@}"; return 1; }
+                        data.bytes.valid __cmd_curl_bytes __cmd_curl_l
                         eval "set -- $__cmd_curl_l"
                         __cmd_curl_k=
                         for __cmd_curl_b do
                             case $__cmd_curl_b in 0|10|13) ;; *) __cmd_curl_k="$__cmd_curl_k $__cmd_curl_b" ;; esac
                         done
                         str.words "$__cmd_curl_k" __cmd_curl_bytes
-                        bytes.write __cmd_curl_bytes >>"$__cmd_curl_data"
+                        data.bytes.write __cmd_curl_bytes >>"$__cmd_curl_data"
                     fi
                     ;;
                 *) printf '%s' "$2" >>"$__cmd_curl_data" ;;
@@ -156,11 +156,11 @@ __cmd_curl_finish() { # STATUS
 
 __cmd_curl_dump() {
     [ -n "$__cmd_curl_dumpf" ] || return 0
-    array.length HTTP_ALLHEADERS __cmd_curl_n
+    data.array.length HTTP_ALLHEADERS __cmd_curl_n
     __cmd_curl_i=0
     {
         while [ "$__cmd_curl_i" -lt "$__cmd_curl_n" ]; do
-            array.get HTTP_ALLHEADERS "$__cmd_curl_i" __cmd_curl_h
+            data.array.get HTTP_ALLHEADERS "$__cmd_curl_i" __cmd_curl_h
             printf '%s\r\n' "$__cmd_curl_h"
             __cmd_curl_i=$((__cmd_curl_i + 1))
         done
@@ -168,10 +168,10 @@ __cmd_curl_dump() {
 }
 
 __cmd_curl_headers_out() { # print HTTP_ALLHEADERS, one per line
-    array.length HTTP_ALLHEADERS __cmd_curl_n
+    data.array.length HTTP_ALLHEADERS __cmd_curl_n
     __cmd_curl_i=0
     while [ "$__cmd_curl_i" -lt "$__cmd_curl_n" ]; do
-        array.get HTTP_ALLHEADERS "$__cmd_curl_i" __cmd_curl_h
+        data.array.get HTTP_ALLHEADERS "$__cmd_curl_i" __cmd_curl_h
         printf '%s\n' "$__cmd_curl_h"
         __cmd_curl_i=$((__cmd_curl_i + 1))
     done
@@ -213,7 +213,7 @@ __cmd_curl() {
     __cmd_curl_silent=0 __cmd_curl_showerr=0 __cmd_curl_verbose=0 __cmd_curl_insecure=0 __cmd_curl_fail=0
     __cmd_curl_auth= __cmd_curl_ca= __cmd_curl_proxy= __cmd_curl_ct= __cmd_curl_mt= __cmd_curl_cookie=
     __cmd_curl_jar= __cmd_curl_agent=cmd.curl/1.0 __cmd_curl_engine=openssl __cmd_curl_url=
-    array.clear __cmd_curl_hdrs
+    data.array.clear __cmd_curl_hdrs
     while [ $# -gt 0 ]; do
         case $1 in
             -[sSiILkfv][sSiILkfv]*)
@@ -253,7 +253,7 @@ __cmd_curl() {
             -H|--header)
                 case $2 in *"$__http_cr"*|*'
 '*) __cmd_curl_err 'header values cannot contain line breaks'; __cmd_curl_finish 2; return ;; esac
-                array.push __cmd_curl_hdrs "$2"; shift 2 ;;
+                data.array.push __cmd_curl_hdrs "$2"; shift 2 ;;
             -d|--data) __cmd_curl_body data "$2" || { __cmd_curl_finish 1; return; }; shift 2 ;;
             --data-binary) __cmd_curl_body binary "$2" || { __cmd_curl_finish 1; return; }; shift 2 ;;
             --data-urlencode) __cmd_curl_body urlencode "$2" || { __cmd_curl_finish 1; return; }; shift 2 ;;
@@ -334,10 +334,10 @@ __cmd_curl() {
     [ -z "$__cmd_curl_cookie" ] || set -- "$@" -b "$__cmd_curl_cookie"
     [ -z "$__cmd_curl_jar" ] || set -- "$@" -j "$__cmd_curl_jar"
     [ "$__cmd_curl_verbose" = 0 ] || set -- "$@" -v
-    array.length __cmd_curl_hdrs __cmd_curl_n
+    data.array.length __cmd_curl_hdrs __cmd_curl_n
     __cmd_curl_i=0
     while [ "$__cmd_curl_i" -lt "$__cmd_curl_n" ]; do
-        array.get __cmd_curl_hdrs "$__cmd_curl_i" __cmd_curl_h
+        data.array.get __cmd_curl_hdrs "$__cmd_curl_i" __cmd_curl_h
         set -- "$@" -H "$__cmd_curl_h"
         __cmd_curl_i=$((__cmd_curl_i + 1))
     done

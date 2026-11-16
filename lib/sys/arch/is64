@@ -1,0 +1,12 @@
+
+# sys.arch.is64   status 0 when sys.arch.bits is 64, else 1 (also when it is unknown, so
+# "! sys.arch.is64" does not mean 32-bit: use sys.arch.is32 for that). Prints nothing.
+#
+# Reads sys.arch.info bits.
+
+shlibs.import sys.arch.info
+
+__sys_arch_is64() {
+    sys.arch.info bits __sys_arch_is64_v
+    [ "$__sys_arch_is64_v" = 64 ]
+}

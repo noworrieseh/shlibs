@@ -4,8 +4,8 @@
 # A test file starts with header lines naming what to import, then defines
 # functions called test_*; optional setup / teardown run around each test:
 #
-#   # import: map
-#   test_set_get() { map.declare T; map.set T k v; map.get T k r; assert_eq v "$r"; }
+#   # import: data.map
+#   test_set_get() { data.map.declare T; data.map.set T k v; data.map.get T k r; assert_eq v "$r"; }
 #
 # Imports happen before the file is read, because shlibs functions are aliases
 # and an alias only exists for code defined after the import.

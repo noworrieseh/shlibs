@@ -1,0 +1,102 @@
+
+shlibs.import data.bytes.calcsize data.bytes.valid data.array.clear data.array.push shlibs.printf
+
+# data.bytes.unpack FORMAT ARRAYVAR OUTARRAY [OFFSET]
+#
+# Read the values FORMAT describes (see data.bytes.calcsize) from the byte array ARRAYVAR, starting at
+# byte OFFSET (default 0; bytes after the format are ignored, like Python's unpack_from), into the
+# data.array.* array OUTARRAY (replaced), one element per value: numbers in decimal (Q up to
+# 18446744073709551615), ? as 1 or 0, c and s as strings.  A string ends at its first NUL byte (a
+# shell variable cannot hold one), so c of a 0 byte is the empty string.  Status 1 when ARRAYVAR
+# is too short, 2 for a bad FORMAT, name or OFFSET, or an array that is not a byte array.
+__data_bytes_unpack_str() {
+    # __data_bytes_unpack_str BYTE...   the bytes up to the first 0 as a string, in __data_bytes_unpack_v
+    __data_bytes_unpack_f=
+    for __data_bytes_unpack_b do
+        [ "$__data_bytes_unpack_b" -ne 0 ] || break
+        __data_bytes_unpack_f=$__data_bytes_unpack_f\\$((__data_bytes_unpack_b / 64))$((__data_bytes_unpack_b / 8 % 8))$((__data_bytes_unpack_b % 8))
+    done
+    shlibs.printf __data_bytes_unpack_v "$__data_bytes_unpack_f"
+}
+
+__data_bytes_unpack() {
+    [ $# -ge 3 ] && [ $# -le 4 ] || return 2
+    shlibs.isvarname "$3" || return 2
+    case ${4:-0} in *[!0123456789]*) return 2 ;; esac
+    __data_bytes_unpack_off=${4:-0}
+    __data_bytes_unpack_off=${__data_bytes_unpack_off#"${__data_bytes_unpack_off%%[!0]*}"}
+    __data_bytes_unpack_off=${__data_bytes_unpack_off:-0}
+    data.bytes.calcsize "$1" __data_bytes_unpack_size || return 2
+    data.bytes.valid "$2" __data_bytes_unpack_l || return 2
+    __data_bytes_unpack_fmt=$1
+    __data_bytes_unpack_out=$3
+    eval "set -- $__data_bytes_unpack_l"
+    [ $# -ge $((__data_bytes_unpack_off + __data_bytes_unpack_size)) ] || return 1
+    shift "$__data_bytes_unpack_off"
+    data.array.clear "$__data_bytes_unpack_out"
+    __data_bytes_fmt_begin "$__data_bytes_unpack_fmt"
+    while __data_bytes_fmt_next; do
+        case $__data_bytes_fmt_code in
+            x)
+                shift "$__data_bytes_fmt_n"
+                continue
+                ;;
+            s)
+                __data_bytes_unpack_k=1
+                __data_bytes_unpack_g=
+                while [ "$__data_bytes_unpack_k" -le "$__data_bytes_fmt_n" ]; do
+                    eval "__data_bytes_unpack_g=\"\$__data_bytes_unpack_g \${$__data_bytes_unpack_k}\""
+                    __data_bytes_unpack_k=$((__data_bytes_unpack_k + 1))
+                done
+                eval "__data_bytes_unpack_str $__data_bytes_unpack_g"
+                data.array.push "$__data_bytes_unpack_out" "$__data_bytes_unpack_v"
+                shift "$__data_bytes_fmt_n"
+                continue
+                ;;
+        esac
+        __data_bytes_unpack_c=0
+        while [ "$__data_bytes_unpack_c" -lt "$__data_bytes_fmt_n" ]; do
+            case $__data_bytes_fmt_code in
+                c)
+                    __data_bytes_unpack_str "$1"
+                    shift
+                    ;;
+                '?')
+                    __data_bytes_unpack_v=$(($1 != 0))
+                    shift
+                    ;;
+                *)
+                    __data_bytes_unpack_v=0
+                    __data_bytes_unpack_k=0
+                    while [ "$__data_bytes_unpack_k" -lt "$__data_bytes_fmt_size" ]; do
+                        if [ "$__data_bytes_fmt_big" = 1 ]; then
+                            __data_bytes_unpack_v=$((__data_bytes_unpack_v << 8 | $1))
+                        else
+                            __data_bytes_unpack_v=$((__data_bytes_unpack_v | $1 << (8 * __data_bytes_unpack_k)))
+                        fi
+                        shift
+                        __data_bytes_unpack_k=$((__data_bytes_unpack_k + 1))
+                    done
+                    case $__data_bytes_fmt_code in
+                        b|h|i|l)
+                            # two's complement for the signed sizes below 64 bits
+                            __data_bytes_unpack_k=$((__data_bytes_fmt_size * 8))
+                            [ "$__data_bytes_unpack_v" -lt $((1 << (__data_bytes_unpack_k - 1))) ] ||
+                                __data_bytes_unpack_v=$((__data_bytes_unpack_v - (1 << __data_bytes_unpack_k)))
+                            ;;
+                        Q)
+                            # zsh cannot read -9223372036854775808 back as a number: that one by name
+                            case $__data_bytes_unpack_v in
+                                -9223372036854775808) __data_bytes_unpack_v=9223372036854775808 ;;
+                                -*) shlibs.printf __data_bytes_unpack_v '%u' "$__data_bytes_unpack_v" ;;
+                            esac
+                            ;;
+                    esac
+                    ;;
+            esac
+            data.array.push "$__data_bytes_unpack_out" "$__data_bytes_unpack_v"
+            __data_bytes_unpack_c=$((__data_bytes_unpack_c + 1))
+        done
+    done
+    return 0
+}

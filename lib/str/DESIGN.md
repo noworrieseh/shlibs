@@ -20,8 +20,8 @@ Conventions for every function:
   character-class tests and `str.quote` are ASCII only, with the letters spelled out, because ranges such
   as `[a-z]` can match other characters outside the C locale.
 - **Numbers** are read with `str.isint`, so `08` is eight (not a bad octal number) and `+3` is three.
-- **Arrays** made by `str.split`, `str.lines`, `str.words` and `str.rematch` are `array.*` arrays (see
-  lib/array/DESIGN.md), replaced each time; they are native arrays in bash, bash 3 and zsh.
+- **Arrays** made by `str.split`, `str.lines`, `str.words` and `str.rematch` are `data.array.*` arrays (see
+  lib/data/array/DESIGN.md), replaced each time; they are native arrays in bash, bash 3 and zsh.
 
 ## Functions
 
@@ -31,7 +31,7 @@ Conventions for every function:
 |---|---|---|
 | `str.eq S1 S2` | equal; literal, glob characters are not patterns | default |
 | `str.ieq S1 S2` | equal ignoring case | default: equal or different-length strings are settled at once, otherwise both go through `str.lower` (shell code for ASCII in `sh` and bash 3; a process each only for other text) |
-| `str.lt S1 S2`, `str.gt S1 S2` | S1 sorts before (after) S2 in byte order, the order `array.sort` uses (`B` before `a`, `10` before `9`) | default runs `expr` (one process: test(1) has no ordering in POSIX); `.bash` (`.zsh` sources it) uses `[[ < ]]` with `local LC_ALL=C`; `gt` calls `lt` |
+| `str.lt S1 S2`, `str.gt S1 S2` | S1 sorts before (after) S2 in byte order, the order `data.array.sort` uses (`B` before `a`, `10` before `9`) | default runs `expr` (one process: test(1) has no ordering in POSIX); `.bash` (`.zsh` sources it) uses `[[ < ]]` with `local LC_ALL=C`; `gt` calls `lt` |
 | `str.startswith S PREFIX`, `str.endswith S SUFFIX`, `str.contains S SUB` | literal; an empty PREFIX, SUFFIX or SUB is always found | default |
 | `str.match S PAT` | the whole of S matches the glob PAT | default; `.zsh` (`${~2}`) |
 | `str.isempty S` | S is empty; status 2 for no argument, so an unquoted empty variable is caught | default |
@@ -90,7 +90,7 @@ All tests return 2 unless given exactly the arguments shown.
 
 | function | meaning | files |
 |---|---|---|
-| `str.split S DELIM [ARRAYVAR]` | the parts into ARRAYVAR, or printed one per line. Empty parts are kept (`a,,b`; a trailing DELIM gives a trailing empty part); an empty DELIM gives the whole string | default: the parts are collected in the function's positional parameters, the one list POSIX has, then `array.push`ed |
+| `str.split S DELIM [ARRAYVAR]` | the parts into ARRAYVAR, or printed one per line. Empty parts are kept (`a,,b`; a trailing DELIM gives a trailing empty part); an empty DELIM gives the whole string | default: the parts are collected in the function's positional parameters, the one list POSIX has, then `data.array.push`ed |
 | `str.lines S ARRAYVAR` | the lines of S; a final newline does not start another line; the empty string has none | default, uses `str.split` |
 | `str.words S ARRAYVAR` | split on white space (space, tab, newline), empty fields dropped | default `set -- $1` with `set -f`; `.bash`, `.zsh` build the native array |
 | `str.partition S DELIM HEADVAR TAILVAR`, `str.rpartition ...` | split at the first (last) DELIM; status 1 when absent, with HEAD = S (`rpartition`: TAIL = S) and the other empty, as Python does | default |
@@ -110,7 +110,7 @@ The `sed` versions treat S line by line (`^` and `$` match at each line), and S 
 
 | function | meaning | files |
 |---|---|---|
-| `str.base64enc S [OUTVAR]`, `str.base64dec TEXT [OUTVAR]` | Base64 of the bytes of S (RFC 4648, `=` padding, no line breaks), and back; `base64dec` returns 1 for bad Base64 or a result with a NUL byte | one file each, on `bytes.fromstr` + `bytes.b64enc` and `bytes.b64dec` + `bytes.tostr` (lib/bytes); `fromstr` runs `od` in `sh` |
+| `str.base64enc S [OUTVAR]`, `str.base64dec TEXT [OUTVAR]` | Base64 of the bytes of S (RFC 4648, `=` padding, no line breaks), and back; `base64dec` returns 1 for bad Base64 or a result with a NUL byte | one file each, on `data.bytes.fromstr` + `data.bytes.b64enc` and `data.bytes.b64dec` + `data.bytes.tostr` (lib/data/bytes); `fromstr` runs `od` in `sh` |
 | `str.escape S [OUTVAR]` | backslash in front of every character that is special in a glob in any shell: `\ * ? [ ] ( ) \| < > ^ # ~ !`. The result matches S literally as a PAT | default |
 | `str.quote S [OUTVAR]` | S quoted so `eval` reads it back as one word, like Python's `shlex.quote`: safe strings (`A-Za-z0-9@%+=:,./_-`) as they are, `''` for empty, otherwise single quotes with `'` as `'\''`. The same in every shell, unlike `printf %q` | default |
 | `str.urlencode S [OUTVAR]` | every byte except `A-Za-z0-9.~_-` as `%XX`, byte by byte in the C locale (UTF-8 is encoded as its bytes) | one file: unreserved runs copied in one step, ASCII punctuation from a table, other bytes through `shlibs.printf '%02X' "'c"` |

@@ -1,7 +1,7 @@
 # shlibs: notes for AI agents
 
 A standard library of shell functions that hides the differences between shells,
-so scripts can call `str.trim`, `map.get`, `path.abspath` and the like without
+so scripts can call `str.trim`, `data.map.get`, `fs.path.abspath` and the like without
 caring which shell runs them. `GUIDE.md` is the guide to writing shlibs code (scripts and modules);
 this file adds the rules for working on the repository. Performance matters: prefer constant-time code and
 avoid forking a subshell on hot paths.
@@ -40,7 +40,7 @@ on the difference:
 
 | difference | where it goes |
 |---|---|
-| the file's whole approach needs a newer bash (associative arrays, namerefs: lib/map, the crypto libraries) | a guard at its top hands an older bash the portable default: `if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/map/get"; return; fi` |
+| the file's whole approach needs a newer bash (associative arrays, namerefs: lib/data/map, the crypto libraries) | a guard at its top hands an older bash the portable default: `if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/data/map/get"; return; fi` |
 | one feature varies by version, same approach (`${x@a}` from 5.0, `exec {fd}<>` from 4.1, bash 3.2's `printf 'c` bug) | an `if shlibs.bashbefore ...; then ... else ... fi` in the file that defines the function one way or the other (`map/ismap.bash`, `net/open.bash`, `shlibs/printf.bash`) |
 
 Both run once, when the file is sourced, never per call. A zsh file that sources a `.bash` file passes
@@ -59,8 +59,8 @@ file.
 ```
 shlibs              loader; sets SHLIBS_SHELL, SHLIBS_SHELL_INT, SHLIBS_LIB
 bash.init zsh.init  per-shell setup
-lib/<library>/      one directory per library (array, bytes, cmd, crypto, docopt, env, file, http, lisp, map, net, path, rand,
-                    pathlist, regex, shlibs, str, sys, time, tls, version, x509),
+lib/<library>/      one directory per library (cmd, crypto, data, docopt, env, fs, html, http, net, rand,
+                    regex, shlibs, str, sys, time, tls, token, var, version, x509),
                     each with a DESIGN.md (see "Module design docs")
 test/               test framework, unit tests (test/unit), benchmarks (test/bench) and test fixtures
                     (test/support: TCP and HTTP servers, certificates, TLS server); see Testing
@@ -80,26 +80,27 @@ change, and update it in the same change. This file only holds what applies to e
 
 | library | what | design |
 |---|---|---|
-| array | indexed arrays, used only through `array.*` | `lib/array/DESIGN.md` |
-| map | associative arrays (key/value) | `lib/map/DESIGN.md` |
+| data.array | indexed arrays, used only through `data.array.*` | `lib/data/array/DESIGN.md` |
+| data.map | associative arrays (key/value) | `lib/data/map/DESIGN.md` |
 | str | string functions | `lib/str/DESIGN.md` |
 | time | date and time | `lib/time/DESIGN.md` |
-| file, path | file operations for scripts (read, write, atomic changes, locks, cleanup, listing), path strings | `lib/file/DESIGN.md`, `lib/path/DESIGN.md` |
-| pathlist | colon-separated directory lists in a variable (`PATH`, `MANPATH`) | `lib/pathlist/DESIGN.md` |
+| file, path | file operations for scripts (read, write, atomic changes, locks, cleanup, listing), path strings | `lib/fs/file/DESIGN.md`, `lib/fs/path/DESIGN.md` |
+| pathlist | colon-separated directory lists in a variable (`PATH`, `MANPATH`) | `lib/fs/pathlist/DESIGN.md` |
 | docopt | docopt argument parsing and the `cmd` command | `lib/docopt/DESIGN.md` |
 | shlibs | loader, import, `retvar`, `compat` and other core functions | `lib/shlibs/DESIGN.md` |
 | env, sys | environment variables, .env files, shell, session and user; which machine | `lib/env/DESIGN.md`, `lib/sys/DESIGN.md` |
 | rand | pseudo-random numbers (`rand.rand`, `rand.random`; `env.rand` and `env.random` are aliases) | `lib/rand/DESIGN.md` |
-| bytes | byte arrays (`array.*` arrays of 0-255): hex, Base64, files, pack/unpack | `lib/bytes/DESIGN.md` |
+| data.bytes | byte arrays (`data.array.*` arrays of 0-255): hex, Base64, files, pack/unpack | `lib/data/bytes/DESIGN.md` |
 | cmd | pure shell versions of standard commands with the commands' own options (`cmd.cat`, `cmd.wc`, `cmd.head`, `cmd.tail`, `cmd.grep`, `cmd.touch`, `cmd.mktemp`, `cmd.which`, `cmd.curl`, `cmd.wget`; `cmd.stat`, `cmd.bsdstat`, `cmd.gnustat` translate stat syntaxes; `cmd.shlibs`: the `shlibs` tool). Not wrappers: an unsupported option gives status 2, a binary runs only where POSIX sh is the sole limitation; `--var VAR` first stores the output; internal helpers in `cmd._helpers` | `lib/cmd/DESIGN.md` |
 | regex | POSIX ERE matching in every shell (`regex.match`, `regex.escape`, `regex.frombre`): `[[ =~ ]]` in bash and zsh, awk in sh for now | `lib/regex/DESIGN.md` |
 | version | version numbers: validate (`version.isvalid`, `version.issemver`), compare (`version.compare`, `version.atleast`, `eq` `lt` `ge` ...), npm-style ranges (`version.satisfies`), parts, `normalize`, `bump`, `sort`, `max`, and `version.extract` from `--version` text | `lib/version/DESIGN.md` |
 | net | TCP connections and TCP/TLS exchanges (`/dev/tcp`, `ztcp`, `nc`, `openssl s_client`) | `lib/net/DESIGN.md` |
-| http | HTTP/1.1 client: `http.fetch`, redirects, cookies, proxies | `lib/http/DESIGN.md` |
+| http | HTTP/1.1 client: `http.fetch`, redirects, cookies, proxies; `http.crawl` (wget `-r`), robots.txt, HTTP dates | `lib/http/DESIGN.md` |
+| html | what a crawler needs from HTML: `html.links` | `lib/html/DESIGN.md` |
 | crypto, x509, tls | pure-bash (4.3+) SHA-2, HMAC, HKDF, AES-GCM, X25519, certificate checks, TLS 1.3 | `lib/crypto/DESIGN.md`, `lib/x509/DESIGN.md`, `lib/tls/DESIGN.md` |
-| lisp | Lisp-style lists on top of `array.*` (`lisp.car`, `lisp.cdr`) | `lib/lisp/DESIGN.md` |
+| data.list | Lisp-style lists on top of `array.*` (`data.list.car`, `data.list.cdr`; `lisp.*` removed) | `lib/data/list/DESIGN.md` |
 
-Portable code uses `array.*` for indexed arrays and `map.*` for associative arrays, never the shell's own
+Portable code uses `array.*` for indexed arrays and `data.map.*` for associative arrays, never the shell's own
 syntax, so it runs in every shell. A new library gets a `DESIGN.md` too.
 
 ## How loading works
@@ -118,28 +119,28 @@ shlibs.import array path str.trim     # a whole library, or one module
 - **Imports go at the top of a script.** Public names are aliases, and an alias only
   exists for code parsed after the import. A library that calls another module's
   alias inside a function must import that module first (this was the cause of the
-  path.basename and shlibs.register bugs).
+  fs.path.basename and shlibs.register bugs).
 - `SHLIBS_LIB` is hard-coded in `shlibs` to `$HOME/Projects/shlibs/lib`, so tests and
   scripts always use that tree, not the directory they were started from.
 
 ## Writing library functions
 
 - **Return values:** the last argument is an optional output variable, as with
-  `read`/`printf -v`: `map.get NAME KEY outvar`, `path.abspath P outvar`. Without it,
+  `read`/`printf -v`: `data.map.get NAME KEY outvar`, `fs.path.abspath P outvar`. Without it,
   print the value. Use the output variable on hot paths: `$(fn)` forks a subshell
   (about 750 us) while an output variable costs a few microseconds. To format text into a
   variable, use `shlibs.printf OUTVAR FORMAT ARG...`, never `v=$(printf ...)`: it is `printf -v` in
   bash and zsh and a fork-free printf in sh (see lib/shlibs/DESIGN.md).
-- **Call other modules by their public names** (`map.get`, `str.trim`, `shlibs.retvar`), never by
-  their functions (`__map_get`), and import each module a file calls at the top of that file: an
+- **Call other modules by their public names** (`data.map.get`, `str.trim`, `shlibs.retvar`), never by
+  their functions (`__data_map_get`), and import each module a file calls at the top of that file: an
   alias expands only in code read after it exists, so the import must come before the functions
   that use it. Call a `__lib_func` directly only where there is no alias to use: internal helpers
-  that have no public name (`__version_split`, `__map_find`), a function of the same module (its
+  that have no public name (`__version_split`, `__data_map_find`), a function of the same module (its
   alias is made only after its file is read; a per-shell file that sources the default counts as
   the same module), the shlibs bootstrap in lib/shlibs, a module imported lazily inside a function
   body (its alias is made after the function was read: `http.fetch` imports `tls.fetch` only for
   `-T bash` and calls `__tls_fetch`), and places that need a function's name rather than a call
-  (`SHLIBS_ALIAS=__map_global`, `command -v __tls_fetch`).
+  (`SHLIBS_ALIAS=__data_map_global`, `command -v __tls_fetch`).
 - Validate output-variable names before assigning (letters, digits, underscore, not
   starting with a digit) and return 2 on a bad one: `shlibs.isvarname NAME || return 2`, or
   `[ -z "$OUTVAR" ] || shlibs.isvarname "$OUTVAR" || return 2` for an optional OUTVAR. Do
@@ -147,11 +148,11 @@ shlibs.import array path str.trim     # a whole library, or one module
 - Do not leak globals, and do not pass data between functions through global state: keep working
   values in `local`s and return results through the exit status and caller-named output variables
   (lib/version is written this way). Prefix locals in functions that take caller-supplied variable
-  names (`__map_ref`, not `_arr`), so a caller's variable cannot collide with them.
+  names (`__data_map_ref`, not `_arr`), so a caller's variable cannot collide with them.
 - Library code outside the per-shell files (`*.bash`, `*.zsh`) must not test
   for a shell or use shell-only syntax. Put the difference in shlibs: a per-shell file
   variant, or `shlibs.compat` for code written in bash style. Functions that `shlibs.compat`
-  code calls (`map.*`, `array.*`, `str.*`) must work under its zsh options too: use
+  code calls (`data.map.*`, `array.*`, `str.*`) must work under its zsh options too: use
   `setopt localoptions noksharrays` in zsh implementations that expand arrays.
 - Never `eval` caller-supplied text (keys, values). Pass data through variables.
 - Missing key, empty array, index out of range: assign an empty string to the output variable.
@@ -171,7 +172,7 @@ shlibs.import array path str.trim     # a whole library, or one module
 - bash: `${x,,}` and `${x^^}` need 4.0, `printf '%(fmt)T'` 4.2, `declare -g` 4.2,
   namerefs (`local -n`) 4.3. `shopt -q` returns 1 for both an off option and an
   unknown one; `shopt -s` fails only for an unknown one.
-- bash 3.2 has no associative arrays and no namerefs; `lib/map` emulates them (see its DESIGN.md).
+- bash 3.2 has no associative arrays and no namerefs; `lib/data/map` emulates them (see its DESIGN.md).
 - zsh `set -A name --foo bar` drops a first word that starts with `-` when `ksh_arrays` is on;
   assign with `name=(...)` instead.
 - Unquoted `$@` in a generated function (see lib/shlibs/map) splits arguments.
@@ -181,23 +182,23 @@ shlibs.import array path str.trim     # a whole library, or one module
 ```sh
 test/run.sh                 # every test, every shell in test/shells.conf
 test/run.sh map             # one library
-test/run.sh map.get         # one function
+test/run.sh data.map.get         # one function
 test/run.sh -s "zsh bash"   # choose shells (options go before the selector)
 test/run.sh -v              # list each test with measured performance;  -x  list expected failures and skips
 test/run.sh -p 4            # multiply every performance budget by 4 (slow machine); -p 0 skips them
 test/run.sh -P              # do not run the performance tests at all (reported as skipped)
-test/run.sh -b map          # benchmark lib/map against native associative arrays (test/bench)
+test/run.sh -b map          # benchmark lib/data/map against native associative arrays (test/bench)
 ```
 
 Run it after any change, in all three shells. It exits non-zero only on a real
 failure. A test file lives at `test/unit/<library>/<function>.test.sh`:
 
 ```sh
-# import: map
-setup() { map.global T; }                       # optional; teardown() too
+# import: data.map
+setup() { data.map.global T; }                       # optional; teardown() too
 test_roundtrip() {
-    map.set T color blue
-    map.get T color r
+    data.map.set T color blue
+    data.map.get T color r
     assert_eq blue "$r"
 }
 ```
@@ -226,8 +227,8 @@ or a per-shell variant of it.
 
 ```sh
 test_perf() {
-    map.global T; map.set T color blue
-    assert_perf 50 500 'map.get T color r'       # at most 50 us per call, over 500 calls
+    data.map.global T; data.map.set T color blue
+    assert_perf 50 500 'data.map.get T color r'       # at most 50 us per call, over 500 calls
 }
 ```
 
@@ -253,12 +254,12 @@ figures (it implies `-v`). A benchmark is an ordinary harness test file: `setup`
 same assertions, timed with `perf`, figures reported with `note MSG`. Its tests compare a library with the
 shell's own feature and report the figures; they fail only on a wrong result, never on a time (budgets
 belong in the unit tests' `test_perf`). Benchmarks are not part of a plain `test/run.sh`, and need no `test_perf`.
-Shell-only syntax goes in strings that are eval'd only in that shell, as in `test/bench/map.bench.sh`.
+Shell-only syntax goes in strings that are eval'd only in that shell, as in `test/bench/data.map.bench.sh`.
 
 ## Performance
 
-`test/run.sh -b map` compares `map.*` with native associative arrays (see Benchmarks above; numbers in
-`lib/map/DESIGN.md`). A function call that does an `eval` costs a few microseconds, a native
+`test/run.sh -b map` compares `data.map.*` with native associative arrays (see Benchmarks above; numbers in
+`lib/data/map/DESIGN.md`). A function call that does an `eval` costs a few microseconds, a native
 array access a fraction of one, a subshell about 750 us. Do not add per-call `eval` dispatch or subshells on
 hot paths; give a function an output variable, and a native `.bash`/`.zsh` file where the default is slow.
 

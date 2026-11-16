@@ -1,0 +1,20 @@
+
+# Portable default: see declare.
+__data_array_shift() {
+    shlibs.isvarname "$1" || return 2
+    local __arh_n __arh_v __arh_i=1
+    eval "__arh_n=\${${1}__a_n:-0}"
+    if [ "$__arh_n" -eq 0 ]; then
+        [ -z "$2" ] || shlibs.retvar "$2" ""
+        return 1
+    fi
+    eval "__arh_v=\$${1}__a_0"
+    while [ "$__arh_i" -lt "$__arh_n" ]; do
+        eval "${1}__a_$((__arh_i - 1))=\$${1}__a_$__arh_i"
+        __arh_i=$((__arh_i + 1))
+    done
+    __arh_n=$((__arh_n - 1))
+    eval "unset ${1}__a_$__arh_n"
+    eval "${1}__a_n=$__arh_n"
+    shlibs.retvar "$2" "$__arh_v"
+}

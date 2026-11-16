@@ -1,5 +1,5 @@
 # import: http.crawl
-# import: file.mtime
+# import: fs.file.mtime
 . "$TEST_ROOT/test/support/net.sh"
 . "$TEST_ROOT/test/support/certs.sh"
 
@@ -15,7 +15,7 @@ test_mirror_layout() {
     h=127.0.0.1:$HTTP_PORT
     assert_eq "$h/outside.html $h/robots.txt $h/site/a.html $h/site/a.html?v=1 $h/site/index.html $h/site/pic.png $h/site/sub/deep.html $h/site/sub/deeper.txt $h/site/sub/index.html $h/site/target.html " "$(files out)"
     assert_eq 9 "$HTTP_CRAWL_SAVED"; assert_eq 1 "$HTTP_CRAWL_ERRORS"; assert_eq 0 "$HTTP_CRAWL_FAILED"
-    file.mtime "out/$h/site/sub/deeper.txt" m; assert_eq 784111777 "$m" "the Last-Modified time"
+    fs.file.mtime "out/$h/site/sub/deeper.txt" m; assert_eq 784111777 "$m" "the Last-Modified time"
     assert_eq "$(printf '\211PNG\r\n\032\n')" "$(head -c 8 "out/$h/site/pic.png")" "binary bodies are kept"
 }
 test_depth_limit() {

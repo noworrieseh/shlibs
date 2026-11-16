@@ -1,0 +1,7 @@
+
+shlibs.import data.map.ismap
+__data_map_has() {
+    data.map.ismap "$1" || return 2
+    [[ -n $2 ]] || return 1
+    [[ -n "${${(P)1}[$2]+x}" ]]
+}

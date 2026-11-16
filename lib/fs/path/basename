@@ -1,0 +1,48 @@
+
+# fs.path.basename [-s SUFFIX] [-v VAR] PATH [OUTVAR]
+#
+# The last component of PATH, trailing slashes ignored (`/` gives `/`).  -s removes SUFFIX from
+# the end unless it is the whole name, as basename(1) does.  The result is stored in OUTVAR (or in
+# VAR: -v is kept for older callers; give one or the other), or printed.  `--` ends the options.
+# Status 0; 1 for an empty PATH; 2 for a bad option, a bad variable name, or both -v and OUTVAR.
+#
+# One file for every shell: options are read with a case loop rather than getopts, so OPTIND is
+# untouched and the common call with no option costs one case test.  Temporaries (__bn_) are unset
+# before the result is stored.
+__fs_path_basename() {
+    __bn_s=
+    __bn_v=
+    while :; do
+        case $1 in
+            -s) [ $# -ge 2 ] || { unset __bn_s __bn_v; return 2; }; __bn_s=$2; shift 2 ;;
+            -v) [ $# -ge 2 ] || { unset __bn_s __bn_v; return 2; }; __bn_v=$2; shift 2 ;;
+            --) shift; break ;;
+            -?*) unset __bn_s __bn_v; return 2 ;;
+            *)  break ;;
+        esac
+    done
+    if [ -z "$1" ]; then unset __bn_s __bn_v; return 1; fi
+    if [ -n "$2" ]; then
+        [ -z "$__bn_v" ] || { unset __bn_s __bn_v; return 2; }
+        __bn_v=$2
+    fi
+    [ -z "$__bn_v" ] || shlibs.isvarname "$__bn_v" || { unset __bn_s __bn_v; return 2; }
+
+    __bn_p=$1
+    while [ "$__bn_p" != / ]; do
+        case $__bn_p in
+            */) __bn_p=${__bn_p%/} ;;
+            *)  break ;;
+        esac
+    done
+    if [ "$__bn_p" != / ]; then
+        __bn_p=${__bn_p##*/}
+        if [ -n "$__bn_s" ] && [ "$__bn_p" != "$__bn_s" ]; then
+            __bn_p=${__bn_p%"$__bn_s"}
+        fi
+    fi
+
+    set -- "$__bn_p" "$__bn_v"
+    unset __bn_s __bn_v __bn_p
+    shlibs.retvar "$2" "$1"
+}

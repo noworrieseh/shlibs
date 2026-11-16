@@ -1,0 +1,50 @@
+
+shlibs.import data.array.global str.words
+
+# data.bytes.b64dec TEXT ARRAYVAR   decode the Base64 TEXT (RFC 4648; white space is ignored, = padding
+# is required) into the byte array ARRAYVAR (created or replaced).  Status 1 when TEXT is not valid
+# Base64 (ARRAYVAR is left alone), 2 for a bad name or not exactly two arguments.
+#
+# A character's value is its position in the alphabet, the length of what comes before it there.
+__data_bytes_b64dec_abc=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/
+
+__data_bytes_b64dec() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    __data_bytes_b64dec_s=$1
+    while :; do
+        case $__data_bytes_b64dec_s in
+            *[[:space:]]*) __data_bytes_b64dec_s=${__data_bytes_b64dec_s%%[[:space:]]*}${__data_bytes_b64dec_s#*[[:space:]]} ;;
+            *) break ;;
+        esac
+    done
+    case $__data_bytes_b64dec_s in
+        *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=]*) return 1 ;;
+        *=*[!=]*|*===) return 1 ;;   # = only at the end, at most two
+    esac
+    [ $((${#__data_bytes_b64dec_s} % 4)) -eq 0 ] || return 1
+    __data_bytes_b64dec_r=
+    while [ -n "$__data_bytes_b64dec_s" ]; do
+        __data_bytes_b64dec_q=${__data_bytes_b64dec_s%"${__data_bytes_b64dec_s#????}"}
+        __data_bytes_b64dec_s=${__data_bytes_b64dec_s#????}
+        __data_bytes_b64dec_v=0
+        __data_bytes_b64dec_pad=0
+        while [ -n "$__data_bytes_b64dec_q" ]; do
+            __data_bytes_b64dec_c=${__data_bytes_b64dec_q%"${__data_bytes_b64dec_q#?}"}
+            __data_bytes_b64dec_q=${__data_bytes_b64dec_q#?}
+            if [ "$__data_bytes_b64dec_c" = = ]; then
+                __data_bytes_b64dec_v=$((__data_bytes_b64dec_v << 6))
+                __data_bytes_b64dec_pad=$((__data_bytes_b64dec_pad + 1))
+            else
+                __data_bytes_b64dec_p=${__data_bytes_b64dec_abc%%"$__data_bytes_b64dec_c"*}
+                __data_bytes_b64dec_v=$((__data_bytes_b64dec_v << 6 | ${#__data_bytes_b64dec_p}))
+            fi
+        done
+        # padding only in the last group
+        [ "$__data_bytes_b64dec_pad" -eq 0 ] || [ -z "$__data_bytes_b64dec_s" ] || return 1
+        __data_bytes_b64dec_r="$__data_bytes_b64dec_r $((__data_bytes_b64dec_v >> 16))"
+        [ "$__data_bytes_b64dec_pad" -ge 2 ] || __data_bytes_b64dec_r="$__data_bytes_b64dec_r $((__data_bytes_b64dec_v >> 8 & 255))"
+        [ "$__data_bytes_b64dec_pad" -ge 1 ] || __data_bytes_b64dec_r="$__data_bytes_b64dec_r $((__data_bytes_b64dec_v & 255))"
+    done
+    str.words "$__data_bytes_b64dec_r" "$2"
+}

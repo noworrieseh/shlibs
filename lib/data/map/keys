@@ -1,0 +1,27 @@
+
+# data.map.keys NAME [OUTVAR]   the keys, one per line, in OUTVAR or printed.  Iterate with an
+# unquoted $OUTVAR (keys containing white space would be split).
+shlibs.import data.map.common
+shlibs.import data.map.ismap
+__data_map_keys() {
+    data.map.ismap "$1" || return 2
+    local __amk_rest __amk_entry __amk_v __amk_res= __amk_first=1
+    eval "__amk_rest=\$${1}__tab"
+    while [ -n "$__amk_rest" ]; do
+        __amk_rest=${__amk_rest#"$__as_RS"}
+        __amk_entry=${__amk_rest%%"$__as_RS"*}
+        __amk_rest=${__amk_rest#"$__amk_entry"}
+        __amk_v=${__amk_entry%"$__as_US"*}
+        if [ "$__amk_first" = 1 ]; then
+            __amk_res=$__amk_v
+            __amk_first=0
+        else
+            __amk_res=$__amk_res$__as_nl$__amk_v
+        fi
+    done
+    if [ -n "$2" ]; then
+        __data_map_assign "$2" "$__amk_res"
+    elif [ "$__amk_first" = 0 ]; then
+        printf '%s\n' "$__amk_res"
+    fi
+}

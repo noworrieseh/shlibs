@@ -1,0 +1,10 @@
+
+shlibs.import data.array.length
+
+# data.list.null LIST   status 0 when LIST is empty (including an absent LIST), 1 when it has
+# elements, 2 for a bad name.
+__data_list_null() {
+    shlibs.isvarname "$1" || return 2
+    data.array.length "$1" __data_list_null_n || return $?
+    [ "$__data_list_null_n" -eq 0 ]
+}

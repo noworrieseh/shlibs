@@ -1,5 +1,5 @@
 
-# Cryptographic primitives on byte arrays (lib/bytes), from bashcurl's bash_crypto.sh (see
+# Cryptographic primitives on byte arrays (lib/data/bytes), from bashcurl's bash_crypto.sh (see
 # DESIGN.md): pure bash in bash 4.3+; elsewhere sha256, sha384 and hmac use openssl and the rest
 # report that they need bash 4.3+.
 

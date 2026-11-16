@@ -1,32 +1,16 @@
-# __sys_distro   read Linux distribution from /etc/os-release
+# sys.distro [OUTVAR]   Linux distribution name from /etc/os-release, in OUTVAR or printed:
+#   debian, ubuntu, linuxmint, fedora, redhat, centos, rocky, almalinux, arch, alpine, or linux when
+#   unknown. Status 0; 2 for a bad OUTVAR name.
+
+shlibs.import sys.arch.info
+
 __sys_distro() {
-    local _d
-    if [ -r /etc/os-release ]; then
-        while IFS= read -r _l; do
-            case "$_l" in
-                ID=*)    _d="${_l#ID=}" ;;
-                ID_LIKE=*) _d="${_l#ID_LIKE=}" ;;
-            esac
-            case "$_d" in
-                *\"*)    _d="${_d#\"}"   ; _d="${_d%\"}" ;;
-            esac
-            case "$_d" in
-                debian)   _d=debian ;;
-                ubuntu)   _d=ubuntu ;;
-                linuxmint) _d=linuxmint ;;
-                fedora)   _d=fedora ;;
-                redhat)   _d=redhat ;;
-                centos)   _d=centos ;;
-                rocky)    _d=rocky ;;
-                almalinux) _d=almalinux ;;
-                arch)     _d=arch ;;
-                alpine)   _d=alpine ;;
-                *)        _d=linux ;;
-            esac
-        done < /etc/os-release
+    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    sys.arch.info distro __sys_distro_v
+    if [ -n "$1" ]; then
+        eval "$1=\$__sys_distro_v"
     else
-        _d=linux
+        printf '%s\n' "$__sys_distro_v"
     fi
-    __sys_distro_v="$_d"
-    printf '%s' "$_d"
+    return 0
 }

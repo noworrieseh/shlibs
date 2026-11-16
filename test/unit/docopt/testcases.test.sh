@@ -1,5 +1,5 @@
 # import: docopt
-# import: array
+# import: data.array
 #
 # docopt-ng's language-agnostic test suite (tests/testcases.docopt from
 # github.com/jazzband/docopt-ng, the maintained Python docopt): every case must give what
@@ -23,29 +23,29 @@ tc() {
         return 0
     fi
     [ "$_tc_rc" = 0 ] || { TC_FAILS="$TC_FAILS $_tc_n"; return 0; }
-    array.clear _tc_lines
-    array.length DOCOPT_NAMES _tc_nn
+    data.array.clear _tc_lines
+    data.array.length DOCOPT_NAMES _tc_nn
     _tc_i=0
     while [ "$_tc_i" -lt "$_tc_nn" ]; do
-        array.get DOCOPT_NAMES "$_tc_i" _tc_k
-        map.get DOCOPT_TYPE "$_tc_k" _tc_t
+        data.array.get DOCOPT_NAMES "$_tc_i" _tc_k
+        data.map.get DOCOPT_TYPE "$_tc_k" _tc_t
         if [ "$_tc_t" = list ]; then
-            map.get DOCOPT "$_tc_k,#" _tc_c
-            array.push _tc_lines "$_tc_k,#	list	$_tc_c"
+            data.map.get DOCOPT "$_tc_k,#" _tc_c
+            data.array.push _tc_lines "$_tc_k,#	list	$_tc_c"
             _tc_j=0
             while [ "$_tc_j" -lt "$_tc_c" ]; do
-                map.get DOCOPT "$_tc_k,$_tc_j" _tc_v
-                array.push _tc_lines "$_tc_k,$_tc_j	list	$_tc_v"
+                data.map.get DOCOPT "$_tc_k,$_tc_j" _tc_v
+                data.array.push _tc_lines "$_tc_k,$_tc_j	list	$_tc_v"
                 _tc_j=$((_tc_j + 1))
             done
         else
-            map.get DOCOPT "$_tc_k" _tc_v
-            array.push _tc_lines "$_tc_k	$_tc_t	$_tc_v"
+            data.map.get DOCOPT "$_tc_k" _tc_v
+            data.array.push _tc_lines "$_tc_k	$_tc_t	$_tc_v"
         fi
         _tc_i=$((_tc_i + 1))
     done
-    array.sort _tc_lines
-    array.join _tc_lines "$TC_NL" _tc_got
+    data.array.sort _tc_lines
+    data.array.join _tc_lines "$TC_NL" _tc_got
     [ "$_tc_got" = "$_tc_exp" ] || TC_FAILS="$TC_FAILS $_tc_n"
 }
 

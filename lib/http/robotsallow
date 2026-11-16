@@ -1,5 +1,5 @@
 
-shlibs.import array.length array.get
+shlibs.import data.array.length data.array.get
 
 # http.robotsallow ARRAY PATH   status 0 when the robots.txt rules in ARRAY (from http.robots) allow
 # PATH (a URL's path and query), 1 when they do not.  As RFC 9309 says: the rule with the longest
@@ -8,10 +8,10 @@ shlibs.import array.length array.get
 __http_robotsallow() {
     [ $# -eq 2 ] || return 2
     shlibs.isvarname "$1" || return 2
-    array.length "$1" __http_ra_n
+    data.array.length "$1" __http_ra_n
     __http_ra_i=0 __http_ra_best=-1 __http_ra_allow=0
     while [ "$__http_ra_i" -lt "$__http_ra_n" ]; do
-        array.get "$1" "$__http_ra_i" __http_ra_r
+        data.array.get "$1" "$__http_ra_i" __http_ra_r
         __http_ra_i=$((__http_ra_i + 1))
         __http_ra_k=${__http_ra_r%"${__http_ra_r#?}"}
         __http_ra_r=${__http_ra_r#?}

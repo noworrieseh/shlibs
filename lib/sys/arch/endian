@@ -1,0 +1,11 @@
+
+# sys.arch.endian [OUTVAR]   byte order of the machine: little, big, or unknown; in OUTVAR or printed.
+# Status 0; 1 for "unknown"; 2 for a bad OUTVAR name.
+#
+# sys.arch.info endian (see there): classified from the sys.arch.name, whose uname -m
+# suffix tells bi-endian CPUs apart (ppc64le, aarch64_be, mipsel, armeb, ...); od(1) for a name it
+# does not know.
+
+shlibs.import sys.arch.info
+
+__sys_arch_endian() { sys.arch.info endian "$1"; }

@@ -1,6 +1,6 @@
 
 # Internal (bash 4.3+): the byte-array helpers of bashcurl's bash_data.sh, kept native for the
-# crypto, x509 and tls modules, whose hot loops would be slowed down by the portable lib/bytes
+# crypto, x509 and tls modules, whose hot loops would be slowed down by the portable lib/data/bytes
 # (validation on every call).  Byte arrays are bash arrays of 0-255; OUT arguments are namerefs.
 # crypto.util itself (__crypto_util) only reports that the helpers are loaded.
 
