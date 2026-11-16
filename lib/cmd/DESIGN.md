@@ -46,8 +46,8 @@ set file times) and `mktemp -d` outside zsh (no shell can make a directory witho
 | `cmd.bsdstat [--var VAR] [-L] [-n] [-q] [-t FMT] -f FORMAT FILE...` | BSD syntax everywhere. Native: the real stat, every option. Elsewhere: `%p %Hp %Mp %Lp %Sp %HT %T %z %b %k %l %i %d %u %Su %g %Sg %N %Y %a %m %c %B` (`S` forms through `-t`), `%%` | runs stat (native) or formats one `__fs_file_statall` | |
 | `cmd.gnustat [--var VAR] [-L] -c FMT \| --format=FMT \| --printf=FMT FILE...` | GNU syntax everywhere. Native: the real stat. Elsewhere: `%a %A %f %F %s %b %B %o %u %U %g %G %h %i %d %n %N %X %Y %Z %W %%` | as bsdstat | |
 | `cmd.shlibs [OPTIONS] COMMAND` | the `shlibs` tool (`list`, `info`, `add`, `remove`, `help`, `clean`, `-c SCRIPT`), parsed with docopt. `-c` runs SCRIPT with `eval` after importing every `lib.func` it names, because an alias made by `shlibs.import` on a line is too late for the rest of that line (`shlibs -c 'shlibs.import sys; sys.arch.name'`) | one file | |
-| `cmd.curl [OPTIONS] URL` | a small curl on `http.fetch`: `-X -H -d --data-raw --data-binary --data-urlencode -o -O -D -w -i -I -L -u -A -k --cacert -b -c --proxy --connect-timeout --max-time --tls -f -s -S -v` | one file | |
-| `cmd.wget [OPTIONS] URL` | a small wget on `http.fetch`: `-O -P -q -S -U --header --no-check-certificate --ca-certificate -T --max-time --max-redirect --proxy --tls -N`; recursive and mirroring on `http.crawl`: `-r -l -m -np -nH --cut-dirs -e robots=off` | one file | |
+| `cmd.curl [OPTIONS] URL` | a small curl on `net.http.fetch`: `-X -H -d --data-raw --data-binary --data-urlencode -o -O -D -w -i -I -L -u -A -k --cacert -b -c --proxy --connect-timeout --max-time --tls -f -s -S -v` | one file | |
+| `cmd.wget [OPTIONS] URL` | a small wget on `net.http.fetch`: `-O -P -q -S -U --header --no-check-certificate --ca-certificate -T --max-time --max-redirect --proxy --tls -N`; recursive and mirroring on `net.http.crawl`: `-r -l -m -np -nH --cut-dirs -e robots=off` | one file | |
 
 Status 0 ok; 1 as the command has it (a FILE that cannot be read, no match, nothing created); 2 a bad or
 unsupported option or argument. A FILE that cannot be read does not stop the others, as with the commands.
@@ -101,8 +101,8 @@ name, the same on every system and with no process in zsh, use `fs.file.statfiel
 - **`mktemp` safety.** Each try runs in a subshell with `umask 077` and noclobber (`O_EXCL`), so an
   existing name is never reused and the caller's umask and options are untouched. Random characters come
   from `rand.rand`.
-- **`curl` and `wget` are thin**: all HTTP work is lib/http's. `wget -r` and `-m` only map their options
-  onto `http.crawl` (see lib/http/DESIGN.md); `-O` and `-S` are refused with them. A saved file gets
+- **`curl` and `wget` are thin**: all HTTP work is lib/net/http's. `wget -r` and `-m` only map their options
+  onto `net.http.crawl` (see lib/net/http/DESIGN.md); `-O` and `-S` are refused with them. A saved file gets
   the server's `Last-Modified` time, with or without `-N`, as wget does.
 
 Tests: `test/unit/cmd` (the links in `shlibs.test.sh`; `head`, `tail`, `grep` and `stat` share the fixtures

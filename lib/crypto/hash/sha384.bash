@@ -2,7 +2,7 @@
 # See sha384 for the contract.  bash 4.3+: pure bash (no external tools), first taken from bashcurl's
 # bash_crypto.sh and then rewritten for speed; byte arrays are passed by name (namerefs).
 # Written for bash 4.3+: an older bash runs the portable default instead.
-if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/sha384"; return; fi
+if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hash/sha384"; return; fi
 
 shlibs.import crypto.util
 
@@ -18,7 +18,7 @@ shlibs.import crypto.util
 # end a script running under set -e.
 
 # Round constants K[0..79] as integers (those above 2^63 wrap to negative, which is the same bits).
-__CRYPTO_SHA384_K=(
+__CRYPTO_HASH_SHA384_K=(
   $((0x428a2f98d728ae22)) $((0x7137449123ef65cd)) $((0xb5c0fbcfec4d3b2f)) $((0xe9b5dba58189dbbc))
   $((0x3956c25bf348b538)) $((0x59f111f1b605d019)) $((0x923f82a4af194f9b)) $((0xab1c5ed5da6d8118))
   $((0xd807aa98a3030242)) $((0x12835b0145706fbe)) $((0x243185be4ee4b28c)) $((0x550c7dc3d5ffb4e2))
@@ -47,20 +47,20 @@ __CRYPTO_SHA384_K=(
 
 # Message schedule, i >= 16:  w[i] = s1(w[i-2]) + w[i-7] + s0(w[i-15]) + w[i-16]
 #   s0(x) = rotr1 ^ rotr8 ^ shr7     s1(y) = rotr19 ^ rotr61 ^ shr6
-__CRYPTO_SHA384_SCHED="_x=_w[_i-15],_y=_w[_i-2],_w[_i]=_w[_i-16]+_w[_i-7]\
+__CRYPTO_HASH_SHA384_SCHED="_x=_w[_i-15],_y=_w[_i-2],_w[_i]=_w[_i-16]+_w[_i-7]\
 +((_x>>1&$(((1<<63)-1))|_x<<63)^(_x>>8&$(((1<<56)-1))|_x<<56)^_x>>7&$(((1<<57)-1)))\
 +((_y>>19&$(((1<<45)-1))|_y<<45)^(_y>>61&$(((1<<3)-1))|_y<<3)^_y>>6&$(((1<<58)-1)))"
 
 # One round:  t = h + S1(e) + Ch(e,f,g) + K[i] + w[i];  new a = t + S0(a) + Maj(a,b,c);  new e = d + t
 #   S1(e) = rotr14 ^ rotr18 ^ rotr41     S0(a) = rotr28 ^ rotr34 ^ rotr39
 #   Ch = g ^ (e & (f ^ g))               Maj = (a & b) | (c & (a | b))
-__CRYPTO_SHA384_ROUND="_t=_h+__CRYPTO_SHA384_K[_i]+_w[_i]+(_g^_e&(_f^_g))\
+__CRYPTO_HASH_SHA384_ROUND="_t=_h+__CRYPTO_HASH_SHA384_K[_i]+_w[_i]+(_g^_e&(_f^_g))\
 +((_e>>14&$(((1<<50)-1))|_e<<50)^(_e>>18&$(((1<<46)-1))|_e<<46)^(_e>>41&$(((1<<23)-1))|_e<<23)),\
 _h=_g,_g=_f,_f=_e,_e=_d+_t,_d=_c,_c=_b,_b=_a,\
 _a=_t+(_b&_c|_d&(_b|_c))\
 +((_b>>28&$(((1<<36)-1))|_b<<36)^(_b>>34&$(((1<<30)-1))|_b<<30)^(_b>>39&$(((1<<25)-1))|_b<<25)),1"
 
-__crypto_sha384() { # IN OUT
+__crypto_hash_sha384() { # IN OUT
   [[ $# -eq 2 ]] || return 2
   local -n _s384_in=$1 _s384_out=$2
   # every local starts with "_" so that none can shadow the caller's IN or OUT array
@@ -80,10 +80,10 @@ __crypto_sha384() { # IN OUT
     ((_a=_H[0], _b=_H[1], _c=_H[2], _d=_H[3], _e=_H[4], _f=_H[5], _g=_H[6], _h=_H[7], 1))
     for ((_i = 0, _j = _o; _i < 16; _i++, _j += 8)); do
       ((_w[_i]=_m[_j]<<56|_m[_j+1]<<48|_m[_j+2]<<40|_m[_j+3]<<32|_m[_j+4]<<24|_m[_j+5]<<16|_m[_j+6]<<8|_m[_j+7],
-        __CRYPTO_SHA384_ROUND))
+        __CRYPTO_HASH_SHA384_ROUND))
     done
     for ((; _i < 80; _i++)); do
-      ((__CRYPTO_SHA384_SCHED, __CRYPTO_SHA384_ROUND))
+      ((__CRYPTO_HASH_SHA384_SCHED, __CRYPTO_HASH_SHA384_ROUND))
     done
     ((_H[0]+=_a, _H[1]+=_b, _H[2]+=_c, _H[3]+=_d, _H[4]+=_e, _H[5]+=_f, _H[6]+=_g, _H[7]+=_h, 1))
   done

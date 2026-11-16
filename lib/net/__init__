@@ -1,18 +1,10 @@
 
-# Network transport: TCP connections and request/response exchanges over TCP or TLS (see
-# DESIGN.md).  lib/http builds on these.
+# Networking: TCP transport (net.tcp), TLS (net.tls) and the HTTP/1.1 client (net.http).
 
 shlibs.log "Entered"
 
-shlibs.import net.deadline
-shlibs.import net.open
-shlibs.import net.close
-shlibs.import net.send
-shlibs.import net.sendfile
-shlibs.import net.sendbytes
-shlibs.import net.recv
-shlibs.import net.capture
-shlibs.import net.exchange
-shlibs.import net.tlsexchange
+shlibs.import net.tcp
+shlibs.import net.tls
+shlibs.import net.http
 
 shlibs.log "Done"

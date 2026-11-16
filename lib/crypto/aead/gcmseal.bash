@@ -2,9 +2,9 @@
 # See gcmseal for the contract.  bash 4.3+: pure bash (no external tools); byte arrays are passed by
 # name (namerefs).  First taken from bashcurl's bash_crypto.sh, then rewritten for speed.
 # Written for bash 4.3+: an older bash runs the portable default instead.
-if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/gcmseal"; return; fi
+if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/aead/gcmseal"; return; fi
 
-shlibs.import crypto.util crypto.aes
+shlibs.import crypto.util crypto.cipher.aes
 
 # ---------------------------------------------------------------------------
 # AES-128-GCM
@@ -16,8 +16,8 @@ shlibs.import crypto.util crypto.aes
 #   32-bit words.  Bytes are only touched when loading the input and storing the output.
 # - GHASH multiplies by the hash key H with a 4-bit table (Shoup's method): sixteen multiples of H
 #   are built per key (one command), then a multiplication is 32 table steps instead of 128 bit
-#   steps.  All 32 steps are one arithmetic expression, __CRYPTO_GCM_MUL, generated once.
-# - AES is the inline expression __CRYPTO_AES_ENC of aes.bash.  One 16-byte block therefore costs
+#   steps.  All 32 steps are one arithmetic expression, __CRYPTO_AEAD_GCM_MUL, generated once.
+# - AES is the inline expression __CRYPTO_CIPHER_AES_ENC of aes.bash.  One 16-byte block therefore costs
 #   two commands: (load, encrypt the counter, xor, hash) and (append sixteen bytes).
 # - Right shifts are masked because ">>" is an arithmetic shift, and every expression ends in ",1"
 #   so its status is 0 under set -e.
@@ -26,17 +26,17 @@ shlibs.import crypto.util crypto.aes
 
 # Reduction constants for shifting a GHASH value right by four bits: entry n is the fold of the
 # four bits n that fall off the low end, already moved to the top of the high word.
-__CRYPTO_GCM_R=(
+__CRYPTO_AEAD_GCM_R=(
   $((0x0000 << 48)) $((0x1c20 << 48)) $((0x3840 << 48)) $((0x2460 << 48))
   $((0x7080 << 48)) $((0x6ca0 << 48)) $((0x48c0 << 48)) $((0x54e0 << 48))
   $((0xe100 << 48)) $((0xfd20 << 48)) $((0xd940 << 48)) $((0xc560 << 48))
   $((0x9180 << 48)) $((0x8da0 << 48)) $((0xa9c0 << 48)) $((0xb5e0 << 48))
 )
-__CRYPTO_GCM_TAB=    # expression: the table (_gc_mh[], _gc_ml[]) from H in _ae_x0.._ae_x3
-__CRYPTO_GCM_MUL=    # expression: (_gc_zh,_gc_zl) = (_gc_xh,_gc_xl) * H
+__CRYPTO_AEAD_GCM_TAB=    # expression: the table (_gc_mh[], _gc_ml[]) from H in _ae_x0.._ae_x3
+__CRYPTO_AEAD_GCM_MUL=    # expression: (_gc_zh,_gc_zl) = (_gc_xh,_gc_xl) * H
 
-__crypto_gcm_init() {
-  __crypto_aes_ttable_init
+__crypto_aead_gcm_init() {
+  __crypto_cipher_aes_ttable_init
   local i j e m60=$(( (1 << 60) - 1 )) m63=$(( (1 << 63) - 1 ))
 
   # Table entry n is n (as a 4-bit polynomial, bit 8 = x^0) times H: entry 8 is H, entries 4, 2, 1
@@ -52,26 +52,26 @@ __crypto_gcm_init() {
       e+=",_gc_mh[$((i + j))]=_gc_mh[$i]^_gc_mh[$j],_gc_ml[$((i + j))]=_gc_ml[$i]^_gc_ml[$j]"
     done
   done
-  __CRYPTO_GCM_TAB=$e,1
+  __CRYPTO_AEAD_GCM_TAB=$e,1
 
   # Z = X * H: for each 4 bits n of X, from the low end: Z = (Z >> 4, reduced) ^ table[n].
   e="_gc_zh=_gc_zl=0"
   for j in _gc_xl _gc_xh; do
     for ((i = 0; i < 64; i += 4)); do
       e+=",_gc_t=_gc_zl&15,_gc_zl=_gc_zl>>4&$m60|_gc_zh<<60,_gc_n=$j>>$i&15"
-      e+=",_gc_zh=_gc_zh>>4&$m60^__CRYPTO_GCM_R[_gc_t]^_gc_mh[_gc_n],_gc_zl^=_gc_ml[_gc_n]"
+      e+=",_gc_zh=_gc_zh>>4&$m60^__CRYPTO_AEAD_GCM_R[_gc_t]^_gc_mh[_gc_n],_gc_zl^=_gc_ml[_gc_n]"
     done
   done
-  __CRYPTO_GCM_MUL=$e,1
+  __CRYPTO_AEAD_GCM_MUL=$e,1
 }
 
-# __crypto_gcm_core OPEN KEY IV AAD IN OUT TAG
+# __crypto_aead_gcm_core OPEN KEY IV AAD IN OUT TAG
 #   OPEN 0: encrypt IN to OUT and store the tag in TAG (status 0).
 #   OPEN 1: decrypt IN to OUT and compare with the tag in TAG (status 1 when it differs; OUT is
 #           set either way, as before).
 # IV is 12 bytes.
-__crypto_gcm_core() {
-  [[ -n $__CRYPTO_GCM_MUL ]] || __crypto_gcm_init
+__crypto_aead_gcm_core() {
+  [[ -n $__CRYPTO_AEAD_GCM_MUL ]] || __crypto_aead_gcm_init
   local _gc_open=$1
   local -n _gc_key=$2 _gc_iv=$3 _gc_aad=$4 _gc_in=$5 _gc_out=$6 _gc_tag=$7
   local -a _ae_k _gc_mh=() _gc_ml=() _gc_o=() _gc_pad=(0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)
@@ -86,11 +86,11 @@ __crypto_gcm_core() {
   local -a _gc_tg=()
   ((_gc_open)) && _gc_tg=("${_gc_tag[@]}")
 
-  __crypto_aes_expandw _gc_key _ae_k
+  __crypto_cipher_aes_expandw _gc_key _ae_k
 
   # H = E(0), and its table; J0 = IV || 00000001 is the counter block for the tag, the data
   # blocks use counters 2, 3, ...
-  ((_ae_x0 = _ae_x1 = _ae_x2 = _ae_x3 = 0, __CRYPTO_AES_ENC, __CRYPTO_GCM_TAB,
+  ((_ae_x0 = _ae_x1 = _ae_x2 = _ae_x3 = 0, __CRYPTO_CIPHER_AES_ENC, __CRYPTO_AEAD_GCM_TAB,
     _gc_j0 = _gc_iv[0] << 24 | _gc_iv[1] << 16 | _gc_iv[2] << 8 | _gc_iv[3],
     _gc_j1 = _gc_iv[4] << 24 | _gc_iv[5] << 16 | _gc_iv[6] << 8 | _gc_iv[7],
     _gc_j2 = _gc_iv[8] << 24 | _gc_iv[9] << 16 | _gc_iv[10] << 8 | _gc_iv[11],
@@ -102,18 +102,18 @@ __crypto_gcm_core() {
                          _gc_a[_gc_i+4] << 24 | _gc_a[_gc_i+5] << 16 | _gc_a[_gc_i+6] << 8 | _gc_a[_gc_i+7]),
       _gc_xl = _gc_zl ^ (_gc_a[_gc_i+8] << 56 | _gc_a[_gc_i+9] << 48 | _gc_a[_gc_i+10] << 40 | _gc_a[_gc_i+11] << 32 |
                          _gc_a[_gc_i+12] << 24 | _gc_a[_gc_i+13] << 16 | _gc_a[_gc_i+14] << 8 | _gc_a[_gc_i+15]),
-      __CRYPTO_GCM_MUL))
+      __CRYPTO_AEAD_GCM_MUL))
   done
 
   # Counter mode, and GHASH over the ciphertext.  w = the input block, x = the output block;
   # the ciphertext is x when encrypting and w when decrypting.
-  local _gc_hash="_gc_xh=_gc_zh^(_ae_x0<<32|_ae_x1),_gc_xl=_gc_zl^(_ae_x2<<32|_ae_x3),__CRYPTO_GCM_MUL"
-  ((_gc_open)) && _gc_hash="_gc_xh=_gc_zh^(_gc_w0<<32|_gc_w1),_gc_xl=_gc_zl^(_gc_w2<<32|_gc_w3),__CRYPTO_GCM_MUL"
+  local _gc_hash="_gc_xh=_gc_zh^(_ae_x0<<32|_ae_x1),_gc_xl=_gc_zl^(_ae_x2<<32|_ae_x3),__CRYPTO_AEAD_GCM_MUL"
+  ((_gc_open)) && _gc_hash="_gc_xh=_gc_zh^(_gc_w0<<32|_gc_w1),_gc_xl=_gc_zl^(_gc_w2<<32|_gc_w3),__CRYPTO_AEAD_GCM_MUL"
   local _gc_crypt="_gc_w0=_gc_d[_gc_i]<<24|_gc_d[_gc_i+1]<<16|_gc_d[_gc_i+2]<<8|_gc_d[_gc_i+3],\
 _gc_w1=_gc_d[_gc_i+4]<<24|_gc_d[_gc_i+5]<<16|_gc_d[_gc_i+6]<<8|_gc_d[_gc_i+7],\
 _gc_w2=_gc_d[_gc_i+8]<<24|_gc_d[_gc_i+9]<<16|_gc_d[_gc_i+10]<<8|_gc_d[_gc_i+11],\
 _gc_w3=_gc_d[_gc_i+12]<<24|_gc_d[_gc_i+13]<<16|_gc_d[_gc_i+14]<<8|_gc_d[_gc_i+15],\
-_ae_x0=_gc_j0,_ae_x1=_gc_j1,_ae_x2=_gc_j2,_ae_x3=++_gc_c&$((0xffffffff)),__CRYPTO_AES_ENC,\
+_ae_x0=_gc_j0,_ae_x1=_gc_j1,_ae_x2=_gc_j2,_ae_x3=++_gc_c&$((0xffffffff)),__CRYPTO_CIPHER_AES_ENC,\
 _ae_x0^=_gc_w0,_ae_x1^=_gc_w1,_ae_x2^=_gc_w2,_ae_x3^=_gc_w3"
 
   ((_gc_r = _gc_len % 16, _gc_full = _gc_len - _gc_r, 1))
@@ -141,8 +141,8 @@ _ae_x0^=_gc_w0,_ae_x1^=_gc_w1,_ae_x2^=_gc_w2,_ae_x3^=_gc_w3"
   _gc_out=("${_gc_o[@]:0:_gc_len}")
 
   # the length block (bit lengths of AAD and ciphertext), then tag = GHASH ^ E(J0)
-  ((_gc_xh = _gc_zh ^ _gc_alen * 8, _gc_xl = _gc_zl ^ _gc_len * 8, __CRYPTO_GCM_MUL,
-    _ae_x0 = _gc_j0, _ae_x1 = _gc_j1, _ae_x2 = _gc_j2, _ae_x3 = 1, __CRYPTO_AES_ENC,
+  ((_gc_xh = _gc_zh ^ _gc_alen * 8, _gc_xl = _gc_zl ^ _gc_len * 8, __CRYPTO_AEAD_GCM_MUL,
+    _ae_x0 = _gc_j0, _ae_x1 = _gc_j1, _ae_x2 = _gc_j2, _ae_x3 = 1, __CRYPTO_CIPHER_AES_ENC,
     _ae_x0 ^= _gc_zh >> 32 & 0xffffffff, _ae_x1 ^= _gc_zh & 0xffffffff,
     _ae_x2 ^= _gc_zl >> 32 & 0xffffffff, _ae_x3 ^= _gc_zl & 0xffffffff, 1))
   local -a _gc_t16=(
@@ -158,18 +158,18 @@ _ae_x0^=_gc_w0,_ae_x1^=_gc_w1,_ae_x2^=_gc_w2,_ae_x3^=_gc_w3"
   fi
 }
 
-__crypto_gcm_crypt() { # KEY IV AAD IN OUT TAG
-  __crypto_gcm_core 0 "$@"
+__crypto_aead_gcm_crypt() { # KEY IV AAD IN OUT TAG
+  __crypto_aead_gcm_core 0 "$@"
 }
 
-__crypto_gcm_decrypt() { # KEY IV AAD CT TAG OUT [OKVAR]   OKVAR: 1 when the tag matches, else 0
-  if __crypto_gcm_core 1 "$1" "$2" "$3" "$4" "$6" "$5"; then set -- "${7:-}" 1; else set -- "${7:-}" 0; fi
+__crypto_aead_gcm_decrypt() { # KEY IV AAD CT TAG OUT [OKVAR]   OKVAR: 1 when the tag matches, else 0
+  if __crypto_aead_gcm_core 1 "$1" "$2" "$3" "$4" "$6" "$5"; then set -- "${7:-}" 1; else set -- "${7:-}" 0; fi
   [[ -z $1 ]] || printf -v "$1" %s "$2"
 }
 
 
-# crypto.gcmseal KEY IV AAD PLAINTEXT OUT TAG   AES-128-GCM encryption: ciphertext in OUT, 16-byte tag in TAG
-__crypto_gcmseal() {
+# crypto.aead.gcmseal KEY IV AAD PLAINTEXT OUT TAG   AES-128-GCM encryption: ciphertext in OUT, 16-byte tag in TAG
+__crypto_aead_gcmseal() {
   [[ $# -eq 6 ]] || return 2
-  __crypto_gcm_crypt "$@"
+  __crypto_aead_gcm_crypt "$@"
 }

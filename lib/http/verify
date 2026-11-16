@@ -1,7 +1,0 @@
-
-shlibs.import http.fetch
-
-# http.verify   wait for the certificate checks that http.fetch -K started in the background (one per
-# new connection with -T bash), and say whether they all passed: status 0 when they did (or when none
-# was pending), 1 when one failed (HTTP_ERROR says why; the kept connection is closed).
-# HTTP_UNVERIFIED is 0 afterwards.  Responses from those connections are only to be trusted after a 0.

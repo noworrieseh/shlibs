@@ -1,16 +1,16 @@
 
-shlibs.import net.deadline
+shlibs.import net.tcp.deadline
 
-# net.tlsexchange [-k] [-C CAFILE] [-x PROXY_HOST:PORT] [-d DEADLINE_MS] [-e ERRVAR] HOST PORT
+# net.tls.tlsexchange [-k] [-C CAFILE] [-x PROXY_HOST:PORT] [-d DEADLINE_MS] [-e ERRVAR] HOST PORT
 #                 REQUEST_FILE RESPONSE_FILE
 #
-# net.exchange over TLS, through openssl s_client: the server's certificate is checked against
+# net.tcp.exchange over TLS, through openssl s_client: the server's certificate is checked against
 # HOST (as a name, or an IPv4 address) and the system's trust store, or CAFILE (-C), unless -k
-# turns checking off.  -x connects through an HTTP proxy (CONNECT); -d and -e as in net.exchange.
+# turns checking off.  -x connects through an HTTP proxy (CONNECT); -d and -e as in net.tcp.exchange.
 # Messages: "openssl is required for https", "TLS connection failed", "maximum time exceeded".
 # Status 1 on failure, 2 for a bad option or argument.  One file for every shell: openssl is the
-# process (with the __net_limited watchdog for -d).
-__net_tlsexchange_run() { # REQUEST_FILE RESPONSE_FILE OPENSSL_ARGS...
+# process (with the __net_tcp_limited watchdog for -d).
+__net_tls_tlsexchange_run() { # REQUEST_FILE RESPONSE_FILE OPENSSL_ARGS...
     __net_tls_req=$1
     __net_tls_resp=$2
     shift 2
@@ -18,7 +18,7 @@ __net_tlsexchange_run() { # REQUEST_FILE RESPONSE_FILE OPENSSL_ARGS...
     openssl s_client "$@" <"$__net_tls_req" >"$__net_tls_resp" 2>/dev/null
 }
 
-__net_tlsexchange() {
+__net_tls_tlsexchange() {
     __net_tls_oi=$OPTIND
     __net_tls_k=0
     __net_tls_ca=
@@ -69,10 +69,10 @@ __net_tlsexchange() {
     fi
     [ -z "$__net_tls_proxy" ] || set -- "$@" -proxy "$__net_tls_proxy"
     if [ "$__net_tls_dl" -gt 0 ]; then
-        __net_now_ms
-        __net_limited $((__net_tls_dl - __net_now)) __net_tlsexchange_run "$__net_tls_req" "$__net_tls_resp" "$@"
+        __net_tcp_now_ms
+        __net_tcp_limited $((__net_tls_dl - __net_tcp_now)) __net_tls_tlsexchange_run "$__net_tls_req" "$__net_tls_resp" "$@"
     else
-        __net_tlsexchange_run "$__net_tls_req" "$__net_tls_resp" "$@"
+        __net_tls_tlsexchange_run "$__net_tls_req" "$__net_tls_resp" "$@"
     fi
     case $? in
         0) return 0 ;;

@@ -2,5 +2,5 @@
 # X.509 certificate checking in pure bash (bash 4.3+), from bashcurl's bash_cert.sh (see DESIGN.md).
 
 shlibs.log "Entered"
-shlibs.import x509.verify
+shlibs.import crypto.x509.verify
 shlibs.log "Done"

@@ -1,12 +1,12 @@
 
-# x509.verify HOST CABUNDLE CHAINFILE   check the PEM certificate chain in CHAINFILE (the server's
+# crypto.x509.verify HOST CABUNDLE CHAINFILE   check the PEM certificate chain in CHAINFILE (the server's
 # certificate first) for HOST against the PEM trust anchors in CABUNDLE; status 0 valid, 1 invalid
 # (X509_ERROR says why), 2 usage.
 #
 # Pure-bash code that needs bash 4.3+: see verify.bash.  This default file is used by the other
 # shells, and only fails (status 2; openssl verify does this job there).
-__x509_verify() {
-    X509_ERROR='x509.verify needs bash 4.3 or later'
-    printf 'x509.verify: needs bash 4.3 or later\n' >&2
+__crypto_x509_verify() {
+    X509_ERROR='crypto.x509.verify needs bash 4.3 or later'
+    printf 'crypto.x509.verify: needs bash 4.3 or later\n' >&2
     return 2
 }

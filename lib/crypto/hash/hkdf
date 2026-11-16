@@ -1,9 +1,9 @@
 
-# crypto.hkdf SALT IKM INFO LENGTH OUT   HKDF-SHA256 (RFC 5869)
+# crypto.hash.hkdf SALT IKM INFO LENGTH OUT   HKDF-SHA256 (RFC 5869)
 #
 # Pure-bash code that needs bash 4.3+ (namerefs and arrays): see hkdf.bash.  This default file is used
 # by the other shells, and only fails: status 2, with a message on stderr.
-__crypto_hkdf() {
-    printf 'crypto.hkdf: needs bash 4.3 or later\n' >&2
+__crypto_hash_hkdf() {
+    printf 'crypto.hash.hkdf: needs bash 4.3 or later\n' >&2
     return 2
 }

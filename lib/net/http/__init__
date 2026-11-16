@@ -1,0 +1,19 @@
+# HTTP/1.1 client (see DESIGN.md): net.http.fetch does the work, the others help with it.
+
+shlibs.log "Entered"
+
+shlibs.import net.http.parseurl
+shlibs.import net.http.resolve
+shlibs.import net.http.header
+shlibs.import net.http.date
+shlibs.import net.http.parsedate
+shlibs.import net.http.robots
+shlibs.import net.http.robotsallow
+shlibs.import net.http.cleanup
+shlibs.import net.http.fetch
+shlibs.import net.http.get
+shlibs.import net.http.verify
+shlibs.import net.http.close
+shlibs.import net.http.crawl
+
+shlibs.log "Done"

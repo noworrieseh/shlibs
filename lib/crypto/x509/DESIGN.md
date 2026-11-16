@@ -1,12 +1,12 @@
-# lib/x509: certificate chain verification
+# lib/crypto/x509: certificate chain verification
 
-`x509.verify HOST CABUNDLE CHAINFILE` checks the PEM chain in CHAINFILE (the server's certificate
+`crypto.x509.verify HOST CABUNDLE CHAINFILE` checks the PEM chain in CHAINFILE (the server's certificate
 first) for HOST against the PEM trust anchors in CABUNDLE. Status 0 valid; 1 invalid, with the reason in
 `X509_ERROR` (e.g. `certificate hostname does not match`, `cannot read nope.pem`); 2 usage.
 
-Pure bash 4.3+ (`verify.bash`, bashcurl's `bash_cert.sh` renamed: `bcert_` became `__x509_`,
+Pure bash 4.3+ (`verify.bash`, bashcurl's `bash_cert.sh` renamed: `bcert_` became `__crypto_x509_`,
 `BCERT_ERROR` became `X509_ERROR`). The default file, for the other shells, fails with status 2: use
-`openssl verify` there, or `net.tlsexchange`, which checks certificates itself.
+`openssl verify` there, or `net.tls.tlsexchange`, which checks certificates itself.
 
 What it checks: DER parsing of each certificate (an unknown critical extension is rejected), the
 validity dates, HOST against the subjectAltName DNS names (a leading `*.` wildcard label) or IP
@@ -20,7 +20,7 @@ SHA-256/384, and RSA PKCS#1 v1.5 and PSS.
 - **Signature arithmetic is generated expressions.** The elliptic-curve and RSA arithmetic follows
   lib/crypto (see its DESIGN.md): a number is limbs in scalar variables, and a whole field
   multiplication, or a whole point doubling or addition, is one generated arithmetic expression
-  (`__x509_ff_gen`, `__x509_ec_init`). Montgomery multiplication with R well above the modulus, so
+  (`__crypto_x509_ff_gen`, `__crypto_x509_ec_init`). Montgomery multiplication with R well above the modulus, so
   values stay unreduced between operations (the comments on the point formulas track their size).
   For the curves: 29-bit limbs (10 for P-256, 14 for P-384), the primes written as four signed
   power-of-two digits so a reduction step is four terms, u1*G + u2*Q with one shared run of doublings
@@ -31,16 +31,16 @@ SHA-256/384, and RSA PKCS#1 v1.5 and PSS.
   RSA-2048 about 0.3 s (was 9 s; half of that is generating the expression for the modulus).
 - **The original array code is the fallback.** The fast point addition has no branch for adding a point
   to itself or to its negative; those cases make Z zero, which is detected at the end, and then the
-  original array code (`__x509_ecdsa_verify*_slow`) decides. It does not happen for honest signatures, and
+  original array code (`__crypto_x509_ecdsa_verify*_slow`) decides. It does not happen for honest signatures, and
   the answer is the same either way. The fast code is also stricter in two places: r = 0 and public-key
   coordinates not below the prime are rejected outright.
-- **The CA bundle is not decoded.** `__x509_pem_read` keeps each certificate's base64 text; to find an
-  issuer, the wanted name is base64-encoded at the three possible alignments (`__x509_b64_needles`) and
+- **The CA bundle is not decoded.** `__crypto_x509_pem_read` keeps each certificate's base64 text; to find an
+  issuer, the wanted name is base64-encoded at the three possible alignments (`__crypto_x509_b64_needles`) and
   only certificates whose text contains one of them are decoded and parsed. Decoding all of a system
   bundle (over a hundred certificates) took about 4 s.
-- lib/tls still checks the chain after the response is read (see its DESIGN.md); with these times that
+- lib/net/tls still checks the chain after the response is read (see its DESIGN.md); with these times that
   ordering is no longer forced by server timeouts.
 - `TLS_DEBUG=1` prints the steps on stderr.
 
-Tests: `test/unit/x509` (certificates from `test/support/certs.sh`; they need openssl to be made;
+Tests: `test/unit/crypto/x509` (certificates from `test/support/certs.sh`; they need openssl to be made;
 `test/support/x509_vectors.txt` has fixed ECDSA and RSA signature vectors that need nothing).

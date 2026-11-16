@@ -16,7 +16,7 @@ test_usage_errors() {
     run "cmd.curl -d @/nonexistent http://x/"; assert_eq 1 "$RC"; assert_contains "$ERR" 'cannot read data file'
 }
 # --tls bash without --cacert or -k finds a CA bundle (here $CURL_CA_BUNDLE), so the request reaches
-# the engine instead of stopping at http.fetch's "needs -C (a CA file) or -k"
+# the engine instead of stopping at net.http.fetch's "needs -C (a CA file) or -k"
 test_bash_tls_finds_a_ca_bundle() {
     : >ca.pem; CURL_CA_BUNDLE=$PWD/ca.pem
     run "cmd.curl --tls bash https://127.0.0.1:1/"; unset CURL_CA_BUNDLE

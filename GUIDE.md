@@ -55,7 +55,7 @@ Call a `__` function only where there is no public name to use:
 - a function of the same module (its alias is made only after its file has been read; a `.bash`/`.zsh`
   file that sources the default counts as the same module)
 - the loader itself in `lib/shlibs`
-- where a function's *name* is needed rather than a call: `SHLIBS_ALIAS=__data_map_global`, `command -v __tls_fetch`
+- where a function's *name* is needed rather than a call: `SHLIBS_ALIAS=__data_map_global`, `command -v __net_tls_fetch`
 
 Prefer shlibs functions to external commands: `str.lower` rather than `tr`, `cmd.grep` rather than `grep`.
 Starting a process costs about 750 us. Most shlibs functions cost a few.

@@ -1,9 +1,9 @@
 
-# crypto.gcmopen KEY IV AAD CIPHERTEXT TAG OUT   AES-128-GCM decryption (status 1: bad tag)
+# crypto.aead.gcmopen KEY IV AAD CIPHERTEXT TAG OUT   AES-128-GCM decryption (status 1: bad tag)
 #
 # Pure-bash code that needs bash 4.3+ (namerefs and arrays): see gcmopen.bash.  This default file is used
 # by the other shells, and only fails: status 2, with a message on stderr.
-__crypto_gcmopen() {
-    printf 'crypto.gcmopen: needs bash 4.3 or later\n' >&2
+__crypto_aead_gcmopen() {
+    printf 'crypto.aead.gcmopen: needs bash 4.3 or later\n' >&2
     return 2
 }

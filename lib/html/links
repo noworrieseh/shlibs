@@ -10,7 +10,7 @@ shlibs.import data.array.clear data.array.push
 #
 # One tag per line: tr turns newlines into spaces and starts a line at each "<" (one tr pipeline per
 # file), then the lines are read with `read` and the tags parsed in shell code, so the time is
-# linear in the size of the file.  Values are not checked: the caller resolves them (http.resolve)
+# linear in the size of the file.  Values are not checked: the caller resolves them (net.http.resolve)
 # and drops the schemes it does not follow (mailto:, javascript:, data:).
 __html_links() {
     [ $# -ge 2 ] || return 2

@@ -1,4 +1,4 @@
-# Signature test vectors for test/unit/x509/verify.test.sh, made with an independent implementation
+# Signature test vectors for test/unit/crypto/x509/verify.test.sh, made with an independent implementation
 # (Python cryptography).  Fields:  ec WANT QX QY SIGNATURE_DER DIGEST   |   rsa WANT pkcs1|pss N E SIGNATURE DIGEST
 # WANT is 1 for a valid signature.  The invalid ones: s or r changed, digest changed, key off the curve,
 # s >= n, r = 0, s = 0; for RSA: signature or digest changed, signature = n, signature = 0.

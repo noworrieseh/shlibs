@@ -8,16 +8,16 @@
 #
 # Performance design (see DESIGN.md): the state is four 32-bit words and a round is four T-table
 # lookups per word.  The whole encryption (all ten rounds, unrolled, round-key indices literal) is
-# one arithmetic expression, __CRYPTO_AES_ENC, generated once; a caller evaluates it inline with
-# "((__CRYPTO_AES_ENC))", so a block costs one command and no function call.  It works on the
+# one arithmetic expression, __CRYPTO_CIPHER_AES_ENC, generated once; a caller evaluates it inline with
+# "((__CRYPTO_CIPHER_AES_ENC))", so a block costs one command and no function call.  It works on the
 # caller's variables, by name (bash's dynamic scoping):
-#     _ae_k            array of the 44 round-key words (__crypto_aes_expandw)
+#     _ae_k            array of the 44 round-key words (__crypto_cipher_aes_expandw)
 #     _ae_x0.._ae_x3   the block as big-endian words; replaced by the encrypted block
 #     _ae_y0.._ae_y3   scratch
 # gcmseal.bash uses it this way for every counter block.
 
 if shlibs.bashbefore 4 3; then
-  . "${SHLIBS_LIB}/crypto/aes"
+  . "${SHLIBS_LIB}/crypto/cipher/aes"
   return
 fi
 
@@ -27,24 +27,24 @@ shlibs.import crypto.util
 # AES lookup tables
 # ---------------------------------------------------------------------------
 
-__CRYPTO_SBOX_HEX="637c777bf26b6fc53001672bfed7ab76ca82c97dfa5947f0add4a2af9ca472c0b7fd9326363ff7cc34a5e5f171d8311504c723c31896059a071280e2eb27b27509832c1a1b6e5aa0523bd6b329e32f8453d100ed20fcb15b6acbbe394a4c58cfd0efaafb434d338545f9027f503c9fa851a3408f929d38f5bcb6da2110fff3d2cd0c13ec5f974417c4a77e3d645d197360814fdc222a908846eeb814de5e0bdbe0323a0a4906245cc2d3ac629195e479e7c8376d8dd54ea96c56f4ea657aae08ba78252e1ca6b4c6e8dd741f4bbd8b8a703eb5664803f60e613557b986c11d9ee1f8981169d98e949b1e87e9ce5528df8ca1890dbfe6426841992d0fb054bb16"
+__CRYPTO_CIPHER_SBOX_HEX="637c777bf26b6fc53001672bfed7ab76ca82c97dfa5947f0add4a2af9ca472c0b7fd9326363ff7cc34a5e5f171d8311504c723c31896059a071280e2eb27b27509832c1a1b6e5aa0523bd6b329e32f8453d100ed20fcb15b6acbbe394a4c58cfd0efaafb434d338545f9027f503c9fa851a3408f929d38f5bcb6da2110fff3d2cd0c13ec5f974417c4a77e3d645d197360814fdc222a908846eeb814de5e0bdbe0323a0a4906245cc2d3ac629195e479e7c8376d8dd54ea96c56f4ea657aae08ba78252e1ca6b4c6e8dd741f4bbd8b8a703eb5664803f60e613557b986c11d9ee1f8981169d98e949b1e87e9ce5528df8ca1890dbfe6426841992d0fb054bb16"
 
-__CRYPTO_RCON=(0x00 0x01 0x02 0x04 0x08 0x10 0x20 0x40 0x80 0x1b 0x36)
+__CRYPTO_CIPHER_RCON=(0x00 0x01 0x02 0x04 0x08 0x10 0x20 0x40 0x80 0x1b 0x36)
 
-__crypto_aes_xtime() {
+__crypto_cipher_aes_xtime() {
   local x=$1 r
   r=$(((x << 1) & 255))
   ((x & 0x80)) && r=$((r ^ 0x1b))
   printf '%d' "$r"
 }
 
-__crypto_aes_init() {
+__crypto_cipher_aes_init() {
   [[ -n ${__CRYPTO_SBOX[0]:-} ]] && return 0
 
   local i x r
 
   for ((i=0; i<256; i++)); do
-    __CRYPTO_SBOX[i]=$((16#${__CRYPTO_SBOX_HEX:i*2:2}))
+    __CRYPTO_SBOX[i]=$((16#${__CRYPTO_CIPHER_SBOX_HEX:i*2:2}))
 
     x=$i
     r=$(((x << 1) & 255))
@@ -55,10 +55,10 @@ __crypto_aes_init() {
 }
 
 
-__crypto_aes_ttable_init() {
+__crypto_cipher_aes_ttable_init() {
   [[ -n ${__CRYPTO_T0[0]:-} ]] && return 0
 
-  __crypto_aes_init
+  __crypto_cipher_aes_init
 
   local i s s2 s3
 
@@ -73,7 +73,7 @@ __crypto_aes_ttable_init() {
     __CRYPTO_T3[i]=$(((s << 24) | (s << 16) | (s3 << 8) | s2))
   done
 
-  # __CRYPTO_AES_ENC (see the top of this file).  Rounds 1-9 go x -> y -> x ... so nothing is
+  # __CRYPTO_CIPHER_AES_ENC (see the top of this file).  Rounds 1-9 go x -> y -> x ... so nothing is
   # copied; after round 9 the state is in y, and the last round (no MixColumns: plain S-box)
   # puts it back in x.  A state word is never negative, so ">>24" needs no mask.
   local r a=_ae_x b=_ae_y t e="_ae_x0^=_ae_k[0],_ae_x1^=_ae_k[1],_ae_x2^=_ae_k[2],_ae_x3^=_ae_k[3]"
@@ -88,18 +88,18 @@ __crypto_aes_ttable_init() {
     e+=",_ae_x$i=(__CRYPTO_SBOX[_ae_y$i>>24]<<24|__CRYPTO_SBOX[_ae_y$(( (i + 1) & 3 ))>>16&255]<<16"
     e+="|__CRYPTO_SBOX[_ae_y$(( (i + 2) & 3 ))>>8&255]<<8|__CRYPTO_SBOX[_ae_y$(( (i + 3) & 3 ))&255])^_ae_k[$((40 + i))]"
   done
-  __CRYPTO_AES_ENC=$e,1     # ",1": status 0 whatever the last word is (set -e)
+  __CRYPTO_CIPHER_AES_ENC=$e,1     # ",1": status 0 whatever the last word is (set -e)
 }
 
 # ---------------------------------------------------------------------------
 # Key expansion, as words
 #
-# KEY16 -> OUT_RK[44]   (big-endian 32-bit words; what __CRYPTO_AES_ENC reads as _ae_k)
+# KEY16 -> OUT_RK[44]   (big-endian 32-bit words; what __CRYPTO_CIPHER_AES_ENC reads as _ae_k)
 # One command per round: w[i] = w[i-4] ^ SubWord(RotWord(w[i-1])) ^ rcon, then three plain xors.
 # ---------------------------------------------------------------------------
 
-__crypto_aes_expandw() {
-  __crypto_aes_init
+__crypto_cipher_aes_expandw() {
+  __crypto_cipher_aes_init
 
   local -n _kw_key=$1 _kw_rk=$2
   local -i _kw_i _kw_t
@@ -112,7 +112,7 @@ __crypto_aes_expandw() {
 
   for ((_kw_i = 4; _kw_i < 44; _kw_i += 4)); do
     ((_kw_t = _kw_w[_kw_i-1],
-      _kw_w[_kw_i] = _kw_w[_kw_i-4] ^ __CRYPTO_RCON[_kw_i>>2] << 24 ^
+      _kw_w[_kw_i] = _kw_w[_kw_i-4] ^ __CRYPTO_CIPHER_RCON[_kw_i>>2] << 24 ^
         (__CRYPTO_SBOX[_kw_t>>16&255] << 24 | __CRYPTO_SBOX[_kw_t>>8&255] << 16 |
          __CRYPTO_SBOX[_kw_t&255] << 8 | __CRYPTO_SBOX[_kw_t>>24]),
       _kw_w[_kw_i+1] = _kw_w[_kw_i-3] ^ _kw_w[_kw_i],
@@ -130,8 +130,8 @@ __crypto_aes_expandw() {
 # KEY16 -> OUT_RK[176]
 # ---------------------------------------------------------------------------
 
-__crypto_aes_expand() {
-  __crypto_aes_init
+__crypto_cipher_aes_expand() {
+  __crypto_cipher_aes_init
 
   local -n _ke_key=$1
   local -n _ke_rk=$2
@@ -153,7 +153,7 @@ __crypto_aes_expand() {
     if (( (i & 3) == 0 )); then
       tmp=$t0
 
-      t0=$((__CRYPTO_SBOX[t1] ^ __CRYPTO_RCON[rcon_idx]))
+      t0=$((__CRYPTO_SBOX[t1] ^ __CRYPTO_CIPHER_RCON[rcon_idx]))
       t1=${__CRYPTO_SBOX[t2]}
       t2=${__CRYPTO_SBOX[t3]}
       t3=${__CRYPTO_SBOX[tmp]}
@@ -181,8 +181,8 @@ __crypto_aes_expand() {
 # ---------------------------------------------------------------------------
 
 
-__crypto_aes_block() { # IN16 RK176 OUT16
-  __crypto_aes_ttable_init
+__crypto_cipher_aes_block() { # IN16 RK176 OUT16
+  __crypto_cipher_aes_ttable_init
 
   local -n _ab_in=$1 _ab_rk=$2 _ab_out=$3
 
@@ -200,7 +200,7 @@ __crypto_aes_block() { # IN16 RK176 OUT16
     _ae_x1 = _ab_in[4] << 24 | _ab_in[5] << 16 | _ab_in[6] << 8 | _ab_in[7],
     _ae_x2 = _ab_in[8] << 24 | _ab_in[9] << 16 | _ab_in[10] << 8 | _ab_in[11],
     _ae_x3 = _ab_in[12] << 24 | _ab_in[13] << 16 | _ab_in[14] << 8 | _ab_in[15],
-    __CRYPTO_AES_ENC))
+    __CRYPTO_CIPHER_AES_ENC))
 
   _ab_out=(
     "$((_ae_x0 >> 24))" "$((_ae_x0 >> 16 & 255))" "$((_ae_x0 >> 8 & 255))" "$((_ae_x0 & 255))"
@@ -212,8 +212,8 @@ __crypto_aes_block() { # IN16 RK176 OUT16
 
 
 
-__crypto_aes_block1() { # IN16 RK176 OUT16
-  __crypto_aes_init
+__crypto_cipher_aes_block1() { # IN16 RK176 OUT16
+  __crypto_cipher_aes_init
 
   local -n _ae_in=$1 _ae_rk=$2 _ae_out=$3
 
@@ -456,26 +456,26 @@ __crypto_aes_block1() { # IN16 RK176 OUT16
 # ---------------------------------------------------------------------------
 # AES-128 convenience interface
 #
-# crypto.aes KEY BLOCK OUT
+# crypto.cipher.aes KEY BLOCK OUT
 #
 # Expands the key and encrypts one block.
 # ---------------------------------------------------------------------------
 
-__crypto_aes() {
+__crypto_cipher_aes() {
   [[ $# -eq 3 ]] || return 2
-  __crypto_aes_ttable_init
+  __crypto_cipher_aes_ttable_init
 
   local -n _a_blk=$2 _a_out=$3
   local -a _ae_k
   local -i _ae_x0 _ae_x1 _ae_x2 _ae_x3 _ae_y0 _ae_y1 _ae_y2 _ae_y3
 
-  __crypto_aes_expandw "$1" _ae_k || return
+  __crypto_cipher_aes_expandw "$1" _ae_k || return
 
   ((_ae_x0 = _a_blk[0] << 24 | _a_blk[1] << 16 | _a_blk[2] << 8 | _a_blk[3],
     _ae_x1 = _a_blk[4] << 24 | _a_blk[5] << 16 | _a_blk[6] << 8 | _a_blk[7],
     _ae_x2 = _a_blk[8] << 24 | _a_blk[9] << 16 | _a_blk[10] << 8 | _a_blk[11],
     _ae_x3 = _a_blk[12] << 24 | _a_blk[13] << 16 | _a_blk[14] << 8 | _a_blk[15],
-    __CRYPTO_AES_ENC))
+    __CRYPTO_CIPHER_AES_ENC))
 
   _a_out=(
     "$((_ae_x0 >> 24))" "$((_ae_x0 >> 16 & 255))" "$((_ae_x0 >> 8 & 255))" "$((_ae_x0 & 255))"

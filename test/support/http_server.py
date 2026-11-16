@@ -190,7 +190,7 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send_body(404, b"unknown path\n", {"Content-Type": "text/plain"}, include_body)
 
-    # /site/: a small tree for http.crawl and wget -r.  Every file was last modified at SITE_MTIME and
+    # /site/: a small tree for net.http.crawl and wget -r.  Every file was last modified at SITE_MTIME and
     # If-Modified-Since is honoured, as a static file server does.
     SITE_MTIME = 784111777  # Sun, 06 Nov 1994 08:49:37 GMT
     SITE = {

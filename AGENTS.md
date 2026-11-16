@@ -41,7 +41,7 @@ on the difference:
 | difference | where it goes |
 |---|---|
 | the file's whole approach needs a newer bash (associative arrays, namerefs: lib/data/map, the crypto libraries) | a guard at its top hands an older bash the portable default: `if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/data/map/get"; return; fi` |
-| one feature varies by version, same approach (`${x@a}` from 5.0, `exec {fd}<>` from 4.1, bash 3.2's `printf 'c` bug) | an `if shlibs.bashbefore ...; then ... else ... fi` in the file that defines the function one way or the other (`map/ismap.bash`, `net/open.bash`, `shlibs/printf.bash`) |
+| one feature varies by version, same approach (`${x@a}` from 5.0, `exec {fd}<>` from 4.1, bash 3.2's `printf 'c` bug) | an `if shlibs.bashbefore ...; then ... else ... fi` in the file that defines the function one way or the other (`map/ismap.bash`, `net/tcp/open.bash`, `shlibs/printf.bash`) |
 
 Both run once, when the file is sourced, never per call. A zsh file that sources a `.bash` file passes
 through the guard (`shlibs.bashbefore` is false outside bash). Files written before this rule use 4.3
@@ -58,19 +58,23 @@ file.
 
 ```
 shlibs              loader; sets SHLIBS_SHELL, SHLIBS_SHELL_INT, SHLIBS_LIB
+curl wget           symbolic links to shlibs: run under those names it is cmd.curl / cmd.wget
+                    (`./curl --tls bash URL` is the pure-bash TLS client end to end)
 bash.init zsh.init  per-shell setup
-lib/<library>/      one directory per library (cmd, crypto, data, docopt, env, fs, html, http, net, rand,
-                    regex, shlibs, str, sys, time, tls, token, var, version, x509),
-                    each with a DESIGN.md (see "Module design docs")
+lib/<library>/      one directory per library (cmd, crypto, data, docopt, env, fs, html, net, rand,
+                    regex, shlibs, str, sys, time, token, var, version; net has tcp, tls and http; crypto has hash, aead,
+                    cipher, kx and x509 subdirectories), each with a DESIGN.md (see "Module design docs")
 test/               test framework, unit tests (test/unit), benchmarks (test/bench) and test fixtures
                     (test/support: TCP and HTTP servers, certificates, TLS server); see Testing
 test-*.sh           older hand-run scripts (test-main.sh is shared by test-<shell>.sh)
 old/ bak*.tar ttt/ zzz/   scratch and backups: ignore
 ```
 
-There is no git repository. Before a risky edit, copy the file somewhere safe.
-Files change under you (the owner edits them too): re-read a file before editing
-it, and never overwrite work in progress.
+The tree is a git repository, and the owner commits to it (and edits, moves and renames files)
+while you work: `git status --short` and `git diff --stat` show what is uncommitted, and a file with no
+diff is the committed version. Do not commit unless asked. Files change under you: re-read a file
+before editing it (compare it with the copy you started from; a whole library can have moved, as
+lib/x509 did to lib/crypto/x509), and never overwrite work in progress.
 
 ## Module design docs
 
@@ -94,10 +98,10 @@ change, and update it in the same change. This file only holds what applies to e
 | cmd | pure shell versions of standard commands with the commands' own options (`cmd.cat`, `cmd.wc`, `cmd.head`, `cmd.tail`, `cmd.grep`, `cmd.touch`, `cmd.mktemp`, `cmd.which`, `cmd.curl`, `cmd.wget`; `cmd.stat`, `cmd.bsdstat`, `cmd.gnustat` translate stat syntaxes; `cmd.shlibs`: the `shlibs` tool). Not wrappers: an unsupported option gives status 2, a binary runs only where POSIX sh is the sole limitation; `--var VAR` first stores the output; internal helpers in `cmd._helpers` | `lib/cmd/DESIGN.md` |
 | regex | POSIX ERE matching in every shell (`regex.match`, `regex.escape`, `regex.frombre`): `[[ =~ ]]` in bash and zsh, awk in sh for now | `lib/regex/DESIGN.md` |
 | version | version numbers: validate (`version.isvalid`, `version.issemver`), compare (`version.compare`, `version.atleast`, `eq` `lt` `ge` ...), npm-style ranges (`version.satisfies`), parts, `normalize`, `bump`, `sort`, `max`, and `version.extract` from `--version` text | `lib/version/DESIGN.md` |
-| net | TCP connections and TCP/TLS exchanges (`/dev/tcp`, `ztcp`, `nc`, `openssl s_client`) | `lib/net/DESIGN.md` |
-| http | HTTP/1.1 client: `http.fetch`, redirects, cookies, proxies; `http.crawl` (wget `-r`), robots.txt, HTTP dates | `lib/http/DESIGN.md` |
+| net.tcp | TCP connections and TCP/TLS exchanges (`/dev/tcp`, `ztcp`, `nc`; `net.tls.tlsexchange`: `openssl s_client`) | `lib/net/tcp/DESIGN.md` |
+| net.http | HTTP/1.1 client: `net.http.fetch`, redirects, cookies, proxies; `net.http.crawl` (wget `-r`), robots.txt, HTTP dates | `lib/net/http/DESIGN.md` |
 | html | what a crawler needs from HTML: `html.links` | `lib/html/DESIGN.md` |
-| crypto, x509, tls | pure-bash (4.3+) SHA-2, HMAC, HKDF, AES-GCM, X25519, certificate checks, TLS 1.3 | `lib/crypto/DESIGN.md`, `lib/x509/DESIGN.md`, `lib/tls/DESIGN.md` |
+| crypto, net.tls | pure-bash (4.3+) SHA-2, HMAC, HKDF, AES-GCM, X25519 (`crypto.hash`, `crypto.aead`, `crypto.cipher`, `crypto.kx`), certificate checks (`crypto.x509`), TLS 1.3 | `lib/crypto/DESIGN.md`, `lib/crypto/x509/DESIGN.md`, `lib/net/tls/DESIGN.md` |
 | data.list | Lisp-style lists on top of `array.*` (`data.list.car`, `data.list.cdr`; `lisp.*` removed) | `lib/data/list/DESIGN.md` |
 
 Portable code uses `array.*` for indexed arrays and `data.map.*` for associative arrays, never the shell's own
@@ -121,7 +125,19 @@ shlibs.import array path str.trim     # a whole library, or one module
   alias inside a function must import that module first (this was the cause of the
   fs.path.basename and shlibs.register bugs).
 - `SHLIBS_LIB` is hard-coded in `shlibs` to `$HOME/Projects/shlibs/lib`, so tests and
-  scripts always use that tree, not the directory they were started from.
+  scripts always use that tree, not the directory they were started from. A copy of the tree anywhere
+  else (a sandbox, a container, a mounted folder) cannot run `shlibs`, `./curl` or `test/run.sh`: they
+  fail with `lib/shlibs/import: No such file or directory`. Run those on the machine that has the tree
+  at that path. A single implementation file can still be exercised elsewhere, without the loader:
+
+  ```sh
+  shlibs.bashbefore() { return 1; }; shlibs.import() { :; }       # stand-ins for the loader
+  . lib/crypto/util.bash; . lib/crypto/hash/sha256.bash           # in dependency order
+  crypto.hash.sha256() { __crypto_hash_sha256 "$@"; }             # the aliases other files call
+  ```
+
+  That is enough to time a function or compare it with a reference; the real check is still
+  `test/run.sh` in the real tree.
 
 ## Writing library functions
 
@@ -138,9 +154,9 @@ shlibs.import array path str.trim     # a whole library, or one module
   that have no public name (`__version_split`, `__data_map_find`), a function of the same module (its
   alias is made only after its file is read; a per-shell file that sources the default counts as
   the same module), the shlibs bootstrap in lib/shlibs, a module imported lazily inside a function
-  body (its alias is made after the function was read: `http.fetch` imports `tls.fetch` only for
-  `-T bash` and calls `__tls_fetch`), and places that need a function's name rather than a call
-  (`SHLIBS_ALIAS=__data_map_global`, `command -v __tls_fetch`).
+  body (its alias is made after the function was read: `net.http.fetch` imports `net.tls.fetch` only for
+  `-T bash` and calls `__net_tls_fetch`), and places that need a function's name rather than a call
+  (`SHLIBS_ALIAS=__data_map_global`, `command -v __net_tls_fetch`).
 - Validate output-variable names before assigning (letters, digits, underscore, not
   starting with a digit) and return 2 on a bad one: `shlibs.isvarname NAME || return 2`, or
   `[ -z "$OUTVAR" ] || shlibs.isvarname "$OUTVAR" || return 2` for an optional OUTVAR. Do
@@ -190,8 +206,21 @@ test/run.sh -P              # do not run the performance tests at all (reported 
 test/run.sh -b map          # benchmark lib/data/map against native associative arrays (test/bench)
 ```
 
-Run it after any change, in all three shells. It exits non-zero only on a real
-failure. A test file lives at `test/unit/<library>/<function>.test.sh`:
+Run it after any change, in every shell of `test/shells.conf` (`bash` is `/opt/homebrew/bin/bash`,
+5.x; `bash3` is `/bin/bash`, 3.2; `zsh`; `sh` is `/bin/sh`). It exits non-zero only on a real
+failure.
+
+- **Output arrives per shell, at the end of that shell's run**, not test by test: an empty log means
+  "still running", not "hung". A plain run prints only failures and the summary; `-v` lists every test.
+- **Some libraries take minutes**: `test/run.sh crypto net.tls` is a couple of minutes over the four shells
+  (each `net.tls` test does real handshakes against a local server), and more with `net.http` and `cmd`. If
+  your tool has a time limit per command, start it detached and poll the log:
+  `(nohup test/run.sh crypto net.tls >/tmp/t.log 2>&1 </dev/null &)`, then look for `== summary ==`.
+  While iterating, run one shell and one function: `test/run.sh -v -s bash crypto.kx.x25519`.
+- The pure-bash crypto, x509 and tls tests run only in `bash`; the other shells check the status-2
+  stub and skip the rest (`only_bash || return 0`, `pure_bash`, in `test/unit/crypto/_helpers.sh`).
+  Inside such a test bash arrays may be used directly (`U=("${S[@]}")`); note that `data.array.copy`
+  refuses a destination that already exists. A test file lives at `test/unit/<library>/<function>.test.sh`:
 
 ```sh
 # import: data.map
@@ -217,7 +246,16 @@ test_roundtrip() {
 - Only syntax common to bash 3, bash 4+ and zsh is allowed in `test/framework`.
   Shell differences belong in `test/framework/compat.sh`.
 - Fixtures: each test runs in its own scratch directory (`$TEST_DIR`, also the cwd);
-  `$TEST_ROOT` is the repository.
+  `$TEST_ROOT` is the repository. Fixed data lives in `test/support` (`x509_vectors.txt`: ECDSA and
+  RSA signatures, valid and invalid, one per line; a test reads it with `while read`).
+- **Check an algorithm against an independent implementation, not only the vectors already in the
+  test.** The published vectors are few and miss the boundaries: the SHA-384 test passed with a
+  padding bug that only messages of 112 to 119 bytes showed. When rewriting a primitive, compare
+  every input length from 0 past two blocks, and a few dozen random inputs, with a reference
+  (`sha256sum`, `openssl`, Python's `cryptography` or a twenty-line Python model), include inputs the
+  specification singles out (unreduced values, zero, the modulus itself, in-place output where OUT
+  is one of the inputs), check invalid inputs are rejected as well as valid ones accepted, and run
+  once under `set -e`. Then put the cases that would have caught a mistake into the unit test.
 
 ### Performance tests
 
@@ -263,10 +301,76 @@ Shell-only syntax goes in strings that are eval'd only in that shell, as in `tes
 array access a fraction of one, a subshell about 750 us. Do not add per-call `eval` dispatch or subshells on
 hot paths; give a function an output variable, and a native `.bash`/`.zsh` file where the default is slow.
 
+### What bash code costs (measured while speeding up lib/crypto and lib/crypto/x509)
+
+The unit of cost is the **command**: a simple command, an assignment, one loop iteration or one
+function call is a few microseconds each (a call with namerefs more), almost regardless of what it
+does. Arithmetic *inside* one `((...))` is far cheaper, well under a microsecond per operator. So
+compute-heavy code is made fast by doing more per command, not by cleverer arithmetic:
+
+- **One `((...))` with comma operators instead of many statements.** A SHA round, an AES block, an
+  elliptic-curve point doubling are each a single arithmetic command. Splitting a 64-bit quantity
+  into halves handled by helper functions, or calling a function per rotation, is what made the first
+  versions 15 to 40 times slower.
+- **An expression can live in a variable.** In arithmetic, a variable whose value is not a number is
+  evaluated as an expression, in place: `e='a=b+c,d=a*2,1'; ((e))`. That is a subroutine with no call,
+  working on the caller's variables by name. Hot paths keep such strings in globals, generated once
+  (at load for short ones, on first use for long ones: `__crypto_kx_x25519_init`,
+  `__crypto_x509_ec_init`) from a readable template rather than written out by hand.
+- **End every such command with `,1`.** `((x))` has status 1 when the value is 0, which ends a script
+  under `set -e`, and the last assignment of a hash round or a limb can perfectly well be 0.
+- **Scalars beat array elements.** `_p3` is a name lookup; `_p[3]` also evaluates a subscript. The big
+  arithmetic uses one scalar per limb (`_p0`.. `_p9`), declared with `local "${names[@]}"`.
+- **Arithmetic is signed 64-bit and wraps** (relied on for SHA-512 words); `>>` is an arithmetic
+  shift, so mask after shifting right what may have the top bit set; products of limbs must be planned
+  to stay below 2^63 (29-bit limbs for a sum of up to 31 products, 26-bit for hundreds). Operator
+  precedence is C's: `+` binds tighter than `<<` `>>`, then `&`, `^`, `|`.
+- **Long strings are slow in three ways.** `${#s}` in a loop condition and `${s:i:n}` far into a long
+  string are each O(length), so a per-character loop over a few kilobytes is quadratic (hex decoding
+  4 KB took 200 ms): take the length once and cut the string into pieces of a few hundred
+  characters first. `${s//X/y}` on a 100 KB string takes about half a second: generate text with the
+  right names in it rather than substituting into a template of that size. Appending
+  (`s+=...`, `a+=(...)`) is fine.
+- **One `printf` for a whole array** (`printf -v s '%02x' "${a[@]}"`) instead of a loop; guard the empty
+  array, for which printf still prints the format once.
+- **Read only what is needed.** Base64-decoding and parsing every certificate of a CA bundle took 4 s;
+  searching the undecoded text for the wanted name and decoding the one match takes milliseconds.
+- **Unrolling and micro-tuning rarely pay**: unrolling eight SHA-256 rounds per command gained 12%,
+  restructuring a 16-element loop nothing. Measure first (`EPOCHREALTIME` around a loop) and keep the
+  readable form unless the gain is large.
+- Things that only look like the cost: text length of an expression (halving the characters of the
+  P-384 formulas saved 15%; the number of multiplications is what counts), and `local -i`.
+
+Two cautions that come with this style: locals of a function that takes variable names must be
+prefixed (`_x_t`, `_gc_i`: the generated expressions use short names such as `_a0`, so a caller's
+array called `a` or `i` must not be shadowed), and an unquoted `$var` that is meant to split
+(`arr=($string)`) depends on the caller's `IFS`: set `local IFS=$' \t\n'` first or avoid it.
+
+### Finding where the time goes
+
+Do not guess: the 99 s of a `./curl --tls bash` fetch were 95 s of certificate signature checks, not
+the handshake that had just been optimized. Cheap ways to split a run:
+
+- `TLS_DEBUG=1` prints the stages of the TLS code on stderr; pipe them through a loop that stamps each
+  line: `... 2>&1 >/dev/null | while IFS= read -r l; do printf '%s %s\n' "$EPOCHREALTIME" "$l"; done`.
+- Compare variants of the command: `-k` (no certificate check) against the default separates the
+  handshake from the verification; `--help` shows the start-up cost.
+- Do not use `set -x` on the crypto code: every arithmetic command prints an expression of many
+  kilobytes.
+
 ## Working in this repository
 
 - Write generated files with the file-writing tool, or a here-document with a delimiter
   that cannot appear inside the file (a nested `EOF` ends the outer one early).
 - Keep scratch work in `/tmp`; do not leave test files or backups in the tree.
+- Programs must not be installed on the owner's machine. Reference implementations for checking
+  (Python, openssl) are used where they already are; nothing in `lib/` may depend on them beyond what a
+  module's DESIGN.md says.
+- A change to a module updates, in the same change: its `DESIGN.md` (decisions, measured times), its
+  unit test (new cases, and a lower `test_perf` budget when it got faster), and any other DESIGN.md
+  that quotes its timings (lib/net/tls quotes lib/crypto's).
+- When replacing an algorithm whose answer matters (a signature check), say in the DESIGN.md how the
+  new code relates to the old: lib/crypto/x509 keeps the original array code as the fallback for the
+  cases the fast code does not handle, and a test checks that the two agree.
 - When a test finds a library bug, fix the library or mark the test `xfail_on` with a
   reason that names the cause. Do not weaken the assertion.

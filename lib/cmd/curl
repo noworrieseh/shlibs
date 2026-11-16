@@ -1,9 +1,9 @@
 
-shlibs.import http array data.bytes.read data.bytes.write data.bytes.valid data.bytes.fromstr cmd.cat cmd.mktemp shlibs.printf
+shlibs.import net.http data.array data.bytes.read data.bytes.write data.bytes.valid data.bytes.fromstr cmd.cat cmd.mktemp shlibs.printf
 shlibs.import cmd._helpers
 shlibs.import str.lower str.words
 
-# cmd.curl [OPTIONS] URL   a small curl, on http.fetch (from bashcurl).  Its status is what curl's
+# cmd.curl [OPTIONS] URL   a small curl, on net.http.fetch (from bashcurl).  Its status is what curl's
 # exit status would be: 0 ok, 1 failure, 2 usage error, 22 an HTTP status of 400 or more with -f.
 # Messages go to stderr as "cmd.curl: ...".  Options (short ones may be bundled: -sSL):
 #
@@ -25,13 +25,13 @@ shlibs.import str.lower str.words
 #   -b, --cookie DATA|FILE      cookies to send;  -c, --cookie-jar FILE  save received cookies
 #       --proxy URL             an HTTP proxy
 #       --connect-timeout S     the time limit for connecting;  --max-time S  for everything
-#       --tls ENGINE            openssl (default) or bash (lib/tls; uses $CURL_CA_BUNDLE, $SSL_CERT_FILE
+#       --tls ENGINE            openssl (default) or bash (lib/net/tls; uses $CURL_CA_BUNDLE, $SSL_CERT_FILE
 #                               or a system CA bundle unless --cacert or -k)
 #   -f, --fail                  status 22 for an HTTP status of 400 or more
 #   -s, --silent  -S, --show-error  -v, --verbose  -h, --help  --version
 __cmd_curl_usage() {
     printf '%s\n' 'Usage: cmd.curl [options] URL' '' \
-        'A basic curl implemented in shell code (shlibs: lib/http).' '' 'Options:' \
+        'A basic curl implemented in shell code (shlibs: lib/net/http).' '' 'Options:' \
         '  -X, --request METHOD   HTTP method (default: GET, or POST with -d)' \
         '  -H, --header HEADER    Add request header (repeatable)' \
         '  -d, --data DATA        Send request body; @file reads from file' \
@@ -150,7 +150,7 @@ __cmd_curl_body() {
 __cmd_curl_finish() { # STATUS
     [ -z "$__cmd_curl_data" ] || rm -f "$__cmd_curl_data"
     __cmd_curl_data=
-    http.cleanup
+    net.http.cleanup
     return "$1"
 }
 
@@ -251,7 +251,7 @@ __cmd_curl() {
                 case $2 in *[[:space:]]*) __cmd_curl_err 'request method cannot contain whitespace or line breaks'; __cmd_curl_finish 2; return ;; esac
                 __cmd_curl_method=$2; shift 2 ;;
             -H|--header)
-                case $2 in *"$__http_cr"*|*'
+                case $2 in *"$__net_http_cr"*|*'
 '*) __cmd_curl_err 'header values cannot contain line breaks'; __cmd_curl_finish 2; return ;; esac
                 data.array.push __cmd_curl_hdrs "$2"; shift 2 ;;
             -d|--data) __cmd_curl_body data "$2" || { __cmd_curl_finish 1; return; }; shift 2 ;;
@@ -275,7 +275,7 @@ __cmd_curl() {
             --connect-timeout) __cmd_curl_ct=$2; shift 2 ;;
             --max-time) __cmd_curl_mt=$2; shift 2 ;;
             -A|--user-agent)
-                case $2 in *"$__http_cr"*|*'
+                case $2 in *"$__net_http_cr"*|*'
 '*) __cmd_curl_err 'user agent cannot contain line breaks'; __cmd_curl_finish 2; return ;; esac
                 __cmd_curl_agent=$2; shift 2 ;;
             -k|--insecure) __cmd_curl_insecure=1; shift ;;
@@ -303,7 +303,7 @@ __cmd_curl() {
         return
     fi
     for __cmd_curl_v in "$__cmd_curl_ct" "$__cmd_curl_mt"; do
-        [ -z "$__cmd_curl_v" ] || __net_secs_to_ms "$__cmd_curl_v" || { __cmd_curl_err 'time limits must be nonnegative numbers'; __cmd_curl_finish 1; return; }
+        [ -z "$__cmd_curl_v" ] || __net_tcp_secs_to_ms "$__cmd_curl_v" || { __cmd_curl_err 'time limits must be nonnegative numbers'; __cmd_curl_finish 1; return; }
     done
     case $__cmd_curl_cookie in
         ''|*=*) ;;
@@ -315,12 +315,12 @@ __cmd_curl() {
         return
     fi
     [ "$__cmd_curl_head" = 0 ] || __cmd_curl_method=HEAD
-    # the bash TLS engine has no trust store: find a bundle as curl would (none found: http.fetch says so)
+    # the bash TLS engine has no trust store: find a bundle as curl would (none found: net.http.fetch says so)
     if [ "$__cmd_curl_engine" = bash ] && [ "$__cmd_curl_insecure" = 0 ] && [ -z "$__cmd_curl_ca" ]; then
         __cmd_cabundle __cmd_curl_ca "${CURL_CA_BUNDLE:-}" || :
     fi
 
-    # the http.fetch call
+    # the net.http.fetch call
     set -- -A "$__cmd_curl_agent" -T "$__cmd_curl_engine"
     [ -z "$__cmd_curl_method" ] || set -- "$@" -X "$__cmd_curl_method"
     [ -z "$__cmd_curl_data" ] || set -- "$@" -f "$__cmd_curl_data"
@@ -341,7 +341,7 @@ __cmd_curl() {
         set -- "$@" -H "$__cmd_curl_h"
         __cmd_curl_i=$((__cmd_curl_i + 1))
     done
-    http.fetch "$@" "$__cmd_curl_url"
+    net.http.fetch "$@" "$__cmd_curl_url"
     case $? in
         0) ;;
         2) __cmd_curl_err 'invalid arguments'; __cmd_curl_finish 2; return ;;

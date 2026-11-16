@@ -1,0 +1,4 @@
+
+# Block ciphers on byte arrays (data.bytes).
+
+shlibs.import crypto.cipher.aes

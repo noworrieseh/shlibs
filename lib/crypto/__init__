@@ -5,13 +5,10 @@
 
 shlibs.log "Entered"
 
-shlibs.import crypto.sha256
-shlibs.import crypto.sha384
-shlibs.import crypto.hmac
-shlibs.import crypto.hkdf
-shlibs.import crypto.aes
-shlibs.import crypto.gcmseal
-shlibs.import crypto.gcmopen
-shlibs.import crypto.x25519
+shlibs.import crypto.hash
+shlibs.import crypto.aead
+shlibs.import crypto.cipher.aes
+shlibs.import crypto.kx.x25519
+shlibs.import crypto.x509
 
 shlibs.log "Done"

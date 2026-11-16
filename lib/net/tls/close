@@ -1,0 +1,4 @@
+shlibs.import net.tls.session
+
+# net.tls.close   end the open connection (a close_notify alert, then close); nothing when none is open.
+# Status 0.

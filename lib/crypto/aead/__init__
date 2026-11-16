@@ -1,0 +1,5 @@
+
+# Authenticated encryption on byte arrays (data.bytes): AES-128-GCM.
+
+shlibs.import crypto.aead.gcmseal
+shlibs.import crypto.aead.gcmopen

@@ -1,9 +1,9 @@
 
-# crypto.gcmseal KEY IV AAD PLAINTEXT OUT TAG   AES-128-GCM encryption
+# crypto.aead.gcmseal KEY IV AAD PLAINTEXT OUT TAG   AES-128-GCM encryption
 #
 # Pure-bash code that needs bash 4.3+ (namerefs and arrays): see gcmseal.bash.  This default file is used
 # by the other shells, and only fails: status 2, with a message on stderr.
-__crypto_gcmseal() {
-    printf 'crypto.gcmseal: needs bash 4.3 or later\n' >&2
+__crypto_aead_gcmseal() {
+    printf 'crypto.aead.gcmseal: needs bash 4.3 or later\n' >&2
     return 2
 }

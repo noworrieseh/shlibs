@@ -1,15 +1,15 @@
 
-# net.open HOST PORT FDVAR   open a TCP connection to HOST:PORT and put its file descriptor, open
-# for reading and writing, in FDVAR.  It stays open until net.close.  Status 1 when the connection
+# net.tcp.open HOST PORT FDVAR   open a TCP connection to HOST:PORT and put its file descriptor, open
+# for reading and writing, in FDVAR.  It stays open until net.tcp.close.  Status 1 when the connection
 # fails (quietly), 2 for a bad FDVAR or not exactly three arguments, or when the shell cannot open
 # sockets.
 #
 # Files: open.bash (exec {fd}<>/dev/tcp/HOST/PORT; in bash 3.2, which has
 # /dev/tcp but not {fd}, the first free descriptor from 10 up), open.zsh (the zsh/net/tcp module's ztcp).  POSIX
-# sh has no sockets, so the default only fails: use net.exchange, which runs nc there.
-__net_open() {
+# sh has no sockets, so the default only fails: use net.tcp.exchange, which runs nc there.
+__net_tcp_open() {
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$3" || return 2
-    printf 'net.open: this shell cannot open sockets (use bash or zsh, or net.exchange)\n' >&2
+    printf 'net.tcp.open: this shell cannot open sockets (use bash or zsh, or net.tcp.exchange)\n' >&2
     return 2
 }

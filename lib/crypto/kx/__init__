@@ -1,0 +1,4 @@
+
+# Key exchange on byte arrays (data.bytes).
+
+shlibs.import crypto.kx.x25519

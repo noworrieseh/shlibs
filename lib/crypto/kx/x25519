@@ -1,9 +1,9 @@
 
-# crypto.x25519 SCALAR U OUT   X25519 (RFC 7748): SCALAR times the point U, 32 bytes each
+# crypto.kx.x25519 SCALAR U OUT   X25519 (RFC 7748): SCALAR times the point U, 32 bytes each
 #
 # Pure-bash code that needs bash 4.3+ (namerefs and arrays): see x25519.bash.  This default file is used
 # by the other shells, and only fails: status 2, with a message on stderr.
-__crypto_x25519() {
-    printf 'crypto.x25519: needs bash 4.3 or later\n' >&2
+__crypto_kx_x25519() {
+    printf 'crypto.kx.x25519: needs bash 4.3 or later\n' >&2
     return 2
 }

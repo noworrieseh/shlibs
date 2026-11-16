@@ -2,7 +2,7 @@
 # See x25519 for the contract.  bash 4.3+: pure bash (no external tools); byte arrays are passed by
 # name (namerefs).  First taken from bashcurl's bash_crypto.sh, then rewritten for speed.
 # Written for bash 4.3+: an older bash runs the portable default instead.
-if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/x25519"; return; fi
+if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/kx/x25519"; return; fi
 
 shlibs.import crypto.util
 
@@ -32,19 +32,19 @@ shlibs.import crypto.util
 #
 # Not constant time (see DESIGN.md).
 
-__CRYPTO_X25519_STEP=()   # [0], [1]: the ladder step for a scalar bit of 0, 1; empty until first use
-__CRYPTO_X25519_INV=()    # the inversion: expressions, and how many times to run each
-__CRYPTO_X25519_INVN=()
-__CRYPTO_X25519_VARS=()   # names of all the limb and temporary variables (made local in a call)
+__CRYPTO_KX_X25519_STEP=()   # [0], [1]: the ladder step for a scalar bit of 0, 1; empty until first use
+__CRYPTO_KX_X25519_INV=()    # the inversion: expressions, and how many times to run each
+__CRYPTO_KX_X25519_INVN=()
+__CRYPTO_KX_X25519_VARS=()   # names of all the limb and temporary variables (made local in a call)
 
-# __crypto_x25519_op TEMPLATE H [F [G]]   append TEMPLATE, specialised, to __crypto_x25519_e
-__crypto_x25519_op() {
+# __crypto_kx_x25519_op TEMPLATE H [F [G]]   append TEMPLATE, specialised, to __crypto_kx_x25519_e
+__crypto_kx_x25519_op() {
   local s=${1//H/$2}
   s=${s//F/${3:-}}
-  __crypto_x25519_e+=${s//G/${4:-}},
+  __crypto_kx_x25519_e+=${s//G/${4:-}},
 }
 
-__crypto_x25519_init() {
+__crypto_kx_x25519_init() {
   local i j k t m26=$(( (1 << 26) - 1 )) m25=$(( (1 << 25) - 1 ))
   local add= sub= cpy= carry= store= mul= sq= m24=
 
@@ -105,37 +105,37 @@ __crypto_x25519_init() {
 
   # Variables: _u = x1 (the input point); _p,_q = x2,z2; _r,_s = x3,z3; the rest are temporaries.
   # One ladder step for the points (X:Z), which is doubled, and (U:V), which becomes their sum:
-  local __crypto_x25519_e X Z U V
+  local __crypto_kx_x25519_e X Z U V
   for k in 0 1; do
     if ((k)); then X=_r Z=_s U=_p V=_q; else X=_p Z=_q U=_r V=_s; fi
-    __crypto_x25519_e=
-    __crypto_x25519_op "$add" _a "$X" "$Z"     # a  = x2 + z2
-    __crypto_x25519_op "$sub" _b "$X" "$Z"     # b  = x2 - z2
-    __crypto_x25519_op "$sq"  _k _a            # aa = a^2
-    __crypto_x25519_op "$sq"  _l _b            # bb = b^2
-    __crypto_x25519_op "$sub" _e _k _l         # e  = aa - bb
-    __crypto_x25519_op "$add" _c "$U" "$V"     # c  = x3 + z3
-    __crypto_x25519_op "$sub" _d "$U" "$V"     # d  = x3 - z3
-    __crypto_x25519_op "$mul" _m _d _a         # da = d * a
-    __crypto_x25519_op "$mul" _n _c _b         # cb = c * b
-    __crypto_x25519_op "$add" _o _m _n
-    __crypto_x25519_op "$sq"  "$U" _o          # x3 = (da + cb)^2
-    __crypto_x25519_op "$sub" _o _m _n
-    __crypto_x25519_op "$sq"  _o _o
-    __crypto_x25519_op "$mul" "$V" _u _o       # z3 = x1 * (da - cb)^2
-    __crypto_x25519_op "$mul" "$X" _k _l       # x2 = aa * bb
-    __crypto_x25519_op "$m24" _o _e _k
-    __crypto_x25519_op "$mul" "$Z" _e _o       # z2 = e * (aa + a24*e)
-    __CRYPTO_X25519_STEP[k]=${__crypto_x25519_e}1
+    __crypto_kx_x25519_e=
+    __crypto_kx_x25519_op "$add" _a "$X" "$Z"     # a  = x2 + z2
+    __crypto_kx_x25519_op "$sub" _b "$X" "$Z"     # b  = x2 - z2
+    __crypto_kx_x25519_op "$sq"  _k _a            # aa = a^2
+    __crypto_kx_x25519_op "$sq"  _l _b            # bb = b^2
+    __crypto_kx_x25519_op "$sub" _e _k _l         # e  = aa - bb
+    __crypto_kx_x25519_op "$add" _c "$U" "$V"     # c  = x3 + z3
+    __crypto_kx_x25519_op "$sub" _d "$U" "$V"     # d  = x3 - z3
+    __crypto_kx_x25519_op "$mul" _m _d _a         # da = d * a
+    __crypto_kx_x25519_op "$mul" _n _c _b         # cb = c * b
+    __crypto_kx_x25519_op "$add" _o _m _n
+    __crypto_kx_x25519_op "$sq"  "$U" _o          # x3 = (da + cb)^2
+    __crypto_kx_x25519_op "$sub" _o _m _n
+    __crypto_kx_x25519_op "$sq"  _o _o
+    __crypto_kx_x25519_op "$mul" "$V" _u _o       # z3 = x1 * (da - cb)^2
+    __crypto_kx_x25519_op "$mul" "$X" _k _l       # x2 = aa * bb
+    __crypto_kx_x25519_op "$m24" _o _e _k
+    __crypto_kx_x25519_op "$mul" "$Z" _e _o       # z2 = e * (aa + a24*e)
+    __CRYPTO_KX_X25519_STEP[k]=${__crypto_kx_x25519_e}1
   done
 
   # _o = 1/_q = _q^(p-2), p-2 = 2^255 - 21: the usual addition chain, 254 squarings and 11
   # multiplications.  "z_N_0" below means _q^(2^N - 1).  Each line: COUNT TEMPLATE H F G.
   while read -r k t X Z U; do
-    __crypto_x25519_e=
+    __crypto_kx_x25519_e=
     case $t in mul) t=$mul ;; sq) t=$sq ;; esac
-    __crypto_x25519_op "$t" "$X" "$Z" "$U"
-    __CRYPTO_X25519_INV+=("${__crypto_x25519_e}1"); __CRYPTO_X25519_INVN+=("$k")
+    __crypto_kx_x25519_op "$t" "$X" "$Z" "$U"
+    __CRYPTO_KX_X25519_INV+=("${__crypto_kx_x25519_e}1"); __CRYPTO_KX_X25519_INVN+=("$k")
   done <<'CHAIN'
 1   sq  _a _q
 1   sq  _o _a
@@ -171,18 +171,18 @@ CHAIN
   #  then z_200_0, z_250_0, z^(2^255-21); the last line is the result x2 * (1/z2).
 
   for t in a b c d e k l m n o p q r s u tt ff gg hh; do
-    for ((i = 0; i < 10; i++)); do __CRYPTO_X25519_VARS+=("_$t$i"); done
+    for ((i = 0; i < 10; i++)); do __CRYPTO_KX_X25519_VARS+=("_$t$i"); done
   done
 }
 
-__crypto_x25519() { # SCALAR U OUT
+__crypto_kx_x25519() { # SCALAR U OUT
   [[ $# -eq 3 ]] || return 2
-  [[ -n ${__CRYPTO_X25519_STEP[0]:-} ]] || __crypto_x25519_init
+  [[ -n ${__CRYPTO_KX_X25519_STEP[0]:-} ]] || __crypto_kx_x25519_init
   local -n _x_k=$1 _x_u=$2 _x_out=$3
-  local "${__CRYPTO_X25519_VARS[@]}"
+  local "${__CRYPTO_KX_X25519_VARS[@]}"
   local _x_t _x_i _x_e _x_w
   local -a _x_s=("${_x_k[@]}") _x_b=("${_x_u[@]}")
-  local _x_e0=${__CRYPTO_X25519_STEP[0]} _x_e1=${__CRYPTO_X25519_STEP[1]}
+  local _x_e0=${__CRYPTO_KX_X25519_STEP[0]} _x_e1=${__CRYPTO_KX_X25519_STEP[1]}
 
   # the point's u coordinate, little-endian bytes -> limbs (bit 255 is ignored; a value >= p needs
   # no reduction here).  Limb i starts at bit ceil(25.5*i); four bytes always cover it.
@@ -212,9 +212,9 @@ __crypto_x25519() { # SCALAR U OUT
   done
 
   # _o = x2 / z2
-  for _x_i in "${!__CRYPTO_X25519_INV[@]}"; do
-    _x_e=${__CRYPTO_X25519_INV[_x_i]}
-    for ((_x_t = __CRYPTO_X25519_INVN[_x_i]; _x_t > 0; _x_t--)); do ((_x_e)); done
+  for _x_i in "${!__CRYPTO_KX_X25519_INV[@]}"; do
+    _x_e=${__CRYPTO_KX_X25519_INV[_x_i]}
+    for ((_x_t = __CRYPTO_KX_X25519_INVN[_x_i]; _x_t > 0; _x_t--)); do ((_x_e)); done
   done
 
   # Reduce _o to its one representative in [0, p): _x_t becomes 1 when _o >= p (0 otherwise,

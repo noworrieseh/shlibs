@@ -1,5 +1,0 @@
-
-shlibs.import http.fetch
-
-# http.close   close the connection kept by http.fetch -K, if any.  Status 0.  Pending certificate
-# checks go on: http.verify still waits for them.
