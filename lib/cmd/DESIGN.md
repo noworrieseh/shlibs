@@ -46,7 +46,7 @@ set file times) and `mktemp -d` outside zsh (no shell can make a directory witho
 | `cmd.bsdstat [--var VAR] [-L] [-n] [-q] [-t FMT] -f FORMAT FILE...` | BSD syntax everywhere. Native: the real stat, every option. Elsewhere: `%p %Hp %Mp %Lp %Sp %HT %T %z %b %k %l %i %d %u %Su %g %Sg %N %Y %a %m %c %B` (`S` forms through `-t`), `%%` | runs stat (native) or formats one `__fs_file_statall` | |
 | `cmd.gnustat [--var VAR] [-L] -c FMT \| --format=FMT \| --printf=FMT FILE...` | GNU syntax everywhere. Native: the real stat. Elsewhere: `%a %A %f %F %s %b %B %o %u %U %g %G %h %i %d %n %N %X %Y %Z %W %%` | as bsdstat | |
 | `cmd.shlibs [OPTIONS] COMMAND` | the `shlibs` tool (`list`, `info`, `add`, `remove`, `help`, `clean`, `-c SCRIPT`), parsed with docopt. `-c` runs SCRIPT with `eval` after importing every `lib.func` it names, because an alias made by `shlibs.import` on a line is too late for the rest of that line (`shlibs -c 'shlibs.import sys; sys.arch.name'`) | one file | |
-| `cmd.curl [OPTIONS] URL` | a small curl on `net.http.fetch`: `-X -H -d --data-raw --data-binary --data-urlencode -o -O -D -w -i -I -L -u -A -k --cacert -b -c --proxy --connect-timeout --max-time --tls -f -s -S -v` | one file | |
+| `cmd.curl [OPTIONS] URL` | a small curl on `net.http.fetch`: `-X -H -d --data-raw --data-binary --data-urlencode -o -O -D -w -i -I -L -u -A -k --cacert -b -c --proxy --connect-timeout --max-time --tls -f -s -S -v`, parsed with docopt (below) | one file | |
 | `cmd.wget [OPTIONS] URL` | a small wget on `net.http.fetch`: `-O -P -q -S -U --header --no-check-certificate --ca-certificate -T --max-time --max-redirect --proxy --tls -N`; recursive and mirroring on `net.http.crawl`: `-r -l -m -np -nH --cut-dirs -e robots=off` | one file | |
 
 Status 0 ok; 1 as the command has it (a FILE that cannot be read, no match, nothing created); 2 a bad or
@@ -101,6 +101,25 @@ name, the same on every system and with no process in zsh, use `fs.file.statfiel
 - **`mktemp` safety.** Each try runs in a subshell with `umask 077` and noclobber (`O_EXCL`), so an
   existing name is never reused and the caller's umask and options are untouched. Random characters come
   from `rand.rand`.
+- **`curl` parses with docopt.** The usage block in `lib/cmd/curl` is the parser and the `--help` text
+  (read once, when the file is sourced). It parses with `--var __cmd_curl_args` (its own maps, whatever
+  the caller's `docopt.var`), `docopt.repeat=last` (curl's rule: `-X GET -X POST` is POST) and
+  `DOCOPT_NO_HELP=1` (`-h`, `--help`, `--version` are ordinary flags, so they never exit the caller).
+  docopt's usage-error status 64 is returned as curl's 2; its messages are docopt's
+  (`docopt: unknown option: --bogus`) and are printed even with `-s`, as curl prints its usage errors.
+  docopt also gives what the old loop did not: attached values (`-ofile`, `-XPOST`), bundles with a value
+  last (`-sSLo file`), unique long-option prefixes. Differences from curl that remain:
+  - **Data order.** The `-d`, `--data-raw`, `--data-binary` and `--data-urlencode` pieces are joined with
+    `&` grouped by option, in that order, each option's pieces in the order given; curl keeps the
+    command-line order across options. A form body is a set of name=value pairs, so this rarely matters.
+    Where it does (a name repeated across options, a body that is not a form, a signature over the exact
+    bytes), give every piece with the same option, or the whole body as one piece (`-d 'a=1&b=2'`,
+    `--data-binary @body`).
+  - **Several URLs**: the last one is fetched; curl fetches each.
+  - `--tls-engine`, an undocumented alias of `--tls`, is gone.
+  Cost: a cached parse is 10-15 ms on the Linux VM (`cmd.curl` to a local server: 11 ms with the old loop,
+  25 ms now); the first call in a shell also builds the parse (about 60 ms there). See
+  lib/docopt/DESIGN.md, "The cache".
 - **`curl` and `wget` are thin**: all HTTP work is lib/net/http's. `wget -r` and `-m` only map their options
   onto `net.http.crawl` (see lib/net/http/DESIGN.md); `-O` and `-S` are refused with them. A saved file gets
   the server's `Last-Modified` time, with or without `-N`, as wget does.

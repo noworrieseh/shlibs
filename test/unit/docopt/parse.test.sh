@@ -439,3 +439,99 @@ test_setting_with_a_bad_name() {
     assert_rc 2 "docopt.enabled x"
     shlibs.reset docopt.var
 }
+
+# ---- the docopt.repeat setting: error (docopt-ng) or last (curl) ----------------
+
+_RU='Usage: c [options] [-H <h>]... [-v...] <url>
+
+Options:
+  -X, --request METHOD  method [default: GET]
+  -o FILE               output
+  -k, --insecure        no TLS check
+  -H <h>                header'
+
+test_repeat_error_is_the_default() {
+    shlibs.get docopt.repeat _r; assert_eq error "$_r" "default"
+    assert_rc 64 'docopt.parse "$_RU" -X GET -X POST u 2>/dev/null'
+    assert_rc 64 'docopt.parse "Usage: prog [options] [-a]
+
+Options: -a" -aa 2>/dev/null'
+    assert_rc 64 'docopt.parse "Usage: prog [-a]" -a -a 2>/dev/null'
+}
+
+test_repeat_last_uses_the_last_one() {
+    shlibs.set docopt.repeat last
+    docopt.parse "$_RU" -X GET -o a -k -X POST -k -o b u; _rc1=$?
+    dv --request; _x1=$DV; dv -o; _o1=$DV; dv --insecure; _k1=$DV
+    docopt.parse "$_RU" -X GET --request PUT u; _rc2=$?
+    dv --request; _x2=$DV
+    docopt.parse "Usage: prog [-a]" -a -a; _rc3=$?
+    docopt.parse "$_RU" u; _rc4=$?
+    dv --request; _x4=$DV
+    shlibs.reset docopt.repeat
+    assert_eq 0 "$_rc1"
+    assert_eq POST "$_x1" "-X last value"
+    assert_eq b "$_o1" "-o last value"
+    assert_eq true "$_k1" "repeated flag is true"
+    assert_eq 0 "$_rc2"
+    assert_eq PUT "$_x2" "short and long spellings are one option"
+    assert_eq 0 "$_rc3" "a repeated usage-only flag"
+    assert_eq 0 "$_rc4"
+    assert_eq GET "$_x4" "default when not given"
+}
+
+test_repeat_last_keeps_repeatable_options() {
+    shlibs.set docopt.repeat last
+    docopt.parse "$_RU" -H a:1 -v -X GET -H b:2 -vv -X POST u; _rc=$?
+    dv '-H,#'; _n=$DV; dv '-H,0'; _h0=$DV; dv '-H,1'; _h1=$DV; dv -v; _v=$DV; dv --request; _x=$DV
+    assert_rc 64 'docopt.parse "Usage: prog [-v | -vv | -vvv]" -vvvv 2>/dev/null'
+    assert_rc 64 'docopt.parse "$_RU" -X GET 2>/dev/null'
+    assert_rc 64 'docopt.parse "$_RU" --bogus u 2>/dev/null'
+    shlibs.reset docopt.repeat
+    assert_eq 0 "$_rc"
+    assert_eq 2 "$_n" "-H keeps both"; assert_eq a:1 "$_h0"; assert_eq b:2 "$_h1"
+    assert_eq 3 "$_v" "-v count"
+    assert_eq POST "$_x"
+}
+
+_repeat_scoped() {
+    local SHLIBS_CFG_docopt_repeat=last
+    docopt.parse 'Usage: prog [-a]' -a -a
+}
+
+test_repeat_local_and_bad_value() {
+    assert_rc 0 '_repeat_scoped'
+    assert_rc 64 'docopt.parse "Usage: prog [-a]" -a -a 2>/dev/null'
+    shlibs.set docopt.repeat first
+    assert_rc 2 'docopt.parse "Usage: prog" 2>/dev/null'
+    shlibs.reset docopt.repeat
+}
+
+# ---- the cache: the same DOC reuses the work that depends only on it -----------
+
+test_cache_after_an_unknown_option() {
+    _u='Usage: p [-a] <x>'
+    docopt.parse "$_u" -a v; assert_eq 0 "$?"
+    run 'docopt.parse "$_u" --bogus v'; assert_eq 64 "$RC"; assert_contains "$ERR" 'unknown option: --bogus'
+    # the unknown option must not be known now (the cache was dropped and rebuilt)
+    run 'docopt.parse "$_u" --bogus v'; assert_contains "$ERR" 'unknown option: --bogus' "second time"
+    docopt.parse "$_u" w; assert_eq 0 "$?"
+    dv '<x>'; assert_eq w "$DV"; dv -a; assert_eq false "$DV"
+}
+
+test_cache_with_alternating_docs() {
+    _a='Usage: p [-v] <x>'
+    _b=$'Usage: q [--level=<l>] go\n\nOptions:\n  --level=<l>  L [default: 3]\n'
+    docopt.parse "$_a" -v one; dv '<x>'; assert_eq one "$DV"
+    docopt.parse "$_b" go;     dv --level; assert_eq 3 "$DV"; assert_fails 'data.map.has DOCOPT -v'
+    docopt.parse "$_a" two;    dv '<x>'; assert_eq two "$DV"; dv -v; assert_eq false "$DV"
+    assert_fails 'data.map.has DOCOPT --level'
+    data.array.length DOCOPT_NAMES _n; assert_eq 2 "$_n" "names of the last doc only"
+}
+
+test_cache_after_a_malformed_doc() {
+    docopt.parse 'Usage: p <x>' a
+    assert_rc 64 "docopt.parse 'Usage: p (<x>' a 2>/dev/null"
+    docopt.parse 'Usage: p <x>' b; assert_eq 0 "$?"
+    dv '<x>'; assert_eq b "$DV"
+}

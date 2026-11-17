@@ -271,6 +271,8 @@ _docopt_cli_main() {
     fi
 
     local DOCOPT_NO_HELP=$no_help DOCOPT_VERSION=$version_msg DOCOPT_CLI_MODE=1
+    # docopts' rules, whatever the caller's docopt.repeat is (it may come from the environment)
+    local SHLIBS_CFG_docopt_repeat=error
     DOCOPT_VERSION_REQUESTED=0 DOCOPT_HELP_OUTPUT=''
     # --var DOCOPT: this file reads DOCOPT, whatever docopt.var is (it may come from the environment)
     if ((options_first)); then

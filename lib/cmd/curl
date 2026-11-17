@@ -2,69 +2,71 @@
 shlibs.import net.http data.array data.bytes.read data.bytes.write data.bytes.valid data.bytes.fromstr cmd.cat cmd.mktemp shlibs.printf
 shlibs.import cmd._helpers
 shlibs.import str.lower str.words
+shlibs.import data.map.get data.map.equals data.map.istrue
 
-# cmd.curl [OPTIONS] URL   a small curl, on net.http.fetch (from bashcurl).  Its status is what curl's
-# exit status would be: 0 ok, 1 failure, 2 usage error, 22 an HTTP status of 400 or more with -f.
-# Messages go to stderr as "cmd.curl: ...".  Options (short ones may be bundled: -sSL):
+# cmd.curl [OPTIONS] URL   a small curl, on net.http.fetch (from bashcurl).  Messages go to stderr as
+# "cmd.curl: ..." (a usage error is docopt's message: "docopt: ...").
 #
-#   -X, --request METHOD        the method (default GET, or POST with a body)
-#   -H, --header HEADER         a request header (repeatable)
-#   -d, --data DATA             a body; @FILE reads FILE without its CR, LF and NUL bytes, @- stdin
-#       --data-raw DATA         a body, as given (no @)
-#       --data-binary DATA      a body; @FILE reads FILE byte for byte
-#       --data-urlencode DATA   a URL-encoded body part: content, name=content, name@file, @file
-#                               (several -d parts are joined with &)
-#   -o, --output FILE           the body to FILE;  -O, --remote-name  to the URL's last path part
-#   -D, --dump-header FILE      the response headers to FILE (- for stdout)
-#   -w, --write-out FORMAT      afterwards print FORMAT with %{http_code}, %{url_effective},
-#                               %{size_download} filled in (and backslash escapes)
-#   -i, --include               the headers before the body;  -I, --head  a HEAD request
-#   -L, --location              follow redirects;  -u, --user USER:PASS  Basic authentication
-#   -A, --user-agent STRING     the User-Agent;  -k, --insecure  no TLS certificate check
-#       --cacert FILE           trust the CAs in FILE
-#   -b, --cookie DATA|FILE      cookies to send;  -c, --cookie-jar FILE  save received cookies
-#       --proxy URL             an HTTP proxy
-#       --connect-timeout S     the time limit for connecting;  --max-time S  for everything
-#       --tls ENGINE            openssl (default) or bash (lib/net/tls; uses $CURL_CA_BUNDLE, $SSL_CERT_FILE
-#                               or a system CA bundle unless --cacert or -k)
-#   -f, --fail                  status 22 for an HTTP status of 400 or more
-#   -s, --silent  -S, --show-error  -v, --verbose  -h, --help  --version
-__cmd_curl_usage() {
-    printf '%s\n' 'Usage: cmd.curl [options] URL' '' \
-        'A basic curl implemented in shell code (shlibs: lib/net/http).' '' 'Options:' \
-        '  -X, --request METHOD   HTTP method (default: GET, or POST with -d)' \
-        '  -H, --header HEADER    Add request header (repeatable)' \
-        '  -d, --data DATA        Send request body; @file reads from file' \
-        '      --data-raw DATA    Send request body literally' \
-        '      --data-binary DATA Send exact body bytes; @file reads a file' \
-        '      --data-urlencode DATA URL-encode form data' \
-        '  -o, --output FILE      Write body to FILE instead of stdout' \
-        '  -O, --remote-name      Write body using the final path component of the URL' \
-        '  -D, --dump-header FILE Write response headers to FILE' \
-        '  -w, --write-out FORMAT Print selected response metadata' \
-        '                         (%{http_code}, %{url_effective}, %{size_download})' \
-        '  -i, --include          Include response headers in output' \
-        '  -I, --head             Fetch headers only (HEAD request)' \
-        '  -L, --location         Follow redirects' \
-        '  -u, --user USER:PASS   Basic authentication' \
-        '  -A, --user-agent STR   Set User-Agent' \
-        '  -k, --insecure         Skip TLS certificate verification' \
-        '      --cacert FILE      Use FILE as the trusted CA certificate bundle' \
-        '  -b, --cookie DATA      Send cookies or read a Netscape cookie file' \
-        '  -c, --cookie-jar FILE  Write received cookies to FILE' \
-        '      --proxy URL        Send requests through an HTTP proxy' \
-        '      --connect-timeout SECONDS  Limit HTTP TCP connection time' \
-        '      --max-time SECONDS Limit total transfer time' \
-        '      --tls ENGINE       TLS engine: openssl (default) or bash (pure shell TLS 1.3)' \
-        '  -f, --fail             Exit non-zero on HTTP >= 400' \
-        '  -s, --silent           Suppress verbose/error messages' \
-        '  -S, --show-error       Show errors when used with --silent' \
-        '  -v, --verbose          Show request/response details on stderr' \
-        '  -h, --help             Show this help' \
-        '      --version          Show version' '' \
-        'The bash TLS engine uses CURL_CA_BUNDLE, SSL_CERT_FILE or a common system CA' \
-        'bundle path by default.'
-}
+# The options are parsed by docopt from the usage text below, which is also what --help prints
+# (docopt.read of this file, once, when it is sourced).  docopt.repeat is last here, as in curl: an
+# option given twice that is not a list keeps its last value (-X GET -X POST is POST).  A usage
+# error is docopt's status 64, returned as curl's 2.
+#
+# Data order: the -d, --data-raw, --data-binary and --data-urlencode pieces are joined with &, all
+# the -d pieces first, then --data-raw, --data-binary and --data-urlencode, each in the order given.
+# curl keeps the command-line order across them; docopt keeps the order within one option only.  A
+# form body is a set of name=value pairs, so this rarely matters; where it does (a name repeated
+# across options, a body that is not a form, a signature over the bytes), give every piece with
+# the same option, or the whole body as one piece (-d 'a=1&b=2', --data-binary @body).
+#
+# Several URLs: the last one is fetched (curl fetches each).
+
+# Usage: cmd.curl [options] [-H HEADER]... [-d DATA]... [--data-raw DATA]...
+#                 [--data-binary DATA]... [--data-urlencode DATA]... [--] [<url>...]
+#
+# A basic curl implemented in shell code (shlibs: lib/net/http).  Its status is what curl's
+# would be: 0 ok, 1 failure, 2 usage error, 22 an HTTP status of 400 or more with -f.
+#
+# Options:
+#   -X, --request METHOD     HTTP method (default: GET, or POST with a body)
+#   -H, --header HEADER      Add a request header (repeatable)
+#   -d, --data DATA          Send a request body; @FILE reads FILE without its CR, LF and
+#                            NUL bytes, @- reads stdin (repeatable, pieces joined with &)
+#   --data-raw DATA          Send a request body literally (no @)
+#   --data-binary DATA       Send exact body bytes; @FILE reads FILE byte for byte
+#   --data-urlencode DATA    URL-encode a body part: content, name=content, name@file, @file
+#   -o, --output FILE        Write the body to FILE instead of stdout
+#   -O, --remote-name        Write the body to the last path part of the URL
+#   -D, --dump-header FILE   Write the response headers to FILE (- for stdout)
+#   -w, --write-out FORMAT   Print %{http_code}, %{url_effective}, %{size_download} afterwards
+#                            (and backslash escapes)
+#   -i, --include            Include the response headers in the output
+#   -I, --head               Fetch the headers only (a HEAD request)
+#   -L, --location           Follow redirects
+#   -u, --user USER:PASS     Basic authentication
+#   -A, --user-agent STRING  The User-Agent [default: cmd.curl/1.0]
+#   -k, --insecure           Skip the TLS certificate check
+#   --cacert FILE            Trust the CA certificates in FILE
+#   -b, --cookie DATA        Send cookies, or read them from a Netscape cookie file
+#   -c, --cookie-jar FILE    Write the received cookies to FILE
+#   --proxy URL              Send requests through an HTTP proxy
+#   --connect-timeout SECS   Time limit for connecting
+#   --max-time SECS          Time limit for the whole transfer
+#   --tls ENGINE             TLS engine: openssl or bash (pure shell TLS 1.3) [default: openssl]
+#   -f, --fail               Status 22 for an HTTP status of 400 or more
+#   -s, --silent             No error messages (except usage errors)
+#   -S, --show-error         Show errors even with --silent
+#   -v, --verbose            Show the request and response details on stderr
+#   -h, --help               Show this help
+#   --version                Show the version
+#
+# The bash TLS engine uses $CURL_CA_BUNDLE, $SSL_CERT_FILE or a common system CA bundle,
+# unless --cacert or -k is given.
+
+shlibs.import docopt
+docopt.read "$SHLIBS_LIB/cmd/curl" __cmd_curl_doc
+
+__cmd_curl_usage() { printf '%s\n' "$__cmd_curl_doc"; }
 
 __cmd_curl_err() {
     [ "$__cmd_curl_silent" = 0 ] || [ "$__cmd_curl_showerr" = 1 ] || return 0
@@ -200,12 +202,38 @@ __cmd_curl_writeout() {
     printf '%b' "$__cmd_curl_r$__cmd_curl_w"
 }
 
-__cmd_curl_need() { # OPTION COUNT_LEFT VALUE
-    if [ "$2" -lt 2 ] || [ -z "$3" ]; then
-        __cmd_curl_err "option $1 requires an argument"
-        return 1
-    fi
+# __cmd_curl_opt KEY VAR   the value docopt gave option KEY, in VAR; status 1, with a message,
+# for one given with an empty value (curl's options need a value)
+__cmd_curl_opt() {
+    data.map.get __cmd_curl_args "$1" "$2"
+    eval "[ -n \"\$$2\" ]" && return 0
+    data.map.equals __cmd_curl_args_TYPE "$1" str || return 0     # not given: none
+    __cmd_curl_err "option $1 requires an argument"
+    return 1
 }
+
+# __cmd_curl_each KEY FUNC   FUNC VALUE for each value of the list option KEY, in order; status 1
+# when FUNC fails or a value is empty
+__cmd_curl_each() {
+    data.map.get __cmd_curl_args "$1,#" __cmd_curl_en
+    __cmd_curl_ei=0
+    while [ "$__cmd_curl_ei" -lt "${__cmd_curl_en:-0}" ]; do
+        data.map.get __cmd_curl_args "$1,$__cmd_curl_ei" __cmd_curl_ev
+        [ -n "$__cmd_curl_ev" ] || { __cmd_curl_err "option $1 requires an argument"; return 2; }
+        "$2" "$__cmd_curl_ev" || return
+        __cmd_curl_ei=$((__cmd_curl_ei + 1))
+    done
+}
+
+__cmd_curl_header() {
+    case $1 in *"$__net_http_cr"*|*'
+'*) __cmd_curl_err 'header values cannot contain line breaks'; return 2 ;; esac
+    data.array.push __cmd_curl_hdrs "$1"
+}
+__cmd_curl_data_data() { __cmd_curl_body data "$1"; }
+__cmd_curl_data_raw() { __cmd_curl_body raw "$1"; }
+__cmd_curl_data_binary() { __cmd_curl_body binary "$1"; }
+__cmd_curl_data_urlencode() { __cmd_curl_body urlencode "$1"; }
 
 __cmd_curl() {
     __cmd_curl_method= __cmd_curl_dataset=0 __cmd_curl_data= __cmd_curl_out= __cmd_curl_remote=0
@@ -214,89 +242,63 @@ __cmd_curl() {
     __cmd_curl_auth= __cmd_curl_ca= __cmd_curl_proxy= __cmd_curl_ct= __cmd_curl_mt= __cmd_curl_cookie=
     __cmd_curl_jar= __cmd_curl_agent=cmd.curl/1.0 __cmd_curl_engine=openssl __cmd_curl_url=
     data.array.clear __cmd_curl_hdrs
-    while [ $# -gt 0 ]; do
-        case $1 in
-            -[sSiILkfv][sSiILkfv]*)
-                __cmd_curl_bundle=${1#-}
-                case $__cmd_curl_bundle in *[!sSiILkfv]*) __cmd_curl_err "unknown option: $1 (try --help)"; __cmd_curl_finish 2; return ;; esac
-                while [ -n "$__cmd_curl_bundle" ]; do
-                    case $__cmd_curl_bundle in
-                        s*) __cmd_curl_silent=1 ;; S*) __cmd_curl_showerr=1 ;; i*) __cmd_curl_include=1 ;;
-                        I*) __cmd_curl_head=1 ;; L*) __cmd_curl_follow=1 ;; k*) __cmd_curl_insecure=1 ;;
-                        f*) __cmd_curl_fail=1 ;; v*) __cmd_curl_verbose=1 ;;
-                    esac
-                    __cmd_curl_bundle=${__cmd_curl_bundle#?}
-                done
-                shift
-                continue
-                ;;
-        esac
-        __cmd_curl_opt=$1
-        __cmd_curl_arg=
-        case $1 in
-            --*=*)
-                __cmd_curl_opt=${1%%=*}
-                __cmd_curl_arg=${1#*=}
-                shift
-                set -- "$__cmd_curl_opt" "$__cmd_curl_arg" "$@"
-                ;;
-        esac
-        case $__cmd_curl_opt in
-            -X|--request|-H|--header|-d|--data|--data-binary|--data-urlencode|--data-raw|-o|--output|-D|--dump-header|-w|--write-out|-u|--user|--cacert|-b|--cookie|-c|--cookie-jar|--proxy|--connect-timeout|--max-time|-A|--user-agent|--tls|--tls-engine)
-                __cmd_curl_need "$1" $# "${2-}" || { __cmd_curl_finish 2; return; }
-                ;;
-        esac
-        case $__cmd_curl_opt in
-            -X|--request)
-                case $2 in *[[:space:]]*) __cmd_curl_err 'request method cannot contain whitespace or line breaks'; __cmd_curl_finish 2; return ;; esac
-                __cmd_curl_method=$2; shift 2 ;;
-            -H|--header)
-                case $2 in *"$__net_http_cr"*|*'
-'*) __cmd_curl_err 'header values cannot contain line breaks'; __cmd_curl_finish 2; return ;; esac
-                data.array.push __cmd_curl_hdrs "$2"; shift 2 ;;
-            -d|--data) __cmd_curl_body data "$2" || { __cmd_curl_finish 1; return; }; shift 2 ;;
-            --data-binary) __cmd_curl_body binary "$2" || { __cmd_curl_finish 1; return; }; shift 2 ;;
-            --data-urlencode) __cmd_curl_body urlencode "$2" || { __cmd_curl_finish 1; return; }; shift 2 ;;
-            --data-raw) __cmd_curl_body raw "$2" || { __cmd_curl_finish 1; return; }; shift 2 ;;
-            -o|--output) __cmd_curl_out=$2; shift 2 ;;
-            -O|--remote-name) __cmd_curl_remote=1; shift ;;
-            -D|--dump-header) __cmd_curl_dumpf=$2; shift 2 ;;
-            -w|--write-out) __cmd_curl_wout=$2; shift 2 ;;
-            -i|--include) __cmd_curl_include=1; shift ;;
-            -I|--head) __cmd_curl_head=1; shift ;;
-            -L|--location) __cmd_curl_follow=1; shift ;;
-            -u|--user) __cmd_curl_auth=$2; shift 2 ;;
-            --cacert)
-                [ -r "$2" ] || { __cmd_curl_err "cannot read CA bundle: $2"; __cmd_curl_finish 1; return; }
-                __cmd_curl_ca=$2; shift 2 ;;
-            -b|--cookie) __cmd_curl_cookie=$2; shift 2 ;;
-            -c|--cookie-jar) __cmd_curl_jar=$2; shift 2 ;;
-            --proxy) __cmd_curl_proxy=$2; shift 2 ;;
-            --connect-timeout) __cmd_curl_ct=$2; shift 2 ;;
-            --max-time) __cmd_curl_mt=$2; shift 2 ;;
-            -A|--user-agent)
-                case $2 in *"$__net_http_cr"*|*'
+    if [ $# -eq 0 ]; then
+        __cmd_curl_usage >&2
+        __cmd_curl_finish 2
+        return
+    fi
+    # --var: our own maps, whatever the caller's docopt.var; -h/--help/--version are ordinary flags
+    # (docopt would exit the caller's script)
+    local SHLIBS_CFG_docopt_repeat=last DOCOPT_NO_HELP=1 DOCOPT_OPTIONS_FIRST=0
+    docopt.parse --var __cmd_curl_args "$__cmd_curl_doc" "$@" || { __cmd_curl_finish 2; return; }
+
+    data.map.istrue __cmd_curl_args --silent && __cmd_curl_silent=1
+    data.map.istrue __cmd_curl_args --show-error && __cmd_curl_showerr=1
+    if data.map.istrue __cmd_curl_args --help; then __cmd_curl_usage; __cmd_curl_finish 0; return; fi
+    if data.map.istrue __cmd_curl_args --version; then printf 'cmd.curl 1.0 (shlibs)\n'; __cmd_curl_finish 0; return; fi
+    data.map.istrue __cmd_curl_args --remote-name && __cmd_curl_remote=1
+    data.map.istrue __cmd_curl_args --include && __cmd_curl_include=1
+    data.map.istrue __cmd_curl_args --head && __cmd_curl_head=1
+    data.map.istrue __cmd_curl_args --location && __cmd_curl_follow=1
+    data.map.istrue __cmd_curl_args --insecure && __cmd_curl_insecure=1
+    data.map.istrue __cmd_curl_args --fail && __cmd_curl_fail=1
+    data.map.istrue __cmd_curl_args --verbose && __cmd_curl_verbose=1
+
+    __cmd_curl_opt --request __cmd_curl_method || { __cmd_curl_finish 2; return; }
+    case $__cmd_curl_method in *[[:space:]]*) __cmd_curl_err 'request method cannot contain whitespace or line breaks'; __cmd_curl_finish 2; return ;; esac
+    __cmd_curl_opt --output __cmd_curl_out &&
+    __cmd_curl_opt --dump-header __cmd_curl_dumpf &&
+    __cmd_curl_opt --write-out __cmd_curl_wout &&
+    __cmd_curl_opt --user __cmd_curl_auth &&
+    __cmd_curl_opt --cacert __cmd_curl_ca &&
+    __cmd_curl_opt --cookie __cmd_curl_cookie &&
+    __cmd_curl_opt --cookie-jar __cmd_curl_jar &&
+    __cmd_curl_opt --proxy __cmd_curl_proxy &&
+    __cmd_curl_opt --connect-timeout __cmd_curl_ct &&
+    __cmd_curl_opt --max-time __cmd_curl_mt &&
+    __cmd_curl_opt --user-agent __cmd_curl_agent &&
+    __cmd_curl_opt --tls __cmd_curl_engine || { __cmd_curl_finish 2; return; }
+    if [ -n "$__cmd_curl_ca" ] && [ ! -r "$__cmd_curl_ca" ]; then
+        __cmd_curl_err "cannot read CA bundle: $__cmd_curl_ca"; __cmd_curl_finish 1; return
+    fi
+    case $__cmd_curl_agent in *"$__net_http_cr"*|*'
 '*) __cmd_curl_err 'user agent cannot contain line breaks'; __cmd_curl_finish 2; return ;; esac
-                __cmd_curl_agent=$2; shift 2 ;;
-            -k|--insecure) __cmd_curl_insecure=1; shift ;;
-            --tls|--tls-engine)
-                str.lower "$2" __cmd_curl_engine
-                case $__cmd_curl_engine in
-                    openssl|bash) ;;
-                    *) __cmd_curl_err "unsupported TLS engine: $__cmd_curl_engine (use openssl or bash)"; __cmd_curl_finish 2; return ;;
-                esac
-                shift 2 ;;
-            -f|--fail) __cmd_curl_fail=1; shift ;;
-            -s|--silent) __cmd_curl_silent=1; shift ;;
-            -S|--show-error) __cmd_curl_showerr=1; shift ;;
-            -v|--verbose) __cmd_curl_verbose=1; shift ;;
-            -h|--help) __cmd_curl_usage; __cmd_curl_finish 0; return ;;
-            --version) printf 'cmd.curl 1.0 (shlibs)\n'; __cmd_curl_finish 0; return ;;
-            --) shift; [ $# -eq 0 ] || { __cmd_curl_url=$1; shift; }; break ;;
-            -*) __cmd_curl_err "unknown option: $1 (try --help)"; __cmd_curl_finish 2; return ;;
-            *) __cmd_curl_url=$1; shift ;;
-        esac
+    str.lower "$__cmd_curl_engine" __cmd_curl_engine
+    case $__cmd_curl_engine in
+        openssl|bash) ;;
+        *) __cmd_curl_err "unsupported TLS engine: $__cmd_curl_engine (use openssl or bash)"; __cmd_curl_finish 2; return ;;
+    esac
+    __cmd_curl_each --header __cmd_curl_header || { __cmd_curl_finish 2; return; }
+    # the body: each data option's pieces in order, the options one after another (see the header)
+    for __cmd_curl_dk in data raw binary urlencode; do
+        case $__cmd_curl_dk in data) __cmd_curl_o=--data ;; *) __cmd_curl_o=--data-$__cmd_curl_dk ;; esac
+        __cmd_curl_each "$__cmd_curl_o" "__cmd_curl_data_$__cmd_curl_dk"
+        case $? in 0) ;; 2) __cmd_curl_finish 2; return ;; *) __cmd_curl_finish 1; return ;; esac
     done
+    # several URLs: the last one, as before
+    data.map.get __cmd_curl_args '<url>,#' __cmd_curl_n
+    __cmd_curl_url=
+    [ "${__cmd_curl_n:-0}" -eq 0 ] || data.map.get __cmd_curl_args "<url>,$((__cmd_curl_n - 1))" __cmd_curl_url
     if [ -z "$__cmd_curl_url" ]; then
         __cmd_curl_usage >&2
         __cmd_curl_finish 2

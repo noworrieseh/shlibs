@@ -61,6 +61,24 @@ in the usage section, an unmatched bracket, an option described twice, ...). Var
 `DOCOPT_CLI_MODE=1` (return instead of printing and exiting: `DOCOPT_HELP_REQUESTED`, `DOCOPT_HELP_OUTPUT`,
 `DOCOPT_VERSION_REQUESTED`). Help prints the whole help text, as Python does.
 
+### Repeated options: the setting `docopt.repeat`
+
+An option the usage does not let repeat (no `...`, not written twice) and that ARGV gives twice is,
+in docopt-ng, an error: the second one is left over, so the arguments do not match (status 64;
+`testcases.docopt` checks it). Most commands do otherwise: curl, and a wrapper that puts defaults
+before `"$@"` (`curl -X GET "$@"`), expect the last one to win. `shlibs.set docopt.repeat last` (or
+`local SHLIBS_CFG_docopt_repeat=last`) does that:
+
+- `-X GET -X POST` gives `POST`; `-X GET --request PUT` gives `PUT` (one option, two spellings);
+  `-k -k` gives `true`.
+- Options the usage lets repeat are unchanged: `[-H <h>]...` collects every value, `-v...` counts,
+  and `[-v | -vv | -vvv]` given `-vvvv` is still an error. Unknown options and positionals too.
+
+`_docopt_last` does it in one pass before matching: after `_docopt_fix` has marked which leaves repeat,
+it drops from the matcher's list every occurrence but the last of each single option. Anything else
+than `error` or `last` is status 2. `lib/docopt/cmd` always parses with `error`, as docopts does. In
+`last` mode the docopt-ng suite differs in exactly one case, `usage: prog [options] [-a]` with `-aa`.
+
 ## How `parse` works
 
 It is a port of `docopt.py`, function for function; the comments name the Python function each part
@@ -92,6 +110,22 @@ follows. `docopt_parse` runs `_docopt_parse` through `shlibs.compat`:
    every branch and keeps the one that leaves the fewest arguments (the first such). So `<src>... <dst>` can
    never match (Python's too), and in `go [(left|right) [fast]] [<rest>...]` `left fast` are commands.
 8. **Results** (`_docopt_results`): every leaf's default, overridden by what matched.
+
+### The cache
+
+Steps 1, 2, 3, 5 (`[options]`) and 6 depend only on DOC, so `_docopt_build` does them, with what
+`_docopt_last` (the single options' ids, `_DC_SINGLE`) and `_docopt_results` (one record per leaf:
+kind, accumulator, default, name; `_DC_RECS`, `_DC_NAMES`) need, and keeps the tables. A parse whose
+DOC is the same text as the last build skips straight to step 4 (`_DC_DOC` is the DOC built). This
+is why `[options]` is filled before ARGV is read: Python does it after, but ARGV only adds options
+that are not described, which `[options]` never takes.
+
+ARGV changes the tables in one case: an unknown option is added to them (Python's `parse_argv` does
+this), and that parse then fails to match. The tables would then know that option, so the next parse
+would report "arguments do not match" instead of "unknown option". `_docopt_parse` compares `_DO_N`
+with `_DC_DO_N` after reading ARGV and drops the cache when it grew; a malformed DOC is never cached.
+One DOC is kept: a script that alternates between two usages rebuilds each time, which costs what a
+parse cost before the cache.
 
 ### Data
 
@@ -146,9 +180,17 @@ variable names (`--dry-run` gives `dry_run`, `<name>` gives `name`) unless `--no
 
 ## Performance
 
-Per parse of the Naval Fate usage on macOS (`test_perf` in parse.test.sh): 13 ms in bash 5.3, 16 ms in
-bash 3.2, 10 ms in zsh, 19 ms in `sh`. `sh` used to take 220 to 300 ms because the portable `str.regex`
-runs `sed`; nothing here runs a process now. The 221 reference cases take about a second in each shell.
+Per parse of the Naval Fate usage on macOS (`test_perf` in parse.test.sh), before the cache: 13 ms in
+bash 5.3, 16 ms in bash 3.2, 10 ms in zsh, 19 ms in `sh`. `sh` used to take 220 to 300 ms because the
+portable `str.regex` runs `sed`; nothing here runs a process now. The 221 reference cases take about a
+second in each shell (they are all different DOCs, so the cache does not help them).
+
+The cost is the `data.array.*`/`data.map.*` calls: about 35-47 us each in bash 5.1 on a Linux VM, against
+2 us for a native array read, and a parse makes hundreds of them, more the more options DOC describes.
+`cmd.curl`'s usage (30 options) took 72 ms a parse on that VM, of which about 60 ms depend on DOC
+alone. With the cache (same VM, bash 5.1): Naval Fate 23 ms to 3.7 ms; `cmd.curl`'s usage 72 ms to
+10-15 ms (matching about 6.5 ms, the results 4.5 ms, ARGV 3.3 ms). A first parse, or one after a
+different DOC, still costs the whole build.
 
 ## Known bugs
 

@@ -15,8 +15,14 @@
 # With --var VAR (or --var=VAR) as the first argument the results go to VAR, VAR_TYPE and
 # VAR_NAMES instead, and DOCOPT* is left alone.  The default, DOCOPT, is the setting docopt.var:
 # after `shlibs.set docopt.var ARGS` every docopt.parse, docopt.value and docopt.enabled without
-# --var uses ARGS (`local SHLIBS_CFG_docopt_var=ARGS` does it for one function's calls).  VAR and VAR_TYPE are made global maps unless
-# they are maps already (a data.map.local of the caller's is used as it is).
+# --var uses ARGS (`local SHLIBS_CFG_docopt_var=ARGS` does it for one function's calls).  VAR and
+# VAR_TYPE are made global maps unless they are maps already (a data.map.local of the caller's is
+# used as it is).
+#
+# The setting docopt.repeat says what an option the usage does not let repeat does when ARGV gives
+# it more than once: error (the default, as docopt-ng: the arguments do not match) or last (the last
+# one is used, as curl and most commands do: -X GET -X POST is POST, -k -k is true).  Options the
+# usage lets repeat ([-H <h>]..., -v...) still collect every value or count.
 #
 # Parser options (variables, normally set as locals by the caller):
 #   DOCOPT_OPTIONS_FIRST=1   the first positional argument ends option parsing
@@ -47,6 +53,7 @@ if ! alias shlibs.import >/dev/null 2>&1; then
 fi
 shlibs.import shlibs.compat data.map data.array shlibs.setting
 shlibs.setting docopt.var DOCOPT 'the maps docopt.parse fills and docopt.value and docopt.enabled read: NAME, NAME_TYPE and NAME_NAMES'
+shlibs.setting docopt.repeat error 'an option given more than once that the usage does not let repeat: error, or last (the last one is used)'
 
 docopt_usage_error() { printf 'docopt: %s\n' "$1" >&2; return 64; }
 
@@ -640,6 +647,31 @@ _docopt_fix() {
     return 0
 }
 
+# ---- docopt.repeat=last ------------------------------------------------------------
+#
+# _docopt_last: drop from _M_L every occurrence but the last of each option whose leaf is single
+# (_DL_ACC s: the usage does not let it repeat; their name ids are _DC_SINGLE, from _docopt_build),
+# so the matcher sees it once, with its last value.  Short and long spellings share a name id,
+# so -X GET --request POST keeps --request POST.  The dropped values stay in _DA, unreferenced.
+
+_docopt_last() {
+    [[ $_DC_SINGLE == ' ' ]] && return 0
+    local __la_out=' ' __la_t __la_nid __la_rest
+    # every tag is unique (it starts with its _DA index), so what follows a tag is ${_M_L#*" tag "}
+    for __la_t in $_M_L; do
+        case $__la_t in
+            *.o*)
+                __la_nid=${__la_t#*.o}
+                if [[ $_DC_SINGLE == *" $__la_nid "* ]]; then
+                    __la_rest=${_M_L#*" $__la_t "}
+                    [[ " $__la_rest" == *".o$__la_nid "* ]] && continue
+                fi ;;
+        esac
+        __la_out+="$__la_t "
+    done
+    _M_L=$__la_out
+}
+
 # ---- matching (Python's Pattern.match) --------------------------------------------------
 #
 # _dm NODE: match NODE against _M_L, adding to _M_C.  Status 0 matched; on a failure _M_L and
@@ -714,32 +746,26 @@ _dm() {
 # _docopt_set KEY TYPE VALUE: in the result maps ($_DP_VAR and ${_DP_VAR}_TYPE)
 _docopt_set() { data.map.set "$_DP_VAR" "$1" "$3"; data.map.set "${_DP_VAR}_TYPE" "$1" "$2"; }
 
-# _docopt_results: $_DP_VAR (DOCOPT) and its _TYPE and _NAMES from the leaves and _M_C (Python's
-# Dict((a.name, a.value) for a in pattern.flat() + collected))
+# _docopt_results: $_DP_VAR (DOCOPT) and its _TYPE and _NAMES from _M_C and the leaf records that
+# _docopt_build made (Python's Dict((a.name, a.value) for a in pattern.flat() + collected)).  A
+# record is "LEAF ACC ARGC DEFT NAME DEFAULT" with $_DC_FS between the fields.
 _docopt_results() {
-    local __rs_e __rs_l __rs_k __rs_name __rs_acc __rs_ms __rs_o __rs_argc __rs_deft
-    local __rs_def __rs_v __rs_j __rs_w=$-
+    local __rs_rest=$_DC_RECS __rs_rec __rs_l __rs_acc __rs_argc __rs_deft __rs_name __rs_def
+    local __rs_ms __rs_e __rs_v __rs_j __rs_w=$- __rs_c=" $_M_C "
     data.map.clear "$_DP_VAR"; data.map.clear "${_DP_VAR}_TYPE"; data.array.clear "${_DP_VAR}_NAMES"
-    data.array.clear _DR
-    __rs_l=0
-    while ((__rs_l < _DL_N)); do data.array.push _DR ''; ((__rs_l+=1)); done
-    for __rs_e in $_M_C; do
-        __rs_l=${__rs_e%%:*}
-        data.array.get _DR "$__rs_l" __rs_ms
-        data.array.set _DR "$__rs_l" "$__rs_ms ${__rs_e#*:}"
-    done
-    __rs_l=0
-    while ((__rs_l < _DL_N)); do
-        data.array.get _DL_KIND "$__rs_l" __rs_k; data.array.get _DL_NAME "$__rs_l" __rs_name
-        data.array.get _DL_ACC "$__rs_l" __rs_acc; data.array.get _DR "$__rs_l" __rs_ms
-        __rs_argc=0 __rs_deft=b __rs_def=''
-        if [[ $__rs_k == P ]]; then
-            data.array.get _DL_OPT "$__rs_l" __rs_o
-            data.array.get _DO_ARGC "$__rs_o" __rs_argc
-            data.array.get _DO_DEFT "$__rs_o" __rs_deft; data.array.get _DO_DEF "$__rs_o" __rs_def
+    _docopt_names
+    while [[ -n $__rs_rest ]]; do
+        __rs_rec=${__rs_rest%%$'\n'*}; __rs_rest=${__rs_rest#*$'\n'}
+        __rs_l=${__rs_rec%%"$_DC_FS"*}; __rs_rec=${__rs_rec#*"$_DC_FS"}
+        __rs_acc=${__rs_rec%%"$_DC_FS"*}; __rs_rec=${__rs_rec#*"$_DC_FS"}
+        __rs_argc=${__rs_rec%%"$_DC_FS"*}; __rs_rec=${__rs_rec#*"$_DC_FS"}
+        __rs_deft=${__rs_rec%%"$_DC_FS"*}; __rs_rec=${__rs_rec#*"$_DC_FS"}
+        __rs_name=${__rs_rec%%"$_DC_FS"*}; __rs_def=${__rs_rec#*"$_DC_FS"}
+        # the _DA indexes this leaf collected, in order
+        __rs_ms=''
+        if [[ $__rs_c == *" $__rs_l:"* ]]; then
+            for __rs_e in $_M_C; do [[ ${__rs_e%%:*} == "$__rs_l" ]] && __rs_ms+=" ${__rs_e#*:}"; done
         fi
-        [[ $__rs_k == A ]] && __rs_argc=1
-        data.array.push "${_DP_VAR}_NAMES" "$__rs_name"
         case $__rs_acc in
             s)
                 if [[ -n $__rs_ms ]]; then
@@ -767,8 +793,84 @@ _docopt_results() {
                 for __rs_v in "$@"; do data.map.set "$_DP_VAR" "$__rs_name,$__rs_j" "$__rs_v"; ((__rs_j+=1)); done
                 data.map.set "$_DP_VAR" "$__rs_name,#" "$__rs_j"; data.map.set "${_DP_VAR}_TYPE" "$__rs_name" list ;;
         esac
-        ((__rs_l+=1))
     done
+}
+
+# _docopt_names: ${_DP_VAR}_NAMES from _DC_NAMES (the leaf names, one per line), in one push
+_docopt_names() {
+    [[ -n $_DC_NAMES ]] || return 0
+    local IFS=$'\n' __nm_w=$-
+    set -f
+    set -- $_DC_NAMES
+    case $__nm_w in *f*) ;; *) set +f ;; esac
+    data.array.push "${_DP_VAR}_NAMES" "$@"
+}
+
+# ---- the cache -----------------------------------------------------------------------
+#
+# Everything up to matching that depends only on DOC (sections, options, the usage grammar,
+# [options], fix_repeating_arguments, and what _docopt_last and _docopt_results need about each
+# leaf) is done by _docopt_build and kept: a parse with the same DOC as the last build reuses it.
+# Only ARGV changes the tables, and only by adding an unknown option (Python's parse_argv does), which
+# makes the parse fail; _docopt_parse then drops the cache (_DC_DO_N), so the next parse rebuilds.
+#   _DC_DOC     the DOC built (unset: no cache)       _DC_ROOT   the root pattern node
+#   _DC_DO_N    _DO_N after the build                  _DC_SINGLE " NID ..." of the single options
+#   _DC_RECS    a record per leaf (_docopt_results)    _DC_NAMES  the leaf names, one per line
+_DC_FS=$'\002'
+
+# _docopt_build DOC: the tables and the cache for DOC.  Status 64, with a docopt: message, for a
+# malformed DOC (nothing is cached)
+_docopt_build() {
+    local __bd_i __bd_s __bd_kids='' __bd_doco __bd_nid __bd_l __bd_k __bd_acc __bd_o __bd_argc
+    local __bd_deft __bd_def __bd_name
+    unset _DC_DOC
+    _docopt_reset
+    _DP_ERR='' _DP_OPTS=' ' _DP_SHORTCUTS=''
+    _docopt_doc_sections "$1" || { docopt_usage_error "$_DP_ERR"; return 64; }
+    _docopt_parse_options "$_DS_BEFORE"
+    _docopt_parse_options "$_DS_AFTER"
+
+    _docopt_formal "$_DS_BODY" || { docopt_usage_error "$_DP_ERR"; return 64; }
+    _dp_expr || { docopt_usage_error "$_DP_ERR"; return 64; }
+    [[ -z $_DT ]] || { docopt_usage_error "unexpected ending: '${_DT% }'"; return 64; }
+    _dn_add "R$REPLY"; _DC_ROOT=$REPLY
+
+    # [options]: the described options that are not elsewhere in Usage (a list, as in
+    # docopt-ng: an option described twice is there twice)
+    if [[ -n $_DP_SHORTCUTS ]]; then
+        __bd_s=$_DP_OPTS
+        for ((__bd_i=0; __bd_i<_DO_N; __bd_i++)); do
+            data.array.get _DO_DOC "$__bd_i" __bd_doco
+            [[ $__bd_doco == 1 ]] || continue
+            data.array.get _DO_NID "$__bd_i" __bd_nid
+            [[ $__bd_s == *" $__bd_nid "* ]] && continue
+            _dp_optleaf "$__bd_i"; __bd_kids+=$REPLY
+        done
+        for __bd_s in $_DP_SHORTCUTS; do data.array.set _DN "$__bd_s" "S$__bd_kids"; done
+    fi
+
+    _docopt_fix "$_DC_ROOT"
+
+    _DC_SINGLE=' ' _DC_RECS='' _DC_NAMES=''
+    __bd_l=0
+    while ((__bd_l < _DL_N)); do
+        data.array.get _DL_KIND "$__bd_l" __bd_k; data.array.get _DL_NAME "$__bd_l" __bd_name
+        data.array.get _DL_ACC "$__bd_l" __bd_acc
+        __bd_argc=0 __bd_deft=b __bd_def=''
+        if [[ $__bd_k == P ]]; then
+            data.array.get _DL_OPT "$__bd_l" __bd_o
+            data.array.get _DO_ARGC "$__bd_o" __bd_argc
+            data.array.get _DO_DEFT "$__bd_o" __bd_deft; data.array.get _DO_DEF "$__bd_o" __bd_def
+            if [[ $__bd_acc == s ]]; then data.array.get _DO_NID "$__bd_o" __bd_nid; _DC_SINGLE+="$__bd_nid "; fi
+        fi
+        [[ $__bd_k == A ]] && __bd_argc=1
+        _DC_RECS+="$__bd_l$_DC_FS$__bd_acc$_DC_FS$__bd_argc$_DC_FS$__bd_deft$_DC_FS$__bd_name$_DC_FS$__bd_def"$'\n'
+        _DC_NAMES+="$__bd_name"$'\n'
+        ((__bd_l+=1))
+    done
+    _DC_DO_N=$_DO_N
+    _DC_DOC=$1
+    return 0
 }
 
 # ---- the parser --------------------------------------------------------------------
@@ -777,14 +879,19 @@ _docopt_results() {
 # Populates DOCOPT, DOCOPT_TYPE and DOCOPT_NAMES (VAR, VAR_TYPE and VAR_NAMES with --var VAR; the
 # default name is the setting docopt.var).
 # Returns 64, with a docopt: message on stderr, when the usage text is malformed or the arguments
-# do not match it; 2 for a bad VAR (not a name, or a variable that is not a map).
+# do not match it; 2 for a bad VAR (not a name, or a variable that is not a map) or a bad
+# docopt.repeat.
 # __docopt_parse is the shlibs entry point (docopt.parse); docopt_parse is the
 # standalone name. Both run the parser under the options shlibs.compat sets up.
 __docopt_parse() { shlibs.compat _docopt_parse "$@"; }
 docopt_parse() { __docopt_parse "$@"; }
 
 _docopt_parse() {
-    local _DP_VAR=${SHLIBS_CFG_docopt_var:-DOCOPT}
+    local _DP_VAR=${SHLIBS_CFG_docopt_var:-DOCOPT} __pp_repeat=${SHLIBS_CFG_docopt_repeat:-error}
+    case $__pp_repeat in
+        error|last) ;;
+        *) docopt_usage_error "bad docopt.repeat: $__pp_repeat (error or last)"; return 2 ;;
+    esac
     case ${1-} in
         --var) (($# >= 2)) || { docopt_usage_error '--var requires a variable name'; return 2; }
                _DP_VAR=$2; shift 2 ;;
@@ -796,40 +903,23 @@ _docopt_parse() {
     data.map.ismap "${_DP_VAR}_TYPE" || data.map.global "${_DP_VAR}_TYPE" ||
         { docopt_usage_error "result variable ${_DP_VAR}_TYPE is already a variable that is not a map"; return 2; }
     (($# >= 1)) || { docopt_usage_error 'usage string required'; return 64; }
-    local __pp_doc=$1 __pp_i __pp_s __pp_root __pp_kids='' __pp_nid __pp_doco
+    local __pp_doc=$1 __pp_root __pp_rc
     local __pp_nl=$'\n'
     # every function below splits words on this IFS
     local IFS=$' \t\n'
     shift
-    _docopt_reset
     DOCOPT_HELP_REQUESTED=0
     data.map.clear "$_DP_VAR"; data.map.clear "${_DP_VAR}_TYPE"; data.array.clear "${_DP_VAR}_NAMES"
 
-    _DP_ERR='' _DP_OPTS=' ' _DP_SHORTCUTS=''
-    _docopt_doc_sections "$__pp_doc" || { docopt_usage_error "$_DP_ERR"; return 64; }
-    _docopt_parse_options "$_DS_BEFORE"
-    _docopt_parse_options "$_DS_AFTER"
-
-    _docopt_formal "$_DS_BODY" || { docopt_usage_error "$_DP_ERR"; return 64; }
-    _dp_expr || { docopt_usage_error "$_DP_ERR"; return 64; }
-    [[ -z $_DT ]] || { docopt_usage_error "unexpected ending: '${_DT% }'"; return 64; }
-    _dn_add "R$REPLY"; __pp_root=$REPLY
-
-    _docopt_parse_argv "$@" || return 64
-
-    # [options]: the described options that are not elsewhere in Usage (a list, as in
-    # docopt-ng: an option described twice is there twice)
-    if [[ -n $_DP_SHORTCUTS ]]; then
-        __pp_s=$_DP_OPTS
-        for ((__pp_i=0; __pp_i<_DO_N; __pp_i++)); do
-            data.array.get _DO_DOC "$__pp_i" __pp_doco
-            [[ $__pp_doco == 1 ]] || continue
-            data.array.get _DO_NID "$__pp_i" __pp_nid
-            [[ $__pp_s == *" $__pp_nid "* ]] && continue
-            _dp_optleaf "$__pp_i"; __pp_kids+=$REPLY
-        done
-        for __pp_s in $_DP_SHORTCUTS; do data.array.set _DN "$__pp_s" "S$__pp_kids"; done
+    if [[ -z ${_DC_DOC+x} || $_DC_DOC != "$__pp_doc" ]]; then
+        _docopt_build "$__pp_doc" || return 64
     fi
+    __pp_root=$_DC_ROOT
+
+    _docopt_parse_argv "$@"; __pp_rc=$?
+    # an unknown option was added to the tables: they no longer describe DOC alone
+    ((_DO_N == _DC_DO_N)) || unset _DC_DOC
+    ((__pp_rc == 0)) || return 64
 
     # Python's extras: -h/--help and --version are acted on before matching
     if ((_DA_HELP)) && [[ ${DOCOPT_NO_HELP:-0} != 1 ]]; then
@@ -846,7 +936,7 @@ _docopt_parse() {
         exit 0
     fi
 
-    _docopt_fix "$__pp_root"
+    [[ $__pp_repeat == last ]] && _docopt_last
     _M_C=''
     if ! _dm "$__pp_root" || [[ $_M_L == *.* ]]; then
         if [[ -n $_DA_AMBIG ]]; then docopt_usage_error "$_DA_AMBIG"

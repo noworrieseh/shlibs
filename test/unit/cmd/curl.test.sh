@@ -11,9 +11,22 @@ test_help_and_version() { run "cmd.curl --help"; assert_eq 0 "$RC"; assert_conta
 test_usage_errors() {
     run "cmd.curl"; assert_eq 2 "$RC"
     run "cmd.curl --bogus http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'unknown option: --bogus'
-    run "cmd.curl -H"; assert_eq 2 "$RC"; assert_contains "$ERR" 'requires an argument'
+    run "cmd.curl -H"; assert_eq 2 "$RC"; assert_contains "$ERR" '-H requires argument'
     run "cmd.curl --tls gnutls http://x/"; assert_eq 2 "$RC"
     run "cmd.curl -d @/nonexistent http://x/"; assert_eq 1 "$RC"; assert_contains "$ERR" 'cannot read data file'
+}
+# docopt parses the options: the last of a repeated option wins, values may be attached, -h/--help
+# do not exit the caller, and usage errors are printed even with -s
+test_docopt_command_line() {
+    run "cmd.curl -X GET -X POST http://127.0.0.1:1/"; assert_eq 1 "$RC" "-X twice parses (then fails to connect)"
+    run "cmd.curl -sSo/dev/null http://127.0.0.1:1/"; assert_eq 1 "$RC" "attached -o value"
+    run "cmd.curl --help http://x/"; assert_eq 0 "$RC"; assert_contains "$OUT" 'Usage: cmd.curl'
+    run "cmd.curl -s --bogus http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'unknown option: --bogus'
+    run "cmd.curl -X '' http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'requires an argument'
+    run "cmd.curl -k"; assert_eq 2 "$RC"; assert_contains "$ERR" 'Usage: cmd.curl'
+    (cmd.curl --help >/dev/null); assert_eq 0 "$?"
+    shlibs.set docopt.var NOTCURL; run "cmd.curl --version"; shlibs.reset docopt.var
+    assert_contains "$OUT" 'cmd.curl 1.0' "a caller's docopt.var does not matter"
 }
 # --tls bash without --cacert or -k finds a CA bundle (here $CURL_CA_BUNDLE), so the request reaches
 # the engine instead of stopping at net.http.fetch's "needs -C (a CA file) or -k"
