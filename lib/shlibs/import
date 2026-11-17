@@ -1,6 +1,6 @@
 #shlibs.import shlibs.hasfunc
 
-
+#shlibs.import str.startswith
 
 __shlibs_import_register() {
     shlibs.log "Arg $*"
@@ -8,46 +8,40 @@ __shlibs_import_register() {
     local LIBN=$2
     local FN=$3
     shlibs.log "REGISTER check ${LIBN}"
-    #alias "${LIBN}" > /dev/null 2>&1
-    #if [ $? -eq 0 ]; then
-    #    shlibs.log "Already exists: $LIBN"
-    #    return
-    #fi
-#    if [ "${LIBN}" != "shlibs.hasfunc" ] &&
-#       [ "${LIBN}" != "shlibs.import" ] &&
-#       [ "${LIBN}" != "docopt.parse" ] &&
-#       [ "${LIBN}" != "cmd.shlibs" ]; then
-#        shlibs.log "DEFER ${LIBN}=${FN} in ${FILE}"
-#        alias "${LIBN}"="__shlibs_import_load ${LIBN} ${FN} ${FILE}"
-#    else
 
-        shlibs.log "SOURCE ${FILE}"
-        # SHLIBS_ALIAS belongs to the file being sourced: keep an outer import's value (a file may
-        # set it and then import something) and put it back afterwards, so that a module this file
-        # imports cannot leave its own SHLIBS_ALIAS (data.map.local's `local -A`) for this one
-        local __sir_had=${SHLIBS_ALIAS+x} __sir_outer=${SHLIBS_ALIAS-}
+    shlibs.log "SOURCE ${FILE}"
+    # SHLIBS_ALIAS belongs to the file being sourced: keep an outer import's value (a file may
+    # set it and then import something) and put it back afterwards, so that a module this file
+    # imports cannot leave its own SHLIBS_ALIAS (data.map.local's `local -A`) for this one
+    local __sir_had=${SHLIBS_ALIAS+x} __sir_outer=${SHLIBS_ALIAS-}
+    unset SHLIBS_ALIAS
+
+    source "${FILE}"
+    if [ $? -ne 0 ]; then
+        #echo "LOAD FAILED $LIBN"
+        return 1
+    fi
+    if [[ -n "$SHLIBS_ALIAS" ]]; then
+        FN="$SHLIBS_ALIAS"
+    fi
+    if [ -n "$__sir_had" ]; then
+        SHLIBS_ALIAS=$__sir_outer
+    else
         unset SHLIBS_ALIAS
+    fi
 
-        source "${FILE}"
-        if [[ -n "$SHLIBS_ALIAS" ]]; then
-            FN="$SHLIBS_ALIAS"
-        fi
-        if [ -n "$__sir_had" ]; then
-            SHLIBS_ALIAS=$__sir_outer
-        else
-            unset SHLIBS_ALIAS
-        fi
+    shlibs.log "CREATE ${LIBN}=${FN}"
 
-        #shlibs.log "SHLIBS_ALIAS $SHLIBS_ALIAS"
-        #alias "${LIBN}" > /dev/null 2>&1
-        #if [ $? -eq 0 ]; then
-        #    shlibs.log "Already exists: $LIBN"
-        #    return
-        #fi
-
-        shlibs.log "CREATE ${LIBN}=${FN}"
+    #if [[ "$FN" != "__"* ]]; then
+    #    shlibs.log "Make ALIAS ${LIBN}=${FN}"
         alias "${LIBN}"="${FN}"
-#    fi
+        return
+    #fi
+
+    #body=$(declare -f ${FN} | tail -n +2)
+    #shlibs.log "Make FUNCTION ${LIBN}"
+    #eval "${LIBN}() ${body}"
+
 }
 
 __shlibs_import_load() {
@@ -79,19 +73,19 @@ __shlibs_import() {
 		# existed (log, install, import; listed in __shlibs_bootstrapped): the first import replaces
 		# them, and from then on they are skipped like any other. A library directory has no alias
 		# of its own: its __init__ is sourced each time, and imports only what is missing.
-		if alias "${LIB}" >/dev/null 2>&1; then
-		    case $__shlibs_bootstrapped in
-		        *" ${LIB} "*)
-		            shlibs.log "Replacing bootstrapped ${LIB}"
-		            __shlibs_bootstrapped=${__shlibs_bootstrapped/ ${LIB} / }
-		            ;;
-		        *)
-		            shlibs.log "Already imported: ${LIB}"
-		            shift
-		            continue
-		            ;;
-		    esac
-		fi
+		#if alias "${LIB}" >/dev/null 2>&1; then
+		#    case $__shlibs_bootstrapped in
+		#        *" ${LIB} "*)
+		#            shlibs.log "Replacing bootstrapped ${LIB}"
+		#            __shlibs_bootstrapped=${__shlibs_bootstrapped/ ${LIB} / }
+		#            ;;
+		#        *)
+		#            shlibs.log "Already imported: ${LIB}"
+		#            shift
+		#            continue
+		#            ;;
+		#    esac
+		#fi
 		shlibs.install "${LIB}"
 		local LIBCHK="${LIB//.//}"
         local LIBFN="${LIB//./_}"
@@ -114,8 +108,13 @@ __shlibs_import() {
 			continue
 		fi
 	    if [ -e "${LIBPATH}.${SHLIBS_SHELL_INT}" ]; then
-		    LIBPATH="${LIBPATH}.${SHLIBS_SHELL_INT}"
-		    shlibs.log "Found shell specific impl: ${LIBPATH}"
+		    LIBSHELL="${LIBPATH}.${SHLIBS_SHELL_INT}"
+		    shlibs.log "Found shell specific impl: ${LIBSHELL}"
+			__shlibs_import_register "${LIBSHELL}" "${LIB}" "__${LIBFN}"
+			if [ $? -eq 0 ]; then
+			    shift
+				continue
+			fi
 		fi
 		if [ ! -e "${LIBPATH}" ]; then
             shlibs.log "Unknown library: $LIB"
@@ -124,36 +123,13 @@ __shlibs_import() {
 		fi
 
 		__shlibs_import_register "${LIBPATH}" "${LIB}" "__${LIBFN}"
+		if [ $? -ne 0 ]; then
+            shlibs.log "Import failed ${LIBPATH}"
+        fi
 		shift
 
 
 
-
-#		if [ -e "${LIBPATH}" ] || [ -e "${LIBPATH}.*" ] ; then
-#			if [ -d "${LIBPATH}" ]; then
-#			    if [ -e "${LIBPATH}/__init__" ]; then
-#				    . "${LIBPATH}/__init__"
-#				else
-#				    shlibs.log "Missing __init__: ${LIBPATH}"
-#				fi
-
-#			else
-#			    if [ -e "${LIBPATH}.${SHLIBS_SHELL_INT}" ]; then
-#				    LIBPATH="${LIBPATH}.${SHLIBS_SHELL_INT}"
-#				    shlibs.log "Found shell specific impl: ${LIBPATH}"
-#				fi
-#				if [ ! -e "${LIBPATH}" ] && [ -e "${LIBPATH}.sh" ]; then
-#				    LIBPATH="${LIBPATH}.sh"
-#					shlibs.log "Found posix impl: ${LIBPATH}"
-
-#				fi
-#				__shlibs_import_register "${LIBPATH}" "${LIB}" "__${LIBFN}"
-
-#			fi
-#		else
-#			shlibs.log "Unknown library: $LIB"
-#		fi
-#		shift
 	done
 
 }

@@ -14,7 +14,7 @@ file has stubs). The code is in `session.bash`; the per-function files only impo
 
 It is bashcurl's `tls_bash.sh` (`tb_` became `__net_tls_`, `TB_ERR` `TLS_ERROR`), on lib/net
 (`net.tcp.open`, `net.tcp.recv`, `net.tcp.close`) and lib/crypto. `net.http.fetch -T bash` and `cmd.curl --tls bash` use
-it; everywhere else https goes through openssl (`net.tls.tlsexchange`).
+it; everywhere else https goes through openssl (`net.tls.openssl`).
 
 Supported: TLS 1.3 only, the `TLS_AES_128_GCM_SHA256` cipher suite, the X25519 key share, SNI, and the
 server's ECDSA or RSA signatures; HTTP/1.1 keep-alive through `net.tls.exchange`. No session resumption,

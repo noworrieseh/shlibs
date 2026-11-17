@@ -1,0 +1,30 @@
+
+# lib/math: integer arithmetic helpers
+#
+# The shell's built-in arithmetic is used for integer operations (fast, no subprocess).
+# Float operations fall back to awk via a subprocess.
+#
+# Every function takes an optional OUTVAR as the last argument.  When OUTVAR is
+# given, the result is stored there (fast, no fork).  Otherwise the result is
+# printed with a newline.
+
+shlibs.import data.array        # median builds arrays
+
+# --- integer operations (native shell arithmetic) ---
+shlibs.import math.round
+shlibs.import math.floor
+shlibs.import math.ceil
+shlibs.import math.abs
+shlibs.import math.clamp
+shlibs.import math.clamp01
+shlibs.import math.inrange
+shlibs.import math.modulo
+shlibs.import math.average
+shlibs.import math.median
+
+# --- float operations (awk subprocess) ---
+shlibs.import math.lerp
+shlibs.import math.percent
+shlibs.import math.gcd
+shlibs.import math.isint
+

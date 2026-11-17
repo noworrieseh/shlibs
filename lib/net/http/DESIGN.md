@@ -1,7 +1,7 @@
 # lib/net/http: HTTP/1.1 client
 
 An HTTP/1.1 client in shell code over lib/net/tcp, from bashcurl's `bash_http.sh`. One file per function,
-for every shell: the transport is `net.tcp.exchange` (http) or `net.tls.tlsexchange` (https, openssl), or the
+for every shell: the transport is `net.tcp.exchange` (http) or `net.tls.openssl` (https, openssl), or the
 pure-bash TLS engine in lib/net/tls with `-T bash`. `cmd.curl` and `cmd.wget` (lib/cmd) are built on it.
 
 | function | meaning |

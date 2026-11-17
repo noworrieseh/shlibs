@@ -44,3 +44,7 @@ __data_map_find() {
     [ -z "$4" ] || eval "$4=\$__amf_tab"
     [ -n "$__amf_id" ]
 }
+
+__data_map_common() {
+    echo hi
+}

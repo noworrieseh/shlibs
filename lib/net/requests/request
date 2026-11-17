@@ -1,0 +1,46 @@
+
+shlibs.import net.requests._core
+
+# net.requests.request METHOD [OPTIONS] URL RESPVAR
+#
+# requests.request(method, url, ...): send one request, follow its redirects, and put the response
+# in the map RESPVAR (data.map: created, or emptied when it exists; read it with data.map.get or the
+# net.requests.* accessors).  With -s SESSION the request goes on that session's kept connection
+# and uses its settings; without, it runs on a session of its own that is closed before this
+# returns (as requests.get does).  The verbs (net.requests.get, post, put, patch, delete, head,
+# options) are this with METHOD filled in.
+#
+#   -s SESSION    the session (Session.request)
+#   -p PARAMS     query parameters: the name of a map (encoded), or a query string as it is (params=)
+#   -H HEADER     a header, "Name: value", or the name of a map of them; repeatable; it replaces
+#                 the session's header of that name, and "Name:" removes it (headers=)
+#   -d DATA       the body: a map's items form-encoded (Content-Type
+#                 application/x-www-form-urlencoded), or text sent as it is (data=)
+#   -j JSON       the body, JSON text as it is, Content-Type application/json (json=)
+#   -f FILE       the body, the bytes of FILE (data=open(FILE, 'rb'))
+#   -a USER:PASS  Basic authentication (auth=); not sent to another host after a redirect
+#   -t SECONDS    time limit for the whole request, each redirect included (timeout=)
+#   -k            do not check the certificate (verify=False);  -C CAFILE  check it against CAFILE
+#   -x PROXY      an http:// proxy (proxies=)
+#   -b COOKIES    cookies for this request only: "name=value; ..." or the name of a map (cookies=)
+#   -R            do not follow redirects (allow_redirects=False; the default for HEAD)
+#   -L            follow them (allow_redirects=True; the default for the others)
+#   -o FILE       save the body in FILE (the response's body key names it) rather than a temporary file
+#
+# The response map RESPVAR:
+#   status_code   "200"                 reason      "OK"            version  "HTTP/1.1"
+#   ok            1 below 400, else 0   url         the final URL   elapsed  seconds, "0.012"
+#   headers       the header lines, one per line (net.requests.header reads one by name)
+#   body          the path of the decoded body (net.requests.text, net.requests.save); a temporary
+#                 file, removed by net.requests.release or when the script exits
+#   size          the body's bytes      history     "CODE URL" per redirect followed, one per line
+#   error, error_type   why there is no response: ConnectionError, Timeout, SSLError,
+#                 TooManyRedirects, InvalidURL, InvalidProxyURL, OSError (requests' exceptions)
+#   request_method  the method of the last request (a 303 turns POST into GET)
+#
+# Status 0 when a response arrived, whatever its status code (net.requests.raiseforstatus checks
+# that); 1 when none did (error, error_type); 2 for a bad option, METHOD, name or SESSION.
+__net_requests_request() {
+    [ $# -ge 3 ] || return 2
+    __net_requests_main "$@"
+}

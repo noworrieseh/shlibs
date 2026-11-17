@@ -1,0 +1,24 @@
+
+shlibs.import data.map.get data.map.keys net.requests._util
+
+# net.requests.cookie SESSION NAME [OUTVAR]   session.cookies.get(NAME): the value of the cookie NAME
+# in SESSION's jar (for any domain and path; the first found), in OUTVAR or printed.  Status 1
+# when there is none (OUTVAR is emptied), 2 when SESSION is not a session or for a bad OUTVAR.
+__net_requests_cookie() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    __net_requests_istype "$1" session || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    local __nrq_ck_keys __nrq_ck_k __nrq_ck_v=
+    __net_requests_keys "${1}__ck" __nrq_ck_keys
+    while IFS= read -r __nrq_ck_k; do
+        case $__nrq_ck_k in *";$2") ;; *) continue ;; esac
+        data.map.get "${1}__ck" "$__nrq_ck_k" __nrq_ck_v
+        __nrq_ck_v=${__nrq_ck_v%%"$__net_requests_tab"*}
+        shlibs.retvar "$3" "$__nrq_ck_v"
+        return 0
+    done <<__NRQ_EOF__
+$__nrq_ck_keys
+__NRQ_EOF__
+    [ -z "$3" ] || eval "$3="
+    return 1
+}

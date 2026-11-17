@@ -1,0 +1,88 @@
+
+shlibs.import data.map.get data.map.set data.map.keys data.map.ismap str.trim net.tcp.deadline net.requests._core
+
+# net.requests.session NAME [OPTIONS]   requests.Session(): make NAME a session, whose connections
+# stay open between requests (HTTP/1.1 keep-alive), so that many requests to a host cost one
+# connect (and one TLS handshake).  Its headers, authentication, certificate settings, proxies and
+# time limit apply to every request made with -s NAME, and the cookies servers set are kept and
+# sent back.  When NAME is a session already, the options change it (its connections and cookies
+# stay), as setting s.headers, s.verify ... does in Python.  net.requests.close NAME ends it.
+#
+#   -H HEADER     a header, "Name: value", or the name of a map of them (repeatable); "Name:" removes one
+#   -a USER:PASS  Basic authentication (auth=)
+#   -k            do not check certificates (verify=False);  -K  check them (verify=True, the default)
+#   -C CAFILE     check them against CAFILE (verify=path)
+#   -x PROXY      an http:// proxy for both schemes, or the name of a map with keys http and https (proxies=)
+#   -t SECONDS    time limit for each request (timeout=; 0 or empty for none)
+#   -M N          follow at most N redirects (max_redirects=, default 30)
+#   -E ENGINE     TLS engine: openssl (default, openssl s_client) or bash (lib/net/tls, pure bash:
+#                 needs -C or -k, no proxies or time limits; its certificate check is paid once per connection)
+#   -n            ignore $http_proxy, $https_proxy, $no_proxy ... (trust_env=False);  -N  use them (default)
+#   -b COOKIES    cookies sent to every host: "name=value; ..." or the name of a map (cookies=)
+#
+# The session is three global maps: NAME, NAME__hdr (headers) and NAME__ck (cookies).
+# Status 0; 1 when NAME is taken by something that is not a session; 2 for a bad name or option.
+__net_requests_session() {
+    [ $# -ge 1 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    local __nrq_se_name=$1 __nrq_se_oi=$OPTIND __nrq_se_opt __nrq_se_new=0 __nrq_se_bad=0 __nrq_se_l __nrq_se_keys __nrq_se_k __nrq_se_v
+    shift
+    case $__nrq_se_name in __nrq_*) return 2 ;; esac
+    if ! __net_requests_istype "$__nrq_se_name" session; then
+        __net_requests_newsession "$__nrq_se_name" || return 1
+        __nrq_se_new=1
+    fi
+    OPTIND=1
+    while getopts ":H:a:kKC:x:t:M:E:nNb:" __nrq_se_opt; do
+        case $__nrq_se_opt in
+            H)
+                __net_requests_hload "${__nrq_se_name}__hdr" "$OPTARG" || { __nrq_se_bad=1; break; }
+                ;;
+            a) data.map.set "$__nrq_se_name" auth "$OPTARG" ;;
+            k) data.map.set "$__nrq_se_name" verify 0 ;;
+            K) data.map.set "$__nrq_se_name" verify 1 ;;
+            C) data.map.set "$__nrq_se_name" verify "$OPTARG" ;;
+            x) __net_requests_proxyset "$__nrq_se_name" "$OPTARG" ;;
+            t)
+                if [ -n "$OPTARG" ]; then
+                    __net_tcp_secs_to_ms "$OPTARG" || { __nrq_se_bad=1; break; }
+                    if [ "$__net_tcp_ms" -gt 0 ]; then data.map.set "$__nrq_se_name" timeout "$OPTARG"; else data.map.set "$__nrq_se_name" timeout ''; fi
+                else
+                    data.map.set "$__nrq_se_name" timeout ''
+                fi
+                ;;
+            M) case $OPTARG in ''|*[!0123456789]*) __nrq_se_bad=1; break ;; esac; data.map.set "$__nrq_se_name" max_redirects "$OPTARG" ;;
+            E) case $OPTARG in openssl|bash) data.map.set "$__nrq_se_name" engine "$OPTARG" ;; *) __nrq_se_bad=1; break ;; esac ;;
+            n) data.map.set "$__nrq_se_name" trust_env 0 ;;
+            N) data.map.set "$__nrq_se_name" trust_env 1 ;;
+            b)
+                if shlibs.isvarname "$OPTARG" && data.map.ismap "$OPTARG"; then
+                    __net_requests_keys "$OPTARG" __nrq_se_keys
+                    while IFS= read -r __nrq_se_k; do
+                        [ -n "$__nrq_se_k" ] || continue
+                        data.map.get "$OPTARG" "$__nrq_se_k" __nrq_se_v
+                        __net_requests_ckset "$__nrq_se_name" "$__nrq_se_k" "$__nrq_se_v"
+                    done <<__NRQ_EOF__
+$__nrq_se_keys
+__NRQ_EOF__
+                else
+                    __nrq_se_l="$OPTARG;"
+                    while [ -n "$__nrq_se_l" ]; do
+                        str.trim "${__nrq_se_l%%;*}" __nrq_se_v
+                        __nrq_se_l=${__nrq_se_l#*;}
+                        case $__nrq_se_v in ?*=*) __net_requests_ckset "$__nrq_se_name" "${__nrq_se_v%%=*}" "${__nrq_se_v#*=}" ;; esac
+                    done
+                fi
+                ;;
+            *) __nrq_se_bad=1; break ;;
+        esac
+    done
+    [ $((OPTIND - 1)) -eq $# ] || __nrq_se_bad=1
+    if [ "$__nrq_se_bad" = 1 ]; then
+        OPTIND=$__nrq_se_oi
+        [ "$__nrq_se_new" = 0 ] || __net_requests_closesession "$__nrq_se_name"
+        return 2
+    fi
+    OPTIND=$__nrq_se_oi
+    return 0
+}

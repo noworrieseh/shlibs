@@ -6,7 +6,8 @@
 # which take longer than servers wait, so they run after the handshake (and can run in a
 # background subshell while requests go on); net.tls.close.  net.tls.fetch is one request on top of them.
 # TLS_DEBUG=1 prints timings to stderr.  Written for bash 4.3+: an older bash gets the stubs.
-if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/net/tls/session"; return; fi
+#if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/net/tls/session"; return; fi
+if shlibs.bashbefore 4 3; then return 1; fi
 
 shlibs.import crypto.util crypto.hash.sha256 crypto.hash.hmac crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
 shlibs.import crypto.x509.verify net.tcp.open net.tcp.close net.tcp.recv

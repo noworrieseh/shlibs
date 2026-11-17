@@ -1,5 +1,5 @@
 
-shlibs.import data.array data.map str.lower str.base64enc net.tcp.deadline net.tcp.exchange net.tls.tlsexchange
+shlibs.import data.array data.map str.lower str.base64enc net.tcp.deadline net.tcp.exchange net.tls.openssl
 shlibs.import cmd.cat cmd.wc cmd.mktemp shlibs.printf time.now str.upper
 shlibs.import net.http.parseurl net.http.resolve net.http.cleanup net.http.header
 
@@ -41,7 +41,7 @@ shlibs.import net.http.parseurl net.http.resolve net.http.cleanup net.http.heade
 #                 the responses, and net.http.close when done
 #   -v            show the request and the response status on stderr
 #
-# One file for every shell: the transport is net.tcp.exchange or net.tls.tlsexchange; the response is
+# One file for every shell: the transport is net.tcp.exchange or net.tls.openssl; the response is
 # split with read on a descriptor and cmd.cat, chunked bodies are decoded with dd.
 
 shlibs.printf __net_http_cr '\r'
@@ -404,7 +404,7 @@ __HTTP_EOF__
             set -- "$@" -x "$__net_http_u_host:$__net_http_u_port"
             __net_http_parse "$__net_http_once_url"
         fi
-        net.tls.tlsexchange "$@" "$__net_http_u_host" "$__net_http_u_port" "$__net_http_reqf" "$__net_http_raw" || {
+        net.tls.openssl "$@" "$__net_http_u_host" "$__net_http_u_port" "$__net_http_reqf" "$__net_http_raw" || {
             __net_http_fail "${__net_http_neterr:-TLS connection to $__net_http_u_host:$__net_http_u_port failed}"
             return 1
         }

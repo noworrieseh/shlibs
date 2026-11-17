@@ -1,0 +1,136 @@
+
+shlibs.import data.map.get data.map.set data.map.delete data.map.keys str.lower str.trim
+shlibs.import net.http.parsedate net.tcp.deadline net.requests._util
+
+# (internal to lib/net/requests) a session's cookie jar, the map SESSION__ck, as requests keeps
+# session.cookies: cookies the server sets are stored there and sent with every later request
+# they match.  Key "DOMAIN;PATH;NAME" (none of the three can hold a ";", and map keys cannot hold
+# white space), value "VALUE<tab>SECURE<tab>EXPIRES<tab>HOSTONLY":
+# SECURE and HOSTONLY are 0 or 1, EXPIRES epoch seconds (0 for a session cookie).  An empty
+# DOMAIN (a cookie set with net.requests.session -b) matches every host.
+#
+#   __net_requests_ckheader SESSION HOST PATH SCHEME VAR   the Cookie header value for a request
+#   __net_requests_ckstore SESSION HOST PATH HEADERS       store the Set-Cookie lines of HEADERS
+#   __net_requests_ckset SESSION NAME VALUE                a cookie for every host (-b)
+
+__net_requests_cknow() { # VAR: now, in epoch seconds
+    __net_tcp_now_ms
+    eval "$1=\$((__net_tcp_now / 1000))"
+}
+
+__net_requests_ckheader() {
+    local __nrq_ch_keys __nrq_ch_k __nrq_ch_v __nrq_ch_d __nrq_ch_p __nrq_ch_n __nrq_ch_r
+    local __nrq_ch_val __nrq_ch_sec __nrq_ch_exp __nrq_ch_ho __nrq_ch_host __nrq_ch_now __nrq_ch_out=
+    __net_requests_keys "${1}__ck" __nrq_ch_keys
+    if [ -z "$__nrq_ch_keys" ]; then
+        eval "$5="
+        return 0
+    fi
+    __net_requests_cknow __nrq_ch_now
+    str.lower "$2" __nrq_ch_host
+    while IFS= read -r __nrq_ch_k; do
+        [ -n "$__nrq_ch_k" ] || continue
+        __nrq_ch_d=${__nrq_ch_k%%;*}
+        __nrq_ch_r=${__nrq_ch_k#*;}
+        __nrq_ch_p=${__nrq_ch_r%%;*}
+        __nrq_ch_n=${__nrq_ch_r#*;}
+        data.map.get "${1}__ck" "$__nrq_ch_k" __nrq_ch_v
+        __nrq_ch_val=${__nrq_ch_v%%"$__net_requests_tab"*}
+        __nrq_ch_r=${__nrq_ch_v#*"$__net_requests_tab"}
+        __nrq_ch_sec=${__nrq_ch_r%%"$__net_requests_tab"*}
+        __nrq_ch_r=${__nrq_ch_r#*"$__net_requests_tab"}
+        __nrq_ch_exp=${__nrq_ch_r%%"$__net_requests_tab"*}
+        __nrq_ch_ho=${__nrq_ch_r#*"$__net_requests_tab"}
+        if [ "$__nrq_ch_exp" != 0 ] && [ "$__nrq_ch_exp" -le "$__nrq_ch_now" ]; then
+            data.map.delete "${1}__ck" "$__nrq_ch_k"
+            continue
+        fi
+        if [ -n "$__nrq_ch_d" ] && [ "$__nrq_ch_host" != "$__nrq_ch_d" ]; then
+            [ "$__nrq_ch_ho" = 0 ] || continue
+            case $__nrq_ch_host in *".$__nrq_ch_d") ;; *) continue ;; esac
+        fi
+        if [ "$3" != "$__nrq_ch_p" ]; then
+            case $3 in "$__nrq_ch_p"*) ;; *) continue ;; esac
+            case $__nrq_ch_p in
+                */) ;;
+                *) case $3 in "$__nrq_ch_p/"*) ;; *) continue ;; esac ;;
+            esac
+        fi
+        [ "$__nrq_ch_sec" = 0 ] || [ "$4" = https ] || continue
+        __nrq_ch_out="$__nrq_ch_out${__nrq_ch_out:+; }$__nrq_ch_n=$__nrq_ch_val"
+    done <<__NRQ_EOF__
+$__nrq_ch_keys
+__NRQ_EOF__
+    eval "$5=\$__nrq_ch_out"
+}
+
+__net_requests_ckstore() {
+    local __nrq_cs_l __nrq_cs_n __nrq_cs_c __nrq_cs_pair __nrq_cs_name __nrq_cs_val __nrq_cs_dom
+    local __nrq_cs_path __nrq_cs_sec __nrq_cs_exp __nrq_cs_age __nrq_cs_ho __nrq_cs_rest __nrq_cs_a
+    local __nrq_cs_al __nrq_cs_host __nrq_cs_dpath __nrq_cs_now= __nrq_cs_e
+    case $4 in *[Ss][Ee][Tt]-[Cc][Oo][Oo][Kk][Ii][Ee]:*) ;; *) return 0 ;; esac
+    str.lower "$2" __nrq_cs_host
+    __nrq_cs_dpath=${3%/*}
+    [ -n "$__nrq_cs_dpath" ] || __nrq_cs_dpath=/
+    while IFS= read -r __nrq_cs_l; do
+        case $__nrq_cs_l in *:*) ;; *) continue ;; esac
+        str.lower "${__nrq_cs_l%%:*}" __nrq_cs_n
+        [ "$__nrq_cs_n" = set-cookie ] || continue
+        str.trim "${__nrq_cs_l#*:}" __nrq_cs_c
+        __nrq_cs_pair=${__nrq_cs_c%%;*}
+        case $__nrq_cs_pair in *=*) ;; *) continue ;; esac
+        str.trim "${__nrq_cs_pair%%=*}" __nrq_cs_name
+        str.trim "${__nrq_cs_pair#*=}" __nrq_cs_val
+        [ -n "$__nrq_cs_name" ] || continue
+        __nrq_cs_dom=$__nrq_cs_host __nrq_cs_ho=1 __nrq_cs_path=$__nrq_cs_dpath
+        __nrq_cs_sec=0 __nrq_cs_exp=0 __nrq_cs_age=
+        __nrq_cs_rest=$__nrq_cs_c
+        while :; do
+            case $__nrq_cs_rest in *';'*) __nrq_cs_rest=${__nrq_cs_rest#*;} ;; *) break ;; esac
+            str.trim "${__nrq_cs_rest%%;*}" __nrq_cs_a
+            str.lower "$__nrq_cs_a" __nrq_cs_al
+            case $__nrq_cs_al in
+                domain=*)
+                    __nrq_cs_e=${__nrq_cs_al#*=}
+                    __nrq_cs_e=${__nrq_cs_e#.}
+                    [ -n "$__nrq_cs_e" ] || continue
+                    case $__nrq_cs_host in
+                        "$__nrq_cs_e"|*".$__nrq_cs_e") __nrq_cs_dom=$__nrq_cs_e __nrq_cs_ho=0 ;;
+                        *) continue 2 ;;    # a domain the host is not in: the cookie is refused
+                    esac
+                    ;;
+                path=/*) __nrq_cs_path=${__nrq_cs_a#*=} ;;
+                secure) __nrq_cs_sec=1 ;;
+                max-age=*) __nrq_cs_age=${__nrq_cs_a#*=} ;;
+                expires=*)
+                    if net.http.parsedate "${__nrq_cs_a#*=}" __nrq_cs_e; then
+                        __nrq_cs_exp=$__nrq_cs_e
+                        [ "$__nrq_cs_exp" != 0 ] || __nrq_cs_exp=1
+                    fi
+                    ;;
+            esac
+        done
+        [ -n "$__nrq_cs_now" ] || __net_requests_cknow __nrq_cs_now
+        case ${__nrq_cs_age#-} in
+            ''|*[!0123456789]*) ;;
+            *)
+                if [ "$__nrq_cs_age" -le 0 ]; then __nrq_cs_exp=1; else __nrq_cs_exp=$((__nrq_cs_now + __nrq_cs_age)); fi
+                ;;
+        esac
+        case $__nrq_cs_path$__nrq_cs_name in *[[:space:]\;]*) continue ;; esac   # not storable as a key
+        __nrq_cs_n="$__nrq_cs_dom;$__nrq_cs_path;$__nrq_cs_name"
+        if [ "$__nrq_cs_exp" != 0 ] && [ "$__nrq_cs_exp" -le "$__nrq_cs_now" ]; then
+            data.map.delete "${1}__ck" "$__nrq_cs_n"
+            continue
+        fi
+        data.map.set "${1}__ck" "$__nrq_cs_n" \
+            "$__nrq_cs_val$__net_requests_tab$__nrq_cs_sec$__net_requests_tab$__nrq_cs_exp$__net_requests_tab$__nrq_cs_ho"
+    done <<__NRQ_EOF__
+$4
+__NRQ_EOF__
+    return 0
+}
+
+__net_requests_ckset() {
+    data.map.set "${1}__ck" ";/;$2" "$3${__net_requests_tab}0${__net_requests_tab}0${__net_requests_tab}0"
+}

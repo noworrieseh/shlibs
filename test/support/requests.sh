@@ -1,0 +1,44 @@
+# (not a test) helpers for the lib/net/requests tests; they use python3 (and openssl for https), and
+# the tests skip without them.
+#
+#   rq_server             start test/support/requests_server.py (keep-alive), port in RQ_PORT
+#   rq_https_server       the same over TLS 1.3 with the test CA's leaf (make_certs: ca.pem), port in RQ_TLS_PORT
+#   rq_stop               stop them (call it from teardown)
+#   rq_need               status 0 (and the test is skipped) when python3 is missing: `rq_need && return 0`
+#   RQ_NL                 a newline
+#   rq_u PATH             http://127.0.0.1:RQ_PORT/PATH;   rq_s PATH  https://localhost:RQ_TLS_PORT/PATH
+. "$TEST_ROOT/test/support/net.sh"
+PYTHONDONTWRITEBYTECODE=1; export PYTHONDONTWRITEBYTECODE   # no __pycache__ in test/support
+. "$TEST_ROOT/test/support/certs.sh"
+RQ_NL='
+'
+
+__rq_start() { # PORTFILE PIDVAR PORTVAR ARGS...
+    __rq_pf=$1 __rq_pv=$2 __rq_portv=$3
+    shift 3
+    rm -f "$__rq_pf"
+    python3 -u "$TEST_ROOT/test/support/requests_server.py" "$@" >"$__rq_pf" 2>/dev/null &
+    eval "$__rq_pv=\$!"
+    __rq_n=0
+    while [ "$__rq_n" -lt 200 ]; do
+        if [ -s "$__rq_pf" ]; then
+            eval "$__rq_portv=\$(head -1 \"\$__rq_pf\")"
+            return 0
+        fi
+        sleep 0.02
+        __rq_n=$((__rq_n + 1))
+    done
+    return 1
+}
+# TMPDIR is the test's directory, so this library's temporary directory goes with it (in zsh a test's
+# subshell ends without running the zshexit hook that fs.file.cleanup uses)
+rq_server() { TMPDIR=$TEST_DIR; export TMPDIR; __rq_start "$TEST_DIR/rq.port" RQ_PID RQ_PORT; }
+rq_https_server() { make_certs && __rq_start "$TEST_DIR/rqs.port" RQ_TLS_PID RQ_TLS_PORT --tls leaf.pem leaf.key; }
+rq_stop() {
+    [ -z "${RQ_PID:-}" ] || { kill "$RQ_PID" 2>/dev/null; wait "$RQ_PID" 2>/dev/null; RQ_PID=; }
+    [ -z "${RQ_TLS_PID:-}" ] || { kill "$RQ_TLS_PID" 2>/dev/null; wait "$RQ_TLS_PID" 2>/dev/null; RQ_TLS_PID=; }
+    return 0
+}
+rq_need() { net_have_python && return 1; skip_on "$TEST_SHELL" "python3 is needed for the test server"; return 0; }
+rq_u() { printf 'http://127.0.0.1:%s%s' "$RQ_PORT" "$1"; }
+rq_s() { printf 'https://localhost:%s%s' "$RQ_TLS_PORT" "$1"; }

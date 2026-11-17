@@ -1,0 +1,17 @@
+# math.abs X [OUTVAR]
+#
+# Returns the absolute value of X.  Works by stripping a leading '-' sign,
+# covering both integers and decimals.
+
+__math_abs() {
+    [ $# -eq 1 ] || return 2
+    local __ma_x="$1"
+    case "$__ma_x" in
+        -[0-9.]*)
+            shlibs.retvar "$2" "${__ma_x#-}"
+            ;;
+        *)
+            shlibs.retvar "$2" "$__ma_x"
+            ;;
+    esac
+}

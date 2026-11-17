@@ -18,4 +18,4 @@ __shlibs_optiondone() {
     eval "$__od_last"
 }
 
-optiondone() { __shlibs_optiondone "$@"; }
+#optiondone() { __shlibs_optiondone "$@"; }

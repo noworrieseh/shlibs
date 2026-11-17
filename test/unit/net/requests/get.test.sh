@@ -1,0 +1,83 @@
+# import: net.requests
+# import: data.map
+. "$TEST_ROOT/test/support/requests.sh"
+
+setup() { net_have_python && rq_server; }
+teardown() { rq_stop; }
+g() { data.map.get r "$1" v; }
+
+test_get_text() {
+    rq_need && return 0
+    net.requests.get "$(rq_u /)" r; assert_eq 0 $?
+    g status_code; assert_eq 200 "$v"
+    g reason; assert_eq OK "$v"
+    g ok; assert_eq 1 "$v"
+    g size; assert_eq 26 "$v"
+    net.requests.text r t; assert_eq 'hello from bashcurl tests
+' "$t"
+}
+test_params_map_and_string() {
+    rq_need && return 0
+    data.map.global P; data.map.set P q 'a b&c'
+    net.requests.get -p P "$(rq_u /query)" r; net.requests.text r t; assert_eq 'q=a%20b%26c
+' "$t"
+    net.requests.get -p 'x=1' "$(rq_u '/query?y=2')" r; net.requests.text r t; assert_eq 'y=2&x=1
+' "$t"
+}
+test_follows_redirects() {
+    rq_need && return 0
+    net.requests.get "$(rq_u /redirect)" r
+    g url; assert_eq "$(rq_u /final)" "$v"
+    g history; assert_eq "302 $(rq_u /redirect)
+" "$v"
+    net.requests.get -R "$(rq_u /redirect)" r
+    g status_code; assert_eq 302 "$v"
+}
+test_redirect_limit() {
+    rq_need && return 0
+    net.requests.session S -M 3
+    net.requests.get -s S "$(rq_u /redirect/loop)" r; assert_eq 1 $?
+    g error_type; assert_eq TooManyRedirects "$v"
+    net.requests.close S
+}
+test_http_error_is_a_response() {
+    rq_need && return 0
+    net.requests.get "$(rq_u /status/404)" r; assert_eq 0 $?
+    g ok; assert_eq 0 "$v"
+}
+test_connection_refused() {
+    net.requests.get http://127.0.0.1:1/ r; assert_eq 1 $?
+    g error_type; assert_eq ConnectionError "$v"
+    g error; assert_contains "$v" 'failed to connect'
+}
+test_bad_url() {
+    net.requests.get ftp://x/ r; assert_eq 1 $?
+    g error_type; assert_eq InvalidURL "$v"
+}
+test_bad_arguments() {
+    assert_rc 2 'net.requests.get'
+    assert_rc 2 'net.requests.get http://x/'
+    assert_rc 2 "net.requests.get http://x/ 'bad name'"
+    assert_rc 2 'net.requests.get -Q http://x/ r'
+    assert_rc 2 'net.requests.get -s NOSESSION http://x/ r'
+    assert_rc 2 'net.requests.get -t abc http://x/ r'
+}
+test_binary_body_to_file() {
+    rq_need && return 0
+    net.requests.get -o out.bin "$(rq_u /binary)" r
+    g body; assert_eq out.bin "$v"
+    assert_eq 6 "$(wc -c <out.bin | tr -d ' ')"
+    assert_eq '00 01 02 ff 41 00' "$(od -An -tx1 out.bin | tr -s ' ' | sed 's/^ //;s/ $//')"
+}
+
+test_perf() {
+    rq_need && return 0
+    net.requests.session S
+    net.requests.get -s S "$(rq_u /)" r
+    case $TEST_SHELL in
+        sh|bash3) _budget=250000 ;;   # the portable map and dd; sh also runs nc (once) and perl's clock
+        *) _budget=50000 ;;
+    esac
+    assert_perf "$_budget" 10 "net.requests.get -s S $(rq_u /) r" 'a GET on a kept connection'
+    net.requests.close S
+}

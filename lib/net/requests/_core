@@ -1,0 +1,530 @@
+
+shlibs.import data.map str.lower str.upper str.trim str.base64enc cmd.cat fs.file.size
+shlibs.import net.tcp.deadline net.http.parseurl net.http.resolve
+shlibs.import net.requests._util net.requests._fd net.requests._conn net.requests._cookies
+
+# (internal to lib/net/requests) sessions and the request engine that every verb calls.
+#
+#   __net_requests_newsession NAME            make the maps of a session (see session)
+#   __net_requests_closesession NAME          close its connections and remove its maps
+#   __net_requests_main METHOD [OPTIONS] URL RESPVAR   one request and its redirects (see request)
+#
+# A session is three data.map maps: NAME (settings, and its open connections under "conn:KEY"),
+# NAME__hdr (its headers, keyed by lower-case name) and NAME__ck (its cookie jar, see _cookies).
+# A request without -s runs on a session of its own, closed before it returns, as requests.get()
+# does.  The one global is __net_requests_tls_owner: lib/net/tls has a single connection for the
+# whole shell, and this says which session's connection it is, so another session never sends on it.
+
+__net_requests_tls_owner=${__net_requests_tls_owner-}
+
+__net_requests_newsession() {
+    data.map.global "$1" || return 1
+    data.map.global "${1}__hdr" || { data.map.undeclare "$1"; return 1; }
+    data.map.global "${1}__ck" || { data.map.undeclare "$1"; data.map.undeclare "${1}__hdr"; return 1; }
+    data.map.set "$1" _type session
+    data.map.set "$1" verify 1
+    data.map.set "$1" timeout ''
+    data.map.set "$1" max_redirects 30
+    data.map.set "$1" trust_env 1
+    data.map.set "$1" engine openssl
+    data.map.set "$1" auth ''
+    data.map.set "$1" proxy_http ''
+    data.map.set "$1" proxy_https ''
+    data.map.set "$1" conns ''
+    data.map.set "$1" _slots 0        # connection slots handed out (their FIFO names); _free: given back
+    data.map.set "$1" _free ''
+    data.map.set "${1}__hdr" user-agent 'User-Agent: shlibs-requests/1.0'
+    data.map.set "${1}__hdr" accept 'Accept: */*'
+    data.map.set "${1}__hdr" connection 'Connection: keep-alive'
+}
+
+# __net_requests_dropconn SESSION KEY CONN   close CONN, forget it, and give its slot back
+__net_requests_dropconn() {
+    local __nrq_dc_f
+    case $3 in
+        tls\ *) [ "$__net_requests_tls_owner" != "$1|$2" ] || { __net_requests_conn_close "$3"; __net_requests_tls_owner=; } ;;
+        *)
+            __net_requests_conn_close "$3"
+            data.map.get "$1" _free __nrq_dc_f
+            data.map.set "$1" _free "$__nrq_dc_f${3##*.} "
+            ;;
+    esac
+    data.map.delete "$1" "conn:$2"
+}
+
+# __net_requests_slot SESSION VAR   the path prefix for a new connection's files (see _conn): a slot
+# a closed connection gave back, else a new one.  SESSION.SLOT in the library's directory.
+__net_requests_slot() {
+    local __nrq_sl_f __nrq_sl_n __nrq_sl_d
+    data.map.get "$1" _free __nrq_sl_f
+    if [ -n "$__nrq_sl_f" ]; then
+        __nrq_sl_n=${__nrq_sl_f%% *}
+        data.map.set "$1" _free "${__nrq_sl_f#* }"
+    else
+        data.map.get "$1" _slots __nrq_sl_n
+        data.map.set "$1" _slots $((__nrq_sl_n + 1))
+    fi
+    __net_requests_tmpdir __nrq_sl_d || return 1
+    eval "$2=\"\$__nrq_sl_d/\$1.\$__nrq_sl_n\""
+}
+
+__net_requests_closesession() {
+    local __nrq_cl_keys __nrq_cl_k __nrq_cl_c
+    data.map.get "$1" conns __nrq_cl_keys
+    while IFS= read -r __nrq_cl_k; do
+        [ -n "$__nrq_cl_k" ] || continue
+        data.map.get "$1" "conn:$__nrq_cl_k" __nrq_cl_c
+        [ -z "$__nrq_cl_c" ] || __net_requests_dropconn "$1" "$__nrq_cl_k" "$__nrq_cl_c"
+    done <<__NRQ_EOF__
+$__nrq_cl_keys
+__NRQ_EOF__
+    data.map.undeclare "${1}__ck"
+    data.map.undeclare "${1}__hdr"
+    data.map.undeclare "$1"
+}
+
+# __net_requests_fail RESP TYPE MESSAGE   record why a request failed (requests' exception names:
+# ConnectionError, Timeout, SSLError, TooManyRedirects, InvalidURL, InvalidProxyURL); status 1
+__net_requests_fail() {
+    data.map.set "$1" error_type "$2"
+    data.map.set "$1" error "$3"
+    return 1
+}
+
+# __net_requests_tlsopen SESSION KEY HOST PORT VERIFY CONNVAR ERRTYPEVAR ERRVAR   a connection through
+# the pure-bash TLS engine (lib/net/tls, imported here on first use, so its functions are called
+# by their __net_tls_ names).  The certificate is checked before the first request, once per
+# connection: it takes seconds, so the connection is worth keeping.
+__net_requests_tlsopen() {
+    local __nrq_to_ca= __nrq_to_k=0
+    shlibs.import net.tls 2>/dev/null
+    if ! command -v __net_tls_open >/dev/null 2>&1; then
+        eval "$7=ConnectionError $8='the bash TLS engine (lib/net/tls) is not available in this shell'"
+        return 1
+    fi
+    case $5 in
+        0) __nrq_to_k=1 ;;
+        1) eval "$7=SSLError $8='the bash TLS engine has no trust store: give a CA file (-C) or -k'"; return 1 ;;
+        *) __nrq_to_ca=$5 ;;
+    esac
+    [ -z "$__net_requests_tls_owner" ] || __net_tls_close
+    __net_requests_tls_owner=
+    if ! __net_tls_open "$3" "$4" "$3" "$__nrq_to_ca" "$__nrq_to_k" 2>/dev/null; then
+        eval "$7=ConnectionError $8=\"\${TLS_ERROR:-TLS connection to \$3:\$4 failed}\""
+        return 1
+    fi
+    if [ "$__nrq_to_k" = 0 ] && ! __net_tls_verify 2>/dev/null; then
+        __net_tls_close
+        eval "$7=SSLError $8=\"\${TLS_ERROR:-certificate check failed}\""
+        return 1
+    fi
+    __net_requests_tls_owner="$1|$2"
+    eval "$6='tls 0 0 0 -'"
+}
+
+# __net_requests_exchange SESSION KEY KIND HOST PORT VERIFY TLSPROXY TIMEOUT METHOD HEAD BODY BODYFILE
+#                         RESP BODYOUT
+# Send one request on the session's connection for KEY (opened when there is none, or when the
+# kept one is gone) and read the response into RESP and BODYOUT.  A kept connection that turns
+# out to be closed (nothing at all came back) is replaced once, for the idempotent methods, as
+# urllib3 does with a dropped pooled connection.  Status 1 with RESP's error set.
+__net_requests_exchange() {
+    local __nrq_x_s=$1 __nrq_x_key=$2 __nrq_x_kind=$3 __nrq_x_host=$4 __nrq_x_port=$5 __nrq_x_ver=$6
+    local __nrq_x_tp=$7 __nrq_x_to=$8 __nrq_x_m=$9
+    shift 9
+    local __nrq_x_head=$1 __nrq_x_body=$2 __nrq_x_bf=$3 __nrq_x_resp=$4 __nrq_x_out=$5
+    local __nrq_x_conn __nrq_x_fresh __nrq_x_try=0 __nrq_x_err __nrq_x_et __nrq_x_rc __nrq_x_got
+    local __nrq_x_wd __nrq_x_flag __nrq_x_rfd __nrq_x_list __nrq_x_reuse __nrq_x_req __nrq_x_raw __nrq_x_fd __nrq_x_d
+    while :; do
+        __nrq_x_err= __nrq_x_et=ConnectionError __nrq_x_wd= __nrq_x_flag= __nrq_x_fresh=0
+        data.map.get "$__nrq_x_s" "conn:$__nrq_x_key" __nrq_x_conn
+        if [ -n "$__nrq_x_conn" ]; then
+            if [ "$__nrq_x_kind" = tls ]; then
+                if [ "$__net_requests_tls_owner" != "$__nrq_x_s|$__nrq_x_key" ] || ! __net_tls_isopen; then
+                    __net_requests_dropconn "$__nrq_x_s" "$__nrq_x_key" "$__nrq_x_conn"
+                    __nrq_x_conn=
+                fi
+            elif ! __net_requests_conn_alive "$__nrq_x_conn"; then
+                __net_requests_dropconn "$__nrq_x_s" "$__nrq_x_key" "$__nrq_x_conn"
+                __nrq_x_conn=
+            fi
+        fi
+        if [ -z "$__nrq_x_conn" ]; then
+            if [ "$__nrq_x_kind" = tls ]; then
+                __net_requests_tlsopen "$__nrq_x_s" "$__nrq_x_key" "$__nrq_x_host" "$__nrq_x_port" "$__nrq_x_ver" \
+                    __nrq_x_conn __nrq_x_et __nrq_x_err || { __net_requests_fail "$__nrq_x_resp" "$__nrq_x_et" "$__nrq_x_err"; return 1; }
+            else
+                __net_requests_slot "$__nrq_x_s" __nrq_x_d ||
+                    { __net_requests_fail "$__nrq_x_resp" ConnectionError 'could not create a temporary directory'; return 1; }
+                __net_requests_conn_open "$__nrq_x_kind" "$__nrq_x_host" "$__nrq_x_port" "$__nrq_x_ver" "$__nrq_x_tp" \
+                    "$__nrq_x_d" __nrq_x_conn __nrq_x_err || {
+                        data.map.get "$__nrq_x_s" _free __nrq_x_list
+                        data.map.set "$__nrq_x_s" _free "$__nrq_x_list${__nrq_x_d##*.} "
+                        __net_requests_fail "$__nrq_x_resp" ConnectionError "$__nrq_x_err"
+                        return 1
+                    }
+            fi
+            __nrq_x_fresh=1
+            data.map.set "$__nrq_x_s" "conn:$__nrq_x_key" "$__nrq_x_conn"
+            data.map.get "$__nrq_x_s" conns __nrq_x_list
+            case $__net_requests_nl$__nrq_x_list in
+                *"$__net_requests_nl$__nrq_x_key$__net_requests_nl"*) ;;
+                *) data.map.set "$__nrq_x_s" conns "$__nrq_x_list$__nrq_x_key$__net_requests_nl" ;;
+            esac
+        fi
+        if [ "$__nrq_x_kind" = tls ]; then
+            # lib/net/tls takes the request from a file and gives back the response's bytes, framed
+            __net_requests_tmpdir __nrq_x_d
+            # (the directory is the library's own, mode 700, and lib/net/tls has one connection:
+            # fixed names are safe, and cost no cmd.mktemp)
+            __nrq_x_req=$__nrq_x_d/tls.req __nrq_x_raw=$__nrq_x_d/tls.raw
+            printf '%s' "$__nrq_x_head$__nrq_x_body" >"$__nrq_x_req"
+            [ -z "$__nrq_x_bf" ] || cmd.cat "$__nrq_x_bf" >>"$__nrq_x_req"
+            __nrq_x_got=0
+            [ "$__nrq_x_m" != HEAD ] || __nrq_x_got=1
+            if __net_tls_exchange "$__nrq_x_req" "$__nrq_x_raw" "$__nrq_x_got" 2>/dev/null; then
+                __nrq_x_rc=1
+                if __net_requests_fdopen __nrq_x_fd r "$__nrq_x_raw"; then
+                    __net_requests_recv "$__nrq_x_fd" "$__nrq_x_m" "$__nrq_x_resp" "$__nrq_x_out" __nrq_x_err
+                    __nrq_x_rc=$?
+                    __net_requests_fdclose "$__nrq_x_fd"
+                fi
+                [ "$TLS_REUSABLE" = 1 ] || data.map.set "$__nrq_x_resp" _reuse 0
+            else
+                __nrq_x_rc=1
+                __nrq_x_err=${TLS_ERROR:-TLS exchange failed}
+                data.map.set "$__nrq_x_resp" _got 1
+                [ "${TLS_GOT:-1}" != 0 ] || data.map.set "$__nrq_x_resp" _got 0
+            fi
+            rm -f "$__nrq_x_req" "$__nrq_x_raw"
+        else
+            __nrq_x_rfd=${__nrq_x_conn#* }
+            __nrq_x_rfd=${__nrq_x_rfd%% *}
+            if [ -n "$__nrq_x_to" ]; then
+                __nrq_x_flag=${__nrq_x_conn#* * * * }.timedout
+                __nrq_x_d=${__nrq_x_conn#* * * }
+                __nrq_x_d=${__nrq_x_d%% *}
+                __net_requests_watch_start "$__nrq_x_d" "$__nrq_x_to" "$__nrq_x_flag" __nrq_x_wd
+            fi
+            if __net_requests_conn_send "$__nrq_x_conn" "$__nrq_x_head" "$__nrq_x_body" "$__nrq_x_bf"; then
+                __net_requests_recv "$__nrq_x_rfd" "$__nrq_x_m" "$__nrq_x_resp" "$__nrq_x_out" __nrq_x_err
+                __nrq_x_rc=$?
+            else
+                __nrq_x_rc=1
+                __nrq_x_err='failed writing the request'
+                data.map.set "$__nrq_x_resp" _got 0
+            fi
+            [ -z "$__nrq_x_wd" ] || __net_requests_watch_stop "$__nrq_x_wd"
+            if [ -n "$__nrq_x_flag" ] && [ -e "$__nrq_x_flag" ]; then
+                __net_requests_dropconn "$__nrq_x_s" "$__nrq_x_key" "$__nrq_x_conn"
+                __net_requests_fail "$__nrq_x_resp" Timeout "no response within $__nrq_x_to seconds from $__nrq_x_host:$__nrq_x_port"
+                return 1
+            fi
+        fi
+        if [ "$__nrq_x_rc" = 0 ]; then
+            data.map.get "$__nrq_x_resp" _reuse __nrq_x_reuse
+            [ "$__nrq_x_reuse" = 1 ] || __net_requests_dropconn "$__nrq_x_s" "$__nrq_x_key" "$__nrq_x_conn"
+            return 0
+        fi
+        data.map.get "$__nrq_x_resp" _got __nrq_x_got
+        if [ "$__nrq_x_fresh" = 1 ] && [ "$__nrq_x_got" = 0 ]; then
+            # nothing ever came on a new connection: it did not connect (openssl says why)
+            __nrq_x_err="failed to connect to $__nrq_x_host:$__nrq_x_port"
+            case $__nrq_x_conn in
+                openssl\ *)
+                    if [ -s "${__nrq_x_conn#* * * * }.err" ]; then
+                        __nrq_x_d=
+                        while IFS= read -r __nrq_x_raw; do
+                            case $__nrq_x_raw in *[Vv]erif*|*certificate*|*alert*|*SSL*|*ssl*) __nrq_x_d=$__nrq_x_raw; break ;; esac
+                        done <"${__nrq_x_conn#* * * * }.err"
+                        if [ -n "$__nrq_x_d" ]; then
+                            __nrq_x_et=SSLError
+                            __nrq_x_err="TLS failure with $__nrq_x_host:$__nrq_x_port: $__nrq_x_d"
+                        fi
+                    fi
+                    ;;
+            esac
+        fi
+        __net_requests_dropconn "$__nrq_x_s" "$__nrq_x_key" "$__nrq_x_conn"
+        if [ "$__nrq_x_fresh" = 0 ] && [ "$__nrq_x_got" = 0 ] && [ "$__nrq_x_try" = 0 ]; then
+            case $__nrq_x_m in
+                GET|HEAD|OPTIONS|PUT|DELETE|TRACE) __nrq_x_try=1; continue ;;
+            esac
+        fi
+        __net_requests_fail "$__nrq_x_resp" "$__nrq_x_et" "$__nrq_x_err"
+        return 1
+    done
+}
+
+# __net_requests_main METHOD [OPTIONS] URL RESPVAR   see request
+__net_requests_main() {
+    local __nrq_m=$1 __nrq_oi=$OPTIND __nrq_opt
+    shift
+    local __nrq_s= __nrq_ownsess=0 __nrq_params= __nrq_hdrs= __nrq_data= __nrq_hasdata=0 __nrq_json= __nrq_hasjson=0
+    local __nrq_file= __nrq_auth= __nrq_auth_set=0 __nrq_to= __nrq_to_set=0 __nrq_ver= __nrq_proxy= __nrq_proxy_set=0
+    local __nrq_cookies= __nrq_redir= __nrq_outfile= __nrq_stream=
+    OPTIND=1
+    while getopts ":s:p:H:d:j:f:a:t:kC:x:b:RLo:" __nrq_opt; do
+        case $__nrq_opt in
+            s) __nrq_s=$OPTARG ;;
+            p) __nrq_params=$OPTARG ;;
+            H) __nrq_hdrs="$__nrq_hdrs$OPTARG$__net_requests_nl" ;;
+            d) __nrq_data=$OPTARG; __nrq_hasdata=1 ;;
+            j) __nrq_json=$OPTARG; __nrq_hasjson=1 ;;
+            f) __nrq_file=$OPTARG ;;
+            a) __nrq_auth=$OPTARG; __nrq_auth_set=1 ;;
+            t) __nrq_to=$OPTARG; __nrq_to_set=1 ;;
+            k) __nrq_ver=0 ;;
+            C) __nrq_ver=$OPTARG ;;
+            x) __nrq_proxy=$OPTARG; __nrq_proxy_set=1 ;;
+            b) __nrq_cookies=$OPTARG ;;
+            R) __nrq_redir=0 ;;
+            L) __nrq_redir=1 ;;
+            o) __nrq_outfile=$OPTARG ;;
+            *) OPTIND=$__nrq_oi; return 2 ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+    OPTIND=$__nrq_oi
+    [ $# -eq 2 ] || return 2
+    local __nrq_url=$1 __nrq_resp=$2
+    shlibs.isvarname "$__nrq_resp" || return 2
+    case $__nrq_m in ''|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-]*) return 2 ;; esac
+    str.upper "$__nrq_m" __nrq_m
+    case $__nrq_resp in __nrq_*) return 2 ;; esac
+    if [ "$__nrq_to_set" = 1 ]; then
+        __net_tcp_secs_to_ms "$__nrq_to" || return 2
+        [ "$__net_tcp_ms" -gt 0 ] || __nrq_to=          # 0: no time limit
+    fi
+    [ "$((__nrq_hasdata + __nrq_hasjson))" -le 1 ] && { [ -z "$__nrq_file" ] || [ "$((__nrq_hasdata + __nrq_hasjson))" = 0 ]; } || return 2
+    case $__nrq_hdrs in *"$__net_requests_cr"*) return 2 ;; esac
+    if [ -n "$__nrq_s" ]; then
+        __net_requests_istype "$__nrq_s" session || return 2
+    fi
+
+    # the response map: a fresh one, or one of ours emptied (its body file removed)
+    local __nrq_v __nrq_bodyf= __nrq_d
+    if __net_requests_istype "$__nrq_resp" response; then
+        data.map.clear "$__nrq_resp"     # its body file is used again (same name), emptied when the reply comes
+    elif data.map.ismap "$__nrq_resp"; then
+        data.map.clear "$__nrq_resp"
+    else
+        data.map.global "$__nrq_resp" || return 2
+    fi
+    data.map.set "$__nrq_resp" _type response
+    data.map.set "$__nrq_resp" status_code ''
+    data.map.set "$__nrq_resp" ok 0
+    data.map.set "$__nrq_resp" error ''
+    data.map.set "$__nrq_resp" error_type ''
+    data.map.set "$__nrq_resp" history ''
+    data.map.set "$__nrq_resp" url "$__nrq_url"
+    data.map.set "$__nrq_resp" request_method "$__nrq_m"
+
+    if [ -n "$__nrq_file" ] && [ ! -r "$__nrq_file" ]; then
+        __net_requests_fail "$__nrq_resp" OSError "cannot read $__nrq_file"
+        return 1
+    fi
+    if [ -z "$__nrq_s" ]; then
+        __nrq_s=__nrq_session_$$
+        ! __net_requests_istype "$__nrq_s" session || __net_requests_closesession "$__nrq_s"
+        __net_requests_newsession "$__nrq_s" || return 2
+        __nrq_ownsess=1
+    fi
+    __net_requests_main_run
+    __nrq_v=$?
+    [ "$__nrq_ownsess" = 0 ] || __net_requests_closesession "$__nrq_s"
+    return "$__nrq_v"
+}
+
+# __net_requests_main_run   the body of __net_requests_main, which owns the variables (dynamic
+# scope: this is its continuation, split out so the session it made is closed on every way out)
+__net_requests_main_run() {
+    local __nrq_sv __nrq_engine __nrq_trust __nrq_max __nrq_ph __nrq_pp __nrq_body= __nrq_bfile= __nrq_blen=0 __nrq_ctype=
+    local __nrq_hasbody=0 __nrq_q __nrq_frag __nrq_cur __nrq_redirs=0 __nrq_hist= __nrq_firsthost= __nrq_scheme __nrq_host
+    local __nrq_port __nrq_path __nrq_hosthdr __nrq_hp __nrq_kind __nrq_target __nrq_chost __nrq_cport __nrq_tproxy __nrq_key
+    local __nrq_head __nrq_keys __nrq_k __nrq_l __nrq_ck __nrq_t0 __nrq_t1 __nrq_code __nrq_loc __nrq_auth64 __nrq_line __nrq_hd
+    data.map.local __nrq_u
+    data.map.local __nrq_h
+
+    data.map.get "$__nrq_s" verify __nrq_sv
+    [ -n "$__nrq_ver" ] || __nrq_ver=$__nrq_sv
+    [ "$__nrq_to_set" = 1 ] || data.map.get "$__nrq_s" timeout __nrq_to
+    [ "$__nrq_auth_set" = 1 ] || data.map.get "$__nrq_s" auth __nrq_auth
+    data.map.get "$__nrq_s" engine __nrq_engine
+    data.map.get "$__nrq_s" trust_env __nrq_trust
+    data.map.get "$__nrq_s" max_redirects __nrq_max
+    if [ "$__nrq_proxy_set" = 1 ]; then
+        __net_requests_proxyset __nrq_u "$__nrq_proxy"
+        data.map.get "$__nrq_u" proxy_http __nrq_ph
+        data.map.get "$__nrq_u" proxy_https __nrq_pp
+    else
+        data.map.get "$__nrq_s" proxy_http __nrq_ph
+        data.map.get "$__nrq_s" proxy_https __nrq_pp
+    fi
+    if [ -z "$__nrq_redir" ]; then
+        __nrq_redir=1
+        [ "$__nrq_m" != HEAD ] || __nrq_redir=0    # requests.head does not follow redirects
+    fi
+
+    # the body: json=, data= (a map is form-encoded), or a file; and the query string from params=
+    if [ "$__nrq_hasjson" = 1 ]; then
+        __nrq_body=$__nrq_json __nrq_ctype=application/json __nrq_hasbody=1
+    elif [ "$__nrq_hasdata" = 1 ]; then
+        if shlibs.isvarname "$__nrq_data" && data.map.ismap "$__nrq_data"; then
+            __nrq_ctype=application/x-www-form-urlencoded
+        fi
+        __net_requests_pairs "$__nrq_data" '&' 1 __nrq_body
+        __nrq_hasbody=1
+    elif [ -n "$__nrq_file" ]; then
+        __nrq_bfile=$__nrq_file __nrq_hasbody=1
+        fs.file.size "$__nrq_file" __nrq_blen || __nrq_blen=0
+    fi
+    [ -z "$__nrq_body" ] || __net_requests_bytelen "$__nrq_body" __nrq_blen
+    __nrq_cur=$__nrq_url
+    if [ -n "$__nrq_params" ]; then
+        __net_requests_pairs "$__nrq_params" '&' 1 __nrq_q
+        __nrq_frag=
+        case $__nrq_cur in *'#'*) __nrq_frag=#${__nrq_cur#*#}; __nrq_cur=${__nrq_cur%%#*} ;; esac
+        if [ -n "$__nrq_q" ]; then
+            case $__nrq_cur in *'?'*) __nrq_cur="$__nrq_cur&$__nrq_q" ;; *) __nrq_cur="$__nrq_cur?$__nrq_q" ;; esac
+        fi
+        __nrq_cur=$__nrq_cur$__nrq_frag
+    fi
+    __net_requests_tmpdir __nrq_d || { __net_requests_fail "$__nrq_resp" ConnectionError 'could not create a temporary directory'; return 1; }
+    # the body file is named after the response map: the library's directory is private (mode 700),
+    # so no cmd.mktemp is needed, and a map reused for the next request reuses its file
+    __nrq_bodyf=$__nrq_d/body.$__nrq_resp
+    : >"$__nrq_bodyf" || { __net_requests_fail "$__nrq_resp" ConnectionError 'could not create a temporary file'; return 1; }
+    data.map.set "$__nrq_resp" body "$__nrq_bodyf"
+    data.map.set "$__nrq_resp" _tmpbody 1
+    __net_tcp_now_ms
+    __nrq_t0=$__net_tcp_now
+
+    while :; do
+        data.map.set "$__nrq_resp" url "$__nrq_cur"
+        if ! net.http.parseurl "$__nrq_cur" __nrq_u 2>/dev/null; then
+            __net_requests_fail "$__nrq_resp" InvalidURL "invalid URL: $__nrq_cur"
+            return 1
+        fi
+        data.map.get __nrq_u scheme __nrq_scheme
+        data.map.get __nrq_u host __nrq_host
+        data.map.get __nrq_u port __nrq_port
+        data.map.get __nrq_u path __nrq_path
+        data.map.get __nrq_u hosthdr __nrq_hosthdr
+        [ -n "$__nrq_firsthost" ] || __nrq_firsthost=$__nrq_host
+
+        # where to connect, and how
+        if [ "$__nrq_scheme" = https ]; then
+            __net_requests_proxyfor https "$__nrq_host" "$__nrq_pp" "$__nrq_trust" __nrq_hp ||
+                { __net_requests_fail "$__nrq_resp" InvalidProxyURL "only http:// proxies are supported: $__nrq_pp"; return 1; }
+            __nrq_target=$__nrq_path __nrq_chost=$__nrq_host __nrq_cport=$__nrq_port __nrq_tproxy=$__nrq_hp
+            if [ "$__nrq_engine" = bash ]; then
+                __nrq_kind=tls
+                [ -z "$__nrq_hp" ] || { __net_requests_fail "$__nrq_resp" InvalidProxyURL 'proxies are not supported by the bash TLS engine'; return 1; }
+                [ -z "$__nrq_to" ] || { __net_requests_fail "$__nrq_resp" Timeout 'timeouts are not supported by the bash TLS engine'; return 1; }
+            else
+                __nrq_kind=openssl
+            fi
+        else
+            __net_requests_proxyfor http "$__nrq_host" "$__nrq_ph" "$__nrq_trust" __nrq_hp ||
+                { __net_requests_fail "$__nrq_resp" InvalidProxyURL "only http:// proxies are supported: $__nrq_ph"; return 1; }
+            __nrq_target=$__nrq_path __nrq_chost=$__nrq_host __nrq_cport=$__nrq_port __nrq_tproxy=
+            if [ -n "$__nrq_hp" ]; then
+                __nrq_target=http://$__nrq_hosthdr$__nrq_path
+                __nrq_chost=${__nrq_hp%:*} __nrq_cport=${__nrq_hp##*:}
+            fi
+            __nrq_kind=tcp
+            [ -z "$__nrq_to" ] || __nrq_kind=nc       # a helper process can be killed at the time limit
+        fi
+        __nrq_key="$__nrq_kind|$__nrq_chost|$__nrq_cport|$__nrq_tproxy"
+        [ "$__nrq_scheme" = http ] || __nrq_key="$__nrq_key|$__nrq_ver"
+
+        # the headers: the session's, then this request's
+        data.map.clear __nrq_h
+        __net_requests_hcopy "${__nrq_s}__hdr" __nrq_h
+        while IFS= read -r __nrq_line; do
+            [ -z "$__nrq_line" ] || __net_requests_hload __nrq_h "$__nrq_line" || return 2
+        done <<__NRQ_EOF__
+$__nrq_hdrs
+__NRQ_EOF__
+        if [ "$__nrq_hasbody" = 1 ]; then
+            [ -z "$__nrq_ctype" ] || data.map.has __nrq_h content-type || __net_requests_hset __nrq_h "Content-Type: $__nrq_ctype"
+            __net_requests_hset __nrq_h "Content-Length: $__nrq_blen"
+        else
+            data.map.delete __nrq_h content-type
+            data.map.delete __nrq_h content-length
+            case $__nrq_m in POST|PUT|PATCH) __net_requests_hset __nrq_h 'Content-Length: 0' ;; esac
+        fi
+        if [ "$__nrq_host" != "$__nrq_firsthost" ]; then
+            data.map.delete __nrq_h authorization          # not sent to another host after a redirect
+        elif [ -n "$__nrq_auth" ] && ! data.map.has __nrq_h authorization; then
+            str.base64enc "$__nrq_auth" __nrq_auth64
+            __net_requests_hset __nrq_h "Authorization: Basic $__nrq_auth64"
+        fi
+        __net_requests_ckheader "$__nrq_s" "$__nrq_host" "${__nrq_path%%\?*}" "$__nrq_scheme" __nrq_ck
+        if [ -n "$__nrq_cookies" ]; then
+            __net_requests_pairs "$__nrq_cookies" '; ' 0 __nrq_l
+            __nrq_ck="$__nrq_ck${__nrq_ck:+; }$__nrq_l"
+        fi
+        [ -z "$__nrq_ck" ] || data.map.has __nrq_h cookie || __net_requests_hset __nrq_h "Cookie: $__nrq_ck"
+        data.map.get __nrq_h host __nrq_l
+        [ -n "$__nrq_l" ] || __nrq_l="Host: $__nrq_hosthdr"
+        __nrq_head="$__nrq_m $__nrq_target HTTP/1.1$__net_requests_cr$__net_requests_nl$__nrq_l$__net_requests_cr$__net_requests_nl"
+        __net_requests_keys __nrq_h __nrq_keys
+        while IFS= read -r __nrq_k; do
+            case $__nrq_k in ''|host) continue ;; esac
+            data.map.get __nrq_h "$__nrq_k" __nrq_l
+            __nrq_head="$__nrq_head$__nrq_l$__net_requests_cr$__net_requests_nl"
+        done <<__NRQ_EOF__
+$__nrq_keys
+__NRQ_EOF__
+        __nrq_head="$__nrq_head$__net_requests_cr$__net_requests_nl"
+
+        __net_requests_exchange "$__nrq_s" "$__nrq_key" "$__nrq_kind" "$__nrq_chost" "$__nrq_cport" "$__nrq_ver" \
+            "$__nrq_tproxy" "$__nrq_to" "$__nrq_m" "$__nrq_head" "$__nrq_body" "$__nrq_bfile" "$__nrq_resp" "$__nrq_bodyf" || return 1
+        data.map.get "$__nrq_resp" headers __nrq_hd
+        __net_requests_ckstore "$__nrq_s" "$__nrq_host" "${__nrq_path%%\?*}" "$__nrq_hd"
+        data.map.get "$__nrq_resp" status_code __nrq_code
+
+        case $__nrq_redir:$__nrq_code in
+            1:301|1:302|1:303|1:307|1:308)
+                if __net_requests_hget "$__nrq_hd" location __nrq_loc; then
+                    if [ "$__nrq_redirs" -ge "$__nrq_max" ]; then
+                        __net_requests_fail "$__nrq_resp" TooManyRedirects "exceeded $__nrq_max redirects"
+                        return 1
+                    fi
+                    __nrq_hist="$__nrq_hist$__nrq_code $__nrq_cur$__net_requests_nl"
+                    net.http.resolve "$__nrq_loc" "$__nrq_cur" __nrq_cur 2>/dev/null ||
+                        { __net_requests_fail "$__nrq_resp" InvalidURL "invalid redirect: $__nrq_loc"; return 1; }
+                    # requests' rebuild_method: 303 becomes GET (but HEAD), and so do 301 and 302 after a POST
+                    case $__nrq_code:$__nrq_m in
+                        303:HEAD) ;;
+                        303:*|30[12]:POST) __nrq_m=GET __nrq_hasbody=0 __nrq_body= __nrq_bfile= __nrq_blen=0 ;;
+                    esac
+                    __nrq_redirs=$((__nrq_redirs + 1))
+                    continue
+                fi
+                ;;
+        esac
+        break
+    done
+    __net_tcp_now_ms
+    __nrq_t1=$((__net_tcp_now - __nrq_t0))
+    __net_tcp_ms_to_secs "$__nrq_t1"
+    data.map.set "$__nrq_resp" elapsed "$__net_tcp_secs"
+    data.map.set "$__nrq_resp" history "$__nrq_hist"
+    data.map.set "$__nrq_resp" request_method "$__nrq_m"
+    [ "$__nrq_code" -ge 400 ] || data.map.set "$__nrq_resp" ok 1
+    data.map.delete "$__nrq_resp" _got
+    data.map.delete "$__nrq_resp" _reuse
+    if [ -n "$__nrq_outfile" ]; then
+        if mv -f "$__nrq_bodyf" "$__nrq_outfile" 2>/dev/null; then
+            data.map.set "$__nrq_resp" body "$__nrq_outfile"
+            data.map.set "$__nrq_resp" _tmpbody 0
+        else
+            __net_requests_fail "$__nrq_resp" ConnectionError "could not write $__nrq_outfile"
+            return 1
+        fi
+    fi
+    return 0
+}

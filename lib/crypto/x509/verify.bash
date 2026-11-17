@@ -5,7 +5,8 @@
 # module uses the internal functions (__crypto_x509_tls_certificate_message, __crypto_x509_verify_peer_chain,
 # __crypto_x509_verify_certificate_verify); crypto.x509.verify checks a PEM chain file.  Errors in X509_ERROR.
 # Written for bash 4.3+: an older bash runs the portable default instead.
-if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/x509/verify"; return; fi
+#if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/x509/verify"; return; fi
+if shlibs.bashbefore 4 3; then return 1; fi
 
 shlibs.import crypto.util crypto.hash.sha256 crypto.hash.sha384
 

@@ -6,7 +6,7 @@ first) for HOST against the PEM trust anchors in CABUNDLE. Status 0 valid; 1 inv
 
 Pure bash 4.3+ (`verify.bash`, bashcurl's `bash_cert.sh` renamed: `bcert_` became `__crypto_x509_`,
 `BCERT_ERROR` became `X509_ERROR`). The default file, for the other shells, fails with status 2: use
-`openssl verify` there, or `net.tls.tlsexchange`, which checks certificates itself.
+`openssl verify` there, or `net.tls.openssl`, which checks certificates itself.
 
 What it checks: DER parsing of each certificate (an unknown critical extension is rejected), the
 validity dates, HOST against the subjectAltName DNS names (a leading `*.` wildcard label) or IP

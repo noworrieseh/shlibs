@@ -1,0 +1,9 @@
+
+shlibs.import net.requests._core
+
+# net.requests.put [OPTIONS] URL RESPVAR   requests.put(url, ...): net.requests.request PUT, with the
+# same options and response map.  The body comes from -d, -j or -f.
+__net_requests_put() {
+    [ $# -ge 2 ] || return 2
+    __net_requests_main PUT "$@"
+}

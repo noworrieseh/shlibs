@@ -1,4 +1,4 @@
-# import: net.tls.tlsexchange
+# import: net.tls.openssl
 
 have_openssl_server() { command -v openssl >/dev/null 2>&1; }
 setup() {
@@ -17,26 +17,26 @@ teardown() { [ -z "${SPID:-}" ] || { kill "$SPID" 2>/dev/null; wait "$SPID" 2>/d
 
 test_trusted_with_cafile() {
     have_openssl_server || { skip_on "$TEST_SHELL" "openssl is needed" && return 0; }
-    net.tls.tlsexchange -C cert.pem -e err localhost "$port" req resp
+    net.tls.openssl -C cert.pem -e err localhost "$port" req resp
     assert_eq 0 $? "$err"
     assert_contains "$(cat resp)" tls-body
 }
 test_untrusted_fails() {
     have_openssl_server || { skip_on "$TEST_SHELL" "openssl is needed" && return 0; }
-    net.tls.tlsexchange -e err localhost "$port" req resp
+    net.tls.openssl -e err localhost "$port" req resp
     assert_eq 1 $?
     assert_eq 'TLS connection failed' "$err"
 }
 test_insecure() {
     have_openssl_server || { skip_on "$TEST_SHELL" "openssl is needed" && return 0; }
-    net.tls.tlsexchange -k 127.0.0.1 "$port" req resp
+    net.tls.openssl -k 127.0.0.1 "$port" req resp
     assert_eq 0 $?
 }
-test_bad_arguments() { assert_rc 2 "net.tls.tlsexchange a 1 req"; assert_rc 2 "net.tls.tlsexchange -z a 1 req resp"; assert_rc 2 "net.tls.tlsexchange -d x a 1 req resp"; }
+test_bad_arguments() { assert_rc 2 "net.tls.openssl a 1 req"; assert_rc 2 "net.tls.openssl -z a 1 req resp"; assert_rc 2 "net.tls.openssl -d x a 1 req resp"; }
 
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
     have_openssl_server || { skip_on "$TEST_SHELL" "openssl is needed" && return 0; }
-    assert_perf 60000 1 "net.tls.tlsexchange -C cert.pem localhost $port req resp"   # one handshake (openssl)
+    assert_perf 60000 1 "net.tls.openssl -C cert.pem localhost $port req resp"   # one handshake (openssl)
 }

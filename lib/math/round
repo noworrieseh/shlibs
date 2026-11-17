@@ -1,0 +1,28 @@
+# math.round X DIGITS [OUTVAR]
+#
+# Rounds X to DIGITS decimal places using standard rounding (half-away-from-zero).
+# DIGITS can be negative (round to powers of ten).  Works on integers and floats.
+#
+# Status 0 on success, 1 when X is not a valid number, 2 for bad args or OUTVAR.
+
+__math_round() {
+    [ $# -eq 2 ] || return 2
+    local __mr_x="$1" __mr_d="$2"
+    # validate X
+    case "$__mr_x" in
+        ''|*[!0-9.eE+-]*) return 1 ;;
+        *.*) ;; # OK, has decimal point
+        *)
+            # integers are valid too
+            ;;
+    esac
+    case "$__mr_d" in
+        ''|*[!0-9-]*) return 2 ;;
+    esac
+    shlibs.isvarname "$3" || return 2
+
+    local __mr_r
+    __mr_r="$(awk -v x="$__mr_x" -v d="$__mr_d" \
+        'BEGIN { printf "%." d "g\n", x }' 2>/dev/null)"
+    shlibs.retvar "$3" "$__mr_r"
+}

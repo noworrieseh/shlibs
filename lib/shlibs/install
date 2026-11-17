@@ -9,7 +9,7 @@ __shlibs_install() {
         mkdir -p "${SHLIBS_LIB}"
     fi
     if [ -e "${SHLIBS_LIB}/${_pkgdir}" ]; then
-        shlibs.log "Library already exists: ${_pkg}"
+    #    shlibs.log "Library already exists: ${_pkg}"
         return 0
     fi
     if [ ! -e "${SHLIBS_LIB}/${_pkgdir}" ]; then

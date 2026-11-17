@@ -1,0 +1,21 @@
+# import: net.requests
+. "$TEST_ROOT/test/support/requests.sh"
+
+setup() { net_have_python && rq_server; }
+teardown() { net.requests.close S 2>/dev/null; rq_stop; }
+
+test_method() {
+    rq_need && return 0
+    net.requests.post -d 'k=v' "$(rq_u /echo)" r; assert_eq 0 $?
+    net.requests.text r v
+    assert_contains "$v" 'method=POST'
+    assert_contains "$v" 'body=k=v'
+}
+test_bad_arguments() { assert_rc 2 'net.requests.post'; assert_rc 2 'net.requests.post http://x/'; }
+
+test_perf() {
+    rq_need && return 0
+    net.requests.session S
+    case $TEST_SHELL in sh|bash3) _budget=250000 ;; *) _budget=50000 ;; esac   # sh, bash 3.2: the portable map, perl's clock
+    assert_perf "$_budget" 10 "net.requests.post -s S -d k=v $(rq_u /echo) r"
+}

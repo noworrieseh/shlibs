@@ -1,6 +1,6 @@
 
 # TCP connections and request/response exchanges over TCP (see DESIGN.md).  lib/net/http builds on
-# these; net.tls.tlsexchange is the same exchange over openssl.
+# these; net.tls.openssl is the same exchange over openssl.
 
 shlibs.log "Entered"
 

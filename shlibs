@@ -102,7 +102,7 @@ fi
 #fi
 
 # Bootstrap loader
-shlibs_install() {
+shlibs_install_bootstrap() {
     local _pkg=$1
     local _pkgdir="${_pkg//.//}"
 
@@ -139,7 +139,7 @@ shlibs_install() {
 
     return 1
 }
-shlibs_install shlibs
+shlibs_install_bootstrap shlibs
 # The bootstrap: just enough of the library to import the rest. Each alias made here is listed in
 # __shlibs_bootstrapped, so that shlibs.import replaces it (it skips any other alias that exists).
 __shlibs_bootstrapped=' '

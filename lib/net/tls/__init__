@@ -1,5 +1,5 @@
 
-# TLS: the pure-bash TLS 1.3 client (bash 4.3+; see DESIGN.md) and net.tls.tlsexchange (openssl).
+# TLS: the pure-bash TLS 1.3 client (bash 4.3+; see DESIGN.md) and net.tls.openssl (openssl).
 
 shlibs.log "Entered"
 shlibs.import net.tls.session
@@ -9,5 +9,5 @@ shlibs.import net.tls.verify
 shlibs.import net.tls.close
 shlibs.import net.tls.isopen
 shlibs.import net.tls.fetch
-shlibs.import net.tls.tlsexchange
+shlibs.import net.tls.openssl
 shlibs.log "Done"

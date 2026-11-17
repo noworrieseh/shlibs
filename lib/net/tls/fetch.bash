@@ -3,7 +3,8 @@
 # net.tls.verify (after the connection is closed: the pure-bash signature checks take longer than servers
 # wait; see DESIGN.md).  RESPONSE_FILE is written only when the check passes.  TLS_DEBUG=1 prints
 # timings to stderr.  Written for bash 4.3+: an older bash runs the portable default instead.
-if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/net/tls/fetch"; return; fi
+#if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/net/tls/fetch"; return; fi
+if shlibs.bashbefore 4 3; then return 1; fi
 
 shlibs.import net.tls.session
 

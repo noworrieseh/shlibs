@@ -1,0 +1,202 @@
+
+shlibs.import data.map.ismap data.map.get data.map.set data.map.delete data.map.keys str.lower str.trim str.urlencode
+shlibs.import shlibs.optionuse shlibs.optiondone
+
+# (internal to lib/net/requests) helpers the modules share.  Results go to variables the caller
+# names; nothing is kept between calls except the constants set here when the file is read.
+
+shlibs.printf __net_requests_cr '\r'
+shlibs.printf __net_requests_tab '\t'
+__net_requests_nl='
+'
+
+# __net_requests_keys MAP VAR   the keys of MAP, one per line, in VAR.  data.map.keys promises only
+# "iterate over the unquoted OUTVAR" (a string with keys separated by white space, or an array in
+# zsh), so keys never hold white space; this splits it the same way in every shell, with globbing
+# turned off when a key has a glob character (shlibs.optionuse costs a subshell in sh).
+__net_requests_keys() {
+    local __nrq_ky_l __nrq_ky_k __nrq_ky_out= __nrq_ky_g=0 IFS=" $__net_requests_tab$__net_requests_nl"
+    data.map.keys "$1" __nrq_ky_l
+    case "$__nrq_ky_l" in *[\*\?\[]*) shlibs.optionuse noglob && __nrq_ky_g=1 ;; esac
+    for __nrq_ky_k in $__nrq_ky_l; do
+        __nrq_ky_out="$__nrq_ky_out$__nrq_ky_k$__net_requests_nl"
+    done
+    [ "$__nrq_ky_g" = 0 ] || shlibs.optiondone
+    eval "$2=\$__nrq_ky_out"
+}
+
+# __net_requests_istype NAME TYPE   status 0 when NAME is a map made by this library as TYPE
+# (session or response), 1 when it is not.
+__net_requests_istype() {
+    local __nrq_it_t
+    data.map.get "$1" _type __nrq_it_t 2>/dev/null || return 1   # status 2: not a map (or a bad name)
+    [ "$__nrq_it_t" = "$2" ]
+}
+
+# __net_requests_bytelen STRING VAR   the length of STRING in bytes (the C locale's characters), for
+# Content-Length; LC_ALL is put back.
+__net_requests_bytelen() {
+    local __nrq_bl_had=${LC_ALL+x} __nrq_bl_old=${LC_ALL-}
+    LC_ALL=C
+    eval "$2=\${#1}"
+    if [ -n "$__nrq_bl_had" ]; then LC_ALL=$__nrq_bl_old; else unset LC_ALL; fi
+}
+
+# __net_requests_hset MAP LINE   put the header LINE ("Name: value") in the header map MAP, whose keys
+# are the names in lower case, so a later line replaces an earlier one whatever its case.  A line
+# with an empty value ("Name:") removes the header, as None does in requests.  Status 2 for a LINE
+# that is not a header or has a line break in it.
+__net_requests_hset() {
+    local __nrq_hs_k __nrq_hs_n __nrq_hs_v
+    case $2 in
+        *"$__net_requests_cr"*|*"$__net_requests_nl"*) return 2 ;;
+        *:*) ;;
+        *) return 2 ;;
+    esac
+    str.trim "${2%%:*}" __nrq_hs_n
+    str.trim "${2#*:}" __nrq_hs_v
+    case $__nrq_hs_n in ''|*[[:space:]]*) return 2 ;; esac
+    str.lower "$__nrq_hs_n" __nrq_hs_k
+    if [ -z "$__nrq_hs_v" ]; then
+        data.map.delete "$1" "$__nrq_hs_k"
+        return 0
+    fi
+    data.map.set "$1" "$__nrq_hs_k" "$__nrq_hs_n: $__nrq_hs_v"
+}
+
+# __net_requests_hload MAP SOURCE   add the headers of SOURCE to the header map MAP: SOURCE is the
+# name of a map (name => value) or text with one "Name: value" per line.  Status 2 for a bad line.
+__net_requests_hload() {
+    local __nrq_hl_keys __nrq_hl_k __nrq_hl_v
+    [ -n "$2" ] || return 0
+    if shlibs.isvarname "$2" && data.map.ismap "$2"; then
+        __net_requests_keys "$2" __nrq_hl_keys
+        while IFS= read -r __nrq_hl_k; do
+            [ -n "$__nrq_hl_k" ] || continue
+            data.map.get "$2" "$__nrq_hl_k" __nrq_hl_v
+            __net_requests_hset "$1" "$__nrq_hl_k: $__nrq_hl_v" || return 2
+        done <<__NRQ_EOF__
+$__nrq_hl_keys
+__NRQ_EOF__
+        return 0
+    fi
+    while IFS= read -r __nrq_hl_k; do
+        [ -n "$__nrq_hl_k" ] || continue
+        __net_requests_hset "$1" "$__nrq_hl_k" || return 2
+    done <<__NRQ_EOF__
+$2
+__NRQ_EOF__
+    return 0
+}
+
+# __net_requests_pairs SOURCE SEPARATOR ENCODE VAR   SOURCE as name=value pairs joined by SEPARATOR,
+# in VAR: SOURCE is the name of a map, whose names and values are percent-encoded when ENCODE is 1
+# (a query string, a form body), or text that is used as it is.
+__net_requests_pairs() {
+    local __nrq_pr_keys __nrq_pr_k __nrq_pr_v __nrq_pr_out=
+    if shlibs.isvarname "$1" && data.map.ismap "$1"; then
+        __net_requests_keys "$1" __nrq_pr_keys
+        while IFS= read -r __nrq_pr_k; do
+            [ -n "$__nrq_pr_k" ] || continue
+            data.map.get "$1" "$__nrq_pr_k" __nrq_pr_v
+            if [ "$3" = 1 ]; then
+                str.urlencode "$__nrq_pr_k" __nrq_pr_k
+                str.urlencode "$__nrq_pr_v" __nrq_pr_v
+            fi
+            __nrq_pr_out="$__nrq_pr_out${__nrq_pr_out:+$2}$__nrq_pr_k=$__nrq_pr_v"
+        done <<__NRQ_EOF__
+$__nrq_pr_keys
+__NRQ_EOF__
+    else
+        __nrq_pr_out=$1
+    fi
+    eval "$4=\$__nrq_pr_out"
+}
+
+# __net_requests_proxyset TARGETMAP SOURCE   store the proxies of SOURCE in TARGETMAP as proxy_http and
+# proxy_https: SOURCE is one proxy URL for both, or the name of a map with the keys http and https.
+__net_requests_proxyset() {
+    local __nrq_ps_v
+    if shlibs.isvarname "$2" && data.map.ismap "$2"; then
+        data.map.get "$2" http __nrq_ps_v
+        data.map.set "$1" proxy_http "$__nrq_ps_v"
+        data.map.get "$2" https __nrq_ps_v
+        data.map.set "$1" proxy_https "$__nrq_ps_v"
+    else
+        data.map.set "$1" proxy_http "$2"
+        data.map.set "$1" proxy_https "$2"
+    fi
+}
+
+# __net_requests_proxyfor SCHEME HOST PROXY TRUSTENV VAR   the proxy for a request as host:port in VAR
+# (empty for none): PROXY when it is set, else, with TRUSTENV 1, $http_proxy or $https_proxy (then
+# $all_proxy, and the upper-case names) unless $no_proxy lists HOST.  Status 1 for a proxy that is
+# not an http:// one.
+__net_requests_proxyfor() {
+    local __nrq_pf_p=$3 __nrq_pf_np __nrq_pf_e
+    if [ -z "$__nrq_pf_p" ] && [ "$4" = 1 ]; then
+        if [ "$1" = https ]; then
+            __nrq_pf_p=${https_proxy:-${HTTPS_PROXY:-${all_proxy:-${ALL_PROXY:-}}}}
+        else
+            __nrq_pf_p=${http_proxy:-${HTTP_PROXY:-${all_proxy:-${ALL_PROXY:-}}}}
+        fi
+        __nrq_pf_np=${no_proxy:-${NO_PROXY:-}},
+        while [ -n "$__nrq_pf_np" ] && [ -n "$__nrq_pf_p" ]; do
+            str.trim "${__nrq_pf_np%%,*}" __nrq_pf_e
+            __nrq_pf_np=${__nrq_pf_np#*,}
+            __nrq_pf_e=${__nrq_pf_e%%:*}
+            __nrq_pf_e=${__nrq_pf_e#\*.}
+            __nrq_pf_e=${__nrq_pf_e#.}
+            [ -n "$__nrq_pf_e" ] || continue
+            case $2 in "$__nrq_pf_e"|*".$__nrq_pf_e") __nrq_pf_p= ;; esac
+            [ "$__nrq_pf_e" != '*' ] || __nrq_pf_p=
+        done
+    fi
+    case $__nrq_pf_p in
+        '') eval "$5="; return 0 ;;
+        http://*) __nrq_pf_p=${__nrq_pf_p#http://} ;;
+        *://*) eval "$5="; return 1 ;;
+    esac
+    __nrq_pf_p=${__nrq_pf_p%%/*}
+    case $__nrq_pf_p in *@*) eval "$5="; return 1 ;; *:*) ;; *) __nrq_pf_p=$__nrq_pf_p:80 ;; esac
+    eval "$5=\$__nrq_pf_p"
+}
+
+# __net_requests_hget HEADERS NAME VAR   the value of the header NAME (any case) in HEADERS (header
+# lines, one per line) in VAR, without the spaces around it; several are joined with ", ", as
+# requests' headers mapping does (Set-Cookie lines with a newline, since their values hold
+# commas).  Status 1 when there is none (VAR is emptied).
+__net_requests_hget() {
+    local __nrq_hg_want __nrq_hg_l __nrq_hg_n __nrq_hg_v __nrq_hg_out= __nrq_hg_found=1 __nrq_hg_sep=', '
+    str.lower "$2" __nrq_hg_want
+    [ "$__nrq_hg_want" != set-cookie ] || __nrq_hg_sep=$__net_requests_nl
+    while IFS= read -r __nrq_hg_l; do
+        case $__nrq_hg_l in *:*) ;; *) continue ;; esac
+        str.lower "${__nrq_hg_l%%:*}" __nrq_hg_n
+        [ "$__nrq_hg_n" = "$__nrq_hg_want" ] || continue
+        str.trim "${__nrq_hg_l#*:}" __nrq_hg_v
+        if [ "$__nrq_hg_found" = 0 ]; then
+            __nrq_hg_out=$__nrq_hg_out$__nrq_hg_sep$__nrq_hg_v
+        else
+            __nrq_hg_out=$__nrq_hg_v
+        fi
+        __nrq_hg_found=0
+    done <<__NRQ_EOF__
+$1
+__NRQ_EOF__
+    eval "$3=\$__nrq_hg_out"
+    return "$__nrq_hg_found"
+}
+
+# __net_requests_hcopy SRC DST   copy the header map SRC (one of ours: lower-case name => line) into DST
+__net_requests_hcopy() {
+    local __nrq_hc_keys __nrq_hc_k __nrq_hc_v
+    __net_requests_keys "$1" __nrq_hc_keys
+    while IFS= read -r __nrq_hc_k; do
+        [ -n "$__nrq_hc_k" ] || continue
+        data.map.get "$1" "$__nrq_hc_k" __nrq_hc_v
+        data.map.set "$2" "$__nrq_hc_k" "$__nrq_hc_v"
+    done <<__NRQ_EOF__
+$__nrq_hc_keys
+__NRQ_EOF__
+}

@@ -1,7 +1,7 @@
 # optionuse OPT...   enable shell options (shopt names or set -o names) and
 # remember how to put each one back; optiondone restores the last group.
 # No subshells: this runs on hot paths such as fs.path.trimslash.
-optionuse() {
+__shlibs_optionuse() {
     declare -p __SHLIBS_OPT_STACK >/dev/null 2>&1 || __SHLIBS_OPT_STACK=()
 
     local __opt __saved=""

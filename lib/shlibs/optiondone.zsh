@@ -7,4 +7,4 @@ __shlibs_optiondone() {
 }
 
 
-optiondone() { __shlibs_optiondone "$@"; }
+#optiondone() { __shlibs_optiondone "$@"; }

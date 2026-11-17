@@ -17,4 +17,4 @@ __shlibs_optionuse() {
 
 
 # Same name as the bash version, so code shared between shells can call it.
-optionuse() { __shlibs_optionuse "$@"; }
+#optionuse() { __shlibs_optionuse "$@"; }

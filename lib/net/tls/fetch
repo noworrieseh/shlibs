@@ -6,7 +6,7 @@
 # unless INSECURE is 1.  Status 0 ok, 1 failure (TLS_ERROR says why).  net.http.fetch -T bash uses it.
 #
 # Pure-bash code that needs bash 4.3+: see fetch.bash.  This default file is used by the other
-# shells, and only fails (status 2): use net.tls.tlsexchange (openssl) there.
+# shells, and only fails (status 2): use net.tls.openssl (openssl) there.
 __net_tls_fetch() {
     TLS_ERROR='the bash TLS engine needs bash 4.3 or later'
     return 2

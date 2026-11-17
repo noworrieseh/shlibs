@@ -2,7 +2,8 @@
 # See sha384 for the contract.  bash 4.3+: pure bash (no external tools), first taken from bashcurl's
 # bash_crypto.sh and then rewritten for speed; byte arrays are passed by name (namerefs).
 # Written for bash 4.3+: an older bash runs the portable default instead.
-if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hash/sha384"; return; fi
+#if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hash/sha384"; return; fi
+if shlibs.bashbefore 4 3; then return 1; fi
 
 shlibs.import crypto.util
 

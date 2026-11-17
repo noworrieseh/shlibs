@@ -12,7 +12,7 @@ that talks to a server. Adapted from bashcurl's `bash_net.sh`, which was bash-on
 | `net.tcp.recv FD COUNT ARRAY` | exactly COUNT bytes, NULs included, into a byte array; status 1 at end of stream | default `dd bs=1` and `od`; `.bash` `read -r -d '' -n`; `.zsh` `read -k` |
 | `net.tcp.capture [-d DL] [-e ERRVAR] FD FILE` | copy everything until the peer closes to FILE | default `cmd.cat` (under the watchdog with `-d`); `.bash` a `read -t` loop |
 | `net.tcp.exchange [-c CT] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | connect, send the file REQ, save the whole reply in RESP | default `nc`; `.bash` `/dev/tcp` (a coproc worker when there are limits); `.zsh` `ztcp`, or `nc` when there are limits |
-| `net.tls.tlsexchange [-k] [-C CA] [-x PROXY] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | the same over TLS | default only: `openssl s_client` |
+| `net.tls.openssl [-k] [-C CA] [-x PROXY] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | the same over TLS | default only: `openssl s_client` |
 
 Status 0 ok; 1 the network operation failed (ERRVAR, from `-e`, gets the message); 2 bad options,
 arguments, descriptor or name, or a missing facility (no sockets in POSIX sh).
@@ -34,10 +34,16 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   non-interactive shell has `/dev/null` as stdin, so CMD must be a function that does its own
   redirections (`__net_tcp_exchange_nc_run`, `__net_tcp_capture_run`), never a redirection on the caller's side.
   Pass function names (`__cmd_cat`), not aliases: aliases do not expand from `"$@"`.
+- **Shared internal helpers (an allowed exception to calling `__` functions).** `deadline` also
+  defines `__net_tcp_now_ms`, `__net_tcp_secs_to_ms`, `__net_tcp_ms_to_secs` and `__net_tcp_limited`,
+  and the other network modules call them directly: `net.tls.openssl` (the watchdog for `-d`),
+  `net.http.fetch`, `cmd.curl` and `cmd.wget` (seconds to milliseconds). They pass results in fixed
+  variables and take function names as commands, so they are not public API. A module that uses them
+  imports `net.tcp.deadline` (directly, or through `net.http`). Rename them only together with those callers.
 - **`recv` reads exactly COUNT bytes**, so a TLS record reader can take a header and then its body
   from the same socket. `dd bs=1` is the only portable way not to read ahead; bash and zsh do it with
   `read`, where a short `read -d ''` means a NUL.
-- **TLS uses openssl.** `tlsexchange` passes `-servername` unless HOST is an IPv4 address, and checks
+- **TLS uses openssl.** `net.tls.openssl` passes `-servername` unless HOST is an IPv4 address, and checks
   the certificate with `-verify_return_error` plus `-verify_hostname` or `-verify_ip` (`-k` turns this
   off). The request file is s_client's stdin (`<REQ`, no pipe or subshell: it used to be
   `{ cmd.cat REQ; :; } | openssl ...`); `-quiet` implies `-ign_eof`, so the end of the request does not
