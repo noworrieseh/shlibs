@@ -1,0 +1,26 @@
+shlibs.import shlibs.setting
+
+# shlibs.settings [LIB]   list the declared settings (see shlibs.setting), in the order they were
+# declared, one per line:  KEY=VALUE  # DESCRIPTION [default: DEFAULT]
+# With LIB (docopt, or net.http), only the settings of that library.
+# Status 0; 1 when there are none to list; 2 for more than one argument.
+__shlibs_settings() {
+    [ $# -le 1 ] || return 2
+    local __shlibs_cfg_n __sts_k __sts_v __sts_def __sts_doc __sts_rc=1 __sts_rest=${__shlibs_cfg_keys# }
+    # walk the list with parameter expansion: zsh does not split an unquoted $var
+    while [ -n "$__sts_rest" ]; do
+        __sts_k=${__sts_rest%% *}; __sts_rest=${__sts_rest#* }
+        if [ -n "${1-}" ]; then
+            case $__sts_k in "$1".*) ;; *) continue ;; esac
+        fi
+        __shlibs_cfgname "$__sts_k" || continue
+        eval "__sts_v=\${SHLIBS_CFG_$__shlibs_cfg_n-}; __sts_def=\$__shlibs_cfgdef_$__shlibs_cfg_n; __sts_doc=\$__shlibs_cfgdoc_$__shlibs_cfg_n"
+        if [ -n "$__sts_doc" ]; then
+            printf '%s=%s  # %s [default: %s]\n' "$__sts_k" "$__sts_v" "$__sts_doc" "$__sts_def"
+        else
+            printf '%s=%s  # [default: %s]\n' "$__sts_k" "$__sts_v" "$__sts_def"
+        fi
+        __sts_rc=0
+    done
+    return "$__sts_rc"
+}

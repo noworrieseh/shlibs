@@ -24,11 +24,11 @@ docopt-ng is docopt (github.com/docopt/docopt master, whose suite it extends) wi
 
 | file | what it is |
 |---|---|
-| `parse` | the parser, a library (`shlibs.import docopt`; `docopt.parse DOC [ARG...]`, also `docopt_parse`, and `docopt_parse_options_first`). Run directly it prints a message and exits 2 |
+| `parse` | the parser, a library (`shlibs.import docopt`; `docopt.parse [--var VAR] DOC [ARG...]`, also `docopt_parse`, and `docopt_parse_options_first`). Run directly it prints a message and exits 2 |
 | `cmd` | the docopts-compatible command (`cmd -h USAGE : ARGS`, `-A NAME`, `-G PREFIX`, `-V`, `--debug`, `-O`, `-H`, `-s SEP`, `--no-declare`, `--no-mangle`); it loads shlibs itself, so it can be run as `lib/docopt/cmd` |
 | `read` | `docopt.read FILE [OUTVAR]`: prints (or stores in OUTVAR, as `$(...)` would) the first comment block that starts with `# Usage:` and ends at the first empty line, with one level of `#` removed; one file for every shell, a `read` loop with no process (it was awk); status 1 for an unreadable FILE |
-| `enabled` | `docopt.enabled KEY`: status 0 if the last parse set KEY to `true` in DOCOPT (a command or flag that was given), 1 otherwise (false, a value, a count, or no such KEY), 2 for not one argument; `data.map.istrue DOCOPT KEY`, one file for every shell |
-| `value` | `docopt.value KEY [OUTVAR]`: the value the last parse gave KEY in DOCOPT (true/false, a count, text, empty for None); a list KEY gives its elements one per line; status 1 when KEY is not a key of the parse, 2 for wrong arguments; one file for every shell |
+| `enabled` | `docopt.enabled [--var VAR] KEY`: status 0 if the last parse set KEY to `true` in DOCOPT (a command or flag that was given), 1 otherwise (false, a value, a count, or no such KEY), 2 for not one argument; `data.map.istrue DOCOPT KEY`, one file for every shell |
+| `value` | `docopt.value [--var VAR] KEY [OUTVAR]`: the value the last parse gave KEY in DOCOPT (true/false, a count, text, empty for None); a list KEY gives its elements one per line; status 1 when KEY is not a key of the parse, 2 for wrong arguments; one file for every shell |
 | `__init__` | imports `read`, `parse`, `enabled` and `value` |
 
 ## Results
@@ -41,7 +41,13 @@ What Python's `docopt()` returns, in three variables (all cleared by every parse
 | `DOCOPT_TYPE` (map) | the Python type of each KEY: `bool`, `int`, `str`, `none` or `list` (only KEY, not `KEY,#`) |
 | `DOCOPT_NAMES` (`data.array.*` array) | the KEYs, in Usage order. Iterate this, not `data.map.keys`, which splits keys with white space (`<input file>`) |
 
-Read a value with `data.map.get DOCOPT KEY OUTVAR`. The keys are exactly Python's: the options, arguments and
+With `--var VAR` (or `--var=VAR`) first, the three are `VAR`, `VAR_TYPE` and `VAR_NAMES` instead and
+`DOCOPT*` is left alone (`docopt.value` and `docopt.enabled` take the same `--var VAR`); `VAR` and
+`VAR_TYPE` are made global maps unless they are maps already (status 2 for a bad name or a variable
+that is not a map). The default name, `DOCOPT`, is the setting `docopt.var` (lib/shlibs/DESIGN.md,
+"Settings"): after `shlibs.set docopt.var ARGS`, calls without `--var` use `ARGS`, `ARGS_TYPE` and
+`ARGS_NAMES`; `local SHLIBS_CFG_docopt_var=ARGS` does it for one function. `lib/docopt/cmd` always
+parses with `--var DOCOPT`. Read a value with `data.map.get DOCOPT KEY OUTVAR`. The keys are exactly Python's: the options, arguments and
 commands of Usage, plus the described options that `[options]` stands for. An option that is only
 described, with no `[options]` in Usage, is not in the result (and is an error if given).
 Types follow Python: a flag or a command is a bool, or an int count when it can repeat; an option that takes a

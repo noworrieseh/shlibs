@@ -173,6 +173,12 @@ shlibs.import array path str.trim     # a whole library, or one module
 - Never `eval` caller-supplied text (keys, values). Pass data through variables.
 - Missing key, empty array, index out of range: assign an empty string to the output variable.
   Return status: 0 found, 1 not found, 2 usage error.
+- **Defaults a script may want to change** (a result variable's name, a mode) are settings, not
+  ad-hoc globals: declare them in the module file with `shlibs.setting LIB.NAME DEFAULT 'description'`
+  (in every file of the library that reads it; a second declaration is a no-op), read them with a plain
+  `${SHLIBS_CFG_LIB_NAME:-DEFAULT}` (no function call), check the value where it is used, and let an
+  explicit option on the call win. Scripts use `shlibs.set` / `shlibs.get` / `shlibs.reset` /
+  `shlibs.settings`, or `local SHLIBS_CFG_...` for one function. See "Settings" in lib/shlibs/DESIGN.md.
 
 ### Cross-shell gotchas found in this codebase
 

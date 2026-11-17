@@ -25,6 +25,7 @@ ksh yet. Making it POSIX is a separate job from the libraries.
 | `shlibs.retvar VAR VALUE [FLAG]` | assign VAR (validated name; status 2 if invalid), or print the value when VAR is empty; the helper every output-variable function uses. Default is POSIX; `.bash` uses `printf -v`, `.zsh` `typeset -g` |
 | `shlibs.printf OUTVAR FORMAT [ARG...]` | printf whose result goes into OUTVAR (or is printed, with no newline added, when OUTVAR is empty), the same in every shell and without a subshell; see below. OUTVAR comes first, as in `printf -v`, because the arguments are open-ended. Status 1 for an invalid number or conversion, 2 for a bad OUTVAR or no FORMAT |
 | `shlibs.compat CMD...` | run CMD with bash-style semantics (see below) |
+| `shlibs.setting KEY DEFAULT [DESC]`, `shlibs.set KEY VALUE`, `shlibs.get KEY [OUTVAR]`, `shlibs.reset KEY`, `shlibs.settings [LIB]` | module defaults a script can change once instead of on every call (see Settings below) |
 | `shlibs.bashbefore MAJOR [MINOR]` | status 0 when the shell is bash older than MAJOR.MINOR (1 otherwise, and outside bash): the guard every `.bash` file that needs a newer bash starts with, `if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/lib/func"; return; fi`, run once at source time; imported right after `isvarname`, before any `.bash` module |
 | `shlibs.optionuse OPT...` / `shlibs.optiondone` | turn shell options on and put them back; per-shell files (`.bash`, `.zsh`, `.ksh`) and a POSIX default that handles `set -o` options only (no shopt in sh; one subshell per call) |
 | `shlibs.pwd`, `shlibs.realpath`, `shlibs.which`, `shlibs.parentshell`, `shlibs.running` | small helpers used by the loader and the command line (`fs.path.pwd/basename/dirname/realpath` are the public path functions) |
@@ -80,6 +81,44 @@ plain `%s` or `%d`, 250-300 us for a conversion with flags or a width, about 440
 the bytes 1 to 255 (`__shlibs_pf_tab`, and `__shlibs_pf_b1` ... `__shlibs_pf_b255`) with one
 `$(printf)`; after that, bytes and `'c` values are looked up without a process. The locale switches to
 C only where bytes are counted or matched.
+
+## Settings
+
+A module default that callers may want to change for a whole script (the name of docopt's result
+maps, say) is a *setting*, declared by the module and changed by the script:
+
+```sh
+shlibs.import docopt
+shlibs.set docopt.var ARGS          # every docopt.parse/value/enabled without --var now uses ARGS
+shlibs.get docopt.var v             # ARGS
+shlibs.reset docopt.var             # back to DOCOPT
+shlibs.settings docopt              # docopt.var=DOCOPT  # the maps ... [default: DOCOPT]
+```
+
+| function | meaning |
+|---|---|
+| `shlibs.setting KEY DEFAULT [DESC]` | module side, when its file is sourced: declare KEY (`lib.name`) with its default and a one-line description. A value set before the import is kept; declaring again is a no-op (each file of a library that uses the setting declares it). Status 2 for a bad KEY |
+| `shlibs.set KEY VALUE` | change it; 1 for an undeclared KEY (a typo, or the module is not imported yet), 2 for bad arguments |
+| `shlibs.get KEY [OUTVAR]` | its value; 1 for an undeclared KEY |
+| `shlibs.reset KEY` | back to the declared default |
+| `shlibs.settings [LIB]` | `KEY=VALUE  # DESC [default: D]`, one per line, in declaration order; 1 when there are none |
+
+**Storage.** A setting is the ordinary variable `SHLIBS_CFG_<KEY, dots as _>` (`docopt.var` is
+`SHLIBS_CFG_docopt_var`); the registry (`__shlibs_cfg_keys`, `__shlibs_cfgdef_*`, `__shlibs_cfgdoc_*`)
+only records what was declared. That gives three things for free:
+
+- **No cost on hot paths.** A module reads its setting with a plain expansion,
+  `${SHLIBS_CFG_docopt_var:-DOCOPT}`, not a function call (`shlibs.get` is for scripts).
+- **Scoping.** `local SHLIBS_CFG_docopt_var=ARGS` in a function changes the default for that function's
+  calls only; `shlibs.set` called there changes the local, like any assignment.
+- **Presets.** A value assigned (or exported by a parent process) before the module is imported is kept
+  by the declaration. Code that must not follow a caller's setting passes the value explicitly
+  (`lib/docopt/cmd` parses with `--var DOCOPT`).
+
+An explicit option on a call (`--var VAR`) always wins over the setting. Values are copied, never
+evaluated, and the registry does not validate them: a local can hold anything, so the module checks the
+value where it uses it (docopt: status 2 for a bad map name). `env.*` refuses `SHLIBS_*` names, so
+settings change only through these functions or a local.
 
 ## Each module is imported once
 

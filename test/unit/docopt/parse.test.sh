@@ -368,3 +368,74 @@ test_perf() {
     # 10 to 19 ms in every shell (no process is run, so sh is no slower)
     assert_perf 100000 5 'docopt.parse "$USAGE_NAVAL" ship new Guardian Titanic' 'parse naval ship new'
 }
+
+# ---- --var VAR: results in VAR, VAR_TYPE and VAR_NAMES ------------------------
+
+test_var_stores_results_in_the_named_maps() {
+    docopt.parse "$USAGE_NAVAL" ship new Guardian
+    docopt.parse --var ARGS "$USAGE_NAVAL" ship Boat move 10 20 --speed=7
+    assert_eq 0 "$?"
+    data.map.get ARGS '<x>' _v;         assert_eq 10 "$_v" "ARGS <x>"
+    data.map.get ARGS --speed _v;       assert_eq 7 "$_v" "ARGS --speed"
+    data.map.get ARGS '<name>,0' _v;    assert_eq Boat "$_v" "ARGS <name>"
+    data.map.get ARGS_TYPE '<name>' _v; assert_eq list "$_v" "ARGS_TYPE <name>"
+    data.array.length ARGS_NAMES _v;    assert_ok "[ $_v -gt 0 ]"
+    dv '<name>,0'; assert_eq Guardian "$DV" "DOCOPT is left alone"
+}
+
+test_var_equals_form_and_options_first() {
+    docopt.parse --var=OPTS 'Usage: p [-v] <x>' -v a
+    assert_eq 0 "$?"
+    data.map.get OPTS -v _v; assert_eq true "$_v" "--var=OPTS"
+    docopt_parse_options_first --var OPTS 'Usage: p [-v] <x> [<rest>...]' a -v
+    assert_eq 0 "$?"
+    data.map.get OPTS '<rest>,0' _v; assert_eq -v "$_v" "options first with --var"
+}
+
+test_var_bad_name() {
+    assert_rc 2 "docopt.parse --var 'not a name' 'Usage: p' 2>/dev/null"
+    assert_rc 2 "docopt.parse --var 2>/dev/null"
+    _plain=x
+    assert_rc 2 "docopt.parse --var _plain 'Usage: p' 2>/dev/null"
+}
+
+# ---- the docopt.var setting: the default name for parse, value and enabled ----
+
+test_setting_changes_the_default_name() {
+    docopt.parse "$USAGE_NAVAL" ship new Guardian
+    shlibs.set docopt.var OPTS
+    docopt.parse "$USAGE_NAVAL" ship Boat move 10 20
+    _rc=$?
+    data.map.get OPTS '<x>' _x
+    docopt.value '<y>' _y
+    docopt.enabled move; _en=$?
+    docopt.parse --var DOCOPT "$USAGE_NAVAL" mine set 1 2
+    shlibs.reset docopt.var
+    assert_eq 0 "$_rc"
+    assert_eq 10 "$_x" "parse filled OPTS"
+    assert_eq 20 "$_y" "docopt.value reads OPTS"
+    assert_eq 0 "$_en" "docopt.enabled reads OPTS"
+    data.map.get OPTS_TYPE '<x>' _t; assert_eq str "$_t" "OPTS_TYPE"
+    dv mine; assert_eq true "$DV" "--var DOCOPT still wins over the setting"
+}
+
+_scoped_parse() {
+    local SHLIBS_CFG_docopt_var=LOCALARGS
+    docopt.parse 'Usage: p <x>' hi
+}
+
+test_local_setting_scopes_the_default_name() {
+    docopt.parse 'Usage: p <x>' outer
+    _scoped_parse
+    data.map.get LOCALARGS '<x>' _x; assert_eq hi "$_x" "inside the function"
+    dv '<x>'; assert_eq outer "$DV" "DOCOPT untouched"
+    shlibs.get docopt.var _v; assert_eq DOCOPT "$_v" "the setting is back"
+}
+
+test_setting_with_a_bad_name() {
+    shlibs.set docopt.var 'bad name'
+    assert_rc 2 "docopt.parse 'Usage: p' 2>/dev/null"
+    assert_rc 2 "docopt.value x"
+    assert_rc 2 "docopt.enabled x"
+    shlibs.reset docopt.var
+}

@@ -86,3 +86,17 @@ test_perf() {
     esac
     assert_perf "$_budget" 500 'docopt.value --speed V'
 }
+
+test_var_reads_the_named_map() {
+    docopt.parse "$U" add http://x
+    docopt.parse --var ARGS "$U" ship new a b
+    assert_eq "$(printf 'a\nb')" "$(docopt.value --var ARGS '<name>')" "list from ARGS"
+    docopt.value --var=ARGS '<name>,#' _v; assert_eq 2 "$_v" "--var=ARGS with OUTVAR"
+    docopt.value '<url>' _v;               assert_eq http://x "$_v" "DOCOPT is left alone"
+    assert_rc 1 'docopt.value --var ARGS nosuch _v'
+    _plain=x
+    assert_rc 2 'docopt.value --var _plain ship'
+    assert_rc 2 'docopt.value --var NOSUCHMAP ship'
+    assert_rc 2 'docopt.value --var'
+    assert_rc 2 'docopt.value --var ARGS'
+}

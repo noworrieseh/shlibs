@@ -58,3 +58,17 @@ test_perf() {
     esac
     assert_perf "$_budget" 500 'docopt.enabled list'
 }
+
+test_var_reads_the_named_map() {
+    docopt.parse "$U" list
+    docopt.parse --var ARGS "$U" list --verbose
+    assert_ok 'docopt.enabled --var ARGS --verbose'
+    assert_ok 'docopt.enabled --var=ARGS list'
+    assert_rc 1 'docopt.enabled --var ARGS add'
+    assert_rc 1 'docopt.enabled --verbose'
+    _plain=x
+    assert_rc 2 'docopt.enabled --var _plain list'
+    assert_rc 2 'docopt.enabled --var NOSUCHMAP list'
+    assert_rc 2 'docopt.enabled --var'
+    assert_rc 2 'docopt.enabled --var ARGS'
+}

@@ -1,0 +1,46 @@
+
+# shlibs.setting KEY DEFAULT [DESCRIPTION]   declare a setting: a default that a module's functions
+# use and that a script can change once instead of passing an option on every call.  A module calls
+# this from its file, when it is sourced (docopt: shlibs.setting docopt.var DOCOPT '...').
+#
+# KEY is LIB.NAME (letters, digits, _ and dots; at least one dot).  Its value is the ordinary variable
+# SHLIBS_CFG_<KEY with dots as _> (docopt.var: SHLIBS_CFG_docopt_var), so a module reads it with a
+# plain expansion, ${SHLIBS_CFG_docopt_var:-DOCOPT}, at no cost, and a function can change it for
+# its own calls only with `local SHLIBS_CFG_docopt_var=ARGS`.  A value the variable already has (set
+# before the import, or exported by a parent process) is kept; otherwise it gets DEFAULT.  Declaring
+# a KEY again changes nothing (each module file of a library may declare the same setting).
+# Status 0; 2 for a bad KEY or not two or three arguments.
+#
+# Scripts use shlibs.set, shlibs.get, shlibs.reset and shlibs.settings; values are only ever copied,
+# never evaluated.  A module checks a value where it uses it, since a local can hold anything.
+
+# __shlibs_cfgname KEY: the variable suffix for KEY in __shlibs_cfg_n (declare it local first);
+# status 2 for a bad KEY
+__shlibs_cfgname() {
+    case $1 in
+        ''|.*|*.|*..*|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.]*) return 2 ;;
+        *.*) ;;
+        *) return 2 ;;
+    esac
+    __shlibs_cfg_n=${1//./_}
+}
+
+# __shlibs_cfgknown KEY: status 0 if KEY was declared
+__shlibs_cfgknown() {
+    case $__shlibs_cfg_keys in *" $1 "*) return 0 ;; esac
+    return 1
+}
+
+# the declared KEYs, each followed by a space; the default and description of each are
+# __shlibs_cfgdef_<suffix> and __shlibs_cfgdoc_<suffix>
+: "${__shlibs_cfg_keys:= }"
+
+__shlibs_setting() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    local __shlibs_cfg_n
+    __shlibs_cfgname "$1" || return 2
+    __shlibs_cfgknown "$1" && return 0
+    __shlibs_cfg_keys="$__shlibs_cfg_keys$1 "
+    eval "__shlibs_cfgdef_$__shlibs_cfg_n=\$2; __shlibs_cfgdoc_$__shlibs_cfg_n=\${3-}"
+    eval "[ -n \"\${SHLIBS_CFG_$__shlibs_cfg_n+x}\" ] || SHLIBS_CFG_$__shlibs_cfg_n=\$2"
+}

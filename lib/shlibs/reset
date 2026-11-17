@@ -1,0 +1,11 @@
+shlibs.import shlibs.setting
+
+# shlibs.reset KEY   put a setting (see shlibs.setting) back to the default its module declared.
+# Status 0; 1 for a KEY no imported module declared; 2 for a bad KEY or not one argument.
+__shlibs_reset() {
+    [ $# -eq 1 ] || return 2
+    local __shlibs_cfg_n
+    __shlibs_cfgname "$1" || return 2
+    __shlibs_cfgknown "$1" || return 1
+    eval "SHLIBS_CFG_$__shlibs_cfg_n=\$__shlibs_cfgdef_$__shlibs_cfg_n"
+}

@@ -1,4 +1,4 @@
-# docopt parser, a shlibs module (shlibs.import docopt; docopt.parse "$doc" "$@").
+# docopt parser, a shlibs module (shlibs.import docopt; docopt.parse [--var VAR] "$doc" "$@").
 # This file only parses.  Running docopt as a command is lib/docopt/cmd, which sources
 # this file.  It follows docopt-ng (github.com/jazzband/docopt-ng, the maintained Python
 # docopt) and passes its language-agnostic test suite, testcases.docopt; see DESIGN.md.
@@ -12,6 +12,11 @@
 #   DOCOPT_NAMES a data.array.* array of the KEYs (without ,# and ,N), in Usage order; iterate it
 #                rather than data.map.keys, which splits keys with spaces (<input file>)
 # Read a result with   data.map.get DOCOPT KEY outvar
+# With --var VAR (or --var=VAR) as the first argument the results go to VAR, VAR_TYPE and
+# VAR_NAMES instead, and DOCOPT* is left alone.  The default, DOCOPT, is the setting docopt.var:
+# after `shlibs.set docopt.var ARGS` every docopt.parse, docopt.value and docopt.enabled without
+# --var uses ARGS (`local SHLIBS_CFG_docopt_var=ARGS` does it for one function's calls).  VAR and VAR_TYPE are made global maps unless
+# they are maps already (a data.map.local of the caller's is used as it is).
 #
 # Parser options (variables, normally set as locals by the caller):
 #   DOCOPT_OPTIONS_FIRST=1   the first positional argument ends option parsing
@@ -40,7 +45,8 @@ if ! alias shlibs.import >/dev/null 2>&1; then
     echo "docopt/parse is a shlibs library: use shlibs.import docopt, or run lib/docopt/cmd" >&2
     return 2 2>/dev/null || exit 2
 fi
-shlibs.import shlibs.compat data.map data.array
+shlibs.import shlibs.compat data.map data.array shlibs.setting
+shlibs.setting docopt.var DOCOPT 'the maps docopt.parse fills and docopt.value and docopt.enabled read: NAME, NAME_TYPE and NAME_NAMES'
 
 docopt_usage_error() { printf 'docopt: %s\n' "$1" >&2; return 64; }
 
@@ -705,15 +711,15 @@ _dm() {
 
 # ---- results ---------------------------------------------------------------------
 
-# _docopt_set KEY TYPE VALUE
-_docopt_set() { data.map.set DOCOPT "$1" "$3"; data.map.set DOCOPT_TYPE "$1" "$2"; }
+# _docopt_set KEY TYPE VALUE: in the result maps ($_DP_VAR and ${_DP_VAR}_TYPE)
+_docopt_set() { data.map.set "$_DP_VAR" "$1" "$3"; data.map.set "${_DP_VAR}_TYPE" "$1" "$2"; }
 
-# _docopt_results: DOCOPT and DOCOPT_TYPE from the leaves and _M_C (Python's
+# _docopt_results: $_DP_VAR (DOCOPT) and its _TYPE and _NAMES from the leaves and _M_C (Python's
 # Dict((a.name, a.value) for a in pattern.flat() + collected))
 _docopt_results() {
     local __rs_e __rs_l __rs_k __rs_name __rs_acc __rs_ms __rs_o __rs_argc __rs_deft
     local __rs_def __rs_v __rs_j __rs_w=$-
-    data.map.clear DOCOPT; data.map.clear DOCOPT_TYPE; data.array.clear DOCOPT_NAMES
+    data.map.clear "$_DP_VAR"; data.map.clear "${_DP_VAR}_TYPE"; data.array.clear "${_DP_VAR}_NAMES"
     data.array.clear _DR
     __rs_l=0
     while ((__rs_l < _DL_N)); do data.array.push _DR ''; ((__rs_l+=1)); done
@@ -733,7 +739,7 @@ _docopt_results() {
             data.array.get _DO_DEFT "$__rs_o" __rs_deft; data.array.get _DO_DEF "$__rs_o" __rs_def
         fi
         [[ $__rs_k == A ]] && __rs_argc=1
-        data.array.push DOCOPT_NAMES "$__rs_name"
+        data.array.push "${_DP_VAR}_NAMES" "$__rs_name"
         case $__rs_acc in
             s)
                 if [[ -n $__rs_ms ]]; then
@@ -758,8 +764,8 @@ _docopt_results() {
                     for __rs_e in $__rs_ms; do data.array.get _DA "$__rs_e" __rs_v; set -- "$@" "$__rs_v"; done
                 fi
                 __rs_j=0
-                for __rs_v in "$@"; do data.map.set DOCOPT "$__rs_name,$__rs_j" "$__rs_v"; ((__rs_j+=1)); done
-                data.map.set DOCOPT "$__rs_name,#" "$__rs_j"; data.map.set DOCOPT_TYPE "$__rs_name" list ;;
+                for __rs_v in "$@"; do data.map.set "$_DP_VAR" "$__rs_name,$__rs_j" "$__rs_v"; ((__rs_j+=1)); done
+                data.map.set "$_DP_VAR" "$__rs_name,#" "$__rs_j"; data.map.set "${_DP_VAR}_TYPE" "$__rs_name" list ;;
         esac
         ((__rs_l+=1))
     done
@@ -767,15 +773,28 @@ _docopt_results() {
 
 # ---- the parser --------------------------------------------------------------------
 
-# API: docopt_parse DOC ARG...
-# Populates DOCOPT and DOCOPT_TYPE.  Returns 64, with a docopt: message on stderr, when the
-# usage text is malformed or the arguments do not match it.
+# API: docopt_parse [--var VAR] DOC ARG...
+# Populates DOCOPT, DOCOPT_TYPE and DOCOPT_NAMES (VAR, VAR_TYPE and VAR_NAMES with --var VAR; the
+# default name is the setting docopt.var).
+# Returns 64, with a docopt: message on stderr, when the usage text is malformed or the arguments
+# do not match it; 2 for a bad VAR (not a name, or a variable that is not a map).
 # __docopt_parse is the shlibs entry point (docopt.parse); docopt_parse is the
 # standalone name. Both run the parser under the options shlibs.compat sets up.
 __docopt_parse() { shlibs.compat _docopt_parse "$@"; }
 docopt_parse() { __docopt_parse "$@"; }
 
 _docopt_parse() {
+    local _DP_VAR=${SHLIBS_CFG_docopt_var:-DOCOPT}
+    case ${1-} in
+        --var) (($# >= 2)) || { docopt_usage_error '--var requires a variable name'; return 2; }
+               _DP_VAR=$2; shift 2 ;;
+        --var=*) _DP_VAR=${1#--var=}; shift ;;
+    esac
+    shlibs.isvarname "$_DP_VAR" || { docopt_usage_error "bad result variable name: $_DP_VAR"; return 2; }
+    data.map.ismap "$_DP_VAR" || data.map.global "$_DP_VAR" ||
+        { docopt_usage_error "result variable $_DP_VAR is already a variable that is not a map"; return 2; }
+    data.map.ismap "${_DP_VAR}_TYPE" || data.map.global "${_DP_VAR}_TYPE" ||
+        { docopt_usage_error "result variable ${_DP_VAR}_TYPE is already a variable that is not a map"; return 2; }
     (($# >= 1)) || { docopt_usage_error 'usage string required'; return 64; }
     local __pp_doc=$1 __pp_i __pp_s __pp_root __pp_kids='' __pp_nid __pp_doco
     local __pp_nl=$'\n'
@@ -784,7 +803,7 @@ _docopt_parse() {
     shift
     _docopt_reset
     DOCOPT_HELP_REQUESTED=0
-    data.map.clear DOCOPT; data.map.clear DOCOPT_TYPE; data.array.clear DOCOPT_NAMES
+    data.map.clear "$_DP_VAR"; data.map.clear "${_DP_VAR}_TYPE"; data.array.clear "${_DP_VAR}_NAMES"
 
     _DP_ERR='' _DP_OPTS=' ' _DP_SHORTCUTS=''
     _docopt_doc_sections "$__pp_doc" || { docopt_usage_error "$_DP_ERR"; return 64; }

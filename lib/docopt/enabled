@@ -1,12 +1,22 @@
 
-# docopt.enabled KEY   status 0 if the last docopt.parse set KEY to "true" in the DOCOPT map: a
-# command that was given (list, add ...) or a flag option that was (--verbose, -h); 1 otherwise,
+# docopt.enabled [--var VAR] KEY   status 0 if the last docopt.parse set KEY to "true" in the DOCOPT
+# map (in VAR, for a docopt.parse --var VAR; the default name is the setting docopt.var, see
+# shlibs.setting): a command that was given (list, add ...) or a flag option that was (--verbose, -h); 1 otherwise,
 # a KEY that is false, holds a value or a count (a repeated flag: -vv is 2), or is not in the usage;
-# 2 for not one argument.  The same as `data.map.istrue DOCOPT KEY`.
+# 2 for not one argument or a VAR that is not a map.  The same as `data.map.istrue DOCOPT KEY`.
 #
 # One file for every shell.
 shlibs.import data.map.istrue
+shlibs.import data.map.ismap
+shlibs.import shlibs.setting
+shlibs.setting docopt.var DOCOPT 'the maps docopt.parse fills and docopt.value and docopt.enabled read: NAME, NAME_TYPE and NAME_NAMES'
 __docopt_enabled() {
+    local __doe_m=${SHLIBS_CFG_docopt_var:-DOCOPT}
+    case ${1-} in
+        --var)   [ $# -ge 2 ] || return 2; __doe_m=$2; shift 2 ;;
+        --var=*) __doe_m=${1#--var=}; shift ;;
+    esac
+    data.map.ismap "$__doe_m" || return 2
     [ $# -eq 1 ] || return 2
-    data.map.istrue DOCOPT "$1"
+    data.map.istrue "$__doe_m" "$1"
 }

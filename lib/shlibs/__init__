@@ -13,6 +13,11 @@ shlibs.import shlibs.hasmodule
 shlibs.import shlibs.retvar
 shlibs.import shlibs.printf   # after retvar: str and others store formatted text with it
 shlibs.import shlibs.compat
+shlibs.import shlibs.setting   # after retvar: settings modules declare and scripts change
+shlibs.import shlibs.set
+shlibs.import shlibs.get
+shlibs.import shlibs.reset
+shlibs.import shlibs.settings
 shlibs.import shlibs.getfunc
 shlibs.import shlibs.pwd
 shlibs.import shlibs.parentshell

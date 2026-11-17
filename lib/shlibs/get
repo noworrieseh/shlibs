@@ -1,0 +1,18 @@
+shlibs.import shlibs.setting
+shlibs.import shlibs.retvar
+
+# shlibs.get KEY [OUTVAR]   the current value of a setting (see shlibs.setting), printed or in OUTVAR.
+# Status 0; 1 for a KEY no imported module declared (OUTVAR is set to empty, nothing is printed);
+# 2 for a bad KEY or OUTVAR, or not one or two arguments.
+__shlibs_get() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "${2-}" ] || shlibs.isvarname "$2" || return 2
+    local __shlibs_cfg_n __shlibs_get_v
+    __shlibs_cfgname "$1" || return 2
+    if ! __shlibs_cfgknown "$1"; then
+        [ -z "${2-}" ] || eval "$2="
+        return 1
+    fi
+    eval "__shlibs_get_v=\${SHLIBS_CFG_$__shlibs_cfg_n-}"
+    shlibs.retvar "${2-}" "$__shlibs_get_v"
+}

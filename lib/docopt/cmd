@@ -272,10 +272,11 @@ _docopt_cli_main() {
 
     local DOCOPT_NO_HELP=$no_help DOCOPT_VERSION=$version_msg DOCOPT_CLI_MODE=1
     DOCOPT_VERSION_REQUESTED=0 DOCOPT_HELP_OUTPUT=''
+    # --var DOCOPT: this file reads DOCOPT, whatever docopt.var is (it may come from the environment)
     if ((options_first)); then
-        docopt_parse_options_first "$help_msg" "$@" || return $?
+        docopt_parse_options_first --var DOCOPT "$help_msg" "$@" || return $?
     else
-        docopt_parse "$help_msg" "$@" || return $?
+        docopt_parse --var DOCOPT "$help_msg" "$@" || return $?
     fi
     if ((DOCOPT_HELP_REQUESTED)) && [[ -n $DOCOPT_HELP_OUTPUT ]]; then
         _docopt_cli_shell_quote "$DOCOPT_HELP_OUTPUT"
