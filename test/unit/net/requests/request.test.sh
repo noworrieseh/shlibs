@@ -69,7 +69,7 @@ test_https_certificate_errors() {
     net.requests.get -k "$(rq_s /)" r; assert_eq 0 $?
 }
 test_https_bash_engine_keeps_the_connection() {
-    pure_crypto || { skip_on "$TEST_SHELL" "the bash TLS engine needs bash 4.3+ or zsh" && return 0; }
+    case $TEST_SHELL in bash|zsh) ;; *) skip_on "$TEST_SHELL" "the bash TLS engine needs bash 4.3+ or zsh" && return 0 ;; esac
     need_https && return 0
     net.requests.session S -E bash -C ca.pem
     net.requests.get -s S "$(rq_s /)" r; assert_eq 0 $?; body; assert_eq 'hello from bashcurl tests' "$v"

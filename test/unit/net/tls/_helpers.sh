@@ -6,6 +6,8 @@
 . "$TEST_ROOT/test/support/net.sh"
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 
+pure_crypto() { [ "$TEST_SHELL" = bash ] || [ "$TEST_SHELL" = zsh ]; }
+
 ka_ready() {
 pure_crypto && have_openssl && net_have_python || return 1
 [ -n "${HTTPS_PORT:-}" ] && return 0

@@ -1,0 +1,28 @@
+__crypto_hash_copy_in() {
+    shlibs.isvarname "$1" || return 2
+    shlibs.isvarname "$2" || return 2
+    local __ci_n __ci_i __ci_v __ci_s=
+    eval "__ci_n=\${${1}__a_n:-}"
+    if [ -n "$__ci_n" ]; then
+        for ((__ci_i=0; __ci_i<__ci_n; __ci_i++)); do
+            eval "__ci_v=\${${1}__a_$__ci_i}"
+            __ci_s="${__ci_s:+${__ci_s} }${__ci_v}"
+        done
+        eval "$2=($__ci_s)"
+        return 0
+    fi
+    eval "$2=(\"\${$1[@]}\")"
+}
+
+__crypto_hash_copy_out() {
+    shlibs.isvarname "$1" || return 2
+    shlibs.isvarname "$2" || return 2
+    local __co_n __co_i __co_v
+    eval "__co_n=\${#$1[@]}"
+    eval "${2}__a_n=$__co_n"
+    for ((__co_i=0; __co_i<__co_n; __co_i++)); do
+        eval "__co_v=\${$1[$__co_i]}"
+        eval "${2}__a_$__co_i=\$__co_v"
+    done
+    eval "$2=(\"\${$1[@]}\")"
+}

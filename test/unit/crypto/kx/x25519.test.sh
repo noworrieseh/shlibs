@@ -22,7 +22,12 @@ test_rfc7748_iterated() {
     h 0900000000000000000000000000000000000000000000000000000000000000 U
     crypto.kx.x25519 S U R; assert_eq 422c8e7a6227d7bca1350b3e2bb7279f7897b87bb6854b783c60e80311ae3079 "$(hx R)"
     _i=1
-    while [ "$_i" -lt 10 ]; do U=("${S[@]}"); S=("${R[@]}"); crypto.kx.x25519 S U R; _i=$((_i + 1)); done   # bash and zsh only
+    while [ "$_i" -lt 10 ]; do
+        data.array.undeclare U 2>/dev/null; data.array.copy S U 2>/dev/null || U=("${S[@]}")
+        data.array.undeclare S 2>/dev/null; data.array.copy R S 2>/dev/null || S=("${R[@]}")
+        crypto.kx.x25519 S U R
+        _i=$((_i + 1))
+    done
     assert_eq 7b96f292a115e83e78560105869c00b0f4fb2cd10e385b8c64bf047b0c0e1113 "$(hx R)"
 }
 test_unreduced_and_edge_points() {

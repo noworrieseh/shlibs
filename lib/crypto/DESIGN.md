@@ -3,8 +3,9 @@
 The primitives a TLS 1.3 client needs, on byte arrays (lib/data/bytes), from bashcurl's `bash_crypto.sh`.
 The `.bash` files are pure bash 4.3+ (namerefs, no external tools), and the `.zsh` files pure zsh (see
 "zsh" below; `crypto.x509` in zsh is `verify.bash` adapted at load, see x509/DESIGN.md). In bash 3.2
-and sh the default files run: `crypto.hash.sha256`, `crypto.hash.sha384` and `crypto.hash.hmac` use
-`openssl dgst`, and the rest fail with status 2 and "needs bash 4.3 or later".
+and sh the default files run: every `crypto` function is a full portable pure-shell port, using `eval`
+copies and native arrays where the `.bash` files use namerefs. No function in this library shells out
+to openssl.
 
 `crypto` is split by what the primitive does: `hash` (SHA-2, HMAC, HKDF), `aead` (AES-GCM), `cipher`
 (AES block), `kx` (X25519) and `x509` (certificate chains). Import a whole group (`shlibs.import
@@ -12,19 +13,18 @@ crypto.hash`) or one function (`shlibs.import crypto.aead.gcmseal`).
 
 | function | meaning | default file |
 |---|---|---|
-| `crypto.hash.sha256 IN OUT` | SHA-256 (32 bytes) | `hash/sha256`: `openssl dgst -sha256` |
-| `crypto.hash.sha384 IN OUT` | SHA-384 (48 bytes) | `hash/sha384`: `openssl dgst -sha384` |
-| `crypto.hash.hmac KEY MSG OUT` | HMAC-SHA256 | `hash/hmac`: `openssl dgst -mac HMAC -macopt hexkey:` |
-| `crypto.hash.hkdf SALT IKM INFO LENGTH OUT` | HKDF-SHA256 (RFC 5869) | `hash/hkdf`: status 2 |
-| `crypto.cipher.aes KEY BLOCK OUT` | AES-128, one 16-byte block, encryption only | `cipher/aes`: status 2 |
-| `crypto.aead.gcmseal KEY IV AAD PT OUT TAG` | AES-128-GCM encryption; 16-byte tag in TAG | `aead/gcmseal`: status 2 |
-| `crypto.aead.gcmopen KEY IV AAD CT TAG OUT` | AES-128-GCM decryption; status 1 for a bad tag | `aead/gcmopen`: status 2 |
-| `crypto.kx.x25519 SCALAR U OUT` | X25519 (RFC 7748), 32 bytes each | `kx/x25519`: status 2 |
-| `crypto.x509.verify HOST CABUNDLE CHAINFILE` | certificate chain and hostname check; reason in `X509_ERROR` | `x509/verify`: status 2 (bash 3.2, sh) |
+| `crypto.hash.sha256 IN OUT` | SHA-256 (32 bytes) | `hash/sha256`: portable pure shell |
+| `crypto.hash.sha384 IN OUT` | SHA-384 (48 bytes) | `hash/sha384`: portable pure shell |
+| `crypto.hash.hmac KEY MSG OUT` | HMAC-SHA256 | `hash/hmac`: portable pure shell |
+| `crypto.hash.hkdf SALT IKM INFO LENGTH OUT` | HKDF-SHA256 (RFC 5869) | `hash/hkdf`: portable pure shell |
+| `crypto.cipher.aes KEY BLOCK OUT` | AES-128, one 16-byte block, encryption only | `cipher/aes`: portable pure shell |
+| `crypto.aead.gcmseal KEY IV AAD PT OUT TAG` | AES-128-GCM encryption; 16-byte tag in TAG | `aead/gcmseal`: portable pure shell |
+| `crypto.aead.gcmopen KEY IV AAD CT TAG OUT` | AES-128-GCM decryption; status 1 for a bad tag | `aead/gcmopen`: portable pure shell |
+| `crypto.kx.x25519 SCALAR U OUT` | X25519 (RFC 7748), 32 bytes each | `kx/x25519`: portable pure shell |
+| `crypto.x509.verify HOST CABUNDLE CHAINFILE` | certificate chain and hostname check; reason in `X509_ERROR` | `x509/verify`: portable pure shell (bash 3.2, sh) |
 
-All arguments are names of byte arrays. Status 0 ok; 1 as listed, or openssl missing or failing; 2 a bad
-argument count, an input that is not a byte array, or (default files) a shell without the pure-bash code.
-`crypto.x509.verify` is described in `x509/DESIGN.md`.
+All arguments are names of byte arrays. Status 0 ok; 1 as listed; 2 a bad argument count or an input
+that is not a byte array. `crypto.x509.verify` is described in `x509/DESIGN.md`.
 
 `crypto.util` (internal) is now only `__crypto_zchunk` in `util.zsh` (below); there is no `util.bash`,
 and the default `util` has nothing. The byte helpers the crypto, x509 and tls code shared are the general data.bytes
@@ -34,15 +34,21 @@ functions, whose bash and zsh files use the same techniques: `fromhex`, `tohex`,
 callers left. The x509 checks that compared arrays of limbs (above 255, so not bytes) use
 `__crypto_x509_limbs_eq`, one string comparison. Internal steps are also functions, prefixed by their group:
 `__crypto_hash_hkdf_extract`, `__crypto_hash_hkdf_expand`, `__crypto_hash_hkdf_label` (TLS 1.3
-HKDF-Expand-Label), `__crypto_cipher_aes_expandw` (key schedule as 44 words), and
+HKDF-Expand-Label), `__crypto_hash_copy_in` and `__crypto_hash_copy_out` in hash/_common (the portable
+hash defaults' proxy/native bridge), `__crypto_cipher_aes_expandw` (key schedule as 44 words), and
 `__crypto_aead_gcm_crypt` and `__crypto_aead_gcm_decrypt` (both through `__crypto_aead_gcm_core`).
 
 ## Decisions
 
-- **Bash-only, not portable.** The pure code was written for bash's namerefs and integer arrays and runs
-  hot loops (AES rounds, field multiplication) as single large arithmetic expressions; a portable version
-  through `data.array.*` would be many times slower. So it is a set of `.bash` files, and the other
-  shells use openssl where a one-process call does the job.
+- **The fast files are bash-only, but the defaults are no longer stubs.** The pure code was written for
+  bash's namerefs and integer arrays and runs hot loops (AES rounds, field multiplication) as single
+  large arithmetic expressions. The `.bash` files keep that form; the defaults for bash 3.2 and sh
+  keep the same expressions but copy nameref arguments in and out with `eval` and work on native arrays.
+  Where `data.bytes.*` writes its `NAME__a_N` representation, the crypto defaults convert at the
+  boundary. `hash/_common` holds the two copy helpers the hash defaults share; it accepts either the
+  proxy form or a native array on input and writes both on output, so callers can use either. The
+  portable defaults cost about 2.1 ms for SHA-256, 3.0 ms for SHA-384 and 8 ms for HMAC-SHA256 in sh
+  (bash 3.2 POSIX mode, Apple silicon), against 1.2 ms, 1.8 ms and 4.7 ms in the pure-bash files.
 - **data.bytes, with unchecked forms for hot paths.** The byte helpers were once bashcurl's own, in
   util.bash, because `data.bytes` validated every array byte by byte. Its bash and zsh files now check
   a whole array in one or two expansions, so the crypto, x509 and tls code uses `data.bytes`, and
@@ -53,8 +59,8 @@ HKDF-Expand-Label), `__crypto_cipher_aes_expandw` (key schedule as 44 words), an
   masked. Each round is a single arithmetic command (the round and message-schedule expressions are
   built once at load, with the masks expanded to literals) with no function calls, and the round
   constants are an integer array. That is about 15 times faster than the first version (pairs of 32-bit
-  halves, a function call per rotation and addition): roughly 2 ms per block, faster than the openssl
-  default's process and temporary file.
+  halves, a function call per rotation and addition): roughly 2 ms per block, faster than the old
+  openssl default's process and temporary file.
 - **sha256 uses the same one-command round.** `sha256.bash` keeps its words masked to 32 bits and rotates
   by doubling the word (`X = x | x<<32`, then `rotr(x,n)` is the low 32 bits of `X>>n`), so a sigma's
   three rotations share one mask. About 2.5 times faster than the first version (which was already

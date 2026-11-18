@@ -1,21 +1,31 @@
+shlibs.import crypto.hash.sha256 crypto.hash._common
 
-shlibs.import data.bytes.write data.bytes.read data.bytes.tohex cmd.mktemp
+__CRYPTO_HASH_HMAC_ZERO=(0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+                    0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)
 
-# crypto.hash.hmac KEY MSG OUT   HMAC-SHA256 of the byte array MSG under the byte array KEY, into the byte
-# array OUT (32 bytes).  Status 1 when openssl is missing or fails, 2 for a bad argument count or an
-# input that is not a byte array.
-#
-# Portable default: openssl dgst -mac HMAC with the key in hex (one process).  hmac.bash computes it
-# in pure bash (bash 4.3+).
 __crypto_hash_hmac() {
-    [ $# -eq 3 ] || return 2
-    command -v openssl >/dev/null 2>&1 || { printf 'crypto.hash.hmac: needs openssl in this shell\n' >&2; return 1; }
-    data.bytes.tohex "$1" __crypto_hash_hmac_k || return 2
-    cmd.mktemp --var __crypto_hash_hmac_in -p "" crypto.XXXXXXXXXX || return 1
-    data.bytes.write "$2" "$__crypto_hash_hmac_in" || { rm -f "$__crypto_hash_hmac_in"; return 2; }
-    openssl dgst -sha256 -mac HMAC -macopt "hexkey:$__crypto_hash_hmac_k" -binary "$__crypto_hash_hmac_in" >"$__crypto_hash_hmac_in.out" 2>/dev/null &&
-        data.bytes.read "$__crypto_hash_hmac_in.out" "$3"
-    __crypto_hash_hmac_rc=$?
-    rm -f "$__crypto_hash_hmac_in" "$__crypto_hash_hmac_in.out"
-    return $__crypto_hash_hmac_rc
+  [ $# -eq 3 ] || return 2
+  shlibs.isvarname "$3" || return 2
+  local _h_i
+  local -a _h_k _h_kh _h_m _h_ih _h_ih2 _h_im _h_om
+  _h_k=()
+  _h_kh=()
+  _h_m=()
+  _h_ih=()
+  _h_ih2=()
+  _h_im=()
+  _h_om=()
+  __crypto_hash_copy_in "$1" _h_k || return 2
+  __crypto_hash_copy_in "$2" _h_m || return 2
+  if [ ${#_h_k[@]} -gt 64 ]; then
+    crypto.hash.sha256 "$1" _h_kh || return
+    __crypto_hash_copy_in _h_kh _h_k || return
+  fi
+  _h_k+=("${__CRYPTO_HASH_HMAC_ZERO[@]:${#_h_k[@]}}")
+  for ((_h_i = 0; _h_i < 64; _h_im[_h_i] = _h_k[_h_i] ^ 0x36, _h_om[_h_i] = _h_k[_h_i] ^ 0x5c, _h_i++)); do :; done
+  _h_im+=("${_h_m[@]}")
+  crypto.hash.sha256 _h_im _h_ih || return
+  __crypto_hash_copy_in _h_ih _h_ih2 || return
+  _h_om+=("${_h_ih2[@]}")
+  crypto.hash.sha256 _h_om "$3"
 }

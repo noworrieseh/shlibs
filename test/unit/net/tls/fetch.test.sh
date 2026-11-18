@@ -4,6 +4,8 @@
 . "$TEST_ROOT/test/support/certs.sh"
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 
+pure_crypto() { [ "$TEST_SHELL" = bash ] || [ "$TEST_SHELL" = zsh ]; }
+
 setup() {
 pure_crypto && have_openssl || return 0
 make_certs && tls_server PORT

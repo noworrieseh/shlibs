@@ -6,8 +6,9 @@ first) for HOST against the PEM trust anchors in CABUNDLE. Status 0 valid; 1 inv
 
 Pure bash 4.3+ (`verify.bash`, bashcurl's `bash_cert.sh` renamed: `bcert_` became `__crypto_x509_`,
 `BCERT_ERROR` became `X509_ERROR`), and pure zsh through the same file (`verify.zsh`, below). The
-default file, for bash 3.2 and sh, fails with status 2: use `openssl verify` there, or
-`net.tls.openssl`, which checks certificates itself.
+default file is a full port for bash 3.2 and sh: namerefs became `eval` copies, the associative
+expression tables became scalar variables or native arrays, and the generated arithmetic is unchanged.
+It works on native arrays and on the `data.array.*` proxy representation; callers may use either.
 
 What it checks: DER parsing of each certificate (an unknown critical extension is rejected), the
 validity dates, HOST against the subjectAltName DNS names (a leading `*.` wildcard label) or IP
@@ -29,7 +30,19 @@ SHA-256/384, and RSA PKCS#1 v1.5 and PSS.
   expression is written for its variables directly (substituting names into a 140 KB template took
   longer than the arithmetic).
   Times (bash 5.3, Apple silicon): ECDSA P-256 about 0.5 s (was 11 s), P-384 about 1.2 s (was 32 s),
-  RSA-2048 about 0.3 s (was 9 s; half of that is generating the expression for the modulus).
+  RSA-2048 about 0.3 s (was 9 s; half of that is generating the expression for the modulus). The
+  portable default runs the same expressions on a local array of limb variables; the test chain takes
+  about 0.92 s under sh (bash 5.3, Apple silicon), against 0.35 s for `verify.bash`.
+- **Portable default keeps the caller's representation out of it.** `verify.bash` uses namerefs to read
+  its array arguments and write the byte outputs; `verify` copies them in and out with `eval`. The
+  sh byte and hash functions use `data.array.*` proxy variables (`NAME__a_N`) rather than native arrays,
+  so the local helpers convert in both directions at the boundary. A string accumulator such as a
+  generated expression must stay a scalar: copying it in and out as an array loses commas and `#`
+  substitutions. The EC expression tables are stored as scalars (with shell metacharacters quoted in
+  the `eval`), not associative arrays, and the base64 index table is a plain native array keyed by
+  ASCII code. Hostname and SAN names are lowercased by `str.lower`, which uses shell code for ASCII in
+  bash 3.2 and sh; there is no local copy of the case conversion, and the clock comes from `time.now`
+  rather than a direct `date` call.
 - **The original array code is the fallback.** The fast point addition has no branch for adding a point
   to itself or to its negative; those cases make Z zero, which is detected at the end, and then the
   original array code (`__crypto_x509_ecdsa_verify*_slow`) decides. It does not happen for honest signatures, and
@@ -79,4 +92,6 @@ bash (the copies and the grouping cost more than zsh's faster arithmetic saves);
 vectors give the same answers in both shells.
 
 Tests: `test/unit/crypto/x509` (certificates from `test/support/certs.sh`; they need openssl to be made;
-`test/support/x509_vectors.txt` has fixed ECDSA and RSA signature vectors that need nothing).
+`test/support/x509_vectors.txt` has fixed ECDSA and RSA signature vectors that need nothing). The whole
+file runs under bash 3.2 and sh as well as bash 4.3+ and zsh; the signature vectors and the fast/slow
+agreement check are the regression test for the port.

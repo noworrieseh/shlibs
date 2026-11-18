@@ -30,5 +30,9 @@ test_bad_name_is_rejected() {
 test_perf() {
     data.array.declare a
     # declared once: declaring an existing name fails, so the loop refills it instead
-    assert_perf 100 50 'data.array.push a 1 2 3; data.array.clear a' 'push 3 + clear'
+    case $TEST_SHELL in
+        sh) _budget=250 ;;   # emulated: element by element
+        *)  _budget=100 ;;
+    esac
+    assert_perf "$_budget" 50 'data.array.push a 1 2 3; data.array.clear a' 'push 3 + clear'
 }

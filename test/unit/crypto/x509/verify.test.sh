@@ -3,6 +3,18 @@
 . "$TEST_ROOT/test/support/certs.sh"
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 
+xh() { # h, plus a native array: the sh default of this module works on native arrays
+    h "$1" "$2" || return
+    local __xh_n __xh_i __xh_v __xh_s=
+    eval "__xh_n=\${${2}__a_n:-}"
+    [ -n "$__xh_n" ] || return 0
+    for ((__xh_i=0; __xh_i<__xh_n; __xh_i++)); do
+        eval "__xh_v=\${${2}__a_$__xh_i}"
+        __xh_s="${__xh_s:+$__xh_s }$__xh_v"
+    done
+    eval "$2=($__xh_s)"
+}
+
 setup() { have_openssl && make_certs; }
 
 test_other_shells_report_status_2() { pure_crypto && return 0; assert_rc 2 "crypto.x509.verify localhost ca.pem leaf.pem 2>/dev/null"; }
@@ -34,9 +46,9 @@ test_signature_vectors() {
     local -a QX QY SIG DG N NB E
     while read -r kind want a b c d e; do
         case $kind in
-            ec) data.bytes.fromhex "$a" QX; data.bytes.fromhex "$b" QY; data.bytes.fromhex "$c" SIG; data.bytes.fromhex "$d" DG
+            ec) xh "$a" QX; xh "$b" QY; xh "$c" SIG; xh "$d" DG
                 if [ ${#QX[@]} -eq 32 ]; then __crypto_x509_ecdsa_verify_p256_sha256 QX QY SIG DG; else __crypto_x509_ecdsa_verify QX QY SIG DG; fi; rc=$? ;;
-            rsa) data.bytes.fromhex "$b" NB; data.bytes.fromhex "$c" E; data.bytes.fromhex "$d" SIG; data.bytes.fromhex "$e" DG
+            rsa) xh "$b" NB; xh "$c" E; xh "$d" SIG; xh "$e" DG
                 __crypto_x509_bn_from_bytes NB N $(( (${#NB[@]} * 8 + 25) / 26 ))
                 if [ "$a" = pkcs1 ]; then __crypto_x509_rsa_verify_pkcs1_sha256 N E SIG DG; else __crypto_x509_rsa_verify_pss_sha256 N E SIG DG; fi; rc=$? ;;
             *) continue ;;
@@ -53,7 +65,7 @@ test_ecdsa_fast_matches_array_code() {
     local -a QX QY SIG DG
     while read -r kind want a b c d e; do
         [ "$kind" = ec ] || continue
-        data.bytes.fromhex "$a" QX; data.bytes.fromhex "$b" QY; data.bytes.fromhex "$c" SIG; data.bytes.fromhex "$d" DG
+        xh "$a" QX; xh "$b" QY; xh "$c" SIG; xh "$d" DG
         __crypto_x509_ecdsa_fast QX QY SIG DG; assert_eq 0 $? "fast, valid"
         __crypto_x509_ecdsa_verify_p256_sha256_slow QX QY SIG DG; assert_eq 0 $? "array code, valid"
         SIG[10]=$(( SIG[10] ^ 1 ))
@@ -71,7 +83,7 @@ test_pem_reading() {
     assert_rc 1 "__crypto_x509_pem_bundle bad.pem X"
     # the three base64 "needles" of a byte string: one of them is in the base64 of anything containing it
     local -a B N
-    data.bytes.fromhex 4445464748494a B; __crypto_x509_b64_needles B N
+    h 4445464748494a B; __crypto_x509_b64_needles B N
     case QUJDREVGR0hJSktMTU5PUFE= in *"${N[0]}"*|*"${N[1]}"*|*"${N[2]}"*) : ;; *) fail "no needle found" ;; esac
 }
 

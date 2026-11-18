@@ -18,4 +18,12 @@ test_bad_arguments() { assert_rc 2 "crypto.hash.hmac K M"; }
 
 # ---- performance ------------------------------------------------------------
 
-test_perf() { h 0b0b K; h 4869 M; assert_perf 60000 5 "crypto.hash.hmac K M O"; }
+test_perf() {
+    h 0b0b K; h 4869 M
+    case $TEST_SHELL in
+        bash) _budget=25000 ;;     # pure bash: two SHA-256 calls (~4.7 ms)
+        zsh) _budget=10000 ;;      # pure zsh (~1.7 ms)
+        bash3|sh) _budget=50000 ;; # portable default: two SHA-256 calls and proxy copies (~8 ms)
+    esac
+    assert_perf "$_budget" 5 "crypto.hash.hmac K M O"
+}

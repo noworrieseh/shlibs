@@ -26,9 +26,9 @@ test_bad_arguments() { assert_rc 2 "crypto.hash.sha384 I"; }
 test_perf() {
     h 616263 I
     case $TEST_SHELL in
-        bash) _budget=15000 ;;    # pure bash: 80 rounds, one arithmetic command each (~2 ms)
-        zsh) _budget=5000 ;;      # pure zsh: one block, one arithmetic command (~0.7 ms)
-        *) _budget=50000 ;;       # openssl
+        bash) _budget=15000 ;;    # pure bash: 80 rounds, one arithmetic command each (~1.8 ms)
+        zsh) _budget=5000 ;;      # pure zsh: one block, one arithmetic command (~0.6 ms)
+        bash3|sh) _budget=25000 ;; # portable default: native arrays plus proxy copies (~3 ms)
     esac
     assert_perf "$_budget" 3 "crypto.hash.sha384 I O"
 }

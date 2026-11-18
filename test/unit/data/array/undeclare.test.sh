@@ -32,5 +32,9 @@ test_bad_name_is_rejected() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    assert_perf 100 200 'data.array.declare a 1 2 3; data.array.undeclare a' 'declare 3 + undeclare'
+    case $TEST_SHELL in
+        sh) _budget=250 ;;   # emulated: element by element
+        *)  _budget=100 ;;
+    esac
+    assert_perf "$_budget" 200 'data.array.declare a 1 2 3; data.array.undeclare a' 'declare 3 + undeclare'
 }
