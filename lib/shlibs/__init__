@@ -18,6 +18,10 @@ shlibs.import shlibs.set
 shlibs.import shlibs.get
 shlibs.import shlibs.reset
 shlibs.import shlibs.settings
+# log.timestamp belongs to lib/log, but log is loaded by the bootstrap, before settings exist: it is
+# declared here, where every script passes, with the time.stamp it formats with (lib/log/DESIGN.md)
+shlibs.import time.stamp
+shlibs.setting log.timestamp "${SHLIBS_LOG_TIMESTAMP-}" 'the format of the timestamp that starts every log line: strftime(3) plus %f (microseconds) and %1f-%9f, as time.stamp takes it; empty: no timestamp.  Its default is SHLIBS_LOG_TIMESTAMP'
 shlibs.import shlibs.getfunc
 shlibs.import shlibs.pwd
 shlibs.import shlibs.parentshell

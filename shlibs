@@ -148,7 +148,14 @@ shlibs_load() {
         alias shlibs.$1="__shlibs_$1"
         __shlibs_bootstrapped="${__shlibs_bootstrapped}shlibs.$1 "
 }
-for module in log install import; do
+# The bootstrap's shlibs.log: a debug line on stderr when SHLIBS_DEBUG is set and not 0.  shlibs/__init__
+# imports the real one first thing (lib/shlibs/log, which calls log.debug) and it replaces this.
+__shlibs_log() {
+        case ${SHLIBS_DEBUG:-0} in 0) ;; *) printf 'DEBUG %s\n' "$*" >&2 ;; esac
+}
+alias shlibs.log=__shlibs_log
+__shlibs_bootstrapped="${__shlibs_bootstrapped}shlibs.log "
+for module in install import; do
         shlibs_load $module
 done
 

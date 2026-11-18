@@ -12,6 +12,7 @@ functions that take an `EPOCH` print or store the result in an optional final `O
 | `time.monotonic [OUTVAR]` | monotonic microseconds, for comparing two readings only |
 | `time.sleep SECONDS` | sleep, accepting a decimal fraction |
 | `time.date FORMAT [OUTVAR]` | the current local time, formatted with strftime(3) |
+| `time.stamp FORMAT [OUTVAR]` | the current local time, strftime(3) plus `%f` (microseconds) and `%1f`-`%9f`; no process in bash 4.2+ and zsh, one `date` where there is no other clock (the fraction is then zeros) |
 | `time.format EPOCH FORMAT [OUTVAR]` | EPOCH formatted with strftime(3), local time |
 | `time.formatutc EPOCH FORMAT [OUTVAR]` | the same in UTC |
 | `time.parse STRING FORMAT [OUTVAR]` | parse STRING with strftime(3) FORMAT in local time |
@@ -68,6 +69,9 @@ value, and 2 for a usage error such as a bad number or variable name.
 | `format` (no extension) | bash 3.2, `sh`, ... | `date` for the current time; perl `POSIX::strftime` for an arbitrary epoch |
 | `format.bash` | bash 4.3+ | `printf '%(FORMAT)T'`; negative epochs fall back to perl |
 | `format.zsh` | zsh | `strftime` from `zsh/datetime` |
+| `stamp` (no extension) | bash 3.2-4.1, `sh` | one `date` process per call, `%f`/`%Nf` as zeros; holds `__time_stamp_fmt`, which turns `%f`/`%Nf` into a marker (or zeros) so a second's formatted text can be reused |
+| `stamp.bash` | bash 4.2+ | `printf %()T`, bash 5's `EPOCHREALTIME` for the fraction (4.2-4.4: zeros); caches the last second's text per FORMAT and `TZ` (the conversion costs 100-200 us on macOS with `TZ` unset) |
+| `stamp.zsh` | zsh | `strftime` and `epochtime` from `zsh/datetime`, nanoseconds; the same cache |
 | `date` (no extension) | every shell | a thin wrapper over `time.format '' FORMAT`; the old `date.bash` and `date.zsh` are gone |
 | `parse` (no extension) | every shell | perl `Time::Piece` plus `Time::Local`, one process |
 | `parseutc` (no extension) | every shell | `Time::Piece->epoch`, one process |

@@ -1,0 +1,20 @@
+
+# log.add NAME TARGET [ENTRY...]   add logger NAME writing to TARGET (a registered type, log.types:
+# console, file:PATH, fd:N; PATH may have spaces) with ENTRY... as its levels and rules (info net.tls=debug;
+# none: warn).  It is appended to SHLIBS_LOG as "@NAME=TARGET ENTRY...", so it lasts as long as that
+# variable does (a `local SHLIBS_LOG` in the caller scopes it, and assigning SHLIBS_LOG drops it).
+# Status 0; 1 when NAME exists; 2 for a bad NAME or entry, a TARGET whose type is not registered, or fewer than two arguments.
+
+shlibs.import log._config
+
+__log_add() {
+    [ $# -ge 2 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    local __log_an=$1 __log_aenc __log_ai
+    __log_encode "$2" __log_aenc || return 2
+    shift 2
+    __log_entries_ok "$*" || return 2
+    __log_sync
+    ! __log_find "$__log_an" __log_ai || return 1
+    SHLIBS_LOG="${SHLIBS_LOG:+$SHLIBS_LOG }@$__log_an=$__log_aenc${*:+ $*}"
+}

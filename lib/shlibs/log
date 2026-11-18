@@ -1,13 +1,14 @@
 
-__shlibs_log() {
-    if (( SHLIBS_DEBUG )); then
-        local calling=""
-        if [ "$SHLIBS_SHELL" = "bash" ]; then
-            calling=${FUNCNAME[1]}
-        elif [ "$SHLIBS_SHELL" = "zsh" ]; then
-            calling=${funcstack[2]}
-        fi
-        echo "LOG ${calling}: $@" >&2
-    fi
-}
+# shlibs.log MESSAGE...   a debug message, the tracing every library writes: log.debug MESSAGE...
+# (lib/log/DESIGN.md).  Silent unless SHLIBS_LOG enables debug for the caller (or SHLIBS_DEBUG is set
+# and not 0).  The caller's name in the line is the function that called shlibs.log: log skips this
+# one.  Status: the caller's $?, as log.debug's.
+#
+# The shlibs bootstrap defines a minimal __shlibs_log of its own (stderr, SHLIBS_DEBUG only), which
+# this replaces when shlibs/__init__ imports it.
 
+shlibs.import log.debug
+
+__shlibs_log() {
+    log.debug "$@"
+}

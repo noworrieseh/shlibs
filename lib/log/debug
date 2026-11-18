@@ -1,0 +1,15 @@
+
+# log.debug MESSAGE...   a developer's message: what a library is doing; shlibs.log is this function
+# Prints "DEBUG caller: MESSAGE" on stderr when SHLIBS_LOG enables debug for the caller (see DESIGN.md).
+# Status: the caller's $? (unchanged), so a log line never alters what a script does next.
+#
+# Every library logs through it (shlibs.log), so the silent path is one local and two cases.
+
+shlibs.import log._common
+
+__log_debug() {
+    local __log_rc=$?
+    case ${SHLIBS_LOG-}:${SHLIBS_DEBUG:-0} in "$__log_src") ;; *) __log_parse ;; esac
+    case $__log_max in [45]) __log_at 4 DEBUG "$*" ;; esac
+    return $__log_rc
+}

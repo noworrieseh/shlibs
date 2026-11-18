@@ -1,0 +1,71 @@
+
+# lib/log/_config: helpers for the functions that read and change the loggers (log.loggers,
+# log.target, log.config, log.add, log.remove, log.configure).  No public functions.
+#
+# Those functions never keep loggers of their own: they read the cache _common parses from SHLIBS_LOG
+# and change SHLIBS_LOG itself, so a `local SHLIBS_LOG` scopes them too and an exported SHLIBS_LOG
+# carries the loggers into child processes.
+
+shlibs.import shlibs.isvarname
+shlibs.import str.replaceall
+shlibs.import log._common
+
+# Logger names follow shlibs.isvarname (letters, digits and _, not a digit first), as SHLIBS_LOG's do.
+
+# __log_entries_ok TEXT   status 0 when every space-separated entry of TEXT is a level or
+# NAME=LEVEL (the same check as SHLIBS_LOG's)
+__log_entries_ok() {
+    local __log_es="$1 " __log_et
+    while [ -n "$__log_es" ]; do
+        __log_et=${__log_es%% *}
+        __log_es=${__log_es#* }
+        [ -n "$__log_et" ] || continue
+        case ${__log_et#*=} in off|error|warn|info|debug|trace) ;; *) return 1 ;; esac
+        case $__log_et in
+            *=*)
+                case ${__log_et%%=*} in
+                    ''|.*|*.|*..*|*[!$__LOG_NAMECHARS.]*) return 1 ;;
+                esac
+                ;;
+        esac
+    done
+}
+
+# __log_encode TARGET OUTVAR   TARGET as SHLIBS_LOG writes it: % as %25 and space as %20 in its
+# argument.  Status 1 for a bad target: a LABEL that is not registered (log.types), or an argument
+# with a tab or newline, which has no encoding
+__log_encode() {
+    local __log_cr __log_cl=${1%%:*}
+    case $__log_typelist in *" $__log_cl "*) ;; *) return 1 ;; esac
+    case $1 in
+        *"	"*|*"
+"*) return 1 ;;
+        *:*) __log_cr=${1#*:} ;;
+        *) eval "$2=\$1"; return 0 ;;
+    esac
+    # % first, so the %20s are not encoded again
+    str.replaceall __log_cr % %25
+    str.replaceall __log_cr ' ' %20
+    eval "$2=\"\$__log_cl:\$__log_cr\""
+}
+
+# __log_render SKIP REPLACE ENTRIES OUTVAR   OUTVAR = the loggers as one SHLIBS_LOG text, leaving out
+# logger SKIP and giving logger REPLACE the entries ENTRIES (either may be empty): the stderr logger's
+# entries first, then "@NAME=TARGET ENTRIES" for each other logger.  Entries that were
+# reported as bad when parsed are not in it.
+__log_render() {
+    local __log_rn=0 __log_ro= __log_rx __log_re __log_rr
+    while [ "$__log_rn" -lt "$__log_cnt" ]; do
+        eval "__log_rx=\$__log_name$__log_rn; __log_re=\$__log_ent$__log_rn; __log_rr=\$__log_raw$__log_rn"
+        if [ "$__log_rx" != "$1" ]; then
+            [ "$__log_rx" != "$2" ] || __log_re=$3
+            if [ "$__log_rn" -eq 0 ]; then
+                __log_ro=$__log_re
+            else
+                __log_ro="$__log_ro${__log_ro:+ }@$__log_rx=$__log_rr${__log_re:+ $__log_re}"
+            fi
+        fi
+        __log_rn=$((__log_rn + 1))
+    done
+    eval "$4=\$__log_ro"
+}

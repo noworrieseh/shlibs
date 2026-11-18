@@ -6,6 +6,11 @@ caring which shell runs them. `GUIDE.md` is the guide to writing shlibs code (sc
 this file adds the rules for working on the repository. Performance matters: prefer constant-time code and
 avoid forking a subshell on hot paths.
 
+**All code under `lib/` follows `GUIDE.md`.** Read it before writing or changing a module. Where this
+file is more specific (file naming, bash versions, settings, testing), follow both. In particular, use
+the existing shlibs functions (`shlibs.retvar`, `shlibs.isvarname`, `str.*`, `data.map.*` ...) rather than
+re-implementing them in a module; add a missing function to its library instead of writing a private one.
+
 ## Supported shells
 
 `SHLIBS_SHELL_INT` says which implementation files to load:
@@ -61,7 +66,7 @@ shlibs              loader; sets SHLIBS_SHELL, SHLIBS_SHELL_INT, SHLIBS_LIB
 curl wget           symbolic links to shlibs: run under those names it is cmd.curl / cmd.wget
                     (`./curl --tls bash URL` is the pure-bash TLS client end to end)
 bash.init zsh.init  per-shell setup
-lib/<library>/      one directory per library (cmd, crypto, data, docopt, env, fs, html, net, rand,
+lib/<library>/      one directory per library (cmd, crypto, data, docopt, env, fs, html, log, net, rand,
                      regex, shlibs, str, sys, time, token, validate, var, version; net has ip, tcp, tls and http; crypto has hash, aead,
                     cipher, kx, sig, asn1 and x509 subdirectories), each with a DESIGN.md (see "Module design docs")
 test/               test framework, unit tests (test/unit), benchmarks (test/bench) and test fixtures
@@ -87,11 +92,12 @@ change, and update it in the same change. This file only holds what applies to e
 | data.array | indexed arrays, used only through `data.array.*` | `lib/data/array/DESIGN.md` |
 | data.map | associative arrays (key/value) | `lib/data/map/DESIGN.md` |
 | str | string functions | `lib/str/DESIGN.md` |
-| time | date and time | `lib/time/DESIGN.md` |
+| time | date and time (`time.stamp FORMAT`: now, with `%f`, no process) | `lib/time/DESIGN.md` |
 | file, path | file operations for scripts (read, write, atomic changes, locks, cleanup, listing), path strings | `lib/fs/file/DESIGN.md`, `lib/fs/path/DESIGN.md` |
 | pathlist | colon-separated directory lists in a variable (`PATH`, `MANPATH`) | `lib/fs/pathlist/DESIGN.md` |
 | docopt | docopt argument parsing and the `cmd` command | `lib/docopt/DESIGN.md` |
 | shlibs | loader, import, `retvar`, `compat` and other core functions | `lib/shlibs/DESIGN.md` |
+| log | leveled messages (`log.error` `warn` `info` `debug` `trace`; `shlibs.log` is `log.debug`) to loggers, each an instance of a registered type (`log.console`, `log.file`, `log.fd`; `log.register LABEL FUNCTION` adds more), all configured by `SHLIBS_LOG`: per-logger levels and `library=level` / `function=level` rules, `@NAME=LABEL[:ARG]` sections (`SHLIBS_LOG="warn net.tls=debug @t=file:/tmp/t.log trace"`); timestamps by the `log.timestamp` setting (default `$SHLIBS_LOG_TIMESTAMP`, a `time.stamp` format; empty: none); `log.loggers`, `target`, `config`, `add`, `remove`, `configure`, `types` read and change it | `lib/log/DESIGN.md` |
 | env, sys | environment variables, .env files, shell, session and user; which machine | `lib/env/DESIGN.md`, `lib/sys/DESIGN.md` |
 | rand | pseudo-random numbers (`rand.rand`, `rand.random`; `env.rand` and `env.random` are aliases) | `lib/rand/DESIGN.md` |
 | data.bytes | byte arrays (`data.array.*` arrays of 0-255): hex, Base64, files, pack/unpack | `lib/data/bytes/DESIGN.md` |

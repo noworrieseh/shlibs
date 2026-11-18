@@ -1,0 +1,19 @@
+
+# log.loggers [OUTVAR]   the loggers' names, space-separated: stderr first, then the others in the
+# order SHLIBS_LOG defines them (stderr trace audit).  Status 0; 2 for a bad OUTVAR or too many
+# arguments.
+
+shlibs.import shlibs.retvar
+shlibs.import log._config
+
+__log_loggers() {
+    [ $# -le 1 ] || return 2
+    __log_sync
+    local __log_li=1 __log_ll=stderr __log_lx
+    while [ "$__log_li" -lt "$__log_cnt" ]; do
+        eval "__log_lx=\$__log_name$__log_li"
+        __log_ll="$__log_ll $__log_lx"
+        __log_li=$((__log_li + 1))
+    done
+    shlibs.retvar "${1-}" "$__log_ll"
+}

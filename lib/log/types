@@ -1,0 +1,12 @@
+
+# log.types [OUTVAR]   the registered logger types' labels, space-separated, in order of registration
+# (console file fd).  Status 0; 2 for a bad OUTVAR or too many arguments.
+
+shlibs.import shlibs.retvar
+shlibs.import log._common
+
+__log_types() {
+    [ $# -le 1 ] || return 2
+    local __log_yl=${__log_typelist# }
+    shlibs.retvar "${1-}" "${__log_yl% }"
+}

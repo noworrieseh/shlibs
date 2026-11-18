@@ -1,0 +1,16 @@
+
+# log.file PATH LINE   the file logger type, registered as "file": append LINE to PATH (target
+# file:PATH; in SHLIBS_LOG a space in PATH is %20 and a % is %25).  The file is opened and closed for
+# each line, so several processes can share it and it can be moved or truncated under them; it is
+# never truncated here.  Status 1 when PATH is empty or cannot be written (no message: the logger
+# reports it once).
+
+shlibs.import log.register
+
+__log_file() {
+    [ -n "$1" ] || return 1
+    # in a group: zsh reports a failed redirection on the command's own stderr otherwise
+    { printf '%s\n' "$2" >>"$1"; } 2>/dev/null
+}
+
+log.register file __log_file

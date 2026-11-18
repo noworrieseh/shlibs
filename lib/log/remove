@@ -1,0 +1,17 @@
+
+# log.remove NAME   remove logger NAME: SHLIBS_LOG is written again without it (in the form
+# __log_render describes; entries that were wrong are dropped).  The stderr logger cannot be removed:
+# silence it with `log.configure stderr off`.  Status 0; 1 for an unknown logger or stderr; 2 for a
+# bad NAME or a wrong argument count.
+
+shlibs.import log._config
+
+__log_remove() {
+    [ $# -eq 1 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    [ "$1" != stderr ] || return 1
+    local __log_ri
+    __log_sync
+    __log_find "$1" __log_ri || return 1
+    __log_render "$1" '' '' SHLIBS_LOG
+}

@@ -1,0 +1,62 @@
+
+# time.stamp FORMAT [OUTVAR]   the current local time formatted with strftime(3) FORMAT, plus %f for
+# the microseconds (6 digits) and %1f .. %9f for that many digits of the second's fraction (%3f:
+# milliseconds).  %% is a literal %.  In OUTVAR or printed.  Never starts a process: it is meant for
+# lines that are written often (lib/log's timestamps), except in this portable default.
+#
+# Status 0; 1 when date(1) fails (portable default only; OUTVAR is left alone); 2 for a bad OUTVAR
+# name or a wrong argument count.
+#
+#   bash 5+       EPOCHREALTIME and printf %()T: microseconds (%7f .. %9f end in zeros)
+#   bash 4.2-4.4  printf %()T with the current time: whole seconds, so the fraction is zeros
+#   zsh           zsh/datetime's epochtime and strftime: nanoseconds
+#   this file     bash 3.2-4.1 and the sh target, which have no process-free clock: one date(1)
+#                 process per call, and the fraction is zeros (date has no sub-second field on
+#                 macOS/BSD)
+#
+# The local-time conversion can cost 100-200 us when TZ is unset (macOS reads the zone again), so the
+# .bash and .zsh files keep the formatted text of the last second (__time_stamp_k*: the FORMAT, its
+# template, "SECOND|TZ" and the text) and put only the fraction in on each call.
+
+shlibs.import shlibs.retvar
+
+# __time_stamp_fmt FORMAT MARK OUTVAR   OUTVAR = FORMAT for the shell's strftime, with %f written as
+# MARK6 and %Nf as MARKN (MARK is a character strftime leaves alone; the .bash and .zsh files use
+# \034) and %% kept as %%.  They put the fraction's digits in after formatting, so the formatted
+# text of a second can be reused for every call in that second.  An empty MARK writes the N digits as
+# zeros instead (the portable default, which has no fraction).
+__time_stamp_fmt() {
+    local __tsf_r=$1 __tsf_o= __tsf_n __tsf_z
+    while :; do
+        case $__tsf_r in
+            *%*) ;;
+            *) break ;;
+        esac
+        __tsf_o=$__tsf_o${__tsf_r%%\%*}
+        __tsf_r=${__tsf_r#*\%}
+        case $__tsf_r in
+            %*) __tsf_o="$__tsf_o%%"; __tsf_r=${__tsf_r#%}; continue ;;
+            f*) __tsf_n=6; __tsf_r=${__tsf_r#f} ;;
+            [123456789]f*) __tsf_n=${__tsf_r%"${__tsf_r#?}"}; __tsf_r=${__tsf_r#?f} ;;
+            *) __tsf_o="$__tsf_o%"; continue ;;
+        esac
+        if [ -n "$2" ]; then
+            __tsf_o=$__tsf_o$2$__tsf_n
+        else
+            __tsf_z=000000000
+            while [ "${#__tsf_z}" -gt "$__tsf_n" ]; do __tsf_z=${__tsf_z%0}; done
+            __tsf_o=$__tsf_o$__tsf_z
+        fi
+    done
+    eval "$3=\$__tsf_o\$__tsf_r"
+}
+
+__time_stamp() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    # checked before date(1) runs, so a bad name costs no process (retvar checks it again)
+    [ -z "${2-}" ] || shlibs.isvarname "$2" || return 2
+    local __ts_fmt __ts_v
+    __time_stamp_fmt "$1" '' __ts_fmt
+    __ts_v=$(date "+$__ts_fmt") || return 1
+    shlibs.retvar "${2-}" "$__ts_v"
+}

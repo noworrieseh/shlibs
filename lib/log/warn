@@ -1,0 +1,13 @@
+
+# log.warn MESSAGE...   a warning: something is wrong but the caller carries on
+# Prints "WARN caller: MESSAGE" on stderr when SHLIBS_LOG enables warn for the caller (see DESIGN.md).
+# Status: the caller's $? (unchanged), so a log line never alters what a script does next.
+
+shlibs.import log._common
+
+__log_warn() {
+    local __log_rc=$?
+    case ${SHLIBS_LOG-}:${SHLIBS_DEBUG:-0} in "$__log_src") ;; *) __log_parse ;; esac
+    case $__log_max in [2-5]) __log_at 2 WARN "$*" ;; esac
+    return $__log_rc
+}

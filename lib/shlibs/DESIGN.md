@@ -20,7 +20,7 @@ ksh yet. Making it POSIX is a separate job from the libraries.
 | `shlibs.register NAME MODULE` / `shlibs.hasmodule NAME` | make a second alias for a module; test whether an alias exists |
 | `shlibs.map FN DEST` | create a function `FN` that calls `DEST` |
 | `shlibs.hasfunc FILE FN` / `shlibs.getfunc FILE` | whether a file defines a function; list its functions (a clean sub-shell sources the file) |
-| `shlibs.log MSG...` | debug output to stderr when `SHLIBS_DEBUG` is set |
+| `shlibs.log MSG...` | a debug message: calls `log.debug` (lib/log/DESIGN.md), naming the code that called `shlibs.log`; silent unless `SHLIBS_LOG` enables debug for the caller (`SHLIBS_LOG="info net.tls=debug"`) or `SHLIBS_DEBUG` is set and not 0. Until `shlibs/__init__` imports it, the bootstrap's own `__shlibs_log` writes plain `DEBUG` lines on stderr under `SHLIBS_DEBUG` |
 | `shlibs.isvarname NAME...` | status 0 when every NAME is a valid variable name (not empty, a letter or `_` first, then letters, digits, `_`), else 1 (also for no NAME). The one name check: every function that takes an OUTVAR, array or map name uses it before the name reaches `eval`. POSIX, about 2.5-4 us a call for one name, and about as much again for each further name (they are checked in `__shlibs_isvarname_rest`, so a single name pays for no loop); `shlibs/__init__` imports it first |
 | `shlibs.retvar VAR VALUE [FLAG]` | assign VAR (validated name; status 2 if invalid), or print the value when VAR is empty; the helper every output-variable function uses. Default is POSIX; `.bash` uses `printf -v`, `.zsh` `typeset -g` |
 | `shlibs.printf OUTVAR FORMAT [ARG...]` | printf whose result goes into OUTVAR (or is printed, with no newline added, when OUTVAR is empty), the same in every shell and without a subshell; see below. OUTVAR comes first, as in `printf -v`, because the arguments are open-ended. Status 1 for an invalid number or conversion, 2 for a bad OUTVAR or no FORMAT |
@@ -131,8 +131,8 @@ up state when it is sourced without guarding against a second run (with the chec
 `test/unit/shlibs/import.test.sh` covers it). A library directory has no alias of
 its own, so its `__init__` is sourced each time and imports only the modules that are missing.
 
-The exception is the bootstrap. Before the library exists, the `shlibs` script sources
-`lib/shlibs/log`, `install` and `import` itself and makes their aliases, listing each in
+The exception is the bootstrap. Before the library exists, the `shlibs` script defines a minimal
+`__shlibs_log` (stderr, `SHLIBS_DEBUG` only) and sources `install` and `import` itself, and makes their aliases, listing each in
 `__shlibs_bootstrapped`. `shlibs.import` replaces a listed alias's module the first time it is asked
 for (`shlibs/__init__` does that) and drops it from the list, so after start-up the list is empty and
 every alias is treated alike.

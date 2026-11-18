@@ -9,6 +9,7 @@
 #   time.monotonic [OUTVAR]        monotonic microseconds (compare readings only)
 #   time.sleep SECONDS             sleep, with an optional fraction
 #   time.date FORMAT [OUTVAR]      current local time, strftime(3) FORMAT
+#   time.stamp FORMAT [OUTVAR]     current local time, strftime(3) FORMAT plus %f, no process
 #
 # Formatting and parsing
 #   time.format EPOCH FORMAT [OUTVAR]       local time
@@ -43,7 +44,7 @@
 
 shlibs.log "Entered"
 
-for __time_init_i in now seconds now_ms now_ns monotonic sleep date \
+for __time_init_i in now seconds now_ms now_ns monotonic sleep date stamp \
         format formatutc parse parseutc iso8601 parseiso tzoffset tzname isdst \
         parts partsutc epoch epochutc isleap days_in_month \
         add diff add_days add_months add_years weekday dayofyear same_day between \

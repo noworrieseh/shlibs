@@ -1,0 +1,18 @@
+
+# log.configure NAME [ENTRY...]   replace logger NAME's levels and rules with ENTRY... (none: the
+# default, warn), stderr included: `log.configure stderr info net.tls=debug`.  SHLIBS_LOG is written
+# again (in the form __log_render describes).  Status 0; 1 for an unknown logger; 2 for a bad NAME or
+# entry, or no arguments.
+
+shlibs.import log._config
+
+__log_configure() {
+    [ $# -ge 1 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    local __log_cn=$1 __log_ci
+    shift
+    __log_entries_ok "$*" || return 2
+    __log_sync
+    __log_find "$__log_cn" __log_ci || return 1
+    __log_render '' "$__log_cn" "$*" SHLIBS_LOG
+}

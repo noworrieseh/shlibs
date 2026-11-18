@@ -1,0 +1,17 @@
+
+# log.config NAME [OUTVAR]   logger NAME's entries as SHLIBS_LOG gives them (info net.tls=debug), in
+# order; empty for a logger with none (its default is warn).  Entries SHLIBS_LOG had wrong are not
+# included, and neither is SHLIBS_DEBUG's effect.  Status 0; 1 for an unknown logger; 2 for a bad
+# OUTVAR or a wrong argument count.
+
+shlibs.import shlibs.retvar
+shlibs.import log._config
+
+__log_config() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    __log_sync
+    local __log_gi __log_gx
+    __log_find "$1" __log_gi || return 1
+    eval "__log_gx=\$__log_ent$__log_gi"
+    shlibs.retvar "${2-}" "$__log_gx"
+}

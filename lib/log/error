@@ -1,0 +1,13 @@
+
+# log.error MESSAGE...   an error: something failed and the caller is giving up or reporting it
+# Prints "ERROR caller: MESSAGE" on stderr when SHLIBS_LOG enables error for the caller (see DESIGN.md).
+# Status: the caller's $? (unchanged), so a log line never alters what a script does next.
+
+shlibs.import log._common
+
+__log_error() {
+    local __log_rc=$?
+    case ${SHLIBS_LOG-}:${SHLIBS_DEBUG:-0} in "$__log_src") ;; *) __log_parse ;; esac
+    case $__log_max in [1-5]) __log_at 1 ERROR "$*" ;; esac
+    return $__log_rc
+}

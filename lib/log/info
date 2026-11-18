@@ -1,0 +1,13 @@
+
+# log.info MESSAGE...   progress a user may want to see (a connection made, a file written)
+# Prints "INFO caller: MESSAGE" on stderr when SHLIBS_LOG enables info for the caller (see DESIGN.md).
+# Status: the caller's $? (unchanged), so a log line never alters what a script does next.
+
+shlibs.import log._common
+
+__log_info() {
+    local __log_rc=$?
+    case ${SHLIBS_LOG-}:${SHLIBS_DEBUG:-0} in "$__log_src") ;; *) __log_parse ;; esac
+    case $__log_max in [3-5]) __log_at 3 INFO "$*" ;; esac
+    return $__log_rc
+}

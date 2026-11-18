@@ -1,0 +1,13 @@
+
+# log.trace MESSAGE...   finer than debug: per-iteration or per-byte detail
+# Prints "TRACE caller: MESSAGE" on stderr when SHLIBS_LOG enables trace for the caller (see DESIGN.md).
+# Status: the caller's $? (unchanged), so a log line never alters what a script does next.
+
+shlibs.import log._common
+
+__log_trace() {
+    local __log_rc=$?
+    case ${SHLIBS_LOG-}:${SHLIBS_DEBUG:-0} in "$__log_src") ;; *) __log_parse ;; esac
+    case $__log_max in 5) __log_at 5 TRACE "$*" ;; esac
+    return $__log_rc
+}

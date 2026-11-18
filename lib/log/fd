@@ -1,0 +1,13 @@
+
+# log.fd N LINE   the file descriptor logger type, registered as "fd": write LINE to descriptor N, which
+# the script opened (`exec 9>>trace.log`; target fd:9).  No open per line, unlike log.file.  Status 1
+# for a bad N or a closed descriptor (no message: the logger reports it once).
+
+shlibs.import log.register
+
+__log_fd() {
+    case $1 in ''|*[!0123456789]*) return 1 ;; esac
+    { printf '%s\n' "$2" >&"$1"; } 2>/dev/null
+}
+
+log.register fd __log_fd

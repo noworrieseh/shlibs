@@ -1,0 +1,12 @@
+
+# log.console ARGUMENT LINE   the console logger type, registered as "console": write LINE to stderr.
+# ARGUMENT is ignored (a target is just `console`).  The stderr logger, the default, is a console
+# logger.  Status: printf's.
+
+shlibs.import log.register
+
+__log_console() {
+    printf '%s\n' "$2" >&2
+}
+
+log.register console __log_console

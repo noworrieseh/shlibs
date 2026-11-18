@@ -60,6 +60,16 @@ Call a `__` function only where there is no public name to use:
 Prefer shlibs functions to external commands: `str.lower` rather than `tr`, `cmd.grep` rather than `grep`.
 Starting a process costs about 750 us. Most shlibs functions cost a few.
 
+Prefer existing shlibs functions to re-implementing what they do, in scripts and in modules alike:
+`shlibs.retvar` to store a result rather than your own `printf -v` or `eval`, `shlibs.isvarname` to check a
+name rather than your own `case` pattern, `str.replaceall` rather than a replacement loop. Before writing
+a helper, look for one in `lib/` (each library's `DESIGN.md` lists its functions). If the function you
+need is missing or does not fit, add it to the library it belongs in, as a public function with its own
+tests, rather than a private copy in your module. A few microseconds saved by inlining is not a reason:
+the shared function is the one that is tested in every shell, and fixed once. The exception is code that
+runs before the module it would call can be loaded (the loader in `lib/shlibs`, and modules it imports
+first); say so in a comment there.
+
 ## 3. Write portable shell
 
 Portable code (a script meant for every shell, or a module's default file) uses only what all the

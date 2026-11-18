@@ -1,0 +1,290 @@
+
+# lib/log/_common: what every log.* level shares (see DESIGN.md).  No public functions.
+#
+# The .bash and .zsh files source it and replace __log_at and __log_lvl_for.  It is imported by
+# lib/shlibs/log, first thing in shlibs/__init__, before the other core modules: it uses none of them.
+#
+# Logger types (log.console, log.file, log.fd, and later others) register a writer function under a
+# label with log.register: __log_wr_<label> is the function, __log_typelist the labels.  A logger's target
+# is LABEL or LABEL:ARGUMENT, and a line is written with `WRITER ARGUMENT LINE`.
+#
+# Levels are numbers: off 0, error 1, warn 2, info 3, debug 4, trace 5.  SHLIBS_LOG is parsed into
+# this module's cache, and parsed again whenever it (or SHLIBS_DEBUG) changes:
+#   __log_src        the "SHLIBS_LOG:SHLIBS_DEBUG" text the cache was built from
+#   __log_gen        counts the parses (the per-shell files key their caller cache on it)
+#   __log_cnt        the number of loggers; logger 0 is stderr (a console logger), the others in
+#                    order of definition
+#   __log_max        the highest level any logger enables anywhere: a level above it never prints,
+#                    which is all a silent call checks
+# and for each logger I:
+#   __log_name<I>    its name
+#   __log_tgt<I>     its target, decoded: console, file:PATH, fd:N
+#   __log_raw<I>     the target as written in SHLIBS_LOG (%20 and %25 in the argument)
+#   __log_typ<I>     its type's label (console, file)
+#   __log_arg<I>     its argument, decoded (the PATH of file:PATH; empty for console)
+#   __log_def<I>     its default level
+#   __log_rul<I>     its rules, "PREFIX:KIND:LEVEL " entries: PREFIX is a function name
+#                    (__data_array_map), KIND m (a library: the name and everything under it) or f
+#                    (that function only)
+#   __log_ent<I>     its entries as written (levels and NAME=LEVEL), for log.config
+#   __log_bad<I>     set once a write to it failed (reported once)
+
+__LOG_NAMECHARS=abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_
+
+# __log_complain MESSAGE   report a problem with the configuration itself, always on stderr
+__log_complain() {
+    printf 'WARN log: %s\n' "$1" >&2
+}
+
+# __log_new I NAME   start logger I with no entries (default warn)
+__log_new() {
+    eval "__log_name$1=\$2; __log_tgt$1=console; __log_raw$1=console; __log_typ$1=console; __log_arg$1=; __log_def$1=2; __log_rul$1=; __log_ent$1=; __log_bad$1="
+}
+
+# __log_find NAME OUTVAR   OUTVAR = NAME's index, or -1
+__log_find() {
+    local __log_j=0 __log_x
+    while [ "$__log_j" -lt "$__log_cnt" ]; do
+        eval "__log_x=\$__log_name$__log_j"
+        if [ "$__log_x" = "$1" ]; then
+            eval "$2=\$__log_j"
+            return 0
+        fi
+        __log_j=$((__log_j + 1))
+    done
+    eval "$2=-1"
+    return 1
+}
+
+# __log_decode RAW OUTVAR   OUTVAR = the argument of target RAW (LABEL or LABEL:ARGUMENT), decoded
+# (%20 is a space, %25 is %); status 1 for a bad target: LABEL must be lower-case letters, digits
+# and _, not a digit first.  Whether LABEL is registered is checked when a line is written, since a
+# type's module may be imported after SHLIBS_LOG is first read.
+__log_decode() {
+    local __log_dr __log_dx=
+    case ${1%%:*} in
+        ''|[0123456789]*|*[!abcdefghijklmnopqrstuvwxyz0123456789_]*) return 1 ;;
+    esac
+    case $1 in
+        *:*) __log_dr=${1#*:} ;;
+        *) eval "$2="; return 0 ;;
+    esac
+    while :; do
+        case $__log_dr in
+            *%*)
+                __log_dx=$__log_dx${__log_dr%%\%*}
+                __log_dr=${__log_dr#*\%}
+                case $__log_dr in
+                    20*) __log_dx="$__log_dx "; __log_dr=${__log_dr#20} ;;
+                    25*) __log_dx="$__log_dx%"; __log_dr=${__log_dr#25} ;;
+                    *) __log_dx="$__log_dx%" ;;
+                esac
+                ;;
+            *) __log_dx=$__log_dx$__log_dr; break ;;
+        esac
+    done
+    eval "$2=\$__log_dx"
+}
+
+# __log_parse   rebuild the cache from SHLIBS_LOG and SHLIBS_DEBUG.  Bad entries are reported on
+# stderr and skipped; the entries of a section whose header is bad are skipped with it.
+__log_parse() {
+    local __log_s="${SHLIBS_LOG-} " __log_t __log_k __log_v __log_n __log_u __log_p __log_rest \
+        __log_kind __log_cur=0 __log_i __log_x __log_mx
+    __log_cnt=1
+    __log_new 0 stderr
+    while [ -n "$__log_s" ]; do
+        __log_t=${__log_s%% *}
+        __log_s=${__log_s#* }
+        [ -n "$__log_t" ] || continue
+        case $__log_t in
+            @*)
+                __log_k=${__log_t#@}
+                case $__log_k in
+                    *=*) __log_v=${__log_k#*=}; __log_k=${__log_k%%=*} ;;
+                    *) __log_v= ;;
+                esac
+                case $__log_k in
+                    ''|[0123456789]*|*[!$__LOG_NAMECHARS]*)
+                        __log_complain "SHLIBS_LOG: bad logger name in \"$__log_t\" (its entries are ignored)"
+                        __log_cur=-1; continue ;;
+                esac
+                __log_find "$__log_k" __log_cur
+                if [ -z "$__log_v" ]; then
+                    [ "$__log_cur" -ge 0 ] ||
+                        __log_complain "SHLIBS_LOG: unknown logger in \"$__log_t\" (its entries are ignored)"
+                    continue
+                fi
+                if [ "$__log_k" = stderr ]; then
+                    __log_complain "SHLIBS_LOG: the stderr logger is always a console logger, in \"$__log_t\" (target ignored)"
+                    continue
+                fi
+                if ! __log_decode "$__log_v" __log_x; then
+                    __log_complain "SHLIBS_LOG: bad target in \"$__log_t\" (its entries are ignored)"
+                    __log_cur=-1; continue
+                fi
+                if [ "$__log_cur" -lt 0 ]; then
+                    __log_cur=$__log_cnt
+                    __log_cnt=$((__log_cnt + 1))
+                    __log_new "$__log_cur" "$__log_k"
+                fi
+                __log_u=${__log_v%%:*}
+                case $__log_v in *:*) __log_p="$__log_u:$__log_x" ;; *) __log_p=$__log_u ;; esac
+                eval "__log_tgt$__log_cur=\$__log_p; __log_raw$__log_cur=\$__log_v; __log_typ$__log_cur=\$__log_u; __log_arg$__log_cur=\$__log_x; __log_bad$__log_cur="
+                continue
+                ;;
+        esac
+        [ "$__log_cur" -ge 0 ] || continue
+        case $__log_t in
+            *=*) __log_k=${__log_t%%=*}; __log_v=${__log_t#*=} ;;
+            *) __log_k=; __log_v=$__log_t ;;
+        esac
+        case $__log_v in
+            off) __log_n=0 ;; error) __log_n=1 ;; warn) __log_n=2 ;;
+            info) __log_n=3 ;; debug) __log_n=4 ;; trace) __log_n=5 ;;
+            *) __log_complain "SHLIBS_LOG: unknown level in \"$__log_t\" (ignored)"; continue ;;
+        esac
+        if [ -n "$__log_k" ]; then
+            case $__log_k in
+                .*|*.|*..*|*[!$__LOG_NAMECHARS.]*)
+                    __log_complain "SHLIBS_LOG: bad name in \"$__log_t\" (ignored)"; continue ;;
+            esac
+            # data.array -> function prefix __data_array, directory data/array
+            __log_u=__ __log_p= __log_rest=$__log_k.
+            while [ -n "$__log_rest" ]; do
+                __log_u=$__log_u${__log_p:+_}${__log_rest%%.*}
+                __log_p=$__log_p${__log_p:+/}${__log_rest%%.*}
+                __log_rest=${__log_rest#*.}
+            done
+            if [ -d "${SHLIBS_LIB-}/$__log_p" ]; then __log_kind=m; else __log_kind=f; fi
+            eval "__log_rul$__log_cur=\"\$__log_rul$__log_cur\$__log_u:\$__log_kind:\$__log_n \""
+        else
+            eval "__log_def$__log_cur=\$__log_n"
+        fi
+        eval "__log_ent$__log_cur=\"\${__log_ent$__log_cur:+\$__log_ent$__log_cur }\$__log_t\""
+    done
+    # SHLIBS_DEBUG (set, not 0): the stderr logger's default is at least debug; its rules still win
+    case ${SHLIBS_DEBUG:-0} in 0) ;; *) [ "$__log_def0" -ge 4 ] || __log_def0=4 ;; esac
+    __log_mx=0 __log_i=0
+    while [ "$__log_i" -lt "$__log_cnt" ]; do
+        eval "__log_x=\$__log_def$__log_i; __log_s=\$__log_rul$__log_i"
+        [ "$__log_x" -le "$__log_mx" ] || __log_mx=$__log_x
+        while [ -n "$__log_s" ]; do
+            __log_t=${__log_s%% *}
+            __log_s=${__log_s#* }
+            [ "${__log_t##*:}" -le "$__log_mx" ] || __log_mx=${__log_t##*:}
+        done
+        __log_i=$((__log_i + 1))
+    done
+    __log_max=$__log_mx
+    __log_src="${SHLIBS_LOG-}:${SHLIBS_DEBUG:-0}"
+    __log_gen=$((${__log_gen:-0} + 1))
+}
+
+# __log_sync   parse again if SHLIBS_LOG or SHLIBS_DEBUG changed (the level functions inline this)
+__log_sync() {
+    case ${SHLIBS_LOG-}:${SHLIBS_DEBUG:-0} in "$__log_src") ;; *) __log_parse ;; esac
+}
+
+# __log_levelof RULES DEFAULT NAME   the level for NAME (a function name, or __lib_sub for a library's
+# own file), as the exit status: the most specific of RULES that matches (the longest; the later of
+# two equal ones), else DEFAULT
+__log_levelof() {
+    local __log_r=$1 __log_e __log_p __log_best=-1 __log_lvl=$2
+    while [ -n "$__log_r" ]; do
+        __log_e=${__log_r%% *}
+        __log_r=${__log_r#* }
+        __log_p=${__log_e%%:*}
+        case $__log_e in
+            *:m:*) case $3 in "$__log_p"|"$__log_p"_*) ;; *) continue ;; esac ;;
+            *) [ "$3" = "$__log_p" ] || continue ;;
+        esac
+        if [ "${#__log_p}" -ge "$__log_best" ]; then
+            __log_best=${#__log_p}
+            __log_lvl=${__log_e##*:}
+        fi
+    done
+    return "$__log_lvl"
+}
+
+# __log_lvl_find I KEY   logger I's level for the caller KEY, as the exit status
+__log_lvl_find() {
+    local __log_r __log_d
+    eval "__log_r=\$__log_rul$1; __log_d=\$__log_def$1"
+    [ -n "$__log_r" ] || return "$__log_d"
+    __log_levelof "$__log_r" "$__log_d" "$2"
+}
+
+# __log_lvl_for I KEY   the same; the per-shell files cache it
+__log_lvl_for() {
+    __log_lvl_find "$1" "$2"
+}
+
+# __log_stamp FORMAT OUTVAR   OUTVAR = the current time in FORMAT, by time.stamp (lib/time: strftime
+# plus %f, never a process); status 1 when it cannot give one (not loaded yet, or a shell without a
+# process-free clock: bash 3.2-4.1, the sh target), and the line goes out without a timestamp.
+# lib/shlibs/__init__ imports time.stamp once its core modules are in (time.stamp needs them; this
+# file is imported before them), so it is called by its function name, once `command -v` finds it.
+__log_stamp() {
+    case ${__log_hasts-} in
+        '') command -v __time_stamp >/dev/null 2>&1 || return 1; __log_hasts=1 ;;
+    esac
+    __time_stamp "$1" "$2"
+}
+
+# __log_write I LINE   give LINE to logger I's type: `WRITER ARGUMENT LINE`.  An unregistered type or
+# a failed write is reported once per parse (a registration parses again, so a type registered late
+# is reported once and then used)
+__log_write() {
+    local __log_wf __log_wa __log_wt
+    eval "__log_wt=\$__log_typ$1; __log_wa=\$__log_arg$1"
+    eval "__log_wf=\${__log_wr_$__log_wt-}"
+    if [ -n "$__log_wf" ]; then
+        "$__log_wf" "$__log_wa" "$2" && return 0
+        __log_wa="cannot write to logger"
+    else
+        __log_wa="no logger type registered for logger"
+    fi
+    eval "__log_wf=\$__log_bad$1"
+    [ -z "$__log_wf" ] || return 0
+    eval "__log_bad$1=1; __log_wf=\"\$__log_name$1 (\$__log_tgt$1)\""
+    __log_complain "$__log_wa $__log_wf"
+}
+
+
+# __log_dispatch LEVEL LABEL WHO KEY MESSAGE   write "[TIMESTAMP ]LABEL WHO: MESSAGE" (no "WHO:" when WHO
+# is empty) to every logger that enables LEVEL for KEY
+__log_dispatch() {
+    local __log_i=0 __log_line= __log_st __log_tf
+    while [ "$__log_i" -lt "$__log_cnt" ]; do
+        __log_lvl_for "$__log_i" "$4"
+        if [ "$1" -le $? ]; then
+            if [ -z "$__log_line" ]; then
+                if [ -n "$3" ]; then __log_line="$2 $3: $5"; else __log_line="$2 $5"; fi
+                # the log.timestamp setting; before it is declared (the bootstrap), the variable it
+                # starts from.  Empty: no timestamp
+                __log_tf=${SHLIBS_CFG_log_timestamp-${SHLIBS_LOG_TIMESTAMP-}}
+                if [ -n "$__log_tf" ] && __log_stamp "$__log_tf" __log_st; then
+                    __log_line="$__log_st $__log_line"
+                fi
+            fi
+            __log_write "$__log_i" "$__log_line"
+        fi
+        __log_i=$((__log_i + 1))
+    done
+}
+
+# __log_at LEVEL LABEL MESSAGE   the portable default cannot name the caller, so every logger
+# applies only its default level (rules for libraries and functions need the .bash or .zsh file)
+__log_at() {
+    __log_dispatch "$1" "$2" "" "" "$3"
+}
+
+# parsed on the first call (any text has a ":", so the empty text never matches): the logger types
+# register first
+__log_src=
+
+# the built-in logger types, so SHLIBS_LOG can name them
+shlibs.import log.console
+shlibs.import log.file
+shlibs.import log.fd

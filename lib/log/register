@@ -1,0 +1,22 @@
+
+# log.register LABEL FUNCTION   register a logger type: FUNCTION writes the lines of every logger whose
+# target is LABEL or LABEL:ARGUMENT, called as `FUNCTION ARGUMENT LINE` (ARGUMENT decoded, empty for a
+# bare LABEL; LINE without its newline), status 0 when the line was written.  Registering LABEL again
+# replaces its writer.  SHLIBS_LOG is parsed again on the next call, so loggers that used LABEL before
+# it was registered start writing.  Status 0; 2 for a bad LABEL (lower-case letters, digits and _, not a
+# digit first) or FUNCTION name, or a wrong argument count.
+#
+# The registry is __log_typelist (the labels, each followed by a space) and __log_wr_<label> (the
+# function), which lib/log/_common reads.  Imports nothing, so _common can import the built-in types,
+# which import this.
+
+: "${__log_typelist:= }"
+
+__log_register() {
+    [ $# -eq 2 ] || return 2
+    case $1 in ''|[0123456789]*|*[!abcdefghijklmnopqrstuvwxyz0123456789_]*) return 2 ;; esac
+    case $2 in ''|[0123456789]*|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_]*) return 2 ;; esac
+    case $__log_typelist in *" $1 "*) ;; *) __log_typelist="$__log_typelist$1 " ;; esac
+    eval "__log_wr_$1=\$2"
+    __log_src=
+}
