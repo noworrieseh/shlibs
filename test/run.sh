@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # Run the shlibs unit tests in every configured shell.
 #
-#   test/run.sh [-s "SHELLS"] [-p SCALE] [-P] [-v] [-x] [-l] [SELECTOR...]
-#   test/run.sh -b [-s "SHELLS"] [LIBRARY...]
+#   test/run.sh [-s "SHELLS"] [-j JOBS] [-p SCALE] [-P] [-v] [-x] [-l] [SELECTOR...]
+#   test/run.sh -b [-s "SHELLS"] [-j JOBS] [LIBRARY...]
 #
 #   SELECTOR   a module (map) or one function (data.map.get); default: everything
 #   -b         run the benchmarks in test/bench/<library>.bench.sh instead of the
 #              unit tests, and show their figures (implies -v)
 #   -s SHELLS  shells to use, e.g. "zsh bash" (default: all in test/shells.conf)
+#   -j JOBS    run up to JOBS test files at once, across all shells (default: the number
+#              of CPUs, or $TEST_JOBS; 1 with -b so benchmarks run alone).  Results are
+#              still printed in order, as soon as each file and the ones before it finish
 #   -p SCALE   multiply every performance budget by SCALE (default 1, or
 #              $TEST_PERF_SCALE): 4 on a slow machine, 0 skips performance tests
 #   -P         do not run the performance tests (test_perf*) at all; they are reported as
@@ -25,10 +28,11 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd) || exit 1
 cd "$ROOT" || exit 1
 
 VERBOSE=0 SHOWX=0 LIST=0 BENCH=0 WANT_SHELLS=""
-PERF_SCALE=${TEST_PERF_SCALE:-1} NO_PERF=0
-while getopts "s:p:Pbvxlh" opt; do
+PERF_SCALE=${TEST_PERF_SCALE:-1} NO_PERF=0 JOBS=${TEST_JOBS:-}
+while getopts "s:j:p:Pbvxlh" opt; do
     case $opt in
         s) WANT_SHELLS=$OPTARG ;;
+        j) JOBS=$OPTARG ;;
         p) PERF_SCALE=$OPTARG ;;
         P) NO_PERF=1 ;;
         b) BENCH=1 VERBOSE=1 ;;
@@ -41,6 +45,14 @@ done
 shift $((OPTIND - 1))
 case $PERF_SCALE in
     ''|*[!0-9.]*|*.*.*) echo "-p: SCALE must be a number, got '$PERF_SCALE'" >&2; exit 2 ;;
+esac
+if [ -z "$JOBS" ]; then
+    if [ "$BENCH" -eq 1 ]; then JOBS=1; else
+        JOBS=$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 1)
+    fi
+fi
+case $JOBS in
+    ''|*[!0-9]*|0) echo "-j: JOBS must be a positive integer, got '$JOBS'" >&2; exit 2 ;;
 esac
 
 if [ -t 1 ]; then
@@ -105,9 +117,43 @@ done < test/shells.conf
 
 # ---- run -------------------------------------------------------------------
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/shlibs-run.XXXXXX") || exit 1
-trap 'rm -rf "$TMP"' EXIT
+trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$TMP"' EXIT
+trap 'exit 130' INT TERM
 TOTAL_FAIL=0
 SUMMARY=()
+
+# ---- job pool --------------------------------------------------------------
+# Every (shell, file) pair is a job, numbered k = shell * NFILES + file, so the jobs are in
+# the order results are printed.  Up to JOBS run at once; each writes $TMP/k.out and
+# $TMP/k.err, then its number to the fifo on fd 3.  collect K reads finished numbers off the
+# fifo (starting new jobs as slots free up) until job K is done.  Written for bash 3.2: no
+# wait -n, so completions come through the fifo.
+NFILES=${#FILES[@]}
+NJOBS=$((NFILES * ${#SHELL_NAMES[@]}))
+mkfifo "$TMP/done" || exit 1
+exec 3<>"$TMP/done"
+NEXT=0 RUNNING=0 DONE=()
+# run_file SHELL_INDEX FILE OUT ERR [ONLY]: run one test file through the harness (ONLY: just
+# these tests, space separated)
+run_file() {
+    TEST_SHELL=${SHELL_NAMES[$1]} TEST_SHELL_CMD=${SHELL_CMDS[$1]} TEST_PERF_SCALE=$PERF_SCALE \
+        TEST_NO_PERF=$NO_PERF TEST_ONLY=${5:-} "${SHELL_CMDS[$1]}" test/framework/harness.sh "$ROOT/$2" \
+        > "$3" 2> "$4" < /dev/null 3>&-
+}
+launch() {
+    __k=$NEXT
+    NEXT=$((NEXT + 1)) RUNNING=$((RUNNING + 1))
+    { run_file $((__k / NFILES)) "${FILES[$((__k % NFILES))]}" "$TMP/$__k.out" "$TMP/$__k.err"
+      echo "$__k" >&3; } &
+}
+reap() {  # wait for one running job to finish
+    read -r __d <&3 || { echo "test/run.sh: lost track of running jobs" >&2; exit 1; }
+    DONE[$__d]=1 RUNNING=$((RUNNING - 1))
+}
+fill() { while [ "$RUNNING" -lt "$JOBS" ] && [ "$NEXT" -lt "$NJOBS" ]; do launch; done; }
+collect() { while [ -z "${DONE[$1]}" ]; do reap; fill; done; }   # until job $1 is done
+drain() { while [ "$RUNNING" -gt 0 ]; do reap; done; }           # until nothing runs
+fill
 
 i=0
 while [ "$i" -lt "${#SHELL_NAMES[@]}" ]; do
@@ -126,26 +172,29 @@ while [ "$i" -lt "${#SHELL_NAMES[@]}" ]; do
         echo "== $sname ($version) =="
     }
 
-    for file in "${FILES[@]}"; do
-        label=${file#test/unit/}; label=${label#test/}
-        label=${label%.test.sh}; label=${label%.bench.sh}; label=${label//\//.}
-        TEST_SHELL=$sname TEST_SHELL_CMD=$scmd TEST_PERF_SCALE=$PERF_SCALE TEST_NO_PERF=$NO_PERF "$scmd" test/framework/harness.sh "$ROOT/$file" > "$TMP/out" 2> "$TMP/err" < /dev/null
-
+    # flush: count and print the result collected in status/name/detail
+    flush() {
+        [ -n "$status" ] || return 0
+        if [ "$rerunning" -eq 1 ]; then
+            detail="$detail  (rerun alone: it failed while other test files ran in parallel)"$'\n'
+        elif [ "$status" = FAIL ] && [ "$JOBS" -gt 1 ]; then
+            case $name in test_perf*) RERUN="$RERUN $name"; status=""; return 0 ;; esac
+        fi
+        case $status in
+            PASS)  pass=$((pass + 1)); [ "$VERBOSE" -eq 1 ] && { header; echo "  ${GREEN}PASS${OFF}  $label $name"; printf '%s' "$detail"; } ;;
+            FAIL)  fail=$((fail + 1)); header; echo "${RED}FAIL${OFF} $label $name"; printf '%s' "$detail" ;;
+            XFAIL) xfail=$((xfail + 1)); [ "$VERBOSE" -eq 1 ] && { header; echo "  ${YELLOW}XFAIL${OFF} $label $name"; }
+                   printf 'XFAIL %s %s\n%s' "$label" "$name" "$detail" >> "$TMP/xlist" ;;
+            XPASS) xpass=$((xpass + 1)); [ "$VERBOSE" -eq 1 ] && { header; echo "  ${YELLOW}XPASS${OFF} $label $name"; }
+                   printf 'XPASS %s %s (passes now, remove xfail_on)\n%s' "$label" "$name" "$detail" >> "$TMP/xlist" ;;
+            SKIP)  skip=$((skip + 1)); [ "$VERBOSE" -eq 1 ] && { header; echo "  ${DIM}SKIP${OFF}  $label $name"; }
+                   printf 'SKIP  %s %s\n%s' "$label" "$name" "$detail" >> "$TMP/xlist" ;;
+        esac
+        status=""
+    }
+    # report: count and print the results of one test file, $TMP/out and $TMP/err
+    report() {
         status="" name="" detail=""
-        flush() {
-            [ -n "$status" ] || return 0
-            case $status in
-                PASS)  pass=$((pass + 1)); [ "$VERBOSE" -eq 1 ] && { header; echo "  ${GREEN}PASS${OFF}  $label $name"; printf '%s' "$detail"; } ;;
-                FAIL)  fail=$((fail + 1)); header; echo "${RED}FAIL${OFF} $label $name"; printf '%s' "$detail" ;;
-                XFAIL) xfail=$((xfail + 1)); [ "$VERBOSE" -eq 1 ] && { header; echo "  ${YELLOW}XFAIL${OFF} $label $name"; }
-                       printf 'XFAIL %s %s\n%s' "$label" "$name" "$detail" >> "$TMP/xlist" ;;
-                XPASS) xpass=$((xpass + 1)); [ "$VERBOSE" -eq 1 ] && { header; echo "  ${YELLOW}XPASS${OFF} $label $name"; }
-                       printf 'XPASS %s %s (passes now, remove xfail_on)\n%s' "$label" "$name" "$detail" >> "$TMP/xlist" ;;
-                SKIP)  skip=$((skip + 1)); [ "$VERBOSE" -eq 1 ] && { header; echo "  ${DIM}SKIP${OFF}  $label $name"; }
-                       printf 'SKIP  %s %s\n%s' "$label" "$name" "$detail" >> "$TMP/xlist" ;;
-            esac
-            status=""
-        }
         while IFS= read -r line; do
             case $line in
                 '@@ INFO '*) [ -z "$version" ] && version=${line#@@ INFO } ;;
@@ -162,6 +211,27 @@ while [ "$i" -lt "${#SHELL_NAMES[@]}" ]; do
             echo "${RED}FAIL${OFF} $label  (test file did not run to completion)"
             head -n 6 "$TMP/err" | sed 's/^/    /'
             grep -v '^@@' "$TMP/out" | head -n 4 | sed 's/^/    /'
+        fi
+    }
+
+    fidx=0
+    for file in "${FILES[@]}"; do
+        label=${file#test/unit/}; label=${label#test/}
+        label=${label%.test.sh}; label=${label%.bench.sh}; label=${label//\//.}
+        k=$(( (i - 1) * NFILES + fidx )); fidx=$((fidx + 1))
+        collect "$k"
+        mv -f "$TMP/$k.out" "$TMP/out"; mv -f "$TMP/$k.err" "$TMP/err"
+
+        # A performance test that fails while other files run in parallel is not counted yet: it
+        # is rerun with nothing else running, and that result is the one reported.
+        RERUN="" rerunning=0
+        report
+        if [ -n "$RERUN" ]; then
+            drain
+            rerunning=1
+            run_file $((i - 1)) "$file" "$TMP/out" "$TMP/err" "${RERUN# }"
+            report
+            fill
         fi
     done
 

@@ -74,6 +74,10 @@ __t_exec() {
 }
 
 for __t_name in $(__t_functions test_); do
+    # TEST_ONLY="test_a test_b": run just these tests (run.sh reruns a perf test this way)
+    if [ -n "${TEST_ONLY:-}" ]; then
+        case " $TEST_ONLY " in *" $__t_name "*) ;; *) continue ;; esac
+    fi
     # run.sh -P: report the performance tests as skipped without running them
     case $__t_name in
         test_perf*)
@@ -91,7 +95,7 @@ done
 __t_lib=${TEST_FILE%/*}; __t_lib=${__t_lib##*/}
 __t_fn=${TEST_FILE##*/}; __t_fn=${__t_fn%.test.sh}
 # No glob here: zsh aborts the script on a pattern that matches nothing.
-if [ -z "$(__t_functions test_perf)" ] &&
+if [ -z "${TEST_ONLY:-}" ] && [ -z "$(__t_functions test_perf)" ] &&
    ls "$TEST_ROOT/lib/$__t_lib" 2>/dev/null | grep -Eq "^$__t_fn(\.|\$)"; then
     printf '@@ FAIL test_perf\n  - no performance test: lib/%s/%s needs a test_perf* test using assert_perf\n' "$__t_lib" "$__t_fn"
 fi

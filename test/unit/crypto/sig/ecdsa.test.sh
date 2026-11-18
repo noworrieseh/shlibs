@@ -18,7 +18,8 @@ test_vectors() {
     assert_eq 24 "$n" "number of vectors read"
 }
 # The fast code and the original array code (its fallback for the exceptional cases of the point
-# arithmetic, see sig/DESIGN.md) must agree.
+# arithmetic, see sig/DESIGN.md) must agree.  The array code takes about 7.5 s for one P-256 signature
+# in bash, so it runs once, on a valid one.
 test_fast_matches_array_code() {
     only_pure || return 0
     local kind want a b c d e
@@ -30,7 +31,6 @@ test_fast_matches_array_code() {
         __crypto_sig_ecdsa_verify_p256_sha256_slow QX QY SIG DG; assert_eq 0 $? "array code, valid"
         SIG[10]=$(( SIG[10] ^ 1 ))
         __crypto_sig_ecdsa_fast QX QY SIG DG; assert_eq 1 $? "fast, changed signature"
-        __crypto_sig_ecdsa_verify_p256_sha256_slow QX QY SIG DG; assert_eq 1 $? "array code, changed signature"
         break
     done <"$TEST_ROOT/test/support/sig_vectors.txt"
 }

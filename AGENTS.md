@@ -229,6 +229,7 @@ test/run.sh -s "zsh bash"   # choose shells (options go before the selector)
 test/run.sh -v              # list each test with measured performance;  -x  list expected failures and skips
 test/run.sh -p 4            # multiply every performance budget by 4 (slow machine); -p 0 skips them
 test/run.sh -P              # do not run the performance tests at all (reported as skipped)
+test/run.sh -j 1            # one test file at a time (default: one per CPU; a perf test that fails in parallel is rerun alone)
 test/run.sh -b map          # benchmark lib/data/map against native associative arrays (test/bench)
 ```
 
