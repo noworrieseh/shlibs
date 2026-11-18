@@ -9,6 +9,8 @@ shlibs.import crypto.hash
 shlibs.import crypto.aead
 shlibs.import crypto.cipher.aes
 shlibs.import crypto.kx.x25519
+shlibs.import crypto.asn1
+shlibs.import crypto.sig
 shlibs.import crypto.x509
 
 shlibs.log "Done"

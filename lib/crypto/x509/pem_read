@@ -1,0 +1,14 @@
+shlibs.import crypto.x509._common
+
+# crypto.x509.pem_read FILE ARRAY   every certificate of the PEM file FILE (BEGIN/END CERTIFICATE
+# blocks), decoded: ARRAY (an array, created or replaced) gets one element per certificate, its DER in
+# hex, in the file's order (data.bytes.fromhex makes one a byte array).  Status 0; 1 when FILE cannot
+# be read or holds no valid PEM certificate (bad Base64 in a block is an error too), with the reason in
+# X509_ERROR; 2 for not two arguments or a bad ARRAY name.
+#
+# One file for every shell: the work is in _common.
+__crypto_x509_pem_read() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    __crypto_x509_pem_read_impl "$1" "$2"
+}

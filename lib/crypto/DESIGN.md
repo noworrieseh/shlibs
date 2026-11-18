@@ -2,14 +2,16 @@
 
 The primitives a TLS 1.3 client needs, on byte arrays (lib/data/bytes), from bashcurl's `bash_crypto.sh`.
 The `.bash` files are pure bash 4.3+ (namerefs, no external tools), and the `.zsh` files pure zsh (see
-"zsh" below; `crypto.x509` in zsh is `verify.bash` adapted at load, see x509/DESIGN.md). In bash 3.2
+"zsh" below; `crypto.asn1`, `crypto.sig` and `crypto.x509` in zsh are their `.bash` files adapted as
+they are read, by the porter in util.zsh). In bash 3.2
 and sh the default files run: every `crypto` function is a full portable pure-shell port, using `eval`
 copies and native arrays where the `.bash` files use namerefs. No function in this library shells out
 to openssl.
 
 `crypto` is split by what the primitive does: `hash` (SHA-2, HMAC, HKDF), `aead` (AES-GCM), `cipher`
-(AES block), `kx` (X25519) and `x509` (certificate chains). Import a whole group (`shlibs.import
-crypto.hash`) or one function (`shlibs.import crypto.aead.gcmseal`).
+(AES block), `kx` (X25519), `sig` (ECDSA and RSA signature checks), `asn1` (DER reading) and `x509`
+(certificates). Import a whole group (`shlibs.import crypto.hash`) or one function (`shlibs.import
+crypto.aead.gcmseal`).
 
 | function | meaning | default file |
 |---|---|---|
@@ -21,18 +23,31 @@ crypto.hash`) or one function (`shlibs.import crypto.aead.gcmseal`).
 | `crypto.aead.gcmseal KEY IV AAD PT OUT TAG` | AES-128-GCM encryption; 16-byte tag in TAG | `aead/gcmseal`: portable pure shell |
 | `crypto.aead.gcmopen KEY IV AAD CT TAG OUT` | AES-128-GCM decryption; status 1 for a bad tag | `aead/gcmopen`: portable pure shell |
 | `crypto.kx.x25519 SCALAR U OUT` | X25519 (RFC 7748), 32 bytes each | `kx/x25519`: portable pure shell |
-| `crypto.x509.verify HOST CABUNDLE CHAINFILE` | certificate chain and hostname check; reason in `X509_ERROR` | `x509/verify`: portable pure shell (bash 3.2, sh) |
+| `crypto.sig.ecdsa QX QY SIG DIGEST` | ECDSA P-256 / P-384 check; status 1 for an invalid signature | `sig/ecdsa`: portable pure shell |
+| `crypto.sig.rsa_pkcs1 N E SIG DIGEST` | RSA PKCS#1 v1.5 check, SHA-256 or SHA-384 digest | `sig/rsa_pkcs1`: portable pure shell |
+| `crypto.sig.rsa_pss N E SIG DIGEST` | RSA-PSS check (SHA-256, MGF1-SHA-256, 32-byte salt) | `sig/rsa_pss`: portable pure shell |
+| `crypto.asn1.der_read ARRAY POS TAG OFF LEN NEXT` | one DER element: tag, contents offset and length, next offset | `asn1/der_read`: portable pure shell |
+| `crypto.asn1.oid_text ARRAY OFF LEN OUT` | a DER OBJECT IDENTIFIER in dotted form | `asn1/oid_text`: portable pure shell |
+| `crypto.x509.verify HOST CABUNDLE CHAINFILE` | certificate chain and hostname check; reason in `X509_ERROR` | one file for all shells, on `x509/_common` |
+| `crypto.x509.verify_chain HOST CABUNDLE CHAIN [LEAFMAP]` | the same for an array of hex DER certificates | one file, on `x509/_common` |
+| `crypto.x509.parse DER MAP` | a certificate's fields into a data.map | one file, on `x509/_common` |
+| `crypto.x509.pem_read FILE ARRAY` | the certificates of a PEM file, as hex DER | one file, on `x509/_common` |
+| `crypto.x509.hostmatch MAP HOST` | HOST against a parsed certificate's subjectAltName | one file, on `x509/_common` |
 
-All arguments are names of byte arrays. Status 0 ok; 1 as listed; 2 a bad argument count or an input
-that is not a byte array. `crypto.x509.verify` is described in `x509/DESIGN.md`.
+The arguments are names of byte arrays, except where a map, a file, a host or a number is listed.
+Status 0 ok; 1 as listed; 2 a bad argument count or an input that is not a byte array. The groups
+with more to say have their own design docs: `sig/DESIGN.md`, `asn1/DESIGN.md`, `x509/DESIGN.md`.
 
-`crypto.util` (internal) is now only `__crypto_zchunk` in `util.zsh` (below); there is no `util.bash`,
-and the default `util` has nothing. The byte helpers the crypto, x509 and tls code shared are the general data.bytes
+`crypto.util` (internal) is `__crypto_zchunk` and the porter of the `.bash` files
+(`__crypto_zport_mark`, `__crypto_zport_new`, `__crypto_zport`, `__crypto_zeval`) in `util.zsh`
+(below); there is no `util.bash`, and the default `util` has the native/proxy array bridge of the
+portable sig and x509 defaults (`__crypto_na_in`, `na_out`, `na_sync`, `na_fromhex`, `na_tohex`,
+`na_eq`), which nothing in bash 4.3+ calls. The byte helpers the crypto, x509 and tls code shared are the general data.bytes
 functions, whose bash and zsh files use the same techniques: `fromhex`, `tohex`, `write`, `read`,
 `random`, `fromstr` and `eq_fast` (the unchecked `eq`; was `__crypto_hex2b`, `b2hex`, `writeb`, `file2b`, `randhex`,
 `tobytes` and `eq`); `zero` is `data.array.repeat NAME N 0`; `xor`, `emit` and `mktemp` had no
-callers left. The x509 checks that compared arrays of limbs (above 255, so not bytes) use
-`__crypto_x509_limbs_eq`, one string comparison. Internal steps are also functions, prefixed by their group:
+callers left. The signature checks that compare arrays of limbs (above 255, so not bytes) use
+`__crypto_sig_limbs_eq`, one string comparison. Internal steps are also functions, prefixed by their group:
 `__crypto_hash_hkdf_extract`, `__crypto_hash_hkdf_expand`, `__crypto_hash_hkdf_label` (TLS 1.3
 HKDF-Expand-Label), `__crypto_hash_copy_in` and `__crypto_hash_copy_out` in hash/_common (the portable
 hash defaults' proxy/native bridge), `__crypto_cipher_aes_expandw` (key schedule as 44 words), and
@@ -104,7 +119,7 @@ hash defaults' proxy/native bridge), `__crypto_cipher_aes_expandw` (key schedule
 - **Generated, then maintained.** The `.bash` files were produced from `bash_crypto.sh` by renaming
   (its `tb_` prefix became `__crypto_`), then edited by hand; there is no generator to re-run. The files
   were later grouped under `hash`, `aead`, `cipher`, `kx` and `x509`, and their internal names given the
-  same prefixes.
+  same prefixes; `sig` and `asn1` were split out of `x509` later still (see x509/DESIGN.md).
 
 ## zsh
 
@@ -115,7 +130,7 @@ functions that only pass names on) and writes again only the functions that read
 
 | file | shared from the `.bash` file | written for zsh |
 |---|---|---|
-| `util.zsh` | nothing | `__crypto_zchunk` (below) |
+| `util.zsh` | nothing | `__crypto_zchunk` (below); the porter used by `asn1`, `sig` and `x509` (above) |
 | `hash/sha256.zsh`, `hash/sha384.zsh` | the round constants | the whole hash: one generated expression per block (below) |
 | `hash/hmac.zsh`, `hash/hkdf.zsh` | the zero block; `__crypto_hash_hkdf` | `hmac`, `hmac256`; `hkdf_extract`, `hkdf_expand`, `hkdf_label` |
 | `cipher/aes.zsh` | S-box text, round constants, `xtime`, the encryption generator (`ttable_init`, run under zsh's options) | `aes_init`, `expandw`, `expand` (the word schedule as bytes), `block`, `aes`; `block1` (unused) is removed |
@@ -180,13 +195,17 @@ Measured on Apple silicon (zsh 5.9, bash 5.3), per call:
 Before this, zsh ran the defaults: an `openssl` process and a temporary file per hash (several ms), and
 status 2 for the rest.
 
-`crypto.x509.verify` is too large to write twice: `x509/verify.zsh` rewrites `verify.bash`'s functions
-when it is loaded (namerefs to copies written back, the same three arithmetic limits, and the syntax
-zsh does not share; see x509/DESIGN.md). lib/net/tls has a zsh session too (lib/net/tls/DESIGN.md).
+`crypto.asn1`, `crypto.sig` and `crypto.x509` are too large to write twice: each `.zsh` file sources its
+`.bash` file and rewrites the functions it defined, with the porter in `util.zsh` (namerefs to copies
+written back, the same three arithmetic limits, and the syntax zsh does not share; the rules are listed
+at `__crypto_zport_mark` there). It was x509's own (`x509/verify.zsh`) until the signature and DER code
+moved out; a function is rewritten once, so a module whose `.bash` file imports another of the family
+is safe. lib/net/tls has a zsh session too (lib/net/tls/DESIGN.md).
 
-Tests: `test/unit/crypto/{hash,aead,cipher,kx,x509}` (vectors from FIPS 180-4, RFC 4231, RFC 5869,
-FIPS 197, the GCM spec and RFC 7748; `test/unit/crypto/_helpers.sh` has `pure_crypto`, `only_pure`
-(the shells with the pure code: bash and zsh), `h` and `hx`; x509 tests use `test/support/certs.sh`).
+Tests: `test/unit/crypto/{hash,aead,cipher,kx,sig,asn1,x509}` (vectors from FIPS 180-4, RFC 4231, RFC 5869,
+FIPS 197, the GCM spec and RFC 7748; the signature vectors in `test/support/sig_vectors.txt`;
+`test/unit/crypto/_helpers.sh` has `pure_crypto`, `only_pure`, `h`, `hx` and `xh` (a native array as
+well, for the internal functions of the portable defaults); x509 tests use `test/support/certs.sh`).
 The zsh files were also checked
 against the bash ones on 374 random inputs (every SHA length from 0 to 140 and around the block
 boundaries, HMAC keys around 64 bytes, HKDF lengths, GCM AAD and data lengths around 16, tampered

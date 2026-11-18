@@ -1,0 +1,99 @@
+# lib/crypto/sig: signature verification
+
+Public-key signature checks on byte arrays (lib/data/bytes): what X.509 certificates and TLS 1.3 use.
+Verification only; there is no signing (nothing here needs a private key, and shell arithmetic is not
+constant-time: see lib/crypto/DESIGN.md).
+
+| function | meaning |
+|---|---|
+| `crypto.sig.ecdsa QX QY SIGNATURE DIGEST` | ECDSA on P-256 (32-byte coordinates) or P-384 (48); SIGNATURE in DER (SEQUENCE of r, s); DIGEST any hash, its leftmost bytes used as FIPS 186 says |
+| `crypto.sig.rsa_pkcs1 N E SIGNATURE DIGEST` | RSASSA-PKCS1-v1_5 (RFC 8017 8.2.2); DIGEST SHA-256 (32 bytes) or SHA-384 (48), which picks the DigestInfo |
+| `crypto.sig.rsa_pss N E SIGNATURE DIGEST` | RSASSA-PSS (RFC 8017 8.1.2) with SHA-256, MGF1-SHA-256 and a 32-byte salt (X.509's PSS profile, TLS 1.3's rsa_pss_rsae_sha256) |
+
+All arguments are names of byte arrays; keys big-endian (an RSA modulus may have DER's leading zero
+byte). Status 0 valid; 1 invalid (also: a malformed signature, r or s out of range, a point not on the
+curve, a signature not below N, a modulus outside 512 to 16384 bits); 2 for a wrong argument count, a
+bad name, an empty key, coordinates that are not 32 or 48 bytes, or a DIGEST of a length the function
+does not take.
+
+```sh
+shlibs.import crypto.sig.ecdsa crypto.hash.sha256 data.bytes.fromhex
+crypto.hash.sha256 MSG DG
+crypto.sig.ecdsa QX QY SIG DG && echo valid
+```
+
+The code was crypto/x509's (`__crypto_x509_ecdsa_verify*`, `rsa_verify_pkcs1_sha256`,
+`rsa_verify_pss_sha256` and the arithmetic under them), moved here so that it can be used without a
+certificate; x509 and lib/net/tls now call these public functions.
+
+## Files
+
+| file | shells | what |
+|---|---|---|
+| `_common.bash` / `_common` | bash 4.3+ / bash 3.2, sh | the arithmetic (internal): array bignums (`bn_*`, `mont_*`, `mod_*`), the expression generator (`ff_*`), `bn_pow_public`, `rsa_public_op` |
+| `ecdsa.bash` / `ecdsa` | | `crypto.sig.ecdsa`; the curve code (`ec_init`, `ecdsa_fast`) and the original array code (`p256_*`, `ecdsa_verify*_slow`) |
+| `rsa_pkcs1.bash` / `rsa_pkcs1` | | `crypto.sig.rsa_pkcs1`; `__crypto_sig_rsa_key` (the modulus to limbs, size check), which rsa_pss shares |
+| `rsa_pss.bash` / `rsa_pss` | | `crypto.sig.rsa_pss`, `__crypto_sig_mgf1_sha256` |
+| `*.zsh` | zsh | each `.bash` file, rewritten for zsh as it is read (`__crypto_zport_mark` / `__crypto_zport_new`, crypto/util.zsh) |
+
+The internal functions of the four files call each other (a module family, as `hash/_common` is for
+the hashes); nothing outside lib/crypto/sig calls them, except the tests that compare the fast and the
+array code.
+
+## Decisions
+
+- **Signature arithmetic is generated expressions.** The elliptic-curve and RSA arithmetic follows
+  lib/crypto (see its DESIGN.md): a number is limbs in scalar variables, and a whole field
+  multiplication, or a whole point doubling or addition, is one generated arithmetic expression
+  (`__crypto_sig_ff_gen`, `__crypto_sig_ec_init`). Montgomery multiplication with R well above the
+  modulus, so values stay unreduced between operations (the comments on the point formulas track their
+  size). For the curves: 29-bit limbs (10 for P-256, 14 for P-384), the primes written as four signed
+  power-of-two digits so a reduction step is four terms, u1*G + u2*Q with one shared run of doublings
+  and signed digits (NAF), and the inverse mod n by exponentiation. For RSA: 26-bit limbs, and the
+  expression is written for its variables directly (substituting names into a 140 KB template took
+  longer than the arithmetic).
+- **The original array code is the fallback.** The fast point addition has no branch for adding a point
+  to itself or to its negative; those cases make Z zero, which is detected at the end
+  (`__crypto_sig_ecdsa_fast` returns 2, "undecided"), and then the original array code
+  (`__crypto_sig_ecdsa_verify_p256_sha256_slow` for P-256, `__crypto_sig_ecdsa_verify_slow` for P-384)
+  decides. It does not happen for honest signatures, and the answer is the same either way (a test
+  checks that the two agree). The fast code is also stricter in two places: r = 0 and public-key
+  coordinates not below the prime are rejected outright.
+- **Public functions copy their inputs first.** The internal functions use namerefs whose targets are
+  the caller's names, and their own locals have short names (`n`, `e`, `sig`, `em` in the RSA code, the
+  limb scalars `_ex`, `_p0` ... in the curve code); a caller's array of one of those names would be
+  shadowed. Each public function copies its four arguments into `_sg_*` / `_rp_*` / `_ps_*` locals
+  and passes those down. The copy is a few hundred bytes.
+- **The digest decides, not a hash name.** `rsa_pkcs1` takes the DigestInfo for SHA-256 or SHA-384 from
+  the digest's length (both prefixes are 19 bytes, differing in the OID's last byte and the length);
+  SHA-384 is new here (x509 used only SHA-256 with PKCS#1; it now also takes sha384WithRSAEncryption
+  certificates). `ecdsa` truncates any digest to the
+  order's length (P-256 signed over SHA-384 is what TLS's ecdsa_secp384r1_sha384 with a P-256 key would
+  be), and uses a shorter one whole. `rsa_pss` takes only SHA-256: other PSS profiles need another MGF1
+  hash and salt length, and nothing here uses them.
+- **RSA moduli of 512 to 16384 bits.** Below 512 bits a key is no protection, and the expression
+  generator's limb columns are sized for at most about 1000 limbs of 26 bits. The x509 code had no
+  check.
+- **Removed while moving**: `p256_scalar_mul`, `mod_exp_mont`, `mod_inverse_exp` and `sha256_bytes`,
+  which nothing called, and the unused copy of `__CRYPTO_X509_P256_B` (never set) in `p256_double`.
+- **Portable default**: the same code with `eval` copies instead of namerefs, on native arrays; each
+  public function reads its arguments with `__crypto_na_in` (crypto/util), so a `data.array.*` proxy
+  from data.bytes in sh is accepted as well as a native array. A generated expression is kept as a
+  scalar: copying it in and out as an array would lose commas and `#` substitutions; the EC tables are
+  scalars named by `__crypto_sig_ec_set` / `ec_get` rather than an associative array.
+
+## Performance
+
+| (Apple silicon) | bash 5.3 | zsh 5.9 | bash 3.2 (portable) | sh (portable) |
+|---|---|---|---|---|
+| `crypto.sig.ecdsa`, P-256 | 0.31 s | 0.41 s | 0.43 s | 0.43 s |
+| `crypto.sig.rsa_pkcs1`, RSA-2048 | 0.17 s | 0.18 s | 0.20 s | 0.21 s |
+| `crypto.sig.rsa_pss`, RSA-2048 | 0.19 s | 0.18 s | 0.23 s | 0.24 s |
+
+Before the generated expressions: ECDSA P-256 11 s, P-384 32 s, RSA-2048 9 s. About half of an RSA
+check is generating the expression for its modulus, once per call. P-384 costs about 2.5 times P-256.
+
+Tests: `test/unit/crypto/sig` on `test/support/sig_vectors.txt` (37 vectors from Python
+`cryptography`: P-256 and P-384 with SHA-256 and SHA-384, RSA-2048 and RSA-3072, PKCS#1 with both
+hashes and PSS; valid ones, and invalid ones for every field), the fast/array agreement, and argument
+checks; in all four test shells.

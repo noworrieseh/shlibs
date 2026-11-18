@@ -1,4 +1,83 @@
 
-# crypto.util: internal helpers for the zsh crypto modules (util.zsh: __crypto_zchunk); other shells
-# need none, so here it only reports that there is nothing (status 2).
+# crypto.util: internal helpers.  util.zsh has the zsh ones (__crypto_zchunk and the porter of the
+# .bash files); this default has none of those, so crypto.util itself reports status 2 here.  What it
+# does have is the array bridge the portable defaults of crypto.sig and crypto.x509 share (bash 3.2
+# and sh): they work on native arrays, while the sh default of data.bytes.* writes data.array.*
+# proxy variables (NAME__a_n, NAME__a_0 ...), so at each boundary they convert.  The .bash files
+# never call these.
 __crypto_util() { return 2; }
+
+shlibs.import data.bytes.fromhex
+
+# __crypto_na_sync NAME   when NAME is a data.array.* proxy, make the native array NAME of its
+# elements (a native array NAME is left as it is)
+__crypto_na_sync() {
+  local __ns_n __ns_i __ns_v __ns_s=
+  eval "__ns_n=\${${1}__a_n:-}"
+  [ -n "$__ns_n" ] || return 0
+  for ((__ns_i=0; __ns_i<__ns_n; __ns_i++)); do
+    eval "__ns_v=\${${1}__a_$__ns_i}"
+    __ns_s="${__ns_s:+$__ns_s }$__ns_v"
+  done
+  eval "$1=($__ns_s)"
+}
+
+# __crypto_na_in SRC DST   the native array DST, a copy of SRC (a proxy or a native array)
+__crypto_na_in() {
+  local __ni_n __ni_i __ni_v __ni_s=
+  eval "__ni_n=\${${1}__a_n:-}"
+  if [ -n "$__ni_n" ]; then
+    for ((__ni_i=0; __ni_i<__ni_n; __ni_i++)); do
+      eval "__ni_v=\${${1}__a_$__ni_i}"
+      __ni_s="${__ni_s:+$__ni_s }$__ni_v"
+    done
+    eval "$2=($__ni_s)"
+  else
+    eval "$2=(\"\${$1[@]}\")"
+  fi
+}
+
+# __crypto_na_out NATIVE NAME   NAME as both a native array and a proxy, a copy of NATIVE (NAME may
+# be NATIVE itself), so that callers can read it either way
+__crypto_na_out() {
+  local __no_n __no_i __no_v
+  eval "__no_n=\${#$1[@]}"
+  eval "$2__a_n=$__no_n"
+  for ((__no_i=0; __no_i<__no_n; __no_i++)); do
+    eval "__no_v=\${$1[$__no_i]}"
+    eval "$2__a_$__no_i=\$__no_v"
+  done
+  [ "$1" = "$2" ] || eval "$2=(\"\${$1[@]}\")"
+}
+
+# __crypto_na_fromhex HEX NAME   data.bytes.fromhex into the native array NAME (and its proxy)
+__crypto_na_fromhex() {
+  data.bytes.fromhex "$1" "$2" || return
+  __crypto_na_sync "$2"
+}
+
+# __crypto_na_tohex NAME OUTVAR   the native byte array NAME as hex
+__crypto_na_tohex() {
+  local __nt_n __nt_i __nt_v __nt_x __nt_h=
+  eval "__nt_n=\${#$1[@]}"
+  for ((__nt_i=0; __nt_i<__nt_n; __nt_i++)); do
+    eval "__nt_v=\${$1[$__nt_i]}"
+    printf -v __nt_x '%02x' "$__nt_v"
+    __nt_h+=$__nt_x
+  done
+  printf -v "$2" %s "$__nt_h"
+}
+
+# __crypto_na_eq A B   status 0 when the native arrays A and B are equal (not in constant time: the
+# portable code compares public values, such as hashes of signed data)
+__crypto_na_eq() {
+  local __ne_n __ne_m __ne_i __ne_a __ne_b
+  eval "__ne_n=\${#$1[@]}"
+  eval "__ne_m=\${#$2[@]}"
+  [ "$__ne_n" -eq "$__ne_m" ] || return 1
+  for ((__ne_i=0; __ne_i<__ne_n; __ne_i++)); do
+    eval "__ne_a=\${$1[$__ne_i]}" "__ne_b=\${$2[$__ne_i]}"
+    [ "$__ne_a" = "$__ne_b" ] || return 1
+  done
+  return 0
+}

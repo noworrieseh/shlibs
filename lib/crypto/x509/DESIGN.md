@@ -1,97 +1,105 @@
-# lib/crypto/x509: certificate chain verification
+# lib/crypto/x509: certificates
 
-`crypto.x509.verify HOST CABUNDLE CHAINFILE` checks the PEM chain in CHAINFILE (the server's certificate
-first) for HOST against the PEM trust anchors in CABUNDLE. Status 0 valid; 1 invalid, with the reason in
-`X509_ERROR` (e.g. `certificate hostname does not match`, `cannot read nope.pem`); 2 usage.
+Parsing X.509 certificates and checking a chain and a host name, on byte arrays (lib/data/bytes),
+from bashcurl's `bash_cert.sh` (`bcert_` became `__crypto_x509_`, `BCERT_ERROR` `X509_ERROR`). Pure
+bash 4.3+, pure zsh (the bash file adapted as it is read), and full portable defaults for bash 3.2 and
+sh; no openssl.
 
-Pure bash 4.3+ (`verify.bash`, bashcurl's `bash_cert.sh` renamed: `bcert_` became `__crypto_x509_`,
-`BCERT_ERROR` became `X509_ERROR`), and pure zsh through the same file (`verify.zsh`, below). The
-default file is a full port for bash 3.2 and sh: namerefs became `eval` copies, the associative
-expression tables became scalar variables or native arrays, and the generated arithmetic is unchanged.
-It works on native arrays and on the `data.array.*` proxy representation; callers may use either.
+| function | meaning |
+|---|---|
+| `crypto.x509.verify HOST CABUNDLE CHAINFILE` | check the PEM chain in CHAINFILE (leaf first) for HOST against the PEM trust anchors in CABUNDLE |
+| `crypto.x509.verify_chain HOST CABUNDLE CHAIN [LEAFMAP]` | the same for an array of DER certificates in hex (a TLS Certificate message); the leaf's fields into the map LEAFMAP |
+| `crypto.x509.parse DER MAP` | one DER certificate's fields into a data.map (names, key, validity, extensions; keys listed in `parse`) |
+| `crypto.x509.pem_read FILE ARRAY` | every certificate of a PEM file, as DER in hex |
+| `crypto.x509.hostmatch MAP HOST` | HOST against the subjectAltName of a parsed certificate (RFC 6125 rules) |
 
-What it checks: DER parsing of each certificate (an unknown critical extension is rejected), the
-validity dates, HOST against the subjectAltName DNS names (a leading `*.` wildcard label) or IP
-addresses (a SAN is required; the common name is not used), extended key usage serverAuth and key
-usage digitalSignature on the leaf, issuers that are CAs (with keyCertSign when key usage is present),
-issuer/subject linking to an anchor in CABUNDLE, and the signatures: ECDSA P-256 and P-384 with
-SHA-256/384, and RSA PKCS#1 v1.5 and PSS.
+Status 0; 1 invalid, with the reason in `X509_ERROR` (for example `certificate hostname does not match`,
+`cannot read nope.pem`); 2 for a wrong argument count, a bad name, or a MAP that is not a map.
+
+What `verify` and `verify_chain` check: the DER of each certificate (an unknown critical extension is
+rejected), the validity dates, HOST against the subjectAltName DNS names (a leading `*.` matches one
+label) or IP addresses (a SAN is required; the common name is not used), extended key usage serverAuth
+and key usage digitalSignature on the leaf when present, issuers that are CAs (with keyCertSign when
+key usage is present), issuer/subject linking to an anchor in CABUNDLE, and the signatures: ECDSA
+P-256 and P-384 with SHA-256/384, RSA PKCS#1 v1.5 with SHA-256 or SHA-384 (sha256WithRSAEncryption,
+sha384WithRSAEncryption) and PSS with SHA-256 (`crypto.sig`).
+
+## Files
+
+| file | shells | what |
+|---|---|---|
+| `verify`, `verify_chain`, `parse`, `pem_read`, `hostmatch` | all | the public functions: check the arguments, call the `_impl` (or matching) function of `_common` |
+| `_common.bash` | bash 4.3+ | everything else: `cert_parse`, `tomap`, the PEM reader, the chain walk, the name and time checks |
+| `_common.zsh` | zsh | `_common.bash`, rewritten for zsh as it is read (crypto/util.zsh: `__crypto_zport_mark`, `__crypto_zport_new`) |
+| `_common` | bash 3.2, sh | portable port of `_common.bash`: `eval` copies instead of namerefs, native arrays, `__crypto_na_*` (crypto/util) at the boundaries |
+
+lib/net/tls uses `verify_chain` (with a LEAFMAP) and `parse`; it no longer calls internal functions.
 
 ## Decisions
 
-- **Signature arithmetic is generated expressions.** The elliptic-curve and RSA arithmetic follows
-  lib/crypto (see its DESIGN.md): a number is limbs in scalar variables, and a whole field
-  multiplication, or a whole point doubling or addition, is one generated arithmetic expression
-  (`__crypto_x509_ff_gen`, `__crypto_x509_ec_init`). Montgomery multiplication with R well above the modulus, so
-  values stay unreduced between operations (the comments on the point formulas track their size).
-  For the curves: 29-bit limbs (10 for P-256, 14 for P-384), the primes written as four signed
-  power-of-two digits so a reduction step is four terms, u1*G + u2*Q with one shared run of doublings
-  and signed digits (NAF), and the inverse mod n by exponentiation. For RSA: 26-bit limbs, and the
-  expression is written for its variables directly (substituting names into a 140 KB template took
-  longer than the arithmetic).
-  Times (bash 5.3, Apple silicon): ECDSA P-256 about 0.5 s (was 11 s), P-384 about 1.2 s (was 32 s),
-  RSA-2048 about 0.3 s (was 9 s; half of that is generating the expression for the modulus). The
-  portable default runs the same expressions on a local array of limb variables; the test chain takes
-  about 0.92 s under sh (bash 5.3, Apple silicon), against 0.35 s for `verify.bash`.
-- **Portable default keeps the caller's representation out of it.** `verify.bash` uses namerefs to read
-  its array arguments and write the byte outputs; `verify` copies them in and out with `eval`. The
-  sh byte and hash functions use `data.array.*` proxy variables (`NAME__a_N`) rather than native arrays,
-  so the local helpers convert in both directions at the boundary. A string accumulator such as a
-  generated expression must stay a scalar: copying it in and out as an array loses commas and `#`
-  substitutions. The EC expression tables are stored as scalars (with shell metacharacters quoted in
-  the `eval`), not associative arrays, and the base64 index table is a plain native array keyed by
-  ASCII code. Hostname and SAN names are lowercased by `str.lower`, which uses shell code for ASCII in
-  bash 3.2 and sh; there is no local copy of the case conversion, and the clock comes from `time.now`
-  rather than a direct `date` call.
-- **The original array code is the fallback.** The fast point addition has no branch for adding a point
-  to itself or to its negative; those cases make Z zero, which is detected at the end, and then the
-  original array code (`__crypto_x509_ecdsa_verify*_slow`) decides. It does not happen for honest signatures, and
-  the answer is the same either way. The fast code is also stricter in two places: r = 0 and public-key
-  coordinates not below the prime are rejected outright.
-- **The CA bundle is not decoded.** `__crypto_x509_pem_read` keeps each certificate's base64 text; to find an
-  issuer, the wanted name is base64-encoded at the three possible alignments (`__crypto_x509_b64_needles`) and
-  only certificates whose text contains one of them are decoded and parsed. Decoding all of a system
-  bundle (over a hundred certificates) took about 4 s.
-- lib/net/tls still checks the chain after the response is read (see its DESIGN.md); with these times that
-  ordering is no longer forced by server timeouts.
-- `TLS_DEBUG=1` prints the steps on stderr.
+- **Split out of one file (this layout).** `verify.bash` was 1,900 lines holding five things: big-number
+  arithmetic, the signature algorithms, DER and IP helpers, X.509 itself and two TLS 1.3 functions. The
+  signatures and their arithmetic are now `crypto.sig`, DER reading `crypto.asn1`, the IP canonicaliser
+  `net.ip.tohex`, the Certificate-message parser and the CertificateVerify check lib/net/tls's own
+  (`__net_tls_certificate_list`, `__net_tls_certificate_verify`). What is left here is X.509, with a
+  public API in place of the internal functions and globals (`__CRYPTO_X509_PEER_HEX`, the leaf's key
+  in `__CRYPTO_X509_RSA_N` ...) that net/tls used to read.
+- **Internal state, public outputs.** `__crypto_x509_cert_parse` still fills `__CRYPTO_X509_*` globals
+  (two dozen fields, a dozen of them arrays): the chain walk parses certificates one after another and
+  reads a few fields of each, and copying all of them into a map every time would cost more than the
+  parse. Only the public functions turn them into caller-named results (`__crypto_x509_tomap`: the map
+  `parse` documents; arrays for `pem_read`), so no caller depends on them.
+- **The leaf's map comes from the chain walk.** `verify_chain HOST CA CHAIN LEAFMAP` fills LEAFMAP right
+  after it parses the leaf, so a caller that needs the leaf's key afterwards (TLS, for CertificateVerify)
+  does not parse it twice.
+- **The CA bundle is not decoded.** `__crypto_x509_pem_b64` keeps each certificate's base64 text; to
+  find an issuer, the wanted name is base64-encoded at the three possible alignments
+  (`__crypto_x509_b64_needles`) and only certificates whose text contains one of them are decoded and
+  parsed. Decoding all of a system bundle (over a hundred certificates) took about 4 s.
+  `__crypto_x509_b64_hex` stays here rather than using `data.bytes.b64dec`: it decodes eight characters
+  per step in bash, which the general default does not.
+- **Path building does not reuse a certificate.** Issuers sent with the chain are tried first, and one
+  already on the path is skipped. Before, a chain that ended in its own self-signed root (servers send
+  that) found the root as its own issuer again and again: nine signature checks (six seconds), then
+  "certificate chain is too deep". Now the root, as a child, is matched to the anchor in CABUNDLE.
+- **The clock is `time.now`.** The bash file read `${EPOCHSECONDS:-0}`, which bash has only from 5.0:
+  bash 4.3 and 4.4 got 0, and every certificate was "outside its validity period". Validity times are
+  converted by `time.epochutc` (which also refuses a day the month does not have), and the text of a
+  name or time by `data.bytes.tostr`, after a check that every byte is printable ASCII.
+- **DNS names with a space are rejected.** `parse` gives the SAN names as one space-separated value, as
+  data.map holds strings; a dNSName cannot contain a space (it is LDH plus `*`), so a certificate with
+  one is malformed and refused instead of being split into two names.
+- **IP names** are compared as hex (`net.ip.tohex`), so any spelling of an address matches; an
+  IPv4-mapped IPv6 address is not the IPv4 address.
+- **Portable default**: the sh byte and hash functions use `data.array.*` proxy variables
+  (`NAME__a_N`), while `_common` works on native arrays; `__crypto_na_in` / `__crypto_na_out` /
+  `__crypto_na_sync` (crypto/util) convert at the public boundary and around data.bytes and crypto.hash
+  calls, and arrays given back (`pem_read`) are written in both forms. Hostname and SAN names are
+  lowercased by `str.lower`, which uses shell code for ASCII in bash 3.2 and sh.
+- `TLS_DEBUG=1` prints the time of each signature check on stderr.
 
+## zsh: _common.bash, adapted when it is loaded
 
-## zsh: verify.bash, adapted when it is loaded
+`_common.zsh` does not repeat `_common.bash`: it sources it (zsh parses all of it), then rewrites each
+`__crypto_x509_*` function it defined from the text zsh made of it (`${functions[NAME]}`). The rules
+(namerefs to local copies written back in an `always` block, bash options, the syntax zsh does not share,
+and the grouping of long generated expressions) are in crypto/util.zsh, shared with crypto.sig and
+crypto.asn1, which are ported the same way; the AGENTS.md gotcha list names them too. A change to
+`_common.bash` reaches zsh by itself; one that brings in new bash-only syntax needs a rule in
+`__crypto_zport`.
 
-`verify.zsh` does not repeat the 1900 lines of `verify.bash`: it sources it (zsh parses all of it),
-then rewrites each `__crypto_x509_*` function from the text zsh made of it (`${functions[NAME]}`,
-printed back in one canonical layout, which makes plain text substitution dependable), about 70 ms
-at load. So `verify.bash` stays the one implementation, and a change to it reaches zsh by itself; a
-change that brings in new bash-only syntax needs a rule in `__crypto_x509_zport`. The rules:
+## Performance
 
-- **Namerefs** (54, all `local -n NAME=$K` at a function's top): NAME becomes a local copy of the
-  caller's variable, an array when that variable is one (or, when it does not exist yet, when the
-  body subscripts NAME or assigns it a list); the body is wrapped in `{ ... } always { ... }`, whose
-  always block writes each copy back when it differs (on every way out, returns included). Writing
-  back only what changed keeps an output that names one of the inputs right. A `"$K"` the body
-  passes on becomes NAME, so the callee changes the copy: `ff_zt` passes its nameref's own name to
-  `ff_op`, which appends to it, and with two separate copies that text was lost. The write-back uses
-  `${(PA)NAME::=...}`, because `set -A` takes a first element `-1` (a NAF digit) for an option.
-- **Options** in every function: `localoptions ksh_arrays sh_word_split c_precedences
-  typeset_silent bash_rematch no_equals`, the bash semantics the code assumes.
-- **Syntax**: `${!NAME}` and `${!4}` to `${(P)...}`, `${NAME,,}` to `${(L)NAME}`, `read -r -a` to
-  `-A`, a space before a substring offset or length that starts with a letter (`${s: i:1}`: zsh would
-  read `:i` as a modifier), `${x//#/y}` to `${x//\#/y}` (a leading `#` anchors in zsh), `"\$oct"`
-  to `"\0$oct"` for printf `%b` (zsh reads octal escapes only with the 0), and an assignment in the
-  middle of `?:` put in parentheses (`c ? (x = 1) : 1`; zsh's arithmetic will not parse it bare).
-- **Generated expressions**: `((NAME))` becomes `__crypto_x509_zeval NAME`, which evaluates NAME's
-  expression after grouping it in nested parentheses of 30 operands (`__crypto_x509_zgroup`; done
-  once per expression, cached by its text in `__CRYPTO_X509_ZG`): a point doubling or an RSA
-  multiplication is thousands of comma operands, and zsh evaluates only about 100 in one list. A
-  bare expression name before a comma gets `0+`, as zsh would evaluate it last. The limb variables
-  are `local -i`.
+| (Apple silicon) | bash 5.3 | zsh 5.9 | bash 3.2 | sh |
+|---|---|---|---|---|
+| `crypto.x509.verify`, the P-256 test chain | 0.34 s | 0.44 s | 0.49 s | 0.62 s |
+| `crypto.x509.parse`, the test leaf | 9 ms | 8 ms | 18 ms | 25 ms |
+| `crypto.x509.pem_read`, one certificate | 2.5 ms | 1.9 ms | 7.6 ms | 8.1 ms |
 
-Times (zsh 5.9, Apple silicon): the test chain (one P-256 signature) about 0.45 s, against 0.35 s in
-bash (the copies and the grouping cost more than zsh's faster arithmetic saves); the signature
-vectors give the same answers in both shells.
+Most of a verify is the leaf's one P-256 signature (crypto.sig); a trust anchor's own signature is not
+checked. Before this layout the same chain took 0.35 s in bash, 0.44 s in zsh and 0.92 s in sh.
 
-Tests: `test/unit/crypto/x509` (certificates from `test/support/certs.sh`; they need openssl to be made;
-`test/support/x509_vectors.txt` has fixed ECDSA and RSA signature vectors that need nothing). The whole
-file runs under bash 3.2 and sh as well as bash 4.3+ and zsh; the signature vectors and the fast/slow
-agreement check are the regression test for the port.
+Tests: `test/unit/crypto/x509` (certificates from `test/support/certs.sh`, which need openssl to be made:
+the P-256 test CA and leaf, another CA, and from `make_more_certs` a P-384 leaf and an RSA CA and leaf;
+a chain sent with its root, issuers in another order, every map key of `parse`, host and IP matching);
+in all four test shells. The signature vectors are crypto.sig's.

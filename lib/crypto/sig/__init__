@@ -1,0 +1,9 @@
+
+# Signature verification on byte arrays (data.bytes): ECDSA P-256/P-384, RSA PKCS#1 v1.5 and RSA-PSS
+# (see DESIGN.md).  Pure bash 4.3+ and zsh; full portable defaults for bash 3.2 and sh.
+
+shlibs.log "Entered"
+shlibs.import crypto.sig.ecdsa
+shlibs.import crypto.sig.rsa_pkcs1
+shlibs.import crypto.sig.rsa_pss
+shlibs.log "Done"

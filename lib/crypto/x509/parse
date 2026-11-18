@@ -1,0 +1,31 @@
+shlibs.import crypto.x509._common data.map.ismap
+
+# crypto.x509.parse DER MAP   parse the DER certificate in the byte array DER into the data.map MAP (an
+# existing map, emptied first).  Status 0; 1 when DER is not a certificate this module can check (bad
+# DER, an unsupported signature or key algorithm, an unknown critical extension), with the reason in
+# X509_ERROR; 2 for not two arguments, a bad DER name, or a MAP that is not a map.  Nothing is
+# verified: see crypto.x509.verify_chain.  The keys:
+#
+#   subject issuer      the Name, as DER in hex (compare them to link a certificate to its issuer)
+#   serial              the serial number's bytes, in hex
+#   tbs sig             the signed part (TBSCertificate) and the signature, in hex
+#   sig_alg             the signature algorithm's OID (1.2.840.10045.4.3.2: ECDSA with SHA-256 ...)
+#   key_alg key_type    the public key's algorithm OID, and rsa or ec
+#   key_curve           p256 or p384 for an EC key, else empty
+#   rsa_n rsa_e         an RSA key's modulus and exponent, in hex (else empty)
+#   ec_x ec_y           an EC key's point, in hex (else empty)
+#   not_before not_after   the validity period, in UTC epoch seconds
+#   dns ip              the subjectAltName DNS names and IP addresses (hex, net.ip.tohex), each list
+#                       space-separated (a DNS name with a space in it is rejected)
+#   san                 1 when the certificate has a subjectAltName extension, else 0
+#   ca                  1 when basicConstraints says it is a CA
+#   key_usage digital_signature key_cert_sign   1 when the extension is present / the bit is set
+#   eku server_auth     1 when extendedKeyUsage is present / lists serverAuth
+#
+# One file for every shell: the work is in _common.
+__crypto_x509_parse() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    data.map.ismap "$2" || return 2
+    __crypto_x509_parse_impl "$1" "$2"
+}

@@ -62,8 +62,8 @@ curl wget           symbolic links to shlibs: run under those names it is cmd.cu
                     (`./curl --tls bash URL` is the pure-bash TLS client end to end)
 bash.init zsh.init  per-shell setup
 lib/<library>/      one directory per library (cmd, crypto, data, docopt, env, fs, html, net, rand,
-                     regex, shlibs, str, sys, time, token, validate, var, version; net has tcp, tls and http; crypto has hash, aead,
-                    cipher, kx and x509 subdirectories), each with a DESIGN.md (see "Module design docs")
+                     regex, shlibs, str, sys, time, token, validate, var, version; net has ip, tcp, tls and http; crypto has hash, aead,
+                    cipher, kx, sig, asn1 and x509 subdirectories), each with a DESIGN.md (see "Module design docs")
 test/               test framework, unit tests (test/unit), benchmarks (test/bench) and test fixtures
                     (test/support: TCP and HTTP servers, certificates, TLS server); see Testing
 test-*.sh           older hand-run scripts (test-main.sh is shared by test-<shell>.sh)
@@ -101,7 +101,8 @@ change, and update it in the same change. This file only holds what applies to e
 | net.tcp | TCP connections and TCP/TLS exchanges (`/dev/tcp`, `ztcp`, `nc`; `net.tls.openssl`: `openssl s_client`) | `lib/net/tcp/DESIGN.md` |
 | net.http | HTTP/1.1 client: `net.http.fetch`, redirects, cookies, proxies; `net.http.crawl` (wget `-r`), robots.txt, HTTP dates | `lib/net/http/DESIGN.md` |
 | html | what a crawler needs from HTML: `html.links` | `lib/html/DESIGN.md` |
-| crypto, net.tls | pure bash (4.3+) and pure zsh SHA-2, HMAC, HKDF, AES-GCM, X25519 (`crypto.hash`, `crypto.aead`, `crypto.cipher`, `crypto.kx`), certificate checks (`crypto.x509`; zsh adapts the bash file at load), TLS 1.3; all `crypto` defaults are full portable pure-shell ports with no openssl calls | `lib/crypto/DESIGN.md`, `lib/crypto/x509/DESIGN.md`, `lib/net/tls/DESIGN.md` |
+| crypto, net.tls | pure bash (4.3+) and pure zsh SHA-2, HMAC, HKDF, AES-GCM, X25519 (`crypto.hash`, `crypto.aead`, `crypto.cipher`, `crypto.kx`), signature checks (`crypto.sig`: ECDSA P-256/P-384, RSA PKCS#1 v1.5 and PSS), DER reading (`crypto.asn1`), certificates (`crypto.x509`: verify, verify_chain, parse, pem_read, hostmatch); zsh adapts the sig, asn1 and x509 bash files at load (crypto/util.zsh), TLS 1.3; all `crypto` defaults are full portable pure-shell ports with no openssl calls | `lib/crypto/DESIGN.md`, `lib/crypto/sig/DESIGN.md`, `lib/crypto/asn1/DESIGN.md`, `lib/crypto/x509/DESIGN.md`, `lib/net/tls/DESIGN.md` |
+| net.ip | IP addresses as data: `net.ip.tohex` (the canonical bytes of an IPv4 or IPv6 address, as hex) | `lib/net/ip/DESIGN.md` |
 | data.list | Lisp-style lists on top of `array.*` (`data.list.car`, `data.list.cdr`; `lisp.*` removed) | `lib/data/list/DESIGN.md` |
 | math | integer and decimal arithmetic without processes: `math.round`, `floor`, `ceil`, `trunc`, `abs`, `sign`, `isint`, `modulo`, `clamp`, `clamp01`, `inrange`, `lerp`, `percent`, `sum`, `average`, `median`, `min`, `max`, `gcd`, `lcm`, `pow`, `sqrt`; fixed-point helpers in `lib/math/_common` | `lib/math/DESIGN.md` |
 | validate | portable predicates for text values: IP addresses and CIDRs, netmasks, MAC/EUI-64, DNS names, email, URI/URL, UUID, ports, numbers, hex, Base64/Base64url, booleans, Luhn and credit cards; status-only, no processes, helpers in `lib/validate/_common` | `lib/validate/DESIGN.md` |
@@ -160,7 +161,8 @@ shlibs.import array path str.trim     # a whole library, or one module
   `-T bash` and calls `__net_tls_fetch`), and places that need a function's name rather than a call
   (`SHLIBS_ALIAS=__data_map_global`, `command -v __net_tls_fetch`).
 - Validate output-variable names before assigning (letters, digits, underscore, not
-  starting with a digit) and return 2 on a bad one: `shlibs.isvarname NAME || return 2`, or
+  starting with a digit) and return 2 on a bad one: `shlibs.isvarname NAME || return 2` (several
+  names in one call: `shlibs.isvarname "$1" "$3" || return 2`), or
   `[ -z "$OUTVAR" ] || shlibs.isvarname "$OUTVAR" || return 2` for an optional OUTVAR. Do
   not write the `case` check inline. In zsh an invalid `typeset` name aborts the whole script.
 - Do not leak globals, and do not pass data between functions through global state: keep working
@@ -205,7 +207,7 @@ shlibs.import array path str.trim     # a whole library, or one module
   overflow"; nest expression variables, `__crypto_zchunk`); and a literal or array element of 2^63 or
   more in size is "number truncated" (bash wraps it), so `-2^63` cannot be stored in an array and read back. For constants and values converted once, use
   `math.int64`, `math.int64hex`, `math.uint64` and `math.int64fix` (lib/math/DESIGN.md) instead of a new workaround.
-- More zsh differences, found porting lib/net/tls and lib/crypto/x509 (rules in `x509/verify.zsh`):
+- More zsh differences, found porting lib/net/tls and lib/crypto/x509 (rules in `crypto/util.zsh`, `__crypto_zport`):
   an assignment in the middle of `?:` needs parentheses (`c ? (x = 1) : 1`); `${x//#/y}` anchors
   instead of replacing `#` (write `\#`); printf `%b` reads octal escapes only as `\0NNN`; under
   `ksh_arrays` `$name` of an associative array is one value (use `${(k)name[@]}`), and the subscript
@@ -270,7 +272,7 @@ test_roundtrip() {
 - Only syntax common to bash 3, bash 4+ and zsh is allowed in `test/framework`.
   Shell differences belong in `test/framework/compat.sh`.
 - Fixtures: each test runs in its own scratch directory (`$TEST_DIR`, also the cwd);
-  `$TEST_ROOT` is the repository. Fixed data lives in `test/support` (`x509_vectors.txt`: ECDSA and
+  `$TEST_ROOT` is the repository. Fixed data lives in `test/support` (`sig_vectors.txt`: ECDSA and
   RSA signatures, valid and invalid, one per line; a test reads it with `while read`).
 - **Check an algorithm against an independent implementation, not only the vectors already in the
   test.** The published vectors are few and miss the boundaries: the SHA-384 test passed with a
@@ -340,7 +342,7 @@ compute-heavy code is made fast by doing more per command, not by cleverer arith
   evaluated as an expression, in place: `e='a=b+c,d=a*2,1'; ((e))`. That is a subroutine with no call,
   working on the caller's variables by name. Hot paths keep such strings in globals, generated once
   (at load for short ones, on first use for long ones: `__crypto_kx_x25519_init`,
-  `__crypto_x509_ec_init`) from a readable template rather than written out by hand.
+  `__crypto_sig_ec_init`) from a readable template rather than written out by hand.
 - **End every such command with `,1`.** `((x))` has status 1 when the value is 0, which ends a script
   under `set -e`, and the last assignment of a hash round or a limb can perfectly well be 0.
 - **Scalars beat array elements.** `_p3` is a name lookup; `_p[3]` also evaluates a subscript. The big
@@ -394,7 +396,7 @@ the handshake that had just been optimized. Cheap ways to split a run:
   unit test (new cases, and a lower `test_perf` budget when it got faster), and any other DESIGN.md
   that quotes its timings (lib/net/tls quotes lib/crypto's).
 - When replacing an algorithm whose answer matters (a signature check), say in the DESIGN.md how the
-  new code relates to the old: lib/crypto/x509 keeps the original array code as the fallback for the
+  new code relates to the old: lib/crypto/sig keeps the original array code as the fallback for the
   cases the fast code does not handle, and a test checks that the two agree.
 - When a test finds a library bug, fix the library or mark the test `xfail_on` with a
   reason that names the cause. Do not weaken the assertion.

@@ -1,0 +1,20 @@
+shlibs.import crypto.x509._common data.map.ismap data.map.get
+
+# crypto.x509.hostmatch MAP HOST   status 0 when HOST is one of the names of the certificate parsed into
+# the data.map MAP (crypto.x509.parse, or the LEAFMAP of crypto.x509.verify_chain): its subjectAltName
+# only (RFC 6125; the common name is not used).  A DNS name matches case-insensitively, and a leading
+# "*." matches exactly one label ("*.example.com" matches "www.example.com", not "example.com" or
+# "a.b.example.com"); an IP address (v4 or v6, any spelling) matches only an IP name.  Status 1 when
+# nothing matches, with the reason in X509_ERROR; 2 for not two arguments or a MAP that is not a map.
+#
+# One file for every shell (the matching is in _common).
+__crypto_x509_hostmatch() {
+    [ $# -eq 2 ] || return 2
+    data.map.ismap "$1" || return 2
+    local __xhm_dns __xhm_ip __xhm_san
+    data.map.get "$1" dns __xhm_dns
+    data.map.get "$1" ip __xhm_ip
+    data.map.get "$1" san __xhm_san
+    X509_ERROR=
+    __crypto_x509_name_match "$2" "$__xhm_dns" "$__xhm_ip" "${__xhm_san:-0}"
+}

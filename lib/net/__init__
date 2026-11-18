@@ -1,8 +1,10 @@
 
-# Networking: TCP transport (net.tcp), TLS (net.tls) and the HTTP/1.1 client (net.http).
+# Networking: IP addresses (net.ip), TCP transport (net.tcp), TLS (net.tls) and the HTTP/1.1 client
+# (net.http).
 
 shlibs.log "Entered"
 
+shlibs.import net.ip
 shlibs.import net.tcp
 shlibs.import net.tls
 shlibs.import net.http

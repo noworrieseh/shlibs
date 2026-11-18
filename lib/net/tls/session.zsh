@@ -15,7 +15,8 @@
 # TLS_DEBUG=1 prints timings to stderr.
 
 shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.array.repeat crypto.hash.sha256 crypto.hash.hmac crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
-shlibs.import crypto.x509.verify net.tcp.open net.tcp.close net.tcp.recv
+shlibs.import crypto.x509.verify_chain crypto.x509.parse crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss crypto.hash.sha384
+shlibs.import data.map.local data.map.get data.bytes.tohex net.tcp.open net.tcp.close net.tcp.recv
 
 # __net_tls_sendbytes FD ARRAY   write a byte array to the descriptor
 __net_tls_sendbytes() { data.bytes.write "$2" >&"$1"; }
@@ -543,32 +544,87 @@ __net_tls_exchange_impl() {
 # __net_tls_readall   every application byte until the connection ends, onto __TLS_S_BUF
 __net_tls_readall() { while __net_tls_fill; do :; done; }
 
+# __net_tls_certificate_list BODY OUT   the certificates of a TLS 1.3 Certificate message (RFC 8446,
+# 4.4.2) into the array OUT, one DER certificate in hex per element, the leaf first (see session.bash).
+__net_tls_certificate_list() {
+  local -a _tcl_body=("${(@P)${:-$1[@]}}") _tcl_cert _tcl_out
+  setopt localoptions ksharrays cprecedences
+  local -i _tcl_p _tcl_list _tcl_len _tcl_ext _tcl_n=${#_tcl_body[@]}
+  local _tcl_hex
+  ((_tcl_n >= 4)) || { TLS_ERROR='truncated TLS Certificate message'; return 1; }
+  _tcl_p=$((1 + _tcl_body[0]))
+  ((_tcl_p + 3 <= _tcl_n)) || { TLS_ERROR='truncated TLS Certificate message'; return 1; }
+  _tcl_list=$(( (_tcl_body[_tcl_p]<<16) | (_tcl_body[_tcl_p+1]<<8) | _tcl_body[_tcl_p+2] )); _tcl_p=$((_tcl_p + 3))
+  ((_tcl_p + _tcl_list == _tcl_n && _tcl_list > 0)) || { TLS_ERROR='invalid TLS certificate list length'; return 1; }
+  while ((_tcl_p < _tcl_n)); do
+    ((_tcl_p + 3 <= _tcl_n)) || { TLS_ERROR='truncated certificate in TLS Certificate message'; return 1; }
+    _tcl_len=$(( (_tcl_body[_tcl_p]<<16) | (_tcl_body[_tcl_p+1]<<8) | _tcl_body[_tcl_p+2] )); _tcl_p=$((_tcl_p + 3))
+    ((_tcl_len > 0 && _tcl_p + _tcl_len + 2 <= _tcl_n)) || { TLS_ERROR='truncated certificate in TLS Certificate message'; return 1; }
+    _tcl_cert=("${_tcl_body[@]:$_tcl_p:$_tcl_len}"); _tcl_p=$((_tcl_p + _tcl_len))
+    _tcl_ext=$(( (_tcl_body[_tcl_p]<<8) | _tcl_body[_tcl_p+1] )); _tcl_p=$((_tcl_p + 2))
+    ((_tcl_p + _tcl_ext <= _tcl_n)) || { TLS_ERROR='truncated certificate in TLS Certificate message'; return 1; }
+    data.bytes.tohex _tcl_cert _tcl_hex || return 1
+    _tcl_out+=("$_tcl_hex")
+    _tcl_p=$((_tcl_p + _tcl_ext))
+  done
+  set -A "$2" "${_tcl_out[@]}"
+}
+
+# __net_tls_certificate_verify SCHEME TRANSCRIPT SIGNATURE LEAFMAP   check the server's CertificateVerify
+# signature with the leaf's key (see session.bash: the transcript hash is SHA-256 for every scheme).
+__net_tls_certificate_verify() {
+  setopt localoptions ksharrays
+  local _tcv_scheme=$1 _tcv_type _tcv_h1 _tcv_h2 _tcv_s='TLS 1.3, server CertificateVerify'
+  local -i _tcv_i _tcv_c
+  local -a _tcv_th _tcv_msg _tcv_dg _tcv_k1 _tcv_k2
+  data.map.get "$4" key_type _tcv_type
+  case $_tcv_scheme in
+    2052|1025) [[ $_tcv_type == rsa ]] || { TLS_ERROR="CertificateVerify scheme $_tcv_scheme does not fit the certificate's $_tcv_type key"; return 1; }
+               data.map.get "$4" rsa_n _tcv_h1; data.map.get "$4" rsa_e _tcv_h2 ;;
+    1027|1283) [[ $_tcv_type == ec ]] || { TLS_ERROR="CertificateVerify scheme $_tcv_scheme does not fit the certificate's $_tcv_type key"; return 1; }
+               data.map.get "$4" ec_x _tcv_h1; data.map.get "$4" ec_y _tcv_h2 ;;
+    *) TLS_ERROR="unsupported TLS CertificateVerify signature scheme $_tcv_scheme"; return 1 ;;
+  esac
+  data.bytes.fromhex "$_tcv_h1" _tcv_k1 && data.bytes.fromhex "$_tcv_h2" _tcv_k2 || { TLS_ERROR='bad certificate key'; return 1; }
+  crypto.hash.sha256 "$2" _tcv_th
+  for ((_tcv_i = 0; _tcv_i < 64; _tcv_i++)); do _tcv_msg+=(32); done
+  for ((_tcv_i = 0; _tcv_i < ${#_tcv_s}; _tcv_i++)); do printf -v _tcv_c '%d' "'${_tcv_s:$_tcv_i:1}"; _tcv_msg+=($_tcv_c); done
+  _tcv_msg+=(0 "${_tcv_th[@]}")
+  case $_tcv_scheme in
+    2052) crypto.hash.sha256 _tcv_msg _tcv_dg; crypto.sig.rsa_pss _tcv_k1 _tcv_k2 "$3" _tcv_dg ;;
+    1025) crypto.hash.sha256 _tcv_msg _tcv_dg; crypto.sig.rsa_pkcs1 _tcv_k1 _tcv_k2 "$3" _tcv_dg ;;
+    1027) crypto.hash.sha256 _tcv_msg _tcv_dg; crypto.sig.ecdsa _tcv_k1 _tcv_k2 "$3" _tcv_dg ;;
+    1283) crypto.hash.sha384 _tcv_msg _tcv_dg; crypto.sig.ecdsa _tcv_k1 _tcv_k2 "$3" _tcv_dg ;;
+  esac || { TLS_ERROR='CertificateVerify signature failed'; return 1; }
+}
+
 # __net_tls_verify_impl [-s]   check the session's certificate chain for its SNI against its CA bundle,
 # and the CertificateVerify signature; -s skips the chain (already checked: same chain as an earlier
 # connection).  Status 0 at once for an insecure session.
 __net_tls_verify_impl() {
   setopt localoptions ksharrays
   local skip=0
-  local -a _vi_leaf
+  local -a _vi_chain _vi_der
+  data.map.local _vi_leaf
   local -i tls_started=$SECONDS
   [[ ${1:-} == -s ]] && skip=1
   ((__TLS_S_INSECURE)) && return 0
   ((__TLS_S_VERIFIED)) && return 0
   [[ -n $__TLS_S_CA ]] || { TLS_ERROR='the bash TLS engine needs a CA bundle or insecure mode'; return 1; }
+  __net_tls_certificate_list __TLS_S_CERT _vi_chain || return 1
   if ((!skip)); then
-    __crypto_x509_tls_certificate_message __TLS_S_CERT && __crypto_x509_verify_peer_chain "$__TLS_S_SNI" "$__TLS_S_CA" || {
+    crypto.x509.verify_chain "$__TLS_S_SNI" "$__TLS_S_CA" _vi_chain _vi_leaf || {
       TLS_ERROR="${X509_ERROR:-server certificate validation failed}"; return 1;
     }
     [[ ${TLS_DEBUG:-0} != 1 ]] || printf 'certificate chain verified after %ds\n' "$((SECONDS - tls_started))" >&2
   else
     # the chain was checked elsewhere (another connection, maybe another process): parse the leaf
     # here for the key the CertificateVerify signature is checked with
-    __crypto_x509_tls_certificate_message __TLS_S_CERT && data.bytes.fromhex "${__CRYPTO_X509_PEER_HEX[0]}" _vi_leaf &&
-      __crypto_x509_cert_parse _vi_leaf || { TLS_ERROR="${X509_ERROR:-bad Certificate message}"; return 1; }
+    data.bytes.fromhex "${_vi_chain[0]}" _vi_der && crypto.x509.parse _vi_der _vi_leaf || {
+      TLS_ERROR="${X509_ERROR:-bad Certificate message}"; return 1;
+    }
   fi
-  __crypto_x509_verify_certificate_verify "$__TLS_S_CVSCHEME" __TLS_S_CVTRANS __TLS_S_CVSIG || {
-    TLS_ERROR="${X509_ERROR:-CertificateVerify signature failed}"; return 1;
-  }
+  __net_tls_certificate_verify "$__TLS_S_CVSCHEME" __TLS_S_CVTRANS __TLS_S_CVSIG _vi_leaf || return 1
   [[ ${TLS_DEBUG:-0} != 1 ]] || printf 'CertificateVerify accepted after %ds\n' "$((SECONDS - tls_started))" >&2
   __TLS_S_VERIFIED=1
   return 0

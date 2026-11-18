@@ -1,0 +1,77 @@
+# net.ip.tohex ADDRESS [OUTVAR]   the IP address ADDRESS in its canonical binary form, as lower-case
+# hex: 8 digits for IPv4 (127.0.0.1: 7f000001), 32 for IPv6 (::1: 000...001).  The bytes a certificate's
+# subjectAltName or a socket address hold, so two spellings of one address compare equal.  IPv4: four
+# decimal parts of 0 to 255 (leading zeros are decimal, not octal: 010 is 10).  IPv6: eight groups of
+# one to four hex digits, or fewer with one "::", the last 32 bits optionally as IPv4 (::ffff:1.2.3.4);
+# no zone (%eth0) or brackets.  In OUTVAR, or printed.  Status 0; 1 when ADDRESS is not one of these
+# (OUTVAR unchanged); 2 for not one or two arguments or a bad OUTVAR name.
+#
+# One file for every shell: case patterns and parameter expansion, no word splitting, no process;
+# the hex digits are variables (__net_ip_h0 .. __net_ip_h15), not printf calls.
+__net_ip_h0=0 __net_ip_h1=1 __net_ip_h2=2 __net_ip_h3=3 __net_ip_h4=4 __net_ip_h5=5 __net_ip_h6=6 __net_ip_h7=7
+__net_ip_h8=8 __net_ip_h9=9 __net_ip_h10=a __net_ip_h11=b __net_ip_h12=c __net_ip_h13=d __net_ip_h14=e __net_ip_h15=f
+__net_ip_tohex() {
+    [ $# -eq 1 ] || [ $# -eq 2 ] || return 2
+    [ -z "${2-}" ] || shlibs.isvarname "$2" || return 2
+    local __nit_a=$1 __nit_h __nit_l __nit_r __nit_x __nit_n __nit_m
+    case $__nit_a in
+        *:*)
+            case $__nit_a in *[!0123456789abcdefABCDEF:.]*|*:::*|*::*::*) return 1 ;; esac
+            # the last 32 bits as IPv4: two groups
+            case $__nit_a in
+                *.*)
+                    __net_ip_v4 "${__nit_a##*:}" __nit_x || return 1
+                    __nit_a=${__nit_a%:*}:${__nit_x%????}:${__nit_x#????} ;;
+            esac
+            case $__nit_a in
+                *::*)
+                    __nit_l=${__nit_a%%::*} __nit_r=${__nit_a#*::}
+                    __net_ip_v6groups "$__nit_l" __nit_l __nit_n || return 1
+                    __net_ip_v6groups "$__nit_r" __nit_r __nit_m || return 1
+                    [ $((__nit_n + __nit_m)) -lt 8 ] || return 1
+                    __nit_h=$__nit_l
+                    while [ "$__nit_n" -lt $((8 - __nit_m)) ]; do __nit_h=${__nit_h}0000; __nit_n=$((__nit_n + 1)); done
+                    __nit_h=$__nit_h$__nit_r ;;
+                *)
+                    __net_ip_v6groups "$__nit_a" __nit_h __nit_n || return 1
+                    [ "$__nit_n" -eq 8 ] || return 1 ;;
+            esac ;;
+        *)
+            __net_ip_v4 "$__nit_a" __nit_h || return 1 ;;
+    esac
+    shlibs.retvar "${2-}" "$__nit_h"
+}
+
+# __net_ip_v4 TEXT OUTVAR   a dotted-quad IPv4 address as 8 hex digits; status 1 when invalid
+__net_ip_v4() {
+    local __n4_s=$1. __n4_p __n4_n=0 __n4_h=
+    case $1 in ''|*[!0123456789.]*|.*|*.|*..*) return 1 ;; esac
+    while [ -n "$__n4_s" ]; do
+        __n4_p=${__n4_s%%.*} __n4_s=${__n4_s#*.}
+        __n4_n=$((__n4_n + 1))
+        [ "$__n4_n" -le 4 ] || return 1
+        while :; do case $__n4_p in 0?*) __n4_p=${__n4_p#0} ;; *) break ;; esac; done
+        case $__n4_p in ????*) return 1 ;; esac
+        [ "$__n4_p" -le 255 ] || return 1
+        eval "__n4_h=\$__n4_h\$__net_ip_h$((__n4_p / 16))\$__net_ip_h$((__n4_p % 16))"
+    done
+    [ "$__n4_n" -eq 4 ] || return 1
+    eval "$2=\$__n4_h"
+}
+
+# __net_ip_v6groups TEXT HEXVAR COUNTVAR   colon-separated groups of 1 to 4 hex digits (TEXT may be
+# empty: no groups) as 4 hex digits each; status 1 for an empty or longer group
+__net_ip_v6groups() {
+    local __n6_s=$1 __n6_g __n6_n=0 __n6_x __n6_h=
+    if [ -n "$__n6_s" ]; then
+        __n6_s=$__n6_s:
+        while [ -n "$__n6_s" ]; do
+            __n6_g=${__n6_s%%:*} __n6_s=${__n6_s#*:}
+            case $__n6_g in ''|?????*|*.*) return 1 ;; esac
+            __n6_x=$((0x$__n6_g))
+            eval "__n6_h=\$__n6_h\$__net_ip_h$((__n6_x / 4096))\$__net_ip_h$((__n6_x / 256 % 16))\$__net_ip_h$((__n6_x / 16 % 16))\$__net_ip_h$((__n6_x % 16))"
+            __n6_n=$((__n6_n + 1))
+        done
+    fi
+    eval "$2=\$__n6_h $3=\$__n6_n"
+}

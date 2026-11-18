@@ -1,0 +1,6 @@
+
+# IP addresses as data (see DESIGN.md).
+
+shlibs.log "Entered"
+shlibs.import net.ip.tohex
+shlibs.log "Done"

@@ -4,15 +4,18 @@
 |---|---|
 | `net.tls.open HOST PORT SNI [CA_BUNDLE] [INSECURE]` | connect and do the handshake; the connection stays open (one at a time). No certificate check |
 | `net.tls.exchange REQUEST_FILE RESPONSE_FILE [HEAD]` | send an HTTP request on it and save exactly one response (framed by Content-Length, chunked, or the close); `TLS_REUSABLE`, `TLS_GOT` |
-| `net.tls.verify [-s]` | check the chain for SNI against CA_BUNDLE (lib/x509) and the CertificateVerify signature; `-s` the signature only (a chain already checked) |
+| `net.tls.verify [-s]` | check the chain for SNI against CA_BUNDLE (`crypto.x509.verify_chain`) and the CertificateVerify signature; `-s` the signature only (a chain already checked) |
 | `net.tls.close` | close_notify and close |
 | `net.tls.isopen` | status 0 while a connection is open |
 | `net.tls.fetch HOST PORT SNI REQUEST_FILE RESPONSE_FILE [CA_BUNDLE] [INSECURE]` | one connection: open, the request, everything until the server closes, close, verify; RESPONSE_FILE only when the check passes |
 
 Status 0 ok, 1 failure (`TLS_ERROR`), 2 usage, or a shell other than bash 4.3+ and zsh (the default
 `session` file has stubs). The code is in `session.bash` and `session.zsh` (see "zsh" below); the
-per-function files only import it. The certificate checks are lib/crypto/x509's, which also runs in
-zsh (`verify.zsh`, see lib/crypto/x509/DESIGN.md).
+per-function files only import it. The certificate checks are lib/crypto/x509's public functions
+(`crypto.x509.verify_chain`, with a LEAFMAP that gives the leaf's key, and `crypto.x509.parse` for
+`-s`), and the signatures lib/crypto/sig's; the session's own parts are the Certificate message
+(`__net_tls_certificate_list`, into an array of hex DER certificates) and the CertificateVerify check
+(`__net_tls_certificate_verify`), which were in x509 until it got a public API.
 
 It is bashcurl's `tls_bash.sh` (`tb_` became `__net_tls_`, `TB_ERR` `TLS_ERROR`), on lib/net
 (`net.tcp.open`, `net.tcp.recv`, `net.tcp.close`) and lib/crypto. `net.http.fetch -T bash` and `cmd.curl --tls bash` use
@@ -35,11 +38,17 @@ P-256 and P-384, RSA-PSS and RSA PKCS#1 with SHA-256.
   of the session; `__net_tls_detach` closes its copy of the socket first, so the parent's close is the
   only one. Nothing from the connection is to be trusted before the check passes: `net.http.crawl`
   stages the files and moves them into place after it.
+- **CertificateVerify is signed over the SHA-256 transcript hash for every scheme.** RFC 8446 4.4.3:
+  the signed content holds Transcript-Hash, the cipher suite's hash (SHA-256: the client offers only
+  TLS_AES_128_GCM_SHA256); the signature scheme only says how that content is hashed and signed. The
+  code that came from x509 hashed the transcript with SHA-384 for ecdsa_secp384r1_sha384 (1283), so
+  every server with a P-384 key failed with "CertificateVerify signature failed"; a scheme that does
+  not fit the leaf's key type is now an error of its own.
 - **Costs** (bash 5.3, Apple silicon, after the lib/crypto and lib/x509 arithmetic was rewritten as
   generated expressions): for example.com, an insecure fetch takes about 1.7 s (the handshake is most
   of it: two X25519 operations, about 0.2 s each, and the transcript hashes) and a verified one about
   5.6 s (the chain there is one P-256, two P-384 and one RSA signature, plus the P-256
-  CertificateVerify: about 4 s, see lib/x509). AES-GCM is about 0.5 ms per 16-byte block each way.
+  CertificateVerify: about 4 s, see lib/crypto/sig). AES-GCM is about 0.5 ms per 16-byte block each way.
   Before: a handshake about 17 s, 65 s to check example.com's chain, 1 ms per byte.
   Keep-alive pays the handshake and the check once per connection. A record is encrypted once: the
   header's length is the plaintext's plus 16, known before encrypting (the original encrypted every
@@ -63,8 +72,8 @@ P-256 and P-384, RSA-PSS and RSA PKCS#1 with SHA-256.
 
 `session.zsh` is the protocol code of `session.bash` written again for zsh, step for step (same
 functions, same globals, same messages), on the zsh crypto files; `fetch.zsh` sources `fetch.bash`,
-which only calls session functions. Unlike lib/crypto/x509, where the bash text is rewritten when it
-is loaded, the session is small enough (640 lines) to keep in two plain files, and the zsh one uses
+which only calls session functions. Unlike lib/crypto/x509 and lib/crypto/sig, where the bash text is
+rewritten when it is loaded, the session is small enough (640 lines) to keep in two plain files, and the zsh one uses
 zsh's own tools where they make a difference:
 
 - **arrays by name**: `"${(@P)${:-$NAME[@]}}"` reads a caller's byte array whatever `ksh_arrays` is;
@@ -92,5 +101,6 @@ figures):
 | `crypto.x509.verify`, the P-256 test chain | 0.44 s | 0.35 s |
 
 Tests: `test/unit/net/tls` (an `openssl s_server -tls1_3` from `test/support/certs.sh` for `net.tls.fetch`, and
-`test/support/http_server.py --tls` for keep-alive, with `/conns` counting connections; bash and zsh
-(`pure_crypto`); several minutes).
+`test/support/http_server.py --tls` for keep-alive, with `/conns` counting connections; `verify.test.sh`
+also runs a P-384 leaf (scheme 1283) and an RSA chain (2052, PKCS#1 chain signatures) from
+`make_more_certs`; bash and zsh (`pure_crypto`); several minutes).

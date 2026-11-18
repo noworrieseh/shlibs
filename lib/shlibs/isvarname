@@ -1,17 +1,32 @@
 
-# shlibs.isvarname NAME   status 0 when NAME is a valid shell variable name, else 1.
+# shlibs.isvarname NAME...   status 0 when every NAME is a valid shell variable name, else 1 (also for
+# no NAME at all).
 #
 # A valid name is not empty, starts with a letter or an underscore, and holds only letters, digits and
 # underscores. Every function that assigns to a caller-supplied variable (an OUTVAR, an array or map
 # name) checks it with this before the name gets near eval, so text like 'x;rm -rf ~' is never run.
 # An optional OUTVAR is checked as [ -z "$OUTVAR" ] || shlibs.isvarname "$OUTVAR" || return 2.
+# Several names at once: shlibs.isvarname "$1" "$3" "$4" || return 2 (about what one call per name
+# costs, in one check).
 #
-# POSIX: one case statement, no process, the same in every shell. The letters are listed one by one:
-# a bracket range (a-z) follows the locale's collation, and in a UTF-8 locale bash 3.2 lets it match
-# non-ASCII letters such as é.
+# POSIX: one case statement per name, no process, the same in every shell. The letters are listed one
+# by one: a bracket range (a-z) follows the locale's collation, and in a UTF-8 locale bash 3.2 lets it
+# match non-ASCII letters such as é.
+#
+# One name, the usual case, is checked in a function as short as the single-name version was: a
+# loop, a local, or even a longer body costs about a microsecond more per call here.  The other names
+# go to __shlibs_isvarname_rest, a shift loop with a case each.  No NAME at all: $1 is empty, status 1.
 __shlibs_isvarname() {
     case $1 in
         ''|[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_]*|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_]*) return 1 ;;
     esac
-    return 0
+    case $# in 1) return 0 ;; esac
+    __shlibs_isvarname_rest "$@"
+}
+__shlibs_isvarname_rest() {
+    while shift; [ $# -gt 0 ]; do
+        case $1 in
+            ''|[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_]*|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_]*) return 1 ;;
+        esac
+    done
 }

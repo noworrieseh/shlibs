@@ -1,0 +1,7 @@
+
+# DER (ASN.1) reading on byte arrays (data.bytes): what crypto.sig and crypto.x509 need (see DESIGN.md).
+
+shlibs.log "Entered"
+shlibs.import crypto.asn1.der_read
+shlibs.import crypto.asn1.oid_text
+shlibs.log "Done"

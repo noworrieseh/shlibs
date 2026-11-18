@@ -1,0 +1,26 @@
+shlibs.import crypto.x509._common data.map.ismap
+
+# crypto.x509.verify_chain HOST CABUNDLE CHAIN [LEAFMAP]   check a certificate chain for HOST against
+# the trust anchors in the PEM file CABUNDLE.  CHAIN is the name of an array of DER certificates in hex,
+# the leaf (the server's certificate) first, then the certificates that help build the path, in any
+# order (as a TLS Certificate message has them; crypto.x509.pem_read reads them from a PEM file).
+# With LEAFMAP, the name of a data.map, the leaf's fields go there, as crypto.x509.parse gives them
+# (filled once the leaf has been parsed: use it only when the status is 0).
+# Status 0 when the chain is valid; 1 when not, with the reason in X509_ERROR; 2 for not three or four
+# arguments, a bad CHAIN name, or a LEAFMAP that is not a map.
+#
+# What is checked: each certificate's DER (an unknown critical extension is rejected); for the leaf,
+# the validity dates, HOST against its subjectAltName (crypto.x509.hostmatch), extended key usage
+# serverAuth and key usage digitalSignature when present; each issuer is a CA (with keyCertSign when
+# key usage is present) whose Subject is the child's Issuer, and its signature on the child is valid
+# (crypto.sig: ECDSA P-256/P-384 with SHA-256/384, RSA PKCS#1 v1.5 with SHA-256/384, RSA-PSS with
+# SHA-256); the path
+# ends at a certificate of CABUNDLE (whose own signature is not checked), at most nine deep.
+#
+# One file for every shell: the work is in _common.
+__crypto_x509_verify_chain() {
+    [ $# -eq 3 ] || [ $# -eq 4 ] || return 2
+    shlibs.isvarname "$3" || return 2
+    [ $# -eq 3 ] || data.map.ismap "$4" || return 2
+    __crypto_x509_verify_chain_impl "$@"
+}

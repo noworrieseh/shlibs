@@ -1,6 +1,11 @@
 
-# X.509 certificate checking in pure bash (bash 4.3+), from bashcurl's bash_cert.sh (see DESIGN.md).
+# X.509 certificates: parsing, chain and name checks (see DESIGN.md).  Pure bash 4.3+ and zsh; full
+# portable defaults for bash 3.2 and sh.
 
 shlibs.log "Entered"
 shlibs.import crypto.x509.verify
+shlibs.import crypto.x509.verify_chain
+shlibs.import crypto.x509.parse
+shlibs.import crypto.x509.pem_read
+shlibs.import crypto.x509.hostmatch
 shlibs.log "Done"
