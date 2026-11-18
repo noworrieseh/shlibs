@@ -1,0 +1,7 @@
+shlibs.import validate._common
+
+# validate.integer INT   optional sign and decimal digits
+__validate_integer() {
+    [ $# -eq 1 ] || return 2
+    __validate_isinteger "$1"
+}

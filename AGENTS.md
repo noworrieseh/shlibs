@@ -62,7 +62,7 @@ curl wget           symbolic links to shlibs: run under those names it is cmd.cu
                     (`./curl --tls bash URL` is the pure-bash TLS client end to end)
 bash.init zsh.init  per-shell setup
 lib/<library>/      one directory per library (cmd, crypto, data, docopt, env, fs, html, net, rand,
-                    regex, shlibs, str, sys, time, token, var, version; net has tcp, tls and http; crypto has hash, aead,
+                     regex, shlibs, str, sys, time, token, validate, var, version; net has tcp, tls and http; crypto has hash, aead,
                     cipher, kx and x509 subdirectories), each with a DESIGN.md (see "Module design docs")
 test/               test framework, unit tests (test/unit), benchmarks (test/bench) and test fixtures
                     (test/support: TCP and HTTP servers, certificates, TLS server); see Testing
@@ -101,8 +101,10 @@ change, and update it in the same change. This file only holds what applies to e
 | net.tcp | TCP connections and TCP/TLS exchanges (`/dev/tcp`, `ztcp`, `nc`; `net.tls.openssl`: `openssl s_client`) | `lib/net/tcp/DESIGN.md` |
 | net.http | HTTP/1.1 client: `net.http.fetch`, redirects, cookies, proxies; `net.http.crawl` (wget `-r`), robots.txt, HTTP dates | `lib/net/http/DESIGN.md` |
 | html | what a crawler needs from HTML: `html.links` | `lib/html/DESIGN.md` |
-| crypto, net.tls | pure-bash (4.3+) SHA-2, HMAC, HKDF, AES-GCM, X25519 (`crypto.hash`, `crypto.aead`, `crypto.cipher`, `crypto.kx`), certificate checks (`crypto.x509`), TLS 1.3 | `lib/crypto/DESIGN.md`, `lib/crypto/x509/DESIGN.md`, `lib/net/tls/DESIGN.md` |
+| crypto, net.tls | pure bash (4.3+) and pure zsh SHA-2, HMAC, HKDF, AES-GCM, X25519 (`crypto.hash`, `crypto.aead`, `crypto.cipher`, `crypto.kx`), certificate checks (`crypto.x509`; zsh adapts the bash file at load), TLS 1.3 | `lib/crypto/DESIGN.md`, `lib/crypto/x509/DESIGN.md`, `lib/net/tls/DESIGN.md` |
 | data.list | Lisp-style lists on top of `array.*` (`data.list.car`, `data.list.cdr`; `lisp.*` removed) | `lib/data/list/DESIGN.md` |
+| math | integer and decimal arithmetic without processes: `math.round`, `floor`, `ceil`, `trunc`, `abs`, `sign`, `isint`, `modulo`, `clamp`, `clamp01`, `inrange`, `lerp`, `percent`, `sum`, `average`, `median`, `min`, `max`, `gcd`, `lcm`, `pow`, `sqrt`; fixed-point helpers in `lib/math/_common` | `lib/math/DESIGN.md` |
+| validate | portable predicates for text values: IP addresses and CIDRs, netmasks, MAC/EUI-64, DNS names, email, URI/URL, UUID, ports, numbers, hex, Base64/Base64url, booleans, Luhn and credit cards; status-only, no processes, helpers in `lib/validate/_common` | `lib/validate/DESIGN.md` |
 
 Portable code uses `array.*` for indexed arrays and `data.map.*` for associative arrays, never the shell's own
 syntax, so it runs in every shell. A new library gets a `DESIGN.md` too.
@@ -132,7 +134,7 @@ shlibs.import array path str.trim     # a whole library, or one module
 
   ```sh
   shlibs.bashbefore() { return 1; }; shlibs.import() { :; }       # stand-ins for the loader
-  . lib/crypto/util.bash; . lib/crypto/hash/sha256.bash           # in dependency order
+  . lib/crypto/hash/sha256.bash                                   # in dependency order
   crypto.hash.sha256() { __crypto_hash_sha256 "$@"; }             # the aliases other files call
   ```
 
@@ -195,6 +197,22 @@ shlibs.import array path str.trim     # a whole library, or one module
   namerefs (`local -n`) 4.3. `shopt -q` returns 1 for both an off option and an
   unknown one; `shopt -s` fails only for an unknown one.
 - bash 3.2 has no associative arrays and no namerefs; `lib/data/map` emulates them (see its DESIGN.md).
+- zsh arithmetic, found porting lib/crypto (details in lib/crypto/DESIGN.md, "zsh"): its default operator
+  precedence is not C's (`<<` `>>` `&` `^` `|` bind tighter than `*` and `+`: `i * 7 & 255` is
+  `i * (7 & 255)`; `setopt localoptions cprecedences` in a .zsh file); a bare expression variable that
+  is not the last operand of a comma is evaluated after the rest of the command (`((A, B))` runs B
+  first: write `((0+A, B))`); one expression holds only about 100 operands of a comma list ("stack
+  overflow"; nest expression variables, `__crypto_zchunk`); and a literal or array element of 2^63 or
+  more in size is "number truncated" (bash wraps it), so `-2^63` cannot be stored in an array and read back. For constants and values converted once, use
+  `math.int64`, `math.int64hex`, `math.uint64` and `math.int64fix` (lib/math/DESIGN.md) instead of a new workaround.
+- More zsh differences, found porting lib/net/tls and lib/crypto/x509 (rules in `x509/verify.zsh`):
+  an assignment in the middle of `?:` needs parentheses (`c ? (x = 1) : 1`); `${x//#/y}` anchors
+  instead of replacing `#` (write `\#`); printf `%b` reads octal escapes only as `\0NNN`; under
+  `ksh_arrays` `$name` of an associative array is one value (use `${(k)name[@]}`), and the subscript
+  flag `(ib:N:)` counts its start N from 1 while its result counts from 0; `(I)` returns 0 both for
+  "no match" and for index 0 there; `local x` twice in one function prints x without
+  `typeset_silent`; `status` cannot be a local. And quotes do not protect `/` in the pattern of
+  `${x//pat/rep}`: put a pattern with `/` in a variable.
 - zsh `set -A name --foo bar` drops a first word that starts with `-` when `ksh_arrays` is on;
   assign with `name=(...)` instead.
 - Unquoted `$@` in a generated function (see lib/shlibs/map) splits arguments.
@@ -223,8 +241,8 @@ failure.
   your tool has a time limit per command, start it detached and poll the log:
   `(nohup test/run.sh crypto net.tls >/tmp/t.log 2>&1 </dev/null &)`, then look for `== summary ==`.
   While iterating, run one shell and one function: `test/run.sh -v -s bash crypto.kx.x25519`.
-- The pure-bash crypto, x509 and tls tests run only in `bash`; the other shells check the status-2
-  stub and skip the rest (`only_bash || return 0`, `pure_bash`, in `test/unit/crypto/_helpers.sh`).
+- The pure-shell crypto, x509 and tls tests run in `bash` and `zsh`; the other shells check the status-2
+  stub and skip the rest (`only_pure || return 0`, `pure_crypto`, in `test/unit/crypto/_helpers.sh`).
   Inside such a test bash arrays may be used directly (`U=("${S[@]}")`); note that `data.array.copy`
   refuses a destination that already exists. A test file lives at `test/unit/<library>/<function>.test.sh`:
 

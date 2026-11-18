@@ -7,6 +7,13 @@ test_stdout() { data.array.declare A 104 105; data.bytes.write A >out; assert_eq
 test_round_trip() { head -c 200 /dev/urandom >rnd; data.bytes.read rnd A; data.bytes.write A copy; assert_ok "cmp -s rnd copy"; }
 test_empty() { data.array.declare A; data.bytes.write A out; assert_ok "[ -f out ] && [ ! -s out ]"; }
 test_unwritable_file() { data.array.declare A 1; assert_rc 1 "data.bytes.write A /nonexistent/dir/f"; }
+test_not_bytes() {
+    # each value is caught by the check made with the printf (__data_bytes_valid_fmt)
+    for v in 256 999 1000 -1 01 00 x '' ' 1' '1 2' '$(x)' '1|2' '1,2' 0x10 +5 99999999999999999999; do
+        data.array.undeclare B 2>/dev/null; data.array.declare B 1 "$v"
+        assert_rc 2 "data.bytes.write B out" "[$v]"
+    done
+}
 test_bad_arguments() { data.array.declare B 256; assert_rc 2 "data.bytes.write B out"; }
 
 # ---- performance ------------------------------------------------------------

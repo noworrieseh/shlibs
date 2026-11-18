@@ -1,0 +1,8 @@
+shlibs.import validate._common
+
+# validate.uuid UUID   canonical, braced or urn:uuid: UUID
+__validate_uuid() {
+    [ $# -eq 1 ] || return 2
+    local __validate_uuid_c
+    __validate_uuid_canonical "$1" __validate_uuid_c
+}

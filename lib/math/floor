@@ -1,0 +1,15 @@
+shlibs.import math._common
+
+# math.floor X [OUTVAR]   the greatest integer not greater than X (towards minus infinity).
+# Status 0; 1 for a number that is out of range or not valid; 2 for bad arguments.
+# Every shell: the number is held as a scaled integer and divided with a correction for negatives.
+__math_floor() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __math_clear "$2"
+    local __mf_n
+    __math_parse "$1" __mf_n || return $?
+    local __mf_q=$((__mf_n / 1000000)) __mf_r=$((__mf_n % 1000000))
+    if [ "$__mf_n" -lt 0 ] && [ "$__mf_r" -ne 0 ]; then __mf_q=$((__mf_q - 1)); fi
+    shlibs.retvar "$2" "$__mf_q"
+}

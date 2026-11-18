@@ -1,0 +1,37 @@
+
+shlibs.import math.int64
+
+# math.uint64 X [OUTVAR]   the signed 64-bit integer X (-9223372036854775808 to 9223372036854775807,
+# or the expression (-9223372036854775807-1) that math.int64 gives for the lowest) read as unsigned:
+# 0 to 18446744073709551615, the inverse of math.int64 (-1 is 18446744073709551615).  Status 0; 1
+# when X is not an integer or is outside the signed range; 2 for bad arguments.  On status 1 OUTVAR
+# is emptied.
+#
+# A negative X is above 2^63 as unsigned, which shell arithmetic cannot hold, so it is printed as
+# two parts: u / 10, which is (X >> 1, with the sign bit cleared) / 5, and the last digit, X minus
+# ten times that, which wraps to 0-9.  Every shell, no process (shlibs.printf '%u' is a loop in sh).
+
+__math_uint64() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || eval "$2="
+    local __mu_v __mu_q
+    case $1 in
+        '(-9223372036854775807-1)'|'(-9223372036854775807 - 1)') __math_int64_parse -9223372036854775808 ;;
+        *) __math_int64_parse "$1" || return 1 ;;
+    esac
+    if [ -z "$__math_i_neg" ]; then
+        __math_int64_dle "$__math_i_d" 9223372036854775807 || return 1
+        __mu_v=$__math_i_d
+    else
+        __math_int64_dle "$__math_i_d" 9223372036854775808 || return 1
+        if [ "$__math_i_d" = 9223372036854775808 ]; then
+            __mu_v=9223372036854775808
+        else
+            __mu_v=$((-__math_i_d))
+            __mu_q=$(( ((__mu_v >> 1) & 0x7FFFFFFFFFFFFFFF) / 5 ))
+            __mu_v=$__mu_q$((__mu_v - __mu_q * 10))
+        fi
+    fi
+    shlibs.retvar "$2" "$__mu_v"
+}

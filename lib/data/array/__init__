@@ -24,6 +24,7 @@
 #   data.array.sort <name>                    sort in place, in byte order
 #   data.array.repeat <name> <count> <value>  <count> copies of <value> (created or replaced)
 #   data.array.slice <src> <start> <len> <dst>  part of <src> into <dst>, as ${a[@]:start:len}
+#   data.array.map <name> <func> [<value>...]  <func> applied to each <value> (created or replaced)
 #   data.array.isarray <name>                 status 0 if <name> is an array (empty included), 1 if not
 #
 # Without <outvar> a result is printed.  A bad array name, variable name or index returns 2;
@@ -31,7 +32,7 @@
 
 shlibs.log "Entered"
 
-for __data_array_init_i in global declare local undeclare clear isarray length get set push pop unshift shift join reverse rmdups randelement sort copy repeat slice; do
+for __data_array_init_i in global declare local undeclare clear isarray length get set push pop unshift shift join reverse rmdups randelement sort copy repeat slice map; do
     shlibs.import data.array.${__data_array_init_i}
 done
 unset __data_array_init_i   # a top-level loop variable would leak into the caller (and take the name "item")

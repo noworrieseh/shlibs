@@ -5,7 +5,7 @@
 #if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/aead/gcmseal"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.util crypto.cipher.aes
+shlibs.import crypto.util crypto.cipher.aes data.bytes.eq_fast math.int64fix
 
 # ---------------------------------------------------------------------------
 # AES-128-GCM
@@ -153,7 +153,7 @@ _ae_x0^=_gc_w0,_ae_x1^=_gc_w1,_ae_x2^=_gc_w2,_ae_x3^=_gc_w3"
     "$((_ae_x3 >> 24))" "$((_ae_x3 >> 16 & 255))" "$((_ae_x3 >> 8 & 255))" "$((_ae_x3 & 255))"
   )
   if ((_gc_open)); then
-    __crypto_eq _gc_t16 _gc_tg
+    data.bytes.eq_fast _gc_t16 _gc_tg
   else
     _gc_tag=("${_gc_t16[@]}")
   fi

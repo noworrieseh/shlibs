@@ -126,7 +126,9 @@ A module whose alias exists is already loaded, so `shlibs.import` skips it. Modu
 need themselves, so the same module is asked for many times (`shlibs.import sys` asks for
 `sys.arch.info` eight times, and before this check each of those re-sourced the whole of `lib/data/map`):
 skipping took `shlibs.import sys` from 15-39 ms to 2-9 ms (macOS, all four shells), and lets a file set
-up state when it is sourced without guarding against a second run. A library directory has no alias of
+up state when it is sourced without guarding against a second run (with the check commented out,
+`net.http.fetch -K`, which imports `net.tls` on every call, lost its kept connection each time;
+`test/unit/shlibs/import.test.sh` covers it). A library directory has no alias of
 its own, so its `__init__` is sourced each time and imports only the modules that are missing.
 
 The exception is the bootstrap. Before the library exists, the `shlibs` script sources

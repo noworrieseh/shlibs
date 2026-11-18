@@ -1,0 +1,7 @@
+shlibs.import validate._common
+
+# validate.mac ADDRESS   48-bit MAC in xx:xx:.., xx-xx-.., xxxx.xxxx.xxxx or bare form
+__validate_mac() {
+    [ $# -eq 1 ] || return 2
+    __validate_ishexseparated "$1" 6 3
+}

@@ -1,0 +1,24 @@
+shlibs.import validate._common
+
+# validate.uuidv4 UUID   version 4 UUID with an RFC 4122 variant nibble
+__validate_uuidv4() {
+    [ $# -eq 1 ] || return 2
+    local __v4_c __v4_h= __v4_rest
+    __validate_uuid_canonical "$1" __v4_c || return 1
+    __v4_rest=$__v4_c
+    while :; do
+        case $__v4_rest in
+            *-*) __v4_h=$__v4_h${__v4_rest%%-*}; __v4_rest=${__v4_rest#*-} ;;
+            *)   __v4_h=$__v4_h$__v4_rest; break ;;
+        esac
+    done
+    case $__v4_h in
+        ????????????4*) ;;
+        *) return 1 ;;
+    esac
+    case $__v4_h in
+        ????????????????[89abAB]*) ;;
+        *) return 1 ;;
+    esac
+    return 0
+}

@@ -1,0 +1,9 @@
+shlibs.import math._common
+
+# math.sum VALUES... [OUTVAR]   the sum of the values.  A single data.array name
+# may be given instead of separate values.  Status 0; 1 for an invalid value or
+# a result that cannot be represented; 2 for bad arguments or OUTVAR.
+__math_sum() {
+    [ $# -ge 1 ] || return 2
+    __math_aggregate sum "$@"
+}

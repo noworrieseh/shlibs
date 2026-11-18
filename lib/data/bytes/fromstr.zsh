@@ -1,3 +1,18 @@
 
-# Same as bash.
-. "${SHLIBS_LIB}/data/bytes/fromstr.bash"
+# See fromstr.  zsh: the string is split into its characters, and one printf turns them all into
+# byte values ("'c" is the code of c; "'" and a NUL give 0), in the C locale.
+
+__data_bytes_fromstr() {
+    [[ $# -eq 2 ]] || return 2
+    shlibs.isvarname "$2" || return 2
+    setopt localoptions noksharrays
+    local LC_ALL=C IFS=$' \t\n' __dbfs_s
+    local -a __dbfs_c
+    if [[ -n $1 ]]; then
+        __dbfs_c=("${(@s::)1}")
+        printf -v __dbfs_s '%d ' "'"${^__dbfs_c}
+        set -A "$2" ${=__dbfs_s}
+    else
+        set -A "$2"
+    fi
+}

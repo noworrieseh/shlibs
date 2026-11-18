@@ -1,5 +1,5 @@
 
-shlibs.import data.bytes.calcsize data.bytes.valid data.array.clear data.array.push shlibs.printf
+shlibs.import data.bytes.calcsize data.bytes.valid data.array.clear data.array.push shlibs.printf math.uint64
 
 # data.bytes.unpack FORMAT ARRAYVAR OUTARRAY [OFFSET]
 #
@@ -85,10 +85,9 @@ __data_bytes_unpack() {
                                 __data_bytes_unpack_v=$((__data_bytes_unpack_v - (1 << __data_bytes_unpack_k)))
                             ;;
                         Q)
-                            # zsh cannot read -9223372036854775808 back as a number: that one by name
+                            # a negative 64-bit value is above 2^63-1 as unsigned
                             case $__data_bytes_unpack_v in
-                                -9223372036854775808) __data_bytes_unpack_v=9223372036854775808 ;;
-                                -*) shlibs.printf __data_bytes_unpack_v '%u' "$__data_bytes_unpack_v" ;;
+                                -*) math.uint64 "$__data_bytes_unpack_v" __data_bytes_unpack_v ;;
                             esac
                             ;;
                     esac

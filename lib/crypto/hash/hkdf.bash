@@ -5,7 +5,7 @@
 #if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hash/hkdf"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.util crypto.hash.hmac
+shlibs.import crypto.hash.hmac data.bytes.fromstr
 
 __crypto_hash_hkdf_extract() { # SALT IKM OUT
   local -n _he_salt=$1 _he_ikm=$2 _he_out=$3

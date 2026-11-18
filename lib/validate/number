@@ -1,0 +1,7 @@
+shlibs.import validate._common
+
+# validate.number NUMBER   decimal, optional fraction and exponent; no inf or nan
+__validate_number() {
+    [ $# -eq 1 ] || return 2
+    __validate_isnumber "$1"
+}

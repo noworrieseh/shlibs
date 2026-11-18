@@ -1,17 +1,17 @@
-# math.abs X [OUTVAR]
-#
-# Returns the absolute value of X.  Works by stripping a leading '-' sign,
-# covering both integers and decimals.
+shlibs.import math._common
 
+# math.abs X [OUTVAR]   the absolute value of X, keeping the way X was written
+# (.5 stays .5, -2E+2 becomes 2E+2).  Status 0; 1 when X is not a number; 2 for bad arguments.
+# Every shell: validation and sign removal are text operations, no arithmetic and no process.
 __math_abs() {
-    [ $# -eq 1 ] || return 2
-    local __ma_x="$1"
-    case "$__ma_x" in
-        -[0-9.]*)
-            shlibs.retvar "$2" "${__ma_x#-}"
-            ;;
-        *)
-            shlibs.retvar "$2" "$__ma_x"
-            ;;
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __math_clear "$2"
+    __math_isnum "$1" || return 1
+    local __ma_r=$1
+    case $__ma_r in
+        -*) __ma_r=${__ma_r#-} ;;
+        +*) __ma_r=${__ma_r#+} ;;
     esac
+    shlibs.retvar "$2" "$__ma_r"
 }

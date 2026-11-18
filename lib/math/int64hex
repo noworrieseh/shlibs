@@ -1,0 +1,31 @@
+
+# math.int64hex HEX [OUTVAR]   the 64-bit value of up to 16 hex digits (either case, an optional 0x),
+# as text every shell's arithmetic reads back the same: 8000000000000000 and above are the negative
+# numbers with those bits (ffffffffffffffff is -1), and 8000000000000000 itself is the expression
+# (-9223372036854775807-1).  For constants, tables and other values converted once: a hot loop should
+# keep its arithmetic inline (see data.bytes.fromhex.zsh).  Status 0; 1 when HEX is not hex or has
+# more than 16 significant digits; 2 for bad arguments.  On status 1 OUTVAR is emptied.
+#
+# zsh refuses a literal above 2^63-1 ("number truncated") where bash wraps it, so more than eight
+# digits are read as two halves of at most eight and joined with a shift, which every shell does
+# the same.  Every shell, no process.  See math.int64.
+
+__math_int64hex() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || eval "$2="
+    local __mh_s=$1 __mh_lo __mh_v
+    case $__mh_s in 0x*|0X*) __mh_s=${__mh_s#0[xX]} ;; esac
+    case $__mh_s in ''|*[!0123456789abcdefABCDEF]*) return 1 ;; esac
+    __mh_s=${__mh_s#"${__mh_s%%[!0]*}"}
+    [ -n "$__mh_s" ] || __mh_s=0
+    [ "${#__mh_s}" -le 16 ] || return 1
+    if [ "${#__mh_s}" -le 8 ]; then
+        __mh_v=$((0x$__mh_s))
+    else
+        __mh_lo=${__mh_s#"${__mh_s%????????}"}
+        __mh_v=$(( (0x${__mh_s%"$__mh_lo"} << 32) | 0x$__mh_lo ))
+        [ "$__mh_v" != -9223372036854775808 ] || __mh_v='(-9223372036854775807-1)'
+    fi
+    shlibs.retvar "$2" "$__mh_v"
+}

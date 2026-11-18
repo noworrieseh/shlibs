@@ -1,0 +1,7 @@
+shlibs.import validate._common
+
+# validate.eui64 ADDRESS   64-bit EUI-64 in colon, hyphen, Cisco dot or bare form
+__validate_eui64() {
+    [ $# -eq 1 ] || return 2
+    __validate_ishexseparated "$1" 8 4
+}

@@ -1,9 +1,10 @@
 # lib/crypto: cryptographic primitives
 
 The primitives a TLS 1.3 client needs, on byte arrays (lib/data/bytes), from bashcurl's `bash_crypto.sh`.
-The `.bash` files are pure bash 4.3+ (namerefs, no external tools). In bash 3.2, zsh and sh the default
-files run: `crypto.hash.sha256`, `crypto.hash.sha384` and `crypto.hash.hmac` use `openssl dgst`, and the
-rest fail with status 2 and "needs bash 4.3 or later".
+The `.bash` files are pure bash 4.3+ (namerefs, no external tools), and the `.zsh` files pure zsh (see
+"zsh" below; `crypto.x509` in zsh is `verify.bash` adapted at load, see x509/DESIGN.md). In bash 3.2
+and sh the default files run: `crypto.hash.sha256`, `crypto.hash.sha384` and `crypto.hash.hmac` use
+`openssl dgst`, and the rest fail with status 2 and "needs bash 4.3 or later".
 
 `crypto` is split by what the primitive does: `hash` (SHA-2, HMAC, HKDF), `aead` (AES-GCM), `cipher`
 (AES block), `kx` (X25519) and `x509` (certificate chains). Import a whole group (`shlibs.import
@@ -19,15 +20,19 @@ crypto.hash`) or one function (`shlibs.import crypto.aead.gcmseal`).
 | `crypto.aead.gcmseal KEY IV AAD PT OUT TAG` | AES-128-GCM encryption; 16-byte tag in TAG | `aead/gcmseal`: status 2 |
 | `crypto.aead.gcmopen KEY IV AAD CT TAG OUT` | AES-128-GCM decryption; status 1 for a bad tag | `aead/gcmopen`: status 2 |
 | `crypto.kx.x25519 SCALAR U OUT` | X25519 (RFC 7748), 32 bytes each | `kx/x25519`: status 2 |
-| `crypto.x509.verify HOST CABUNDLE CHAINFILE` | certificate chain and hostname check; reason in `X509_ERROR` | `x509/verify`: status 2 |
+| `crypto.x509.verify HOST CABUNDLE CHAINFILE` | certificate chain and hostname check; reason in `X509_ERROR` | `x509/verify`: status 2 (bash 3.2, sh) |
 
 All arguments are names of byte arrays. Status 0 ok; 1 as listed, or openssl missing or failing; 2 a bad
 argument count, an input that is not a byte array, or (default files) a shell without the pure-bash code.
 `crypto.x509.verify` is described in `x509/DESIGN.md`.
 
-`crypto.util` (internal, `lib/crypto/util` and `util.bash`) holds the bash-only byte helpers the crypto,
-x509 and tls code shares: `__crypto_hex2b`, `b2hex`, `b2esc`, `writeb`, `file2b`, `randhex`, `zero`,
-`xor`, `eq`, `emit`, `mktemp`. Internal steps are also functions, prefixed by their group:
+`crypto.util` (internal) is now only `__crypto_zchunk` in `util.zsh` (below); there is no `util.bash`,
+and the default `util` has nothing. The byte helpers the crypto, x509 and tls code shared are the general data.bytes
+functions, whose bash and zsh files use the same techniques: `fromhex`, `tohex`, `write`, `read`,
+`random`, `fromstr` and `eq_fast` (the unchecked `eq`; was `__crypto_hex2b`, `b2hex`, `writeb`, `file2b`, `randhex`,
+`tobytes` and `eq`); `zero` is `data.array.repeat NAME N 0`; `xor`, `emit` and `mktemp` had no
+callers left. The x509 checks that compared arrays of limbs (above 255, so not bytes) use
+`__crypto_x509_limbs_eq`, one string comparison. Internal steps are also functions, prefixed by their group:
 `__crypto_hash_hkdf_extract`, `__crypto_hash_hkdf_expand`, `__crypto_hash_hkdf_label` (TLS 1.3
 HKDF-Expand-Label), `__crypto_cipher_aes_expandw` (key schedule as 44 words), and
 `__crypto_aead_gcm_crypt` and `__crypto_aead_gcm_decrypt` (both through `__crypto_aead_gcm_core`).
@@ -38,9 +43,11 @@ HKDF-Expand-Label), `__crypto_cipher_aes_expandw` (key schedule as 44 words), an
   hot loops (AES rounds, field multiplication) as single large arithmetic expressions; a portable version
   through `data.array.*` would be many times slower. So it is a set of `.bash` files, and the other
   shells use openssl where a one-process call does the job.
-- **Native helpers, not data.bytes.** `data.bytes` validates every array on every call, which is right for
-  public use and too slow for inner loops, so util.bash keeps bashcurl's own helpers. The public
-  functions still check their argument counts.
+- **data.bytes, with unchecked forms for hot paths.** The byte helpers were once bashcurl's own, in
+  util.bash, because `data.bytes` validated every array byte by byte. Its bash and zsh files now check
+  a whole array in one or two expansions, so the crypto, x509 and tls code uses `data.bytes`, and
+  `data.bytes.eq_fast` (no check) where it compares arrays it has made itself. The public functions
+  still check their argument counts.
 - **sha384 uses 64-bit words.** bash arithmetic is 64-bit, so `sha384.bash` keeps each SHA-512 word in
   one integer: additions wrap mod 2^64, and because `>>` is an arithmetic shift every right shift is
   masked. Each round is a single arithmetic command (the round and message-schedule expressions are
@@ -79,20 +86,102 @@ HKDF-Expand-Label), `__crypto_cipher_aes_expandw` (key schedule as 44 words), an
   generated expression; two copies with the points' roles exchanged replace the conditional swap; the
   inversion is the standard 254-squaring addition chain. About 40 times faster (6 s to 0.15 s). The
   bounds that keep it from overflowing are in the comment at the top of `kx/x25519.bash`.
-- **util: hex in 64-bit steps.** `__crypto_hex2b` converts sixteen digits per step after cutting the
-  text into 256-digit pieces (substrings far into a long string are slow, and the old loop also
-  re-measured the string on every byte: 4 KB went from 200 ms to 13 ms). `__crypto_b2hex`/`b2esc`
-  format the whole array with one `printf`, and fall back to byte-at-a-time masking only if an element
-  is outside 0-255. `xor`, `eq`, `zero` were measured and left alone (no gain from restructuring).
+- **hex in 64-bit steps.** `data.bytes.fromhex` (`fromhex.bash`, `fromhex.zsh`; this was
+  `__crypto_hex2b`) converts sixteen digits per step after cutting the text into 256-digit pieces
+  (substrings far into a long string are slow: 4 KB went from 200 ms to 13 ms). `data.bytes.tohex` and
+  `write` format the whole array with one `printf`; see lib/data/bytes/DESIGN.md for what their check
+  of the array costs.
 - **hmac/hkdf** are four and eight SHA-256 blocks and little else; only the pad construction was
   tightened.
 - **Not constant time.** Shell arithmetic and array indexing leak timing; do not use this where an
-  attacker can measure it. The tag comparison in `gcmopen` (`__crypto_eq`) does not exit early.
+  attacker can measure it. The tag comparison in `gcmopen` (`data.bytes.eq_fast`) does not exit early.
 - **Generated, then maintained.** The `.bash` files were produced from `bash_crypto.sh` by renaming
   (its `tb_` prefix became `__crypto_`), then edited by hand; there is no generator to re-run. The files
   were later grouped under `hash`, `aead`, `cipher`, `kx` and `x509`, and their internal names given the
   same prefixes.
 
+## zsh
+
+zsh 5.9 has no namerefs, so the `.bash` files cannot run there as they are; but most of what makes them
+fast is plain arithmetic in text, which zsh evaluates the same way. So each `.zsh` file sources its
+`.bash` file for the shared parts (tables, constants, the generators of the big expressions, and the
+functions that only pass names on) and writes again only the functions that read or build arrays.
+
+| file | shared from the `.bash` file | written for zsh |
+|---|---|---|
+| `util.zsh` | nothing | `__crypto_zchunk` (below) |
+| `hash/sha256.zsh`, `hash/sha384.zsh` | the round constants | the whole hash: one generated expression per block (below) |
+| `hash/hmac.zsh`, `hash/hkdf.zsh` | the zero block; `__crypto_hash_hkdf` | `hmac`, `hmac256`; `hkdf_extract`, `hkdf_expand`, `hkdf_label` |
+| `cipher/aes.zsh` | S-box text, round constants, `xtime`, the encryption generator (`ttable_init`, run under zsh's options) | `aes_init`, `expandw`, `expand` (the word schedule as bytes), `block`, `aes`; `block1` (unused) is removed |
+| `aead/gcmseal.zsh`, `aead/gcmopen.zsh` | the reduction table, the GHASH generator (`gcm_init`, run under zsh's options), `gcm_crypt`, `gcm_decrypt`, `gcmseal`; all of gcmopen.bash | `gcm_core` |
+| `kx/x25519.zsh` | the field-arithmetic generator (`x25519_init`, `x25519_op`, run under zsh's options) | `x25519` |
+
+How they differ from bash, and why:
+
+- **Arrays by name**: an input is copied with `"${(@P)NAME}"` and a result assigned with `set -A NAME
+  ...` (a byte array never has an element starting with `-`, which `set -A` would take as an option).
+  A function that takes caller-supplied names keeps the bash rule: its locals start with `_`, and a
+  caller's array must not have one of those names.
+- **Options**: every function sets `localoptions`, then `ksh_arrays` (the tables and generated
+  expressions index from 0) and `c_precedences` (they rely on C's operator precedence; zsh's own puts
+  `<<` `>>` `&` `^` `|` above `*` and `+`, so `i * 7 & 255` means `i * (7 & 255)`). The input is copied
+  before `ksh_arrays` is set, because under it `${(P)NAME}` is only the first element; the helpers in
+  util.zsh set `noksharrays` themselves, so they work whatever the caller has set.
+- **`local -i`**: working values are integer variables, which zsh keeps as integers instead of
+  converting each value to text and back (worth ~7% on its own in sha256).
+- **Three zsh arithmetic limits**, found while porting; each has a workaround that the files apply:
+  1. *An expression variable that is not the last operand of a comma is evaluated late.* In
+     `((SCHED, ROUND))` zsh evaluates the bare `SCHED` only after `ROUND`. Writing `0+NAME` evaluates
+     it in place. (`((NAME))` alone and a last operand are fine.)
+  2. *About 100 operands per comma list.* One arithmetic expression with more fails with "stack
+     overflow", but an expression variable evaluated inside another gets fresh room.
+     `__crypto_zchunk EXPR PREFIX` cuts a long generated expression at its commas into pieces of 64
+     operands (globals `PREFIX_1` ...) and returns `0+PREFIX_1,...,PREFIX_n` in `REPLY`. Used for the
+     x25519 ladder step (632 operands) and inversion chain, the GHASH table and multiplication, and the
+     SHA blocks.
+  3. *An array element holding -2^63 cannot be read back.* zsh writes it as the text
+     `-9223372036854775808` and then refuses to read that ("number truncated"), as it refuses any
+     literal above 2^63 (bash wraps both). A SHA-384 message word of `0x80 << 56` is exactly that,
+     so 64-bit values live in integer scalars, not arrays: the SHA state and message words, and the
+     GHASH table, which is built in scalars and copied into the arrays the multiplication indexes with
+     a -2^63 entry stored as the expression `(-9223372036854775807-1)` by `math.int64fix` (one key in
+     about 2^60). 64-bit constants are converted once with `math.int64hex` (`hash/sha384.bash`: the
+     round constants and the initial value, built with `data.array.map` and shared with `sha384.zsh`).
+- **SHA-256 and SHA-384: one expression per block.** With the words in scalars a round cannot index
+  them, so the compression of a block (loading the sixteen words, all rounds with the schedule in a
+  circular buffer of 16, adding into `_H0`..`_H7`) is generated once, as one expression
+  (`__CRYPTO_HASH_SHA256_BLOCK`, `__CRYPTO_HASH_SHA384_BLOCK`, cut by `__crypto_zchunk`). Each round
+  renames a..h instead of moving them and the constants are literals. For sha256 this is ~1.6 times
+  faster than running sha256.bash's per-round expressions in zsh (4 KB: 24 ms against 39 ms).
+- **zsh tools**: `data.bytes.read` reads the file in one go with `zsh/mapfile` (`cat` if the module is
+  missing) and `data.bytes.random` with `sysread` from `zsh/system`; both turn the text into bytes with
+  `data.bytes.fromstr`'s one printf over all its characters (`"'"${^chars}`), NUL bytes included; padding is one `${(l:N::0:)}` expansion
+  split into digits; the x25519 inversion runs each step with `repeat`.
+
+Measured on Apple silicon (zsh 5.9, bash 5.3), per call:
+
+| | zsh | bash |
+|---|---|---|
+| sha256, 3 bytes / 4 KB | 0.5 ms / 24 ms | 1.2 ms / 65 ms |
+| sha384, 3 bytes / 4 KB | 0.7 ms / 18 ms | 1.8 ms / 46 ms |
+| hmac (sha256) | 1.6 ms | 4.7 ms |
+| hkdf, 42 bytes | 5 ms | 14 ms |
+| aes (key schedule + one block) | 0.36 ms | 0.40 ms |
+| gcmseal, one block / 4 KB | 1.0 ms / 77 ms | 1.2 ms / 93 ms |
+| x25519 | 72 ms | 127 ms |
+| data.bytes.fromhex, 4 KB | 6.5 ms | 10.5 ms |
+
+Before this, zsh ran the defaults: an `openssl` process and a temporary file per hash (several ms), and
+status 2 for the rest.
+
+`crypto.x509.verify` is too large to write twice: `x509/verify.zsh` rewrites `verify.bash`'s functions
+when it is loaded (namerefs to copies written back, the same three arithmetic limits, and the syntax
+zsh does not share; see x509/DESIGN.md). lib/net/tls has a zsh session too (lib/net/tls/DESIGN.md).
+
 Tests: `test/unit/crypto/{hash,aead,cipher,kx,x509}` (vectors from FIPS 180-4, RFC 4231, RFC 5869,
-FIPS 197, the GCM spec and RFC 7748; `test/unit/crypto/_helpers.sh` has `pure_bash`, `only_bash`, `h`
-and `hx`; x509 tests use `test/support/certs.sh`).
+FIPS 197, the GCM spec and RFC 7748; `test/unit/crypto/_helpers.sh` has `pure_crypto`, `only_pure`
+(the shells with the pure code: bash and zsh), `h` and `hx`; x509 tests use `test/support/certs.sh`).
+The zsh files were also checked
+against the bash ones on 374 random inputs (every SHA length from 0 to 140 and around the block
+boundaries, HMAC keys around 64 bytes, HKDF lengths, GCM AAD and data lengths around 16, tampered
+tags, X25519 points), byte for byte, and under `set -e` and a caller's `ksh_arrays`.

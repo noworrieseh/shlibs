@@ -1,0 +1,7 @@
+shlibs.import validate._common
+
+# validate.base64url TEXT   Base64url with optional padding
+__validate_base64url() {
+    [ $# -eq 1 ] || return 2
+    __validate_isb64url "$1"
+}

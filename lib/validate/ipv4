@@ -1,0 +1,7 @@
+shlibs.import validate._common
+
+# validate.ipv4 IP   status 0 for four decimal octets 0-255 without leading zeros
+__validate_ipv4() {
+    [ $# -eq 1 ] || return 2
+    __validate_isipv4 "$1"
+}

@@ -1,0 +1,23 @@
+shlibs.import math._common
+
+# math.gcd A B [OUTVAR]   the greatest common divisor of two integers, always
+# non-negative (gcd of 0 and 0 is 0).  Status 0; 1 when an argument is not an
+# integer; 2 for bad arguments or OUTVAR.  Every shell: Euclid's algorithm on
+# shell integers, with leading zeros and signs removed before arithmetic.
+__math_gcd() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __math_clear "$3"
+    __math_isint_literal "$1" && __math_isint_literal "$2" || return 1
+    local __mg_a=${1#-} __mg_b=${2#-} __mg_t
+    __mg_a=${__mg_a#"${__mg_a%%[!0]*}"}
+    __mg_b=${__mg_b#"${__mg_b%%[!0]*}"}
+    [ -n "$__mg_a" ] || __mg_a=0
+    [ -n "$__mg_b" ] || __mg_b=0
+    while [ "$__mg_b" -ne 0 ]; do
+        __mg_t=$((__mg_a % __mg_b))
+        __mg_a=$__mg_b
+        __mg_b=$__mg_t
+    done
+    shlibs.retvar "$3" "$__mg_a"
+}

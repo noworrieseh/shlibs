@@ -8,16 +8,17 @@ data. Adapted from `bash_data.sh` (its `tb_*` functions), which was bash 4.3-onl
 
 | function | meaning | files |
 |---|---|---|
-| `data.bytes.valid ARRAYVAR [OUTVAR]` | status 0 when ARRAYVAR is a byte array (an absent one is empty); OUTVAR gets the bytes as one space-separated string | default only: patterns and an element count |
-| `data.bytes.fromhex HEX ARRAYVAR` | hex text (either case, white space ignored) to bytes; status 1 for bad hex | default only |
-| `data.bytes.tohex ARRAYVAR [OUTVAR]` | bytes to lower-case hex | default only: a table of the 256 digit pairs |
-| `data.bytes.fromstr STRING ARRAYVAR` | the bytes of STRING (C locale) | default `od` (one process); `.bash` (`.zsh`) `printf -v` per character |
+| `data.bytes.valid ARRAYVAR [OUTVAR]` | status 0 when ARRAYVAR is a byte array (an absent one is empty); OUTVAR gets the bytes as one space-separated string | `valid.bash`: one join and one case and one arithmetic command over the whole array (below); `valid.zsh`: one `${A:#PATTERN}` expansion |
+| `data.bytes.fromhex HEX ARRAYVAR` | hex text (either case, white space ignored) to bytes; status 1 for bad hex, ARRAYVAR left alone | `fromhex.bash` (bash 3.2 to 5.x): sixteen digits (one 64-bit number) per step, over 256-digit pieces; `fromhex.zsh`: the same with two 8-digit halves (zsh refuses a number above 2^63); the default for sh |
+| `data.bytes.tohex ARRAYVAR [OUTVAR]` | bytes to lower-case hex | `tohex.bash`, `tohex.zsh`: one printf over the whole array; the default: a table of the 256 digit pairs |
+| `data.bytes.fromstr STRING ARRAYVAR` | the bytes of STRING (C locale) | default `od` (one process); `.bash` `printf -v` per character; `.zsh` one printf over all the characters |
 | `data.bytes.tostr ARRAYVAR [OUTVAR]` | bytes to a string; status 1 if there is a 0 byte | default only, through `shlibs.printf` |
-| `data.bytes.read FILE ARRAYVAR` | every byte of FILE, NULs included | default `od`; `.bash` (`.zsh`) `read -r -d ''` |
-| `data.bytes.write ARRAYVAR [FILE]` | write the bytes, NULs included, to FILE or stdout | default only: the shell's own printf with a `\ooo` per byte |
+| `data.bytes.read FILE ARRAYVAR` | every byte of FILE, NULs included | default `od`; `.bash` `read -r -d ''`, the bytes appended to an array; `.zsh` the whole file with `zsh/mapfile`, then `fromstr` |
+| `data.bytes.write ARRAYVAR [FILE]` | write the bytes, NULs included, to FILE or stdout | `write.bash`, `write.zsh`: one printf makes `\\xHH` escapes of the whole array, one `printf '%b'` writes them; the default: the shell's own printf with a `\\ooo` per byte |
 | `data.bytes.xor A B OUT` | byte-wise exclusive or; status 1 when the lengths differ | default only |
-| `data.bytes.eq A B` | equal; same-length arrays are compared in constant time (no early exit), for secrets | default only |
-| `data.bytes.random COUNT ARRAYVAR` | COUNT bytes from `/dev/urandom` | default `od -N`; `.bash` `read -d '' -n`; zsh uses the default |
+| `data.bytes.eq A B` | equal; same-length arrays are compared in constant time (no early exit), for secrets | `eq.bash` (`eq.zsh` sources it): `valid` on each array, then `eq_fast`; the default: positional parameters |
+| `data.bytes.eq_fast A B` | `eq` without the checks, for arrays the caller's own code made (status 0 or 1; an element that is not a number is evaluated as arithmetic, which can run a command) | `eq_fast.bash`: namerefs (bash 4.3+) or one copy (3.2); `eq_fast.zsh`: copies; the default is `eq` (sh has no unchecked way to read an array) |
+| `data.bytes.random COUNT ARRAYVAR` | COUNT bytes from `/dev/urandom` | default `od -N`; `.bash` `read -d '' -n`; `.zsh` `sysread`, then `fromstr` |
 | `data.bytes.b64enc ARRAYVAR [OUTVAR]`, `data.bytes.b64dec TEXT ARRAYVAR` | Base64 (RFC 4648, `=` padding, no line breaks; decoding ignores white space and rejects anything else) | default only |
 | `data.bytes.calcsize FORMAT [OUTVAR]` | the size FORMAT describes | default only |
 | `data.bytes.pack FORMAT ARRAYVAR [VALUE...]` | values to bytes, like Python's `struct.pack` | default only |
@@ -64,14 +65,47 @@ is big-endian). Then items, each an optional count and a code, with white space 
   values for bytes above 127 are corrected).
 - **Writing** needs no variant: printing a printf format of `\ooo` escapes produces any byte, NUL
   included, in every shell. Storing into a variable goes through `shlibs.printf`.
-- **64-bit values.** Shell arithmetic is signed 64-bit. `pack` checks ranges on the decimal strings and
-  builds a `Q` above 2^63-1 as ten times the rest plus the last digit, which wraps to the same bits;
-  `unpack` turns a negative `Q` into its unsigned value with `shlibs.printf '%u'`. zsh cannot read
-  `-9223372036854775808` back as a number, so `pack` keeps that one value as the expression
-  `(-9223372036854775807 - 1)` and `unpack` spells it out.
+- **64-bit values.** Shell arithmetic is signed 64-bit. `pack` checks ranges on the decimal strings,
+  then takes the value from `math.int64` (a `Q` above 2^63-1 wraps to the same bits, and -2^63 comes
+  back as an expression every shell reads); `unpack` turns a negative `Q` into its unsigned value with
+  `math.uint64`. lib/math/DESIGN.md has the shell differences these handle.
 - **Tables** made when a file is sourced: the 256 hex pairs (`__data_bytes_tohex_N`) and the 64 Base64
   characters (`__data_bytes_b64_N`). Decoding Base64 finds a character's value from its position in the
   alphabet (the length of the text before it).
+
+## bash and zsh files
+
+The crypto, x509 and tls code uses these functions for its bytes (they were its own helpers, in
+`crypto.util`), so `fromhex`, `tohex`, `write`, `read`, `random`, `fromstr` and `eq` have bash and zsh
+files that work on the whole array at once instead of byte by byte, and `eq` has an unchecked form,
+`eq_fast`, for hot paths.
+
+- **Checking without a loop.** `valid.bash` joins the elements with `|` in one expansion
+  (`"${A[*]}"`), and one case rejects anything but digits and `|`, an empty element, a leading zero
+  and a number of four digits; the elements are then a safe arithmetic expression, and or-ed together
+  they are below 256 exactly when every one is. An element holding a `|` would pass as two numbers,
+  so a second join, with spaces, must not contain one. `valid.zsh` needs one expansion,
+  `${A:#(0|[1-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])}`, which keeps the elements that are not
+  bytes. `tohex` and `write` check while formatting (`__data_bytes_valid_fmt`): in bash the case only
+  rejects other characters, empty elements and leading zeros, and the printf does the rest (it fails on
+  what is not a number, and makes more than 2 or 4 characters of a number outside 0-255).
+- **What the check costs**, against the crypto helpers they replace, which did not check (Apple
+  silicon, bash 5.3, zsh 5.9; per call):
+
+  | | bash: before / now | zsh: before / now |
+  |---|---|---|
+  | `eq`, 16 bytes | 93 us / 134 us | 63 us / 78 us |
+  | `eq_fast`, 16 bytes (no checks) | 93 us / 58 us | 63 us / 37 us |
+  | `tohex`, 16 bytes / 16 KB | 47 us / 87 us, 7.8 ms / 11.3 ms | 37 us / 59 us, 2.7 ms / 4.8 ms |
+  | `write`, 16 bytes / 16 KB | 76 us / 96 us, 9.1 ms / 12.0 ms | 51 us / 67 us, 3.8 ms / 5.6 ms |
+  | `read`, 16 KB | 101 ms / 101 ms | 6.7 ms / 6.8 ms |
+  | `random`, 32 bytes | 307 us / 369 us | 82 us / 94 us |
+  | `valid`, 16 KB | - / 7.6 ms | - / 2.3 ms |
+
+  The TLS, GCM and x509 code calls `eq_fast` on the arrays it has made itself. In the TLS code these
+  are a few calls per handshake and one `eq_fast` and one `write` per record, next to
+  milliseconds of AES-GCM. The general functions gained more: `read.bash` built a string and split it
+  at the end (16 KB took 2.5 s), and zsh ran `od` for `random`.
 
 ## Fixed from bash_data.sh
 

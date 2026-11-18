@@ -5,7 +5,7 @@
 #if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hash/sha256"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.util
+shlibs.import crypto.util data.bytes.fromhex data.bytes.tohex
 
 # ---------------------------------------------------------------------------
 # SHA-256
@@ -76,11 +76,11 @@ __crypto_hash_sha256() { # IN OUT
 
 __crypto_hash_sha256hex() { # HEX [OUT]
   local -a _sin _sout
-  __crypto_hex2b "$1" _sin
+  data.bytes.fromhex "$1" _sin
   __crypto_hash_sha256 _sin _sout
   if [[ -n ${2:-} ]]; then
-    __crypto_b2hex _sout "$2"
+    data.bytes.tohex _sout "$2"
   else
-    __crypto_b2hex _sout
+    local _shex; data.bytes.tohex _sout _shex; printf '%s' "$_shex"
   fi
 }

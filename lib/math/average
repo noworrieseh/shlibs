@@ -1,0 +1,9 @@
+shlibs.import math._common
+
+# math.average VALUES... [OUTVAR]   the arithmetic mean of the values.  A single
+# data.array name may be given instead of separate values.  Status 0; 1 for an
+# invalid value or a result that cannot be represented; 2 for bad arguments.
+__math_average() {
+    [ $# -ge 1 ] || return 2
+    __math_aggregate average "$@"
+}

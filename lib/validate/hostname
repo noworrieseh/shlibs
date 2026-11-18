@@ -1,0 +1,7 @@
+shlibs.import validate._common
+
+# validate.hostname HOST   DNS name, one or more labels; one trailing dot is allowed
+__validate_hostname() {
+    [ $# -eq 1 ] || return 2
+    __validate_isdomain "$1" 1
+}

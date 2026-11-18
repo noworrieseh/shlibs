@@ -1,0 +1,7 @@
+shlibs.import validate._common
+
+# validate.bool TEXT   true/false, yes/no, on/off or 1/0, case-insensitive
+__validate_bool() {
+    [ $# -eq 1 ] || return 2
+    __validate_isbool "$1"
+}

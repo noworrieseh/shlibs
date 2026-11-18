@@ -1,0 +1,19 @@
+shlibs.import math._common
+
+# math.sign X [OUTVAR]   -1 when X is negative, 0 when X is zero, 1 when X is
+# positive.  Decimals and exponents are accepted.  Status 0; 1 for an invalid
+# or out-of-range number; 2 for bad arguments or OUTVAR.
+__math_sign() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __math_clear "$2"
+    local __msn_x
+    __math_parse "$1" __msn_x || return $?
+    if [ "$__msn_x" -lt 0 ]; then
+        shlibs.retvar "$2" -1
+    elif [ "$__msn_x" -gt 0 ]; then
+        shlibs.retvar "$2" 1
+    else
+        shlibs.retvar "$2" 0
+    fi
+}

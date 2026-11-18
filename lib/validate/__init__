@@ -1,0 +1,40 @@
+
+# lib/validate: validators for common data types
+#
+# Every function is a predicate: status 0 means the value is valid, 1 means it
+# is not, and 2 means the wrong number of arguments.  No function starts a
+# process, writes to stdout or takes an output variable.
+
+shlibs.import validate._common
+
+# --- addresses and networks ---
+shlibs.import validate.ipv4
+shlibs.import validate.ipv6
+shlibs.import validate.ip
+shlibs.import validate.cidr
+shlibs.import validate.ipv4cidr
+shlibs.import validate.ipv6cidr
+shlibs.import validate.netmask
+shlibs.import validate.mac
+shlibs.import validate.eui64
+
+# --- names and identifiers ---
+shlibs.import validate.label
+shlibs.import validate.hostname
+shlibs.import validate.fqdn
+shlibs.import validate.email
+shlibs.import validate.uri
+shlibs.import validate.url
+shlibs.import validate.uuid
+shlibs.import validate.uuidv4
+
+# --- scalar formats ---
+shlibs.import validate.port
+shlibs.import validate.integer
+shlibs.import validate.number
+shlibs.import validate.hex
+shlibs.import validate.base64
+shlibs.import validate.base64url
+shlibs.import validate.bool
+shlibs.import validate.luhn
+shlibs.import validate.creditcard

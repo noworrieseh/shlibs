@@ -1,0 +1,11 @@
+shlibs.import math._common
+
+# math.median VALUES... [OUTVAR]   the middle value, or the mean of the two
+# middle values for an even count.  A single data.array name may be given.
+# Status 0; 1 for an invalid value or an unrepresentable mean; 2 for bad arguments.
+# Every shell: the scaled values are sorted with an insertion sort in a temporary
+# data.array; no external sort or process is used.
+__math_median() {
+    [ $# -ge 1 ] || return 2
+    __math_aggregate median "$@"
+}

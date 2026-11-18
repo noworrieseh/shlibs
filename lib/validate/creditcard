@@ -1,0 +1,7 @@
+shlibs.import validate._common
+
+# validate.creditcard NUMBER   Luhn-valid 13 to 19 digit card number
+__validate_creditcard() {
+    [ $# -eq 1 ] || return 2
+    __validate_isluhn "$1" 13 19
+}

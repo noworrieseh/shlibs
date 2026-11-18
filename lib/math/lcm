@@ -1,0 +1,22 @@
+shlibs.import math._common math.gcd
+
+# math.lcm A B [OUTVAR]   the least common multiple of two integers, always
+# non-negative (0 when either is 0).  Status 0; 1 for a non-integer argument or
+# an overflow; 2 for bad arguments or OUTVAR.  Every shell: |A / gcd(A,B) * B|,
+# dividing before multiplying so that ordinary pairs cannot overflow.
+__math_lcm() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __math_clear "$3"
+    __math_isint_literal "$1" && __math_isint_literal "$2" || return 1
+    local __ml_a=${1#-} __ml_b=${2#-} __ml_g
+    __ml_a=${__ml_a#"${__ml_a%%[!0]*}"}
+    __ml_b=${__ml_b#"${__ml_b%%[!0]*}"}
+    [ -n "$__ml_a" ] || __ml_a=0
+    [ -n "$__ml_b" ] || __ml_b=0
+    [ "$__ml_a" -ne 0 ] && [ "$__ml_b" -ne 0 ] || { shlibs.retvar "$3" 0; return 0; }
+    math.gcd "$__ml_a" "$__ml_b" __ml_g || return 1
+    __ml_a=$((__ml_a / __ml_g))
+    [ "$__ml_a" -le $((900000000000000000 / __ml_b)) ] || return 1
+    shlibs.retvar "$3" "$((__ml_a * __ml_b))"
+}

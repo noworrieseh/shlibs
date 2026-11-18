@@ -1,4 +1,4 @@
-# lib/net/tls: pure-bash TLS 1.3 client
+# lib/net/tls: pure-shell TLS 1.3 client (bash 4.3+ and zsh)
 
 | function | meaning |
 |---|---|
@@ -9,8 +9,10 @@
 | `net.tls.isopen` | status 0 while a connection is open |
 | `net.tls.fetch HOST PORT SNI REQUEST_FILE RESPONSE_FILE [CA_BUNDLE] [INSECURE]` | one connection: open, the request, everything until the server closes, close, verify; RESPONSE_FILE only when the check passes |
 
-Status 0 ok, 1 failure (`TLS_ERROR`), 2 usage, or a shell other than bash 4.3+ (the default `session`
-file has stubs). The code is in `session.bash`; the per-function files only import it.
+Status 0 ok, 1 failure (`TLS_ERROR`), 2 usage, or a shell other than bash 4.3+ and zsh (the default
+`session` file has stubs). The code is in `session.bash` and `session.zsh` (see "zsh" below); the
+per-function files only import it. The certificate checks are lib/crypto/x509's, which also runs in
+zsh (`verify.zsh`, see lib/crypto/x509/DESIGN.md).
 
 It is bashcurl's `tls_bash.sh` (`tb_` became `__net_tls_`, `TB_ERR` `TLS_ERROR`), on lib/net
 (`net.tcp.open`, `net.tcp.recv`, `net.tcp.close`) and lib/crypto. `net.http.fetch -T bash` and `cmd.curl --tls bash` use
@@ -43,11 +45,52 @@ P-256 and P-384, RSA-PSS and RSA PKCS#1 with SHA-256.
   header's length is the plaintext's plus 16, known before encrypting (the original encrypted every
   record twice to learn it).
 - **One connection at a time**: the session is globals; a second `net.tls.open` closes the first.
+  They are set up only the first time the session file is sourced, so sourcing it again (an import
+  that does not see the module as loaded) keeps an open connection: when the loader's
+  "already imported" check was off, every `net.http.fetch -K` re-sourced it, forgot its connection
+  (leaking the descriptor) and connected again.
+- **`net.tls.verify -s` parses the leaf itself.** It skips the chain because the same chain is being
+  checked elsewhere, often in another background subshell, so it cannot count on that check's
+  parsed key: it parses the leaf certificate (no signatures) for the CertificateVerify key. Before,
+  a second connection to the same server failed with "CertificateVerify signature failed".
 - **No time limits**: the handshake cannot be made to stop at a deadline without a watchdog process per
   record, so lib/net/http refuses `-c`, `-m` and `-x` with this engine.
 - **Errors are returned, not printed**: the original printed `TB_ERR` on stderr; callers print
   `TLS_ERROR` if they want to.
 
+
+## zsh
+
+`session.zsh` is the protocol code of `session.bash` written again for zsh, step for step (same
+functions, same globals, same messages), on the zsh crypto files; `fetch.zsh` sources `fetch.bash`,
+which only calls session functions. Unlike lib/crypto/x509, where the bash text is rewritten when it
+is loaded, the session is small enough (640 lines) to keep in two plain files, and the zsh one uses
+zsh's own tools where they make a difference:
+
+- **arrays by name**: `"${(@P)${:-$NAME[@]}}"` reads a caller's byte array whatever `ksh_arrays` is;
+  results go back with `set -A` (bytes never start with `-`) and `${(P)NAME::=VALUE}`.
+- **options**: each function that indexes arrays sets `localoptions ksh_arrays c_precedences` (the
+  offsets are 0-based); `__net_tls_wrap` adds `typeset_silent` and `unset` (the bash code's `set +u`).
+- **the HTTP scans**: `__net_tls_findcrlf` jumps to the next CR with the subscript flag
+  `${__TLS_S_BUF[(ib:FROM+1:)13]}` (its start counts from 1 even under `ksh_arrays`, its result from
+  0) instead of testing every byte; header text is one printf of octal escapes, not one per byte;
+  the record padding goes with `${pt[(I)<1->]}` (the last nonzero byte); `${(L)text}` and
+  `bash_rematch` for the headers. `status` is a read-only special parameter in zsh, so the status
+  code is `code`.
+- **lib/net/tcp**: `net.tcp.recv.zsh` turned bytes into numbers one character at a time, appending
+  to a string: 1.7 s for a full 16 KB record. One printf over all the characters
+  (`"'"${^chars}`) takes about 10 ms (see lib/net/tcp/DESIGN.md).
+
+Costs (zsh 5.9 and bash 5.3, Apple silicon, the test servers on loopback, from the `test_perf`
+figures):
+
+| | zsh | bash |
+|---|---|---|
+| `net.tls.open` (handshake) | 0.22 s | 0.45 s |
+| `net.tls.fetch`, insecure | 0.31 s | 0.75 s |
+| `net.tls.exchange`, a 160-byte response | 9 ms | 15 ms |
+| `crypto.x509.verify`, the P-256 test chain | 0.44 s | 0.35 s |
+
 Tests: `test/unit/net/tls` (an `openssl s_server -tls1_3` from `test/support/certs.sh` for `net.tls.fetch`, and
-`test/support/http_server.py --tls` for keep-alive, with `/conns` counting connections; bash only;
-several minutes).
+`test/support/http_server.py --tls` for keep-alive, with `/conns` counting connections; bash and zsh
+(`pure_crypto`); several minutes).

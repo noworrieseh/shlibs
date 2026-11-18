@@ -8,7 +8,7 @@
 #if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/x509/verify"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.util crypto.hash.sha256 crypto.hash.sha384
+shlibs.import data.bytes.fromhex data.bytes.tohex data.bytes.eq_fast crypto.hash.sha256 crypto.hash.sha384
 
 __CRYPTO_X509_RADIX=67108864
 __CRYPTO_X509_MASK=67108863
@@ -355,7 +355,7 @@ __crypto_x509_cert_parse() { # DER_ARRAY
   sigalg_start=$p
   __crypto_x509_der_read tbs "$p" tag off len next || return 1; ((tag==48)) || return 1
   tbs_sigalg_der=("${tbs[@]:sigalg_start:$((next-sigalg_start))}")
-  __crypto_eq sigalg_der tbs_sigalg_der || { X509_ERROR='certificate signature algorithms do not match'; return 1; }
+  data.bytes.eq_fast sigalg_der tbs_sigalg_der || { X509_ERROR='certificate signature algorithms do not match'; return 1; }
   local -a tbsalg=("${tbs[@]:$off:$len}")
   p=$next
   __crypto_x509_der_read tbsalg 0 tag off len next || return 1
@@ -461,7 +461,7 @@ __crypto_x509_cert_parse() { # DER_ARRAY
             local -a namebytes=("${san[@]:$off:$len}")
             local name iphex
             if ((tag==130)); then __crypto_x509_ascii_from_bytes namebytes name || return 1; __CRYPTO_X509_DNS_NAMES+=("$name")
-            elif ((tag==135 && (len==4 || len==16))); then local iphex; __crypto_b2hex namebytes iphex; __CRYPTO_X509_IP_NAMES+=("$iphex")
+            elif ((tag==135 && (len==4 || len==16))); then local iphex; data.bytes.tohex namebytes iphex; __CRYPTO_X509_IP_NAMES+=("$iphex")
             fi
             q=$next
           done ;;
@@ -522,7 +522,7 @@ __crypto_x509_rsa_verify_pkcs1_sha256() { # N E SIGNATURE DIGEST
   ((em[2+ff_count]==0)) || return 1
   expected=("${der_prefix[@]}" "${_rp_hash[@]}")
   local -a tail=("${em[@]:$((3+ff_count))}")
-  __crypto_eq expected tail
+  data.bytes.eq_fast expected tail
 }
 
 __crypto_x509_mgf1_sha256() { # SEED LENGTH OUT
@@ -752,7 +752,7 @@ __crypto_x509_p256_joint_mul_gq() { # U1_BYTES U2_BYTES GX_M GY_M QX_M QY_M OUT_
   _jm_diffx=("${_jm_gx[@]}"); _jm_diffy=("${_jm_gy[@]}"); _jm_diffz=("${__CRYPTO_X509_MOD_R[@]}")
   __crypto_x509_p256_add_affine _jm_diffx _jm_diffy _jm_diffz _jm_qx _jm_neg_qy _jm_tx _jm_ty _jm_tz
   _jm_diffx=("${_jm_tx[@]}"); _jm_diffy=("${_jm_ty[@]}"); _jm_diffz=("${_jm_tz[@]}")
-  if ((${#_jm_sumz[@]} && ${#_jm_diffz[@]})) && __crypto_eq _jm_sumz _jm_diffz; then
+  if ((${#_jm_sumz[@]} && ${#_jm_diffz[@]})) && __crypto_x509_limbs_eq _jm_sumz _jm_diffz; then
     __crypto_x509_p256_jacobian_pair_to_affine _jm_sumx _jm_sumy _jm_sumz _jm_diffx _jm_diffy _jm_sumax _jm_sumay _jm_diffax _jm_diffay || return 1
   else
     if ((${#_jm_sumz[@]})); then __crypto_x509_p256_jacobian_to_affine _jm_sumx _jm_sumy _jm_sumz _jm_sumax _jm_sumay; fi
@@ -800,7 +800,7 @@ __crypto_x509_p256_projective_x_matches_r() { # X_M Z_M R N P
   __crypto_x509_mod_mul_mont _pm_z _pm_z z2
   __crypto_x509_mod_to_mont _pm_r rmont
   __crypto_x509_mod_mul_mont rmont z2 candidate
-  __crypto_eq _pm_x candidate && return 0
+  __crypto_x509_limbs_eq _pm_x candidate && return 0
   __crypto_x509_bn_sub _pm_p _pm_n _pm_p pminusn
   __crypto_x509_bn_compare _pm_r pminusn cmp
   ((cmp<0)) || return 1
@@ -808,7 +808,7 @@ __crypto_x509_p256_projective_x_matches_r() { # X_M Z_M R N P
   __crypto_x509_bn_add _pm_r _pm_n _pm_p rplusn
   __crypto_x509_mod_to_mont rplusn rplusn_m
   __crypto_x509_mod_mul_mont rplusn_m z2 candidate
-  __crypto_eq _pm_x candidate
+  __crypto_x509_limbs_eq _pm_x candidate
 }
 
 # The checks proper are __crypto_x509_ecdsa_fast (below); these two "_slow" functions are the original
@@ -837,7 +837,7 @@ __crypto_x509_ecdsa_verify_p256_sha256_slow() { # QX_BYTES QY_BYTES SIGNATURE_BY
   sbytes=("${sigseq[@]:$off:$len}"); [[ ${sbytes[0]} == 0 ]] && sbytes=("${sbytes[@]:1}")
   local order_hex=ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551
   local prime_hex=ffffffff00000001000000000000000000000000ffffffffffffffffffffffff
-  __crypto_hex2b "$order_hex" orderbytes; __crypto_hex2b "$prime_hex" pbytes
+  data.bytes.fromhex "$order_hex" orderbytes; data.bytes.fromhex "$prime_hex" pbytes
   __crypto_x509_bn_from_bytes orderbytes order 10 || return 1
   __crypto_x509_bn_from_bytes pbytes prime 10 || return 1
   __crypto_x509_bn_from_bytes rbytes r 10 || return 1; __crypto_x509_bn_from_bytes sbytes s 10 || return 1
@@ -851,10 +851,10 @@ __crypto_x509_ecdsa_verify_p256_sha256_slow() { # QX_BYTES QY_BYTES SIGNATURE_BY
   __crypto_x509_mod_mul_mont zz ww u1; __crypto_x509_mod_mul_mont rr ww u2
   __crypto_x509_mod_from_mont u1 u1; __crypto_x509_mod_from_mont u2 u2
   __crypto_x509_int_to_bytes u1 u1bytes 32; __crypto_x509_int_to_bytes u2 u2bytes 32
-  __crypto_hex2b 6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296 gx
-  __crypto_hex2b 4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5 gy
+  data.bytes.fromhex 6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296 gx
+  data.bytes.fromhex 4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5 gy
   local -a bbytes=()
-  __crypto_hex2b 5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b bbytes
+  data.bytes.fromhex 5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b bbytes
   __crypto_x509_bn_from_bytes "$1" qx_limbs 10 || return 1; __crypto_x509_bn_from_bytes "$2" qy_limbs 10 || return 1
   __crypto_x509_bn_from_bytes gx gx_limbs 10 || return 1; __crypto_x509_bn_from_bytes gy gy_limbs 10 || return 1
   __crypto_x509_mod_activate prime || return 1
@@ -867,7 +867,7 @@ __crypto_x509_ecdsa_verify_p256_sha256_slow() { # QX_BYTES QY_BYTES SIGNATURE_BY
   __crypto_x509_mod_sub_mont x3m three_x rhs
   __crypto_x509_bn_from_bytes bbytes b_m 10; __crypto_x509_mod_to_mont b_m b_m
   __crypto_x509_mod_add_mont rhs b_m rhs
-  __crypto_eq lhs rhs || return 1
+  __crypto_x509_limbs_eq lhs rhs || return 1
   local -a point_x_m=() point_z_m=()
   __crypto_x509_p256_joint_mul_gq u1bytes u2bytes gx_m gy_m qx_m qy_m point_x_m point_z_m || return 1
   __crypto_x509_p256_projective_x_matches_r point_x_m point_z_m r order prime
@@ -904,7 +904,7 @@ __crypto_x509_ecdsa_verify_slow() { # QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_
   rbytes=("${sigseq[@]:$off:$len}"); [[ ${rbytes[0]} == 0 ]] && rbytes=("${rbytes[@]:1}")
   __crypto_x509_der_read sigseq "$next" tag off len next || return 1; ((tag==2)) || return 1
   sbytes=("${sigseq[@]:$off:$len}"); [[ ${sbytes[0]} == 0 ]] && sbytes=("${sbytes[@]:1}")
-  __crypto_hex2b "$order_hex" orderbytes; __crypto_hex2b "$prime_hex" pbytes
+  data.bytes.fromhex "$order_hex" orderbytes; data.bytes.fromhex "$prime_hex" pbytes
   __crypto_x509_bn_from_bytes orderbytes order "$limbs" || return 1
   __crypto_x509_bn_from_bytes pbytes prime "$limbs" || return 1
   __crypto_x509_bn_from_bytes rbytes r "$limbs" || return 1; __crypto_x509_bn_from_bytes sbytes s "$limbs" || return 1
@@ -920,7 +920,7 @@ __crypto_x509_ecdsa_verify_slow() { # QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_
   __crypto_x509_mod_mul_mont zz ww u1; __crypto_x509_mod_mul_mont rr ww u2
   __crypto_x509_mod_from_mont u1 u1; __crypto_x509_mod_from_mont u2 u2
   __crypto_x509_int_to_bytes u1 u1bytes "$width"; __crypto_x509_int_to_bytes u2 u2bytes "$width"
-  __crypto_hex2b "$gx_hex" gx; __crypto_hex2b "$gy_hex" gy; __crypto_hex2b "$b_hex" bbytes
+  data.bytes.fromhex "$gx_hex" gx; data.bytes.fromhex "$gy_hex" gy; data.bytes.fromhex "$b_hex" bbytes
   __crypto_x509_bn_from_bytes "$1" qx_limbs "$limbs" || return 1; __crypto_x509_bn_from_bytes "$2" qy_limbs "$limbs" || return 1
   __crypto_x509_bn_from_bytes gx gx_limbs "$limbs" || return 1; __crypto_x509_bn_from_bytes gy gy_limbs "$limbs" || return 1
   __crypto_x509_mod_activate prime || return 1
@@ -933,7 +933,7 @@ __crypto_x509_ecdsa_verify_slow() { # QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_
   __crypto_x509_mod_sub_mont x3m three_x rhs
   __crypto_x509_bn_from_bytes bbytes b_m "$limbs"; __crypto_x509_mod_to_mont b_m b_m
   __crypto_x509_mod_add_mont rhs b_m rhs
-  __crypto_eq lhs rhs || return 1
+  __crypto_x509_limbs_eq lhs rhs || return 1
   local -a point_x_m=() point_z_m=()
   __crypto_x509_p256_joint_mul_gq u1bytes u2bytes gx_m gy_m qx_m qy_m point_x_m point_z_m || return 1
   __crypto_x509_p256_projective_x_matches_r point_x_m point_z_m r order prime
@@ -959,7 +959,16 @@ __crypto_x509_rsa_verify_pss_sha256() { # N E SIGNATURE MESSAGE_HASH
   (( ${#salt[@]}==32 )) || return 1
   mprime=(0 0 0 0 0 0 0 0 "${_ps_mhash[@]}" "${salt[@]}")
   crypto.hash.sha256 mprime check
-  __crypto_eq h check
+  data.bytes.eq_fast h check
+}
+
+# __crypto_x509_limbs_eq A B   status 0 when the arrays of limbs A and B are equal.  Limbs are above
+# 255, so this is not data.bytes.eq; the values are public (points and signatures being checked),
+# so the comparison need not take constant time: one string comparison, lengths first.
+__crypto_x509_limbs_eq() {
+  local -n _le_a=$1 _le_b=$2
+  local IFS=' '
+  (( ${#_le_a[@]} == ${#_le_b[@]} )) && [[ "${_le_a[*]}" == "${_le_b[*]}" ]]
 }
 
 # ---------------------------------------------------------------------------
@@ -1227,8 +1236,8 @@ __crypto_x509_ec_init() { # WIDTH (32 or 48)
   local "${__CRYPTO_X509_EC_VARS[@]}"
   local -a _ei_bytes=() _ei_P=() _ei_N=() _ei_rm=() _ei_t=()
   local _ei_pmul _ei_psqr _ei_nmul _ei_nsqr _ei_sq= _ei_mul=
-  __crypto_hex2b "$_ei_p" _ei_bytes; __crypto_x509_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_P || return 1
-  __crypto_hex2b "$_ei_o" _ei_bytes; __crypto_x509_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_N || return 1
+  data.bytes.fromhex "$_ei_p" _ei_bytes; __crypto_x509_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_P || return 1
+  data.bytes.fromhex "$_ei_o" _ei_bytes; __crypto_x509_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_N || return 1
   # For the multiplication the prime is given as signed digits instead of limbs (the same number:
   # the sum of digit*2^(29 i)).  Both primes are a few powers of two, so that is four small
   # digits, and four terms per reduction step where the limbs would give six (P-256) or thirteen.
@@ -1242,16 +1251,16 @@ __crypto_x509_ec_init() { # WIDTH (32 or 48)
   __crypto_x509_ff_op _ei_sq "$_ei_psqr" _e1 _e1; __crypto_x509_ff_op _ei_mul "$_ei_pmul" _e1 _e1 _e2
   __crypto_x509_ff_r2 _ei_P "$_ei_n" 29 _ei_sq _ei_mul _e1 _e2 _ei_rm || return 1
   _ei_e=
-  __crypto_hex2b "$_ei_gx" _ei_bytes; __crypto_x509_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_t; __crypto_x509_ff_load _e3 _ei_t "$_ei_n"
+  data.bytes.fromhex "$_ei_gx" _ei_bytes; __crypto_x509_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_t; __crypto_x509_ff_load _e3 _ei_t "$_ei_n"
   __crypto_x509_ff_op _ei_e "$_ei_pmul" _egx _e3 _e1
   _ei_e+=1; ((_ei_e))
   _ei_e=
-  __crypto_hex2b "$_ei_gy" _ei_bytes; __crypto_x509_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_t; __crypto_x509_ff_load _e3 _ei_t "$_ei_n"
+  data.bytes.fromhex "$_ei_gy" _ei_bytes; __crypto_x509_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_t; __crypto_x509_ff_load _e3 _ei_t "$_ei_n"
   __crypto_x509_ff_op _ei_e "$_ei_pmul" _egy _e3 _e1
   __crypto_x509_ff_lin _ei_e _ei_P "$_ei_n" 29 _egn "-_egy#" 2
   _ei_e+=1; ((_ei_e))
   _ei_e=
-  __crypto_hex2b "$_ei_b" _ei_bytes; __crypto_x509_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_t; __crypto_x509_ff_load _e3 _ei_t "$_ei_n"
+  data.bytes.fromhex "$_ei_b" _ei_bytes; __crypto_x509_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_t; __crypto_x509_ff_load _e3 _ei_t "$_ei_n"
   __crypto_x509_ff_op _ei_e "$_ei_pmul" _ebm _e3 _e1
   _ei_e+=1; ((_ei_e))
   _ei_s=
@@ -1281,7 +1290,7 @@ __crypto_x509_ec_init() { # WIDTH (32 or 48)
   __crypto_x509_ff_op _ei_e "$_ei_nmul" _su _sz _sa; __crypto_x509_ff_op _ei_e "$_ei_nmul" _sv _sr _sa
   __CRYPTO_X509_EC[$_ei_w:su]=${_ei_e}1
   # the bits of n-2 after the leading one (the exponent of the inversion mod n)
-  __crypto_hex2b "$_ei_o2" _ei_bytes
+  data.bytes.fromhex "$_ei_o2" _ei_bytes
   _ei_s=
   for _ei_v in "${_ei_bytes[@]}"; do
     for ((_ei_i = 7; _ei_i >= 0; _ei_i--)); do _ei_s+=$((_ei_v >> _ei_i & 1)); done
@@ -1659,7 +1668,7 @@ __crypto_x509_ip_to_hex() { # IP_LITERAL OUT_HEX
     _ip_value=$((10#$_ip_part)); ((_ip_value<=255)) || return 1
     _ip_bytes+=("$_ip_value")
   done
-  __crypto_b2hex _ip_bytes _ip_out
+  data.bytes.tohex _ip_bytes _ip_out
 }
 
 __crypto_x509_cert_check_time_name() { # HOST
@@ -1726,7 +1735,7 @@ __crypto_x509_tls_certificate_message() { # CERTIFICATE_BODY_ARRAY
     ext_len=$(( (_tcm_body[p]<<8) | _tcm_body[p+1] )); p=$((p+2))
     ((p+ext_len<=${#_tcm_body[@]})) || return 1
     local cert_hex
-    __crypto_b2hex cert_bytes cert_hex || return 1
+    data.bytes.tohex cert_bytes cert_hex || return 1
     __CRYPTO_X509_PEER_HEX+=("$cert_hex")
     p=$((p+ext_len))
   done
@@ -1762,7 +1771,7 @@ __crypto_x509_verify_peer_chain() { # HOST CA_BUNDLE
   local -a trust_b64=() child_der=() child_issuer=() parent_der=() parent_issuer=() saved_n=() saved_e=() saved_qx=() saved_qy=()
   ((${#__CRYPTO_X509_PEER_HEX[@]}>0)) || { X509_ERROR='server did not send a certificate'; return 1; }
   __crypto_x509_pem_read "$ca_bundle" trust_b64 || return 1
-  __crypto_hex2b "${__CRYPTO_X509_PEER_HEX[0]}" child_der || return 1
+  data.bytes.fromhex "${__CRYPTO_X509_PEER_HEX[0]}" child_der || return 1
   __crypto_x509_cert_parse child_der || return 1
   leaf_key_type=$__CRYPTO_X509_KEY_TYPE; leaf_key_curve=$__CRYPTO_X509_KEY_CURVE
   leaf_rsa_n=("${__CRYPTO_X509_RSA_N[@]}"); leaf_rsa_e=("${__CRYPTO_X509_RSA_E[@]}")
@@ -1776,7 +1785,7 @@ __crypto_x509_verify_peer_chain() { # HOST CA_BUNDLE
     # Prefer issuers sent by the server; only scan the CA bundle at the chain end.
     local found=0
     for ((i=1;i<${#__CRYPTO_X509_PEER_HEX[@]};i++)); do
-      __crypto_hex2b "${__CRYPTO_X509_PEER_HEX[i]}" parent_der || continue
+      data.bytes.fromhex "${__CRYPTO_X509_PEER_HEX[i]}" parent_der || continue
       __crypto_x509_cert_parse parent_der || continue
       if [[ ${child_issuer[*]} == "${__CRYPTO_X509_CERT_SUBJECT[*]}" && $__CRYPTO_X509_CERT_CA == 1 && ( $__CRYPTO_X509_HAS_KEY_USAGE == 0 || $__CRYPTO_X509_KEY_CERT_SIGN == 1 ) ]]; then
         issuer_type=$__CRYPTO_X509_KEY_TYPE; saved_n=("${__CRYPTO_X509_RSA_N[@]}"); saved_e=("${__CRYPTO_X509_RSA_E[@]}")
@@ -1785,7 +1794,7 @@ __crypto_x509_verify_peer_chain() { # HOST CA_BUNDLE
       fi
     done
     if ((found)); then
-      __crypto_hex2b "$child_hex" child_der || return 1
+      data.bytes.fromhex "$child_hex" child_der || return 1
       if [[ $issuer_type == rsa ]]; then __crypto_x509_cert_signature_check child_der rsa saved_n saved_e
       else __crypto_x509_cert_signature_check child_der ec saved_qx saved_qy; fi || { X509_ERROR='certificate chain signature verification failed'; return 1; }
       child_hex=${__CRYPTO_X509_PEER_HEX[matched_peer_index]}
@@ -1804,7 +1813,7 @@ __crypto_x509_verify_peer_chain() { # HOST CA_BUNDLE
     for ((i=0;i<${#trust_b64[@]};i++)); do
       [[ -z ${needles[0]} || ${trust_b64[i]} == *"${needles[0]}"* || ${trust_b64[i]} == *"${needles[1]}"* || ${trust_b64[i]} == *"${needles[2]}"* ]] || continue
       __crypto_x509_b64_hex "${trust_b64[i]}" cand_hex || continue
-      __crypto_hex2b "$cand_hex" parent_der || continue
+      data.bytes.fromhex "$cand_hex" parent_der || continue
       __crypto_x509_cert_subject parent_der cand_subject || continue
       if [[ ${child_issuer[*]} == "${cand_subject[*]}" ]]; then
         __crypto_x509_cert_parse parent_der || continue
@@ -1814,7 +1823,7 @@ __crypto_x509_verify_peer_chain() { # HOST CA_BUNDLE
     ((match_index>=0)) || { X509_ERROR='certificate chain does not reach a supplied CA'; return 1; }
     issuer_type=$__CRYPTO_X509_KEY_TYPE; saved_n=("${__CRYPTO_X509_RSA_N[@]}"); saved_e=("${__CRYPTO_X509_RSA_E[@]}")
     saved_qx=("${__CRYPTO_X509_EC_QX[@]}"); saved_qy=("${__CRYPTO_X509_EC_QY[@]}")
-    __crypto_hex2b "$child_hex" child_der || return 1
+    data.bytes.fromhex "$child_hex" child_der || return 1
     if [[ $issuer_type == rsa ]]; then __crypto_x509_cert_signature_check child_der rsa saved_n saved_e
     else __crypto_x509_cert_signature_check child_der ec saved_qx saved_qy; fi || { X509_ERROR='certificate chain signature verification failed'; return 1; }
     __CRYPTO_X509_KEY_TYPE=$leaf_key_type; __CRYPTO_X509_KEY_CURVE=$leaf_key_curve

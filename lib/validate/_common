@@ -1,0 +1,630 @@
+shlibs.import shlibs.retvar
+
+# Constants are set once at load; no per-call global state.
+__VALIDATE_ALNUM=abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789
+__VALIDATE_ATEXT='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&'"'"'*+/=?^_`{|}~-'
+__VALIDATE_HEX=0123456789abcdefABCDEF
+__VALIDATE_B64=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=
+__VALIDATE_B64URL=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_=
+__VALIDATE_PRINTABLE=' !"#$%&'"'"'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~'
+
+# __validate_isdigits STRING   not empty, only 0-9
+__validate_isdigits() {
+    [ $# -eq 1 ] || return 2
+    case $1 in ''|*[!0123456789]*) return 1 ;; esac
+    return 0
+}
+
+# __validate_ishexdigits STRING   not empty, only hex digits
+__validate_ishexdigits() {
+    [ $# -eq 1 ] || return 2
+    case $1 in ''|*[!0123456789abcdefABCDEF]*) return 1 ;; esac
+    return 0
+}
+
+# __validate_isprintable TEXT   empty is fine; only printable ASCII (0x20-0x7e)
+__validate_isprintable() {
+    [ $# -eq 1 ] || return 2
+    local __vp_rest=$1 __vp_c
+    while [ -n "$__vp_rest" ]; do
+        __vp_c=${__vp_rest%"${__vp_rest#?}"}
+        __vp_rest=${__vp_rest#?}
+        case $__VALIDATE_PRINTABLE in
+            *"$__vp_c"*) ;;
+            *) return 1 ;;
+        esac
+    done
+    return 0
+}
+
+# __validate_char_in CHAR SET   CHAR is a single character found in SET
+__validate_char_in() {
+    [ $# -eq 2 ] || return 2
+    [ ${#1} -eq 1 ] || return 1
+    case $2 in *"$1"*) return 0 ;; *) return 1 ;; esac
+}
+
+# __validate_isuint_between TEXT MIN MAX   decimal, no leading zeros, MIN <= TEXT <= MAX
+__validate_isuint_between() {
+    [ $# -eq 3 ] || return 2
+    __validate_isdigits "$1" || return 1
+    case $1 in 0*) [ ${#1} -eq 1 ] || return 1 ;; esac
+    [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]
+}
+
+# __validate_islabel LABEL   DNS label: 1-63 chars, alnum at each end, hyphens inside
+__validate_islabel() {
+    [ $# -eq 1 ] || return 2
+    [ ${#1} -ge 1 ] && [ ${#1} -le 63 ] || return 1
+    case $1 in
+        ''|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-]*|-*|*-) return 1 ;;
+    esac
+    return 0
+}
+
+# __validate_isdomain HOST ALLOW_SINGLE   DNS name; one trailing dot is accepted and
+# dropped.  ALLOW_SINGLE 1 permits a one-label name, 0 requires a dotted name whose
+# last label contains a letter.
+__validate_isdomain() {
+    [ $# -eq 2 ] || return 2
+    local __vd_h=$1 __vd_allow=$2 __vd_rest __vd_label __vd_count=0
+    [ -n "$__vd_h" ] || return 1
+    [ ${#__vd_h} -le 253 ] || return 1
+    case $__vd_h in *.) __vd_h=${__vd_h%.} ;; esac
+    case $__vd_h in *.) return 1 ;; esac
+    [ -n "$__vd_h" ] || return 1
+    __vd_rest=$__vd_h
+    while :; do
+        case $__vd_rest in
+            *.*) __vd_label=${__vd_rest%%.*}; __vd_rest=${__vd_rest#*.} ;;
+            *)   __vd_label=$__vd_rest; __vd_rest= ;;
+        esac
+        __validate_islabel "$__vd_label" || return 1
+        __vd_count=$((__vd_count + 1))
+        [ -z "$__vd_rest" ] && break
+    done
+    [ "$__vd_allow" -eq 1 ] || [ "$__vd_count" -ge 2 ] || return 1
+    if [ "$__vd_count" -ge 2 ]; then
+        case $__vd_label in
+            *[abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ]*) ;;
+            *) return 1 ;;
+        esac
+    fi
+    return 0
+}
+
+# __validate_isipv4 IP   four decimal octets, 0-255, no leading zeros
+__validate_isipv4() {
+    [ $# -eq 1 ] || return 2
+    local __v4_rest=$1 __v4_field __v4_n=0
+    [ -n "$__v4_rest" ] || return 1
+    while :; do
+        case $__v4_rest in
+            *.*) __v4_field=${__v4_rest%%.*}; __v4_rest=${__v4_rest#*.} ;;
+            *)   __v4_field=$__v4_rest; __v4_rest= ;;
+        esac
+        [ -n "$__v4_field" ] || return 1
+        case $__v4_field in
+            ''|*[!0123456789]*) return 1 ;;
+        esac
+        [ ${#__v4_field} -le 3 ] || return 1
+        case $__v4_field in 0*) [ ${#__v4_field} -eq 1 ] || return 1 ;; esac
+        [ "$__v4_field" -le 255 ] || return 1
+        __v4_n=$((__v4_n + 1))
+        [ "$__v4_n" -le 4 ] || return 1
+        [ -z "$__v4_rest" ] && break
+    done
+    [ "$__v4_n" -eq 4 ]
+}
+
+# __validate_ipv6_side SIDE TAIL_ALLOWED OUTVAR   count the 16-bit groups in one
+# side of a compressed IPv6 address.  An IPv4 tail counts as two groups and must
+# be the last field.  The group count goes to OUTVAR.
+__validate_ipv6_side() {
+    [ $# -eq 3 ] || return 2
+    local __vis_rest=$1 __vis_tail=$2 __vis_out=$3 __vis_field __vis_count=0
+    [ -n "$__vis_rest" ] || { shlibs.retvar "$__vis_out" 0; return 0; }
+    while :; do
+        case $__vis_rest in
+            *:*) __vis_field=${__vis_rest%%:*}; __vis_rest=${__vis_rest#*:} ;;
+            *)   __vis_field=$__vis_rest; __vis_rest= ;;
+        esac
+        [ -n "$__vis_field" ] || return 1
+        case $__vis_field in
+            *.*)
+                [ "$__vis_tail" -eq 1 ] || return 1
+                [ -z "$__vis_rest" ] || return 1
+                __validate_isipv4 "$__vis_field" || return 1
+                __vis_count=$((__vis_count + 2))
+                ;;
+            *)
+                [ ${#__vis_field} -le 4 ] || return 1
+                __validate_ishexdigits "$__vis_field" || return 1
+                __vis_count=$((__vis_count + 1))
+                ;;
+        esac
+        [ -z "$__vis_rest" ] && break
+    done
+    shlibs.retvar "$__vis_out" "$__vis_count"
+}
+
+# __validate_isipv6 IP   RFC 4291 text form: 8 hex groups, at most one ::, optional
+# IPv4 tail.  No zone identifier.  Leading zeros inside a group are allowed.
+__validate_isipv6() {
+    [ $# -eq 1 ] || return 2
+    local __v6_s=$1 __v6_left= __v6_right= __v6_compressed=0
+    local __v6_lc=0 __v6_rc=0
+    [ -n "$__v6_s" ] || return 1
+    case $__v6_s in *[!0123456789abcdefABCDEF:.]*) return 1 ;; esac
+    case $__v6_s in
+        *::*)
+            __v6_compressed=1
+            __v6_left=${__v6_s%%::*}
+            __v6_right=${__v6_s#*::}
+            case $__v6_right in *::*) return 1 ;; esac
+            case $__v6_left in :*) return 1 ;; esac
+            case $__v6_right in :*) return 1 ;; esac
+            ;;
+    esac
+    if [ "$__v6_compressed" -eq 0 ]; then
+        __validate_ipv6_side "$__v6_s" 1 __v6_lc || return 1
+        [ "$__v6_lc" -eq 8 ]
+        return $?
+    fi
+    __validate_ipv6_side "$__v6_left" 0 __v6_lc || return 1
+    __validate_ipv6_side "$__v6_right" 1 __v6_rc || return 1
+    [ $((__v6_lc + __v6_rc)) -le 7 ]
+}
+
+# __validate_isip ADDRESS   IPv4 or IPv6 literal
+__validate_isip() {
+    [ $# -eq 1 ] || return 2
+    __validate_isipv4 "$1" || __validate_isipv6 "$1"
+}
+
+# __validate_iscidr4 CIDR / __validate_iscidr6 CIDR   address/prefix-length
+__validate_iscidr4() {
+    [ $# -eq 1 ] || return 2
+    local __vc_ip __vc_p
+    case $1 in */*) ;; *) return 1 ;; esac
+    __vc_ip=${1%%/*}
+    __vc_p=${1#*/}
+    case $__vc_p in */*) return 1 ;; esac
+    __validate_isipv4 "$__vc_ip" && __validate_isuint_between "$__vc_p" 0 32
+}
+
+__validate_iscidr6() {
+    [ $# -eq 1 ] || return 2
+    local __vc_ip __vc_p
+    case $1 in */*) ;; *) return 1 ;; esac
+    __vc_ip=${1%%/*}
+    __vc_p=${1#*/}
+    case $__vc_p in */*) return 1 ;; esac
+    __validate_isipv6 "$__vc_ip" && __validate_isuint_between "$__vc_p" 0 128
+}
+
+__validate_iscidr() {
+    [ $# -eq 1 ] || return 2
+    __validate_iscidr4 "$1" || __validate_iscidr6 "$1"
+}
+
+# __validate_isnetmask MASK   dotted-quad netmask with contiguous leading ones
+__validate_isnetmask() {
+    [ $# -eq 1 ] || return 2
+    local __vm_a __vm_b __vm_c __vm_d __vm_r __vm_m __vm_inv
+    __validate_isipv4 "$1" || return 1
+    __vm_a=${1%%.*}; __vm_r=${1#*.}
+    __vm_b=${__vm_r%%.*}; __vm_r=${__vm_r#*.}
+    __vm_c=${__vm_r%%.*}; __vm_d=${__vm_r#*.}
+    __vm_m=$((__vm_a * 16777216 + __vm_b * 65536 + __vm_c * 256 + __vm_d))
+    __vm_inv=$((4294967295 - __vm_m))
+    [ $((__vm_inv & (__vm_inv + 1))) -eq 0 ]
+}
+
+# __validate_ishexfields TEXT SEP LEN COUNT   COUNT fields of LEN hex digits each
+__validate_ishexfields() {
+    [ $# -eq 4 ] || return 2
+    local __vif_rest=$1 __vif_sep=$2 __vif_len=$3 __vif_count=$4
+    local __vif_field __vif_n=0
+    while :; do
+        case $__vif_rest in
+            *"$__vif_sep"*)
+                __vif_field=${__vif_rest%%"$__vif_sep"*}
+                __vif_rest=${__vif_rest#*"$__vif_sep"}
+                ;;
+            *) __vif_field=$__vif_rest; __vif_rest= ;;
+        esac
+        [ ${#__vif_field} -eq "$__vif_len" ] || return 1
+        __validate_ishexdigits "$__vif_field" || return 1
+        __vif_n=$((__vif_n + 1))
+        [ "$__vif_n" -le "$__vif_count" ] || return 1
+        [ -z "$__vif_rest" ] && break
+    done
+    [ "$__vif_n" -eq "$__vif_count" ]
+}
+
+# __validate_ishexseparated TEXT PAIRS GROUPS   MAC/EUI-64 in colon, hyphen,
+# Cisco dot or bare form.  PAIRS is the octet count for : and -, GROUPS the
+# half-word count for the dot form.
+__validate_ishexseparated() {
+    [ $# -eq 3 ] || return 2
+    local __vhs_s=$1 __vhs_pairs=$2 __vhs_groups=$3
+    case $__vhs_s in
+        *:*) __validate_ishexfields "$__vhs_s" : 2 "$__vhs_pairs" ;;
+        *-*) __validate_ishexfields "$__vhs_s" - 2 "$__vhs_pairs" ;;
+        *.*) __validate_ishexfields "$__vhs_s" . 4 "$__vhs_groups" ;;
+        *)   [ ${#__vhs_s} -eq $((__vhs_pairs * 2)) ] && __validate_ishexdigits "$__vhs_s" ;;
+    esac
+}
+
+# __validate_uuid_canonical UUID OUTVAR   validate canonical, bare 32-digit,
+# braced or URN UUID and store the hyphenated canonical form in OUTVAR.
+__validate_uuid_canonical() {
+    [ $# -eq 2 ] || return 2
+    local __vuc_out=$2 __vuc_s=$1 __vuc_rest __vuc_field
+    local __vuc_a __vuc_b __vuc_c __vuc_d __vuc_e
+    case $__vuc_s in
+        [Uu][Rr][Nn]:[Uu][Uu][Ii][Dd]:*) __vuc_s=${__vuc_s#*:}; __vuc_s=${__vuc_s#*:} ;;
+    esac
+    case $__vuc_s in
+        \{*\}) __vuc_s=${__vuc_s#\{}; __vuc_s=${__vuc_s%\}} ;;
+    esac
+    case $__vuc_s in
+        *-*) ;;
+        *)
+            [ ${#__vuc_s} -eq 32 ] || return 1
+            __validate_ishexdigits "$__vuc_s" || return 1
+            __vuc_a=${__vuc_s%"${__vuc_s#????????}"}; __vuc_s=${__vuc_s#????????}
+            __vuc_b=${__vuc_s%"${__vuc_s#????}"}; __vuc_s=${__vuc_s#????}
+            __vuc_c=${__vuc_s%"${__vuc_s#????}"}; __vuc_s=${__vuc_s#????}
+            __vuc_d=${__vuc_s%"${__vuc_s#????}"}; __vuc_s=${__vuc_s#????}
+            __vuc_e=$__vuc_s
+            __vuc_s=$__vuc_a-$__vuc_b-$__vuc_c-$__vuc_d-$__vuc_e
+            ;;
+    esac
+    set -- 8 4 4 4 12
+    __vuc_rest=$__vuc_s
+    while [ $# -gt 0 ]; do
+        case $__vuc_rest in
+            *-*) __vuc_field=${__vuc_rest%%-*}; __vuc_rest=${__vuc_rest#*-} ;;
+            *)   __vuc_field=$__vuc_rest; __vuc_rest= ;;
+        esac
+        [ ${#__vuc_field} -eq "$1" ] || return 1
+        __validate_ishexdigits "$__vuc_field" || return 1
+        shift
+        [ -z "$__vuc_rest" ] && break
+    done
+    [ $# -eq 0 ] && [ -z "$__vuc_rest" ] || return 1
+    shlibs.retvar "$__vuc_out" "$__vuc_s"
+}
+
+# __validate_isatext LOCAL   dot-atom RFC 5322 local part
+__validate_isatext() {
+    [ $# -eq 1 ] || return 2
+    local __vat_rest=$1 __vat_atom __vat_c
+    [ -n "$__vat_rest" ] || return 1
+    while :; do
+        case $__vat_rest in
+            *.*) __vat_atom=${__vat_rest%%.*}; __vat_rest=${__vat_rest#*.} ;;
+            *)   __vat_atom=$__vat_rest; __vat_rest= ;;
+        esac
+        [ -n "$__vat_atom" ] || return 1
+        while [ -n "$__vat_atom" ]; do
+            __vat_c=${__vat_atom%"${__vat_atom#?}"}
+            __vat_atom=${__vat_atom#?}
+            __validate_char_in "$__vat_c" "$__VALIDATE_ATEXT" || return 1
+        done
+        [ -z "$__vat_rest" ] && break
+    done
+    return 0
+}
+
+# __validate_isemail EMAIL   dot-atom or quoted local part, domain name or IP literal
+__validate_isemail() {
+    [ $# -eq 1 ] || return 2
+    local __ve_s=$1 __ve_rest __ve_pre= __ve_c __ve_local= __ve_domain=
+    local __ve_at=0 __ve_quote=0 __ve_esc=0 __ve_closed=0 __ve_q __ve_qr __ve_qc __ve_ip
+    [ -n "$__ve_s" ] || return 1
+    __ve_rest=$__ve_s
+    while [ -n "$__ve_rest" ]; do
+        __ve_c=${__ve_rest%"${__ve_rest#?}"}
+        __ve_rest=${__ve_rest#?}
+        if [ "$__ve_esc" -eq 1 ]; then
+            __ve_esc=0
+            __ve_pre=$__ve_pre$__ve_c
+            continue
+        fi
+        if [ "$__ve_quote" -eq 1 ]; then
+            case $__ve_c in
+                '\') __ve_esc=1; __ve_pre=$__ve_pre$__ve_c ;;
+                '"') __ve_quote=0; __ve_closed=1; __ve_pre=$__ve_pre$__ve_c ;;
+                *)   __ve_pre=$__ve_pre$__ve_c ;;
+            esac
+        else
+            case $__ve_c in
+                '"')
+                    [ -z "$__ve_pre" ] || return 1
+                    __ve_quote=1
+                    __ve_pre=$__ve_pre$__ve_c
+                    ;;
+                '@')
+                    __ve_at=1
+                    __ve_local=$__ve_pre
+                    __ve_domain=$__ve_rest
+                    break
+                    ;;
+                *)
+                    [ "$__ve_closed" -eq 0 ] || return 1
+                    __ve_pre=$__ve_pre$__ve_c
+                    ;;
+            esac
+        fi
+    done
+    [ "$__ve_at" -eq 1 ] || return 1
+    [ "$__ve_quote" -eq 0 ] && [ "$__ve_esc" -eq 0 ] || return 1
+    [ -n "$__ve_local" ] && [ -n "$__ve_domain" ] || return 1
+    [ ${#__ve_local} -le 64 ] || return 1
+    [ ${#__ve_domain} -le 253 ] || return 1
+    case $__ve_domain in *@*) return 1 ;; esac
+    case $__ve_local in
+        '"'*'"')
+            [ ${#__ve_local} -ge 3 ] || return 1
+            __ve_q=${__ve_local#\"}
+            __ve_q=${__ve_q%\"}
+            [ -n "$__ve_q" ] || return 1
+            __ve_qr=$__ve_q
+            while [ -n "$__ve_qr" ]; do
+                __ve_qc=${__ve_qr%"${__ve_qr#?}"}
+                __ve_qr=${__ve_qr#?}
+                __validate_isprintable "$__ve_qc" || return 1
+            done
+            ;;
+        *'"'*) return 1 ;;
+        *) __validate_isatext "$__ve_local" || return 1 ;;
+    esac
+    case $__ve_domain in
+        \[*\])
+            __ve_ip=${__ve_domain#\[}
+            __ve_ip=${__ve_ip%\]}
+            __validate_isipv4 "$__ve_ip" || __validate_isipv6 "$__ve_ip" || return 1
+            ;;
+        *) __validate_isdomain "$__ve_domain" 1 || return 1 ;;
+    esac
+    return 0
+}
+
+# __validate_percent_printable TEXT   printable ASCII with well-formed %HH escapes
+__validate_percent_printable() {
+    [ $# -eq 1 ] || return 2
+    local __vpp_rest=$1 __vpp_c __vpp_h
+    while [ -n "$__vpp_rest" ]; do
+        __vpp_c=${__vpp_rest%"${__vpp_rest#?}"}
+        __vpp_rest=${__vpp_rest#?}
+        case $__vpp_c in ' ') return 1 ;; esac
+        __validate_isprintable "$__vpp_c" || return 1
+        case $__vpp_c in
+            %)
+                [ ${#__vpp_rest} -ge 2 ] || return 1
+                __vpp_h=${__vpp_rest%"${__vpp_rest#??}"}
+                __validate_ishexdigits "$__vpp_h" || return 1
+                __vpp_rest=${__vpp_rest#??}
+                ;;
+        esac
+    done
+    return 0
+}
+
+# __validate_isuri URI   scheme: with printable, percent-encoded content
+__validate_isuri() {
+    [ $# -eq 1 ] || return 2
+    case $1 in
+        [A-Za-z][A-Za-z0-9+.-]*:*) ;;
+        *) return 1 ;;
+    esac
+    __validate_percent_printable "$1"
+}
+
+# __validate_isurl URL   scheme://authority with optional userinfo, port, path,
+# query and fragment.  A bracketed IPv6 literal is required when it has a port.
+__validate_isurl() {
+    [ $# -eq 1 ] || return 2
+    local __vurl_s=$1 __vurl_rest __vurl_c __vurl_auth= __vurl_tail=
+    local __vurl_found=0 __vurl_user __vurl_hostport __vurl_host __vurl_port
+    case $__vurl_s in
+        [A-Za-z][A-Za-z0-9+.-]*://*) ;;
+        *) return 1 ;;
+    esac
+    __vurl_rest=${__vurl_s#*://}
+    while [ -n "$__vurl_rest" ]; do
+        __vurl_c=${__vurl_rest%"${__vurl_rest#?}"}
+        __vurl_rest=${__vurl_rest#?}
+        case $__vurl_c in
+            /|'?'|'#') __vurl_found=1; __vurl_tail=$__vurl_c$__vurl_rest; break ;;
+            *) __vurl_auth=$__vurl_auth$__vurl_c ;;
+        esac
+    done
+    [ -n "$__vurl_auth" ] || return 1
+    case $__vurl_auth in
+        *@*)
+            __vurl_user=${__vurl_auth%@*}
+            __vurl_hostport=${__vurl_auth##*@}
+            case $__vurl_hostport in *@*) return 1 ;; esac
+            __validate_percent_printable "$__vurl_user" || return 1
+            ;;
+        *) __vurl_hostport=$__vurl_auth ;;
+    esac
+    [ -n "$__vurl_hostport" ] || return 1
+    case $__vurl_hostport in
+        \[*\]*)
+            __vurl_host=${__vurl_hostport#\[}
+            __vurl_host=${__vurl_host%%\]*}
+            __vurl_port=${__vurl_hostport#*\]}
+            case $__vurl_port in
+                '') __vurl_port= ;;
+                :*) __vurl_port=${__vurl_port#:} ;;
+                *) return 1 ;;
+            esac
+            [ -n "$__vurl_port" ] || return 1
+            __validate_isipv6 "$__vurl_host" || return 1
+            ;;
+        *:*)
+            __vurl_host=${__vurl_hostport%%:*}
+            __vurl_port=${__vurl_hostport#*:}
+            [ -n "$__vurl_port" ] || return 1
+            case $__vurl_port in *:*) return 1 ;; esac
+            __validate_isdomain "$__vurl_host" 1 || __validate_isipv4 "$__vurl_host" || return 1
+            ;;
+        *)
+            __vurl_host=$__vurl_hostport
+            __vurl_port=
+            __validate_isdomain "$__vurl_host" 1 || __validate_isipv4 "$__vurl_host" || return 1
+            ;;
+    esac
+    [ -z "$__vurl_port" ] || __validate_isport "$__vurl_port" || return 1
+    if [ "$__vurl_found" -eq 1 ]; then
+        __validate_percent_printable "$__vurl_tail" || return 1
+    fi
+    return 0
+}
+
+# __validate_isport PORT   decimal 0-65535, no leading zeros
+__validate_isport() {
+    [ $# -eq 1 ] || return 2
+    __validate_isuint_between "$1" 0 65535
+}
+
+# __validate_isinteger INT   optional sign and decimal digits
+__validate_isinteger() {
+    [ $# -eq 1 ] || return 2
+    local __vi_s=$1
+    case $__vi_s in +*|-*) __vi_s=${__vi_s#?} ;; esac
+    __validate_isdigits "$__vi_s"
+}
+
+# __validate_isnumber NUMBER   decimal with optional fraction and exponent
+__validate_isnumber() {
+    [ $# -eq 1 ] || return 2
+    local __vn_s=$1 __vn_m __vn_e __vn_i __vn_f
+    case $__vn_s in +*|-*) __vn_s=${__vn_s#?} ;; esac
+    case $__vn_s in
+        *[eE]*)
+            __vn_m=${__vn_s%%[eE]*}
+            __vn_e=${__vn_s#*[eE]}
+            case $__vn_e in +*|-*) __vn_e=${__vn_e#?} ;; esac
+            __validate_isdigits "$__vn_e" || return 1
+            ;;
+        *) __vn_m=$__vn_s ;;
+    esac
+    case $__vn_m in
+        *.*)
+            __vn_i=${__vn_m%%.*}
+            __vn_f=${__vn_m#*.}
+            case $__vn_f in *.*) return 1 ;; esac
+            if [ -n "$__vn_i" ]; then
+                __validate_isdigits "$__vn_i" || return 1
+            elif [ -z "$__vn_f" ]; then
+                return 1
+            fi
+            [ -z "$__vn_f" ] || __validate_isdigits "$__vn_f" || return 1
+            ;;
+        *) __validate_isdigits "$__vn_m" ;;
+    esac
+}
+
+# __validate_ishex HEX   optional 0x prefix, then an even number of hex digits
+__validate_ishex() {
+    [ $# -eq 1 ] || return 2
+    local __vh_s=$1
+    case $__vh_s in 0[xX]*) __vh_s=${__vh_s#??} ;; esac
+    [ -n "$__vh_s" ] || return 1
+    [ $((${#__vh_s} % 2)) -eq 0 ] || return 1
+    __validate_ishexdigits "$__vh_s"
+}
+
+# __validate_isb64 TEXT   RFC 4648 standard Base64 with required padding
+__validate_isb64() {
+    [ $# -eq 1 ] || return 2
+    local __vb_s=$1 __vb_rest=$1 __vb_c __vb_pad=0 __vb_seen=0
+    [ $((${#__vb_s} % 4)) -eq 0 ] || return 1
+    case $__vb_s in *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=]*) return 1 ;; esac
+    while [ -n "$__vb_rest" ]; do
+        __vb_c=${__vb_rest%"${__vb_rest#?}"}
+        __vb_rest=${__vb_rest#?}
+        case $__vb_c in
+            '=')
+                __vb_seen=1
+                __vb_pad=$((__vb_pad + 1))
+                [ "$__vb_pad" -le 2 ] || return 1
+                ;;
+            *)
+                [ "$__vb_seen" -eq 0 ] || return 1
+                ;;
+        esac
+    done
+    return 0
+}
+
+# __validate_isb64url TEXT   Base64url, padding optional; length mod 4 is not 1
+__validate_isb64url() {
+    [ $# -eq 1 ] || return 2
+    local __vb_s=$1 __vb_rest=$1 __vb_c __vb_pad=0 __vb_seen=0 __vb_mod
+    case $__vb_s in *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_=-]*) return 1 ;; esac
+    __vb_mod=$((${#__vb_s} % 4))
+    [ "$__vb_mod" -ne 1 ] || return 1
+    while [ -n "$__vb_rest" ]; do
+        __vb_c=${__vb_rest%"${__vb_rest#?}"}
+        __vb_rest=${__vb_rest#?}
+        case $__vb_c in
+            '=')
+                __vb_seen=1
+                __vb_pad=$((__vb_pad + 1))
+                [ "$__vb_pad" -le 2 ] || return 1
+                ;;
+            *)
+                [ "$__vb_seen" -eq 0 ] || return 1
+                ;;
+        esac
+    done
+    if [ "$__vb_pad" -gt 0 ]; then
+        [ "$__vb_mod" -eq 0 ] || return 1
+    fi
+    return 0
+}
+
+# __validate_isbool TEXT   true/false, yes/no, on/off, 1/0, case-insensitive
+__validate_isbool() {
+    [ $# -eq 1 ] || return 2
+    case $1 in
+        1|0|[Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee]|[Yy][Ee][Ss]|[Nn][Oo]|[Oo][Nn]|[Oo][Ff][Ff]) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# __validate_isluhn TEXT MIN MAX   Luhn check with a length range; spaces and
+# hyphens are allowed as separators
+__validate_isluhn() {
+    [ $# -eq 3 ] || return 2
+    local __vlu_s=$1 __vlu_min=$2 __vlu_max=$3 __vlu_rest=$1 __vlu_c
+    local __vlu_d= __vlu_len __vlu_i=1 __vlu_n __vlu_sum=0
+    case $__vlu_s in *[!0123456789\ -]*) return 1 ;; esac
+    while [ -n "$__vlu_rest" ]; do
+        __vlu_c=${__vlu_rest%"${__vlu_rest#?}"}
+        __vlu_rest=${__vlu_rest#?}
+        case $__vlu_c in ' '|'-') ;; *) __vlu_d=$__vlu_d$__vlu_c ;; esac
+    done
+    __vlu_len=${#__vlu_d}
+    [ "$__vlu_len" -ge "$__vlu_min" ] && [ "$__vlu_len" -le "$__vlu_max" ] || return 1
+    __vlu_rest=$__vlu_d
+    while [ -n "$__vlu_rest" ]; do
+        __vlu_c=${__vlu_rest%"${__vlu_rest#?}"}
+        __vlu_rest=${__vlu_rest#?}
+        __vlu_n=$((__vlu_c))
+        if [ $(((__vlu_len - __vlu_i) % 2)) -eq 1 ]; then
+            __vlu_n=$((__vlu_n * 2))
+            [ "$__vlu_n" -gt 9 ] && __vlu_n=$((__vlu_n - 9))
+        fi
+        __vlu_sum=$((__vlu_sum + __vlu_n))
+        __vlu_i=$((__vlu_i + 1))
+    done
+    [ $((__vlu_sum % 10)) -eq 0 ]
+}

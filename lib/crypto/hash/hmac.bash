@@ -5,7 +5,7 @@
 #if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hash/hmac"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.util crypto.hash.sha256
+shlibs.import crypto.hash.sha256
 
 # ---------------------------------------------------------------------------
 # HMAC-SHA256 / HKDF

@@ -35,7 +35,7 @@ test_bash_tls_finds_a_ca_bundle() {
     run "cmd.curl --tls bash https://127.0.0.1:1/"; unset CURL_CA_BUNDLE
     assert_eq 1 "$RC"
     case $TEST_SHELL in
-        bash) assert_contains "$ERR" 'failed to connect to 127.0.0.1:1' ;;
+        bash|zsh) assert_contains "$ERR" 'failed to connect to 127.0.0.1:1' ;;   # the pure-shell engine runs
         *)    assert_contains "$ERR" 'needs bash 4.3 or later' ;;
     esac
 }

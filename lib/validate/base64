@@ -1,0 +1,7 @@
+shlibs.import validate._common
+
+# validate.base64 TEXT   RFC 4648 standard Base64 with required padding
+__validate_base64() {
+    [ $# -eq 1 ] || return 2
+    __validate_isb64 "$1"
+}

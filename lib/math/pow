@@ -1,0 +1,32 @@
+shlibs.import math._common
+
+# math.pow BASE EXP [OUTVAR]   BASE to the power of EXP.  BASE may be a decimal;
+# EXP must be an integer between -30 and 30 (a negative exponent gives the
+# reciprocal, rounded to six places).  Status 0; 1 for a bad BASE, a zero BASE
+# with a negative exponent, or an overflow; 2 for bad arguments or OUTVAR.
+# Every shell: repeated scaled multiplication, no process and no floating point.
+__math_pow() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __math_clear "$3"
+    __math_isint_literal "$2" || return 2
+    local __mp_base __mp_e=${2#[-+]} __mp_neg= __mp_r=1000000 __mp_i
+    case $2 in -*) __mp_neg=1 ;; esac
+    __mp_e=${__mp_e#"${__mp_e%%[!0]*}"}
+    [ -n "$__mp_e" ] || __mp_e=0
+    [ ${#__mp_e} -le 2 ] || return 1
+    [ "$__mp_e" -le 30 ] || return 1
+    __math_parse "$1" __mp_base || return $?
+    if [ -n "$__mp_neg" ] && [ "$__mp_e" -ne 0 ] && [ "$__mp_base" -eq 0 ]; then return 1; fi
+    __mp_i=0
+    while [ "$__mp_i" -lt "$__mp_e" ]; do
+        __math_mulscaled "$__mp_r" "$__mp_base" || return 1
+        __mp_r=$__math_ms_r
+        __mp_i=$((__mp_i + 1))
+    done
+    if [ -n "$__mp_neg" ]; then
+        __math_divscaled 1000000 "$__mp_r" || return 1
+        __mp_r=$__math_ds_r
+    fi
+    __math_format "$__mp_r" "$3"
+}

@@ -1,0 +1,12 @@
+
+shlibs.import data.bytes.eq
+
+# data.bytes.eq_fast A B   data.bytes.eq without its checks, for hot paths whose arrays are known to
+# be byte arrays (made by the caller's own code): status 0 when A and B are equal, 1 when they are not.
+# Same-length arrays are compared in constant time.  Nothing is checked, neither the names nor the
+# elements: an element that is not a number is evaluated as arithmetic, which in bash can run a
+# command, so never pass arrays that hold outside text unchecked (use data.bytes.eq).
+#
+# Portable default: sh reads an array only through the checked list of data.bytes.valid, so there
+# is no unchecked way; this is data.bytes.eq.  bash and zsh: eq_fast.bash, eq_fast.zsh.
+__data_bytes_eq_fast() { data.bytes.eq "$@"; }

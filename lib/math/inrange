@@ -1,0 +1,14 @@
+shlibs.import math._common
+
+# math.inrange X MIN MAX   status 0 when MIN <= X <= MAX, 1 when X is outside,
+# 1 for an invalid or out-of-range number, 2 when MIN > MAX or for bad arguments.
+# There is no OUTVAR: this is a predicate, like version.isvalid.
+__math_inrange() {
+    [ $# -eq 3 ] || return 2
+    local __mir_x __mir_lo __mir_hi
+    __math_parse "$1" __mir_x || return $?
+    __math_parse "$2" __mir_lo || return $?
+    __math_parse "$3" __mir_hi || return $?
+    [ "$__mir_lo" -le "$__mir_hi" ] || return 2
+    [ "$__mir_x" -ge "$__mir_lo" ] && [ "$__mir_x" -le "$__mir_hi" ]
+}

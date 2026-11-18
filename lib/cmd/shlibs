@@ -84,6 +84,7 @@ __cmd_shlibs() {
         docopt.value "<script>" _code
         __cmd_shlibs_autoimport "$_code"
         eval "$_code"
+
     fi
 
 }

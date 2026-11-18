@@ -1,0 +1,411 @@
+
+# math._common: shared internals for lib/math (all shells, no process)
+
+shlibs.import data.array.isarray data.array.length data.array.get data.array.set \
+    data.array.push data.array.clear data.array.local data.array.undeclare
+#
+# Numbers are held as fixed-point integers scaled by __MATH_SCALE = 10^6, so
+# six decimal places are kept and all arithmetic is shell integer arithmetic.
+# A decimal number may be written with a sign, a decimal point and an exponent
+# of at most two digits (1, -2, +3.5, .5, 5., 1.25e-3, -2E+2).
+#
+# __math_isnum X                status 0 for a number, 1 otherwise
+# __math_isint_literal X                status 0 for an integer literal, 1 otherwise
+# __math_parts X                split X into __math_p_sign, __math_p_int and
+#                               __math_p_frac (exponent expanded); 0 or 1
+# __math_inc_str S              __math_i_str = S + 1 (decimal strings)
+# __math_parse X [OUTVAR]       OUTVAR = X as a scaled integer; 0, 1 (bad or
+#                               out of range), 2 (bad OUTVAR)
+# __math_format N [OUTVAR]      OUTVAR = scaled integer N as a decimal string,
+#                               with trailing zeros removed; 0 or 2
+# __math_mulscaled A B          __math_ms_r = A * B / SCALE, rounded; 0 or 1
+# __math_divscaled A B          __math_ds_r = A * SCALE / B, rounded; 0 or 1
+# __math_lastarg ARGS...        __math_last = the last argument
+
+__MATH_SCALE=1000000
+
+__math_isnum() {
+    [ $# -eq 1 ] || return 1
+    local __mc_s=$1 __mc_m __mc_e
+    case $__mc_s in
+        ''|*[!0123456789.+eE-]*) return 1 ;;
+    esac
+    case $__mc_s in
+        *[eE]*)
+            __mc_m=${__mc_s%%[eE]*}
+            __mc_e=${__mc_s#*[eE]}
+            case $__mc_e in ''|*[eE]*|*[!0123456789+-]*) return 1 ;; esac
+            case $__mc_e in
+                +*) __mc_e=${__mc_e#+} ;;
+                -*) __mc_e=${__mc_e#-} ;;
+            esac
+            case $__mc_e in ''|*[!0123456789]*) return 1 ;; esac
+            ;;
+        *) __mc_m=$__mc_s ;;
+    esac
+    case $__mc_m in ''|*[!0123456789.+-]*) return 1 ;; esac
+    case $__mc_m in
+        -*) __mc_m=${__mc_m#-} ;;
+        +*) __mc_m=${__mc_m#+} ;;
+    esac
+    case $__mc_m in *[+-]*|*.*.*) return 1 ;; esac
+    case $__mc_m in *[0123456789]*) ;; *) return 1 ;; esac
+    return 0
+}
+
+__math_isint_literal() {
+    [ $# -eq 1 ] || return 1
+    case $1 in
+        ''|*[!0123456789+-]*) return 1 ;;
+    esac
+    case ${1#[-+]} in
+        ''|*[!0123456789]*) return 1 ;;
+    esac
+    return 0
+}
+
+__math_parts() {
+    __math_isnum "$1" || return 1
+    local __mc_s=$1 __mc_m __mc_e __mc_sign= __mc_es=+ __mc_int __mc_frac __mc_k __mc_d
+    case $__mc_s in
+        -*) __mc_sign=-; __mc_s=${__mc_s#-} ;;
+        +*) __mc_s=${__mc_s#+} ;;
+    esac
+    case $__mc_s in
+        *[eE]*)
+            __mc_m=${__mc_s%%[eE]*}
+            __mc_e=${__mc_s#*[eE]}
+            case $__mc_e in +*) __mc_e=${__mc_e#+} ;; -*) __mc_es=-; __mc_e=${__mc_e#-} ;; esac
+            __mc_e=${__mc_e#"${__mc_e%%[!0]*}"}
+            [ -n "$__mc_e" ] || __mc_e=0
+            [ ${#__mc_e} -le 2 ] || return 1
+            ;;
+        *) __mc_m=$__mc_s; __mc_e=0 ;;
+    esac
+    case $__mc_m in
+        *.*) __mc_int=${__mc_m%%.*}; __mc_frac=${__mc_m#*.} ;;
+        *)   __mc_int=$__mc_m; __mc_frac= ;;
+    esac
+    __mc_int=${__mc_int#"${__mc_int%%[!0]*}"}
+    [ -n "$__mc_int" ] || __mc_int=0
+    if [ "$__mc_es" = + ]; then
+        __mc_k=$__mc_e
+        while [ "$__mc_k" -gt 0 ] && [ -n "$__mc_frac" ]; do
+            __mc_d=${__mc_frac%"${__mc_frac#?}"}
+            __mc_int=$__mc_int$__mc_d
+            __mc_frac=${__mc_frac#?}
+            __mc_k=$((__mc_k - 1))
+        done
+        while [ "$__mc_k" -gt 0 ]; do
+            __mc_int=${__mc_int}0
+            __mc_k=$((__mc_k - 1))
+        done
+    else
+        __mc_k=$__mc_e
+        while [ "$__mc_k" -gt 0 ]; do
+            __mc_d=${__mc_int#"${__mc_int%?}"}
+            __mc_int=${__mc_int%?}
+            [ -n "$__mc_int" ] || __mc_int=0
+            __mc_frac=$__mc_d$__mc_frac
+            __mc_k=$((__mc_k - 1))
+        done
+    fi
+    __mc_int=${__mc_int#"${__mc_int%%[!0]*}"}
+    [ -n "$__mc_int" ] || __mc_int=0
+    __math_p_sign=$__mc_sign
+    __math_p_int=$__mc_int
+    __math_p_frac=$__mc_frac
+    return 0
+}
+
+__math_inc_str() {
+    local __mc_s=$1 __mc_d __mc_c=1 __mc_r=
+    while [ -n "$__mc_s" ]; do
+        __mc_d=${__mc_s#"${__mc_s%?}"}
+        __mc_s=${__mc_s%?}
+        if [ "$__mc_c" -eq 1 ]; then
+            case $__mc_d in
+                9) __mc_d=0 ;;
+                *) case $__mc_d in
+                       0) __mc_d=1 ;;
+                       1) __mc_d=2 ;; 2) __mc_d=3 ;; 3) __mc_d=4 ;; 4) __mc_d=5 ;;
+                       5) __mc_d=6 ;; 6) __mc_d=7 ;; 7) __mc_d=8 ;; 8) __mc_d=9 ;;
+                   esac
+                   __mc_c=0 ;;
+            esac
+        fi
+        __mc_r=$__mc_d$__mc_r
+    done
+    [ "$__mc_c" -eq 0 ] || __mc_r=1$__mc_r
+    __math_i_str=$__mc_r
+}
+
+__math_parse() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __math_parts "$1" || return 1
+    local __mc_d=$__math_p_int$__math_p_frac __mc_k=${#__math_p_frac} __mc_r
+    if [ "$__mc_k" -le 6 ]; then
+        __mc_r=$__mc_d
+        while [ "$__mc_k" -lt 6 ]; do
+            __mc_r=${__mc_r}0
+            __mc_k=$((__mc_k + 1))
+        done
+    else
+        __mc_r=$__mc_d
+        __mc_k=$((__mc_k - 6))
+        while [ "$__mc_k" -gt 0 ]; do
+            __mc_r=${__mc_r%?}
+            __mc_k=$((__mc_k - 1))
+        done
+    fi
+    __mc_r=${__mc_r#"${__mc_r%%[!0]*}"}
+    [ -n "$__mc_r" ] || __mc_r=0
+    [ ${#__mc_r} -le 18 ] || return 1
+    if [ "$__math_p_sign" = - ] && [ "$__mc_r" != 0 ]; then __mc_r=-$__mc_r; fi
+    shlibs.retvar "$2" "$__mc_r"
+}
+
+__math_format() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    local __mc_n=$1 __mc_s= __mc_i __mc_f
+    case $__mc_n in -*) __mc_s=-; __mc_n=${__mc_n#-} ;; esac
+    __mc_i=$((__mc_n / 1000000))
+    __mc_f=$((__mc_n % 1000000))
+    if [ "$__mc_f" -eq 0 ]; then
+        shlibs.retvar "$2" "$__mc_s$__mc_i"
+        return 0
+    fi
+    __mc_f=000000$__mc_f
+    __mc_f=${__mc_f#${__mc_f%??????}}
+    while :; do
+        case $__mc_f in *0) __mc_f=${__mc_f%?} ;; *) break ;; esac
+    done
+    shlibs.retvar "$2" "$__mc_s$__mc_i.$__mc_f"
+}
+
+__math_mulscaled() {
+    [ $# -eq 2 ] || return 2
+    local __mc_a=$1 __mc_b=$2 __mc_s= __mc_p __mc_q
+    if [ "$__mc_a" -lt 0 ]; then __mc_s=-; __mc_a=$((-__mc_a)); fi
+    if [ "$__mc_b" -lt 0 ]; then
+        case $__mc_s in -) __mc_s= ;; *) __mc_s=- ;; esac
+        __mc_b=$((-__mc_b))
+    fi
+    __mc_a=$(((__mc_a + 500) / 1000))
+    __mc_b=$(((__mc_b + 500) / 1000))
+    [ "$__mc_a" -le 3000000000 ] || return 1
+    [ "$__mc_b" -le 3000000000 ] || return 1
+    __mc_q=$((__mc_a * __mc_b))
+    if [ "$__mc_s" = - ] && [ "$__mc_q" -ne 0 ]; then __mc_q=-$__mc_q; fi
+    __math_ms_r=$__mc_q
+    return 0
+}
+
+__math_divscaled() {
+    [ $# -eq 2 ] || return 2
+    local __mc_a=$1 __mc_b=$2 __mc_s= __mc_q
+    [ "$__mc_b" -eq 0 ] && return 1
+    if [ "$__mc_a" -lt 0 ]; then __mc_s=-; __mc_a=$((-__mc_a)); fi
+    if [ "$__mc_b" -lt 0 ]; then
+        case $__mc_s in -) __mc_s= ;; *) __mc_s=- ;; esac
+        __mc_b=$((-__mc_b))
+    fi
+    [ "$__mc_b" -ge 1000 ] || return 1
+    if [ "$__mc_a" -le 9000000000000 ]; then
+        __mc_q=$(((__mc_a * 1000000 + __mc_b / 2) / __mc_b))
+    else
+        __mc_a=$(((__mc_a + 500) / 1000))
+        [ "$__mc_a" -le 9000000000000 ] || return 1
+        __mc_q=$(((__mc_a * 1000000 + __mc_b / 2) / __mc_b))
+        [ "$__mc_q" -le 9000000000000000 ] || return 1
+        __mc_q=$((__mc_q * 1000))
+    fi
+    if [ "$__mc_s" = - ] && [ "$__mc_q" -ne 0 ]; then __mc_q=-$__mc_q; fi
+    __math_ds_r=$__mc_q
+    return 0
+}
+
+__math_lastarg() {
+    __math_last=
+    while [ $# -gt 0 ]; do
+        __math_last=$1
+        shift
+    done
+}
+
+# __math_clear OUTVAR   empty OUTVAR on a status-1 return, so a failed call never
+# leaves the caller's previous value behind.  Does nothing in print mode.
+__math_clear() {
+    [ -z "$1" ] || shlibs.retvar "$1" ""
+}
+
+# __math_args ARGS...   split the arguments of an aggregate.  __math_out is the
+# trailing OUTVAR (empty for print mode) and __math_n the number of values.  A
+# trailing name is an OUTVAR unless that would leave no value and the name is a
+# data.array.  Status 0; 2 for no values.
+__math_args() {
+    __math_lastarg "$@"
+    __math_out=
+    __math_n=$#
+    if [ -n "$__math_last" ] && shlibs.isvarname "$__math_last" && ! __math_isnum "$__math_last"; then
+        __math_out=$__math_last
+        __math_n=$((__math_n - 1))
+        if [ "$__math_n" -eq 0 ] && data.array.isarray "$1"; then
+            __math_out=
+            __math_n=1
+        fi
+    fi
+    [ "$__math_n" -ge 1 ]
+}
+
+# __math_aggregate MODE ARGS...   the shared implementation of sum, average, min,
+# max and median.  MODE is one of those five names.  Values may be numbers or one
+# data.array name; the trailing OUTVAR is optional.  Status 0; 1 for a bad value;
+# 2 for bad arguments or a result too large for shell arithmetic.
+# Every shell: separate numbers are streamed straight through positional parameters;
+# only median and array input need a temporary data.array, so the common case costs
+# one parse per value and no array calls.
+__math_aggregate() {
+    [ $# -ge 1 ] || return 2
+    local __ma_mode=$1 __ma_n __ma_i __ma_v __ma_k __ma_sum=0 __ma_best __ma_bestv
+    local __ma_o __ma_arr=0 __ma_need=0
+    shift
+    __math_args "$@" || return 2
+    __ma_n=$__math_n
+    if [ "$__ma_mode" = median ]; then __ma_need=1; fi
+    if [ "$__ma_n" -eq 1 ] && data.array.isarray "$1"; then
+        __ma_arr=1
+        __ma_need=1
+    fi
+
+    if [ "$__ma_need" -eq 1 ]; then
+        data.array.local __ma_vals
+        if [ "$__ma_arr" -eq 1 ]; then
+            data.array.length "$1" __ma_n
+            [ "$__ma_n" -ge 1 ] || { data.array.undeclare __ma_vals; return 2; }
+            __ma_i=0
+            while [ "$__ma_i" -lt "$__ma_n" ]; do
+                data.array.get "$1" "$__ma_i" __ma_o || { data.array.undeclare __ma_vals; return 1; }
+                __math_parse "$__ma_o" __ma_v || { data.array.undeclare __ma_vals; __math_clear "$__math_out"; return 1; }
+                data.array.push __ma_vals "$__ma_v $__ma_o"
+                __ma_i=$((__ma_i + 1))
+            done
+        else
+            __ma_i=1
+            while [ "$__ma_i" -le "$__ma_n" ]; do
+                eval "__ma_o=\${$__ma_i}"
+                __math_parse "$__ma_o" __ma_v || { data.array.undeclare __ma_vals; __math_clear "$__math_out"; return 1; }
+                data.array.push __ma_vals "$__ma_v $__ma_o"
+                __ma_i=$((__ma_i + 1))
+            done
+        fi
+    fi
+
+    if [ "$__ma_mode" = min ] || [ "$__ma_mode" = max ]; then
+        if [ "$__ma_arr" -eq 1 ]; then
+            data.array.get __ma_vals 0 __ma_best
+            __ma_bestv=${__ma_best%% *}
+            __ma_i=1
+            while [ "$__ma_i" -lt "$__ma_n" ]; do
+                data.array.get __ma_vals "$__ma_i" __ma_v
+                __ma_k=${__ma_v%% *}
+                if [ "$__ma_mode" = min ]; then
+                    [ "$__ma_k" -lt "$__ma_bestv" ] && __ma_best=$__ma_v
+                else
+                    [ "$__ma_k" -gt "$__ma_bestv" ] && __ma_best=$__ma_v
+                fi
+                __ma_bestv=${__ma_best%% *}
+                __ma_i=$((__ma_i + 1))
+            done
+            __ma_o=${__ma_best#* }
+        else
+            eval "__ma_o=\${1}"
+            __math_parse "$__ma_o" __ma_bestv || { __math_clear "$__math_out"; return 1; }
+            __ma_i=2
+            while [ "$__ma_i" -le "$__ma_n" ]; do
+                eval "__ma_v=\${$__ma_i}"
+                __math_parse "$__ma_v" __ma_k || { __math_clear "$__math_out"; return 1; }
+                if [ "$__ma_mode" = min ]; then
+                    if [ "$__ma_k" -lt "$__ma_bestv" ]; then __ma_bestv=$__ma_k; __ma_o=$__ma_v; fi
+                else
+                    if [ "$__ma_k" -gt "$__ma_bestv" ]; then __ma_bestv=$__ma_k; __ma_o=$__ma_v; fi
+                fi
+                __ma_i=$((__ma_i + 1))
+            done
+        fi
+        if [ "$__ma_need" -eq 1 ]; then data.array.undeclare __ma_vals; fi
+        __math_clear "$__math_out"
+        shlibs.retvar "$__math_out" "$__ma_o"
+        return 0
+    fi
+
+    if [ "$__ma_arr" -eq 1 ]; then
+        __ma_i=0
+        while [ "$__ma_i" -lt "$__ma_n" ]; do
+            data.array.get __ma_vals "$__ma_i" __ma_v
+            __ma_sum=$((__ma_sum + ${__ma_v%% *}))
+            __ma_i=$((__ma_i + 1))
+        done
+    else
+        __ma_i=1
+        while [ "$__ma_i" -le "$__ma_n" ]; do
+            eval "__ma_o=\${$__ma_i}"
+            __math_parse "$__ma_o" __ma_v || { __math_clear "$__math_out"; return 1; }
+            __ma_sum=$((__ma_sum + __ma_v))
+            __ma_i=$((__ma_i + 1))
+        done
+    fi
+    [ "$__ma_sum" -le 900000000000000000 ] && [ "$__ma_sum" -ge -900000000000000000 ] || {
+        [ "$__ma_need" -eq 1 ] && data.array.undeclare __ma_vals
+        __math_clear "$__math_out"
+        return 2
+    }
+
+    case $__ma_mode in
+        sum)
+            __math_format "$__ma_sum" __ma_v
+            ;;
+        average)
+            __math_divscaled "$__ma_sum" $((__ma_n * 1000000)) || {
+                [ "$__ma_need" -eq 1 ] && data.array.undeclare __ma_vals
+                __math_clear "$__math_out"
+                return 1
+            }
+            __math_format "$__math_ds_r" __ma_v
+            ;;
+        median)
+            __ma_i=1
+            while [ "$__ma_i" -lt "$__ma_n" ]; do
+                data.array.get __ma_vals "$__ma_i" __ma_v
+                __ma_k=${__ma_v%% *}
+                __ma_best=$((__ma_i - 1))
+                while [ "$__ma_best" -ge 0 ]; do
+                    data.array.get __ma_vals "$__ma_best" __ma_bestv
+                    [ "${__ma_bestv%% *}" -le "$__ma_k" ] && break
+                    data.array.set __ma_vals $((__ma_best + 1)) "$__ma_bestv"
+                    __ma_best=$((__ma_best - 1))
+                done
+                data.array.set __ma_vals $((__ma_best + 1)) "$__ma_v"
+                __ma_i=$((__ma_i + 1))
+            done
+            if [ $((__ma_n % 2)) -eq 1 ]; then
+                data.array.get __ma_vals $((__ma_n / 2)) __ma_v
+                __ma_v=${__ma_v#* }
+            else
+                data.array.get __ma_vals $((__ma_n / 2 - 1)) __ma_i
+                data.array.get __ma_vals $((__ma_n / 2)) __ma_v
+                __math_divscaled $((${__ma_i%% *} + ${__ma_v%% *})) 2000000 || {
+                    data.array.undeclare __ma_vals
+                    __math_clear "$__math_out"
+                    return 1
+                }
+                __math_format "$__math_ds_r" __ma_v
+            fi
+            ;;
+    esac
+    [ "$__ma_need" -eq 1 ] && data.array.undeclare __ma_vals
+    __math_clear "$__math_out"
+    shlibs.retvar "$__math_out" "$__ma_v"
+}

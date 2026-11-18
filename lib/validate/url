@@ -1,0 +1,7 @@
+shlibs.import validate._common
+
+# validate.url URL   scheme://authority with optional userinfo, port, path, query, fragment
+__validate_url() {
+    [ $# -eq 1 ] || return 2
+    __validate_isurl "$1"
+}

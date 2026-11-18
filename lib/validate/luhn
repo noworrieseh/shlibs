@@ -1,0 +1,7 @@
+shlibs.import validate._common
+
+# validate.luhn TEXT   Luhn check digit; spaces and hyphens are ignored
+__validate_luhn() {
+    [ $# -eq 1 ] || return 2
+    __validate_isluhn "$1" 1 19
+}

@@ -1,5 +1,5 @@
 
-shlibs.import data.bytes.calcsize data.bytes.valid data.bytes.fromstr str.isint data.array.global str.words
+shlibs.import data.bytes.calcsize data.bytes.valid data.bytes.fromstr str.isint data.array.global str.words math.int64
 
 # data.bytes.pack FORMAT ARRAYVAR [VALUE...]
 #
@@ -41,25 +41,12 @@ __data_bytes_pack_int() {
     esac
     if [ "$__data_bytes_pack_m" != "$__data_bytes_pack_d" ]; then
         __data_bytes_pack_dle "$__data_bytes_pack_m" "$__data_bytes_pack_lo" || return 1
-        if [ "$__data_bytes_pack_m" = 9223372036854775808 ]; then
-            # kept as an expression: zsh cannot read -9223372036854775808 back as a number
-            __data_bytes_pack_v='(-9223372036854775807 - 1)'
-        else
-            __data_bytes_pack_v=$((__data_bytes_pack_d))
-        fi
     else
         __data_bytes_pack_dle "$__data_bytes_pack_d" "$__data_bytes_pack_hi" || return 1
-        if __data_bytes_pack_dle "$__data_bytes_pack_d" 9223372036854775807; then
-            __data_bytes_pack_v=$((__data_bytes_pack_d))
-        else
-            # above the signed range (Q only): ten times the rest plus the last digit, which wraps
-            # around to the same 64 bits
-            __data_bytes_pack_x=${__data_bytes_pack_d%?}
-            __data_bytes_pack_v=$((__data_bytes_pack_x * 10 + ${__data_bytes_pack_d#"$__data_bytes_pack_x"}))
-            [ "$__data_bytes_pack_v" != -9223372036854775808 ] || __data_bytes_pack_v='(-9223372036854775807 - 1)'
-        fi
     fi
-    return 0
+    # in range for CODE; math.int64 gives the 64-bit value every shell reads back (a Q above 2^63-1
+    # wraps to the same bits, and -2^63 is an expression)
+    math.int64 "$__data_bytes_pack_d" __data_bytes_pack_v
 }
 
 __data_bytes_pack() {

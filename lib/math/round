@@ -1,28 +1,81 @@
-# math.round X DIGITS [OUTVAR]
-#
-# Rounds X to DIGITS decimal places using standard rounding (half-away-from-zero).
-# DIGITS can be negative (round to powers of ten).  Works on integers and floats.
-#
-# Status 0 on success, 1 when X is not a valid number, 2 for bad args or OUTVAR.
+shlibs.import math._common
 
+# math.round X DIGITS [OUTVAR]   X rounded to DIGITS decimal places, halves away from zero.
+# DIGITS may be negative (round to tens, hundreds, ...).  The result has exactly DIGITS
+# decimal places when DIGITS is positive; DIGITS 0 and negative give an integer.
+# Status 0; 1 when X is not a valid number; 2 for bad DIGITS, arguments or OUTVAR.
+#
+# Every shell: this is exact text arithmetic on the digits of X, so DIGITS is not limited
+# by the fixed-point range and no process (and no floating point) is used.  __math_parts
+# expands an exponent first and __math_inc_str carries a rounded digit through the number.
 __math_round() {
-    [ $# -eq 2 ] || return 2
-    local __mr_x="$1" __mr_d="$2"
-    # validate X
-    case "$__mr_x" in
-        ''|*[!0-9.eE+-]*) return 1 ;;
-        *.*) ;; # OK, has decimal point
-        *)
-            # integers are valid too
-            ;;
-    esac
-    case "$__mr_d" in
-        ''|*[!0-9-]*) return 2 ;;
-    esac
-    shlibs.isvarname "$3" || return 2
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __math_clear "$3"
+    __math_isint_literal "$2" || return 2
+    __math_parts "$1" || return 1
 
-    local __mr_r
-    __mr_r="$(awk -v x="$__mr_x" -v d="$__mr_d" \
-        'BEGIN { printf "%." d "g\n", x }' 2>/dev/null)"
+    local __mr_d=$2 __mr_i=$__math_p_int __mr_f=$__math_p_frac __mr_s=$__math_p_sign
+    local __mr_t __mr_c __mr_next __mr_j __mr_k __mr_r
+
+    if [ "$__mr_d" -ge 0 ]; then
+        while [ ${#__mr_f} -le "$__mr_d" ]; do __mr_f=${__mr_f}0; done
+        __mr_t=$__mr_f
+        __mr_k=
+        __mr_j=0
+        while [ "$__mr_j" -lt "$__mr_d" ]; do
+            __mr_c=${__mr_t%"${__mr_t#?}"}
+            __mr_k=$__mr_k$__mr_c
+            __mr_t=${__mr_t#?}
+            __mr_j=$((__mr_j + 1))
+        done
+        __mr_next=0
+        case $__mr_t in ?*) __mr_next=${__mr_t%"${__mr_t#?}"} ;; esac
+        case $__mr_next in
+            [56789])
+                __math_inc_str "$__mr_i$__mr_k"
+                __mr_t=$__math_i_str
+                __mr_j=0
+                while [ "$__mr_j" -lt "$__mr_d" ]; do
+                    __mr_t=${__mr_t%?}
+                    __mr_j=$((__mr_j + 1))
+                done
+                __mr_i=$__mr_t
+                __mr_k=${__math_i_str#$__mr_i}
+                ;;
+        esac
+        if [ "$__mr_d" -eq 0 ]; then
+            __mr_r=$__mr_s$__mr_i
+        else
+            __mr_r=$__mr_s$__mr_i.$__mr_k
+        fi
+    else
+        __mr_k=$((-__mr_d))
+        while [ ${#__mr_i} -le "$__mr_k" ]; do __mr_i=0$__mr_i; done
+        __mr_t=$__mr_i
+        __mr_next=0
+        __mr_j=0
+        while [ "$__mr_j" -lt "$__mr_k" ]; do
+            __mr_next=${__mr_t#"${__mr_t%?}"}
+            __mr_t=${__mr_t%?}
+            __mr_j=$((__mr_j + 1))
+        done
+        case $__mr_next in
+            [56789]) __math_inc_str "$__mr_t"; __mr_t=$__math_i_str ;;
+        esac
+        __mr_t=${__mr_t#"${__mr_t%%[!0]*}"}
+        [ -n "$__mr_t" ] || __mr_t=0
+        if [ "$__mr_t" = 0 ]; then
+            __mr_r=$__mr_s$__mr_t
+        else
+            __mr_c=
+            __mr_j=0
+            while [ "$__mr_j" -lt "$__mr_k" ]; do
+                __mr_c=${__mr_c}0
+                __mr_j=$((__mr_j + 1))
+            done
+            __mr_r=$__mr_s$__mr_t$__mr_c
+        fi
+    fi
     shlibs.retvar "$3" "$__mr_r"
 }

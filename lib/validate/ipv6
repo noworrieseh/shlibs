@@ -1,0 +1,7 @@
+shlibs.import validate._common
+
+# validate.ipv6 IP   status 0 for a text IPv6 address (no zone identifier)
+__validate_ipv6() {
+    [ $# -eq 1 ] || return 2
+    __validate_isipv6 "$1"
+}

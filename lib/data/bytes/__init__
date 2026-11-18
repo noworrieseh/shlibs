@@ -15,6 +15,7 @@ shlibs.import data.bytes.read
 shlibs.import data.bytes.write
 shlibs.import data.bytes.xor
 shlibs.import data.bytes.eq
+shlibs.import data.bytes.eq_fast
 shlibs.import data.bytes.random
 shlibs.import data.bytes.b64enc
 shlibs.import data.bytes.b64dec

@@ -1,0 +1,66 @@
+
+# math.int64 DECIMAL [OUTVAR]   the 64-bit value of the integer DECIMAL, -9223372036854775808 to
+# 18446744073709551615, as text every shell's arithmetic reads back the same: numbers above
+# 2^63-1 wrap to the negative number with the same 64 bits (18446744073709551615 is -1), the way
+# C's uint64_t and int64_t share them.  Status 0; 1 when DECIMAL is not an integer (optional sign,
+# digits) or is outside that range; 2 for bad arguments.  On status 1 OUTVAR is emptied.
+#
+# The shells differ at the edges of 64 bits, and this is the one place that knows how:
+# - zsh refuses a literal above 2^63-1 ("number truncated") where bash wraps it, so such a number is
+#   built as ten times all but its last digit plus that digit, which wraps the same in every shell;
+# - zsh cannot read -9223372036854775808 back as a number, and dash reads it as -(2^63-1) (its
+#   literal saturates), so that value is given as the expression (-9223372036854775807-1).
+# Use the result as text inside arithmetic, $(( $v + 1 )): bash and zsh also read a bare name as
+# an expression, but dash reads a bare name only as a number.  Every shell, no process.  See also
+# math.int64hex, math.uint64 and math.int64fix.
+
+# __math_int64_dle A B   status 0 when the decimal A <= the decimal B (digits, no leading zeros, at
+# most 20 digits).  Equal lengths are compared as two numbers each, all but the last nine digits and
+# the last nine, each with a 1 in front (no leading zero is read as octal).
+__math_int64_dle() {
+    [ "${#1}" -eq "${#2}" ] || { [ "${#1}" -lt "${#2}" ]; return; }
+    local __mi_a=${1%?????????} __mi_b=${2%?????????}
+    [ "${#1}" -gt 9 ] || { __mi_a= __mi_b=; }
+    [ "1$__mi_a" -eq "1$__mi_b" ] || { [ "1$__mi_a" -lt "1$__mi_b" ]; return; }
+    [ "1${1#"$__mi_a"}" -le "1${2#"$__mi_b"}" ]
+}
+
+# __math_int64_parse X   split the integer X into __math_i_neg (1 or empty) and __math_i_d (digits
+# without leading zeros); status 1 when X is not an integer.
+__math_int64_parse() {
+    __math_i_neg= __math_i_d=$1
+    case $__math_i_d in
+        -*) __math_i_neg=1 __math_i_d=${__math_i_d#-} ;;
+        +*) __math_i_d=${__math_i_d#+} ;;
+    esac
+    case $__math_i_d in ''|*[!0123456789]*) return 1 ;; esac
+    __math_i_d=${__math_i_d#"${__math_i_d%%[!0]*}"}
+    [ -n "$__math_i_d" ] || { __math_i_d=0 __math_i_neg=; }
+    return 0
+}
+
+__math_int64() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || eval "$2="
+    local __mi_v __mi_r
+    __math_int64_parse "$1" || return 1
+    if [ -n "$__math_i_neg" ]; then
+        __math_int64_dle "$__math_i_d" 9223372036854775808 || return 1
+        if [ "$__math_i_d" = 9223372036854775808 ]; then
+            __mi_v='(-9223372036854775807-1)'
+        else
+            __mi_v=$((-__math_i_d))
+        fi
+    else
+        __math_int64_dle "$__math_i_d" 18446744073709551615 || return 1
+        if __math_int64_dle "$__math_i_d" 9223372036854775807; then
+            __mi_v=$((__math_i_d))
+        else
+            __mi_r=${__math_i_d%?}
+            __mi_v=$((__mi_r * 10 + ${__math_i_d#"$__mi_r"}))
+            [ "$__mi_v" != -9223372036854775808 ] || __mi_v='(-9223372036854775807-1)'
+        fi
+    fi
+    shlibs.retvar "$2" "$__mi_v"
+}

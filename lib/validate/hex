@@ -1,0 +1,7 @@
+shlibs.import validate._common
+
+# validate.hex HEX   optional 0x prefix and an even number of hex digits
+__validate_hex() {
+    [ $# -eq 1 ] || return 2
+    __validate_ishex "$1"
+}

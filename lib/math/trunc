@@ -1,0 +1,13 @@
+shlibs.import math._common
+
+# math.trunc X [OUTVAR]   the integer part of X (towards zero).  Status 0;
+# 1 for a number that is out of range or not valid; 2 for bad arguments.
+# Every shell: integer division of the scaled value already truncates towards zero.
+__math_trunc() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __math_clear "$2"
+    local __mt_n
+    __math_parse "$1" __mt_n || return $?
+    shlibs.retvar "$2" "$((__mt_n / 1000000))"
+}

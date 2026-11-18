@@ -1,0 +1,23 @@
+shlibs.import math._common
+
+# math.clamp X MIN MAX [OUTVAR]   X, or MIN when X < MIN, or MAX when X > MAX.
+# The chosen argument is returned exactly as it was written.  Status 0;
+# 1 for an invalid or out-of-range number; 2 when MIN > MAX or for bad arguments.
+# Every shell: the three values are parsed once into scaled integers and compared.
+__math_clamp() {
+    [ $# -ge 3 ] && [ $# -le 4 ] || return 2
+    [ -z "$4" ] || shlibs.isvarname "$4" || return 2
+    __math_clear "$4"
+    local __mcl_x __mcl_lo __mcl_hi
+    __math_parse "$1" __mcl_x || return $?
+    __math_parse "$2" __mcl_lo || return $?
+    __math_parse "$3" __mcl_hi || return $?
+    [ "$__mcl_lo" -le "$__mcl_hi" ] || return 2
+    if [ "$__mcl_x" -lt "$__mcl_lo" ]; then
+        shlibs.retvar "$4" "$2"
+    elif [ "$__mcl_x" -gt "$__mcl_hi" ]; then
+        shlibs.retvar "$4" "$3"
+    else
+        shlibs.retvar "$4" "$1"
+    fi
+}

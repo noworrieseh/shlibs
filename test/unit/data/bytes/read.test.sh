@@ -11,6 +11,10 @@ test_matches_od() {
     data.array.join A ' ' got
     assert_eq "$want" "$got"
 }
+test_nuls_high_bytes_and_trailing_newlines() {
+    printf 'a\0b \n\377\n\n\0\n\n' >tail.bin
+    data.bytes.read tail.bin A; assert_eq "97|0|98|32|10|255|10|10|0|10|10|" "$(contents A)"
+}
 test_empty_file() { data.bytes.read empty A; data.array.length A n; assert_eq 0 "$n"; }
 test_missing_file() { assert_rc 1 "data.bytes.read nope A"; assert_rc 1 "data.bytes.read . A"; }
 test_bad_arguments() { assert_rc 2 "data.bytes.read bin"; assert_rc 2 "data.bytes.read bin 'bad name'"; }

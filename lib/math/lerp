@@ -1,0 +1,19 @@
+shlibs.import math._common
+
+# math.lerp A B T [OUTVAR]   linear interpolation: A + (B - A) * T.  T is a
+# fraction (T = 0 gives A, T = 1 gives B); decimals are allowed throughout.
+# Status 0; 1 for a bad value or a product too large for shell arithmetic;
+# 2 for bad arguments or OUTVAR.  All shells: scaled arithmetic, no process.
+__math_lerp() {
+    [ $# -ge 3 ] && [ $# -le 4 ] || return 2
+    [ -z "$4" ] || shlibs.isvarname "$4" || return 2
+    __math_clear "$4"
+    local __ml_a __ml_b __ml_t __ml_r
+    __math_parse "$1" __ml_a || return $?
+    __math_parse "$2" __ml_b || return $?
+    __math_parse "$3" __ml_t || return $?
+    __math_mulscaled $((__ml_b - __ml_a)) "$__ml_t" || return 1
+    __ml_r=$((__ml_a + __math_ms_r))
+    [ "$__ml_r" -le 900000000000000000 ] && [ "$__ml_r" -ge -900000000000000000 ] || return 1
+    __math_format "$__ml_r" "$4"
+}

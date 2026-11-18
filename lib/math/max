@@ -1,0 +1,9 @@
+shlibs.import math._common
+
+# math.max VALUES... [OUTVAR]   the largest value, returned exactly as it was
+# written.  A single data.array name may be given instead.  Status 0; 1 for an
+# invalid value; 2 for bad arguments or OUTVAR.
+__math_max() {
+    [ $# -ge 1 ] || return 2
+    __math_aggregate max "$@"
+}

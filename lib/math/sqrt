@@ -1,0 +1,28 @@
+shlibs.import math._common
+
+# math.sqrt X [OUTVAR]   the largest integer whose square is not greater than
+# the non-negative integer X (integer square root: 8 gives 2, 9 gives 3).
+# Status 0; 1 for a negative or out-of-range number or a non-integer; 2 for bad
+# arguments or OUTVAR.  Every shell: binary search with shell integer arithmetic.
+__math_sqrt() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __math_clear "$2"
+    __math_isint_literal "$1" || return 1
+    local __ms_n=${1#[-+]} __ms_lo=0 __ms_hi __ms_mid
+    case $1 in -*) return 1 ;; esac
+    __ms_n=${__ms_n#"${__ms_n%%[!0]*}"}
+    [ -n "$__ms_n" ] || __ms_n=0
+    [ ${#__ms_n} -le 18 ] || return 1
+    __ms_hi=3037000499
+    [ "$__ms_n" -lt "$__ms_hi" ] && __ms_hi=$__ms_n
+    while [ "$__ms_lo" -lt "$__ms_hi" ]; do
+        __ms_mid=$(((__ms_lo + __ms_hi + 1) / 2))
+        if [ $((__ms_mid * __ms_mid)) -le "$__ms_n" ]; then
+            __ms_lo=$__ms_mid
+        else
+            __ms_hi=$((__ms_mid - 1))
+        fi
+    done
+    shlibs.retvar "$2" "$__ms_lo"
+}

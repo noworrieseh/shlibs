@@ -1,0 +1,7 @@
+shlibs.import validate._common
+
+# validate.label LABEL   one DNS label, 1-63 chars, alnum at each end
+__validate_label() {
+    [ $# -eq 1 ] || return 2
+    __validate_islabel "$1"
+}

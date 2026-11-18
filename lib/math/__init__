@@ -1,30 +1,45 @@
 
-# lib/math: integer arithmetic helpers
+# lib/math: integer and decimal arithmetic helpers
 #
-# The shell's built-in arithmetic is used for integer operations (fast, no subprocess).
-# Float operations fall back to awk via a subprocess.
-#
-# Every function takes an optional OUTVAR as the last argument.  When OUTVAR is
-# given, the result is stored there (fast, no fork).  Otherwise the result is
-# printed with a newline.
+# All functions are pure shell: fixed-point arithmetic keeps six decimal places,
+# and no function starts a process.  Every value-returning function takes an
+# optional OUTVAR as its last argument; without it the result is printed.
 
-shlibs.import data.array        # median builds arrays
+# --- shared helpers and validation ---
+shlibs.import math._common
 
-# --- integer operations (native shell arithmetic) ---
+# --- rounding and signs ---
 shlibs.import math.round
 shlibs.import math.floor
 shlibs.import math.ceil
+shlibs.import math.trunc
 shlibs.import math.abs
+shlibs.import math.sign
+shlibs.import math.isint
+
+# --- ranges, remainders and interpolation ---
+shlibs.import math.modulo
 shlibs.import math.clamp
 shlibs.import math.clamp01
 shlibs.import math.inrange
-shlibs.import math.modulo
-shlibs.import math.average
-shlibs.import math.median
-
-# --- float operations (awk subprocess) ---
 shlibs.import math.lerp
 shlibs.import math.percent
-shlibs.import math.gcd
-shlibs.import math.isint
 
+# --- aggregates ---
+shlibs.import math.sum
+shlibs.import math.average
+shlibs.import math.median
+shlibs.import math.min
+shlibs.import math.max
+
+# --- integer functions ---
+shlibs.import math.gcd
+shlibs.import math.lcm
+shlibs.import math.pow
+shlibs.import math.sqrt
+
+# --- 64-bit values (the shells' differences at 2^63) ---
+shlibs.import math.int64
+shlibs.import math.int64hex
+shlibs.import math.uint64
+shlibs.import math.int64fix

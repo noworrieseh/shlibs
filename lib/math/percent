@@ -1,0 +1,18 @@
+shlibs.import math._common
+
+# math.percent X TOTAL [OUTVAR]   X as a percentage of TOTAL (25 for 1 of 4).
+# Decimals are allowed.  Status 0; 1 for a bad value, a zero TOTAL or a product
+# too large for shell arithmetic; 2 for bad arguments or OUTVAR.
+__math_percent() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __math_clear "$3"
+    local __mp_x __mp_t __mp_r
+    __math_parse "$1" __mp_x || return $?
+    __math_parse "$2" __mp_t || return $?
+    [ "$__mp_t" -ne 0 ] || return 1
+    __math_mulscaled "$__mp_x" 100000000 || return 1
+    __math_divscaled "$__math_ms_r" "$__mp_t" || return 1
+    __mp_r=$__math_ds_r
+    __math_format "$__mp_r" "$3"
+}

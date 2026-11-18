@@ -5,8 +5,9 @@ first) for HOST against the PEM trust anchors in CABUNDLE. Status 0 valid; 1 inv
 `X509_ERROR` (e.g. `certificate hostname does not match`, `cannot read nope.pem`); 2 usage.
 
 Pure bash 4.3+ (`verify.bash`, bashcurl's `bash_cert.sh` renamed: `bcert_` became `__crypto_x509_`,
-`BCERT_ERROR` became `X509_ERROR`). The default file, for the other shells, fails with status 2: use
-`openssl verify` there, or `net.tls.openssl`, which checks certificates itself.
+`BCERT_ERROR` became `X509_ERROR`), and pure zsh through the same file (`verify.zsh`, below). The
+default file, for bash 3.2 and sh, fails with status 2: use `openssl verify` there, or
+`net.tls.openssl`, which checks certificates itself.
 
 What it checks: DER parsing of each certificate (an unknown critical extension is rejected), the
 validity dates, HOST against the subjectAltName DNS names (a leading `*.` wildcard label) or IP
@@ -41,6 +42,41 @@ SHA-256/384, and RSA PKCS#1 v1.5 and PSS.
 - lib/net/tls still checks the chain after the response is read (see its DESIGN.md); with these times that
   ordering is no longer forced by server timeouts.
 - `TLS_DEBUG=1` prints the steps on stderr.
+
+
+## zsh: verify.bash, adapted when it is loaded
+
+`verify.zsh` does not repeat the 1900 lines of `verify.bash`: it sources it (zsh parses all of it),
+then rewrites each `__crypto_x509_*` function from the text zsh made of it (`${functions[NAME]}`,
+printed back in one canonical layout, which makes plain text substitution dependable), about 70 ms
+at load. So `verify.bash` stays the one implementation, and a change to it reaches zsh by itself; a
+change that brings in new bash-only syntax needs a rule in `__crypto_x509_zport`. The rules:
+
+- **Namerefs** (54, all `local -n NAME=$K` at a function's top): NAME becomes a local copy of the
+  caller's variable, an array when that variable is one (or, when it does not exist yet, when the
+  body subscripts NAME or assigns it a list); the body is wrapped in `{ ... } always { ... }`, whose
+  always block writes each copy back when it differs (on every way out, returns included). Writing
+  back only what changed keeps an output that names one of the inputs right. A `"$K"` the body
+  passes on becomes NAME, so the callee changes the copy: `ff_zt` passes its nameref's own name to
+  `ff_op`, which appends to it, and with two separate copies that text was lost. The write-back uses
+  `${(PA)NAME::=...}`, because `set -A` takes a first element `-1` (a NAF digit) for an option.
+- **Options** in every function: `localoptions ksh_arrays sh_word_split c_precedences
+  typeset_silent bash_rematch no_equals`, the bash semantics the code assumes.
+- **Syntax**: `${!NAME}` and `${!4}` to `${(P)...}`, `${NAME,,}` to `${(L)NAME}`, `read -r -a` to
+  `-A`, a space before a substring offset or length that starts with a letter (`${s: i:1}`: zsh would
+  read `:i` as a modifier), `${x//#/y}` to `${x//\#/y}` (a leading `#` anchors in zsh), `"\$oct"`
+  to `"\0$oct"` for printf `%b` (zsh reads octal escapes only with the 0), and an assignment in the
+  middle of `?:` put in parentheses (`c ? (x = 1) : 1`; zsh's arithmetic will not parse it bare).
+- **Generated expressions**: `((NAME))` becomes `__crypto_x509_zeval NAME`, which evaluates NAME's
+  expression after grouping it in nested parentheses of 30 operands (`__crypto_x509_zgroup`; done
+  once per expression, cached by its text in `__CRYPTO_X509_ZG`): a point doubling or an RSA
+  multiplication is thousands of comma operands, and zsh evaluates only about 100 in one list. A
+  bare expression name before a comma gets `0+`, as zsh would evaluate it last. The limb variables
+  are `local -i`.
+
+Times (zsh 5.9, Apple silicon): the test chain (one P-256 signature) about 0.45 s, against 0.35 s in
+bash (the copies and the grouping cost more than zsh's faster arithmetic saves); the signature
+vectors give the same answers in both shells.
 
 Tests: `test/unit/crypto/x509` (certificates from `test/support/certs.sh`; they need openssl to be made;
 `test/support/x509_vectors.txt` has fixed ECDSA and RSA signature vectors that need nothing).

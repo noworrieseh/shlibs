@@ -9,18 +9,21 @@
 #if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/net/tls/session"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.util crypto.hash.sha256 crypto.hash.hmac crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
+shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.array.repeat crypto.hash.sha256 crypto.hash.hmac crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
 shlibs.import crypto.x509.verify net.tcp.open net.tcp.close net.tcp.recv
 
 # __net_tls_sendbytes FD ARRAY   write a byte array to the descriptor
-__net_tls_sendbytes() { __crypto_writeb "$2" >&"$1"; }
+__net_tls_sendbytes() { data.bytes.write "$2" >&"$1"; }
 
-# The session: one connection at a time.
+# The session: one connection at a time.  Set up only when this file is first sourced: sourcing it
+# again (an import that does not know the module is loaded) must not forget an open connection.
+if [ -z "${__TLS_S_OPEN+x}" ]; then
 __TLS_S_OPEN=0 __TLS_S_FD= __TLS_S_CSEQ=0 __TLS_S_SSEQ=0 __TLS_S_EOF=0
 __TLS_S_SNI= __TLS_S_CA= __TLS_S_INSECURE=0 __TLS_S_CVSCHEME=0 __TLS_S_VERIFIED=0
 __TLS_S_CKEY=() __TLS_S_CIV=() __TLS_S_SKEY=() __TLS_S_SIV=()
 __TLS_S_CERT=() __TLS_S_CVSIG=() __TLS_S_CVTRANS=() __TLS_S_BUF=()
 TLS_REUSABLE=0 TLS_GOT=0
+fi
 
 TLS_VERSION=1.0
 
@@ -35,7 +38,6 @@ __net_tls_w_u8() { __TLS_W+=("$(( $1 & 255 ))"); }
 __net_tls_w_u16() { __TLS_W+=("$(( ($1 >> 8) & 255 ))" "$(( $1 & 255 ))"); }
 __net_tls_w_u24() { __TLS_W+=("$(( ($1 >> 16) & 255 ))" "$(( ($1 >> 8) & 255 ))" "$(( $1 & 255 ))"); }
 __net_tls_w_arr() { local -n _wa=$1; __TLS_W+=("${_wa[@]}"); }
-__net_tls_w_hex() { local -a _wx; __crypto_hex2b "$1" _wx; __TLS_W+=("${_wx[@]}"); }
 __net_tls_w_ascii() {
   local s=$1 i cp
   for ((i = 0; i < ${#s}; i++)); do
@@ -152,12 +154,11 @@ __net_tls_build_client_hello() { # CLIENT_PRIV_PUB OUT
 
   __TLS_W=()
   __net_tls_w_u16 0x0303
-  local _ch_randhex
+  local -a _ch_random
   local -a _ch_sid
-  __crypto_randhex 32 _ch_randhex
-  __net_tls_w_hex "$_ch_randhex"
-  __crypto_randhex 32 _ch_randhex
-  __crypto_hex2b "$_ch_randhex" _ch_sid
+  data.bytes.random 32 _ch_random
+  __net_tls_w_arr _ch_random
+  data.bytes.random 32 _ch_sid
   __net_tls_w_u8 32
   __net_tls_w_arr _ch_sid
   __net_tls_w_u16 2
@@ -173,13 +174,13 @@ __net_tls_build_client_hello() { # CLIENT_PRIV_PUB OUT
   __net_tls_w_u8 0
   __net_tls_w_u16 ${#__TLS_SNI}
   __net_tls_w_ascii "$__TLS_SNI"
-  exts+=(0x00 0x00 $(( (${#__TLS_W[@]} >> 8) & 255 )) $(( ${#__TLS_W[@]} & 255 )))
+  exts+=(0 0 $(( (${#__TLS_W[@]} >> 8) & 255 )) $(( ${#__TLS_W[@]} & 255 )))
   exts+=("${__TLS_W[@]}")
   # supported_groups
   __TLS_W=()
   __net_tls_w_u16 2
   __net_tls_w_u16 0x001d
-  exts+=(0x00 0x0a $(( (${#__TLS_W[@]} >> 8) & 255 )) $(( ${#__TLS_W[@]} & 255 )))
+  exts+=(0 10 $(( (${#__TLS_W[@]} >> 8) & 255 )) $(( ${#__TLS_W[@]} & 255 )))
   exts+=("${__TLS_W[@]}")
   # signature_algorithms
   __TLS_W=()
@@ -188,13 +189,13 @@ __net_tls_build_client_hello() { # CLIENT_PRIV_PUB OUT
   __net_tls_w_u16 0x0503
   __net_tls_w_u16 0x0804
   __net_tls_w_u16 0x0401
-  exts+=(0x00 0x0d $(( (${#__TLS_W[@]} >> 8) & 255 )) $(( ${#__TLS_W[@]} & 255 )))
+  exts+=(0 13 $(( (${#__TLS_W[@]} >> 8) & 255 )) $(( ${#__TLS_W[@]} & 255 )))
   exts+=("${__TLS_W[@]}")
   # supported_versions
   __TLS_W=()
   __net_tls_w_u8 2
   __net_tls_w_u16 0x0304
-  exts+=(0x00 0x2b $(( (${#__TLS_W[@]} >> 8) & 255 )) $(( ${#__TLS_W[@]} & 255 )))
+  exts+=(0 43 $(( (${#__TLS_W[@]} >> 8) & 255 )) $(( ${#__TLS_W[@]} & 255 )))
   exts+=("${__TLS_W[@]}")
   # key_share
   __TLS_W=()
@@ -202,7 +203,7 @@ __net_tls_build_client_hello() { # CLIENT_PRIV_PUB OUT
   __net_tls_w_u16 0x001d
   __net_tls_w_u16 32
   __net_tls_w_arr _ch_pub
-  exts+=(0x00 0x33 $(( (${#__TLS_W[@]} >> 8) & 255 )) $(( ${#__TLS_W[@]} & 255 )))
+  exts+=(0 51 $(( (${#__TLS_W[@]} >> 8) & 255 )) $(( ${#__TLS_W[@]} & 255 )))
   exts+=("${__TLS_W[@]}")
 
   ch+=($(( (${#exts[@]} >> 8) & 255 )) $(( ${#exts[@]} & 255 )))
@@ -229,8 +230,7 @@ __net_tls_open_impl() {
   ((insecure)) || [[ -n $ca_bundle ]] || { TLS_ERROR='the bash TLS engine needs a CA bundle or insecure mode'; return 1; }
   local -a client_priv client_pub
   local _tf_priv_hex
-  __crypto_randhex 32 _tf_priv_hex
-  __crypto_hex2b "$_tf_priv_hex" client_priv
+  data.bytes.random 32 client_priv
   local -a base=(9 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)
   crypto.kx.x25519 client_priv base client_pub
 
@@ -291,7 +291,7 @@ __net_tls_open_impl() {
 
   # ---- key schedule (TLS 1.3, SHA-256) ----
   local -a zeros32 empty_hash empty_ctx transcript_hash empty_msg
-  __crypto_zero 32 zeros32
+  data.array.repeat zeros32 32 0
   crypto.hash.sha256 empty_msg empty_hash
 
   local -a early_secret derived hs_secret
@@ -374,7 +374,7 @@ __net_tls_open_impl() {
           __crypto_hash_hkdf_label s_hs_secret 'finished' empty_ctx server_finished_key 32
           crypto.hash.sha256 __TLS_TRANSCRIPT server_finished_hash
           crypto.hash.hmac server_finished_key server_finished_hash expected_server_finished
-          __crypto_eq expected_server_finished msg_body || { TLS_ERROR='server Finished verification failed'; net.tcp.close "$fd"; return 1; }
+          data.bytes.eq_fast expected_server_finished msg_body || { TLS_ERROR='server Finished verification failed'; net.tcp.close "$fd"; return 1; }
           [[ ${TLS_DEBUG:-0} != 1 ]] || printf 'server Finished verified after %ds\n' "$((SECONDS-tls_started))" >&2
           __TLS_TRANSCRIPT+=("${msg[@]}")
           got_finished=1 ;;
@@ -506,14 +506,14 @@ __net_tls_exchange_impl() {
   TLS_REUSABLE=0 TLS_GOT=0
   ((__TLS_S_OPEN)) && ((!__TLS_S_EOF)) || { TLS_ERROR='no open TLS connection'; return 1; }
   local -a req out
-  __crypto_file2b "$reqf" req || { TLS_ERROR="cannot read $reqf"; return 1; }
+  data.bytes.read "$reqf" req || { TLS_ERROR="cannot read $reqf"; return 1; }
   __net_tls_send_impl req || return 1
   local start=0 hend status text lc len chunked close keep ver end p size line
   while :; do   # the header block; 1xx interim responses are kept and skipped
     if ! __net_tls_findcrlf "$start" 1; then
       (( ${#__TLS_S_BUF[@]} > 0 )) || { TLS_ERROR='the connection closed before a response'; return 1; }
       out=("${__TLS_S_BUF[@]}"); __TLS_S_BUF=()
-      __crypto_writeb out >"$respf"
+      data.bytes.write out >"$respf"
       return 0
     fi
     hend=$__net_tls_at
@@ -562,7 +562,7 @@ __net_tls_exchange_impl() {
   fi
   out=("${__TLS_S_BUF[@]:0:end}")
   __TLS_S_BUF=("${__TLS_S_BUF[@]:end}")
-  __crypto_writeb out >"$respf" || { TLS_ERROR="cannot write $respf"; return 1; }
+  data.bytes.write out >"$respf" || { TLS_ERROR="cannot write $respf"; return 1; }
   ((close)) || ((__TLS_S_EOF)) || TLS_REUSABLE=1
   return 0
 }
@@ -575,6 +575,7 @@ __net_tls_readall() { while __net_tls_fill; do :; done; }
 # connection).  Status 0 at once for an insecure session.
 __net_tls_verify_impl() {
   local skip=0 tls_started=$SECONDS
+  local -a _vi_leaf
   [[ ${1:-} == -s ]] && skip=1
   ((__TLS_S_INSECURE)) && return 0
   ((__TLS_S_VERIFIED)) && return 0
@@ -585,7 +586,10 @@ __net_tls_verify_impl() {
     }
     [[ ${TLS_DEBUG:-0} != 1 ]] || printf 'certificate chain verified after %ds\n' "$((SECONDS-tls_started))" >&2
   else
-    __crypto_x509_tls_certificate_message __TLS_S_CERT || { TLS_ERROR="${X509_ERROR:-bad Certificate message}"; return 1; }
+    # the chain was checked elsewhere (another connection, maybe another process): parse the leaf
+    # here for the key the CertificateVerify signature is checked with
+    __crypto_x509_tls_certificate_message __TLS_S_CERT && data.bytes.fromhex "${__CRYPTO_X509_PEER_HEX[0]}" _vi_leaf &&
+      __crypto_x509_cert_parse _vi_leaf || { TLS_ERROR="${X509_ERROR:-bad Certificate message}"; return 1; }
   fi
   __crypto_x509_verify_certificate_verify "$__TLS_S_CVSCHEME" __TLS_S_CVTRANS __TLS_S_CVSIG || {
     TLS_ERROR="${X509_ERROR:-CertificateVerify signature failed}"; return 1;

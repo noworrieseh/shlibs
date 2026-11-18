@@ -1,0 +1,7 @@
+shlibs.import validate._common
+
+# validate.email EMAIL   dot-atom or quoted local part, domain name or IP literal
+__validate_email() {
+    [ $# -eq 1 ] || return 2
+    __validate_isemail "$1"
+}

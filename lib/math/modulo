@@ -1,0 +1,21 @@
+shlibs.import math._common
+
+# math.modulo X DIV [OUTVAR]   the remainder of X divided by DIV, with the sign of DIV
+# (so it is never negative for a positive DIV, unlike shell %).  Decimals are allowed.
+# Status 0; 1 for an invalid or out-of-range number; 2 for a bad DIV, arguments or OUTVAR.
+# Every shell: both values are scaled integers, so shell % plus a sign correction is exact.
+__math_modulo() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __math_clear "$3"
+    local __mm_x __mm_y __mm_r
+    __math_parse "$1" __mm_x || return $?
+    __math_parse "$2" __mm_y || return $?
+    [ "$__mm_y" -ne 0 ] || return 2
+    __mm_r=$((__mm_x % __mm_y))
+    if [ "$__mm_r" -ne 0 ]; then
+        if [ "$__mm_x" -lt 0 ] && [ "$__mm_y" -gt 0 ]; then __mm_r=$((__mm_r + __mm_y)); fi
+        if [ "$__mm_x" -gt 0 ] && [ "$__mm_y" -lt 0 ]; then __mm_r=$((__mm_r + __mm_y)); fi
+    fi
+    __math_format "$__mm_r" "$3"
+}

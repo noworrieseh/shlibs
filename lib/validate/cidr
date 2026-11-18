@@ -1,0 +1,7 @@
+shlibs.import validate._common
+
+# validate.cidr PREFIX   IPv4 or IPv6 address followed by /0../32 or /0../128
+__validate_cidr() {
+    [ $# -eq 1 ] || return 2
+    __validate_iscidr "$1"
+}

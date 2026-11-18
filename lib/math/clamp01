@@ -1,0 +1,19 @@
+shlibs.import math._common
+
+# math.clamp01 X [OUTVAR]   X, or 0 when X < 0, or 1 when X > 1.  The chosen
+# argument is returned exactly as written.  Status 0; 1 for an invalid or
+# out-of-range number; 2 for bad arguments.
+__math_clamp01() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __math_clear "$2"
+    local __mc0_x
+    __math_parse "$1" __mc0_x || return $?
+    if [ "$__mc0_x" -lt 0 ]; then
+        shlibs.retvar "$2" 0
+    elif [ "$__mc0_x" -gt 1000000 ]; then
+        shlibs.retvar "$2" 1
+    else
+        shlibs.retvar "$2" "$1"
+    fi
+}

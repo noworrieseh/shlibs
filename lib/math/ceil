@@ -1,0 +1,15 @@
+shlibs.import math._common
+
+# math.ceil X [OUTVAR]   the smallest integer not less than X (towards plus infinity).
+# Status 0; 1 for a number that is out of range or not valid; 2 for bad arguments.
+# Every shell: the number is held as a scaled integer and divided with a correction for positives.
+__math_ceil() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __math_clear "$2"
+    local __mc_n
+    __math_parse "$1" __mc_n || return $?
+    local __mc_q=$((__mc_n / 1000000)) __mc_r=$((__mc_n % 1000000))
+    if [ "$__mc_n" -gt 0 ] && [ "$__mc_r" -ne 0 ]; then __mc_q=$((__mc_q + 1)); fi
+    shlibs.retvar "$2" "$__mc_q"
+}

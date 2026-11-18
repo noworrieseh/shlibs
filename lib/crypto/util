@@ -1,3 +1,4 @@
 
-# crypto.util: internal helpers for the bash 4.3+ crypto, x509 and tls modules; nothing here.
+# crypto.util: internal helpers for the zsh crypto modules (util.zsh: __crypto_zchunk); other shells
+# need none, so here it only reports that there is nothing (status 2).
 __crypto_util() { return 2; }

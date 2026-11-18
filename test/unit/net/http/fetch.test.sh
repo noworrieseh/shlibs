@@ -97,7 +97,7 @@ test_connection_refused() { net.http.fetch http://127.0.0.1:1/; assert_eq 1 $?; 
 test_bash_engine_is_reached() {
     net.http.fetch -T bash -k https://127.0.0.1:1/; assert_eq 1 $?
     case $TEST_SHELL in
-        bash) assert_eq 'failed to connect to 127.0.0.1:1' "$HTTP_ERROR" ;;
+        bash|zsh) assert_eq 'failed to connect to 127.0.0.1:1' "$HTTP_ERROR" ;;   # the pure-shell engine runs
         *)    assert_eq 'the bash TLS engine needs bash 4.3 or later' "$HTTP_ERROR" ;;
     esac
 }

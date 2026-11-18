@@ -7,10 +7,10 @@
 teardown() { net.tls.close; servers_stop; }
 body() { cmd.cat resp | sed '1,/^\r$/d'; }
 
-test_other_shells_report_status_2() { pure_bash && return 0; assert_rc 2 "net.tls.exchange req resp"; }
+test_other_shells_report_status_2() { pure_crypto && return 0; assert_rc 2 "net.tls.exchange req resp"; }
 test_several_requests_on_one_connection() {
-only_bash || return 0
-ka_ready || { skip_on bash "openssl and python3 are needed for the test server" && return 0; }
+only_pure || return 0
+ka_ready || { skip_on "$TEST_SHELL" "openssl and python3 are needed for the test server" && return 0; }
 net.tls.open 127.0.0.1 "$HTTPS_PORT" localhost '' 1; assert_eq 0 $? "$TLS_ERROR"
 rq GET /; net.tls.exchange req resp; assert_eq 0 $? "$TLS_ERROR"
 assert_eq 1 "$TLS_REUSABLE"; assert_eq 'hello from bashcurl tests' "$(body)"
@@ -24,7 +24,7 @@ rq GET /ka/close; net.tls.exchange req resp; assert_eq 0 $?
 assert_eq 0 "$TLS_REUSABLE" "Connection: close"; assert_eq "$(printf 'bye\nxx')" "$(body)"
 }
 test_no_connection() {
-only_bash || return 0
+only_pure || return 0
 net.tls.close
 : >req; net.tls.exchange req resp; assert_eq 1 $?; assert_eq 'no open TLS connection' "$TLS_ERROR"
 }
@@ -33,7 +33,7 @@ test_bad_arguments() { assert_rc 2 'net.tls.exchange req'; }
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-only_bash || return 0
+only_pure || return 0
 ka_ready || return 0
 net.tls.open 127.0.0.1 "$HTTPS_PORT" localhost '' 1 || { fail "$TLS_ERROR"; return; }
 rq GET /

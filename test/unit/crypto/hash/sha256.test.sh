@@ -27,6 +27,7 @@ test_perf() {
     h 616263 I
     case $TEST_SHELL in
         bash) _budget=6000 _n=5 ;;     # pure bash: one block, one arithmetic command per round (~1.2 ms)
+        zsh) _budget=2500 _n=5 ;;      # pure zsh: one block, one arithmetic command (~0.5 ms)
         *) _budget=50000 _n=5 ;;       # openssl
     esac
     assert_perf "$_budget" "$_n" "crypto.hash.sha256 I O"
