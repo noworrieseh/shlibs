@@ -1,8 +1,9 @@
-# sys.hostname [OUTVAR]   the machine's host name as the system reports it (uname -n; it may or may not
+# sys.hostname [OUTVAR]   the machine's host name as `uname -n` gives it (it may or may not
 # include a domain).  Status 0; 1 when it cannot be found; 2 for a bad OUTVAR.
 #
-# One process: `uname -n`.  (Shell variables like HOSTNAME/HOST can differ from the system name.)
-__sys_hostname() {
+# Portable fallback: one process, `uname -n`.  bash and zsh use their shell variable first
+# (see hostname.bash and hostname.zsh), which can differ from the system name.
+__sys_hostname_uname() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
     set -- "$1" "$(command uname -n 2>/dev/null)"
     if [ -z "$2" ]; then
@@ -11,3 +12,5 @@ __sys_hostname() {
     fi
     shlibs.retvar "$1" "$2"
 }
+
+__sys_hostname() { __sys_hostname_uname "$1"; }

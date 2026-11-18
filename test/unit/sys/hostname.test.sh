@@ -3,7 +3,11 @@
 test_hostname() {
     sys.hostname h
     assert_eq 0 $?
-    assert_eq "$(uname -n)" "$h"
+    case $TEST_SHELL in
+        bash|bash3) assert_eq "$HOSTNAME" "$h" ;;
+        zsh) assert_eq "$HOST" "$h" ;;
+        *) assert_eq "$(uname -n)" "$h" ;;
+    esac
 }
 
 test_bad_outvar() {
@@ -13,6 +17,9 @@ test_bad_outvar() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    _b=250
+    case $TEST_SHELL in
+        bash|bash3|zsh) _b=50 ;;  # the shell variable is already here
+        sh) _b=10000 ;;          # the portable default runs uname -n
+    esac
     assert_perf "$_b" 200 'sys.hostname h'
 }

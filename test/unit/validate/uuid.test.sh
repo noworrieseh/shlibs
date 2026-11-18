@@ -10,6 +10,7 @@ test_values() {
 
 test_rejects() {
     for s in 550e8400-e29b-41d4-a716-44665544000 550e8400-e29b-41d4-a716-4466554400000 \
+        550e8400e29b41d4a71644665544000g \
         '{550e8400-e29b-41d4-a716-446655440000' ''; do
         assert_fails "validate.uuid '$s'" "[$s]"
     done

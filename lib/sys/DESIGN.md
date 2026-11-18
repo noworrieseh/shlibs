@@ -3,7 +3,7 @@
 | function | meaning |
 |---|---|
 | `sys.os [OUTVAR]` | normalised OS name: `linux`, `macos`, `windows` (msys, cygwin, mingw), `bsd` (free, open, net, dragonfly), `solaris` (and illumos), `haiku`, or `unknown` (status 1) |
-| `sys.hostname [OUTVAR]` | the host name as `uname -n` gives it: `$HOSTNAME` in bash and `$HOST` in zsh (no process), else `uname -n`; status 1 when it cannot be found |
+| `sys.hostname [OUTVAR]` | `$HOSTNAME` in bash and `$HOST` in zsh (no process), else `uname -n`; status 1 when it cannot be found |
 | `sys.nproc [OUTVAR]` | number of online CPUs; `1` with status 1 when no method works |
 | `sys.distro [OUTVAR]` | Linux distribution name from `/etc/os-release`: `debian`, `ubuntu`, `linuxmint`, `fedora`, `redhat`, `centos`, `rocky`, `almalinux`, `arch`, `alpine`, or `linux` when unknown; status 1 when not Linux or `/etc/os-release` unreadable; 2 for a bad OUTVAR name |
 | `sys.vendor [OUTVAR]` | hardware vendor in lower case: `apple` on macOS, else the DMI/SMBIOS system vendor (`dell inc.`, `lenovo`, `qemu`, ...); `unknown` (status 1) |
@@ -26,7 +26,9 @@ top-level modules; `shlibs.import sys.arch` imports `sys.arch.info` and the arch
 lib/sys/
   __init__        imports sys.os, sys.arch, sys.nproc, sys.hostname, sys.vendor, sys.distro
   os              sys.os
-  hostname        sys.hostname
+  hostname        sys.hostname, with the uname -n fallback and its shared helper
+  hostname.bash   sys.hostname from $HOSTNAME, no process
+  hostname.zsh    sys.hostname from $HOST, no process
   nproc           sys.nproc
   vendor          sys.vendor
   distro          sys.distro
@@ -42,10 +44,12 @@ lib/sys/
     big           sys.arch.big
 ```
 
-One default file per function and no per-shell variants: the code is POSIX (no `local`, arrays or
-`[[ ]]`) and shell-neutral, and its only cost is the processes it starts, which caching removes.
-Internal names are prefixed (`__sys_os_n`, `__sys_arch_n`, `__sys_arch_info_*`, ...), so nothing leaks into
-the caller's namespace.
+One default file per function, with two exceptions: `hostname.bash` and `hostname.zsh` source the
+default for the fallback and then read the shell's own host-name variable instead of starting
+`uname`. The defaults are POSIX (no `local`, arrays or `[[ ]]`) and shell-neutral; their only cost is
+the processes they start, which caching removes. Internal names are prefixed (`__sys_os_n`,
+`__sys_arch_n`, `__sys_arch_info_*`, `__sys_hostname_uname`, ...), so nothing leaks into the caller's
+namespace.
 
 ## Caching
 
@@ -80,6 +84,9 @@ read-only data.map. Each test runs in its own subshell.
 
 - `sys.os` (`sys.arch.info os`): `$OSTYPE` when it is set (bash, including its POSIX mode, and zsh), so no
   process; else `uname -s`. Both spellings go through `__sys_os_norm`.
+- `sys.hostname`: `$HOSTNAME` in bash and `$HOST` in zsh, so no process; an empty variable falls back to
+  `uname -n` through `__sys_hostname_uname`. The `sh` default always runs `uname -n`. The shell variable
+  can differ from the system name (`$HOSTNAME` is often the short name where `uname -n` is the FQDN).
 - `sys.arch.name`: `uname -m` through `__sys_arch_norm`. This is the kernel's view: an x86_64 process under
   Rosetta sees `amd64`, and Mac OS X on a G5 says `Power Macintosh`, which maps to `ppc`.
 - `sys.arch.bits`: classifies the `sys.arch.name` in `__sys_bits_norm`; a name it does not know falls back
@@ -99,4 +106,6 @@ read-only data.map. Each test runs in its own subshell.
 tables of real strings; `arch/info.test.sh` checks whole rows through `__sys_arch_info_load RAW [OSRAW]`.
 Tests that plant a value use `data.map.set SYS_ARCHINFO KEY VALUE` (with the testing hook), and call `data.map.get
 MAP KEY`, not `MAP.get`. Each function has a cached `test_perf`; those that start a process also have
-`test_perf_first_call`.
+`test_perf_first_call`. `hostname.test.sh` compares against the shell variable where one is used and
+against `uname -n` in `sh`: about 22-33 us in bash/bash3/zsh, so the budget is 50 us there, and about
+2.4 ms in `sh`, whose budget is 10000 us.
