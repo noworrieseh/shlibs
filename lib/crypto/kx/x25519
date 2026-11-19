@@ -1,5 +1,5 @@
 
-shlibs.import crypto.util data.bytes.valid data.array.clear data.array.push
+shlibs.import crypto.util data.bytes.valid data.bytes.fromwords
 
 # crypto.kx.x25519 SCALAR U OUT   X25519 (RFC 7748): SCALAR times the point U, 32 bytes each
 #
@@ -148,7 +148,7 @@ __crypto_kx_x25519() {
   [ ${#_x_b[@]} -eq 32 ] || return 2
 
   local "${__CRYPTO_KX_X25519_VARS[@]}"
-  local _x_t _x_i _x_e _x_w
+  local _x_t _x_i _x_e
   local _x_e0=${__CRYPTO_KX_X25519_STEP[0]} _x_e1=${__CRYPTO_KX_X25519_STEP[1]}
 
   ((_u0=(_x_b[0]|_x_b[1]<<8|_x_b[2]<<16|_x_b[3]<<24)&67108863,
@@ -186,12 +186,7 @@ __crypto_kx_x25519() {
     _o7+=_o6>>26, _o6&=67108863, _o8+=_o7>>25, _o7&=33554431, _o9+=_o8>>26, _o8&=67108863,
     _o9&=33554431, 1))
 
-  local -a _x_r=()
-  for _x_w in "$((_o0 | _o1 << 26 | _o2 << 51))" "$((_o2 >> 13 | _o3 << 13 | _o4 << 38))" \
-              "$((_o5 | _o6 << 25 | _o7 << 51))" "$((_o7 >> 13 | _o8 << 12 | _o9 << 38))"; do
-    _x_r+=("$((_x_w & 255))" "$((_x_w >> 8 & 255))" "$((_x_w >> 16 & 255))" "$((_x_w >> 24 & 255))"
-           "$((_x_w >> 32 & 255))" "$((_x_w >> 40 & 255))" "$((_x_w >> 48 & 255))" "$((_x_w >> 56 & 255))")
-  done
-  data.array.clear "$3"
-  data.array.push "$3" "${_x_r[@]}"
+  data.bytes.fromwords 8 "$3" le \
+    "$((_o0 | _o1 << 26 | _o2 << 51))" "$((_o2 >> 13 | _o3 << 13 | _o4 << 38))" \
+    "$((_o5 | _o6 << 25 | _o7 << 51))" "$((_o7 >> 13 | _o8 << 12 | _o9 << 38))"
 }

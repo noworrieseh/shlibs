@@ -1,6 +1,7 @@
 
 # Hash functions on byte arrays (data.bytes): SHA-256, SHA-384, HMAC-SHA256 and HKDF-SHA256.
 
+shlibs.import crypto.hash.md_pad
 shlibs.import crypto.hash.sha256
 shlibs.import crypto.hash.sha384
 shlibs.import crypto.hash.hmac

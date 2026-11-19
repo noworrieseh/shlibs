@@ -11,6 +11,7 @@
 # the per-round expressions of sha256.bash in zsh, and 2.5 times faster than bash.
 # The expression relies on C precedence (c_precedences) and indexes _m from 0 (ksh_arrays).
 . "${SHLIBS_LIB}/crypto/hash/sha256.bash"
+shlibs.import crypto.hash.md_pad
 
 __CRYPTO_HASH_SHA256_BLOCK=
 
@@ -50,20 +51,13 @@ __crypto_hash_sha256() { # IN OUT
   [[ $# -eq 2 ]] || return 2
   setopt localoptions noksharrays    # until the input is copied: under ksh_arrays ${(P)1} is one element
   # every local starts with "_" so that none can shadow the caller's IN or OUT array
-  local -a _m=("${(@P)1}") _r
+  local -a _m=("${(@P)1}")
   setopt ksharrays cprecedences
   [[ -n $__CRYPTO_HASH_SHA256_BLOCK ]] || __crypto_hash_sha256_init
   local -i _i _n _o _t _X _Y _a _b _c _d _e _f _g _h _w0 _w1 _w2 _w3 _w4 _w5 _w6 _w7 _w8 _w9 _w10 _w11 _w12 _w13 _w14 _w15
   local -i _H0=0x6a09e667 _H1=0xbb67ae85 _H2=0x3c6ef372 _H3=0xa54ff53a _H4=0x510e527f _H5=0x9b05688c _H6=0x1f83d9ab _H7=0x5be0cd19
-  local _x
-  # padding: 0x80, zeros up to 8 bytes short of a block (one command), then the bit length as 64 bits
-  _n=$(( ${#_m[@]} * 8 ))
-  _t=$(( (55 - ${#_m[@]} % 64 + 64) % 64 ))
-  _m+=(128 ${(s::)${(l:_t::0:)}})
-  for ((_i = 56; _i >= 0; _i -= 8)); do _m+=($(( _n >> _i & 255 ))); done
+  # padding: 0x80, zeros up to 8 bytes short of a block, then the bit length as 64 bits
+  crypto.hash.md_pad _m 64 8 || return 2
   for ((_o = 0, _n = ${#_m[@]}; _o < _n; _o += 64)); do ((__CRYPTO_HASH_SHA256_BLOCK)); done
-  for _x in _H0 _H1 _H2 _H3 _H4 _H5 _H6 _H7; do
-    _r+=($(( $_x >> 24 )) $(( $_x >> 16 & 255 )) $(( $_x >> 8 & 255 )) $(( $_x & 255 )))
-  done
-  set -A "$2" "${_r[@]}"
+  data.bytes.fromwords 4 "$2" be "$(( _H0 ))" "$(( _H1 ))" "$(( _H2 ))" "$(( _H3 ))" "$(( _H4 ))" "$(( _H5 ))" "$(( _H6 ))" "$(( _H7 ))"
 }

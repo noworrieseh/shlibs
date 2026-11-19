@@ -10,6 +10,7 @@ shlibs.import data.bytes._common
 shlibs.import data.bytes.valid
 shlibs.import data.bytes.fromhex
 shlibs.import data.bytes.tohex
+shlibs.import data.bytes.fromwords
 shlibs.import data.bytes.fromstr
 shlibs.import data.bytes.tostr
 shlibs.import data.bytes.read

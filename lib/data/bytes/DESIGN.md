@@ -23,6 +23,7 @@ data. Adapted from `bash_data.sh` (its `tb_*` functions), which was bash 4.3-onl
 | `data.bytes.calcsize FORMAT [OUTVAR]` | the size FORMAT describes | default only |
 | `data.bytes.pack FORMAT ARRAYVAR [VALUE...]` | values to bytes, like Python's `struct.pack` | default only |
 | `data.bytes.unpack FORMAT ARRAYVAR OUTARRAY [OFFSET]` | bytes to values from OFFSET, like `struct.unpack_from` | default only |
+| `data.bytes.fromwords WIDTH OUTVAR [ENDIAN] WORD...` | decimal words to bytes (WIDTH 4 or 8; ENDIAN `be` default or `le`) | `fromwords.bash` (nameref, bash 4.3+), `fromwords.zsh`, default (`str.words`) |
 
 `str.base64enc` and `str.base64dec` (lib/str) are the string forms of `b64enc` and `b64dec`.
 
@@ -51,6 +52,14 @@ is big-endian). Then items, each an optional count and a code, with white space 
 
 `pack` checks every value against its type's range and the number of values against the format (status
 2). Unlike Python, a `c` or `s` that `unpack` reads stops at a NUL, since a variable cannot hold one.
+
+`fromwords` is the words-to-bytes counterpart used where the caller already has words: WIDTH is bytes per
+word, ENDIAN is `be` (default) or `le`, and every WORD is a decimal integer in `math.int64`'s range, used
+modulo 2^(8*WIDTH) (a negative 64-bit word gives its two's-complement bytes). The output array is written
+only after every word validates, so a failed call leaves it alone. On Apple silicon, eight 32-bit words
+cost about 0.9 ms (bash), 0.7 ms (zsh), 1.7 ms (bash 3.2) and 2.1 ms (sh), including the test's reset.
+This is the shared serialization for one-off outputs such as a hash digest; a per-block hot path like
+GCM's ciphertext still appends its bytes inline rather than calling a function per block.
 
 ## How it is built
 

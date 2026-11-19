@@ -1,0 +1,32 @@
+shlibs.import shlibs.isvarname str.words math.int64
+
+__data_bytes_fromwords() {
+    [ $# -ge 2 ] || return 2
+    case $1 in 4|8) ;; *) return 2 ;; esac
+    shlibs.isvarname "$2" || return 2
+    local __dbfw_width=$1 __dbfw_out=$2 __dbfw_end=be __dbfw_v __dbfw_s __dbfw_r=
+    case ${3:-} in
+        be|le) __dbfw_end=$3; shift 3 ;;
+        *) shift 2 ;;
+    esac
+    for __dbfw_v do
+        math.int64 "$__dbfw_v" __dbfw_v || return 2
+        if [ "$__dbfw_width" -eq 4 ]; then
+            __dbfw_v=$(( $__dbfw_v & 0xffffffff ))
+        fi
+        if [ "$__dbfw_end" = be ]; then
+            __dbfw_s=$((8 * (__dbfw_width - 1)))
+            while [ "$__dbfw_s" -ge 0 ]; do
+                __dbfw_r="$__dbfw_r $(( ($__dbfw_v >> __dbfw_s) & 255 ))"
+                __dbfw_s=$((__dbfw_s - 8))
+            done
+        else
+            __dbfw_s=0
+            while [ "$__dbfw_s" -lt $((8 * __dbfw_width)) ]; do
+                __dbfw_r="$__dbfw_r $(( ($__dbfw_v >> __dbfw_s) & 255 ))"
+                __dbfw_s=$((__dbfw_s + 8))
+            done
+        fi
+    done
+    str.words "$__dbfw_r" "$__dbfw_out"
+}

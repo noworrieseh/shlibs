@@ -19,6 +19,7 @@ crypto.aead.gcmseal`).
 | `crypto.hash.sha384 IN OUT` | SHA-384 (48 bytes) | `hash/sha384`: portable pure shell |
 | `crypto.hash.hmac KEY MSG OUT` | HMAC-SHA256 | `hash/hmac`: portable pure shell |
 | `crypto.hash.hkdf SALT IKM INFO LENGTH OUT` | HKDF-SHA256 (RFC 5869) | `hash/hkdf`: portable pure shell |
+| `crypto.hash.md_pad ARRAY BLOCK LENBYTES` | append Merkle-Damgard padding (BLOCK 64/128, LENBYTES 8/16) | `hash/md_pad`: portable pure shell |
 | `crypto.cipher.aes KEY BLOCK OUT` | AES-128, one 16-byte block, encryption only | `cipher/aes`: portable pure shell |
 | `crypto.aead.gcmseal KEY IV AAD PT OUT TAG` | AES-128-GCM encryption; 16-byte tag in TAG | `aead/gcmseal`: portable pure shell |
 | `crypto.aead.gcmopen KEY IV AAD CT TAG OUT` | AES-128-GCM decryption; status 1 for a bad tag | `aead/gcmopen`: portable pure shell |
@@ -49,8 +50,8 @@ functions, whose bash and zsh files use the same techniques: `fromhex`, `tohex`,
 callers left. The signature checks that compare arrays of limbs (above 255, so not bytes) use
 `__crypto_sig_limbs_eq`, one string comparison. Internal steps are also functions, prefixed by their group:
 `__crypto_hash_hkdf_extract`, `__crypto_hash_hkdf_expand`, `__crypto_hash_hkdf_label` (TLS 1.3
-HKDF-Expand-Label), `__crypto_hash_copy_in` and `__crypto_hash_copy_out` in hash/_common (the portable
-hash defaults' proxy/native bridge), `__crypto_cipher_aes_expandw` (key schedule as 44 words), and
+HKDF-Expand-Label), `__crypto_hash_copy_in` in hash/_common (the portable hash defaults' input bridge),
+`__crypto_cipher_aes_expandw` (key schedule as 44 words), and
 `__crypto_aead_gcm_crypt` and `__crypto_aead_gcm_decrypt` (both through `__crypto_aead_gcm_core`).
 
 ## Decisions
@@ -62,8 +63,20 @@ hash defaults' proxy/native bridge), `__crypto_cipher_aes_expandw` (key schedule
   Where `data.bytes.*` writes its `NAME__a_N` representation, the crypto defaults convert at the
   boundary. `hash/_common` holds the two copy helpers the hash defaults share; it accepts either the
   proxy form or a native array on input and writes both on output, so callers can use either. The
-  portable defaults cost about 2.1 ms for SHA-256, 3.0 ms for SHA-384 and 8 ms for HMAC-SHA256 in sh
-  (bash 3.2 POSIX mode, Apple silicon), against 1.2 ms, 1.8 ms and 4.7 ms in the pure-bash files.
+   portable defaults cost about 2.1 ms for SHA-256, 3.0 ms for SHA-384 and 8 ms for HMAC-SHA256 in sh
+   (bash 3.2 POSIX mode, Apple silicon), against 1.2 ms, 1.8 ms and 4.7 ms in the pure-bash files.
+- **Merkle-Damgard padding is shared.** SHA-256 and SHA-384 used six copies of the same 0x80/zeros/
+  bit-length rule. `crypto.hash.md_pad ARRAY BLOCK LENBYTES` is the public form, and all six SHA files
+  call it on their native message array; there is no proxy/native bridge in this module. For a 3-byte
+   message it costs about 0.2 ms (bash), 0.06 ms (zsh), 0.7 ms (bash 3.2) and 0.7 ms (sh), including
+   the test's array reset.
+- **Digest serialization is shared too.** The six SHA files used their own big-endian loops to turn
+  `_H` into the digest. They now call `data.bytes.fromwords 4|8 OUT be ...` straight into the caller's
+  array; it validates each word with `math.int64` and writes the byte array once, so a failed call leaves
+  OUT alone and the old output bridge is gone. X25519's four little-endian words use the same function
+  with `le`. GCM's per-block bytes are still appended inline: a function call for every 16-byte block
+  would cost more than the block's own arithmetic, and AES's round-key bytes are read as scalars in the
+  cipher's hot loop.
 - **data.bytes, with unchecked forms for hot paths.** The byte helpers were once bashcurl's own, in
   util.bash, because `data.bytes` validated every array byte by byte. Its bash and zsh files now check
   a whole array in one or two expansions, so the crypto, x509 and tls code uses `data.bytes`, and
@@ -131,7 +144,8 @@ functions that only pass names on) and writes again only the functions that read
 | file | shared from the `.bash` file | written for zsh |
 |---|---|---|
 | `util.zsh` | nothing | `__crypto_zchunk` (below); the porter used by `asn1`, `sig` and `x509` (above) |
-| `hash/sha256.zsh`, `hash/sha384.zsh` | the round constants | the whole hash: one generated expression per block (below) |
+| `hash/md_pad.zsh` | nothing | the padding function: zero bytes in one `${(l:N::0:)}` expansion |
+| `hash/sha256.zsh`, `hash/sha384.zsh` | the round constants, the padding helper | the whole hash: one generated expression per block (below) |
 | `hash/hmac.zsh`, `hash/hkdf.zsh` | the zero block; `__crypto_hash_hkdf` | `hmac`, `hmac256`; `hkdf_extract`, `hkdf_expand`, `hkdf_label` |
 | `cipher/aes.zsh` | S-box text, round constants, `xtime`, the encryption generator (`ttable_init`, run under zsh's options) | `aes_init`, `expandw`, `expand` (the word schedule as bytes), `block`, `aes`; `block1` (unused) is removed |
 | `aead/gcmseal.zsh`, `aead/gcmopen.zsh` | the reduction table, the GHASH generator (`gcm_init`, run under zsh's options), `gcm_crypt`, `gcm_decrypt`, `gcmseal`; all of gcmopen.bash | `gcm_core` |
@@ -176,17 +190,19 @@ How they differ from bash, and why:
   faster than running sha256.bash's per-round expressions in zsh (4 KB: 24 ms against 39 ms).
 - **zsh tools**: `data.bytes.read` reads the file in one go with `zsh/mapfile` (`cat` if the module is
   missing) and `data.bytes.random` with `sysread` from `zsh/system`; both turn the text into bytes with
-  `data.bytes.fromstr`'s one printf over all its characters (`"'"${^chars}`), NUL bytes included; padding is one `${(l:N::0:)}` expansion
-  split into digits; the x25519 inversion runs each step with `repeat`.
+   `data.bytes.fromstr`'s one printf over all its characters (`"'"${^chars}`), NUL bytes included;
+   padding (now `crypto.hash.md_pad`) is one `${(l:N::0:)}` expansion split into digits; the x25519
+   inversion runs each step with `repeat`.
 
 Measured on Apple silicon (zsh 5.9, bash 5.3), per call:
 
 | | zsh | bash |
 |---|---|---|
-| sha256, 3 bytes / 4 KB | 0.5 ms / 24 ms | 1.2 ms / 65 ms |
-| sha384, 3 bytes / 4 KB | 0.7 ms / 18 ms | 1.8 ms / 46 ms |
-| hmac (sha256) | 1.6 ms | 4.7 ms |
-| hkdf, 42 bytes | 5 ms | 14 ms |
+| sha256, 3 bytes / 4 KB | 1.2 ms / 25 ms | 2.4 ms / 65 ms |
+| sha384, 3 bytes / 4 KB | 1.9 ms / 22 ms | 2.8 ms / 47 ms |
+| hmac (sha256) | 3.3 ms | 6.7 ms |
+| hkdf, 42 bytes | 6.6 ms | 13.7 ms |
+| data.bytes.fromwords, 8 words | 0.7 ms | 0.9 ms |
 | aes (key schedule + one block) | 0.36 ms | 0.40 ms |
 | gcmseal, one block / 4 KB | 1.0 ms / 77 ms | 1.2 ms / 93 ms |
 | x25519 | 72 ms | 127 ms |

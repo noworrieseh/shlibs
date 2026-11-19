@@ -5,7 +5,7 @@
 #if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hash/sha384"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.util math.int64hex data.array.map
+shlibs.import crypto.util crypto.hash.md_pad math.int64hex data.array.map data.bytes.fromwords
 
 # ---------------------------------------------------------------------------
 # SHA-384 (SHA-512 compression with the SHA-384 IV and 384-bit output)
@@ -74,11 +74,7 @@ __crypto_hash_sha384() { # IN OUT
   local -a _H=("${__CRYPTO_HASH_SHA384_IV[@]}")
   # padding: 0x80, zeros up to 16 bytes short of a block, then the bit length as 128 bits
   # (its top 64 bits are always zero here)
-  _n=$(( ${#_m[@]} * 8 ))
-  _m+=(128)
-  while (( ${#_m[@]} % 128 != 112 )); do _m+=(0); done
-  _m+=(0 0 0 0 0 0 0 0)
-  for ((_i = 56; _i >= 0; _i -= 8)); do _m+=("$(( _n >> _i & 255 ))"); done
+  crypto.hash.md_pad _m 128 16 || return 2
 
   for ((_o = 0, _n = ${#_m[@]}; _o < _n; _o += 128)); do
     ((_a=_H[0], _b=_H[1], _c=_H[2], _d=_H[3], _e=_H[4], _f=_H[5], _g=_H[6], _h=_H[7], 1))
@@ -91,8 +87,5 @@ __crypto_hash_sha384() { # IN OUT
     done
     ((_H[0]+=_a, _H[1]+=_b, _H[2]+=_c, _H[3]+=_d, _H[4]+=_e, _H[5]+=_f, _H[6]+=_g, _H[7]+=_h, 1))
   done
-  _s384_out=()
-  for ((_i = 0; _i < 6; _i++)); do
-    for ((_j = 56; _j >= 0; _j -= 8)); do _s384_out+=("$(( _H[_i] >> _j & 255 ))"); done
-  done
+  data.bytes.fromwords 8 "$2" be "${_H[@]:0:6}"
 }

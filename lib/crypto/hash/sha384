@@ -1,4 +1,4 @@
-shlibs.import crypto.hash._common math.int64hex data.array.map
+shlibs.import crypto.hash._common crypto.hash.md_pad math.int64hex data.array.map data.bytes.fromwords
 
 data.array.map __CRYPTO_HASH_SHA384_K math.int64hex \
   428a2f98d728ae22 7137449123ef65cd b5c0fbcfec4d3b2f e9b5dba58189dbbc \
@@ -41,17 +41,13 @@ __crypto_hash_sha384() {
   shlibs.isvarname "$1" || return 2
   shlibs.isvarname "$2" || return 2
   local _i _j _n _o _t _x _y _a _b _c _d _e _f _g _h
-  local -a _m _w _H _out
+  local -a _m _w _H _h6=()
+  local _s384_i
   _m=()
   _w=()
-  _out=()
   _H=("${__CRYPTO_HASH_SHA384_IV[@]}")
   __crypto_hash_copy_in "$1" _m || return 2
-  _n=$(( ${#_m[@]} * 8 ))
-  _m+=(128)
-  while (( ${#_m[@]} % 128 != 112 )); do _m+=(0); done
-  _m+=(0 0 0 0 0 0 0 0)
-  for ((_i = 56; _i >= 0; _i -= 8)); do _m+=("$(( _n >> _i & 255 ))"); done
+  crypto.hash.md_pad _m 128 16 || return 2
 
   for ((_o = 0, _n = ${#_m[@]}; _o < _n; _o += 128)); do
     ((_a=_H[0], _b=_H[1], _c=_H[2], _d=_H[3], _e=_H[4], _f=_H[5], _g=_H[6], _h=_H[7], 1))
@@ -64,8 +60,8 @@ __crypto_hash_sha384() {
     done
     ((_H[0]+=_a, _H[1]+=_b, _H[2]+=_c, _H[3]+=_d, _H[4]+=_e, _H[5]+=_f, _H[6]+=_g, _H[7]+=_h, 1))
   done
-  for ((_i = 0; _i < 6; _i++)); do
-    for ((_j = 56; _j >= 0; _j -= 8)); do _out+=("$(( _H[_i] >> _j & 255 ))"); done
+  for ((_s384_i = 0; _s384_i < 6; _s384_i++)); do
+    _h6+=("${_H[_s384_i]}")
   done
-  __crypto_hash_copy_out _out "$2"
+  data.bytes.fromwords 8 "$2" be "${_h6[@]}"
 }

@@ -12,6 +12,7 @@
 #     block is one command.
 # The expression relies on C precedence (c_precedences) and indexes _m from 0 (ksh_arrays).
 . "${SHLIBS_LIB}/crypto/hash/sha384.bash"
+shlibs.import crypto.hash.md_pad
 
 __CRYPTO_HASH_SHA384_BLOCK=
 
@@ -64,7 +65,7 @@ __crypto_hash_sha384() { # IN OUT
   [[ $# -eq 2 ]] || return 2
   setopt localoptions noksharrays    # until the input is copied: under ksh_arrays ${(P)1} is one element
   # every local starts with "_" so that none can shadow the caller's IN or OUT array
-  local -a _m=("${(@P)1}") _r
+  local -a _m=("${(@P)1}")
   setopt ksharrays cprecedences
   [[ -n $__CRYPTO_HASH_SHA384_BLOCK ]] || __crypto_hash_sha384_init
   local -i _i _n _o _t _a _b _c _d _e _f _g _h _w0 _w1 _w2 _w3 _w4 _w5 _w6 _w7 _w8 _w9 _w10 _w11 _w12 _w13 _w14 _w15
@@ -72,17 +73,10 @@ __crypto_hash_sha384() { # IN OUT
   local -i _H0=${__CRYPTO_HASH_SHA384_IV[0]} _H1=${__CRYPTO_HASH_SHA384_IV[1]} _H2=${__CRYPTO_HASH_SHA384_IV[2]}
   local -i _H3=${__CRYPTO_HASH_SHA384_IV[3]} _H4=${__CRYPTO_HASH_SHA384_IV[4]} _H5=${__CRYPTO_HASH_SHA384_IV[5]}
   local -i _H6=${__CRYPTO_HASH_SHA384_IV[6]} _H7=${__CRYPTO_HASH_SHA384_IV[7]}
-  local _x
   # padding: 0x80, zeros up to 16 bytes short of a block, then the bit length as 128 bits (its
-  # top 64 bits are always zero here); the zeros are one command
-  _n=$(( ${#_m[@]} * 8 ))
-  _t=$(( (111 - ${#_m[@]} % 128 + 128) % 128 + 8 ))
-  _m+=(128 ${(s::)${(l:_t::0:)}})
-  for ((_i = 56; _i >= 0; _i -= 8)); do _m+=($(( _n >> _i & 255 ))); done
+  # top 64 bits are always zero here)
+  crypto.hash.md_pad _m 128 16 || return 2
 
   for ((_o = 0, _n = ${#_m[@]}; _o < _n; _o += 128)); do ((__CRYPTO_HASH_SHA384_BLOCK)); done
-  for _x in _H0 _H1 _H2 _H3 _H4 _H5; do
-    for ((_i = 56; _i >= 0; _i -= 8)); do _r+=($(( $_x >> _i & 255 ))); done
-  done
-  set -A "$2" "${_r[@]}"
+  data.bytes.fromwords 8 "$2" be "$_H0" "$_H1" "$_H2" "$_H3" "$_H4" "$_H5"
 }

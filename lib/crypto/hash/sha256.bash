@@ -5,7 +5,7 @@
 #if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hash/sha256"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.util data.bytes.fromhex data.bytes.tohex
+shlibs.import crypto.util crypto.hash.md_pad data.bytes.fromwords
 
 # ---------------------------------------------------------------------------
 # SHA-256
@@ -52,10 +52,7 @@ __crypto_hash_sha256() { # IN OUT
   local -a _m=("${_s_in[@]}") _w=()
   local -a _H=(0x6a09e667 0xbb67ae85 0x3c6ef372 0xa54ff53a 0x510e527f 0x9b05688c 0x1f83d9ab 0x5be0cd19)
   # padding: 0x80, zeros up to 8 bytes short of a block, then the bit length as 64 bits
-  _n=$(( ${#_m[@]} * 8 ))
-  _m+=(128)
-  while (( ${#_m[@]} % 64 != 56 )); do _m+=(0); done
-  for ((_i = 56; _i >= 0; _i -= 8)); do _m+=("$(( _n >> _i & 255 ))"); done
+  crypto.hash.md_pad _m 64 8 || return 2
 
   for ((_o = 0, _n = ${#_m[@]}; _o < _n; _o += 64)); do
     ((_a=_H[0], _b=_H[1], _c=_H[2], _d=_H[3], _e=_H[4], _f=_H[5], _g=_H[6], _h=_H[7], 1))
@@ -68,19 +65,5 @@ __crypto_hash_sha256() { # IN OUT
     ((_H[0]=_H[0]+_a&0xffffffff, _H[1]=_H[1]+_b&0xffffffff, _H[2]=_H[2]+_c&0xffffffff, _H[3]=_H[3]+_d&0xffffffff,
       _H[4]=_H[4]+_e&0xffffffff, _H[5]=_H[5]+_f&0xffffffff, _H[6]=_H[6]+_g&0xffffffff, _H[7]=_H[7]+_h&0xffffffff, 1))
   done
-  _s_out=()
-  for ((_i = 0; _i < 8; _i++)); do
-    _s_out+=("$(( _H[_i] >> 24 ))" "$(( _H[_i] >> 16 & 255 ))" "$(( _H[_i] >> 8 & 255 ))" "$(( _H[_i] & 255 ))")
-  done
-}
-
-__crypto_hash_sha256hex() { # HEX [OUT]
-  local -a _sin _sout
-  data.bytes.fromhex "$1" _sin
-  __crypto_hash_sha256 _sin _sout
-  if [[ -n ${2:-} ]]; then
-    data.bytes.tohex _sout "$2"
-  else
-    local _shex; data.bytes.tohex _sout _shex; printf '%s' "$_shex"
-  fi
+  data.bytes.fromwords 4 "$2" be "${_H[@]}"
 }

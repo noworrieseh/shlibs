@@ -5,7 +5,7 @@
 #if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/kx/x25519"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.util
+shlibs.import crypto.util data.bytes.fromwords
 
 # ---------------------------------------------------------------------------
 # X25519 (RFC 7748): Montgomery ladder over GF(2^255-19)
@@ -230,11 +230,7 @@ __crypto_kx_x25519() { # SCALAR U OUT
     _o9&=33554431, 1))
 
   # limbs -> four 64-bit words (bits shifted out at the top are meant to go) -> 32 bytes
-  local -a _x_r=()
-  for _x_w in "$((_o0 | _o1 << 26 | _o2 << 51))" "$((_o2 >> 13 | _o3 << 13 | _o4 << 38))" \
-              "$((_o5 | _o6 << 25 | _o7 << 51))" "$((_o7 >> 13 | _o8 << 12 | _o9 << 38))"; do
-    _x_r+=("$((_x_w & 255))" "$((_x_w >> 8 & 255))" "$((_x_w >> 16 & 255))" "$((_x_w >> 24 & 255))"
-           "$((_x_w >> 32 & 255))" "$((_x_w >> 40 & 255))" "$((_x_w >> 48 & 255))" "$((_x_w >> 56 & 255))")
-  done
-  _x_out=("${_x_r[@]}")
+  data.bytes.fromwords 8 "$3" le \
+    "$((_o0 | _o1 << 26 | _o2 << 51))" "$((_o2 >> 13 | _o3 << 13 | _o4 << 38))" \
+    "$((_o5 | _o6 << 25 | _o7 << 51))" "$((_o7 >> 13 | _o8 << 12 | _o9 << 38))"
 }

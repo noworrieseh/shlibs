@@ -32,11 +32,11 @@ __crypto_kx_x25519_init() {
 __crypto_kx_x25519() { # SCALAR U OUT
   [[ $# -eq 3 ]] || return 2
   setopt localoptions noksharrays
-  local -a _x_s=("${(@P)1}") _x_b=("${(@P)2}") _x_r
+  local -a _x_s=("${(@P)1}") _x_b=("${(@P)2}")
   setopt ksharrays cprecedences
   [[ -n ${__CRYPTO_KX_X25519_STEP[0]:-} ]] || __crypto_kx_x25519_init
   local -i "${__CRYPTO_KX_X25519_VARS[@]}"
-  local -i _x_t _x_i _x_w
+  local -i _x_t _x_i
   local _x_e _x_e0=${__CRYPTO_KX_X25519_STEP[0]} _x_e1=${__CRYPTO_KX_X25519_STEP[1]}
 
   # the point's u coordinate, little-endian bytes -> limbs (bit 255 is ignored; a value >= p needs
@@ -81,10 +81,7 @@ __crypto_kx_x25519() { # SCALAR U OUT
     _o9&=33554431, 1))
 
   # limbs -> four 64-bit words (bits shifted out at the top are meant to go) -> 32 bytes
-  for _x_w in $((_o0 | _o1 << 26 | _o2 << 51)) $((_o2 >> 13 | _o3 << 13 | _o4 << 38)) \
-              $((_o5 | _o6 << 25 | _o7 << 51)) $((_o7 >> 13 | _o8 << 12 | _o9 << 38)); do
-    _x_r+=($((_x_w & 255)) $((_x_w >> 8 & 255)) $((_x_w >> 16 & 255)) $((_x_w >> 24 & 255))
-           $((_x_w >> 32 & 255)) $((_x_w >> 40 & 255)) $((_x_w >> 48 & 255)) $((_x_w >> 56 & 255)))
-  done
-  set -A "$3" "${_x_r[@]}"
+  data.bytes.fromwords 8 "$3" le \
+    "$((_o0 | _o1 << 26 | _o2 << 51))" "$((_o2 >> 13 | _o3 << 13 | _o4 << 38))" \
+    "$((_o5 | _o6 << 25 | _o7 << 51))" "$((_o7 >> 13 | _o8 << 12 | _o9 << 38))"
 }
