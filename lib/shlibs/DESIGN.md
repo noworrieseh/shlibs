@@ -28,6 +28,8 @@ ksh yet. Making it POSIX is a separate job from the libraries.
 | `shlibs.setting KEY DEFAULT [DESC]`, `shlibs.set KEY VALUE`, `shlibs.get KEY [OUTVAR]`, `shlibs.reset KEY`, `shlibs.settings [LIB]` | module defaults a script can change once instead of on every call (see Settings below) |
 | `shlibs.bashbefore MAJOR [MINOR]` | status 0 when the shell is bash older than MAJOR.MINOR (1 otherwise, and outside bash): the guard every `.bash` file that needs a newer bash starts with, `if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/lib/func"; return; fi`, run once at source time; imported right after `isvarname`, before any `.bash` module |
 | `shlibs.optionuse OPT...` / `shlibs.optiondone` | turn shell options on and put them back; per-shell files (`.bash`, `.zsh`, `.ksh`) and a POSIX default that handles `set -o` options only (no shopt in sh; one subshell per call) |
+| `shlibs.export SOURCE SHELL FILE` | write FILE, a standalone script for SHELL (`bash`, `zsh`, `sh`) holding SOURCE (a module, which FILE runs with its arguments, or a script that loads shlibs) and every library file it needs; `-` prints it. Not imported by `__init__`: `cmd.shlibs` imports it for `shlibs export`. See "Standalone scripts" below |
+| `shlibs.bundled FILE [OUTVAR]` | the text of a library file (`$SHLIBS_LIB/...`) when the code runs from such a script and carries FILE; status 1 otherwise (always, outside one). For code that reads a library file as data: `docopt.read` |
 | `shlibs.pwd`, `shlibs.realpath`, `shlibs.which`, `shlibs.parentshell`, `shlibs.running` | small helpers used by the loader and the command line (`fs.path.pwd/basename/dirname/realpath` are the public path functions) |
 
 ## `shlibs.compat`
@@ -147,6 +149,62 @@ shlibs does not load docopt.
 `shlibs.realpath` runs in a subshell; scripts should use `fs.path.realpath` (lib/fs/path), which needs none and
 also follows a symlink in the last component. It now handles a bare file name and reports a missing
 directory on stderr with status 1 (it used zsh's `print`).
+
+## Standalone scripts: `shlibs export`
+
+```sh
+./shlibs export cmd/curl bash curl.bash        # curl.bash ARGS is cmd.curl ARGS, without shlibs
+./shlibs export ./myscript zsh myscript.zsh     # a script that loads shlibs, made standalone
+./shlibs export data.map sh map.sh              # a library: a file to source
+```
+
+`shlibs.export` (lib/shlibs/export) collects the files and writes the bundle; lib/shlibs/_bundle is the
+runtime it copies in, which stands in for the `shlibs` script and lib/shlibs/import.
+
+**What goes in.** A walk from the shlibs library and SOURCE (the module, or the modules a script imports):
+each module's file for SHELL as the loader would choose it, `FUNC.SHELL` *and* `FUNC` (the loader falls
+back to the default when the shell's file fails: a `.bash` file returns 1 in a bash too old for it, so a
+bash bundle runs in 3.2 as in 5.x), a library's `__init__`, and from every file the modules its
+`shlibs.import` commands name (continued lines included; an import inside a function too, though it
+runs only when called) and the library files it names after `"${SHLIBS_LIB}/"` or `"$SHLIBS_LIB/"` (files
+it sources, and files it reads, like lib/cmd/curl for its usage). An import that is not a command
+(`echo "use shlibs.import x"`) is not followed. An import whose name is computed (`shlibs.import "$x"`)
+cannot be: it is reported on stderr, and at run time it says "not in this bundle". The one computed form
+that is handled is a library `__init__` that imports its modules in a loop (`data.map`, `time`,
+`version`): such a library brings in its whole directory. `lib/shlibs/import`, `install` and `bundled`
+are not copied: the runtime defines them.
+
+**How it loads.** Each file is a single-quoted string, `__shlibs_bundle_tN`, found by its path under
+lib/ (`__shlibs_bundle_id`, a generated `case`). `shlibs.import` resolves a name as lib/shlibs/import
+does (alias already there, bootstrapped aliases replaced once, `__init__`, `FUNC.$SHLIBS_SHELL_INT` then
+`FUNC`, `SHLIBS_ALIAS`) and evaluates the text with `eval` inside a function, where sourcing would have
+run it inside `__shlibs_import_register`: the same scope. `. "${SHLIBS_LIB}/x"` in a file is rewritten
+to `__shlibs_bundle_source "${SHLIBS_LIB}/x"`, and a `return` at the top of a file returns from that
+function as from `.`. `SHLIBS_LIB` is `/dev/null/shlibs-bundle/lib`, a path that cannot exist, so code
+that looks for a library file on disk finds nothing rather than a tree that happens to be installed;
+`SHLIBS_SRC` and `SHLIBS_CALLER` are the bundle.
+
+**zsh.** zsh parses a whole `eval` string before it runs any of it (bash reads it a command at a time, as
+`.` does), so an alias made while a file runs is too late for the rest of it. A zsh bundle therefore
+imports, before it evaluates a file, what that file's top-level lines (an import that starts in column
+0) import, and what the files they source import (`gcmseal.zsh` sources `gcmseal.bash`, which imports
+`math.int64fix`, and then defines functions that call it): `__shlibs_bundle_deps`. bash and sh bundles
+have none.
+
+**Scripts.** The line that loads shlibs (`. PATH/shlibs`, `source shlibs`) is replaced by the bundle;
+the lines before it stay first, so a `# Usage:` block there is still the first one `docopt.read` finds.
+The `#!` line becomes the one for SHELL. A bundle refuses to run in another shell than the one it was
+made for (status 2): sh is bash in POSIX mode, as `/bin/sh` on macOS.
+
+**Limits.** A file a library reads from disk under a computed name is not there (lib/log/_common tests
+`-d "$SHLIBS_LIB/<rule>"` to tell a library from a function in a `SHLIBS_LOG` rule, so in a bundle a
+`lib=level` rule only matches a function of that name; and lib/log/_common.bash names top-level code by
+its file under `SHLIBS_LIB`, which a bundle's code has none of). Files outside lib/ (test/support,
+`cacert.pem.gz`) are not carried. Size: cmd.curl with the TLS code is about 180 files, 780 KB for bash,
+and `--help` takes about 0.2 s (`./curl --help` about 0.15 s: two parses of each file, the assignment and the eval); export takes about 1.5 s.
+
+Tests: `test/unit/shlibs/export.test.sh` (each test exports for the shell under test, runs the bundle
+with `HOME=/nonexistent`, and compares a script with its bundle), `bundled.test.sh`.
 
 ## Known bugs (marked `xfail_on` in test/unit/shlibs)
 

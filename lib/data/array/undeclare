@@ -1,8 +1,8 @@
 
 # Portable default: see declare.
-shlibs.import data.array.global
+shlibs.import data.array.fill
 __data_array_undeclare() {
     shlibs.isvarname "$1" || return 2
-    __data_array_fill "$1"
+    data.array.fill "$1"
     eval "unset ${1}__a_n"
 }

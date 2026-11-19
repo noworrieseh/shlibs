@@ -16,6 +16,7 @@ assign; without it the result is printed (a subshell costs about 750 us, an outp
 | `data.array.undeclare NAME` | remove it |
 | `data.array.copy SRC DST` | copy SRC into a new array DST; status 1 when SRC is not an array or DST is taken (it is created with `data.array.global`) |
 | `data.array.clear NAME` | remove every element, keep the array; an absent NAME becomes an empty array, so this is the way to (re)initialise a working array that may already exist |
+| `data.array.fill NAME [VALUE...]` | create or replace NAME with exactly VALUE... (no "already taken" check); the shared primitive used by `clear`, `undeclare`, `repeat`, `slice` and `map` |
 | `data.array.isarray NAME` | status 0 if NAME is an array, an empty one included; 1 if not (unset, an ordinary variable, a map); 2 bad name. Native: an indexed array made by `data.array.declare` or by the shell (global or local to a caller): `${NAME@a}` in bash 5, `${(tP)1}` in zsh, in bash 4.4 `${NAME@a}` when it shows `a` and `declare -p` in a subshell otherwise (4.4 loses the flags of an empty array, so only that case forks), `declare -p` in a subshell in bash 3.2 to 4.3 (about 850 us: no `@a`). Default: `NAME__a_n` is set |
 | `data.array.length NAME [OUTVAR]` | number of elements (0 for an array that was never declared) |
 | `data.array.get NAME INDEX [OUTVAR]` | element at INDEX; a negative INDEX counts from the end (`-1` is the last) |
@@ -52,8 +53,8 @@ All variants define the same function, `__data_array_NAME`.
   `sh` must create its arrays with `data.array.declare`.
 - **default (POSIX):** variables `NAME__a_n` (the count) and `NAME__a_0`, `NAME__a_1`, ... (the
   elements). Index lookups are constant time. Working values are `local`s, each function's with a
-  prefix of its own (`__arg_` in get, `__arf_` in `__data_array_fill` ...), so nothing is left behind and a
-  local cannot hide a variable a caller names; internal helpers return through caller-named variables
+  prefix of its own (`__arg_` in get, `__arf_` in `fill` ...), so nothing is left behind and a
+  local cannot hide a variable a caller names; helpers return through caller-named variables
   (`__data_array_slice_range LENGTH START LEN STARTVAR LENVAR`). Element text is only ever copied between
   variables, never put in `eval` text.
 
@@ -64,8 +65,9 @@ All variants define the same function, `__data_array_NAME`.
   of variable, even one declared without a value or `local` to a calling function (so
   `local a; data.array.declare a` fails: use `data.array.clear a`). The default tests `${NAME+x}` and
   `${NAME__a_n+x}`, so it misses a variable declared without a value. Code that resets a working
-  array on every call (docopt) uses `data.array.clear`. Internally the default's `clear`, `undeclare` and
-  `str.words` use `__data_array_fill` (in `declare`), which creates or replaces without the check.
+  array on every call (docopt) uses `data.array.clear`. Internally the default's `global`, `clear`,
+  `undeclare`, `repeat`, `slice` and `map` use the public `data.array.fill`, which creates or replaces
+  without the check. It was a private helper in `global` until the cross-module use made it public.
 
 - **Why an API at all:** POSIX has no arrays, and zsh arrays start at 1. Hiding both behind
   `data.array.*` is what lets one caller run everywhere.

@@ -1,5 +1,5 @@
 
-shlibs.import data.array.global
+shlibs.import data.array.fill
 
 # data.array.map NAME FUNC [VALUE...]   make NAME hold FUNC applied to each VALUE, in order (created,
 # or replaced if it exists), e.g. data.array.map K math.int64hex 428a2f98d728ae22 7137449123ef65cd.
@@ -36,19 +36,19 @@ __data_array_map() {
     # the working array is named after NAME, so a FUNC that itself maps into another array is safe
     local __arm_name=$1 __arm_f=$__data_array_map_f __arm_t=__data_array_map_t_$1 __arm_v __arm_n=0 __arm_i=0
     shift 2
-    __data_array_fill "$__arm_t"
+    data.array.fill "$__arm_t"
     while [ $# -gt 0 ]; do
         __arm_v=
-        "$__arm_f" "$1" __arm_v || { __data_array_fill "$__arm_t"; return 1; }
+        "$__arm_f" "$1" __arm_v || { data.array.fill "$__arm_t"; return 1; }
         eval "${__arm_t}__a_$__arm_n=\$__arm_v"
         __arm_n=$((__arm_n + 1))
         shift
     done
-    __data_array_fill "$__arm_name"
+    data.array.fill "$__arm_name"
     while [ "$__arm_i" -lt "$__arm_n" ]; do
         eval "${__arm_name}__a_$__arm_i=\$${__arm_t}__a_$__arm_i"
         __arm_i=$((__arm_i + 1))
     done
     eval "${__arm_name}__a_n=$__arm_n"
-    __data_array_fill "$__arm_t"
+    data.array.fill "$__arm_t"
 }

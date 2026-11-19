@@ -6,6 +6,7 @@ shlibs.log "Entered"
 
 shlibs.import data.array    # a byte array is a data.array.* array
 
+shlibs.import data.bytes._common
 shlibs.import data.bytes.valid
 shlibs.import data.bytes.fromhex
 shlibs.import data.bytes.tohex

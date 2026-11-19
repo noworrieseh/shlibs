@@ -1,8 +1,8 @@
 # cmd.shlibs [OPTIONS] COMMAND   the shlibs tool: the command line of the shlibs script (list, info,
-# add, remove, help, clean), parsed with docopt from the usage in the script's header.  The shlibs
+# add, remove, help, clean, export), parsed with docopt from the usage in the script's header.  The shlibs
 # script runs it when it is run as a command; no arguments prints the usage, as --help does.
 
-shlibs.import docopt data.map
+shlibs.import docopt data.map shlibs.export
 #shlibs.import docopt.read
 #shlibs.import docopt.parse
 
@@ -78,6 +78,15 @@ __cmd_shlibs() {
     elif docopt.enabled clean; then
         echo "Clean installation ${SHLIBS_LIB}"
         rm -fr "${SHLIBS_LIB}"
+
+    elif docopt.enabled export; then
+        # a standalone script: SOURCE (a module or a script) for SHELL, with what it needs (shlibs.export)
+        local _src _shell _file
+        docopt.value "<source>" _src
+        docopt.value "<shell>" _shell
+        docopt.value "<file>" _file
+        shlibs.export "$_src" "$_shell" "$_file"
+        return
 
     elif docopt.enabled "-c"; then
         local _code

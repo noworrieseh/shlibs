@@ -9,12 +9,15 @@ shlibs.import str.ieq
 shlibs.import str.lt
 shlibs.import str.gt
 shlibs.import str.startswith
+shlibs.import str.istartswith
 shlibs.import str.endswith
+shlibs.import str.iendswith
 shlibs.import str.contains
 shlibs.import str.match
 shlibs.import str.isempty
 shlibs.import str.isint
 shlibs.import str.isdigit
+shlibs.import str.ishex
 shlibs.import str.isalpha
 shlibs.import str.isalnum
 shlibs.import str.isspace
@@ -41,6 +44,7 @@ shlibs.import str.ltrim
 shlibs.import str.rtrim
 shlibs.import str.lstrip
 shlibs.import str.rstrip
+shlibs.import str.stripzeros
 shlibs.import str.strip
 shlibs.import str.stripall
 shlibs.import str.trimquotes
@@ -76,6 +80,7 @@ shlibs.import str.base64enc
 shlibs.import str.base64dec
 shlibs.import str.escape
 shlibs.import str.quote
+shlibs.import str.squote
 shlibs.import str.urlencode
 shlibs.import str.urldecode
 

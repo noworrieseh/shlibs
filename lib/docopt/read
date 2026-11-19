@@ -11,14 +11,41 @@
 # Status 0; 1 when FILE cannot be read; 2 for no FILE or a bad OUTVAR.
 #
 # One file for every shell: a read loop with builtins only, no process (it was awk).  A last line
-# without a newline is still read.
+# without a newline is still read.  In a standalone script made by `shlibs export` a library FILE
+# ("$SHLIBS_LIB/cmd/curl") is not on disk: its text comes from the bundle (shlibs.bundled).
 __docopt_read() {
     shlibs.log "Arg $*"
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
-    [ -r "$1" ] && [ ! -d "$1" ] || return 1
 
-    local __dor_line __dor_in=0 __dor_text="" __dor_nl="
+    local __dor_text=""
+    if shlibs.bundled "$1" __dor_text; then
+        __docopt_read_usage __dor_text <<DOCOPT_READ_EOF
+$__dor_text
+DOCOPT_READ_EOF
+    else
+        [ -r "$1" ] && [ ! -d "$1" ] || return 1
+        __docopt_read_usage __dor_text < "$1"
+    fi
+    if [ -n "$2" ]; then
+        # what $(...) would keep: no trailing newlines
+        while :; do
+            case $__dor_text in
+                *"
+") __dor_text=${__dor_text%"
+"} ;;
+                *) break ;;
+            esac
+        done
+        shlibs.retvar "$2" "$__dor_text"
+    else
+        printf '%s' "$__dor_text"
+    fi
+}
+
+# __docopt_read_usage VAR   the usage block of standard input, the closing empty line included, into VAR
+__docopt_read_usage() {
+    local __dor_line __dor_in=0 __dor_t="" __dor_nl="
 "
     while IFS= read -r __dor_line || [ -n "$__dor_line" ]; do
         if [ "$__dor_in" = 0 ]; then
@@ -28,23 +55,11 @@ __docopt_read() {
             esac
         fi
         case $__dor_line in
-            "") __dor_text=$__dor_text$__dor_nl; break ;;    # only a truly empty line ends it
+            "") __dor_t=$__dor_t$__dor_nl; break ;;    # only a truly empty line ends it
             "# "*) __dor_line=${__dor_line#"# "} ;;
             "#"*)  __dor_line=${__dor_line#"#"} ;;
         esac
-        __dor_text=$__dor_text$__dor_line$__dor_nl
-    done < "$1"
-
-    if [ -n "$2" ]; then
-        # what $(...) would keep: no trailing newlines
-        while :; do
-            case $__dor_text in
-                *"$__dor_nl") __dor_text=${__dor_text%"$__dor_nl"} ;;
-                *) break ;;
-            esac
-        done
-        shlibs.retvar "$2" "$__dor_text"
-    else
-        printf '%s' "$__dor_text"
-    fi
+        __dor_t=$__dor_t$__dor_line$__dor_nl
+    done
+    shlibs.retvar "$1" "$__dor_t"
 }

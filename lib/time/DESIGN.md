@@ -82,6 +82,9 @@ value, and 2 for a usage error such as a bad number or variable name.
 
 `formatutc` is a separate module but uses the `__time_format_impl EPOCH FORMAT OUTVAR UTC` function
 defined by whichever `format` variant loaded.  Every variant defines that same function.
+`parseutc` is the same: it calls `__time_parse_impl STRING FORMAT OUTVAR UTC`, defined by `parse`.
+These two `__` functions are shared between the local and UTC implementations, not general-purpose
+helpers; only `parseutc` and `formatutc` call them directly outside their own module.
 
 ## Decisions
 

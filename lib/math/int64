@@ -14,16 +14,7 @@
 # an expression, but dash reads a bare name only as a number.  Every shell, no process.  See also
 # math.int64hex, math.uint64 and math.int64fix.
 
-# __math_int64_dle A B   status 0 when the decimal A <= the decimal B (digits, no leading zeros, at
-# most 20 digits).  Equal lengths are compared as two numbers each, all but the last nine digits and
-# the last nine, each with a 1 in front (no leading zero is read as octal).
-__math_int64_dle() {
-    [ "${#1}" -eq "${#2}" ] || { [ "${#1}" -lt "${#2}" ]; return; }
-    local __mi_a=${1%?????????} __mi_b=${2%?????????}
-    [ "${#1}" -gt 9 ] || { __mi_a= __mi_b=; }
-    [ "1$__mi_a" -eq "1$__mi_b" ] || { [ "1$__mi_a" -lt "1$__mi_b" ]; return; }
-    [ "1${1#"$__mi_a"}" -le "1${2#"$__mi_b"}" ]
-}
+shlibs.import math.int64dle
 
 # __math_int64_parse X   split the integer X into __math_i_neg (1 or empty) and __math_i_d (digits
 # without leading zeros); status 1 when X is not an integer.
@@ -46,15 +37,15 @@ __math_int64() {
     local __mi_v __mi_r
     __math_int64_parse "$1" || return 1
     if [ -n "$__math_i_neg" ]; then
-        __math_int64_dle "$__math_i_d" 9223372036854775808 || return 1
+        math.int64dle "$__math_i_d" 9223372036854775808 || return 1
         if [ "$__math_i_d" = 9223372036854775808 ]; then
             __mi_v='(-9223372036854775807-1)'
         else
             __mi_v=$((-__math_i_d))
         fi
     else
-        __math_int64_dle "$__math_i_d" 18446744073709551615 || return 1
-        if __math_int64_dle "$__math_i_d" 9223372036854775807; then
+        math.int64dle "$__math_i_d" 18446744073709551615 || return 1
+        if math.int64dle "$__math_i_d" 9223372036854775807; then
             __mi_v=$((__math_i_d))
         else
             __mi_r=${__math_i_d%?}

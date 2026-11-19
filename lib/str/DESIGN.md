@@ -33,10 +33,12 @@ Conventions for every function:
 | `str.ieq S1 S2` | equal ignoring case | default: equal or different-length strings are settled at once, otherwise both go through `str.lower` (shell code for ASCII in `sh` and bash 3; a process each only for other text) |
 | `str.lt S1 S2`, `str.gt S1 S2` | S1 sorts before (after) S2 in byte order, the order `data.array.sort` uses (`B` before `a`, `10` before `9`) | default runs `expr` (one process: test(1) has no ordering in POSIX); `.bash` (`.zsh` sources it) uses `[[ < ]]` with `local LC_ALL=C`; `gt` calls `lt` |
 | `str.startswith S PREFIX`, `str.endswith S SUFFIX`, `str.contains S SUB` | literal; an empty PREFIX, SUFFIX or SUB is always found | default |
+| `str.istartswith S PREFIX`, `str.iendswith S SUFFIX` | the same, ignoring case; on `str.sub` + `str.ieq` (ASCII text needs no process) | default |
 | `str.match S PAT` | the whole of S matches the glob PAT | default; `.zsh` (`${~2}`) |
 | `str.isempty S` | S is empty; status 2 for no argument, so an unquoted empty variable is caught | default |
 | `str.isint S [OUTVAR]` | an optional `+` or `-` and digits; OUTVAR gets the value without sign or leading zeros (`-007` gives `-7`) | default |
 | `str.isdigit`, `str.isalpha`, `str.isalnum`, `str.isspace S` | not empty, and only digits / letters / both / white space (`[:space:]`) | default |
+| `str.ishex S` | not empty, and only `0-9a-fA-F`; no `0x` prefix and no even-length rule (`validate.hex` adds both) | default |
 | `str.isupper S`, `str.islower S` | Python's rule: at least one letter of that case and none of the other (`ABC-1` is upper, `123` is neither) | default |
 
 All tests return 2 unless given exactly the arguments shown.
@@ -67,6 +69,7 @@ All tests return 2 unless given exactly the arguments shown.
 | `str.lstrip S PAT [OUTVAR]`, `str.rstrip S PAT [OUTVAR]` | remove the longest match of PAT at the start (`${1##$2}`) or end (`${1%%$2}`) | default; `.zsh` (`${~2}`) |
 | `str.strip S PAT [OUTVAR]` | remove the first match of PAT (leftmost, longest there) | default only: `str.replace` with an empty replacement (see Decisions) |
 | `str.stripall S PAT [OUTVAR]` | remove every match (leftmost-longest, non-overlapping) | default: `str.replaceall` with an empty replacement; `.bash` (`${1//$2}`), `.zsh` |
+| `str.stripzeros S [OUTVAR]` | remove leading `0`s only: `007` becomes `7`, `000` and the empty string become empty. Numeric parsers repeat this cut inline; `str.isint` also handles a sign and supplies `0` for an all-zero result | default |
 | `str.trimquotes S [OUTVAR]` | remove every `'` and `"` | default; `.bash` (`.zsh` sources it) |
 | `str.replace VAR PAT REP` | the first match of PAT in `$VAR` becomes the literal REP, stored back in VAR; status 1 no match (an empty PAT never matches), 2 bad VAR or argument count | default `${s%%PAT*}` and `${s##PAT}`; `.zsh` (`${~2}`) |
 | `str.replaceall VAR PAT REP` | every match, left to right, longest at each position, non-overlapping; REP is not searched again; an empty match (PAT `*`) moves on one character | as `replace` |
@@ -113,6 +116,7 @@ The `sed` versions treat S line by line (`^` and `$` match at each line), and S 
 | `str.base64enc S [OUTVAR]`, `str.base64dec TEXT [OUTVAR]` | Base64 of the bytes of S (RFC 4648, `=` padding, no line breaks), and back; `base64dec` returns 1 for bad Base64 or a result with a NUL byte | one file each, on `data.bytes.fromstr` + `data.bytes.b64enc` and `data.bytes.b64dec` + `data.bytes.tostr` (lib/data/bytes); `fromstr` runs `od` in `sh` |
 | `str.escape S [OUTVAR]` | backslash in front of every character that is special in a glob in any shell: `\ * ? [ ] ( ) \| < > ^ # ~ !`. The result matches S literally as a PAT | default |
 | `str.quote S [OUTVAR]` | S quoted so `eval` reads it back as one word, like Python's `shlex.quote`: safe strings (`A-Za-z0-9@%+=:,./_-`) as they are, `''` for empty, otherwise single quotes with `'` as `'\''`. The same in every shell, unlike `printf %q` | default |
+| `str.squote S [OUTVAR]` | S always in single quotes, with `'` as `'\''` (GNU stat's `%N` style); was a private helper in `cmd.gnustat` | default (a loop: rescans the rest at every `'`); `.bash` (`${1//\'/$r}`, bash 3.2 on; `.zsh` sources it): 2 ms instead of 270 ms for a 34 KB text, which `shlibs.export` quotes by the hundred |
 | `str.urlencode S [OUTVAR]` | every byte except `A-Za-z0-9.~_-` as `%XX`, byte by byte in the C locale (UTF-8 is encoded as its bytes) | one file: unreserved runs copied in one step, ASCII punctuation from a table, other bytes through `shlibs.printf '%02X' "'c"` |
 | `str.urldecode S [OUTVAR]` | `+` becomes a space, `%XX` is decoded; a `%` not followed by two hex digits, and `%00`, are left as they are | the result is built as a printf format (literal `%` and `\` doubled, escapes as `\ooo`) and formatted once with `shlibs.printf`; one file |
 

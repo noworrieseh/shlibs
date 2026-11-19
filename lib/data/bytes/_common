@@ -1,0 +1,48 @@
+
+# Shared internals of data.bytes (see DESIGN.md).  The FORMAT parser is used by calcsize, pack and
+# unpack; __data_bytes_valid_fmt is the checked one-printf conversion used by tohex and write (only
+# bash and zsh need it; the portable defaults check while they convert).
+
+shlibs.import sys.arch.endian
+
+# The parser, shared by data.bytes.pack and data.bytes.unpack: __data_bytes_fmt_begin FORMAT sets the byte order
+# (__data_bytes_fmt_big is 1 for big-endian); each __data_bytes_fmt_next sets the next item's code
+# (__data_bytes_fmt_code), count (__data_bytes_fmt_n) and bytes per value (__data_bytes_fmt_size), with status 1 at
+# the end of FORMAT and 2 for a bad item.
+__data_bytes_fmt_begin() {
+    __data_bytes_fmt_rest=$1
+    __data_bytes_fmt_big=0
+    case $1 in
+        '<'*) __data_bytes_fmt_rest=${1#?} ;;
+        '>'*|'!'*) __data_bytes_fmt_rest=${1#?}; __data_bytes_fmt_big=1 ;;
+        '@'*|'='*)
+            __data_bytes_fmt_rest=${1#?}
+            sys.arch.endian __data_bytes_fmt_e
+            [ "$__data_bytes_fmt_e" != big ] || __data_bytes_fmt_big=1
+            ;;
+    esac
+}
+
+__data_bytes_fmt_next() {
+    __data_bytes_fmt_rest=${__data_bytes_fmt_rest#"${__data_bytes_fmt_rest%%[![:space:]]*}"}
+    [ -n "$__data_bytes_fmt_rest" ] || return 1
+    __data_bytes_fmt_n=${__data_bytes_fmt_rest%%[!0123456789]*}
+    __data_bytes_fmt_rest=${__data_bytes_fmt_rest#"$__data_bytes_fmt_n"}
+    if [ -z "$__data_bytes_fmt_n" ]; then
+        __data_bytes_fmt_n=1
+    else
+        __data_bytes_fmt_n=${__data_bytes_fmt_n#"${__data_bytes_fmt_n%%[!0]*}"}
+        __data_bytes_fmt_n=${__data_bytes_fmt_n:-0}
+    fi
+    __data_bytes_fmt_code=${__data_bytes_fmt_rest%"${__data_bytes_fmt_rest#?}"}
+    __data_bytes_fmt_rest=${__data_bytes_fmt_rest#?}
+    case $__data_bytes_fmt_code in
+        x|c|b|B|'?'|s) __data_bytes_fmt_size=1 ;;
+        h|H) __data_bytes_fmt_size=2 ;;
+        i|I|l|L) __data_bytes_fmt_size=4 ;;
+        q|Q) __data_bytes_fmt_size=8 ;;
+        *) return 2 ;;
+    esac
+    return 0
+}
+

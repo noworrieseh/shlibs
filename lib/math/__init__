@@ -40,6 +40,7 @@ shlibs.import math.sqrt
 
 # --- 64-bit values (the shells' differences at 2^63) ---
 shlibs.import math.int64
+shlibs.import math.int64dle
 shlibs.import math.int64hex
 shlibs.import math.uint64
 shlibs.import math.int64fix

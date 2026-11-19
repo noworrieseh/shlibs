@@ -1,0 +1,16 @@
+
+# shlibs.bundled FILE [OUTVAR]
+#
+# The text of FILE when this code runs from a standalone script made by `shlibs export` and FILE is a
+# library file ($SHLIBS_LIB/PATH) the script carries.  A bundle has no library tree on disk, so code
+# that reads a library file as data rather than sourcing it (docopt.read taking the usage text of
+# lib/cmd/curl) asks here first and reads the file only when this says no.  Printed as it is without
+# OUTVAR.
+# Status 0 with the text; 1 when FILE is not bundled (OUTVAR is set empty), which outside a bundle is
+# always: this file is that case, and the bundle runtime (lib/shlibs/_bundle) defines its own
+# __shlibs_bundled; 2 for a bad OUTVAR.
+__shlibs_bundled() {
+    [ -z "${2-}" ] || shlibs.isvarname "$2" || return 2
+    [ -z "${2-}" ] || shlibs.retvar "$2" ""
+    return 1
+}

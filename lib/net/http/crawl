@@ -1,5 +1,5 @@
 
-shlibs.import net.http.parseurl net.http.resolve net.http.fetch net.http.header net.http.cleanup net.http.date net.http.parsedate
+shlibs.import net.http.parseurl net.http.parseparts net.http.resolve net.http.fetch net.http.header net.http.cleanup net.http.date net.http.parsedate
 shlibs.import net.http.verify net.http.close
 shlibs.import net.http.robots net.http.robotsallow html.links
 shlibs.import data.array.clear data.array.push data.array.get data.array.length data.map.global data.map.clear data.map.has data.map.set
@@ -63,7 +63,7 @@ __net_http_crawl() {
     [ -z "$__net_http_crawl_agent" ] || data.array.push __net_http_crawl_fo -A "$__net_http_crawl_agent"
     [ $# -eq 0 ] || data.array.push __net_http_crawl_fo "$@"
 
-    __net_http_parse "$__net_http_crawl_start" || { printf 'net.http.crawl: %s\n' "$HTTP_ERROR" >&2; return 2; }
+    net.http.parseparts "$__net_http_crawl_start" __net_http_u_scheme __net_http_u_host __net_http_u_port __net_http_u_path __net_http_u_hosthdr || { printf 'net.http.crawl: %s\n' "$HTTP_ERROR" >&2; return 2; }
     __net_http_crawl_scheme=$__net_http_u_scheme __net_http_crawl_host=$__net_http_u_hosthdr
     __net_http_crawl_start=$__net_http_u_scheme://$__net_http_u_hosthdr$__net_http_u_path
     __net_http_crawl_top=${__net_http_u_path%%\?*}
@@ -157,7 +157,7 @@ __net_http_crawl_local() {
 __net_http_crawl_get() {
     __net_http_crawl_saved=
     __net_http_crawl_gu=$1 __net_http_crawl_gd=$2
-    __net_http_parse "$__net_http_crawl_gu" || return 0
+    net.http.parseparts "$__net_http_crawl_gu" __net_http_u_scheme __net_http_u_host __net_http_u_port __net_http_u_path __net_http_u_hosthdr || return 0
     __net_http_crawl_gp=$__net_http_u_path
     if [ "$__net_http_crawl_gd" != robots ] && ! net.http.robotsallow __net_http_crawl_rules "$__net_http_crawl_gp"; then
         __net_http_crawl_msg "$__net_http_crawl_gu: excluded by robots.txt"
@@ -268,7 +268,7 @@ __net_http_crawl_queue() {
     esac
     net.http.resolve "$1" "$2" __net_http_crawl_qu || return 0
     __net_http_crawl_qu=${__net_http_crawl_qu%%#*}
-    __net_http_parse "$__net_http_crawl_qu" 2>/dev/null || return 0
+    net.http.parseparts "$__net_http_crawl_qu" __net_http_u_scheme __net_http_u_host __net_http_u_port __net_http_u_path __net_http_u_hosthdr 2>/dev/null || return 0
     [ "$__net_http_u_scheme" = "$__net_http_crawl_scheme" ] && [ "$__net_http_u_hosthdr" = "$__net_http_crawl_host" ] || return 0
     if [ "$__net_http_crawl_np" = 1 ]; then
         case ${__net_http_u_path%%\?*} in "$__net_http_crawl_top"*) ;; *) return 0 ;; esac

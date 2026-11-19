@@ -31,6 +31,9 @@ data.array. An output array is created, or replaced if it exists, and is left al
 
 ## Formats (`calcsize`, `pack`, `unpack`)
 
+The FORMAT parser and the checked one-printf conversion are shared internals in `_common`
+(`_common.bash`, `_common.zsh`); they are not public functions.
+
 Python's `struct` with standard sizes and no alignment. The first character may be `<` little-endian
 (the default), `>` or `!` big-endian, `@` or `=` this machine's order (from `sys.arch.endian`, so a PowerPC Mac
 is big-endian). Then items, each an optional count and a code, with white space allowed between them:
@@ -89,6 +92,8 @@ files that work on the whole array at once instead of byte by byte, and `eq` has
   bytes. `tohex` and `write` check while formatting (`__data_bytes_valid_fmt`): in bash the case only
   rejects other characters, empty elements and leading zeros, and the printf does the rest (it fails on
   what is not a number, and makes more than 2 or 4 characters of a number outside 0-255).
+  The helper lives in `_common`, not in `valid`: it is shared by `tohex` and `write`, and the bash and
+  zsh versions differ.
 - **What the check costs**, against the crypto helpers they replace, which did not check (Apple
   silicon, bash 5.3, zsh 5.9; per call):
 

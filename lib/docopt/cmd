@@ -57,9 +57,9 @@ _cmd_dir=${_cmd_file%/*}
 unset _cmd_dir
 
 # The parser (lib/docopt/parse) imports what this file also uses: shlibs.compat, data.map.*,
-# data.array.*.  str.regex is used by _docopt_cli_mangle.
+# data.array.*.  str.regex is used by _docopt_cli_mangle, str.squote to emit values.
 shlibs.import docopt
-shlibs.import data.array str.regex   # data.array.sort orders the keys we print
+shlibs.import data.array str.regex str.squote   # data.array.sort orders the keys we print
 
 _DOCOPT_BASH_VERSION=unknown
 if [[ -r $SHLIBS_LIB/docopt/VERSION ]]; then IFS= read -r _DOCOPT_BASH_VERSION < "$SHLIBS_LIB/docopt/VERSION"; fi
@@ -72,16 +72,6 @@ _docopt_cli_read_stdin() {
         data+=$line
     done
     REPLY=$data
-}
-
-_docopt_cli_shell_quote() {
-    local input=$1 output="'" i char
-    for ((i=0; i<${#input}; i++)); do
-        char=${input:$i:1}
-        if [[ $char == "'" ]]; then output+="'\\''"; else output+=$char; fi
-    done
-    output+="'"
-    REPLY=$output
 }
 
 # The keys of DOCOPT in a fixed order, so the code we print does not depend on how the shell
@@ -162,13 +152,13 @@ _docopt_cli_emit_assoc() {
     data.array.length _DOCOPT_SORTED_KEYS ns
     for ((s=0; s<ns; s++)); do
         data.array.get _DOCOPT_SORTED_KEYS "$s" key
-        _docopt_cli_shell_quote "$key"; qkey=$REPLY
+        str.squote "$key" qkey
         data.map.get DOCOPT "$key" value
         _docopt_cli_kind "$key"; kind=$REPLY
         case $kind in
             bool|int|count) qvalue=$value ;;
             none) qvalue='' ;;
-            *) _docopt_cli_shell_quote "$value"; qvalue=$REPLY ;;
+            *) str.squote "$value" qvalue ;;
         esac
         # name+=([key]=value) assigns the same way in bash and zsh; a quoted
         # name[key]=value would keep the quotes as part of the key in zsh.
@@ -201,13 +191,13 @@ _docopt_cli_emit_globals() {
                 count=$value
                 printf '%s=(' "$name"
                 for ((i=0; i<count; i++)); do
-                    data.map.get DOCOPT "$base,$i" elem; _docopt_cli_shell_quote "$elem"; printf '%s' "$REPLY"
+                    data.map.get DOCOPT "$base,$i" elem; str.squote "$elem" qvalue; printf '%s' "$qvalue"
                     ((i+1<count)) && printf ' '
                 done
                 printf ')\n' ;;
             bool|int) printf '%s=%s\n' "$name" "$value" ;;
             none) printf '%s=\n' "$name" ;;
-            *) _docopt_cli_shell_quote "$value"; printf '%s=%s\n' "$name" "$REPLY" ;;
+            *) str.squote "$value" qvalue; printf '%s=%s\n' "$name" "$qvalue" ;;
         esac
     done
 }
@@ -215,7 +205,7 @@ _docopt_cli_emit_globals() {
 _docopt_cli_main() {
     local help_msg='' version_msg='' separator='----' assoc_name='' prefix=''
     local no_declare=0 no_mangle=0 no_help=0 options_first=0 debug=0 colon_seen=0
-    local token next input rest key
+    local token next input rest key qvalue
     local debug_value i n
     # after the ':' the rest of "$@" are the arguments to parse (nothing below shifts them)
     while (($#)); do
@@ -281,13 +271,13 @@ _docopt_cli_main() {
         docopt_parse --var DOCOPT "$help_msg" "$@" || return $?
     fi
     if ((DOCOPT_HELP_REQUESTED)) && [[ -n $DOCOPT_HELP_OUTPUT ]]; then
-        _docopt_cli_shell_quote "$DOCOPT_HELP_OUTPUT"
-        printf 'echo %s\nexit 0\n' "$REPLY"
+        str.squote "$DOCOPT_HELP_OUTPUT" qvalue
+        printf 'echo %s\nexit 0\n' "$qvalue"
         return 0
     fi
     if ((DOCOPT_VERSION_REQUESTED)); then
-        _docopt_cli_shell_quote "$version_msg"
-        printf 'echo %s\nexit 0\n' "$REPLY"
+        str.squote "$version_msg" qvalue
+        printf 'echo %s\nexit 0\n' "$qvalue"
         return 0
     fi
     if ((debug)); then

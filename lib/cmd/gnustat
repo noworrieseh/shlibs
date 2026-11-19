@@ -1,6 +1,6 @@
 shlibs.import cmd._helpers
 shlibs.import fs.file.statfield
-shlibs.import shlibs.printf
+shlibs.import shlibs.printf str.squote
 
 # a carriage return, for the \r escape of --printf, made once when this file is sourced
 shlibs.printf __cgs_cr '\r'
@@ -126,10 +126,10 @@ __cmd_gnustat_render() {
             i) __cgs_t=$__fst_ino ;;    d) __cgs_t=$__fst_dev ;;     n) __cgs_t=$__cgs_file ;;
             X) __cgs_t=$__fst_atime ;;  Y) __cgs_t=$__fst_mtime ;;   Z) __cgs_t=$__fst_ctime ;;
             W) __cgs_t=$__fst_btime ;;
-            N) __cmd_stat_quote "$__cgs_file"; __cgs_t=$__cst_q
+            N) str.squote "$__cgs_file" __cgs_t
                if [ "$__fst_type" = link ] && [ -z "$__cgs_L" ]; then
-                   __cmd_stat_quote "$(command readlink -- "$__cgs_file")"
-                   __cgs_t="$__cgs_t -> $__cst_q"
+                   str.squote "$(command readlink -- "$__cgs_file")" __cgs_q
+                   __cgs_t="$__cgs_t -> $__cgs_q"
                fi ;;
             *) printf "cmd.gnustat: format not supported on this system: %%%s\n" "$__cgs_c" >&2
                return 1 ;;
@@ -173,15 +173,3 @@ __cmd_gnustat_typebits() {
     esac
 }
 
-# __cmd_stat_quote TEXT   TEXT in single quotes, a ' inside written '\'' (GNU's shell-escape style for
-# plain names), in __cst_q.  Shared with cmd.bsdstat.
-__cmd_stat_quote() {
-    __cst_q=
-    set -- "$1"
-    while :; do
-        case $1 in
-            *\'*) __cst_q=$__cst_q${1%%\'*}"'\\''"; set -- "${1#*\'}" ;;
-            *) __cst_q="'$__cst_q$1'"; return 0 ;;
-        esac
-    done
-}

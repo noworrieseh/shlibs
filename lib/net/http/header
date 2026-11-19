@@ -1,5 +1,5 @@
 
-shlibs.import data.array.length data.array.get str.lower
+shlibs.import data.array.length data.array.get str.lower str.trim
 
 # net.http.header NAME [OUTVAR]   the value of the response header NAME (any case) in the last
 # net.http.fetch, without the spaces around it, in OUTVAR or printed; the first one when there are
@@ -17,9 +17,7 @@ __net_http_header() {
         data.array.get HTTP_HEADERS "$__net_http_header_i" __net_http_header_h
         str.lower "${__net_http_header_h%%:*}" __net_http_header_name
         if [ "$__net_http_header_name" = "$__net_http_header_want" ]; then
-            __net_http_header_v=${__net_http_header_h#*:}
-            __net_http_header_v=${__net_http_header_v#"${__net_http_header_v%%[![:space:]]*}"}
-            __net_http_header_v=${__net_http_header_v%"${__net_http_header_v##*[![:space:]]}"}
+            str.trim "${__net_http_header_h#*:}" __net_http_header_v
             shlibs.retvar "$2" "$__net_http_header_v"
             return
         fi

@@ -1,0 +1,18 @@
+
+# str.squote STRING [OUTVAR]   STRING in single quotes, with each ' written '\''.  Unlike str.quote,
+# a safe string is quoted too: this is GNU stat's shell-escape style for plain names (its %N).
+# The result reads back as the same word with eval.  OUTVAR is optional (the result is printed then).
+# Status 0; 2 for a bad OUTVAR name.
+__str_squote() {
+    local __str_squote_s=$1 __str_squote_out=\'
+    while :; do
+        case $__str_squote_s in
+            *\'*)
+                __str_squote_out=$__str_squote_out${__str_squote_s%%\'*}\'\\\'\'
+                __str_squote_s=${__str_squote_s#*\'}
+                ;;
+            *) break ;;
+        esac
+    done
+    shlibs.retvar "$2" "$__str_squote_out$__str_squote_s'"
+}

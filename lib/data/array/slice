@@ -1,5 +1,5 @@
 
-shlibs.import data.array.global
+shlibs.import data.array.fill
 
 # data.array.slice SRC START LEN DST
 #
@@ -58,5 +58,5 @@ __data_array_slice() {
         eval "set -- \"\$@\" \"\$${__arsl_src}__a_$__arsl_i\""
         __arsl_i=$((__arsl_i + 1))
     done
-    __data_array_fill "$__arsl_dst" "$@"
+    data.array.fill "$__arsl_dst" "$@"
 }

@@ -7,6 +7,7 @@ current_shell="${BASH:-${ZSH_ARGZERO:-$_}}"
 #   shlibs remove <name>
 #   shlibs help <package>
 #   shlibs clean
+#   shlibs export <source> <shell> <file>
 #   shlibs -c <script>
 #
 # Options:

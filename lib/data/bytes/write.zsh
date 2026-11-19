@@ -1,7 +1,7 @@
 
 # See write.  zsh: as write.bash, one printf for the \xHH escapes (__data_bytes_valid_fmt in
-# valid.zsh) and one printf '%b' to write them.
-shlibs.import data.bytes.valid
+# _common.zsh) and one printf '%b' to write them.
+shlibs.import data.bytes._common
 
 __data_bytes_write() {
     __data_bytes_valid_fmt "$1" '\\x%02x' 4 || return 2

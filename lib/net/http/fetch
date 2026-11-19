@@ -1,7 +1,7 @@
 
 shlibs.import data.array data.map str.lower str.base64enc net.tcp.deadline net.tcp.exchange net.tls.openssl
-shlibs.import cmd.cat cmd.wc cmd.mktemp shlibs.printf time.now str.upper
-shlibs.import net.http.parseurl net.http.resolve net.http.cleanup net.http.header
+shlibs.import cmd.cat cmd.wc cmd.mktemp shlibs.printf time.now str.upper str.trim
+shlibs.import net.http.parseurl net.http.parseparts net.http.resolve net.http.cleanup net.http.header
 
 # net.http.fetch [OPTIONS] URL
 #
@@ -68,12 +68,6 @@ __net_http_fail() {
     return 1
 }
 
-# __net_http_trim VALUE   VALUE without white space at either end, in __net_http_t
-__net_http_trim() {
-    __net_http_t=${1#"${1%%[![:space:]]*}"}
-    __net_http_t=${__net_http_t%"${__net_http_t##*[![:space:]]}"}
-}
-
 # __net_http_lc VALUE   VALUE in lower case, in __net_http_l
 __net_http_lc() { str.lower "$1" __net_http_l; }
 
@@ -121,7 +115,7 @@ __net_http_dechunk() {
     while IFS= read -r __net_http_line <&5; do
         __net_http_line=${__net_http_line%"$__net_http_cr"}
         __net_http_line=${__net_http_line%%;*}
-        __net_http_trim "$__net_http_line"
+        str.trim "$__net_http_line" __net_http_t
         [ -n "$__net_http_t" ] || continue
         case $__net_http_t in *[!0123456789abcdefABCDEF]*) break ;; esac
         __net_http_size=$((0x$__net_http_t))
@@ -240,7 +234,7 @@ __net_http_save_cookies() {
         __net_http_sc_i=$((__net_http_sc_i + 1))
         __net_http_lc "${__net_http_sc_h%%:*}"
         [ "$__net_http_l" = set-cookie ] || continue
-        __net_http_trim "${__net_http_sc_h#*:}"
+        str.trim "${__net_http_sc_h#*:}" __net_http_t
         __net_http_sc_c=$__net_http_t
         __net_http_sc_pair=${__net_http_sc_c%%;*}
         case $__net_http_sc_pair in *=*) ;; *) continue ;; esac
@@ -255,7 +249,7 @@ __net_http_save_cookies() {
         __net_http_sc_rest=$__net_http_sc_c
         while :; do
             case $__net_http_sc_rest in *';'*) __net_http_sc_rest=${__net_http_sc_rest#*;} ;; *) break ;; esac
-            __net_http_trim "${__net_http_sc_rest%%;*}"
+            str.trim "${__net_http_sc_rest%%;*}" __net_http_t
             __net_http_lc "$__net_http_t"
             case $__net_http_l in
                 domain=*) __net_http_sc_domain=${__net_http_t#*=}; __net_http_sc_domain=${__net_http_sc_domain#.}; __net_http_sc_incl=TRUE ;;
@@ -363,11 +357,11 @@ __HTTP_EOF__
         __net_http_chost=$__net_http_u_host
         __net_http_cport=$__net_http_u_port
         if [ -n "$__net_http_proxy" ]; then
-            __net_http_parse "$__net_http_proxy" || { __net_http_fail 'invalid proxy URL'; return 1; }
+            net.http.parseparts "$__net_http_proxy" __net_http_u_scheme __net_http_u_host __net_http_u_port __net_http_u_path __net_http_u_hosthdr || { __net_http_fail 'invalid proxy URL'; return 1; }
             [ "$__net_http_u_scheme" = http ] || { __net_http_fail 'only HTTP proxies are supported'; return 1; }
             __net_http_chost=$__net_http_u_host
             __net_http_cport=$__net_http_u_port
-            __net_http_parse "$__net_http_once_url"
+            net.http.parseparts "$__net_http_once_url" __net_http_u_scheme __net_http_u_host __net_http_u_port __net_http_u_path __net_http_u_hosthdr
         fi
         set -- -d "$__net_http_deadline" -e __net_http_neterr
         [ -z "$__net_http_opt_ct" ] || set -- "$@" -c "$__net_http_opt_ct"
@@ -399,10 +393,10 @@ __HTTP_EOF__
         [ "$__net_http_opt_insecure" = 0 ] || set -- "$@" -k
         [ -z "$__net_http_opt_ca" ] || set -- "$@" -C "$__net_http_opt_ca"
         if [ -n "$__net_http_proxy" ]; then
-            __net_http_parse "$__net_http_proxy" || { __net_http_fail 'invalid proxy URL'; return 1; }
+            net.http.parseparts "$__net_http_proxy" __net_http_u_scheme __net_http_u_host __net_http_u_port __net_http_u_path __net_http_u_hosthdr || { __net_http_fail 'invalid proxy URL'; return 1; }
             [ "$__net_http_u_scheme" = http ] || { __net_http_fail 'only HTTP proxies are supported'; return 1; }
             set -- "$@" -x "$__net_http_u_host:$__net_http_u_port"
-            __net_http_parse "$__net_http_once_url"
+            net.http.parseparts "$__net_http_once_url" __net_http_u_scheme __net_http_u_host __net_http_u_port __net_http_u_path __net_http_u_hosthdr
         fi
         net.tls.openssl "$@" "$__net_http_u_host" "$__net_http_u_port" "$__net_http_reqf" "$__net_http_raw" || {
             __net_http_fail "${__net_http_neterr:-TLS connection to $__net_http_u_host:$__net_http_u_port failed}"
@@ -433,7 +427,7 @@ __HTTP_EOF__
         __net_http_lc "$__net_http_h"
         case $__net_http_l in
             content-length:*)
-                __net_http_trim "${__net_http_h#*:}"
+                str.trim "${__net_http_h#*:}" __net_http_t
                 case $__net_http_t in ''|*[!0123456789]*) __net_http_fail 'invalid Content-Length header'; return 1 ;; esac
                 __net_http_t=${__net_http_t#"${__net_http_t%%[!0]*}"}
                 __net_http_t=${__net_http_t:-0}
@@ -446,7 +440,7 @@ __HTTP_EOF__
                 ;;
             transfer-encoding:*)
                 __net_http_te_n=$((__net_http_te_n + 1))
-                __net_http_trim "${__net_http_l#*:}"
+                str.trim "${__net_http_l#*:}" __net_http_t
                 __net_http_te=$__net_http_t
                 ;;
         esac
@@ -502,7 +496,7 @@ __net_http_pick_proxy() {
     fi
     __net_http_np=${no_proxy:-${NO_PROXY:-}},
     while [ -n "$__net_http_np" ]; do
-        __net_http_trim "${__net_http_np%%,*}"
+        str.trim "${__net_http_np%%,*}" __net_http_t
         __net_http_np=${__net_http_np#*,}
         __net_http_e=${__net_http_t%%:*}
         __net_http_e=${__net_http_e#\*.}
@@ -698,7 +692,7 @@ __net_http_fetch() {
     __net_http_auth_origin=
     __net_http_redirects=0
     while :; do
-        __net_http_parse "$__net_http_url" || __net_http_done 1 || return 1
+        net.http.parseparts "$__net_http_url" __net_http_u_scheme __net_http_u_host __net_http_u_port __net_http_u_path __net_http_u_hosthdr || __net_http_done 1 || return 1
         [ -n "$__net_http_cookie_host" ] || [ "$__net_http_redirects" -gt 0 ] || __net_http_cookie_host=$__net_http_u_host
         [ "$__net_http_redirects" -gt 0 ] || __net_http_auth_origin=$__net_http_u_scheme://$__net_http_u_host:$__net_http_u_port
         __net_http_pick_proxy

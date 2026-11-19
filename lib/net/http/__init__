@@ -3,6 +3,7 @@
 shlibs.log "Entered"
 
 shlibs.import net.http.parseurl
+shlibs.import net.http.parseparts
 shlibs.import net.http.resolve
 shlibs.import net.http.header
 shlibs.import net.http.date

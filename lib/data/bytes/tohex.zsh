@@ -1,7 +1,7 @@
 
 # See tohex.  zsh: as tohex.bash, one printf over the whole array (__data_bytes_valid_fmt in
-# valid.zsh).
-shlibs.import data.bytes.valid
+# _common.zsh).
+shlibs.import data.bytes._common
 
 __data_bytes_tohex() {
     __data_bytes_valid_fmt "$1" '%02x' 2 || return 2

@@ -96,7 +96,7 @@ change, and update it in the same change. This file only holds what applies to e
 | file, path | file operations for scripts (read, write, atomic changes, locks, cleanup, listing), path strings | `lib/fs/file/DESIGN.md`, `lib/fs/path/DESIGN.md` |
 | pathlist | colon-separated directory lists in a variable (`PATH`, `MANPATH`) | `lib/fs/pathlist/DESIGN.md` |
 | docopt | docopt argument parsing and the `cmd` command | `lib/docopt/DESIGN.md` |
-| shlibs | loader, import, `retvar`, `compat` and other core functions | `lib/shlibs/DESIGN.md` |
+| shlibs | loader, import, `retvar`, `compat` and other core functions; `shlibs.export` (`shlibs export SOURCE SHELL FILE`): a module or script with every file it needs in one standalone script, loaded by lib/shlibs/_bundle | `lib/shlibs/DESIGN.md` |
 | log | leveled messages (`log.error` `warn` `info` `debug` `trace`; `shlibs.log` is `log.debug`) to loggers, each an instance of a registered type (`log.console`, `log.file`, `log.fd`; `log.register LABEL FUNCTION` adds more), all configured by `SHLIBS_LOG`: per-logger levels and `library=level` / `function=level` rules, `@NAME=LABEL[:ARG]` sections (`SHLIBS_LOG="warn net.tls=debug @t=file:/tmp/t.log trace"`); timestamps by the `log.timestamp` setting (default `$SHLIBS_LOG_TIMESTAMP`, a `time.stamp` format; empty: none); `log.loggers`, `target`, `config`, `add`, `remove`, `configure`, `types` read and change it | `lib/log/DESIGN.md` |
 | env, sys | environment variables, .env files, shell, session and user; which machine | `lib/env/DESIGN.md`, `lib/sys/DESIGN.md` |
 | rand | pseudo-random numbers (`rand.rand`, `rand.random`; `env.rand` and `env.random` are aliases) | `lib/rand/DESIGN.md` |

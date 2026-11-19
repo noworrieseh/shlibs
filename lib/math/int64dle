@@ -1,0 +1,17 @@
+
+# math.int64dle A B   status 0 when the decimal A is less than or equal to B (both unsigned decimal
+# integers with no leading zeros, at most 20 digits), 1 when A > B.  Shell arithmetic cannot read
+# numbers above 2^63-1, so equal lengths are compared as two numbers each: all but the last nine
+# digits and the last nine, each with a 1 in front (so a leading zero is never read as octal).
+# Status 2 for bad arguments.
+__math_int64dle() {
+    [ $# -eq 2 ] || return 2
+    case $1 in ''|*[!0123456789]*|0?*) return 2 ;; esac
+    case $2 in ''|*[!0123456789]*|0?*) return 2 ;; esac
+    [ "${#1}" -le 20 ] && [ "${#2}" -le 20 ] || return 2
+    [ "${#1}" -eq "${#2}" ] || { [ "${#1}" -lt "${#2}" ]; return; }
+    local __mid_a=${1%?????????} __mid_b=${2%?????????}
+    [ "${#1}" -gt 9 ] || { __mid_a= __mid_b=; }
+    [ "1$__mid_a" -eq "1$__mid_b" ] || { [ "1$__mid_a" -lt "1$__mid_b" ]; return; }
+    [ "1${1#"$__mid_a"}" -le "1${2#"$__mid_b"}" ]
+}

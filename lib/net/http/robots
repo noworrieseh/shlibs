@@ -1,5 +1,5 @@
 
-shlibs.import data.array.clear data.array.push data.array.length data.array.get str.lower
+shlibs.import data.array.clear data.array.push data.array.length data.array.get str.lower str.trim str.ltrim str.rtrim
 
 # net.http.robots FILE AGENT ARRAY   the robots.txt rules in FILE that apply to the user agent AGENT, into
 # ARRAY (created or replaced), as RFC 9309 chooses them: the groups whose User-agent is AGENT's product
@@ -21,13 +21,12 @@ __net_http_robots() {
     __net_http_rb_found=0     # a group for this agent exists
     while IFS= read -r __net_http_rb_l || [ -n "$__net_http_rb_l" ]; do
         __net_http_rb_l=${__net_http_rb_l%%#*}
-        __net_http_rb_l=${__net_http_rb_l%"${__net_http_rb_l##*[![:space:]]}"}
+        str.rtrim "$__net_http_rb_l" __net_http_rb_l
         case $__net_http_rb_l in *:*) ;; *) continue ;; esac
         __net_http_rb_f=${__net_http_rb_l%%:*}
         __net_http_rb_v=${__net_http_rb_l#*:}
-        __net_http_rb_f=${__net_http_rb_f#"${__net_http_rb_f%%[![:space:]]*}"}
-        __net_http_rb_f=${__net_http_rb_f%"${__net_http_rb_f##*[![:space:]]}"}
-        __net_http_rb_v=${__net_http_rb_v#"${__net_http_rb_v%%[![:space:]]*}"}
+        str.trim "$__net_http_rb_f" __net_http_rb_f
+        str.ltrim "$__net_http_rb_v" __net_http_rb_v
         case $__net_http_rb_f in
             [Uu][Ss][Ee][Rr]-[Aa][Gg][Ee][Nn][Tt])
                 if [ "$__net_http_rb_ua" = 0 ]; then   # a new group starts

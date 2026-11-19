@@ -9,6 +9,7 @@
 #   data.array.local <name>...                arrays local to the function (global in sh)
 #   data.array.undeclare <name>               remove it
 #   data.array.clear <name>                   remove every element
+#   data.array.fill <name> [<value>...]       create or replace <name> with these elements
 #   data.array.copy <src> <dst>               copy <src> into a new array <dst>
 #   data.array.length <name> [<outvar>]       number of elements
 #   data.array.get <name> <index> [<outvar>]  element at <index>; -1 is the last
@@ -32,7 +33,7 @@
 
 shlibs.log "Entered"
 
-for __data_array_init_i in global declare local undeclare clear isarray length get set push pop unshift shift join reverse rmdups randelement sort copy repeat slice map; do
+for __data_array_init_i in global declare local undeclare clear fill isarray length get set push pop unshift shift join reverse rmdups randelement sort copy repeat slice map; do
     shlibs.import data.array.${__data_array_init_i}
 done
 unset __data_array_init_i   # a top-level loop variable would leak into the caller (and take the name "item")

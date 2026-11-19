@@ -1,5 +1,5 @@
 
-shlibs.import net.http.parseurl
+shlibs.import net.http.parseurl net.http.parseparts
 
 # net.http.resolve LOCATION BASEURL [OUTVAR]   the URL that LOCATION (a Location header or a link: absolute,
 # scheme-relative //host/path, absolute-path /path, ?query, #fragment, empty, or relative to BASEURL's
@@ -13,7 +13,7 @@ __net_http_resolve() {
     fi
     __net_http_resolve_loc=$1
     __net_http_resolve_out=$3
-    __net_http_parse "$2" || return 1
+    net.http.parseparts "$2" __net_http_u_scheme __net_http_u_host __net_http_u_port __net_http_u_path __net_http_u_hosthdr || return 1
     __net_http_resolve_p=${__net_http_u_path%%\?*}
     case $__net_http_resolve_loc in
         *://*) __net_http_resolve_r=$__net_http_resolve_loc ;;

@@ -10,6 +10,7 @@ pure-bash TLS engine in lib/net/tls with `-T bash`. `cmd.curl` and `cmd.wget` (l
 | `net.http.get URL [OUTVAR]` | the body as text, redirects followed; status 1 for HTTP 400+ |
 | `net.http.header NAME [OUTVAR]` | a response header of the last fetch (any case; the first of several) |
 | `net.http.parseurl URL MAPVAR` | split a URL into a map: scheme, host, port, path, hosthdr |
+| `net.http.parseparts URL SCHEME HOST PORT PATH HOSTHDR` | the same parts into five caller-named variables; used by `fetch`, `crawl`, `resolve`, `parseurl` and `cmd.wget` (which had called a private copy) |
 | `net.http.resolve LOCATION BASEURL [OUTVAR]` | the URL a Location header or a link points to (RFC 3986: `..` and `.` removed, `?query`, `#fragment`) |
 | `net.http.date EPOCH [OUTVAR]` | EPOCH as an HTTP date (`Sun, 06 Nov 1994 08:49:37 GMT`), for `If-Modified-Since` |
 | `net.http.robots FILE AGENT ARRAY` | the robots.txt rules for AGENT (its group, else `*`), as `A/path` / `D/path` elements |

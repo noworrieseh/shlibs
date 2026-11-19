@@ -1,5 +1,5 @@
 
-shlibs.import data.array.clear data.array.push
+shlibs.import data.array.clear data.array.push str.trim str.ltrim
 
 # html.links FILE ARRAY [BASEVAR]   the links in the HTML file FILE: the value of every href and src
 # attribute, in document order, into ARRAY (created or replaced), with the entities &amp; &lt; &gt;
@@ -66,13 +66,13 @@ __html_l_parse() {
             continue
         fi
         __html_l_t=${__html_l_t#"$__html_l_an"}
-        __html_l_t=${__html_l_t#"${__html_l_t%%[![:space:]]*}"}
+        str.ltrim "$__html_l_t" __html_l_t
         case $__html_l_t in
             '='*) ;;         # quoted: zsh's EQUALS reads =* as a command name
             *) continue ;;   # an attribute with no value
         esac
         __html_l_t=${__html_l_t#'='}
-        __html_l_t=${__html_l_t#"${__html_l_t%%[![:space:]]*}"}
+        str.ltrim "$__html_l_t" __html_l_t
         case $__html_l_t in
             \"*)
                 __html_l_t=${__html_l_t#\"}
@@ -90,8 +90,7 @@ __html_l_parse() {
             [Hh][Rr][Ee][Ff]|[Ss][Rr][Cc]) ;;
             *) continue ;;
         esac
-        __html_l_av=${__html_l_av#"${__html_l_av%%[![:space:]]*}"}
-        __html_l_av=${__html_l_av%"${__html_l_av##*[![:space:]]}"}
+        str.trim "$__html_l_av" __html_l_av
         case $__html_l_av in *'&'*) __html_l_unent ;; esac
         [ -n "$__html_l_av" ] || continue
         case $__html_l_name in

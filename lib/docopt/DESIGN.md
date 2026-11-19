@@ -26,7 +26,7 @@ docopt-ng is docopt (github.com/docopt/docopt master, whose suite it extends) wi
 |---|---|
 | `parse` | the parser, a library (`shlibs.import docopt`; `docopt.parse [--var VAR] DOC [ARG...]`, also `docopt_parse`, and `docopt_parse_options_first`). Run directly it prints a message and exits 2 |
 | `cmd` | the docopts-compatible command (`cmd -h USAGE : ARGS`, `-A NAME`, `-G PREFIX`, `-V`, `--debug`, `-O`, `-H`, `-s SEP`, `--no-declare`, `--no-mangle`); it loads shlibs itself, so it can be run as `lib/docopt/cmd` |
-| `read` | `docopt.read FILE [OUTVAR]`: prints (or stores in OUTVAR, as `$(...)` would) the first comment block that starts with `# Usage:` and ends at the first empty line, with one level of `#` removed; one file for every shell, a `read` loop with no process (it was awk); status 1 for an unreadable FILE |
+| `read` | `docopt.read FILE [OUTVAR]`: prints (or stores in OUTVAR, as `$(...)` would) the first comment block that starts with `# Usage:` and ends at the first empty line, with one level of `#` removed; one file for every shell, a `read` loop with no process (it was awk); status 1 for an unreadable FILE. A library FILE that a standalone script made by `shlibs export` carries (`"$SHLIBS_LIB/cmd/curl"`, which is not on disk there) is read from the bundle: `shlibs.bundled` first |
 | `enabled` | `docopt.enabled [--var VAR] KEY`: status 0 if the last parse set KEY to `true` in DOCOPT (a command or flag that was given), 1 otherwise (false, a value, a count, or no such KEY), 2 for not one argument; `data.map.istrue DOCOPT KEY`, one file for every shell |
 | `value` | `docopt.value [--var VAR] KEY [OUTVAR]`: the value the last parse gave KEY in DOCOPT (true/false, a count, text, empty for None); a list KEY gives its elements one per line; status 1 when KEY is not a key of the parse, 2 for wrong arguments; one file for every shell |
 | `__init__` | imports `read`, `parse`, `enabled` and `value` |
@@ -174,6 +174,7 @@ help text, reading usage from stdin (`-h -`, `-s SEP`), and the code it prints. 
 comment block at the top of `cmd`, read by `docopt.read`, so that block must stay one unbroken run of
 comment lines (a non-comment line ends it). It works only from `DOCOPT`, `DOCOPT_TYPE` and `DOCOPT_NAMES`:
 bool and int values are printed bare, str quoted, None empty, lists as arrays (`-A`: `KEY,N` and `KEY,#`).
+The quoting is `str.squote`: always single quotes, with an internal `'` written `'\''`.
 Output order is fixed: `_docopt_cli_sorted_keys` puts plain keys and list elements first and `KEY,#` last,
 each in byte order, using `data.array.sort`, so all shells print the same text. Names are mangled to valid
 variable names (`--dry-run` gives `dry_run`, `<name>` gives `name`) unless `--no-mangle`.

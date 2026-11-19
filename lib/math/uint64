@@ -1,5 +1,5 @@
 
-shlibs.import math.int64
+shlibs.import math.int64 math.int64dle
 
 # math.uint64 X [OUTVAR]   the signed 64-bit integer X (-9223372036854775808 to 9223372036854775807,
 # or the expression (-9223372036854775807-1) that math.int64 gives for the lowest) read as unsigned:
@@ -21,10 +21,10 @@ __math_uint64() {
         *) __math_int64_parse "$1" || return 1 ;;
     esac
     if [ -z "$__math_i_neg" ]; then
-        __math_int64_dle "$__math_i_d" 9223372036854775807 || return 1
+        math.int64dle "$__math_i_d" 9223372036854775807 || return 1
         __mu_v=$__math_i_d
     else
-        __math_int64_dle "$__math_i_d" 9223372036854775808 || return 1
+        math.int64dle "$__math_i_d" 9223372036854775808 || return 1
         if [ "$__math_i_d" = 9223372036854775808 ]; then
             __mu_v=9223372036854775808
         else

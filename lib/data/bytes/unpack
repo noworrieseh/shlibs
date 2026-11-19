@@ -1,5 +1,5 @@
 
-shlibs.import data.bytes.calcsize data.bytes.valid data.array.clear data.array.push shlibs.printf math.uint64
+shlibs.import data.bytes._common data.bytes.calcsize data.bytes.valid data.array.clear data.array.push shlibs.printf math.uint64
 
 # data.bytes.unpack FORMAT ARRAYVAR OUTARRAY [OFFSET]
 #

@@ -1,0 +1,430 @@
+shlibs.import fs.file.read
+shlibs.import fs.file.write
+shlibs.import fs.file.list
+shlibs.import data.array.local
+shlibs.import data.array.length
+shlibs.import data.array.get
+shlibs.import str.squote
+shlibs.import str.replaceall
+
+# shlibs.export SOURCE SHELL FILE
+#
+# Write FILE, a standalone script that runs without shlibs installed: the shlibs library and every
+# module SOURCE needs, for SHELL (bash, zsh or sh), carried in the file itself.  `-` as FILE prints it.
+# SOURCE is either
+#   - a module, `cmd.curl` or `cmd/curl`: FILE runs it with its arguments (`FILE ARGS` is
+#     `cmd.curl ARGS`), and has its exit status; a library (`data.map`) gives a file that only imports
+#     it, to source;
+#   - a script that loads shlibs (a line `. .../shlibs`): FILE is the script with that line replaced
+#     by the bundle.  The lines before it (a usage comment for docopt.read "$0") stay first.
+# A name that starts with `.` or `/`, or that is no module, is a script.
+#
+# Which modules: those named by `shlibs.import` in SOURCE, then in each file brought in, recursively,
+# with the files a library file sources (`. "${SHLIBS_LIB}/..."`) or reads ("$SHLIBS_LIB/cmd/curl").
+# Files are chosen for SHELL as shlibs.import chooses them: FUNC.SHELL and FUNC, which it falls back to
+# when FUNC.SHELL fails (so a bash bundle runs in every bash, 3.2 to 5).  An import whose name is only known when it runs (`shlibs.import "$x"`)
+# cannot be followed: it is reported on stderr, and the bundle says "not in this bundle" if it is
+# reached; a library __init__ that imports its modules in such a loop brings in the whole directory.
+# How the bundle loads the files: lib/shlibs/_bundle.
+#
+# Status 0; 1 when SOURCE is neither a module nor a readable script, or FILE cannot be written;
+# 2 for a bad SHELL or not three arguments.
+__shlibs_export() {
+    [ $# -eq 3 ] || return 2
+    local __sx_src=$1 __sx_shell=$2 __sx_out=$3
+    local __sx_lib=$SHLIBS_LIB __sx_mode= __sx_mod= __sx_p= __sx_r= __sx_text= __sx_q= __sx_item=
+    local __sx_head= __sx_tail= __sx_seenf=' ' __sx_seenm=' ' __sx_n=0 __sx_vars= __sx_ids= __sx_deps=
+    local __sx_mods= __sx_files= __sx_dep= __sx_dyn= __sx_w= __sx_i=0 __sx_len=0 __sx_e= __sx_res=
+    local __sx_root= __sx_meta= __sx_l=
+    data.array.local __sx_ents
+    case $__sx_shell in
+        bash|zsh|sh) ;;
+        *) printf 'shlibs.export: SHELL is bash, zsh or sh, not %s\n' "$__sx_shell" >&2; return 2 ;;
+    esac
+
+    # a module, if it is one; otherwise a script
+    case $__sx_src in
+        .*|/*) ;;
+        *)
+            __sx_mod=$__sx_src
+            __sx_mod=${__sx_mod%/}
+            while :; do
+                case $__sx_mod in
+                    */*) __sx_mod=${__sx_mod%%/*}.${__sx_mod#*/} ;;
+                    *) break ;;
+                esac
+            done
+            __shlibs_export_path "$__sx_mod" __sx_p
+            if [ -d "$__sx_lib/$__sx_p" ]; then
+                __sx_mode=library
+            elif [ -f "$__sx_lib/$__sx_p.$__sx_shell" ] || [ -f "$__sx_lib/$__sx_p" ]; then
+                __sx_mode=module
+            fi
+            ;;
+    esac
+    if [ -z "$__sx_mode" ]; then
+        if [ -f "$__sx_src" ] && fs.file.read "$__sx_src" __sx_text; then
+            __sx_mode=script
+            __shlibs_export_split "$__sx_text" __sx_head __sx_tail ||
+                printf 'shlibs.export: %s: no line loads shlibs; the bundle goes after its first comments\n' "$__sx_src" >&2
+            __shlibs_export_scan "$__sx_text" __sx_mods __sx_dep __sx_files __sx_dyn
+            __shlibs_export_dynamic "$__sx_src" "$__sx_dyn"
+            __sx_q="m:shlibs"
+            __shlibs_export_queue m "$__sx_mods" __sx_q
+        else
+            printf 'shlibs.export: %s: no such module or script\n' "$__sx_src" >&2
+            return 1
+        fi
+    else
+        __sx_root=$__sx_mod
+        __sx_q="m:shlibs m:$__sx_mod"
+    fi
+
+    # the walk: a queue of m:MODULE and f:PATH (relative to lib/), each taken once
+    while [ -n "$__sx_q" ]; do
+        __sx_item=${__sx_q%% *}
+        case $__sx_q in *' '*) __sx_q=${__sx_q#* } ;; *) __sx_q= ;; esac
+        case $__sx_item in
+            m:?*)
+                __sx_mod=${__sx_item#m:}
+                case $__sx_seenm in *" $__sx_mod "*) continue ;; esac
+                __sx_seenm="$__sx_seenm$__sx_mod "
+                __shlibs_export_path "$__sx_mod" __sx_p
+                if [ -d "$__sx_lib/$__sx_p" ]; then
+                    if [ -f "$__sx_lib/$__sx_p/__init__" ]; then
+                        __sx_q="$__sx_q f:$__sx_p/__init__"
+                    else
+                        printf 'shlibs.export: %s: library without an __init__\n' "$__sx_mod" >&2
+                    fi
+                elif [ -f "$__sx_lib/$__sx_p.$__sx_shell" ] || [ -f "$__sx_lib/$__sx_p" ]; then
+                    # both: shlibs.import falls back to the default when the shell's file fails (a
+                    # .bash file in a bash too old for it returns 1)
+                    [ ! -f "$__sx_lib/$__sx_p.$__sx_shell" ] || __sx_q="$__sx_q f:$__sx_p.$__sx_shell"
+                    [ ! -f "$__sx_lib/$__sx_p" ] || __sx_q="$__sx_q f:$__sx_p"
+                else
+                    printf 'shlibs.export: %s: no such module (imported, but not in %s)\n' "$__sx_mod" "$__sx_lib" >&2
+                fi
+                ;;
+            f:?*)
+                __sx_p=${__sx_item#f:}
+                case $__sx_seenf in *" $__sx_p "*) continue ;; esac
+                __sx_seenf="$__sx_seenf$__sx_p "
+                __sx_dep= __sx_mods= __sx_files= __sx_dyn=
+                case $__sx_p in
+                    shlibs/import|shlibs/install|shlibs/bundled)
+                        __sx_text="# lib/$__sx_p: the bundle runtime defines this function (lib/shlibs/_bundle)
+"
+                        ;;
+                    *)
+                        fs.file.read "$__sx_lib/$__sx_p" __sx_text || {
+                            printf 'shlibs.export: cannot read %s\n' "$__sx_lib/$__sx_p" >&2
+                            return 1
+                        }
+                        __shlibs_export_scan "$__sx_text" __sx_mods __sx_dep __sx_files __sx_dyn
+                        # what `. FILE` would source comes from the bundle
+                        # (`source` first: its replacement ends in `source "${SHLIBS_LIB}/` too)
+                        str.replaceall __sx_text 'source "${SHLIBS_LIB}/' '__shlibs_bundle_source "${SHLIBS_LIB}/'
+                        str.replaceall __sx_text '. "${SHLIBS_LIB}/' '__shlibs_bundle_source "${SHLIBS_LIB}/'
+                        str.replaceall __sx_text '. "$SHLIBS_LIB/' '__shlibs_bundle_source "$SHLIBS_LIB/'
+                        ;;
+                esac
+                __shlibs_export_queue m "$__sx_mods" __sx_q
+                __shlibs_export_queue f "$__sx_files" __sx_q
+                # a library __init__ that imports in a loop (`shlibs.import data.map.${i}`) gets its
+                # whole directory
+                case $__sx_p:$__sx_dyn in
+                    */__init__:?*)
+                        __shlibs_export_path "${__sx_p%/__init__}" __sx_r
+                        fs.file.list -t f "$__sx_lib/${__sx_p%/__init__}" __sx_ents
+                        data.array.length __sx_ents __sx_len
+                        __sx_i=0
+                        while [ "$__sx_i" -lt "$__sx_len" ]; do
+                            data.array.get __sx_ents "$__sx_i" __sx_e
+                            __sx_i=$((__sx_i + 1))
+                            case $__sx_e in
+                                __init__|*.md|*.*.*) continue ;;
+                                *.*) __sx_e=${__sx_e%.*} ;;
+                            esac
+                            __sx_r=${__sx_p%/__init__}/$__sx_e
+                            while :; do
+                                case $__sx_r in
+                                    */*) __sx_r=${__sx_r%%/*}.${__sx_r#*/} ;;
+                                    *) break ;;
+                                esac
+                            done
+                            __sx_q="$__sx_q m:$__sx_r"
+                        done
+                        __sx_dyn=
+                        ;;
+                esac
+                __shlibs_export_dynamic "lib/$__sx_p" "$__sx_dyn"
+                __sx_n=$((__sx_n + 1))
+                str.squote "$__sx_text" __sx_text
+                __sx_vars="${__sx_vars}__shlibs_bundle_t$__sx_n=$__sx_text
+"
+                __sx_ids="$__sx_ids        $__sx_p) __sx_n=$__sx_n ;;
+"
+                __sx_meta="$__sx_meta$__sx_n|$__sx_p|$__sx_dep
+"
+                ;;
+        esac
+    done
+
+    # zsh: what each file imports before it is evaluated, with what the files it sources import.  zsh
+    # parses a whole eval string first; bash (and sh, bash in POSIX mode) reads it a command at a time,
+    # as `.` does, and needs none.
+    if [ "$__sx_shell" = zsh ]; then
+        while IFS= read -r __sx_l; do
+            case $__sx_l in *'|'*'|'?*) ;; *) continue ;; esac
+            __shlibs_export_expand "$__sx_meta" "${__sx_l##*|}" __sx_dep
+            [ -z "$__sx_dep" ] || __sx_deps="$__sx_deps        ${__sx_l%%|*}) __shlibs_import$__sx_dep ;;
+"
+        done <<SHLIBS_EXPORT_EOF
+$__sx_meta
+SHLIBS_EXPORT_EOF
+    fi
+
+    fs.file.read "$__sx_lib/shlibs/_bundle" __sx_text || {
+        printf 'shlibs.export: cannot read %s\n' "$__sx_lib/shlibs/_bundle" >&2
+        return 1
+    }
+    case $__sx_shell in
+        sh) __sx_res='#!/bin/sh' ;;
+        *) __sx_res="#!/usr/bin/env $__sx_shell" ;;
+    esac
+    __sx_res="$__sx_res
+$__sx_head# ---- shlibs bundle: \`shlibs export $__sx_src $__sx_shell\`, $__sx_n library files.  Generated: change
+# the library or the script and export again rather than editing this part.
+__shlibs_bundle_shell=$__sx_shell
+$__sx_text
+$__sx_vars
+# __shlibs_bundle_id PATH VAR   VAR is the number of PATH's text (__shlibs_bundle_tN); 1: not bundled
+__shlibs_bundle_id() {
+    local __sx_n
+    case \$1 in
+$__sx_ids        *) return 1 ;;
+    esac
+    eval \"\$2=\\\$__sx_n\"
+}
+
+# __shlibs_bundle_deps N   import what file N's top-level lines import, before it is evaluated
+__shlibs_bundle_deps() {
+    case \$1 in
+$__sx_deps    esac
+    return 0
+}
+
+__shlibs_bundle_start || exit 2
+# ---- end of the shlibs bundle
+"
+    case $__sx_mode in
+        script) __sx_res=$__sx_res$__sx_tail ;;
+        module) __sx_res="${__sx_res}shlibs.import $__sx_root || exit 2
+$__sx_root \"\$@\"
+" ;;
+        library) __sx_res="${__sx_res}shlibs.import $__sx_root
+" ;;
+    esac
+    if [ "$__sx_out" = - ]; then
+        printf '%s' "$__sx_res"
+        return 0
+    fi
+    fs.file.write "$__sx_out" "$__sx_res" || {
+        printf 'shlibs.export: cannot write %s\n' "$__sx_out" >&2
+        return 1
+    }
+    chmod +x "$__sx_out" 2>/dev/null
+    return 0
+}
+
+# __shlibs_export_path NAME VAR   lib.func -> lib/func
+__shlibs_export_path() {
+    local __sxp_r=$1 __sxp_p=
+    while :; do
+        case $__sxp_r in
+            *.*) __sxp_p=$__sxp_p${__sxp_r%%.*}/ __sxp_r=${__sxp_r#*.} ;;
+            *) __sxp_p=$__sxp_p$__sxp_r; break ;;
+        esac
+    done
+    shlibs.retvar "$2" "$__sxp_p"
+}
+
+# __shlibs_export_queue KIND WORDS QUEUEVAR   add KIND:WORD to the queue for each space-separated WORD
+# (f: only for a file that exists under lib/).  A loop over the words, as zsh does not split $WORDS.
+__shlibs_export_queue() {
+    local __sxq_r=$2 __sxq_w __sxq_q
+    eval "__sxq_q=\${$3}"
+    while :; do
+        __sxq_r=${__sxq_r#"${__sxq_r%%[! ]*}"}
+        [ -n "$__sxq_r" ] || break
+        __sxq_w=${__sxq_r%% *}
+        __sxq_r=${__sxq_r#"$__sxq_w"}
+        [ "$1" = m ] || [ -f "$SHLIBS_LIB/$__sxq_w" ] || continue
+        __sxq_q="$__sxq_q $1:$__sxq_w"
+    done
+    shlibs.retvar "$3" "${__sxq_q# }"
+}
+
+# __shlibs_export_expand META ITEMS VAR   the modules ITEMS (m:MODULE and f:PATH) import, in order,
+# each with a space before it: an f:PATH is replaced by that file's own items, from META (lines
+# N|PATH|ITEMS), once
+__shlibs_export_expand() {
+    local __sxe_w=$2 __sxe_i __sxe_o= __sxe_seen=' ' __sxe_x
+    while :; do
+        __sxe_w=${__sxe_w#"${__sxe_w%%[! ]*}"}
+        [ -n "$__sxe_w" ] || break
+        __sxe_i=${__sxe_w%% *}
+        __sxe_w=${__sxe_w#"$__sxe_i"}
+        case $__sxe_i in
+            m:*) __sxe_o="$__sxe_o ${__sxe_i#m:}" ;;
+            f:*)
+                case $__sxe_seen in *" $__sxe_i "*) continue ;; esac
+                __sxe_seen="$__sxe_seen$__sxe_i "
+                case $1 in
+                    *"|${__sxe_i#f:}|"*)
+                        __sxe_x=${1#*"|${__sxe_i#f:}|"}
+                        __sxe_x=${__sxe_x%%"
+"*}
+                        __sxe_w="$__sxe_x $__sxe_w"
+                        ;;
+                esac
+                ;;
+        esac
+    done
+    shlibs.retvar "$3" "$__sxe_o"
+}
+
+# __shlibs_export_dynamic WHERE LINES   report the imports that cannot be followed
+__shlibs_export_dynamic() {
+    [ -n "$2" ] || return 0
+    local __sxd_l
+    while IFS= read -r __sxd_l; do
+        [ -z "$__sxd_l" ] || printf 'shlibs.export: %s: import not followed (its name is computed): %s\n' "$1" "$__sxd_l" >&2
+    done <<SHLIBS_EXPORT_EOF
+$2
+SHLIBS_EXPORT_EOF
+}
+
+# __shlibs_export_split TEXT HEADVAR TAILVAR   a script around the line that loads shlibs
+# (`. PATH/shlibs`, `source shlibs`): the lines before it (without a #! line) and after it.  Status 1
+# when there is no such line: then HEAD is the comments at the top and TAIL the rest.
+__shlibs_export_split() {
+    local __sxs_l __sxs_t __sxs_a __sxs_h= __sxs_r= __sxs_st=0 __sxs_found=1 __sxs_ln=0 __sxs_nl='
+'
+    while IFS= read -r __sxs_l || [ -n "$__sxs_l" ]; do
+        __sxs_ln=$((__sxs_ln + 1))
+        case $__sxs_ln:$__sxs_l in 1:'#!'*) continue ;; esac
+        if [ "$__sxs_st" = 1 ]; then
+            __sxs_r=$__sxs_r$__sxs_l$__sxs_nl
+            continue
+        fi
+        __sxs_t=${__sxs_l#"${__sxs_l%%[! 	]*}"}
+        case $__sxs_t in
+            '. '*|'source '*)
+                __sxs_a=${__sxs_t#* }
+                __sxs_a=${__sxs_a%%[;#]*}
+                __sxs_a=${__sxs_a%"${__sxs_a##*[! 	]}"}
+                __sxs_a=${__sxs_a#\"} __sxs_a=${__sxs_a%\"}
+                __sxs_a=${__sxs_a#\'} __sxs_a=${__sxs_a%\'}
+                case $__sxs_a in
+                    shlibs|*/shlibs|shlibs.sh|*/shlibs.sh) __sxs_st=1 __sxs_found=0; continue ;;
+                esac
+                ;;
+        esac
+        __sxs_h=$__sxs_h$__sxs_l$__sxs_nl
+    done <<SHLIBS_EXPORT_EOF
+$1
+SHLIBS_EXPORT_EOF
+    if [ "$__sxs_found" = 1 ]; then
+        # no such line: the leading comments, then the bundle, then everything else
+        __sxs_r=$__sxs_h __sxs_h=
+        while :; do
+            case $__sxs_r in
+                '#'*"$__sxs_nl"*) __sxs_h=$__sxs_h${__sxs_r%%"$__sxs_nl"*}$__sxs_nl __sxs_r=${__sxs_r#*"$__sxs_nl"} ;;
+                *) break ;;
+            esac
+        done
+    fi
+    # the here-document added a newline after a text that ended in one
+    case $1 in *"$__sxs_nl") ;; *) __sxs_r=${__sxs_r%"$__sxs_nl"} ;; esac
+    shlibs.retvar "$2" "$__sxs_h"
+    shlibs.retvar "$3" "$__sxs_r"
+    return "$__sxs_found"
+}
+
+# __shlibs_export_scan TEXT MODSVAR DEPSVAR FILESVAR DYNVAR   what a file needs, each list
+# space-separated: MODS every module `shlibs.import` names; DEPS what lines that start in column 0 (the
+# top level) import, m:MODULE, and source, f:PATH, in order, with a space before each (the bundle
+# imports them before it evaluates the file: lib/shlibs/_bundle); FILES the paths under lib/ written after "${SHLIBS_LIB}/" or "$SHLIBS_LIB/"; DYN
+# the lines (one per line) whose import names hold a `$`.  Comment lines are skipped.
+__shlibs_export_scan() {
+    local __sxc_l __sxc_c= __sxc_t __sxc_r __sxc_p __sxc_a __sxc_w __sxc_top __sxc_m= __sxc_d= __sxc_f= __sxc_y= __sxc_nl='
+'
+    while IFS= read -r __sxc_l || [ -n "$__sxc_l" ]; do
+        # a line continued with a backslash is one command (`shlibs.import \` and its names below)
+        case $__sxc_l in
+            *\\) __sxc_c=$__sxc_c${__sxc_l%\\}' '; continue ;;
+        esac
+        __sxc_l=$__sxc_c$__sxc_l __sxc_c=
+        case $__sxc_l in *shlibs.import*|*SHLIBS_LIB*) ;; *) continue ;; esac
+        __sxc_t=${__sxc_l#"${__sxc_l%%[! 	]*}"}
+        case $__sxc_t in '#'*) continue ;; esac
+        if [ "$__sxc_t" = "$__sxc_l" ]; then __sxc_top=1; else __sxc_top=0; fi
+        __sxc_r=$__sxc_t
+        while :; do
+            case $__sxc_r in
+                *shlibs.import[' 	']*) ;;
+                *) break ;;
+            esac
+            # only a command: at the start, or after an operator or a keyword (not `echo "use shlibs.import x"`)
+            __sxc_p=${__sxc_r%%shlibs.import[' 	']*}
+            __sxc_r=${__sxc_r#*shlibs.import[' 	']}
+            __sxc_p=${__sxc_p%"${__sxc_p##*[! 	]}"}
+            case $__sxc_p in
+                ''|*[\;\&\|\(\{]|then|*[\;\&\|\(\{\ \	]then|do|*[\;\&\|\(\{\ \	]do|else|*[\;\&\|\(\{\ \	]else|!|*[\ \	]!) ;;
+                *) continue ;;
+            esac
+            __sxc_a=${__sxc_r%%[;&|)#\`]*}
+            while :; do
+                __sxc_a=${__sxc_a#"${__sxc_a%%[! 	]*}"}
+                [ -n "$__sxc_a" ] || break
+                __sxc_w=${__sxc_a%%[ 	]*}
+                __sxc_a=${__sxc_a#"$__sxc_w"}
+                case $__sxc_w in
+                    *'$'*) __sxc_y=$__sxc_y$__sxc_t$__sxc_nl; continue ;;
+                    *[\<\>]*) continue ;;
+                esac
+                __sxc_w=${__sxc_w#[\"\']} __sxc_w=${__sxc_w%[\"\']}
+                case $__sxc_w in
+                    ''|.*|*.|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.]*) continue ;;
+                esac
+                __sxc_m="$__sxc_m $__sxc_w"
+                [ "$__sxc_top" = 0 ] || __sxc_d="$__sxc_d m:$__sxc_w"
+            done
+        done
+        __sxc_r=$__sxc_t
+        while :; do
+            case $__sxc_r in
+                *'${SHLIBS_LIB}/'*) __sxc_r=${__sxc_r#*'${SHLIBS_LIB}/'} ;;
+                *'$SHLIBS_LIB/'*) __sxc_r=${__sxc_r#*'$SHLIBS_LIB/'} ;;
+                *) break ;;
+            esac
+            __sxc_w=${__sxc_r%%[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_./-]*}
+            case $__sxc_w in ''|*/) continue ;; esac
+            __sxc_f="$__sxc_f $__sxc_w"
+            # a file a top-level line sources is part of this one: its imports come first too
+            if [ "$__sxc_top" = 1 ]; then
+                case $__sxc_t in
+                    *'. "${SHLIBS_LIB}/'"$__sxc_w"*|*'. "$SHLIBS_LIB/'"$__sxc_w"*|*'source "${SHLIBS_LIB}/'"$__sxc_w"*)
+                        __sxc_d="$__sxc_d f:$__sxc_w" ;;
+                esac
+            fi
+        done
+    done <<SHLIBS_EXPORT_EOF
+$1
+SHLIBS_EXPORT_EOF
+    shlibs.retvar "$2" "${__sxc_m# }"
+    shlibs.retvar "$3" "$__sxc_d"
+    shlibs.retvar "$4" "${__sxc_f# }"
+    shlibs.retvar "$5" "$__sxc_y"
+}

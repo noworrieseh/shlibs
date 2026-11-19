@@ -1,17 +1,17 @@
 
-shlibs.import data.array.global
+shlibs.import data.array.fill
 
 # data.array.repeat NAME COUNT VALUE   make NAME hold COUNT copies of VALUE (created, or replaced if it
 # exists), e.g. data.array.repeat zeros 16 0.  Status 2 for a bad name or a COUNT that is not a whole
 # number.
 #
-# Portable default: see declare.  The array is emptied with __data_array_fill, then filled in place.
+# Portable default: see declare.  The array is emptied with data.array.fill, then filled in place.
 __data_array_repeat() {
     shlibs.isvarname "$1" || return 2
     case $2 in ''|*[!0123456789]*) return 2 ;; esac
     local __arrp_n=${2#"${2%%[!0]*}"} __arrp_i=0
     __arrp_n=${__arrp_n:-0}
-    __data_array_fill "$1"
+    data.array.fill "$1"
     while [ "$__arrp_i" -lt "$__arrp_n" ]; do
         eval "${1}__a_$__arrp_i=\$3"
         __arrp_i=$((__arrp_i + 1))

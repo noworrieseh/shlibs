@@ -1,0 +1,14 @@
+
+shlibs.import str.sub str.ieq
+
+# str.istartswith STRING PREFIX   status 0 when STRING starts with the literal PREFIX, ignoring case;
+# 1 when it does not, 2 unless given exactly two arguments.  An empty PREFIX always matches.  Both
+# texts go through str.lower (ASCII in shell code; a process each in sh and bash 3 only for other
+# text), so the comparison is literal, not a glob.
+__str_istartswith() {
+    local __str_isw_head
+    [ $# -eq 2 ] || return 2
+    [ "${#1}" -ge "${#2}" ] || return 1
+    str.sub "$1" 0 "${#2}" __str_isw_head
+    str.ieq "$__str_isw_head" "$2"
+}

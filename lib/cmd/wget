@@ -1,5 +1,5 @@
 
-shlibs.import net.http data.array cmd.cat cmd._helpers fs.file.mtime fs.file.setmtime
+shlibs.import net.http net.http.parseparts data.array cmd.cat cmd._helpers fs.file.mtime fs.file.setmtime
 
 # cmd.wget [OPTIONS] URL   a small wget, on net.http.fetch (from bashcurl's bashwget).  Redirects are
 # followed; the body is saved under the final URL's last path part (index.html for none) in the
@@ -178,8 +178,8 @@ __cmd_wget() {
     [ "$__cmd_wget_rec" = 0 ] || { __cmd_wget_mirror "$@"; return; }
     # -N: If-Modified-Since with the time of the file the URL would be saved as
     __cmd_wget_pre=
-    if [ "$__cmd_wget_ts" = 1 ] && [ "$__cmd_wget_out" != - ] && __net_http_parse "${__cmd_wget_url%%\#*}"; then
-        __cmd_wget_name=${__net_http_u_path%%\?*}
+    if [ "$__cmd_wget_ts" = 1 ] && [ "$__cmd_wget_out" != - ] && net.http.parseparts "${__cmd_wget_url%%\#*}" __cmd_wget_scheme __cmd_wget_host __cmd_wget_port __cmd_wget_path __cmd_wget_hosthdr; then
+        __cmd_wget_name=${__cmd_wget_path%%\?*}
         __cmd_wget_name=${__cmd_wget_name##*/}
         [ -n "$__cmd_wget_name" ] || __cmd_wget_name=index.html
         case $__cmd_wget_outset$__cmd_wget_out in
@@ -213,8 +213,8 @@ __cmd_wget() {
         done
     fi
     # where to save: the final URL's last path part
-    __net_http_parse "${HTTP_URL%%\#*}" || { __cmd_wget_msg 'could not determine output filename'; net.http.cleanup; return 1; }
-    __cmd_wget_name=${__net_http_u_path%%\?*}
+    net.http.parseparts "${HTTP_URL%%\#*}" __cmd_wget_scheme __cmd_wget_host __cmd_wget_port __cmd_wget_path __cmd_wget_hosthdr || { __cmd_wget_msg 'could not determine output filename'; net.http.cleanup; return 1; }
+    __cmd_wget_name=${__cmd_wget_path%%\?*}
     __cmd_wget_name=${__cmd_wget_name##*/}
     [ -n "$__cmd_wget_name" ] || __cmd_wget_name=index.html
     if [ "$__cmd_wget_outset" = 1 ]; then

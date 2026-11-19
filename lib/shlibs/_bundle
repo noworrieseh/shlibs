@@ -1,0 +1,173 @@
+# lib/shlibs/_bundle: the runtime of a standalone script made by `shlibs export` (shlibs.export copies
+# this file into every bundle; it is not a module and nothing imports it).  It stands in for the
+# shlibs script and lib/shlibs/import: the library files travel inside the bundle as text, one
+# variable each (__shlibs_bundle_tN), found by their path under lib/ with __shlibs_bundle_id, and
+# shlibs.import evaluates them from there instead of sourcing them from SHLIBS_LIB, which points
+# nowhere in a bundle.  What the bundle adds after this file: __shlibs_bundle_shell (the shell it was
+# made for), the texts, __shlibs_bundle_id, __shlibs_bundle_deps and the call to __shlibs_bundle_start.
+#
+# Differences from sourcing, and why:
+# - zsh parses a whole eval string before it runs any of it, so an alias made while a file runs comes
+#   too late for the rest of that file.  Before a file is evaluated, the modules its top-level lines
+#   (`shlibs.import` at the start of a line) import are imported, with those of the files it sources
+#   at the top level (__shlibs_bundle_deps): the modules sourcing would have imported by then.  bash
+#   (and sh, bash in POSIX mode) reads an eval string a command at a time, as `.` does: bash and sh
+#   bundles have none.
+# - `. "${SHLIBS_LIB}/x"` in a library file was rewritten by shlibs.export to
+#   `__shlibs_bundle_source "${SHLIBS_LIB}/x"`; a `return` at the top of a file returns from that
+#   function as it would from `.`.
+# - shlibs.install does nothing, and shlibs.bundled gives library files that are read as data (the
+#   usage text docopt.read takes from lib/cmd/curl).
+
+if [ -n "${ZSH_VERSION-}" ]; then
+    setopt aliases
+    SHLIBS_SHELL=zsh
+    SHLIBS_SHELL_VERSION=$ZSH_VERSION
+    SHLIBS_SHELL_INT=zsh
+    SHLIBS_SRC=${${(%):-%x}:A}
+elif [ -n "${BASH_VERSION-}" ]; then
+    shopt -s expand_aliases
+    SHLIBS_SHELL=bash
+    SHLIBS_SHELL_VERSION=$BASH_VERSION
+    SHLIBS_SHELL_INT=bash
+    case ":${SHELLOPTS}:" in *:posix:*) SHLIBS_SHELL_INT=sh ;; esac
+    SHLIBS_SRC=${BASH_SOURCE[0]-$0}
+else
+    SHLIBS_SHELL=sh
+    SHLIBS_SHELL_VERSION=
+    SHLIBS_SHELL_INT=sh
+    SHLIBS_SRC=$0
+fi
+SHLIBS_CALLER=$SHLIBS_SRC
+SHLIBS_NAME=shlibs
+SHLIBS_LBL=SHLIBS
+SHLIBS_SOURCES=
+# no library tree: a path that cannot exist (nothing is below /dev/null), so that code looking for a
+# library file on disk finds nothing rather than a tree that happens to be installed
+SHLIBS_LIB=/dev/null/shlibs-bundle/lib
+: "${SHLIBS_DEBUG:=0}"
+
+# The bundle holds the files of the shell it was made for (SHLIBS_SHELL_INT: sh is bash in POSIX mode,
+# /bin/sh on macOS), and needs that shell.
+case $__shlibs_bundle_shell in
+    "$SHLIBS_SHELL_INT") ;;
+    *)
+        printf '%s: made for %s by shlibs export; this shell is %s\n' "$SHLIBS_SRC" \
+            "$__shlibs_bundle_shell" "$SHLIBS_SHELL_INT" >&2
+        exit 2
+        ;;
+esac
+
+# the bootstrap's shlibs.log, as in the shlibs script: shlibs/__init__ replaces it with lib/shlibs/log
+__shlibs_log() {
+    case ${SHLIBS_DEBUG:-0} in 0) ;; *) printf 'DEBUG %s\n' "$*" >&2 ;; esac
+}
+
+# __shlibs_install LIB   nothing to install: the bundle holds every file it can use
+__shlibs_install() {
+    return 0
+}
+
+# __shlibs_bundle_source FILE   what `. FILE` does for a library file ($SHLIBS_LIB/PATH): import the
+# modules its top-level lines import, then evaluate its text.  Status: the file's; 1 when FILE is not
+# in the bundle.
+__shlibs_bundle_source() {
+    local __sbs_n
+    case $1 in
+        "$SHLIBS_LIB"/*) __shlibs_bundle_id "${1#"$SHLIBS_LIB"/}" __sbs_n ;;
+        *) false ;;
+    esac || {
+        printf 'shlibs: %s is not in this bundle\n' "${1#"$SHLIBS_LIB"/}" >&2
+        return 1
+    }
+    __shlibs_bundle_deps "$__sbs_n"
+    eval "eval \"\${__shlibs_bundle_t$__sbs_n}\""
+}
+
+# __shlibs_bundle_import NAME   shlibs.import for one name, as lib/shlibs/import does it: skip a
+# module whose alias exists (except a bootstrapped one, replaced once); a library runs its __init__;
+# a module is FUNC.<SHLIBS_SHELL_INT>, or FUNC when there is none or it fails (a .bash file returns 1
+# in a bash too old for it), and gets the alias NAME for __lib_func (or the SHLIBS_ALIAS its file
+# sets).  Status 1 when NAME is not in the bundle or its file fails.
+__shlibs_bundle_import() {
+    local __sbi_p= __sbi_f= __sbi_r=$1 __sbi_n=
+    if alias "$1" >/dev/null 2>&1; then
+        case $__shlibs_bootstrapped in
+            *" $1 "*)
+                __shlibs_log "Replacing bootstrapped $1"
+                __shlibs_bootstrapped=${__shlibs_bootstrapped%%" $1 "*}" "${__shlibs_bootstrapped#*" $1 "}
+                ;;
+            *) return 0 ;;
+        esac
+    fi
+    # lib.func -> lib/func and __lib_func
+    while :; do
+        case $__sbi_r in
+            *.*) __sbi_p=$__sbi_p${__sbi_r%%.*}/ __sbi_f=$__sbi_f${__sbi_r%%.*}_ __sbi_r=${__sbi_r#*.} ;;
+            *) __sbi_p=$__sbi_p$__sbi_r __sbi_f=__$__sbi_f$__sbi_r; break ;;
+        esac
+    done
+    if __shlibs_bundle_id "$__sbi_p/__init__" __sbi_n; then
+        __shlibs_bundle_source "$SHLIBS_LIB/$__sbi_p/__init__"
+        return 0
+    fi
+    if __shlibs_bundle_id "$__sbi_p.$SHLIBS_SHELL_INT" __sbi_n; then
+        __shlibs_bundle_register "$__sbi_p.$SHLIBS_SHELL_INT" "$1" "$__sbi_f" && return 0
+        __shlibs_log "Falling back to the default of $1"
+    fi
+    if __shlibs_bundle_id "$__sbi_p" __sbi_n; then
+        __shlibs_bundle_register "$__sbi_p" "$1" "$__sbi_f"
+        return
+    fi
+    printf 'shlibs.import: %s is not in this bundle\n' "$1" >&2
+    return 1
+}
+
+# __shlibs_bundle_register PATH NAME FUNCTION   evaluate PATH and make the alias NAME for FUNCTION (or
+# the SHLIBS_ALIAS the file sets), as __shlibs_import_register does.  Status 1 when the file fails.
+__shlibs_bundle_register() {
+    # SHLIBS_ALIAS belongs to the file being evaluated: keep an outer import's value (see lib/shlibs/import)
+    local __sbr_had=${SHLIBS_ALIAS+x} __sbr_outer=${SHLIBS_ALIAS-} __sbr_f=$3 __sbr_rc=0
+    unset SHLIBS_ALIAS
+    __shlibs_bundle_source "$SHLIBS_LIB/$1" || __sbr_rc=1
+    [ "$__sbr_rc" != 0 ] || [ -z "${SHLIBS_ALIAS-}" ] || __sbr_f=$SHLIBS_ALIAS
+    if [ -n "$__sbr_had" ]; then SHLIBS_ALIAS=$__sbr_outer; else unset SHLIBS_ALIAS; fi
+    [ "$__sbr_rc" = 0 ] || return 1
+    alias "$2=$__sbr_f"
+}
+
+# __shlibs_import NAME...   shlibs.import in a bundle.  Status 1 when a NAME is not in the bundle.
+__shlibs_import() {
+    local __sim_rc=0
+    while [ $# -gt 0 ]; do
+        __shlibs_bundle_import "$1" || __sim_rc=1
+        shift
+    done
+    return "$__sim_rc"
+}
+
+# __shlibs_bundled FILE [OUTVAR]   shlibs.bundled in a bundle (see lib/shlibs/bundled): the text of
+# the library file FILE ($SHLIBS_LIB/PATH) when the bundle holds it.
+__shlibs_bundled() {
+    local __sbd_n __sbd_t=
+    [ -z "${2-}" ] || __shlibs_isvarname "$2" || return 2
+    case $1 in
+        "$SHLIBS_LIB"/*) __shlibs_bundle_id "${1#"$SHLIBS_LIB"/}" __sbd_n ;;
+        *) false ;;
+    esac || {
+        [ -z "${2-}" ] || __shlibs_retvar "$2" ""
+        return 1
+    }
+    eval "__sbd_t=\${__shlibs_bundle_t$__sbd_n}"
+    __shlibs_retvar "${2-}" "$__sbd_t" raw
+}
+
+# __shlibs_bundle_start   the bootstrap, as the shlibs script does it: aliases for log, install and
+# import, listed in __shlibs_bootstrapped so that shlibs/__init__ replaces them, then the shlibs library
+__shlibs_bundle_start() {
+    alias shlibs.log=__shlibs_log
+    alias shlibs.install=__shlibs_install
+    alias shlibs.import=__shlibs_import
+    __shlibs_bootstrapped=' shlibs.log shlibs.install shlibs.import '
+    __shlibs_import shlibs
+}

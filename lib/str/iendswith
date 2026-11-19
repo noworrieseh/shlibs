@@ -1,0 +1,13 @@
+
+shlibs.import str.sub str.ieq
+
+# str.iendswith STRING SUFFIX   status 0 when STRING ends with the literal SUFFIX, ignoring case; 1
+# when it does not, 2 unless given exactly two arguments.  An empty SUFFIX always matches.  Both
+# texts go through str.lower (ASCII in shell code; a process each in sh and bash 3 only for other
+# text), so the comparison is literal, not a glob.
+__str_iendswith() {
+    local __str_iew_tail
+    [ $# -eq 2 ] || return 2
+    str.sub "$1" -${#2} ${#2} __str_iew_tail
+    str.ieq "$__str_iew_tail" "$2"
+}

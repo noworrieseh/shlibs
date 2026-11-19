@@ -56,6 +56,7 @@ trailing fractional zeros).
 | `math.pow BASE EXP [OUTVAR]` | BASE to EXP, integers -30 to 30; a negative exponent gives the reciprocal |
 | `math.sqrt X [OUTVAR]` | integer square root (floor), for non-negative integers |
 | `math.int64 DECIMAL [OUTVAR]` | the 64-bit value of an integer from -9223372036854775808 to 18446744073709551615: above 2^63-1 it wraps to the negative number with the same bits |
+| `math.int64dle A B` | status 0 when the unsigned decimals A ≤ B (no leading zeros, at most 20 digits), 1 when A > B; compares two 9-digit halves so shell arithmetic never sees a value above 2^63. Used by `int64`, `uint64` and `data.bytes.pack` (which had a private copy) |
 | `math.int64hex HEX [OUTVAR]` | the same for up to 16 hex digits (optional `0x`): `ffffffffffffffff` is -1 |
 | `math.uint64 X [OUTVAR]` | a signed 64-bit value read as unsigned, 0 to 18446744073709551615: the inverse of `math.int64` |
 | `math.int64fix ARRAYVAR` | rewrite the elements that hold -9223372036854775808 so every shell reads them back |
