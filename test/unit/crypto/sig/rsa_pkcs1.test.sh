@@ -36,7 +36,7 @@ test_perf() {
         [ "$kind" = rsa ] && [ "$want" = 1 ] && [ "$a" = pkcs1 ] && break
     done <"$TEST_ROOT/test/support/sig_vectors.txt"
     h "$b" N; h "$c" E; h "$d" SIG; h "$e" DG
-    # RSA-2048, e = 65537: about 0.17 s in bash 5, 0.21 s portable (half of it making the expression
+    # RSA-2048, e = 65537: about 0.28 s in bash 5, 0.44 s portable (half of it making the expression
     # for the modulus)
     assert_perf 1000000 1 'crypto.sig.rsa_pkcs1 N E SIG DG'
 }

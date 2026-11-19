@@ -1,0 +1,143 @@
+# lib/json/_walk: paths (see DESIGN.md), shared by the json.* functions that take one.
+
+shlibs.import json._common
+
+# __json_walk S NAME MODE PATH FUNC PARENTVAR KEYVAR ENCVAR   find the slot PATH names in the
+# document NAME, whose storage is S.
+# Its parent (an encoded container, empty for the owner's root) goes in PARENTVAR, its key or index
+# in KEYVAR (the path `.` of a reference is the reference's own slot),
+# and its encoded value in ENCVAR (names the caller has checked).
+#
+# PATH is jq-like: `.` (or empty) is the root; `.name` an object key (letters, digits, anything but
+# `.` and `[`); `["any key"]` or `.["any key"]` a key written as a JSON string; `[N]` an array index,
+# `[-N]` counted from the end; `[]` (MODE set only) the end of an array: `.a.b[0]["x.y"][-1]`.
+#
+# MODE get: status 0 found; 1 when the path does not exist (a missing key, an index out of range,
+# or a key or index on a value that is not an object or array); 2 for a bad path (message).
+# MODE set: every missing container on the way is made (an object for a key, an array for an index;
+# a null is replaced the same way), and the last slot may be new: ENCVAR is then empty, and KEYVAR may
+# be the length of the array (append) or beyond it (__json_put pads with nulls).  Status 0; 2 for a
+# bad path, a key or index on a string, number or boolean, or a negative index out of range (message).
+# The path is checked in full before anything is made.
+__json_walk() {
+    local __jw_d=$1 __jw_nm=$2 __jw_m=$3 __jw_p=$4 __jw_path=$4 __jw_f=$5 __jw_pv=$6 __jw_kv=$7 __jw_ev=$8 \
+          __jw_par= __jw_key= __jw_e __jw_k __jw_v __jw_r __jw_n __jw_c
+    # the segments, as pairs in the positional parameters: k KEY or i INDEX (i '' for [])
+    set --
+    case $__jw_p in .) __jw_p= ;; esac
+    while [ -n "$__jw_p" ]; do
+        case $__jw_p in .\[*) __jw_p=${__jw_p#.} ;; esac
+        case $__jw_p in
+            \[\"*)
+                __jw_c=0
+                __json_str "${__jw_p#??}" 1 __jw_v __jw_r || __jw_c=1
+                case $__jw_c$__jw_r in
+                    0\]*) __jw_p=${__jw_r#?}; set -- "$@" k "$__jw_v" ;;
+                    *) printf '%s: bad path: %s\n' "$__jw_f" "$__jw_path" >&2; return 2 ;;
+                esac
+                ;;
+            \[\]*)
+                if [ "$__jw_m" != set ]; then
+                    printf '%s: [] is only for setting: %s\n' "$__jw_f" "$__jw_path" >&2
+                    return 2
+                fi
+                __jw_p=${__jw_p#??}
+                set -- "$@" i ''
+                ;;
+            \[*\]*)
+                __jw_v=${__jw_p#?}
+                __jw_v=${__jw_v%%\]*}
+                __jw_p=${__jw_p#"[$__jw_v]"}
+                __jw_n=${__jw_v#-}
+                case $__jw_n in
+                    ''|*[!0-9]*) printf '%s: bad index in path: %s\n' "$__jw_f" "$__jw_path" >&2; return 2 ;;
+                esac
+                __jw_n=${__jw_n#"${__jw_n%%[!0]*}"}       # no leading zeros: bash reads 010 as octal
+                case $__jw_v in -*) __jw_n=-${__jw_n:-0} ;; *) __jw_n=${__jw_n:-0} ;; esac
+                set -- "$@" i "$__jw_n"
+                ;;
+            .*)
+                __jw_v=${__jw_p#.}
+                __jw_v=${__jw_v%%[.[]*}
+                if [ -z "$__jw_v" ]; then
+                    printf '%s: bad path: %s\n' "$__jw_f" "$__jw_path" >&2
+                    return 2
+                fi
+                __jw_p=${__jw_p#".$__jw_v"}
+                set -- "$@" k "$__jw_v"
+                ;;
+            *) printf '%s: bad path: %s\n' "$__jw_f" "$__jw_path" >&2; return 2 ;;
+        esac
+    done
+    # start at the root: a reference's root is its slot in its owner
+    __json_root "$__jw_nm" "$__jw_d" __jw_e
+    [ "$__jw_nm" = "$__jw_d" ] || eval "__jw_par=\$${__jw_nm}__jp __jw_key=\$${__jw_nm}__jk"
+    while [ $# -gt 0 ]; do
+        __jw_k=$1 __jw_v=$2
+        shift 2
+        # the container the segment indexes; in set mode a missing one (or a null) is made
+        case $__jw_k$__jw_e in
+            ko*|ia*) ;;
+            k|kz|i|iz)
+                if [ "$__jw_m" != set ]; then
+                    eval "$__jw_pv= $__jw_kv= $__jw_ev="
+                    return 1
+                fi
+                case $__jw_v in
+                    -*) printf '%s: index out of range: %s\n' "$__jw_f" "$__jw_path" >&2; return 2 ;;
+                esac
+                if [ "$__jw_k" = k ]; then __jw_c=o; else __jw_c=a; fi
+                __json_alloc "$__jw_d" "$__jw_c" __jw_r
+                __json_put "$__jw_d" "$__jw_par" "$__jw_key" "$__jw_r" "$__jw_e"
+                __jw_e=$__jw_r
+                ;;
+            *)
+                if [ "$__jw_m" != set ]; then
+                    eval "$__jw_pv= $__jw_kv= $__jw_ev="
+                    return 1
+                fi
+                case $__jw_e in
+                    o*) __jw_c='an object' ;; a*) __jw_c='an array' ;; s*) __jw_c='a string' ;;
+                    n*) __jw_c='a number' ;; *) __jw_c='a boolean' ;;
+                esac
+                if [ "$__jw_k" = k ]; then
+                    printf '%s: %s: a key on %s\n' "$__jw_f" "$__jw_path" "$__jw_c" >&2
+                else
+                    printf '%s: %s: an index on %s\n' "$__jw_f" "$__jw_path" "$__jw_c" >&2
+                fi
+                return 2
+                ;;
+        esac
+        __jw_par=$__jw_e
+        if [ "$__jw_k" = k ]; then
+            __jw_key=$__jw_v
+            __json_s_mget "$__jw_d" "${__jw_par#o}" "$__jw_key" __jw_e
+        elif [ "$__jw_m" != set ] && [ "${__jw_v#-}" = "$__jw_v" ]; then
+            # get mode, an index from the front: no need for the length
+            __jw_key=$__jw_v
+            __json_s_aget "$__jw_d" "${__jw_par#a}" "$__jw_key" __jw_e
+        else
+            __json_s_alen "$__jw_d" "${__jw_par#a}" __jw_n
+            case $__jw_v in
+                '') __jw_key=$__jw_n ;;
+                -*) __jw_key=$((__jw_n + __jw_v)) ;;
+                *) __jw_key=$__jw_v ;;
+            esac
+            if [ "$__jw_key" -lt 0 ]; then
+                if [ "$__jw_m" != set ]; then
+                    eval "$__jw_pv= $__jw_kv= $__jw_ev="
+                    return 1
+                fi
+                printf '%s: index out of range: %s\n' "$__jw_f" "$__jw_path" >&2
+                return 2
+            fi
+            __jw_e=
+            [ "$__jw_key" -ge "$__jw_n" ] || __json_s_aget "$__jw_d" "${__jw_par#a}" "$__jw_key" __jw_e
+        fi
+        if [ -z "$__jw_e" ] && [ "$__jw_m" != set ]; then
+            eval "$__jw_pv= $__jw_kv= $__jw_ev="
+            return 1
+        fi
+    done
+    eval "$__jw_pv=\$__jw_par; $__jw_kv=\$__jw_key; $__jw_ev=\$__jw_e"
+}

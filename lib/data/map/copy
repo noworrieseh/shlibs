@@ -11,16 +11,17 @@ shlibs.import data.map.ismap
 __data_map_copy() {
     data.map.ismap "$1" || return 2
     __data_map_check "$2" || return 2
-    local __amcp_rest __amcp_entry __amcp_id
+    local __amcp_l __amcp_b __amcp_n __amcp_i=0
     data.map.global "$2" || return
-    eval "__amcp_rest=\$${1}__tab"
-    eval "${2}__tab=\$__amcp_rest"
-    eval "${2}__n=\$${1}__n"
-    while [ -n "$__amcp_rest" ]; do
-        __amcp_rest=${__amcp_rest#"$__as_RS"}
-        __amcp_entry=${__amcp_rest%%"$__as_RS"*}
-        __amcp_rest=${__amcp_rest#"$__amcp_entry"}
-        __amcp_id=${__amcp_entry#*"$__as_US"}
-        eval "${2}__${__amcp_id}_v=\$${1}__${__amcp_id}_v"
+    eval "__amcp_l=\$${1}__tab __amcp_n=\${${1}__n:-0}"
+    eval "${2}__tab=\$__amcp_l ${2}__n=\$__amcp_n"
+    while __data_map_nextbucket __amcp_l __amcp_b; do
+        eval "${2}__t$__amcp_b=\${${1}__t$__amcp_b-}"
+    done
+    while [ "$__amcp_i" -lt "$__amcp_n" ]; do
+        if eval "[ -n \"\${${1}__item${__amcp_i}_k+x}\" ]"; then
+            eval "${2}__item${__amcp_i}_k=\$${1}__item${__amcp_i}_k ${2}__item${__amcp_i}_v=\$${1}__item${__amcp_i}_v"
+        fi
+        __amcp_i=$((__amcp_i + 1))
     done
 }

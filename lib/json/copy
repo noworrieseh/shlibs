@@ -1,0 +1,22 @@
+shlibs.import json._common
+
+# json.copy SRC DST   DST becomes an independent deep copy of the document SRC: changing one never
+# changes the other.  SRC may be a reference (from json.get), so `json.get D .a.b r; json.copy r E`
+# copies one value out of a document.  DST is made if it does not exist, replaced if it is a
+# document (its old content is freed), and stops being a reference if it is one; DST may not be SRC.
+# Status 0; 2 when SRC is not a document, or DST is a bad name, SRC itself, or some other variable.
+#
+# One file for every shell: the containers are copied one by one through lib/json/_store, no text.
+__json_copy() {
+    [ $# -eq 2 ] || return 2
+    local __jcp_s __jcp_e __jcp_n
+    __json_isdoc "$1" json.copy __jcp_s || return 2
+    if [ "$1" = "$2" ]; then
+        printf 'json.copy: %s cannot be copied onto itself\n' "$1" >&2
+        return 2
+    fi
+    __json_root "$1" "$__jcp_s" __jcp_e
+    __json_create "$2" json.copy || return 2
+    __json_copytree "$__jcp_s" "$__jcp_e" "$2" __jcp_n
+    eval "${2}__jr=\$__jcp_n"
+}

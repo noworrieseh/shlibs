@@ -1,0 +1,13 @@
+shlibs.import shlibs._option
+
+# shlibs.optionenable OPT...   turn the shell options OPT... on, remembering how to put each one back;
+# shlibs.optiondone puts the last group back (one group per call, whether optionenable or
+# optiondisable pushed it).  Call optiondone on every way out of the function that called this.
+# OPT is a `set -o` name in every shell (noglob, errexit, pipefail ...), a shopt name in bash
+# (extglob, nullglob ...), a setopt name in zsh.  Status 0; 1 for an unknown OPT (what was already
+# changed is put back and nothing is pushed).  shlibs.optionuse is its old name, kept for now.
+#
+# One file for every shell; the work is in lib/shlibs/_option and its .bash, .zsh and .ksh files.
+# The portable default (sh) reads an option that has a one-letter form (noglob: f) from $-, so it
+# starts no process; an option without one costs one $(set +o).
+__shlibs_optionenable() { __shlibs_option_push 1 "$@"; }

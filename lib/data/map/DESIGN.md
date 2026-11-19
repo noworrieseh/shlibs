@@ -17,6 +17,7 @@ Code that needs a map uses `data.map.*` so it runs in every shell. Indexed array
 | `data.map.clear NAME` | remove every key, keep the map |
 | `data.map.get NAME KEY [OUTVAR]` | the value; a missing key gives an empty string |
 | `data.map.set NAME KEY VALUE` | store; an existing key is overwritten |
+| `data.map.get_fast NAME KEY [OUTVAR]` / `data.map.set_fast NAME KEY VALUE` | `get` and `set` without their checks, for hot paths whose NAME (a map, not read-only) and OUTVAR the caller's own code made: nothing is checked, and in bash an OUTVAR such as `x[$(cmd)]` would run cmd (`printf -v` evaluates the subscript), so never pass outside text. bash 4.3+ (nameref) and zsh (`${(P)1}`, `eval "name[\$2]=\$3"`) access the map directly; the portable default is `get`/`set` themselves (`SHLIBS_ALIAS`), since the emulation finds a map through its key table. Measured on macOS, us per call: get 37 → 12 (bash 5.3), 30 → 10 (zsh); set 27 → 9, 21 → 9. In bash 4.3/4.4 the gain is larger: there `ismap` runs `declare -p` in a subshell. Used by lib/json/_store |
 | `data.map.has NAME KEY` | status 0 if the key exists, even with an empty value; 1 if not; an empty KEY is never present |
 | `data.map.equals NAME KEY STRING` | status 0 if the key exists and its value is exactly STRING (text, not a pattern); 1 if it differs or the key is missing (a missing key does not equal ""); 2 bad name or not three arguments |
 | `data.map.istrue NAME KEY` / `data.map.isfalse NAME KEY` | status 0 if the value is exactly `true` / `false` (as `docopt.parse` stores flags and commands); 1 otherwise, a missing key included, so `isfalse` is not "not `istrue`"; 2 bad name or not two arguments. One file for every shell, on `data.map.equals` |
@@ -29,8 +30,7 @@ DST), read-only map (writes), 2 bad name, or a NAME that is not a map: every fun
 `ismap` checks `data.map.ismap` first, so an ordinary variable or an array (a `local M` included) is refused
 rather than read as a map, written over, or turned into one; nothing is changed or printed and OUTVAR is
 left alone. Keys and values may be any text (spaces, `$(...)`,
-quotes, `]`, `*`, `@`, leading dashes, ...). One exception in the default implementation: a key must not
-contain the control characters 0x1E or 0x1F. An empty key cannot be stored.
+quotes, `]`, `*`, `@`, leading dashes, control characters ...). An empty key cannot be stored.
 
 `keys` and `values` do not promise a real array (POSIX has none): the contract is "iterate with an
 unquoted `for k in $OUTVAR`", which holds for a newline-separated string (bash, POSIX) and for an array
@@ -51,19 +51,41 @@ define the same function, `__data_map_NAME`, so there is no dispatch step.
 
 ## Default emulation
 
-A map NAME is three kinds of variable: `NAME__tab`, the key table (`RS key US id` entries, RS and US
-being the control characters 0x1E and 0x1F); `NAME__n`, the next id number; and `NAME__itemN_v`, the
-value of the item whose id is `itemN`. A key is found by pattern matching on the table
-(`case $tab in *"$RS$key$US"*`, then `${tab#*"$RS$key$US"}`), so a lookup is a fixed number of
-expansions however many keys there are. Keys and values are copied between variables, never put in
-`eval` text. Working values are `local`s, each function's with a prefix of its own, and `__data_map_find NAME
-KEY IDVAR [TABVAR]` returns the item id (and the table) through the variables its caller names, so
-nothing is left behind; the only globals are the constants `__as_RS`, `__as_US` and `__as_nl`, set when
-`common` is loaded.
+A map NAME is these variables:
 
-Speed depends on how fast the shell does pattern matching on a long string. At 50 keys: about 100 us
-per operation in bash 3.2, 15 us in ksh93, 400 us in dash. Hashing the key into a variable name would
-make it constant in dash too; it has not been needed yet. The native variants take a few us.
+| variable | holds |
+|---|---|
+| `NAME__tab` | the buckets in use, `" B "` each (`" 3  17  40 "`); its presence is what makes NAME a map |
+| `NAME__n` | the next id number: items are `item0`, `item1` ... in the order keys were added |
+| `NAME__t<B>` | bucket B's key table, `RS key US id` entries (RS, US: the bytes 0x1E and 0x1F), keys escaped |
+| `NAME__itemN_k`, `NAME__itemN_v` | the key of item `itemN`, as it was given, and its value |
+
+`__data_map_find NAME KEY IDVAR [BVAR [EKVAR [TABVAR]]]` hashes KEY to one of 61 buckets (h = its
+length, then h = h * 17 + g for its first, last and next-to-last character, g being the character's
+ASCII code mod 16, read with one `case`; any other byte is 15; bucket h mod 61), and finds the key
+in that bucket's table by pattern matching (`case $tab in *"$RS$key$US"*`, then
+`${tab#*"$RS$key$US"}`). It returns the item id, and the bucket, escaped key and table that `set`
+and `delete` need, through variables its caller names. `keys`, `values`, `print`, `copy`, `clear` and
+`readonly` go through the ids 0 to `NAME__n - 1` (skipping deleted ones) and the bucket list, never
+through the tables, so they list keys in the order they were added. Keys and values are copied
+between variables, never put in `eval` text: the names that are eval'd are made of NAME, bucket
+numbers and ids. Working values are `local`s, each function's with a prefix of its own; the only
+globals are the constants `__as_GS`, `__as_RS`, `__as_US` and `__as_nl`, set when `common` is loaded.
+
+**Escaping.** Any key may be stored, except the empty key (`set` does nothing with it, `has` says
+no). In a key table a key is escaped, so that it cannot hold the separators: GS (0x1D) becomes GS
+`G`, RS becomes GS `R`, US becomes GS `U` (`__data_map_esc`, run only for a key that holds one of
+them: one `case` test for the others). Before this, a key with RS or US broke the table, and
+`clear` then put text from the key into `eval` (found by lib/json's tests).
+
+**Why buckets.** Every expansion that searches a long string is quadratic in bash 3.2: on a table
+of 500 keys, `${tab#*"$RS$key$US"}` took 18 ms, `${tab%%"..."*}` 1 ms, removing a literal prefix
+`${tab#"$p"}` 21 ms; on 3000 keys 722 ms, 24 ms and 856 ms; the C locale made no difference. Only
+a `case` test stayed cheap (0.3 to 0.4 ms). With one table, a get plus a set cost 0.3 ms at 50
+keys, 13.5 ms at 500 and 28 ms at 3000 in bash 3.2 and sh. With 61 buckets, a bucket holds a few
+keys: 125 us at 50 keys, 129 us at 500, 146 us at 3000 (bash 3.2; sh 110, 127, 154). The hash costs
+a few expansions on the key and one `case` per character it reads, which makes a map of a handful
+of keys slightly slower than one table was (a set 85 us at one key, against about 60 us).
 
 ## Declaring a taken name
 
@@ -144,13 +166,15 @@ Figures from `test/run.sh -b map` on the owner's Mac (macOS, 50 keys, microsecon
 
 | op | bash 5.3 | zsh 5.9 | bash 3.2 (portable default) |
 |---|---|---|---|
-| set | 4.8 (0.4) | 6.7 (0.6) | 105 |
-| get | 7.9 (1.2) | 5.4 (0.6) | 113 |
-| has | 5.8 (2.1) | 5.3 (0.7) | 99 |
-| delete + set | 10.1 (2.3) | 12.1 (1.9) | 73 |
-| keys | 11.3 (16.5) | 11.8 (4.4) | 691 |
-| values | 11.3 (16.6) | 11.8 (4.4) | 888 |
+| set | 4.8 (0.4) | 6.7 (0.6) | 82 (105 before buckets) |
+| get | 7.9 (1.2) | 5.4 (0.6) | 86 (113) |
+| has | 5.8 (2.1) | 5.3 (0.7) | 66 (99) |
+| delete + set | 10.1 (2.3) | 12.1 (1.9) | 201 (73) |
+| keys | 11.3 (16.5) | 11.8 (4.4) | 726 (691) |
+| values | 11.3 (16.6) | 11.8 (4.4) | (888) |
 
-bash 3.2 has no native associative arrays, so it runs the portable default. Its `keys` and `values` re-slice
-the remaining key table for each key, so they grow faster than linearly with the number of keys;
-splitting the table once with `IFS=$__as_RS` would make them linear.
+bash 3.2 has no native associative arrays, so it runs the portable default: figures with the bucketed
+emulation, the one-table figures in brackets (see "Why buckets" above; at 500 keys and more the
+difference is a hundredfold). `delete + set` got slower: a new key now also stores its key variable
+and updates the bucket list, and both calls hash the key. `test/run.sh -b map` fails its native
+comparison in bash 3.2 (`typeset -g`), which has no native maps to compare with.

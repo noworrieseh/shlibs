@@ -91,9 +91,53 @@ test_hostile_keys_round_trip() {
 # ---- performance ------------------------------------------------------------
 
 # bash3 has no associative arrays: the portable emulation is slower (lib/data/map/DESIGN.md).
+test_keys_with_the_emulation_separators() {
+    # RS, US and GS separate and escape the portable emulation's key tables: such keys used to break
+    # the table (and data.map.clear then ran text from the key).  They are ordinary keys now.
+    rs=$(printf '\036'); us=$(printf '\037'); gs=$(printf '\035')
+    for k in "a${rs}b" "a${us}b" "a${gs}b" "a${gs}Rb" "${us}\$(touch x1)${rs}" "x${us}item0" "$rs" "$gs"; do
+        data.map.set T "$k" "v:$k"
+    done
+    for k in "a${rs}b" "a${us}b" "a${gs}b" "a${gs}Rb" "${us}\$(touch x1)${rs}" "x${us}item0" "$rs" "$gs"; do
+        data.map.get T "$k" v
+        assert_eq "v:$k" "$v"
+    done
+    data.map.delete T "a${us}b"
+    assert_rc 1 "data.map.has T 'a${us}b'"
+    data.map.get T "a${rs}b" v
+    assert_eq "v:a${rs}b" "$v"
+    data.map.keys T k
+    assert_contains "$k" "x${us}item0"
+    data.map.clear T
+    data.map.undeclare T
+    assert_no_file x1
+    data.map.declare T
+}
+
+test_many_keys() {
+    i=0
+    while [ $i -lt 1000 ]; do data.map.set T "k$i" "v$i"; i=$((i + 1)); done
+    data.map.get T k0 v;   assert_eq v0 "$v"
+    data.map.get T k999 v; assert_eq v999 "$v"
+    data.map.get T k500 v; assert_eq v500 "$v"
+    data.map.keys T k
+    case $k in k0*k999) ;; *) case $TEST_SHELL in bash3|sh) fail "the emulation lists keys in the order they were added" ;; esac ;; esac
+}
+
+test_perf_many_keys() {
+    # the portable emulation hashes a key to one of 61 small tables: a lookup costs about the same at
+    # 1000 keys as at 10 (bash 3.2: 13 ms a get+set at 500 keys with one table, 0.13 ms now)
+    i=0
+    while [ $i -lt 1000 ]; do data.map.set T "12.key$i" "v$i"; i=$((i + 1)); done
+    case $TEST_SHELL in
+        bash3|sh) assert_perf 500 200 'data.map.set T 12.key500 x' 'set at 1000 keys' ;;     # 125 us
+        *) assert_perf 500 200 'data.map.set T 12.key500 x' 'set at 1000 keys' ;;         # zsh 16 us; bash 5's own maps 98 us
+    esac
+}
+
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=100 ;;
+        bash3|sh) _budget=250 ;;     # the emulation: 85 us (the bucket hash and the escape test)
         *) _budget=50 ;;
     esac
     assert_perf "$_budget" 500 'data.map.set T color blue'

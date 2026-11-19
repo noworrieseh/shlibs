@@ -150,7 +150,7 @@ on an M-series Mac (bash 3.2 and zsh are in the same range; a G5 is several time
 |---|---|
 | a builtin, an assignment, `${x#pat}`, `case`, `$((...))` | about 1 us |
 | calling a shell function, one `eval` | a few us |
-| a shlibs function with an output variable (`str.trim s v`, `data.map.get M k v`) | 10 to 30 us |
+| a shlibs function with an output variable (`str.trim s v`, `data.map.get M k v`) | 20 to 50 us (`data.map.get` 37, `data.array.get` 45); a `_fast` variant 10 to 15 |
 | a subshell: `v=$(fn)`, `( ... )`, one side of a pipe | about 900 us |
 | an external command (`/usr/bin/true`, `tr`, `sed`, `date`) | about 2 ms |
 | `v=$(printf %s "$x" \| tr A a)`: a subshell and two processes | about 3 ms |
@@ -196,6 +196,28 @@ same inputs every time, a `date` you only need once. Read a file once with `file
 re-reading it per line. Build a result in a variable and print it once, rather than printing piece by
 piece.
 
+**Long strings and long lists.** Most costs grow with the size of the data in ways that are easy to
+miss, and they made the first versions of `lib/json` and `str.split` quadratic:
+
+- Every expansion of a variable copies its value, even a test: `[ -n "$big" ]` took 0.8 ms on a
+  140 KB string in bash 5. In a loop over a long text, work on a short window of it (refill the
+  window now and then: `lib/json/_refill.bash`), test a flag rather than the big variable, and build
+  long output in short pieces that are added to the result now and then.
+- Cutting the front off a string in a loop (`rest=${rest#*,}`) copies the rest each time. In bash
+  3.2 every pattern search on a long string is itself quadratic (`${s#*"key"}`: 18 ms on 7 KB,
+  0.7 s on 45 KB), so keep searched strings short: `data.map` hashes keys into small tables for this.
+  To split a string, use `str.split`: field splitting (`IFS=,` with globbing off) is linear.
+- `set -- "$@" x` copies the whole list: growing a list that way is quadratic (4000 items: 2.2 s
+  in bash 5). Push onto a `data.array.*` array, or let field splitting make the list in one step.
+- bash 3.2 copies the caller's positional parameters at every function call: do not call functions
+  in a loop while `"$@"` holds thousands of words (move them into an array first).
+- In zsh every function call gets slower with the number of variables in the shell (an empty
+  function: 8 us with a few hundred, 34 us with 10000 arrays), so a design that makes one global per
+  item slows down every shlibs call; keep many items in one map (`lib/json/_store.zsh`).
+- Where your own code made the names, `data.map.get_fast`, `data.map.set_fast`, `data.array.get_fast`
+  and `data.array.set_fast` skip the checks (2 to 4 times faster in bash and zsh). Never give them
+  names or indexes that come from outside text.
+
 **Measure before you optimise.** `test/run.sh -v LIB` prints the measured cost of every module next to
 its budget. In your own code, `time.now` gives microseconds:
 `time.now t0; ...; time.now t1; echo $((t1 - t0)) us` (see lib/time). Where a portable default is slow
@@ -215,8 +237,10 @@ shell-specific code in your script.
 
 Don't leave a shell option changed after your function returns.
 
-- In portable code and in bash files, use `shlibs.optionuse OPT...` and then `shlibs.optiondone` on
-  **every** way out of the function.
+- In portable code and in bash files, use `shlibs.optionenable OPT...` (or `shlibs.optiondisable
+  OPT...` to turn options off) and then `shlibs.optiondone` on **every** way out of the function.
+  In sh they read options with a one-letter form (noglob, errexit, nounset ...) from `$-`, without
+  a subshell.
 - In a `.zsh` file, `setopt localoptions ...` is simpler: zsh puts every option back itself when the
   function returns. Functions that expand arrays in zsh use `setopt localoptions noksharrays`.
 
@@ -266,6 +290,7 @@ A module is one public function, `lib.func`, in `lib/<lib>/<func>`.
 - [ ] `local` for working values, prefixed in functions that take variable names; no shared globals
 - [ ] output variable last and optional; names checked; status 0/1/2; output variable emptied on 1
 - [ ] no `eval` of caller text; expansions quoted
-- [ ] shell options restored (`shlibs.optionuse`/`optiondone`, or `localoptions` in `.zsh`)
+- [ ] shell options restored (`shlibs.optionenable`/`optiondisable`/`optiondone`, or `localoptions` in `.zsh`)
 - [ ] output variables instead of `$(...)`; no subshell, pipeline or external command in a loop without a reason
+- [ ] no loop that searches or cuts a long string, or grows `"$@"`, once per step (section 6, "Long strings and long lists")
 - [ ] for a module: a header comment, its `__init__` entry, `DESIGN.md`, tests and `test_perf`

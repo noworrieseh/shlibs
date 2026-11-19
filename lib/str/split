@@ -1,41 +1,185 @@
 
-shlibs.import data.array.clear data.array.push
+shlibs.import data.array.clear data.array.push data.array.local data.array.length data.array.get_fast
+shlibs.import shlibs.optionenable shlibs.optiondone
 
 # str.split STRING DELIMITER [ARRAYVAR]
 #
 # Split STRING at each DELIMITER.  The parts go into the array ARRAYVAR (a data.array.* array, which
 # is replaced), or are printed one per line when ARRAYVAR is left out.  DELIMITER is literal text
 # (not a pattern) and may be several characters; empty parts are kept ("a,,b" is a, empty, b, and a
-# trailing DELIMITER gives a trailing empty part); an empty DELIMITER gives the whole string.
+# trailing DELIMITER gives a trailing empty part); an empty DELIMITER gives the whole string.  The
+# string is searched left to right, so occurrences do not overlap ("a:::b" at "::" is a, ":b").
 # Returns 2 for a bad ARRAYVAR name.
 #
-# One file for every shell: the parts are collected in the function's own positional parameters,
-# the one list POSIX sh has, and then handed to data.array.push.
+# Portable default.  Linear in the length of STRING except for a DELIMITER made only of spaces and
+# tabs (see lib/str/DESIGN.md).  Cutting one part at a time off the rest of the string and adding it
+# to "$@" copies both every time: the fastest way for a short STRING (up to 512 characters, which is
+# what it is still used for), but quadratic (4000 parts of a 35 KB string: 3.2 s in bash 5, 4.9 s in
+# bash 3.2).  Longer strings:
+#   - the string is cut into fragments at one character C of DELIMITER, in one step: by field
+#     splitting (IFS=C, globbing off) when C is not white space, by reading the lines of a
+#     here-document when C is a newline.  A DELIMITER of one such character is done there.
+#   - otherwise the fragments are joined again, and at each C the text around it is checked: the
+#     part of DELIMITER before C must end the current part, the part after C must start what follows
+#     (__str_split_decide).  Only short strings are copied.
+#   - a DELIMITER of spaces and tabs only has no such C (white space in IFS merges runs of it): the
+#     old loop, still quadratic, but with the parts collected one at a time.
+# split.zsh uses zsh's own ${(@ps:DELIMITER:)STRING}.
+#
+# The merge's state is in locals of __str_split (__ssm_*), which the helpers it calls see.
 __str_split() {
-    local __str_split_a __str_split_d __str_split_rest
-    if [ -n "$3" ]; then
-        shlibs.isvarname "$3" || return 2
+    local __sps_d=$2 __sps_p __sps_rest __sps_f __sps_n __sps_i=0 \
+          __ssm_a=$3 __ssm_c= __ssm_pre= __ssm_t= __ssm_cur= __ssm_pend= __ssm_first=1
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$__ssm_a" ] || data.array.clear "$__ssm_a"
+    if [ -z "$__sps_d" ]; then
+        __str_split_emit "$1"
+        return 0
     fi
-    __str_split_rest=$1
-    __str_split_d=$2
-    __str_split_a=$3
-    set --
-    if [ -n "$__str_split_d" ]; then
+    if [ "${#1}" -le 512 ]; then
+        # a short string: cut the parts off one at a time and collect them in "$@", then hand them
+        # over in one call.  Quadratic, but on a few hundred characters the fastest way (2 to 5 times
+        # faster than the paths below for a handful of parts)
+        __sps_rest=$1
+        set --
         while :; do
-            case $__str_split_rest in
-                *"$__str_split_d"*)
-                    set -- "$@" "${__str_split_rest%%"$__str_split_d"*}"
-                    __str_split_rest=${__str_split_rest#*"$__str_split_d"}
+            case $__sps_rest in
+                *"$__sps_d"*)
+                    set -- "$@" "${__sps_rest%%"$__sps_d"*}"
+                    __sps_rest=${__sps_rest#*"$__sps_d"}
                     ;;
                 *) break ;;
             esac
         done
-    fi
-    set -- "$@" "$__str_split_rest"
-    if [ -z "$__str_split_a" ]; then
-        printf '%s\n' "$@"
+        set -- "$@" "$__sps_rest"
+        if [ -n "$__ssm_a" ]; then data.array.push "$__ssm_a" "$@"; else printf '%s\n' "$@"; fi
         return 0
     fi
-    data.array.clear "$__str_split_a"
-    data.array.push "$__str_split_a" "$@"
+    # C: the first character of DELIMITER that is not a space or a tab (a newline counts); PRE the
+    # spaces and tabs before it, T the rest after it
+    __sps_p=$__sps_d
+    while [ -n "$__sps_p" ]; do
+        __sps_f=${__sps_p%"${__sps_p#?}"}
+        case $__sps_f in
+            ' '|'	') __ssm_pre=$__ssm_pre$__sps_f; __sps_p=${__sps_p#?} ;;
+            *) __ssm_c=$__sps_f; __ssm_t=${__sps_p#?}; break ;;
+        esac
+    done
+    if [ -z "$__ssm_c" ]; then
+        # only spaces and tabs: cut the parts off one at a time
+        __sps_rest=$1
+        while :; do
+            case $__sps_rest in
+                *"$__sps_d"*)
+                    __str_split_emit "${__sps_rest%%"$__sps_d"*}"
+                    __sps_rest=${__sps_rest#*"$__sps_d"}
+                    ;;
+                *) break ;;
+            esac
+        done
+        __str_split_emit "$__sps_rest"
+        return 0
+    fi
+    if [ "$__ssm_c" = '
+' ]; then
+        # fragments: the lines (the here-document's text ends with a newline of its own, so a last
+        # empty line is read too: "a<newline>" gives a, then empty)
+        if [ -z "$__ssm_pre$__ssm_t" ]; then
+            # DELIMITER is a newline: every line is a part
+            while IFS= read -r __sps_f; do
+                if [ -n "$__ssm_a" ]; then data.array.push "$__ssm_a" "$__sps_f"; else printf '%s\n' "$__sps_f"; fi
+            done <<EOF
+$1
+EOF
+            return 0
+        fi
+        while IFS= read -r __sps_f; do
+            __str_split_frag "$__sps_f"
+        done <<EOF
+$1
+EOF
+        __str_split_end
+        return 0
+    fi
+    # fragments by field splitting: a C is added to the end, so that a C at the very end of STRING
+    # still gives a last (empty) fragment (field splitting drops a last empty field)
+    __sps_rest=$1$__ssm_c
+    shlibs.optionenable noglob
+    local IFS=$__ssm_c
+    set -- $__sps_rest
+    unset IFS
+    shlibs.optiondone
+    if [ -z "$__ssm_pre$__ssm_t" ]; then
+        if [ -n "$__ssm_a" ]; then
+            data.array.push "$__ssm_a" "$@"
+        else
+            printf '%s\n' "$@"
+        fi
+        return 0
+    fi
+    # the fragments go into an array first: bash 3.2 copies the caller's positional parameters at
+    # every function call, so calling the merge helpers with thousands of fragments in "$@" was
+    # quadratic again (4000 parts at "::": 6.2 s)
+    data.array.local __sps_fr
+    data.array.push __sps_fr "$@"
+    set --
+    data.array.length __sps_fr __sps_n
+    while [ "$__sps_i" -lt "$__sps_n" ]; do
+        data.array.get_fast __sps_fr "$__sps_i" __sps_f
+        __str_split_frag "$__sps_f"
+        __sps_i=$((__sps_i + 1))
+    done
+    __str_split_end
+}
+
+# __str_split_emit PART   one part: pushed onto the array __ssm_a, or printed when there is none.
+__str_split_emit() {
+    if [ -n "$__ssm_a" ]; then data.array.push "$__ssm_a" "$1"; else printf '%s\n' "$1"; fi
+}
+
+# The merge, fed one fragment at a time.  DELIMITER is PRE C T (__ssm_pre, __ssm_c, __ssm_t).
+# __ssm_cur is the text of the part being built, __ssm_pend the text not decided yet: it starts at a
+# C and runs to the end of the last fragment.  A C starts a DELIMITER when __ssm_cur ends with PRE and
+# the text after the C starts with T; that is decided as soon as that text is as long as T (or at the
+# end).  Every C in __ssm_pend comes from a fragment boundary, since no fragment holds a C, and on a
+# match every C before the end of T is part of the DELIMITER, so what is left after it is plain text.
+__str_split_frag() {
+    if [ "$__ssm_first" = 1 ]; then
+        __ssm_cur=$1
+        __ssm_first=0
+        return 0
+    fi
+    __ssm_pend=$__ssm_pend$__ssm_c$1
+    __str_split_decide 0
+}
+
+# __str_split_decide FINAL   decide the C's at the front of __ssm_pend while there is enough text
+# after them (all of them when FINAL is 1)
+__str_split_decide() {
+    local __ssd_b __ssd_x
+    while [ -n "$__ssm_pend" ]; do
+        __ssd_b=${__ssm_pend#?}
+        [ "$1" = 1 ] || [ "${#__ssd_b}" -ge "${#__ssm_t}" ] || return 0
+        case $__ssd_b in
+            "$__ssm_t"*)
+                case $__ssm_cur in
+                    *"$__ssm_pre")
+                        __str_split_emit "${__ssm_cur%"$__ssm_pre"}"
+                        __ssm_cur=${__ssd_b#"$__ssm_t"}
+                        __ssm_pend=
+                        continue
+                        ;;
+                esac
+                ;;
+        esac
+        # not a DELIMITER: the C is text; go on to the next C, if there is one
+        __ssd_x=${__ssd_b%%"$__ssm_c"*}
+        __ssm_cur=$__ssm_cur$__ssm_c$__ssd_x
+        __ssm_pend=${__ssd_b#"$__ssd_x"}
+    done
+}
+
+__str_split_end() {
+    __str_split_decide 1
+    __str_split_emit "$__ssm_cur"
 }

@@ -1,0 +1,11 @@
+shlibs.import data.map.set
+
+# data.map.set_fast NAME KEY VALUE   data.map.set without its checks, for hot paths whose NAME is a
+# map the caller's own code made, and not read-only: nothing checks that NAME is a map, a valid name
+# or writable (data.map.readonly's marker is not looked at).  Stores VALUE under KEY, as data.map.set
+# does; status 0.  A NAME that is not a map is turned into one, or written over, so never pass a
+# name that comes from outside text (use data.map.set).
+#
+# Portable default (bash 3.2 to 4.2, sh): this is data.map.set itself (the emulation finds the map
+# through its key table).  set_fast.bash (bash 4.3+) and set_fast.zsh assign the native map directly.
+SHLIBS_ALIAS=__data_map_set

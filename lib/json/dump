@@ -1,0 +1,30 @@
+shlibs.import json._walk
+shlibs.import json._dump
+
+# json.dump [OPTIONS] NAME [PATH] [OUTVAR]   the document NAME, or the value at PATH in it (default
+# `.`, the root), as JSON text: in OUTVAR, or printed with a newline.  Give PATH to give OUTVAR.
+# Compact ({"a":[1,2]}) unless an option asks for pretty-printing:
+#   -p, --pretty        one value per line, indented by 2 spaces per level, ": " after a key
+#   -i N, --indent N    the same with N spaces (0 to 16; 0 is compact)
+#   --tab               the same with a tab
+# Keys come out in their order, strings with " \ and control characters escaped (other text, UTF-8
+# included, as it is), numbers as they were written.
+# Status 0; 1 when PATH does not exist (OUTVAR is emptied); 2 for a bad option, path, NAME (not a
+# document) or OUTVAR.
+#
+# One file for every shell: an iterative writer with no subshell (lib/json/_dump).
+__json_dump() {
+    local __jdp_u __jdp_c __jdp_s __jdp_p __jdp_k __jdp_e
+    __json_fmtopts json.dump __jdp_u __jdp_c "$@" || return 2
+    shift "$__jdp_c"
+    [ $# -ge 1 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __json_isdoc "$1" json.dump __jdp_s || return 2
+    __json_walk "$__jdp_s" "$1" get "${2:-.}" json.dump __jdp_p __jdp_k __jdp_e
+    case $? in
+        0) ;;
+        1) [ -z "$3" ] || eval "$3="; return 1 ;;
+        *) return 2 ;;
+    esac
+    __json_encode "$__jdp_s" "$__jdp_e" "$__jdp_u" "$3"
+}

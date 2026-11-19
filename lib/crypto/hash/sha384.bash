@@ -5,7 +5,7 @@
 #if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hash/sha384"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.util crypto.hash.md_pad math.int64hex data.array.map data.bytes.fromwords
+shlibs.import crypto.util crypto.hash.md_pad math.int64hex data.array.map data.array.local data.bytes.fromwords
 
 # ---------------------------------------------------------------------------
 # SHA-384 (SHA-512 compression with the SHA-384 IV and 384-bit output)
@@ -70,8 +70,8 @@ __crypto_hash_sha384() { # IN OUT
   local -n _s384_in=$1 _s384_out=$2
   # every local starts with "_" so that none can shadow the caller's IN or OUT array
   local _i _j _n _o _t _x _y _a _b _c _d _e _f _g _h
-  local -a _m=("${_s384_in[@]}") _w=()
-  local -a _H=("${__CRYPTO_HASH_SHA384_IV[@]}")
+  data.array.local _m=("${_s384_in[@]}") _w=()
+  data.array.local _H=("${__CRYPTO_HASH_SHA384_IV[@]}")
   # padding: 0x80, zeros up to 16 bytes short of a block, then the bit length as 128 bits
   # (its top 64 bits are always zero here)
   crypto.hash.md_pad _m 128 16 || return 2

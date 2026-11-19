@@ -2,8 +2,9 @@
 # See session.  zsh: the TLS 1.3 client of session.bash (TLS_AES_128_GCM_SHA256, X25519; no ALPN,
 # resumption or client certificates), written again for zsh, on the zsh crypto files (lib/crypto,
 # lib/crypto/x509) and net.tcp.  The protocol code follows session.bash step by step; what differs:
-#   - no namerefs: a byte array passed by name is read with "${(@P)${:-$NAME[@]}}" (all elements
-#     whatever ksh_arrays says) and assigned with set -A; scalar results with ${(P)NAME::=VALUE};
+#   - no namerefs: a byte array passed by name is read with data.array.slice or appended with
+#     data.array.concat (all elements whatever ksh_arrays says) and assigned with data.array.fill;
+#     scalar results with ${(P)NAME::=VALUE};
 #   - every function that indexes arrays sets localoptions with ksh_arrays (the byte offsets are
 #     0-based, as in bash) and c_precedences; __net_tls_wrap also sets typeset_silent (a second
 #     "local x" in one function would print x) and unset (the bash code's "set +u");
@@ -14,7 +15,7 @@
 #   - "status" is a read-only special parameter in zsh, so the HTTP status code is "code" here.
 # TLS_DEBUG=1 prints timings to stderr.
 
-shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.array.repeat crypto.hash.sha256 crypto.hash.hmac crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
+shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.array.repeat data.array.local data.array.slice data.array.concat data.array.fill crypto.hash.sha256 crypto.hash.hmac crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
 shlibs.import crypto.x509.verify_chain crypto.x509.parse crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss crypto.hash.sha384
 shlibs.import data.map.local data.map.get data.bytes.tohex net.tcp.open net.tcp.close net.tcp.recv
 
@@ -43,24 +44,26 @@ __net_tls_w_reset() { __TLS_W=(); }
 __net_tls_w_u8() { __TLS_W+=($(( $1 & 255 ))); }
 __net_tls_w_u16() { __TLS_W+=($(( ($1 >> 8) & 255 )) $(( $1 & 255 ))); }
 __net_tls_w_u24() { __TLS_W+=($(( ($1 >> 16) & 255 )) $(( ($1 >> 8) & 255 )) $(( $1 & 255 ))); }
-__net_tls_w_arr() { __TLS_W+=("${(@P)${:-$1[@]}}"); }
-__net_tls_w_ascii() { local -a _wa; data.bytes.fromstr "$1" _wa; __TLS_W+=("${_wa[@]}"); }
+__net_tls_w_arr() {
+  data.array.concat __TLS_W "$1" || return 2
+}
+__net_tls_w_ascii() { data.array.local _wa; data.bytes.fromstr "$1" _wa; __TLS_W+=("${_wa[@]}"); }
 
 # __net_tls_nonce IV SEQ OUT   the per-record nonce: IV with the sequence number xored into its last 8 bytes
 __net_tls_nonce() {
   setopt localoptions ksharrays cprecedences
-  local -a _rn_n=("${(@P)${:-$1[@]}}")
+  data.array.local _rn_n=("${(@P)${:-$1[@]}}")
   local -i _rn_i _rn_seq=$2
   for ((_rn_i = 0; _rn_i < 8; _rn_i++)); do
     _rn_n[4+_rn_i]=$(( _rn_n[4+_rn_i] ^ (_rn_seq >> 8 * (7 - _rn_i) & 255) ))
   done
-  set -A "$3" "${_rn_n[@]}"
+  data.array.fill "$3" "${_rn_n[@]}"
 }
 
 # Encrypt a TLSInnerPlaintext (content + type) into an application_data record.
 __net_tls_record_encrypt() { # KEY IV SEQ CONTENT INNER_TYPE OUT_RECORD
   setopt localoptions ksharrays cprecedences
-  local -a _ra_nonce _ra_pt=("${(@P)${:-$4[@]}}" "$5") _ra_ct _ra_tag _ra_hdr
+  data.array.local _ra_nonce _ra_pt=("${(@P)${:-$4[@]}}" "$5") _ra_ct _ra_tag _ra_hdr
   local -i _ra_clen
   __net_tls_nonce "$2" "$3" _ra_nonce
   # the AAD is the record header, whose length field is the ciphertext's: GCM's output is as long
@@ -68,35 +71,35 @@ __net_tls_record_encrypt() { # KEY IV SEQ CONTENT INNER_TYPE OUT_RECORD
   _ra_clen=$(( ${#_ra_pt[@]} + 16 ))
   _ra_hdr=(23 3 3 $(( (_ra_clen >> 8) & 255 )) $(( _ra_clen & 255 )))
   __crypto_aead_gcm_crypt "$1" _ra_nonce _ra_hdr _ra_pt _ra_ct _ra_tag
-  set -A "$6" "${_ra_hdr[@]}" "${_ra_ct[@]}" "${_ra_tag[@]}"
+  data.array.fill "$6" "${_ra_hdr[@]}" "${_ra_ct[@]}" "${_ra_tag[@]}"
 }
 
 # Decrypt an application_data record payload (after the 5-byte header).
 __net_tls_record_decrypt() { # KEY IV SEQ HEADER CT TAG OUT_CONTENT OUT_TYPE OK
   setopt localoptions ksharrays cprecedences
-  local -a _rd_nonce _rd_pt
+  data.array.local _rd_nonce _rd_pt
   local -i _rd_ok=0 _rd_idx
   __net_tls_nonce "$2" "$3" _rd_nonce
   __crypto_aead_gcm_decrypt "$1" _rd_nonce "$4" "$5" "$6" _rd_pt _rd_ok
   : ${(P)9::=$_rd_ok}
   if (( _rd_ok == 0 )); then
-    set -A "$7"; : ${(P)8::=-1}; return 1
+    data.array.fill "$7"; : ${(P)8::=-1}; return 1
   fi
   # strip the trailing zero padding; the last nonzero byte is the content type.  The (I) flag
   # finds it in one step; it counts from 1 (0: none), so it is read without ksh_arrays.
   setopt noksharrays
   _rd_idx=$(( ${_rd_pt[(I)<1->]} - 1 ))
   setopt ksharrays
-  if (( _rd_idx < 0 )); then set -A "$7"; : ${(P)8::=-1}; return 1; fi
+  if (( _rd_idx < 0 )); then data.array.fill "$7"; : ${(P)8::=-1}; return 1; fi
   : ${(P)8::=${_rd_pt[_rd_idx]}}
-  set -A "$7" "${_rd_pt[@]:0:$_rd_idx}"
+  data.array.fill "$7" "${_rd_pt[@]:0:$_rd_idx}"
   return 0
 }
 
 # Read one TLS record from FD. Sets __TLS_REC_TYPE, __TLS_REC_HDR, __TLS_REC_PAYLOAD.
 __net_tls_read_record() { # FD
   setopt localoptions ksharrays cprecedences
-  local -a _rr_hdr
+  data.array.local _rr_hdr
   local -i _rr_len
   net.tcp.recv "$1" 5 _rr_hdr || return 1
   __TLS_REC_TYPE=${_rr_hdr[0]}
@@ -110,7 +113,7 @@ __net_tls_read_record() { # FD
 # Parse an X25519 key_share extension from a ServerHello extensions blob.
 __net_tls_parse_server_hello() { # BODY
   setopt localoptions ksharrays cprecedences
-  local -a _sh=("${(@P)${:-$1[@]}}")
+  data.array.local _sh=("${(@P)${:-$1[@]}}")
   local -i pos=0 sid_len cipher ext_total ext_end etype elen group klen
   local hex
   # body: legacy_version(2) random(32) sid_len(1) sid cipher(2) compression(1) extensions
@@ -155,8 +158,8 @@ __net_tls_ext() {
 
 __net_tls_build_client_hello() { # CLIENT_PUB OUT
   setopt localoptions ksharrays cprecedences
-  local -a ch exts hs _ch_sid
-  local -a _ch_random
+  data.array.local ch exts hs _ch_sid
+  data.array.local _ch_random
 
   __TLS_W=()
   __net_tls_w_u16 0x0303
@@ -205,11 +208,11 @@ __net_tls_build_client_hello() { # CLIENT_PUB OUT
 
   ch+=($(( (${#exts[@]} >> 8) & 255 )) $(( ${#exts[@]} & 255 )) "${exts[@]}")
   hs=(1 $(( (${#ch[@]} >> 16) & 255 )) $(( (${#ch[@]} >> 8) & 255 )) $(( ${#ch[@]} & 255 )) "${ch[@]}")
-  set -A "$2" "${hs[@]}"
+  data.array.fill "$2" "${hs[@]}"
 }
 
 __net_tls_build_finished_msg() { # VERIFY_DATA OUT
-  set -A "$2" 20 0 0 32 "${(@P)${:-$1[@]}}"
+  data.array.fill "$2" 20 0 0 32 "${(@P)${:-$1[@]}}"
 }
 
 # __net_tls_hs_fail MESSAGE   set TLS_ERROR, close the caller's fd; status 1
@@ -223,14 +226,14 @@ __net_tls_open_impl() {
   local -i tls_started=$SECONDS
   ((__TLS_S_OPEN)) && __net_tls_close_impl
   ((insecure)) || [[ -n $ca_bundle ]] || { TLS_ERROR='the bash TLS engine needs a CA bundle or insecure mode'; return 1; }
-  local -a client_priv client_pub client_hello rec ccs payload sh_msg sh_body shared
-  local -a zeros32 empty_hash empty_ctx transcript_hash empty_msg early_secret derived hs_secret
-  local -a c_hs_secret s_hs_secret c_hs_key c_hs_iv s_hs_key s_hs_iv
-  local -a cert_msg_body cv_sig cv_transcript finished_transcript_hash
-  local -a ct tag ct_only content hdr msg msg_body server_finished_key server_finished_hash expected_server_finished
-  local -a derived2 master_secret c_ap_secret s_ap_secret c_ap_key c_ap_iv s_ap_key s_ap_iv
-  local -a finished_key verify_data finished_msg fin_rec
-  local -a base=(9 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)
+  data.array.local client_priv client_pub client_hello rec ccs payload sh_msg sh_body shared
+  data.array.local zeros32 empty_hash empty_ctx transcript_hash empty_msg early_secret derived hs_secret
+  data.array.local c_hs_secret s_hs_secret c_hs_key c_hs_iv s_hs_key s_hs_iv
+  data.array.local cert_msg_body cv_sig cv_transcript finished_transcript_hash
+  data.array.local ct tag ct_only content hdr msg msg_body server_finished_key server_finished_hash expected_server_finished
+  data.array.local derived2 master_secret c_ap_secret s_ap_secret c_ap_key c_ap_iv s_ap_key s_ap_iv
+  data.array.local finished_key verify_data finished_msg fin_rec
+  data.array.local base=(9 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)
   local _tf_priv_hex fd
   local -i got_sh=0 mtype mlen server_hs_seq=0 got_finished=0 got_certificate=0 got_certificate_verify=0
   local -i cv_scheme=0 clen inner_type ok mt ml sig_len
@@ -390,7 +393,7 @@ __net_tls_open_impl() {
 # __net_tls_send_impl ARRAY   send the bytes as application data records (16 KB each)
 __net_tls_send_impl() {
   setopt localoptions ksharrays cprecedences
-  local -a _ts_in=("${(@P)${:-$1[@]}}") _ts_piece _ts_rec
+  data.array.local _ts_in=("${(@P)${:-$1[@]}}") _ts_piece _ts_rec
   local -i _ts_off=0 _ts_total=${#_ts_in[@]} _ts_chunk=16384
   while (( _ts_off < _ts_total )); do
     _ts_piece=("${_ts_in[@]:$_ts_off:$_ts_chunk}")
@@ -407,7 +410,7 @@ __net_tls_send_impl() {
 __net_tls_fill() {
   setopt localoptions ksharrays cprecedences
   ((__TLS_S_EOF)) && return 1
-  local -a _tf_ct _tf_ctonly _tf_tag _tf_content _tf_hdr
+  data.array.local _tf_ct _tf_ctonly _tf_tag _tf_content _tf_hdr
   local -i _tf_clen _tf_type _tf_ok
   while :; do
     __net_tls_read_record "$__TLS_S_FD" || { __TLS_S_EOF=1; return 1; }
@@ -432,7 +435,7 @@ __net_tls_fill() {
 # printf makes the octal escapes of all of them, a second one the text
 __net_tls_b2s() {
   setopt localoptions ksharrays
-  local -a _bs_a=("${(@P)${:-$1[@]}}")
+  data.array.local _bs_a=("${(@P)${:-$1[@]}}")
   local _bs_f=
   _bs_a=("${_bs_a[@]:$2:$(($3 - $2))}")
   (( ${#_bs_a[@]} )) && printf -v _bs_f '\\%03o' "${_bs_a[@]}"
@@ -480,7 +483,7 @@ __net_tls_exchange_impl() {
   local reqf=$1 respf=$2 head=${3:-0}
   TLS_REUSABLE=0 TLS_GOT=0
   ((__TLS_S_OPEN)) && ((!__TLS_S_EOF)) || { TLS_ERROR='no open TLS connection'; return 1; }
-  local -a req out
+  data.array.local req out
   local -i start=0 hend end p size chunked=0 close=0 keep=0
   local code text lc len= ver line nl=$'\n' re
   data.bytes.read "$reqf" req || { TLS_ERROR="cannot read $reqf"; return 1; }
@@ -547,7 +550,7 @@ __net_tls_readall() { while __net_tls_fill; do :; done; }
 # __net_tls_certificate_list BODY OUT   the certificates of a TLS 1.3 Certificate message (RFC 8446,
 # 4.4.2) into the array OUT, one DER certificate in hex per element, the leaf first (see session.bash).
 __net_tls_certificate_list() {
-  local -a _tcl_body=("${(@P)${:-$1[@]}}") _tcl_cert _tcl_out
+  data.array.local _tcl_body=("${(@P)${:-$1[@]}}") _tcl_cert _tcl_out
   setopt localoptions ksharrays cprecedences
   local -i _tcl_p _tcl_list _tcl_len _tcl_ext _tcl_n=${#_tcl_body[@]}
   local _tcl_hex
@@ -567,7 +570,7 @@ __net_tls_certificate_list() {
     _tcl_out+=("$_tcl_hex")
     _tcl_p=$((_tcl_p + _tcl_ext))
   done
-  set -A "$2" "${_tcl_out[@]}"
+  data.array.fill "$2" "${_tcl_out[@]}"
 }
 
 # __net_tls_certificate_verify SCHEME TRANSCRIPT SIGNATURE LEAFMAP   check the server's CertificateVerify
@@ -576,7 +579,7 @@ __net_tls_certificate_verify() {
   setopt localoptions ksharrays
   local _tcv_scheme=$1 _tcv_type _tcv_h1 _tcv_h2 _tcv_s='TLS 1.3, server CertificateVerify'
   local -i _tcv_i _tcv_c
-  local -a _tcv_th _tcv_msg _tcv_dg _tcv_k1 _tcv_k2
+  data.array.local _tcv_th _tcv_msg _tcv_dg _tcv_k1 _tcv_k2
   data.map.get "$4" key_type _tcv_type
   case $_tcv_scheme in
     2052|1025) [[ $_tcv_type == rsa ]] || { TLS_ERROR="CertificateVerify scheme $_tcv_scheme does not fit the certificate's $_tcv_type key"; return 1; }
@@ -604,7 +607,7 @@ __net_tls_certificate_verify() {
 __net_tls_verify_impl() {
   setopt localoptions ksharrays
   local skip=0
-  local -a _vi_chain _vi_der
+  data.array.local _vi_chain _vi_der
   data.map.local _vi_leaf
   local -i tls_started=$SECONDS
   [[ ${1:-} == -s ]] && skip=1
@@ -634,7 +637,7 @@ __net_tls_verify_impl() {
 __net_tls_close_impl() {
   ((__TLS_S_OPEN)) || return 0
   if ((!__TLS_S_EOF)); then
-    local -a _tc_alert=(1 0) _tc_rec
+    data.array.local _tc_alert=(1 0) _tc_rec
     __net_tls_record_encrypt __TLS_S_CKEY __TLS_S_CIV "$__TLS_S_CSEQ" _tc_alert 21 _tc_rec
     __net_tls_sendbytes "$__TLS_S_FD" _tc_rec 2>/dev/null
   fi

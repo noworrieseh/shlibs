@@ -1,0 +1,28 @@
+shlibs.import json._walk
+
+# json.type NAME PATH [OUTVAR]   the type of the value at PATH in the document NAME: object, array,
+# string, number, boolean or null.  In OUTVAR, or printed with a newline.
+# Status 0; 1 when PATH does not exist (OUTVAR is emptied); 2 for a bad path, NAME or OUTVAR.
+#
+# One file for every shell.
+__json_type() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    local __jty_s __jty_p __jty_k __jty_e __jty_v
+    __json_isdoc "$1" json.type __jty_s || return 2
+    __json_walk "$__jty_s" "$1" get "$2" json.type __jty_p __jty_k __jty_e
+    case $? in
+        0) ;;
+        1) [ -z "$3" ] || eval "$3="; return 1 ;;
+        *) return 2 ;;
+    esac
+    case $__jty_e in
+        o*) __jty_v=object ;;
+        a*) __jty_v=array ;;
+        s*) __jty_v=string ;;
+        n*) __jty_v=number ;;
+        z) __jty_v=null ;;
+        *) __jty_v=boolean ;;
+    esac
+    shlibs.retvar "$3" "$__jty_v"
+}

@@ -1,0 +1,12 @@
+shlibs.import data.array.set
+
+# data.array.set_fast NAME INDEX VALUE   data.array.set without its checks, for hot paths whose NAME
+# and INDEX the caller's own code made: NAME must be an array, INDEX a number from 0 to the length
+# (the length appends; no negative INDEX).  Stores VALUE; status 0.  Nothing is checked: an INDEX past
+# the length leaves a hole (bash) or fills the gap with empty elements (zsh), and an INDEX that is
+# not a number is evaluated as arithmetic, which in bash can run a command, so never pass outside text
+# (use data.array.set).
+#
+# Portable default (sh): this is data.array.set itself.  set_fast.bash (bash 3.2 on) and
+# set_fast.zsh assign the element directly.
+SHLIBS_ALIAS=__data_array_set

@@ -30,8 +30,9 @@ test_works_under_shlibs_compat() { f() { data.array.slice A 1 2 B; data.array.ge
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=1000 ;;   # one eval per element: about 200 us
-        *) _budget=250 ;;     # about 90 us
+        sh) _budget=1000 ;;     # one eval per element: about 320 us
+        bash3) _budget=200 ;;   # about 136 us
+        *) _budget=150 ;;       # about 93 us in bash, 74 us in zsh
     esac
     assert_perf "$_budget" 200 "data.array.slice A 1 3 B"
 }

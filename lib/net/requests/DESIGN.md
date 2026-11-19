@@ -56,6 +56,8 @@ request failed. `error_type` is the name of the exception requests would raise (
 | `_fd`, `_fd.bash`, `_fd.zsh` | descriptors the shell picks (`exec {var}<FILE`), and "would a read block" (`read -t 0`, `zselect`) |
 
 Internal files (`_name`) are imported like modules and their functions are called by their `__` names.
+The `zselect` result array in `_fd.zsh` is a `data.array` array; `zselect` still writes into it as a
+native builtin target.
 
 ## Connections
 

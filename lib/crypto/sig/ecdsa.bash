@@ -3,19 +3,23 @@
 # Written for bash 4.3+: an older bash runs the portable default instead.
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.sig._common crypto.asn1.der_read data.bytes.fromhex
+shlibs.import crypto.sig._common crypto.asn1.der_read data.bytes.fromhex data.array.slice data.array.local
 
 __crypto_sig_ecdsa() { # QX QY SIGNATURE DIGEST
   (($# == 4)) || return 2
   local -n _sg_qxn=$1 _sg_qyn=$2 _sg_sign=$3 _sg_dgn=$4
-  local -a _sg_qx=("${_sg_qxn[@]}") _sg_qy=("${_sg_qyn[@]}") _sg_sig=("${_sg_sign[@]}") _sg_dg=("${_sg_dgn[@]}") _sg_d=()
+  data.array.local _sg_qx _sg_qy _sg_sig _sg_dg _sg_d
+  data.array.slice _sg_qxn 0 '' _sg_qx
+  data.array.slice _sg_qyn 0 '' _sg_qy
+  data.array.slice _sg_sign 0 '' _sg_sig
+  data.array.slice _sg_dgn 0 '' _sg_dg
   local _sg_w=${#_sg_qx[@]}
   (( (_sg_w == 32 || _sg_w == 48) && ${#_sg_qy[@]} == _sg_w && ${#_sg_dg[@]} > 0 )) || return 2
   __crypto_sig_ecdsa_fast _sg_qx _sg_qy _sg_sig _sg_dg
   case $? in 0) return 0 ;; 2) ;; *) return 1 ;; esac
   # undecided: the original array code decides (see the comment above __crypto_sig_ecdsa_fast)
   if ((_sg_w == 32)); then
-    _sg_d=("${_sg_dg[@]:0:32}")
+    data.array.slice _sg_dg 0 32 _sg_d
     __crypto_sig_ecdsa_verify_p256_sha256_slow _sg_qx _sg_qy _sg_sig _sg_d
   else
     __crypto_sig_ecdsa_verify_slow _sg_qx _sg_qy _sg_sig _sg_dg
@@ -27,10 +31,10 @@ __crypto_sig_ecdsa() { # QX QY SIGNATURE DIGEST
 # P-256 affine inputs and Jacobian outputs use Montgomery-domain coordinates.
 __crypto_sig_p256_double() { # X Y Z OUT_X OUT_Y OUT_Z
   local -n _pd_x=$1 _pd_y=$2 _pd_z=$3 _pd_ox=$4 _pd_oy=$5 _pd_oz=$6
-  local -a delta gamma beta alpha t1 t2 x3 y3 z3 c8 c4
-  local -a one=("${__CRYPTO_SIG_MOD_ONE[@]}")
-  local -a p256_b=("${__CRYPTO_SIG_P256_B[@]}")
-  local -a zero=(); for ((i=0;i<__CRYPTO_SIG_MOD_LIMBS;i++)); do zero+=(0); done
+  data.array.local delta gamma beta alpha t1 t2 x3 y3 z3 c8 c4
+  data.array.local one=("${__CRYPTO_SIG_MOD_ONE[@]}")
+  data.array.local p256_b=("${__CRYPTO_SIG_P256_B[@]}")
+  data.array.local zero=(); for ((i=0;i<__CRYPTO_SIG_MOD_LIMBS;i++)); do zero+=(0); done
   __crypto_sig_mod_mul_mont _pd_z _pd_z delta
   __crypto_sig_mod_mul_mont _pd_y _pd_y gamma
   __crypto_sig_mod_mul_mont _pd_x gamma beta
@@ -54,7 +58,7 @@ __crypto_sig_p256_double() { # X Y Z OUT_X OUT_Y OUT_Z
 
 __crypto_sig_p256_add_affine() { # X Y Z QX QY OUT_X OUT_Y OUT_Z
   local -n _pa_x=$1 _pa_y=$2 _pa_z=$3 _pa_qx=$4 _pa_qy=$5 _pa_ox=$6 _pa_oy=$7 _pa_oz=$8
-  local -a z2 z3 u2 s2 h hh four_hh j r v x3 y3 z3out t1 t2 t3
+  data.array.local z2 z3 u2 s2 h hh four_hh j r v x3 y3 z3out t1 t2 t3
   __crypto_sig_mod_mul_mont _pa_z _pa_z z2
   __crypto_sig_mod_mul_mont z2 _pa_z z3
   __crypto_sig_mod_mul_mont _pa_qx z2 u2
@@ -90,7 +94,7 @@ __crypto_sig_p256_add_affine() { # X Y Z QX QY OUT_X OUT_Y OUT_Z
 __crypto_sig_bytes_naf() { # SCALAR_BYTES OUT_DIGITS (LSB first; digits -1, 0, 1)
   local -n _naf_in=$1 _naf_out=$2
   local _naf_i _naf_v _naf_carry _naf_nonzero _naf_digit
-  local -a _naf_work=(0 "${_naf_in[@]}")
+  data.array.local _naf_work=(0 "${_naf_in[@]}")
   _naf_out=()
   while :; do
     _naf_nonzero=0
@@ -123,7 +127,7 @@ __crypto_sig_bytes_naf() { # SCALAR_BYTES OUT_DIGITS (LSB first; digits -1, 0, 1
 
 __crypto_sig_p256_jacobian_to_affine() { # X_M Y_M Z_M OUT_X_M OUT_Y_M
   local -n _ja_x=$1 _ja_y=$2 _ja_z=$3 _ja_outx=$4 _ja_outy=$5
-  local -a _ja_z_normal=() _ja_inv_normal=() _ja_inv=() _ja_inv2=() _ja_inv3=()
+  data.array.local _ja_z_normal=() _ja_inv_normal=() _ja_inv=() _ja_inv2=() _ja_inv3=()
   __crypto_sig_mod_from_mont _ja_z _ja_z_normal
   __crypto_sig_bn_mod_inverse_binary _ja_z_normal __CRYPTO_SIG_MODULUS _ja_inv_normal || return 1
   __crypto_sig_mod_to_mont _ja_inv_normal _ja_inv
@@ -135,7 +139,7 @@ __crypto_sig_p256_jacobian_to_affine() { # X_M Y_M Z_M OUT_X_M OUT_Y_M
 
 __crypto_sig_p256_jacobian_pair_to_affine() { # X1_M Y1_M Z_M X2_M Y2_M OUT_X1_M OUT_Y1_M OUT_X2_M OUT_Y2_M
   local -n _jp_x1=$1 _jp_y1=$2 _jp_z=$3 _jp_x2=$4 _jp_y2=$5 _jp_ox1=$6 _jp_oy1=$7 _jp_ox2=$8 _jp_oy2=$9
-  local -a _jp_z_normal=() _jp_inv_normal=() _jp_inv=() _jp_inv2=() _jp_inv3=()
+  data.array.local _jp_z_normal=() _jp_inv_normal=() _jp_inv=() _jp_inv2=() _jp_inv3=()
   __crypto_sig_mod_from_mont _jp_z _jp_z_normal
   __crypto_sig_bn_mod_inverse_binary _jp_z_normal __CRYPTO_SIG_MODULUS _jp_inv_normal || return 1
   __crypto_sig_mod_to_mont _jp_inv_normal _jp_inv
@@ -152,10 +156,10 @@ __crypto_sig_p256_jacobian_pair_to_affine() { # X1_M Y1_M Z_M X2_M Y2_M OUT_X1_M
 __crypto_sig_p256_joint_mul_gq() { # U1_BYTES U2_BYTES GX_M GY_M QX_M QY_M OUT_X_M OUT_Z_M
   local -n _jm_u1=$1 _jm_u2=$2 _jm_gx=$3 _jm_gy=$4 _jm_qx=$5 _jm_qy=$6 _jm_outx=$7 _jm_outz=$8
   local _jm_i _jm_top _jm_d1 _jm_d2 _jm_slot
-  local -a _jm_n1=() _jm_n2=() _jm_neg_gy=() _jm_neg_qy=() _jm_sumx=() _jm_sumy=() _jm_sumz=()
-  local -a _jm_diffx=() _jm_diffy=() _jm_diffz=() _jm_neg_sumy=() _jm_neg_diffy=() _jm_zero=()
-  local -a _jm_tx=() _jm_ty=() _jm_tz=() _jm_sumax=() _jm_sumay=() _jm_diffax=() _jm_diffay=()
-  local -a _jm_x=() _jm_y=() _jm_z=() _jm_addx=() _jm_addy=()
+  data.array.local _jm_n1=() _jm_n2=() _jm_neg_gy=() _jm_neg_qy=() _jm_sumx=() _jm_sumy=() _jm_sumz=()
+  data.array.local _jm_diffx=() _jm_diffy=() _jm_diffz=() _jm_neg_sumy=() _jm_neg_diffy=() _jm_zero=()
+  data.array.local _jm_tx=() _jm_ty=() _jm_tz=() _jm_sumax=() _jm_sumay=() _jm_diffax=() _jm_diffay=()
+  data.array.local _jm_x=() _jm_y=() _jm_z=() _jm_addx=() _jm_addy=()
   __crypto_sig_bytes_naf _jm_u1 _jm_n1; __crypto_sig_bytes_naf _jm_u2 _jm_n2
   _jm_top=${#_jm_n1[@]}; ((${#_jm_n2[@]}>_jm_top)) && _jm_top=${#_jm_n2[@]}
   for ((_jm_i=0;_jm_i<__CRYPTO_SIG_MOD_LIMBS;_jm_i++)); do _jm_zero+=(0); done
@@ -215,7 +219,7 @@ __crypto_sig_p256_joint_mul_gq() { # U1_BYTES U2_BYTES GX_M GY_M QX_M QY_M OUT_X
 __crypto_sig_p256_projective_x_matches_r() { # X_M Z_M R N P
   local -n _pm_x=$1 _pm_z=$2 _pm_r=$3 _pm_n=$4 _pm_p=$5
   local cmp i v carry=0
-  local -a z2=() rmont=() candidate=() pminusn=() rplusn=() rplusn_m=()
+  data.array.local z2=() rmont=() candidate=() pminusn=() rplusn=() rplusn_m=()
   __crypto_sig_mod_mul_mont _pm_z _pm_z z2
   __crypto_sig_mod_to_mont _pm_r rmont
   __crypto_sig_mod_mul_mont rmont z2 candidate
@@ -233,16 +237,18 @@ __crypto_sig_p256_projective_x_matches_r() { # X_M Z_M R N P
 __crypto_sig_ecdsa_verify_p256_sha256_slow() { # QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_HASH
   local -n _ev_qx_bytes=$1 _ev_qy_bytes=$2 _ev_sig=$3 _ev_hash=$4
   local tag off len next t1 t2 scheme i
-  local -a sigseq=() sbytes=() rbytes=() tbsig=() hashbytes=() orderbytes=() pbytes=()
-  local -a order=() prime=() r=() s=() z=() sinv=() rr ss ww zz u1 u2 u1bytes u2bytes
-  local -a gx gy gx_limbs gy_limbs qx_limbs qy_limbs gx_m gy_m qx_m qy_m x1 y1 z1 x2 y2 z2 sumx sumy sumz zinv zinv2 affine_x affine_y
-  local -a xbase=() ybase=() p256rminus2=()
+  data.array.local sigseq=() sbytes=() rbytes=() tbsig=() hashbytes=() orderbytes=() pbytes=() _ev_b0=()
+  data.array.local order=() prime=() r=() s=() z=() sinv=() rr ss ww zz u1 u2 u1bytes u2bytes
+  data.array.local gx gy gx_limbs gy_limbs qx_limbs qy_limbs gx_m gy_m qx_m qy_m x1 y1 z1 x2 y2 z2 sumx sumy sumz zinv zinv2 affine_x affine_y
+  data.array.local xbase=() ybase=() p256rminus2=()
   crypto.asn1.der_read _ev_sig 0 tag off len next || return 1; ((tag==48 && next==${#_ev_sig[@]})) || return 1
-  sigseq=("${_ev_sig[@]:$off:$len}")
+  data.array.slice _ev_sig "$off" "$len" sigseq
   crypto.asn1.der_read sigseq 0 tag off len next || return 1; ((tag==2)) || return 1
-  rbytes=("${sigseq[@]:$off:$len}"); [[ ${rbytes[0]} == 0 ]] && rbytes=("${rbytes[@]:1}")
+  data.array.slice sigseq "$off" "$len" rbytes
+  data.array.slice rbytes 0 1 _ev_b0; [[ $_ev_b0 == 0 ]] && data.array.slice rbytes 1 '' rbytes
   crypto.asn1.der_read sigseq "$next" tag off len next || return 1; ((tag==2)) || return 1
-  sbytes=("${sigseq[@]:$off:$len}"); [[ ${sbytes[0]} == 0 ]] && sbytes=("${sbytes[@]:1}")
+  data.array.slice sigseq "$off" "$len" sbytes
+  data.array.slice sbytes 0 1 _ev_b0; [[ $_ev_b0 == 0 ]] && data.array.slice sbytes 1 '' sbytes
   local order_hex=ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551
   local prime_hex=ffffffff00000001000000000000000000000000ffffffffffffffffffffffff
   data.bytes.fromhex "$order_hex" orderbytes; data.bytes.fromhex "$prime_hex" pbytes
@@ -261,14 +267,14 @@ __crypto_sig_ecdsa_verify_p256_sha256_slow() { # QX_BYTES QY_BYTES SIGNATURE_BYT
   __crypto_sig_int_to_bytes u1 u1bytes 32; __crypto_sig_int_to_bytes u2 u2bytes 32
   data.bytes.fromhex 6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296 gx
   data.bytes.fromhex 4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5 gy
-  local -a bbytes=()
+  data.array.local bbytes=()
   data.bytes.fromhex 5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b bbytes
   __crypto_sig_bn_from_bytes "$1" qx_limbs 10 || return 1; __crypto_sig_bn_from_bytes "$2" qy_limbs 10 || return 1
   __crypto_sig_bn_from_bytes gx gx_limbs 10 || return 1; __crypto_sig_bn_from_bytes gy gy_limbs 10 || return 1
   __crypto_sig_mod_activate prime || return 1
   __crypto_sig_mod_to_mont gx_limbs gx_m; __crypto_sig_mod_to_mont gy_limbs gy_m; __crypto_sig_mod_to_mont qx_limbs qx_m; __crypto_sig_mod_to_mont qy_limbs qy_m
   # Check that the public point is on P-256.
-  local -a lhs rhs x2m x3m three_x b_m t
+  data.array.local lhs rhs x2m x3m three_x b_m t
   __crypto_sig_mod_mul_mont qy_m qy_m lhs
   __crypto_sig_mod_mul_mont qx_m qx_m x2m; __crypto_sig_mod_mul_mont x2m qx_m x3m
   __crypto_sig_mod_add_mont qx_m qx_m t; __crypto_sig_mod_add_mont t qx_m three_x
@@ -276,7 +282,7 @@ __crypto_sig_ecdsa_verify_p256_sha256_slow() { # QX_BYTES QY_BYTES SIGNATURE_BYT
   __crypto_sig_bn_from_bytes bbytes b_m 10; __crypto_sig_mod_to_mont b_m b_m
   __crypto_sig_mod_add_mont rhs b_m rhs
   __crypto_sig_limbs_eq lhs rhs || return 1
-  local -a point_x_m=() point_z_m=()
+  data.array.local point_x_m=() point_z_m=()
   __crypto_sig_p256_joint_mul_gq u1bytes u2bytes gx_m gy_m qx_m qy_m point_x_m point_z_m || return 1
   __crypto_sig_p256_projective_x_matches_r point_x_m point_z_m r order prime
 }
@@ -285,10 +291,10 @@ __crypto_sig_ecdsa_verify_slow() { # QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_H
   local -n _ev_qx_bytes=$1 _ev_qy_bytes=$2 _ev_sig=$3 _ev_hash=$4
   local tag off len next t1 width limbs order_hex prime_hex b_hex gx_hex gy_hex pexp_hex
   width=${#_ev_qx_bytes[@]}; limbs=$(((width*8+25)/26))
-  local -a sigseq=() sbytes=() rbytes=() tbsig=() hashbytes=() orderbytes=() pbytes=()
-  local -a order=() prime=() r=() s=() z=() sinv=() rr ss ww zz u1 u2 u1bytes u2bytes
-  local -a gx gy gx_limbs gy_limbs qx_limbs qy_limbs gx_m gy_m qx_m qy_m x1 y1 z1 x2 y2 z2 sumx sumy sumz zinv zinv2 affine_x affine_y
-  local -a bbytes=() xbase=() ybase=() p256rminus2=()
+  data.array.local sigseq=() sbytes=() rbytes=() tbsig=() hashbytes=() orderbytes=() pbytes=() _ev_b0=()
+  data.array.local order=() prime=() r=() s=() z=() sinv=() rr ss ww zz u1 u2 u1bytes u2bytes
+  data.array.local gx gy gx_limbs gy_limbs qx_limbs qy_limbs gx_m gy_m qx_m qy_m x1 y1 z1 x2 y2 z2 sumx sumy sumz zinv zinv2 affine_x affine_y
+  data.array.local bbytes=() xbase=() ybase=() p256rminus2=()
   case $width in
     32)
       order_hex=ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551
@@ -307,18 +313,20 @@ __crypto_sig_ecdsa_verify_slow() { # QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_H
     *) return 1 ;;
   esac
   crypto.asn1.der_read _ev_sig 0 tag off len next || return 1; ((tag==48 && next==${#_ev_sig[@]})) || return 1
-  sigseq=("${_ev_sig[@]:$off:$len}")
+  data.array.slice _ev_sig "$off" "$len" sigseq
   crypto.asn1.der_read sigseq 0 tag off len next || return 1; ((tag==2)) || return 1
-  rbytes=("${sigseq[@]:$off:$len}"); [[ ${rbytes[0]} == 0 ]] && rbytes=("${rbytes[@]:1}")
+  data.array.slice sigseq "$off" "$len" rbytes
+  data.array.slice rbytes 0 1 _ev_b0; [[ $_ev_b0 == 0 ]] && data.array.slice rbytes 1 '' rbytes
   crypto.asn1.der_read sigseq "$next" tag off len next || return 1; ((tag==2)) || return 1
-  sbytes=("${sigseq[@]:$off:$len}"); [[ ${sbytes[0]} == 0 ]] && sbytes=("${sbytes[@]:1}")
+  data.array.slice sigseq "$off" "$len" sbytes
+  data.array.slice sbytes 0 1 _ev_b0; [[ $_ev_b0 == 0 ]] && data.array.slice sbytes 1 '' sbytes
   data.bytes.fromhex "$order_hex" orderbytes; data.bytes.fromhex "$prime_hex" pbytes
   __crypto_sig_bn_from_bytes orderbytes order "$limbs" || return 1
   __crypto_sig_bn_from_bytes pbytes prime "$limbs" || return 1
   __crypto_sig_bn_from_bytes rbytes r "$limbs" || return 1; __crypto_sig_bn_from_bytes sbytes s "$limbs" || return 1
   __crypto_sig_bn_compare r order t1; ((t1<0)) || return 1
   __crypto_sig_bn_compare s order t1; ((t1<0)) || return 1
-  hashbytes=("${_ev_hash[@]:0:width}")
+  data.array.slice _ev_hash 0 "$width" hashbytes
   __crypto_sig_bn_from_bytes hashbytes z "$limbs" || return 1
   __crypto_sig_bn_compare z order t1; ((t1<0)) || __crypto_sig_bn_sub z order order z
   __crypto_sig_mod_activate order || return 1
@@ -334,7 +342,7 @@ __crypto_sig_ecdsa_verify_slow() { # QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_H
   __crypto_sig_mod_activate prime || return 1
   __crypto_sig_mod_to_mont gx_limbs gx_m; __crypto_sig_mod_to_mont gy_limbs gy_m; __crypto_sig_mod_to_mont qx_limbs qx_m; __crypto_sig_mod_to_mont qy_limbs qy_m
   # Check that the public point is on P-256 or P-384 (both have a=-3).
-  local -a lhs rhs x2m x3m three_x b_m t
+  data.array.local lhs rhs x2m x3m three_x b_m t
   __crypto_sig_mod_mul_mont qy_m qy_m lhs
   __crypto_sig_mod_mul_mont qx_m qx_m x2m; __crypto_sig_mod_mul_mont x2m qx_m x3m
   __crypto_sig_mod_add_mont qx_m qx_m t; __crypto_sig_mod_add_mont t qx_m three_x
@@ -342,7 +350,7 @@ __crypto_sig_ecdsa_verify_slow() { # QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_H
   __crypto_sig_bn_from_bytes bbytes b_m "$limbs"; __crypto_sig_mod_to_mont b_m b_m
   __crypto_sig_mod_add_mont rhs b_m rhs
   __crypto_sig_limbs_eq lhs rhs || return 1
-  local -a point_x_m=() point_z_m=()
+  data.array.local point_x_m=() point_z_m=()
   __crypto_sig_p256_joint_mul_gq u1bytes u2bytes gx_m gy_m qx_m qy_m point_x_m point_z_m || return 1
   __crypto_sig_p256_projective_x_matches_r point_x_m point_z_m r order prime
 }
@@ -397,7 +405,7 @@ __crypto_sig_ec_init() { # WIDTH (32 or 48)
     __CRYPTO_SIG_EC_VARS+=(_u _c _zt)
   fi
   local "${__CRYPTO_SIG_EC_VARS[@]}"
-  local -a _ei_bytes=() _ei_P=() _ei_N=() _ei_rm=() _ei_t=()
+  data.array.local _ei_bytes=() _ei_P=() _ei_N=() _ei_rm=() _ei_t=()
   local _ei_pmul _ei_psqr _ei_nmul _ei_nsqr _ei_sq= _ei_mul=
   data.bytes.fromhex "$_ei_p" _ei_bytes; __crypto_sig_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_P || return 1
   data.bytes.fromhex "$_ei_o" _ei_bytes; __crypto_sig_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_N || return 1
@@ -405,7 +413,7 @@ __crypto_sig_ec_init() { # WIDTH (32 or 48)
   # the sum of digit*2^(29 i)).  Both primes are a few powers of two, so that is four small
   # digits, and four terms per reduction step where the limbs would give six (P-256) or thirteen.
   #   P-256: 2^256 - 2^224 + 2^192 + 2^96 - 1       P-384: 2^384 - 2^128 - 2^96 + 2^32 - 1
-  local -a _ei_D=(-1 0 0 512 0 0 262144 -2097152 16777216 0)
+  data.array.local _ei_D=(-1 0 0 512 0 0 262144 -2097152 16777216 0)
   ((_ei_n == 14)) && _ei_D=(-1 8 0 -512 -4096 0 0 0 0 0 0 0 0 128)
   __crypto_sig_ff_gen _ei_D "$_ei_n" 29 _ei_pmul _ei_psqr
   __crypto_sig_ff_gen _ei_N "$_ei_n" 29 _ei_nmul _ei_nsqr
@@ -543,7 +551,7 @@ __crypto_sig_ec_init() { # WIDTH (32 or 48)
 __crypto_sig_ff_naf() {
   local -n _nf_in=$1 _nf_out=$3
   local -i _nf_b=$2 _nf_i _nf_c=0 _nf_v _nf_n=${#_nf_in[@]} _nf_mask=$(( (1 << $2) - 1 )) _nf_top
-  local -a _nf_x=() _nf_y=() _nf_d=()
+  data.array.local _nf_x=() _nf_y=() _nf_d=()
   for ((_nf_i = 0; _nf_i < _nf_n; _nf_i++)); do
     ((_nf_v = _nf_in[_nf_i] + _nf_c, _nf_c = _nf_v >> _nf_b, _nf_x[_nf_i] = _nf_v & _nf_mask, 1))
   done
@@ -570,18 +578,18 @@ __crypto_sig_ecdsa_fast() {
   [[ -n ${__CRYPTO_SIG_EC[$_ef_w:limbs]:-} ]] || __crypto_sig_ec_init "$_ef_w" || return 2
   _ef_n=${__CRYPTO_SIG_EC[$_ef_w:limbs]}
   local "${__CRYPTO_SIG_EC_VARS[@]}"
-  local -a _ef_seq=() _ef_rb=() _ef_sb=() _ef_zb=() _ef_r=() _ef_s=() _ef_z=() _ef_x=() _ef_y=()
-  local -a _ef_P=(${__CRYPTO_SIG_EC[$_ef_w:p]}) _ef_N=(${__CRYPTO_SIG_EC[$_ef_w:n]}) _ef_u1=() _ef_u2=() _ef_n1=() _ef_n2=() _ef_zero=()
+  data.array.local _ef_seq=() _ef_rb=() _ef_sb=() _ef_zb=() _ef_r=() _ef_s=() _ef_z=() _ef_x=() _ef_y=()
+  data.array.local _ef_P=(${__CRYPTO_SIG_EC[$_ef_w:p]}) _ef_N=(${__CRYPTO_SIG_EC[$_ef_w:n]}) _ef_u1=() _ef_u2=() _ef_n1=() _ef_n2=() _ef_zero=()
 
   # the signature: SEQUENCE { INTEGER r, INTEGER s }, 0 < r, s < n
   crypto.asn1.der_read _ef_sig 0 _ef_tag _ef_off _ef_len _ef_next || return 1
   ((_ef_tag == 48 && _ef_next == ${#_ef_sig[@]})) || return 1
-  _ef_seq=("${_ef_sig[@]:_ef_off:_ef_len}")
+  data.array.slice _ef_sig "$_ef_off" "$_ef_len" _ef_seq
   crypto.asn1.der_read _ef_seq 0 _ef_tag _ef_off _ef_len _ef_next || return 1; ((_ef_tag == 2)) || return 1
-  _ef_rb=("${_ef_seq[@]:_ef_off:_ef_len}")
+  data.array.slice _ef_seq "$_ef_off" "$_ef_len" _ef_rb
   crypto.asn1.der_read _ef_seq "$_ef_next" _ef_tag _ef_off _ef_len _ef_next || return 1; ((_ef_tag == 2)) || return 1
-  _ef_sb=("${_ef_seq[@]:_ef_off:_ef_len}")
-  _ef_zb=("${_ef_hash[@]:0:_ef_w}")
+  data.array.slice _ef_seq "$_ef_off" "$_ef_len" _ef_sb
+  data.array.slice _ef_hash 0 "$_ef_w" _ef_zb
   __crypto_sig_ff_from_bytes _ef_rb 29 "$_ef_n" _ef_r || return 1
   __crypto_sig_ff_from_bytes _ef_sb 29 "$_ef_n" _ef_s || return 1
   __crypto_sig_ff_from_bytes _ef_zb 29 "$_ef_n" _ef_z || return 1

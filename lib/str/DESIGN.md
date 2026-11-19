@@ -21,7 +21,9 @@ Conventions for every function:
   as `[a-z]` can match other characters outside the C locale.
 - **Numbers** are read with `str.isint`, so `08` is eight (not a bad octal number) and `+3` is three.
 - **Arrays** made by `str.split`, `str.lines`, `str.words` and `str.rematch` are `data.array.*` arrays (see
-  lib/data/array/DESIGN.md), replaced each time; they are native arrays in bash, bash 3 and zsh.
+  lib/data/array/DESIGN.md), replaced each time. The bash and zsh variants put results into them with
+  `data.array.*` too; `words.zsh` splits into a work array and copies it with `data.array.fill`, and
+  `rematch.zsh` pushes `$MATCH` and `$match` straight into the caller's array.
 
 ## Functions
 
@@ -93,9 +95,9 @@ All tests return 2 unless given exactly the arguments shown.
 
 | function | meaning | files |
 |---|---|---|
-| `str.split S DELIM [ARRAYVAR]` | the parts into ARRAYVAR, or printed one per line. Empty parts are kept (`a,,b`; a trailing DELIM gives a trailing empty part); an empty DELIM gives the whole string | default: the parts are collected in the function's positional parameters, the one list POSIX has, then `data.array.push`ed |
+| `str.split S DELIM [ARRAYVAR]` | the parts into ARRAYVAR, or printed one per line. Empty parts are kept (`a,,b`; a trailing DELIM gives a trailing empty part); an empty DELIM gives the whole string; searched left to right, no overlaps (`a:::b` at `::` is `a`, `:b`) | `split.zsh`: zsh's own `"${(@ps:DELIM:)S}"`. Default: see "str.split" below |
 | `str.lines S ARRAYVAR` | the lines of S; a final newline does not start another line; the empty string has none | default, uses `str.split` |
-| `str.words S ARRAYVAR` | split on white space (space, tab, newline), empty fields dropped | default `set -- $1` with `set -f`; `.bash`, `.zsh` build the native array |
+| `str.words S ARRAYVAR` | split on white space (space, tab, newline), empty fields dropped | default `set -- $1` with `set -f`; `.bash` `read -a`; `.zsh` `${=1}` into a work array, then `data.array.fill` |
 | `str.partition S DELIM HEADVAR TAILVAR`, `str.rpartition ...` | split at the first (last) DELIM; status 1 when absent, with HEAD = S (`rpartition`: TAIL = S) and the other empty, as Python does | default |
 
 ### Regular expressions
@@ -162,9 +164,9 @@ The `sed` versions treat S line by line (`^` and `$` match at each line), and S 
 - **`str.lt`** needs a process in `sh`: POSIX test(1) has no `<`. bash 4.1+ compares in the locale's
   collation, hence `local LC_ALL=C`.
 - **`str.words` and IFS.** The bash and default versions set IFS to white space for the split; `words.zsh`
-  makes IFS local, because zsh's `${=1}` splits on the caller's IFS.
-- **zsh:** an unquoted `$2` in `${1##$2}` is not a glob; `${~2}` makes it one. `set -A name --foo` drops a
-  first word starting with `-`, so the zsh versions assign with `name=(...)`. `$match` is unset, not empty,
+  makes IFS local, because zsh's `${=1}` splits on the caller's IFS. It still assigns with `name=(...)`,
+  because `set -A name --foo` drops a first word starting with `-`.
+- **zsh:** an unquoted `$2` in `${1##$2}` is not a glob; `${~2}` makes it one. `$match` is unset, not empty,
   when a regex has no groups, and `"${match[@]}"` then gives one empty word. Nested expansions inside
   double quotes are scalars unless flagged `@`. The zsh functions that expand arrays set
   `localoptions noksharrays`, so they work under `shlibs.compat`.
@@ -184,3 +186,44 @@ The `sed` versions treat S line by line (`^` and `$` match at each line), and S 
 ## Tests
 
 `test/unit/str/*.test.sh` (all shells; `sh` runs them against the default files).
+
+## str.split
+
+The first version cut one part at a time off the rest of the string (`${rest%%"$d"*}`,
+`${rest#*"$d"}`) and collected the parts with `set -- "$@" part`. Both copy the whole of something
+on every part, the rest of the string and the list, so it was quadratic: 4000 parts of a 35 KB
+string at `,` took 3.2 s in bash 5 and 4.9 s in bash 3.2 (of which the `set --` list growing alone
+2.2 s and 4.5 s). That loop is still the fastest way for a short string, so the default keeps it up
+to 512 characters, and takes a linear path above:
+
+- **A one-character DELIM that is not a space, tab or newline:** field splitting, `IFS=DELIM` with
+  globbing off (`shlibs.optionenable noglob`), in one step;
+  a DELIM is added to the end first, since field splitting drops a last empty field.
+- **Other DELIMs:** the string is cut at C, the first character of DELIM that is not a space or tab
+  (by field splitting, or for a newline by reading the lines of a here-document), and the fragments
+  are joined again: at each C the part of DELIM before it (spaces and tabs) must end the current
+  part and the part after it must start what follows (`__str_split_decide`). No fragment holds a C,
+  and the check is made as soon as there is as much text after the C as DELIM has after it, so on a
+  match every C before the end of DELIM is part of it, which keeps the search left to right and
+  non-overlapping. The fragments are moved into a `data.array` first: bash 3.2 copies a caller's
+  positional parameters at every function call, and calling the merge helpers with thousands of
+  fragments in `"$@"` made it quadratic again (4000 parts at `::`: 6.2 s).
+- **A DELIM of spaces and tabs only:** no such C (white space in IFS merges runs of it), so the cut-off
+  loop, with each part pushed as it is found; still quadratic in the copies of the rest.
+
+Measured on macOS, 4000 parts (35 KB), ms; the first version in brackets:
+
+| DELIM | bash 5.3 | bash 3.2 | sh | zsh |
+|---|---|---|---|---|
+| `,` | 3 (3200) | 20 (4900) | 66 | 1 |
+| `::` | 360 | 496 | 1196 | 1 |
+| newline | 89 | 126 | 475 | 1 |
+| space | 1149 | 588 | 711 | 1 |
+
+For a handful of parts (`a,b,c,d`) the default costs 90 to 200 us, a little more than the first
+version (80 to 180 us), for the extra locals. Checked against Python's `str.split` on 400 short and
+150 long (600 to 2000 characters, 7005 parts) random strings and delimiters (spaces, tabs, newlines,
+glob characters, backslashes, multibyte characters, delimiters of one to three characters) in every
+shell; the unit test covers each path with strings over 512 characters and has a perf test on 4000
+parts.
+

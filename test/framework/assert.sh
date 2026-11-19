@@ -11,6 +11,9 @@
 #   assert_rc N 'cmd string' [MSG]        command exits with N
 #   assert_out EXPECTED 'cmd string'      stdout equals EXPECTED (trailing newlines ignored)
 #   assert_file PATH / assert_no_file PATH
+#   assert_no_vars PREFIX [MSG]           no variable whose name starts with PREFIX is set (for
+#                                         code that must clean up after itself: data.map.undeclare,
+#                                         json.free); the failure lists the names
 #   fail MSG                              record a failure
 #
 #   run_allow_missing 'cmd'   like run, but exit 127 (command not found) is not a failure
@@ -122,6 +125,16 @@ assert_out() {
     run "$2"
     [ "$OUTL" = "$1" ] && return 0
     __t_fail "${3:+$3: }'$2' printed [$OUTL], expected [$1]"
+}
+
+assert_no_vars() {
+    if [ -z "$1" ]; then
+        __t_fail "assert_no_vars: no PREFIX"
+        return 0
+    fi
+    __t_nv=$(__t_vars "$1")
+    [ -z "$__t_nv" ] && return 0
+    __t_fail "${2:+$2: }variables left: ${__t_nv//$__t_nl/ }"
 }
 
 assert_file()    { [ -e "$1" ] && return 0; __t_fail "file does not exist: $1"; }

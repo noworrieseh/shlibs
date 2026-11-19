@@ -8,6 +8,13 @@ test_array_is_gone() {
     assert_eq 0 "$n"
 }
 
+test_no_variable_is_left() {
+    data.array.declare UNDQ 1 2 3 "a b"
+    data.array.pop UNDQ v
+    data.array.undeclare UNDQ
+    assert_no_vars UNDQ
+}
+
 test_can_be_declared_again() {
     data.array.declare a 1 2
     data.array.undeclare a

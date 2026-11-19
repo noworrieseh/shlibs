@@ -4,19 +4,19 @@ shlibs.import data.map.common
 shlibs.import data.map.ismap
 __data_map_values() {
     data.map.ismap "$1" || return 2
-    local __amk_rest __amk_entry __amk_v __amk_res= __amk_first=1
-    eval "__amk_rest=\$${1}__tab"
-    while [ -n "$__amk_rest" ]; do
-        __amk_rest=${__amk_rest#"$__as_RS"}
-        __amk_entry=${__amk_rest%%"$__as_RS"*}
-        __amk_rest=${__amk_rest#"$__amk_entry"}
-        eval "__amk_v=\$${1}__${__amk_entry#*"$__as_US"}_v"
-        if [ "$__amk_first" = 1 ]; then
-            __amk_res=$__amk_v
-            __amk_first=0
-        else
-            __amk_res=$__amk_res$__as_nl$__amk_v
+    local __amk_n __amk_i=0 __amk_v __amk_res= __amk_first=1
+    eval "__amk_n=\${${1}__n:-0}"
+    while [ "$__amk_i" -lt "$__amk_n" ]; do
+        if eval "[ -n \"\${${1}__item${__amk_i}_k+x}\" ]"; then
+            eval "__amk_v=\$${1}__item${__amk_i}_v"
+            if [ "$__amk_first" = 1 ]; then
+                __amk_res=$__amk_v
+                __amk_first=0
+            else
+                __amk_res=$__amk_res$__as_nl$__amk_v
+            fi
         fi
+        __amk_i=$((__amk_i + 1))
     done
     if [ -n "$2" ]; then
         __data_map_assign "$2" "$__amk_res"

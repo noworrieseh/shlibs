@@ -1,0 +1,14 @@
+shlibs.import data.array.get
+
+# data.array.get_fast NAME INDEX [OUTVAR]   data.array.get without its checks, for hot paths whose
+# arguments the caller's own code made: NAME must be an array and OUTVAR a valid name, and INDEX a
+# number from 0 to the length - 1 (no negative INDEX).  The element, in OUTVAR or printed with a
+# newline; an INDEX past the end gives an empty string, and the status (0) does not tell it from an
+# empty element.  Nothing is checked: in bash an OUTVAR such as `x[$(cmd)]`, or an INDEX that is not
+# a number, would run a command (printf -v and the subscript are evaluated), so never pass outside
+# text (use data.array.get).
+#
+# Portable default (sh): the emulated array has no unchecked access worth having; this is
+# data.array.get itself.  get_fast.bash (bash 3.2 on) and get_fast.zsh read the array directly: one
+# expansion instead of the name, index and range checks.
+SHLIBS_ALIAS=__data_array_get

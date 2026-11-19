@@ -56,6 +56,16 @@ HKDF-Expand-Label), `__crypto_hash_copy_in` in hash/_common (the portable hash d
 
 ## Decisions
 
+- **Arrays**. AGENTS.md requires `data.array.*` in `lib`, with measured exceptions recorded in a
+  library's DESIGN.md.   `hash/hkdf`'s bash and zsh files now use `data.array.local`, `fill`, `push`, `slice` and
+  `length` for their block and label arrays (measured here: 19.1 ms to 20.1 ms per call in bash 5,
+  9.2 ms to 9.4 ms in zsh; the portable default already used `data.array.*` for its output), and
+  `hash/sha384.bash` declares its working arrays with `data.array.local`. The
+  hot primitives keep native arrays in their per-shell files: SHA message schedules and state,
+  AES/GHASH tables, X25519 limbs, and the bignum/Montgomery code, where a call per element would
+  dominate the arithmetic (see the timings in this file, sig/DESIGN.md, asn1/DESIGN.md and
+  x509/DESIGN.md). The x509 DER walk and the asn1 readers have their own measured exceptions; the
+  portable defaults bridge proxies and native arrays through `crypto/util`.
 - **The fast files are bash-only, but the defaults are no longer stubs.** The pure code was written for
   bash's namerefs and integer arrays and runs hot loops (AES rounds, field multiplication) as single
   large arithmetic expressions. The `.bash` files keep that form; the defaults for bash 3.2 and sh

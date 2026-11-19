@@ -1,0 +1,23 @@
+shlibs.import json._common
+
+# json.free NAME   remove the document NAME and everything in it (its variables are unset).  For a
+# reference (from json.get), only the reference goes: the document it points into is not touched.
+# References into a freed document become stale (refused by every json.* function).
+# Status 0; 2 when NAME is not a document.
+#
+# One file for every shell.
+__json_free() {
+    [ $# -eq 1 ] || return 2
+    local __jfe_s __jfe_e
+    shlibs.isvarname "$1" || return 2
+    eval "__jfe_s=\${${1}__jo-}"
+    if [ -n "$__jfe_s" ] && [ "$__jfe_s" != "$1" ]; then
+        eval "unset ${1}__jo ${1}__jp ${1}__jk"
+        return 0
+    fi
+    __json_isdoc "$1" json.free || return 2
+    eval "__jfe_e=\$${1}__jr"
+    __json_release "$1" "$__jfe_e"
+    __json_s_drop "$1"
+    eval "unset ${1}__jo ${1}__jn ${1}__jr"
+}

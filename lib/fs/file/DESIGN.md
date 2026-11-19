@@ -89,6 +89,12 @@ check `__fs_file_writable` (in `write`) first.
 | `cleanup` | EXIT trap | `.zsh`: zshexit hook |
 | all others | one file for every shell | — |
 
+The zsh variants keep their working arrays in `data.array` form: `glob.zsh`, `list.zsh`,
+`isempty.zsh` and `statfield.zsh` use `data.array.*` for declarations and reads; `cleanup.zsh` walks
+the registered-path array with `data.array.length` and `data.array.get`. `statfield.zsh` must declare
+the arrays that `zstat -A` writes into, and `isempty.zsh` the array that captures a glob, so those two
+remain native arrays at the builtin boundary.
+
 Temporaries in the default files use a per-function prefix (`__frd_`, `__fwl_`, `__faw_`, `__flk_` ...)
 and are unset on return.
 

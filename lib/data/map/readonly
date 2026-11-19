@@ -15,13 +15,16 @@ shlibs.import data.map.common
 shlibs.import data.map.ismap
 __data_map_readonly() {
     data.map.ismap "$1" || return 2
-    local __amr_x __amr_n __amr_i=0
+    local __amr_x __amr_n __amr_i=0 __amr_l __amr_b
     eval "[ -z \"\${${1}__ro+x}\" ]" || return 0   # already read-only
-    eval "__amr_n=\${${1}__n:-0}"
+    eval "__amr_n=\${${1}__n:-0} __amr_l=\$${1}__tab"
     while [ "$__amr_i" -lt "$__amr_n" ]; do
-        eval "__amr_x=\${${1}__item${__amr_i}_v+x}"
-        [ -z "$__amr_x" ] || readonly "${1}__item${__amr_i}_v"
+        eval "__amr_x=\${${1}__item${__amr_i}_k+x}"
+        [ -z "$__amr_x" ] || readonly "${1}__item${__amr_i}_k" "${1}__item${__amr_i}_v"
         __amr_i=$((__amr_i + 1))
+    done
+    while __data_map_nextbucket __amr_l __amr_b; do
+        readonly "${1}__t$__amr_b"
     done
     eval "${1}__ro=1"
     readonly "${1}__tab" "${1}__n" "${1}__ro"

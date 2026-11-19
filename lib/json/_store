@@ -1,0 +1,129 @@
+# lib/json/_store: where a document keeps its containers (see DESIGN.md, "Storage").  The rest of
+# lib/json reaches containers only through these functions.  DOC is a checked document name, ID a
+# container id, I an index, VAR a checked variable name.
+#
+#   __json_s_init DOC / __json_s_drop DOC   set up / remove what the document as a whole needs
+#   __json_s_alloc DOC ID KIND              a new empty container (KIND o or a)
+#   __json_s_dealloc DOC ID KIND            remove a container (not what it contains)
+#   __json_s_exists DOC ID KIND             status 0 when the container is there
+#   __json_s_mget DOC ID KEY VAR            an object's value for KEY (empty when missing)
+#   __json_s_mset DOC ID KEY ENC NEW        store it; NEW 1 adds KEY at the end of the key order
+#   __json_s_mdel DOC ID KEY                remove KEY (the later keys move up)
+#   __json_s_klen DOC ID VAR                the number of keys
+#   __json_s_kget DOC ID I VAR              the key at position I
+#   __json_s_keys DOC ID ARRAY              all the keys, in order, into the data.array ARRAY
+#   __json_s_alen DOC ID VAR                an array's length
+#   __json_s_aget DOC ID I VAR              element I (0 <= I < length)
+#   __json_s_aset DOC ID I ENC              store element I (I = length appends)
+#   __json_s_apush DOC ID ENC               append an element
+#   __json_s_adel DOC ID I                  remove element I (the later ones move down)
+#
+# This default (every shell but zsh): one variable per container, DOC__j<ID>, a data.map for an
+# object (with DOC__k<ID>, a data.array of its keys in order) or a data.array for an array.  This
+# was chosen when the portable map emulation scanned a map's whole key table on each access (bash
+# 3.2: 0.3 ms at 50 keys, 13 ms at 500); it hashes keys into small tables now, but small maps are
+# still the cheaper layout there, and bash's function calls do not slow down with the number of
+# variables.  _store.zsh keeps a whole document in one map instead.
+#
+# Every name here is one lib/json made itself (DOC__j<ID>, DOC__k<ID>, the parser's and walker's own
+# locals as OUTVARs, indexes within range), so the accessors use the unchecked data.map.get_fast,
+# set_fast and data.array.get_fast, set_fast.  Where those are the checked functions (the map
+# emulation of bash 3.2 and sh, and every sh array) nothing changes.
+#
+# data.map cannot store the empty key, and JSON allows it, so an object key is stored under a
+# one-to-one escaped form (__json_s_esc): the empty key as %, and a key that starts with % with one
+# more % in front (% -> %%, %a -> %%a).  Every other key is stored as it is, after one `case` test.
+# The form is never decoded: keys are listed from the DOC__k<ID> array, which holds them as they are.
+
+shlibs.import data.map.global
+shlibs.import data.map.clear
+shlibs.import data.map.get_fast
+shlibs.import data.map.set_fast
+shlibs.import data.map.delete
+shlibs.import data.map.undeclare
+shlibs.import data.array.fill
+shlibs.import data.array.get_fast
+shlibs.import data.array.set_fast
+shlibs.import data.array.push
+shlibs.import data.array.remove_at
+shlibs.import data.array.slice
+shlibs.import data.array.length
+shlibs.import data.array.undeclare
+shlibs.import data.array.isarray
+
+# __json_s_esc KEY VAR   KEY in the escaped form described above, in VAR.
+__json_s_esc() { eval "$2=%\$1"; }
+
+__json_s_init() { return 0; }
+__json_s_drop() { return 0; }
+
+__json_s_alloc() {
+    if [ "$3" = o ]; then
+        data.map.global "${1}__j$2" || data.map.clear "${1}__j$2"
+        data.array.fill "${1}__k$2"
+    else
+        data.array.fill "${1}__j$2"
+    fi
+}
+
+__json_s_dealloc() {
+    if [ "$3" = o ]; then
+        data.map.undeclare "${1}__j$2"
+        data.array.undeclare "${1}__k$2"
+    else
+        data.array.undeclare "${1}__j$2"
+    fi
+}
+
+__json_s_exists() {
+    if [ "$3" = o ]; then data.array.isarray "${1}__k$2"; else data.array.isarray "${1}__j$2"; fi
+}
+
+__json_s_mget() {
+    case $3 in
+        ''|%*)
+            local __jsg_k
+            __json_s_esc "$3" __jsg_k
+            data.map.get_fast "${1}__j$2" "$__jsg_k" "$4"
+            ;;
+        *) data.map.get_fast "${1}__j$2" "$3" "$4" ;;
+    esac
+}
+
+__json_s_mset() {
+    [ "$5" != 1 ] || data.array.push "${1}__k$2" "$3"
+    case $3 in
+        ''|%*)
+            local __jst_k
+            __json_s_esc "$3" __jst_k
+            data.map.set_fast "${1}__j$2" "$__jst_k" "$4"
+            ;;
+        *) data.map.set_fast "${1}__j$2" "$3" "$4" ;;
+    esac
+}
+
+__json_s_mdel() {
+    local __jsm_n __jsm_i=0 __jsm_t __jsm_k=$3
+    case $3 in ''|%*) __json_s_esc "$3" __jsm_k ;; esac
+    data.map.delete "${1}__j$2" "$__jsm_k"
+    data.array.length "${1}__k$2" __jsm_n
+    while [ "$__jsm_i" -lt "$__jsm_n" ]; do
+        data.array.get_fast "${1}__k$2" "$__jsm_i" __jsm_t
+        [ "$__jsm_t" != "$3" ] || break
+        __jsm_i=$((__jsm_i + 1))
+    done
+    [ "$__jsm_i" -ge "$__jsm_n" ] || data.array.remove_at "${1}__k$2" "$__jsm_i" __jsm_t
+}
+
+__json_s_klen() { data.array.length "${1}__k$2" "$3"; }
+__json_s_kget() { data.array.get_fast "${1}__k$2" "$3" "$4"; }
+__json_s_keys() { data.array.slice "${1}__k$2" 0 '' "$3"; }
+__json_s_alen() { data.array.length "${1}__j$2" "$3"; }
+__json_s_aget() { data.array.get_fast "${1}__j$2" "$3" "$4"; }
+__json_s_aset() { data.array.set_fast "${1}__j$2" "$3" "$4"; }
+__json_s_apush() { data.array.push "${1}__j$2" "$3"; }
+
+__json_s_adel() {
+    local __jsa_t
+    data.array.remove_at "${1}__j$2" "$3" __jsa_t
+}

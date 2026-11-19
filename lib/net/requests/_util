@@ -1,6 +1,6 @@
 
 shlibs.import data.map.ismap data.map.get data.map.set data.map.delete data.map.keys str.lower str.trim str.urlencode
-shlibs.import shlibs.optionuse shlibs.optiondone
+shlibs.import shlibs.optionenable shlibs.optiondone
 
 # (internal to lib/net/requests) helpers the modules share.  Results go to variables the caller
 # names; nothing is kept between calls except the constants set here when the file is read.
@@ -13,11 +13,11 @@ __net_requests_nl='
 # __net_requests_keys MAP VAR   the keys of MAP, one per line, in VAR.  data.map.keys promises only
 # "iterate over the unquoted OUTVAR" (a string with keys separated by white space, or an array in
 # zsh), so keys never hold white space; this splits it the same way in every shell, with globbing
-# turned off when a key has a glob character (shlibs.optionuse costs a subshell in sh).
+# turned off when a key has a glob character (shlibs.optionenable costs a few function calls).
 __net_requests_keys() {
     local __nrq_ky_l __nrq_ky_k __nrq_ky_out= __nrq_ky_g=0 IFS=" $__net_requests_tab$__net_requests_nl"
     data.map.keys "$1" __nrq_ky_l
-    case "$__nrq_ky_l" in *[\*\?\[]*) shlibs.optionuse noglob && __nrq_ky_g=1 ;; esac
+    case "$__nrq_ky_l" in *[\*\?\[]*) shlibs.optionenable noglob && __nrq_ky_g=1 ;; esac
     for __nrq_ky_k in $__nrq_ky_l; do
         __nrq_ky_out="$__nrq_ky_out$__nrq_ky_k$__net_requests_nl"
     done

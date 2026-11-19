@@ -16,8 +16,10 @@ __shlibs_import_register() {
     local __sir_had=${SHLIBS_ALIAS+x} __sir_outer=${SHLIBS_ALIAS-}
     unset SHLIBS_ALIAS
 
-    source "${FILE}"
-    if [ $? -ne 0 ]; then
+    # tested with `if`, not `$?` afterwards: a .bash file hands an older bash the default with
+    # `return 1`, and under set -e a failing `source` on its own line would end the script there
+    # (every script with set -e stopped at its first import in bash 3.2)
+    if ! source "${FILE}"; then
         #echo "LOAD FAILED $LIBN"
         return 1
     fi
@@ -110,8 +112,7 @@ __shlibs_import() {
 	    if [ -e "${LIBPATH}.${SHLIBS_SHELL_INT}" ]; then
 		    LIBSHELL="${LIBPATH}.${SHLIBS_SHELL_INT}"
 		    shlibs.log "Found shell specific impl: ${LIBSHELL}"
-			__shlibs_import_register "${LIBSHELL}" "${LIB}" "__${LIBFN}"
-			if [ $? -eq 0 ]; then
+			if __shlibs_import_register "${LIBSHELL}" "${LIB}" "__${LIBFN}"; then
 			    shift
 				continue
 			fi
@@ -122,8 +123,7 @@ __shlibs_import() {
             continue
 		fi
 
-		__shlibs_import_register "${LIBPATH}" "${LIB}" "__${LIBFN}"
-		if [ $? -ne 0 ]; then
+		if ! __shlibs_import_register "${LIBPATH}" "${LIB}" "__${LIBFN}"; then
             shlibs.log "Import failed ${LIBPATH}"
         fi
 		shift

@@ -15,24 +15,28 @@ assign; without it the result is printed (a subshell costs about 750 us, an outp
 | `data.array.local NAME...` | inside a function, make each NAME an empty array local to that function: write `data.array.local A` where you would write `local A`, then fill it with `data.array.push`. bash (4.3+ and 3.2) and zsh: the alias `data.array.local` is `local -a`, so the shell reads it as `local -a A` in your function, a real local that is gone when it returns. sh: no arrays, and an emulated array is several variables one `local` cannot cover, so there the array is global: `data.array.local` creates it with `data.array.global`, or empties it when it is already an array (a function can run it on every call); it outlives the function, and functions that call each other share an array of the same name |
 | `data.array.undeclare NAME` | remove it |
 | `data.array.copy SRC DST` | copy SRC into a new array DST; status 1 when SRC is not an array or DST is taken (it is created with `data.array.global`) |
+| `data.array.concat NAME SRC...` | append the elements of each SRC to NAME, in order; NAME is created if absent and may also be a SRC. Status 1 when a SRC is not an array |
 | `data.array.clear NAME` | remove every element, keep the array; an absent NAME becomes an empty array, so this is the way to (re)initialise a working array that may already exist |
 | `data.array.fill NAME [VALUE...]` | create or replace NAME with exactly VALUE... (no "already taken" check); the shared primitive used by `clear`, `undeclare`, `repeat`, `slice` and `map` |
-| `data.array.isarray NAME` | status 0 if NAME is an array, an empty one included; 1 if not (unset, an ordinary variable, a map); 2 bad name. Native: an indexed array made by `data.array.declare` or by the shell (global or local to a caller): `${NAME@a}` in bash 5, `${(tP)1}` in zsh, in bash 4.4 `${NAME@a}` when it shows `a` and `declare -p` in a subshell otherwise (4.4 loses the flags of an empty array, so only that case forks), `declare -p` in a subshell in bash 3.2 to 4.3 (about 850 us: no `@a`). Default: `NAME__a_n` is set |
+| `data.array.isarray NAME` | status 0 if NAME is an array, an empty one included; 1 if not (unset, an ordinary variable, a map); 2 bad name. Native: an indexed array made by `data.array.declare` or by the shell (global or local to a caller): `${NAME@a}` in bash 5, `${(tP)1}` in zsh, in bash 4.4 `${NAME@a}` when it shows `a` and `declare -p` in a subshell otherwise (4.4 loses the flags of an empty array, so only that case forks), `compgen -A arrayvar -X '!NAME'` in bash 3.2 (about 42 us, no fork and no maps to exclude), `declare -p` in a subshell in bash 4.0 to 4.3 (about 850 us: no `@a`, and compgen would also list maps). Default: `NAME__a_n` is set |
 | `data.array.length NAME [OUTVAR]` | number of elements (0 for an array that was never declared) |
 | `data.array.get NAME INDEX [OUTVAR]` | element at INDEX; a negative INDEX counts from the end (`-1` is the last) |
 | `data.array.set NAME INDEX VALUE` | store at INDEX; INDEX equal to the length appends |
+| `data.array.get_fast NAME INDEX [OUTVAR]` / `data.array.set_fast NAME INDEX VALUE` | `get` and `set` without their checks, for hot paths whose arguments the caller's own code made: INDEX from 0 to the length - 1 (`set_fast`: to the length, which appends), no negative INDEX; `get_fast` past the end gives an empty string with status 0. Nothing is checked: in bash an OUTVAR such as `x[$(cmd)]`, or an INDEX that is not a number, would run a command, so never pass outside text. bash (3.2 on): one `eval`; zsh: `${(P)1}`, the subscript INDEX + 1, or INDEX under `ksh_arrays` (tested with `[[ -o ]]`, cheaper than `emulate -L`); the portable default (sh) is `get`/`set` themselves (`SHLIBS_ALIAS`). Measured on macOS, us per call: get 45 → 14 (bash 5.3), 34 → 11 (zsh), 56 → 24 (bash 3.2); set 30 → 9, 20 → 9, 39 → 21. Used by lib/json/_store |
 | `data.array.push NAME VALUE...` / `data.array.pop NAME [OUTVAR]` | add or remove at the end |
 | `data.array.unshift NAME VALUE...` / `data.array.shift NAME [OUTVAR]` | add or remove at the front |
+| `data.array.insert_at NAME INDEX VALUE...` | insert the VALUEs, in order, before the element at INDEX; the later elements move up. INDEX equal to the length appends, a negative INDEX counts from the end (-1: before the last, as Python's `list.insert`); no VALUE changes nothing. Status 1 for an INDEX past the length or before the start (array unchanged). bash and zsh rebuild the array from two slices and the VALUEs in one assignment; the default copies each later element up, so it costs the most near the front |
+| `data.array.remove_at NAME INDEX [OUTVAR]` | remove the element at INDEX (negative counts from the end) into OUTVAR, or print it; the later elements move down one. Status 1 for an INDEX out of range (OUTVAR emptied, array unchanged). bash and zsh rebuild the array from two slices in one assignment; the default copies each later element down one variable, so it costs the most near the front |
 | `data.array.join NAME SEP [OUTVAR]` | the elements joined with SEP |
 | `data.array.reverse NAME` | reverse in place |
 | `data.array.rmdups NAME` | remove duplicates in place, keeping the first of each |
 | `data.array.randelement NAME [OUTVAR]` | a random element |
 | `data.array.sort NAME` | sort in place, in byte order (the same in every shell and locale) |
 | `data.array.repeat NAME COUNT VALUE` | NAME (created or replaced) holds COUNT copies of VALUE |
-| `data.array.slice SRC START LEN DST` | the elements of SRC from START, LEN of them, into DST (created or replaced; may be SRC). START and LEN as in `str.sub` and `${a[@]:START:LEN}`: negative START from the end, empty LEN to the end, negative LEN stops before the end, out-of-range clamped. The positions are worked out in the default file, which `slice.bash` sources; zsh slices from 0 too, and gets `()` for an empty slice because `"${unset[@]}"` gives one empty word there |
+| `data.array.slice SRC START LEN DST` | the elements of SRC from START, LEN of them, into DST (created or replaced; may be SRC). START and LEN as in `str.sub` and `${a[@]:START:LEN}`: negative START from the end, empty LEN to the end, negative LEN stops before the end, out-of-range clamped. The positions are worked out in the default file; `slice.bash` recomputes them with one arithmetic command each and uses `${SRC[@]:START:LEN}`. zsh slices from 0 too, and gets `()` for an empty slice because `"${unset[@]}"` gives one empty word there |
 | `data.array.map NAME FUNC [VALUE...]` | NAME (created or replaced) holds FUNC applied to each VALUE, in order. FUNC is called as `FUNC VALUE OUTVAR`, the library's OUTVAR convention, and may be a public dotted name (`math.int64hex` is called as `__math_int64hex`: an alias is not expanded when the name comes from a variable) or any function. Status 1 when FUNC fails for a VALUE (NAME is left alone), 2 for a bad NAME or FUNC. To map an array, pass its elements. bash and zsh build a local array and assign it once; the default fills a working array named after NAME first, so a FUNC that maps into another array is safe |
 
-Status: 0 ok; 1 name taken (`declare`, `copy`'s DST), no such array (`copy`'s SRC), index out of range, or `pop`/`shift`/`randelement` on an empty array (OUTVAR is left
+Status: 0 ok; 1 name taken (`declare`, `copy`'s DST), no such array (`copy`'s SRC, `concat`'s SRC), index out of range (`get`, `remove_at`, `insert_at`), or `pop`/`shift`/`randelement` on an empty array (OUTVAR is left
 empty); 2 bad array name, variable name or index. Elements may hold any text: spaces, newlines,
 empty strings, glob characters, `$(...)`, quotes. There are no holes: `set` beyond the end fails.
 
@@ -42,7 +46,7 @@ empty strings, glob characters, `$(...)`, quotes. There are no holes: `set` beyo
 |---|---|---|
 | `NAME` (no extension) | `sh`: `/bin/sh` (bash in POSIX mode) today, dash and ksh later | POSIX emulation (below) |
 | `NAME.bash` | bash 4.3+ | native arrays |
-| `NAME.zsh` | zsh | native arrays, 1-based, so `get`, `set`, `shift`, `pop`, `reverse`, `rmdups`, `randelement`, `sort` are written out; for `declare`, `undeclare`, `clear`, `length`, `push`, `unshift`, `join` it sources `NAME.bash` |
+| `NAME.zsh` | zsh | native arrays, 1-based, so `get`, `set`, `shift`, `pop`, `reverse`, `rmdups`, `randelement`, `sort` are written out; for `declare`, `undeclare`, `clear`, `length`, `push`, `unshift`, `join` it sources `NAME.bash`; `concat` sources `NAME` and sets `noksharrays` locally |
 
 All variants define the same function, `__data_array_NAME`.
 
@@ -71,6 +75,13 @@ All variants define the same function, `__data_array_NAME`.
 
 - **Why an API at all:** POSIX has no arrays, and zsh arrays start at 1. Hiding both behind
   `data.array.*` is what lets one caller run everywhere.
+- **`concat` appends**, so use `clear` first to replace; it creates NAME even when the sources are
+  empty, and NAME may be one of the sources (the elements are duplicated). A source that is not an
+  array is an error, like `copy`'s SRC, so a typo is not silently treated as an empty array.
+- **Measured hot paths:** `slice` went from 121/143/107 us to 93/136/74 us in bash 5, bash 3.2 and
+  zsh by dropping the range helper call and using one arithmetic command for each range; `isarray`
+  in bash 3.2 went from 873 us to 42 us with `compgen`. `concat` costs 190/249/101/1017 us in
+  bash 5, bash 3.2, zsh and sh for two sources of two elements; the default is one call per element.
 - **No per-array aliases** (`NAME.get`): like maps (which dropped theirs), they would add alias-ordering problems for
   little gain.
 - **`sort`:** the native versions use an insertion sort (zsh uses its own `(o)` flag) with

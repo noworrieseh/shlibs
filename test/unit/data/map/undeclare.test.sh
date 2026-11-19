@@ -9,6 +9,16 @@ test_array_no_longer_exists() {
 }
 
 
+test_no_variable_is_left() {
+    # the portable emulation is many variables (NAME__tab, NAME__n, NAME__t<B>, NAME__itemN_k/_v)
+    data.map.declare UNDQ
+    i=0
+    while [ $i -lt 50 ]; do data.map.set UNDQ "k$i" "v$i"; i=$((i + 1)); done
+    data.map.delete UNDQ k7
+    data.map.undeclare UNDQ
+    assert_no_vars UNDQ
+}
+
 test_can_declare_again() {
     data.map.declare T
     data.map.set T a 1

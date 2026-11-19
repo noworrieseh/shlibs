@@ -9,7 +9,7 @@
 #if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/net/tls/session"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.array.repeat crypto.hash.sha256 crypto.hash.hmac crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
+shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.array.repeat data.array.local data.array.concat crypto.hash.sha256 crypto.hash.hmac crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
 shlibs.import crypto.x509.verify_chain crypto.x509.parse crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss crypto.hash.sha384
 shlibs.import data.map.local data.map.get data.bytes.tohex net.tcp.open net.tcp.close net.tcp.recv
 
@@ -38,7 +38,9 @@ __net_tls_w_reset() { __TLS_W=(); }
 __net_tls_w_u8() { __TLS_W+=("$(( $1 & 255 ))"); }
 __net_tls_w_u16() { __TLS_W+=("$(( ($1 >> 8) & 255 ))" "$(( $1 & 255 ))"); }
 __net_tls_w_u24() { __TLS_W+=("$(( ($1 >> 16) & 255 ))" "$(( ($1 >> 8) & 255 ))" "$(( $1 & 255 ))"); }
-__net_tls_w_arr() { local -n _wa=$1; __TLS_W+=("${_wa[@]}"); }
+__net_tls_w_arr() {
+  data.array.concat __TLS_W "$1" || return 2
+}
 __net_tls_w_ascii() {
   local s=$1 i cp
   for ((i = 0; i < ${#s}; i++)); do
@@ -51,17 +53,17 @@ __net_tls_w_ascii() {
 __net_tls_record_encrypt() { # KEY IV SEQ CONTENT INNER_TYPE OUT_RECORD
   local -n _ra_key=$1 _ra_iv=$2 _ra_content=$4 _ra_out=$6
   local seq=$3 inner=$5
-  local -a nonce=("${_ra_iv[@]}")
+  data.array.local nonce=("${_ra_iv[@]}")
   local i
   for ((i = 0; i < 8; i++)); do
     nonce[4+i]=$(( nonce[4+i] ^ ((seq >> (8 * (7 - i))) & 255) ))
   done
-  local -a inner_pt=("${_ra_content[@]}" "$inner")
-  local -a ct tag
+  data.array.local inner_pt=("${_ra_content[@]}" "$inner")
+  data.array.local ct tag
   # the AAD is the record header, whose length field is the ciphertext's: GCM's output is as long
   # as its input, plus the 16-byte tag, so the header is known before encrypting (once)
   local clen=$(( ${#inner_pt[@]} + 16 ))
-  local -a header=(23 3 3 $(( (clen >> 8) & 255 )) $(( clen & 255 )))
+  data.array.local header=(23 3 3 $(( (clen >> 8) & 255 )) $(( clen & 255 )))
   __crypto_aead_gcm_crypt _ra_key nonce header inner_pt ct tag
   _ra_out=("${header[@]}" "${ct[@]}" "${tag[@]}")
 }
@@ -71,12 +73,12 @@ __net_tls_record_decrypt() { # KEY IV SEQ HEADER CT TAG OUT_CONTENT OUT_TYPE OK
   local -n _rd_key=$1 _rd_iv=$2 _rd_hdr=$4 _rd_ct=$5 _rd_tag=$6 _rd_out=$7
   local seq=$3
   local -n _rd_type=$8 _rd_ok=$9
-  local -a nonce=("${_rd_iv[@]}")
+  data.array.local nonce=("${_rd_iv[@]}")
   local i
   for ((i = 0; i < 8; i++)); do
     nonce[4+i]=$(( nonce[4+i] ^ ((seq >> (8 * (7 - i))) & 255) ))
   done
-  local -a pt
+  data.array.local pt
   __crypto_aead_gcm_decrypt _rd_key nonce _rd_hdr _rd_ct _rd_tag pt _rd_ok
   if (( _rd_ok == 0 )); then
     _rd_out=(); _rd_type=-1; return 1
@@ -94,7 +96,7 @@ __net_tls_record_decrypt() { # KEY IV SEQ HEADER CT TAG OUT_CONTENT OUT_TYPE OK
 # Read one TLS record from FD. Sets __TLS_REC_TYPE, __TLS_REC_HDR, __TLS_REC_PAYLOAD.
 __net_tls_read_record() { # FD
   local fd=$1
-  local -a hdr
+  data.array.local hdr
   net.tcp.recv "$fd" 5 hdr || return 1
   __TLS_REC_TYPE=${hdr[0]}
   __TLS_REC_HDR=("${hdr[@]}")
@@ -151,12 +153,12 @@ __net_tls_parse_server_hello() { # BODY
 
 __net_tls_build_client_hello() { # CLIENT_PRIV_PUB OUT
   local -n _ch_pub=$1 _ch_out=$2
-  local -a ch=()
+  data.array.local ch=()
 
   __TLS_W=()
   __net_tls_w_u16 0x0303
-  local -a _ch_random
-  local -a _ch_sid
+  data.array.local _ch_random
+  data.array.local _ch_sid
   data.bytes.random 32 _ch_random
   __net_tls_w_arr _ch_random
   data.bytes.random 32 _ch_sid
@@ -168,7 +170,7 @@ __net_tls_build_client_hello() { # CLIENT_PRIV_PUB OUT
   __net_tls_w_u8 0
   ch=("${__TLS_W[@]}")
   # extensions
-  local -a exts=()
+  data.array.local exts=()
   # server_name
   __TLS_W=()
   __net_tls_w_u16 $(( ${#__TLS_SNI} + 3 ))
@@ -210,7 +212,7 @@ __net_tls_build_client_hello() { # CLIENT_PRIV_PUB OUT
   ch+=($(( (${#exts[@]} >> 8) & 255 )) $(( ${#exts[@]} & 255 )))
   ch+=("${exts[@]}")
 
-  local -a hs
+  data.array.local hs
   hs=(1)
   hs+=("$(( (${#ch[@]} >> 16) & 255 ))" "$(( (${#ch[@]} >> 8) & 255 ))" "$(( ${#ch[@]} & 255 ))")
   hs+=("${ch[@]}")
@@ -229,13 +231,13 @@ __net_tls_open_impl() {
   local tls_started=$SECONDS
   ((__TLS_S_OPEN)) && __net_tls_close_impl
   ((insecure)) || [[ -n $ca_bundle ]] || { TLS_ERROR='the bash TLS engine needs a CA bundle or insecure mode'; return 1; }
-  local -a client_priv client_pub
+  data.array.local client_priv client_pub
   local _tf_priv_hex
   data.bytes.random 32 client_priv
-  local -a base=(9 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)
+  data.array.local base=(9 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)
   crypto.kx.x25519 client_priv base client_pub
 
-  local -a client_hello
+  data.array.local client_hello
   __TLS_SNI=$sni
   __net_tls_build_client_hello client_pub client_hello
 
@@ -246,13 +248,13 @@ __net_tls_open_impl() {
   fi
 
   # Send ClientHello as a plaintext handshake record.
-  local -a rec
+  data.array.local rec
   rec=(22 3 1 $(( (${#client_hello[@]} >> 8) & 255 )) $(( ${#client_hello[@]} & 255 )) "${client_hello[@]}")
   __net_tls_sendbytes "$fd" rec || { TLS_ERROR='failed writing ClientHello'; net.tcp.close "$fd"; return 1; }
   # TLS 1.3 middlebox compatibility CCS belongs after ClientHello and before
   # the client's Finished. Send it here so slow pure-Bash certificate checks
   # do not leave middleboxes waiting for the client's first post-hello bytes.
-  local -a ccs=(20 3 3 0 1 1)
+  data.array.local ccs=(20 3 3 0 1 1)
   __net_tls_sendbytes "$fd" ccs || { TLS_ERROR='failed writing ChangeCipherSpec'; net.tcp.close "$fd"; return 1; }
 
   __TLS_TRANSCRIPT=("${client_hello[@]}")
@@ -260,7 +262,7 @@ __net_tls_open_impl() {
 
   # Read ServerHello (plaintext), possibly skipping ChangeCipherSpec.
   local got_sh=0
-  local -a sh_body
+  data.array.local sh_body
   local sh_msg
   while (( got_sh == 0 )); do
     __net_tls_read_record "$fd" || { TLS_ERROR="connection closed before ServerHello"; net.tcp.close "$fd"; return 1; }
@@ -269,7 +271,7 @@ __net_tls_open_impl() {
       TLS_ERROR="unexpected record type $__TLS_REC_TYPE before ServerHello"
       net.tcp.close "$fd"; return 1
     fi
-    local -a payload=("${__TLS_REC_PAYLOAD[@]}")
+    data.array.local payload=("${__TLS_REC_PAYLOAD[@]}")
     # expect a single complete ServerHello handshake message
     local mtype=${payload[0]}
     local mlen=$(( (payload[1] << 16) | (payload[2] << 8) | payload[3] ))
@@ -285,27 +287,27 @@ __net_tls_open_impl() {
   __net_tls_parse_server_hello sh_body || { net.tcp.close "$fd"; return 1; }
 
   # X25519 shared secret
-  local -a shared
+  data.array.local shared
   crypto.kx.x25519 client_priv __TLS_SERVER_PUB shared
 
   __TLS_TRANSCRIPT+=("${sh_msg[@]}")
 
   # ---- key schedule (TLS 1.3, SHA-256) ----
-  local -a zeros32 empty_hash empty_ctx transcript_hash empty_msg
+  data.array.local zeros32 empty_hash empty_ctx transcript_hash empty_msg
   data.array.repeat zeros32 32 0
   crypto.hash.sha256 empty_msg empty_hash
 
-  local -a early_secret derived hs_secret
+  data.array.local early_secret derived hs_secret
   __crypto_hash_hkdf_extract zeros32 zeros32 early_secret
   __crypto_hash_hkdf_label early_secret "derived" empty_hash derived 32
   __crypto_hash_hkdf_extract derived shared hs_secret
 
   crypto.hash.sha256 __TLS_TRANSCRIPT transcript_hash
-  local -a c_hs_secret s_hs_secret
+  data.array.local c_hs_secret s_hs_secret
   __crypto_hash_hkdf_label hs_secret "c hs traffic" transcript_hash c_hs_secret 32
   __crypto_hash_hkdf_label hs_secret "s hs traffic" transcript_hash s_hs_secret 32
 
-  local -a c_hs_key c_hs_iv s_hs_key s_hs_iv
+  data.array.local c_hs_key c_hs_iv s_hs_key s_hs_iv
   __crypto_hash_hkdf_label c_hs_secret "key" empty_ctx c_hs_key 16
   __crypto_hash_hkdf_label c_hs_secret "iv" empty_ctx c_hs_iv 12
   __crypto_hash_hkdf_label s_hs_secret "key" empty_ctx s_hs_key 16
@@ -314,9 +316,9 @@ __net_tls_open_impl() {
   # ---- read encrypted handshake messages until Finished ----
   local server_hs_seq=0
   local got_finished=0 got_certificate=0 got_certificate_verify=0
-  local -a cert_msg_body=() cv_sig=() cv_transcript=()
+  data.array.local cert_msg_body=() cv_sig=() cv_transcript=()
   local cv_scheme=0
-  local -a finished_transcript_hash
+  data.array.local finished_transcript_hash
   while (( got_finished == 0 )); do
     __net_tls_read_record "$fd" || { TLS_ERROR="connection closed during handshake"; net.tcp.close "$fd"; return 1; }
     if (( __TLS_REC_TYPE == 20 )); then continue; fi
@@ -324,13 +326,13 @@ __net_tls_open_impl() {
       TLS_ERROR="unexpected record type $__TLS_REC_TYPE during handshake"
       net.tcp.close "$fd"; return 1
     fi
-    local -a ct=("${__TLS_REC_PAYLOAD[@]}")
-    local -a tag ct_only content
+    data.array.local ct=("${__TLS_REC_PAYLOAD[@]}")
+    data.array.local tag ct_only content
     local inner_type=0 ok=0
     local clen=$(( ${#ct[@]} - 16 ))
     ct_only=("${ct[@]:0:clen}")
     tag=("${ct[@]:clen:16}")
-    local -a hdr=("${__TLS_REC_HDR[@]}")
+    data.array.local hdr=("${__TLS_REC_HDR[@]}")
     __net_tls_record_decrypt s_hs_key s_hs_iv "$server_hs_seq" hdr ct_only tag content inner_type ok
     server_hs_seq=$((server_hs_seq + 1))
     if (( ok == 0 )); then
@@ -348,9 +350,9 @@ __net_tls_open_impl() {
       local mt=${__TLS_HS_BUF[0]}
       local ml=$(( (__TLS_HS_BUF[1] << 16) | (__TLS_HS_BUF[2] << 8) | __TLS_HS_BUF[3] ))
       (( ${#__TLS_HS_BUF[@]} >= ml + 4 )) || break
-      local -a msg=("${__TLS_HS_BUF[@]:0:ml+4}")
+      data.array.local msg=("${__TLS_HS_BUF[@]:0:ml+4}")
       __TLS_HS_BUF=("${__TLS_HS_BUF[@]:ml+4}")
-      local -a msg_body=("${msg[@]:4}")
+      data.array.local msg_body=("${msg[@]:4}")
       case $mt in
         11) # Certificate
           got_certificate=1
@@ -371,7 +373,7 @@ __net_tls_open_impl() {
         20) # Finished
           ((!insecure)) && ((got_certificate && got_certificate_verify)) || ((insecure)) || { TLS_ERROR='server omitted certificate authentication messages'; net.tcp.close "$fd"; return 1; }
           ((${#msg_body[@]}==32)) || { TLS_ERROR='invalid TLS Finished length'; net.tcp.close "$fd"; return 1; }
-          local -a server_finished_key server_finished_hash expected_server_finished=()
+          data.array.local server_finished_key server_finished_hash expected_server_finished=()
           __crypto_hash_hkdf_label s_hs_secret 'finished' empty_ctx server_finished_key 32
           crypto.hash.sha256 __TLS_TRANSCRIPT server_finished_hash
           crypto.hash.hmac server_finished_key server_finished_hash expected_server_finished
@@ -387,25 +389,25 @@ __net_tls_open_impl() {
   crypto.hash.sha256 __TLS_TRANSCRIPT finished_transcript_hash
 
   # ---- application secrets ----
-  local -a derived2 master_secret
+  data.array.local derived2 master_secret
   __crypto_hash_hkdf_label hs_secret "derived" empty_hash derived2 32
   __crypto_hash_hkdf_extract derived2 zeros32 master_secret
-  local -a c_ap_secret s_ap_secret
+  data.array.local c_ap_secret s_ap_secret
   __crypto_hash_hkdf_label master_secret "c ap traffic" finished_transcript_hash c_ap_secret 32
   __crypto_hash_hkdf_label master_secret "s ap traffic" finished_transcript_hash s_ap_secret 32
-  local -a c_ap_key c_ap_iv s_ap_key s_ap_iv
+  data.array.local c_ap_key c_ap_iv s_ap_key s_ap_iv
   __crypto_hash_hkdf_label c_ap_secret "key" empty_ctx c_ap_key 16
   __crypto_hash_hkdf_label c_ap_secret "iv" empty_ctx c_ap_iv 12
   __crypto_hash_hkdf_label s_ap_secret "key" empty_ctx s_ap_key 16
   __crypto_hash_hkdf_label s_ap_secret "iv" empty_ctx s_ap_iv 12
 
   # ---- client Finished ----
-  local -a finished_key verify_data finished_msg
+  data.array.local finished_key verify_data finished_msg
   __crypto_hash_hkdf_label c_hs_secret "finished" empty_ctx finished_key 32
   crypto.hash.hmac finished_key finished_transcript_hash verify_data
   __net_tls_build_finished_msg verify_data finished_msg
 
-  local -a fin_rec
+  data.array.local fin_rec
   __net_tls_record_encrypt c_hs_key c_hs_iv 0 finished_msg 22 fin_rec
   __net_tls_sendbytes "$fd" fin_rec || { TLS_ERROR='failed writing Finished record'; net.tcp.close "$fd"; return 1; }
 
@@ -425,7 +427,7 @@ __net_tls_open_impl() {
 __net_tls_send_impl() {
   local -n _ts_in=$1
   local off=0 total=${#_ts_in[@]} chunk=16384
-  local -a piece app_rec
+  data.array.local piece app_rec
   while (( off < total )); do
     piece=("${_ts_in[@]:off:chunk}")
     __net_tls_record_encrypt __TLS_S_CKEY __TLS_S_CIV "$__TLS_S_CSEQ" piece 23 app_rec
@@ -440,7 +442,7 @@ __net_tls_send_impl() {
 # connection ends (closed, close_notify or another alert, or a record that fails to decrypt).
 __net_tls_fill() {
   ((__TLS_S_EOF)) && return 1
-  local -a ct ct_only tag content hdr
+  data.array.local ct ct_only tag content hdr
   local clen inner_type ok
   while :; do
     __net_tls_read_record "$__TLS_S_FD" || { __TLS_S_EOF=1; return 1; }
@@ -506,7 +508,7 @@ __net_tls_exchange_impl() {
   local reqf=$1 respf=$2 head=${3:-0}
   TLS_REUSABLE=0 TLS_GOT=0
   ((__TLS_S_OPEN)) && ((!__TLS_S_EOF)) || { TLS_ERROR='no open TLS connection'; return 1; }
-  local -a req out
+  data.array.local req out
   data.bytes.read "$reqf" req || { TLS_ERROR="cannot read $reqf"; return 1; }
   __net_tls_send_impl req || return 1
   local start=0 hend status text lc len chunked close keep ver end p size line
@@ -577,7 +579,7 @@ __net_tls_readall() { while __net_tls_fill; do :; done; }
 __net_tls_certificate_list() {
   local -n _tcl_body=$1 _tcl_out=$2
   local _tcl_p _tcl_list _tcl_len _tcl_ext _tcl_hex _tcl_n=${#_tcl_body[@]}
-  local -a _tcl_cert=()
+  data.array.local _tcl_cert=()
   _tcl_out=()
   ((_tcl_n >= 4)) || { TLS_ERROR='truncated TLS Certificate message'; return 1; }
   _tcl_p=$((1 + _tcl_body[0]))
@@ -604,7 +606,7 @@ __net_tls_certificate_list() {
 # how the content is hashed and signed.  Status 1 with TLS_ERROR when it is not valid.
 __net_tls_certificate_verify() {
   local _tcv_scheme=$1 _tcv_type _tcv_h1 _tcv_h2 _tcv_i _tcv_c _tcv_s='TLS 1.3, server CertificateVerify'
-  local -a _tcv_th=() _tcv_msg=() _tcv_dg=() _tcv_k1=() _tcv_k2=()
+  data.array.local _tcv_th=() _tcv_msg=() _tcv_dg=() _tcv_k1=() _tcv_k2=()
   data.map.get "$4" key_type _tcv_type
   case $_tcv_scheme in
     2052|1025) [[ $_tcv_type == rsa ]] || { TLS_ERROR="CertificateVerify scheme $_tcv_scheme does not fit the certificate's $_tcv_type key"; return 1; }
@@ -631,7 +633,7 @@ __net_tls_certificate_verify() {
 # connection).  Status 0 at once for an insecure session.
 __net_tls_verify_impl() {
   local skip=0 tls_started=$SECONDS
-  local -a _vi_chain=() _vi_der=()
+  data.array.local _vi_chain=() _vi_der=()
   data.map.local _vi_leaf
   [[ ${1:-} == -s ]] && skip=1
   ((__TLS_S_INSECURE)) && return 0
@@ -660,7 +662,7 @@ __net_tls_verify_impl() {
 __net_tls_close_impl() {
   ((__TLS_S_OPEN)) || return 0
   if ((!__TLS_S_EOF)); then
-    local -a alert=(1 0) rec
+    data.array.local alert=(1 0) rec
     __net_tls_record_encrypt __TLS_S_CKEY __TLS_S_CIV "$__TLS_S_CSEQ" alert 21 rec
     __net_tls_sendbytes "$__TLS_S_FD" rec 2>/dev/null
   fi

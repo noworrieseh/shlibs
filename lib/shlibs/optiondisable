@@ -1,0 +1,10 @@
+shlibs.import shlibs._option
+
+# shlibs.optiondisable OPT...   turn the shell options OPT... off, remembering how to put each one
+# back; shlibs.optiondone puts the last group back (one group per call, whether optionenable or
+# optiondisable pushed it).  Call optiondone on every way out of the function that called this.
+# OPT as for shlibs.optionenable.  Status 0; 1 for an unknown OPT (what was already changed is put
+# back and nothing is pushed).
+#
+# One file for every shell; the work is in lib/shlibs/_option and its .bash, .zsh and .ksh files.
+__shlibs_optiondisable() { __shlibs_option_push 0 "$@"; }

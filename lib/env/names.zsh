@@ -1,4 +1,4 @@
-shlibs.import data.array.clear
+shlibs.import data.array.clear data.array.local
 shlibs.import data.array.push
 
 # env.names for zsh: see the default.  $parameters (zsh/parameter) maps each name to its type; the
@@ -7,7 +7,7 @@ zmodload zsh/parameter 2>/dev/null
 __env_names() {
     emulate -L zsh
     shlibs.isvarname "$1" || return 2
-    local -a __enm_n
+    data.array.local __enm_n
     __enm_n=( ${(ko)parameters[(R)*export*]} )
     data.array.clear "$1"
     (( ${#__enm_n} )) || return 0

@@ -1,0 +1,33 @@
+
+# data.array.insert_at NAME INDEX VALUE...   insert the VALUEs, in the order given, before the element
+# at INDEX: the elements from INDEX on move up.  INDEX equal to the length appends; a negative INDEX
+# counts from the end (-1 inserts before the last element), as in Python's list.insert.  No VALUE
+# changes nothing.  Status 0; 1 for an INDEX out of range (past the length, or before the start: the
+# array is unchanged); 2 for a bad NAME or INDEX.
+#
+# Portable default (sh): each element from INDEX on is copied up one variable per VALUE (NAME__a_I),
+# from the end, so the cost grows with the number of elements after INDEX.  insert_at.bash and
+# insert_at.zsh rebuild the array from two slices and the VALUEs in one assignment.
+__data_array_insert_at() {
+    shlibs.isvarname "$1" || return 2
+    case ${2#-} in ''|*[!0-9]*) return 2 ;; esac
+    local __arin_a=$1 __arin_n __arin_i=$2 __arin_j __arin_k
+    shift 2
+    eval "__arin_n=\${${__arin_a}__a_n:-0}"
+    [ "$__arin_i" -lt 0 ] && __arin_i=$((__arin_n + __arin_i))
+    [ "$__arin_i" -ge 0 ] && [ "$__arin_i" -le "$__arin_n" ] || return 1
+    [ $# -gt 0 ] || return 0
+    __arin_k=$#
+    __arin_j=$__arin_n
+    while [ "$__arin_j" -gt "$__arin_i" ]; do
+        __arin_j=$((__arin_j - 1))
+        eval "${__arin_a}__a_$((__arin_j + __arin_k))=\$${__arin_a}__a_$__arin_j"
+    done
+    __arin_j=$__arin_i
+    while [ $# -gt 0 ]; do
+        eval "${__arin_a}__a_$__arin_j=\$1"
+        __arin_j=$((__arin_j + 1))
+        shift
+    done
+    eval "${__arin_a}__a_n=$((__arin_n + __arin_k))"
+}

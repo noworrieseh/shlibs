@@ -1,0 +1,41 @@
+shlibs.import json._walk
+shlibs.import json._dump
+
+# json.get NAME PATH [OUTVAR]   OUTVAR becomes a reference to the value at PATH in the document NAME
+# (paths: see json.set): a json var that every json.* function takes, whatever the value's type.
+# It names a slot (a position) of NAME's document and shares its storage: what is read through it is
+# what is in that slot now, and changes made through it are changes to the document (json.set
+# OUTVAR . 13 replaces the value).  json.value reads a value's text; json.copy makes an independent
+# copy; json.dump gives JSON text.  OUTVAR's own value is emptied.  Without OUTVAR the value is
+# printed as json.dump prints it (compact JSON: a string quoted), to show it.
+#
+# A reference is valid while its slot is there: once its key is deleted, its index is past the end,
+# the object or array that holds it is deleted or replaced, or its document is freed, the reference is
+# refused as stale.  A reference to an array element follows the index, not the element: after
+# json.delete of an element before it, it names the next one.  Assigning to an OUTVAR that is a
+# reference drops the reference (never what it pointed to); an OUTVAR that is a document of its own
+# is refused, so a document is never lost by an assignment.
+# Status 0; 1 when PATH does not exist (an OUTVAR reference is dropped, and its value emptied); 2 for
+# a bad path, NAME or OUTVAR.
+#
+# One file for every shell.
+__json_get() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    local __jgt_s __jgt_p __jgt_k __jgt_e
+    __json_isdoc "$1" json.get __jgt_s || return 2
+    __json_walk "$__jgt_s" "$1" get "$2" json.get __jgt_p __jgt_k __jgt_e
+    case $? in
+        0) ;;
+        1)
+            if [ -n "$3" ]; then __json_unbind "$3" json.get || return 2; eval "$3="; fi
+            return 1
+            ;;
+        *) return 2 ;;
+    esac
+    if [ -z "$3" ]; then
+        __json_encode "$__jgt_s" "$__jgt_e" '' ''
+        return 0
+    fi
+    __json_mkref "$3" "$__jgt_s" "$__jgt_p" "$__jgt_k" json.get
+}

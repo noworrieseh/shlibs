@@ -1,0 +1,367 @@
+# lib/json/_common: what the json.* functions share (see DESIGN.md).  No public functions.
+#
+# A document NAME is a set of global variables named after it:
+#   NAME__jo       the owner: the document whose storage NAME uses (its presence is what makes NAME
+#                  a document).  NAME itself for a document of its own; for a reference (what
+#                  json.get gives) the document it was taken from
+# a document of its own also has
+#   NAME__jr       the encoded root value
+#   NAME__jn       the next container id; ids are never reused while NAME exists
+# and a reference, which names a slot of its owner (its root is whatever value is in that slot):
+#   NAME__jp       the slot's parent, an encoded container (empty: the owner's root)
+#   NAME__jk       the slot's key or index
+# and an owner's containers, kept by lib/json/_store (one data.map or data.array per container, or
+# in zsh one data.map for the whole document).  Every function takes the storage name (S, the
+# owner) and, where the root is read or written, the document name itself.
+# An encoded value is one string, its type in the first character:
+#   s<text>  string     n<text>  number (as written)     t  true     f  false     z  null
+#   o<ID>    object     a<ID>    array
+# A position in a document (a "slot") is a parent and a key: the parent is the encoded container
+# (empty for the root) and the key an object key or an array index.
+
+shlibs.import shlibs.isvarname
+shlibs.import shlibs.printf
+shlibs.import str.ord
+shlibs.import json._store
+
+# constants (set once at load)
+__json_nl='
+'
+shlibs.printf __json_tab '\t'
+shlibs.printf __json_cr '\r'
+shlibs.printf __json_bs '\b'
+shlibs.printf __json_ff '\f'
+__json_ws=" $__json_tab$__json_nl$__json_cr"     # JSON's white space
+
+# __json_isdoc NAME FUNC [SVAR]   status 0 when NAME is a document or a reference, with its owner
+# (the storage name) in SVAR; else a message from FUNC and status 2.  A reference whose slot is
+# gone (its document freed, its parent deleted or replaced, its key deleted, its index past the end)
+# is refused ("stale reference").
+__json_isdoc() {
+    local __jid_s __jid_e
+    if ! shlibs.isvarname "$1"; then
+        printf '%s: bad document name: %s\n' "$2" "$1" >&2
+        return 2
+    fi
+    eval "__jid_s=\${${1}__jo-}"
+    if [ -z "$__jid_s" ]; then
+        printf '%s: %s is not a json document\n' "$2" "$1" >&2
+        return 2
+    fi
+    if [ "$__jid_s" != "$1" ]; then
+        if eval "[ -z \"\${${__jid_s}__jn+x}\" ]" || ! __json_root "$1" "$__jid_s" __jid_e; then
+            printf '%s: %s is a stale reference (what it pointed to is gone)\n' "$2" "$1" >&2
+            return 2
+        fi
+    fi
+    [ -z "$3" ] || eval "$3=\$__jid_s"
+}
+
+# __json_root NAME S ENCVAR   the encoded root value of the document or reference NAME, whose owner
+# is S, in ENCVAR.  For a reference it is read from its slot.  Status 1 (ENCVAR empty) when the slot
+# is not there.
+__json_root() {
+    local __jrt_p __jrt_k __jrt_e=
+    if [ "$1" = "$2" ]; then
+        eval "$3=\$${1}__jr"
+        return 0
+    fi
+    eval "__jrt_p=\${${1}__jp-} __jrt_k=\${${1}__jk-}"
+    case $__jrt_p in
+        '') eval "__jrt_e=\$${2}__jr" ;;
+        o*) __json_s_exists "$2" "${__jrt_p#o}" o && __json_s_mget "$2" "${__jrt_p#o}" "$__jrt_k" __jrt_e ;;
+        *) __json_s_exists "$2" "${__jrt_p#a}" a && __json_s_aget "$2" "${__jrt_p#a}" "$__jrt_k" __jrt_e ;;
+    esac
+    eval "$3=\$__jrt_e"
+    [ -n "$__jrt_e" ]
+}
+
+# __json_isref NAME   status 0 when NAME is a reference (not a document of its own).
+__json_isref() {
+    local __jir_s
+    shlibs.isvarname "$1" || return 1
+    eval "__jir_s=\${${1}__jo-}"
+    [ -n "$__jir_s" ] && [ "$__jir_s" != "$1" ]
+}
+
+# __json_unbind NAME FUNC   free NAME to be assigned: a reference is dropped (its variables unset;
+# what it points to is not touched); a document of its own is refused (message, status 2), so data is
+# never thrown away by an assignment; anything else is left alone.
+__json_unbind() {
+    local __jub_s
+    eval "__jub_s=\${${1}__jo-}"
+    [ -n "$__jub_s" ] || return 0
+    if [ "$__jub_s" = "$1" ]; then
+        printf '%s: %s is a json document (json.free it first)\n' "$2" "$1" >&2
+        return 2
+    fi
+    eval "unset ${1}__jo ${1}__jp ${1}__jk"
+}
+
+# __json_mkref NAME S PARENT KEY FUNC   make NAME a reference to the slot PARENT KEY of the document S
+# (PARENT empty: its root); NAME's own value is emptied.  Status 2 when NAME is a document of its own.
+__json_mkref() {
+    __json_unbind "$1" "$5" || return 2
+    eval "$1= ${1}__jo=\$2 ${1}__jp=\$3 ${1}__jk=\$4"
+}
+
+# __json_create NAME FUNC   make NAME an empty document of its own (root null).  A document NAME is
+# emptied first (its counter is kept, so old ids are never reused); a reference NAME stops being one
+# (what it pointed to is not touched); a NAME that is some other variable with a value is refused
+# (message, status 2); an empty one is used.
+__json_create() {
+    shlibs.isvarname "$1" || { printf '%s: bad document name: %s\n' "$2" "$1" >&2; return 2; }
+    local __jcr_r __jcr_s __jcr_n=0
+    eval "__jcr_s=\${${1}__jo-}"
+    if [ "$__jcr_s" = "$1" ]; then
+        eval "__jcr_r=\$${1}__jr __jcr_n=\$${1}__jn"
+        __json_release "$1" "$__jcr_r"
+    elif [ -n "$__jcr_s" ]; then
+        eval "unset ${1}__jo ${1}__jp ${1}__jk"
+    elif eval "[ -n \"\${${1}-}\" ]"; then
+        # a variable with a value is someone's data; an empty one (a `local r`, which bash 5 leaves
+        # unset and bash 3.2, zsh and sh set to empty) is free
+        printf '%s: %s is already a variable\n' "$2" "$1" >&2
+        return 2
+    fi
+    __json_s_init "$1"
+    eval "${1}__jo=\$1 ${1}__jn=\$__jcr_n ${1}__jr=z"
+}
+
+# __json_alloc S KIND ENCVAR   a new empty container of KIND (o or a) in the storage S; its encoded value
+# (o<ID> or a<ID>) in ENCVAR.
+__json_alloc() {
+    local __jal_id
+    eval "__jal_id=\$${1}__jn; ${1}__jn=\$((__jal_id + 1))"
+    __json_s_alloc "$1" "$__jal_id" "$2"
+    eval "$3=\$2\$__jal_id"
+}
+
+# __json_release S ENC   remove the container ENC of the storage S and everything in it (nothing for
+# a scalar).
+# Iterative: a list of the containers still to remove.
+__json_release() {
+    local __jrl_d=$1 __jrl_todo=$2 __jrl_e __jrl_id __jrl_n __jrl_i __jrl_k __jrl_v
+    case $__jrl_todo in o*|a*) ;; *) return 0 ;; esac
+    while [ -n "$__jrl_todo" ]; do
+        __jrl_e=${__jrl_todo%% *}
+        case $__jrl_todo in *' '*) __jrl_todo=${__jrl_todo#* } ;; *) __jrl_todo= ;; esac
+        __jrl_id=${__jrl_e#?}
+        __jrl_i=0
+        case $__jrl_e in
+            o*)
+                __json_s_klen "$__jrl_d" "$__jrl_id" __jrl_n
+                while [ "$__jrl_i" -lt "$__jrl_n" ]; do
+                    __json_s_kget "$__jrl_d" "$__jrl_id" "$__jrl_i" __jrl_k
+                    __json_s_mget "$__jrl_d" "$__jrl_id" "$__jrl_k" __jrl_v
+                    case $__jrl_v in o*|a*) __jrl_todo="$__jrl_v${__jrl_todo:+ }$__jrl_todo" ;; esac
+                    __jrl_i=$((__jrl_i + 1))
+                done
+                __json_s_dealloc "$__jrl_d" "$__jrl_id" o
+                ;;
+            *)
+                __json_s_alen "$__jrl_d" "$__jrl_id" __jrl_n
+                while [ "$__jrl_i" -lt "$__jrl_n" ]; do
+                    __json_s_aget "$__jrl_d" "$__jrl_id" "$__jrl_i" __jrl_v
+                    case $__jrl_v in o*|a*) __jrl_todo="$__jrl_v${__jrl_todo:+ }$__jrl_todo" ;; esac
+                    __jrl_i=$((__jrl_i + 1))
+                done
+                __json_s_dealloc "$__jrl_d" "$__jrl_id" a
+                ;;
+        esac
+    done
+}
+
+# __json_put S PARENT KEY ENC OLD   store ENC in the slot PARENT KEY of the storage S (PARENT empty:
+# the root of the document S).  OLD is the slot's current
+# encoded value, empty when the slot does not exist yet: a new object key goes after the others,
+# and an array index past the end pads the array with nulls.  The old value is not freed.
+__json_put() {
+    local __jpu_n
+    case $2 in
+        '') eval "${1}__jr=\$4" ;;
+        o*)
+            if [ -n "$5" ]; then __jpu_n=0; else __jpu_n=1; fi
+            __json_s_mset "$1" "${2#o}" "$3" "$4" "$__jpu_n"
+            ;;
+        *)
+            __json_s_alen "$1" "${2#a}" __jpu_n
+            while [ "$__jpu_n" -lt "$3" ]; do
+                __json_s_apush "$1" "${2#a}" z
+                __jpu_n=$((__jpu_n + 1))
+            done
+            __json_s_aset "$1" "${2#a}" "$3" "$4"
+            ;;
+    esac
+}
+
+# __json_copytree SRC ENC DST ENCVAR   a deep copy of the value ENC of the storage SRC, made in the
+# storage DST (which may be SRC); its encoding in ENCVAR.  Iterative: a list of SRCENC>DSTENC pairs
+# whose contents are still to copy.
+__json_copytree() {
+    local __jct_s=$1 __jct_d=$3 __jct_todo __jct_p __jct_se __jct_de __jct_n __jct_i __jct_k __jct_v __jct_nv
+    case $2 in
+        o*|a*) ;;
+        *) eval "$4=\$2"; return 0 ;;
+    esac
+    __json_alloc "$__jct_d" "${2%"${2#?}"}" __jct_de
+    eval "$4=\$__jct_de"
+    __jct_todo="$2>$__jct_de"
+    while [ -n "$__jct_todo" ]; do
+        __jct_p=${__jct_todo%% *}
+        case $__jct_todo in *' '*) __jct_todo=${__jct_todo#* } ;; *) __jct_todo= ;; esac
+        __jct_se=${__jct_p%%>*}
+        __jct_de=${__jct_p#*>}
+        __jct_i=0
+        case $__jct_se in
+            o*)
+                __json_s_klen "$__jct_s" "${__jct_se#o}" __jct_n
+                while [ "$__jct_i" -lt "$__jct_n" ]; do
+                    __json_s_kget "$__jct_s" "${__jct_se#o}" "$__jct_i" __jct_k
+                    __json_s_mget "$__jct_s" "${__jct_se#o}" "$__jct_k" __jct_v
+                    case $__jct_v in
+                        o*|a*)
+                            __json_alloc "$__jct_d" "${__jct_v%"${__jct_v#?}"}" __jct_nv
+                            __jct_todo="$__jct_v>$__jct_nv${__jct_todo:+ }$__jct_todo"
+                            __jct_v=$__jct_nv
+                            ;;
+                    esac
+                    __json_s_mset "$__jct_d" "${__jct_de#o}" "$__jct_k" "$__jct_v" 1
+                    __jct_i=$((__jct_i + 1))
+                done
+                ;;
+            *)
+                __json_s_alen "$__jct_s" "${__jct_se#a}" __jct_n
+                while [ "$__jct_i" -lt "$__jct_n" ]; do
+                    __json_s_aget "$__jct_s" "${__jct_se#a}" "$__jct_i" __jct_v
+                    case $__jct_v in
+                        o*|a*)
+                            __json_alloc "$__jct_d" "${__jct_v%"${__jct_v#?}"}" __jct_nv
+                            __jct_todo="$__jct_v>$__jct_nv${__jct_todo:+ }$__jct_todo"
+                            __jct_v=$__jct_nv
+                            ;;
+                    esac
+                    __json_s_apush "$__jct_d" "${__jct_de#a}" "$__jct_v"
+                    __jct_i=$((__jct_i + 1))
+                done
+                ;;
+        esac
+    done
+}
+
+# __json_str TEXT FINAL VALVAR RESTVAR   decode a JSON string: TEXT starts just after its opening
+# quote.  The decoded text goes into VALVAR, what follows the closing quote into RESTVAR.  Status 0;
+# 1 when TEXT ends before the string does (FINAL 0: more text may follow, so the caller can read on;
+# FINAL 1: there is none); 2 for an invalid string (a bad escape, a raw control character, \u0000,
+# which a shell variable cannot hold).  \uXXXX becomes UTF-8; a lone surrogate becomes U+FFFD.
+# Run it in the C locale (the parser does).
+__json_str() {
+    local __jst_s=$1 __jst_v= __jst_p __jst_h __jst_cp __jst_lo
+    while :; do
+        __jst_p=${__jst_s%%[\"\\]*}
+        case $__jst_p in *[[:cntrl:]]*) return 2 ;; esac
+        __jst_v=$__jst_v$__jst_p
+        __jst_s=${__jst_s#"$__jst_p"}
+        case $__jst_s in
+            \"*) break ;;
+            \\*) __jst_s=${__jst_s#?} ;;
+            *) return 1 ;;
+        esac
+        case $__jst_s in
+            \"*) __jst_v=$__jst_v\" ;;
+            \\*) __jst_v=$__jst_v\\ ;;
+            /*) __jst_v=$__jst_v/ ;;
+            n*) __jst_v=$__jst_v$__json_nl ;;
+            t*) __jst_v=$__jst_v$__json_tab ;;
+            r*) __jst_v=$__jst_v$__json_cr ;;
+            b*) __jst_v=$__jst_v$__json_bs ;;
+            f*) __jst_v=$__jst_v$__json_ff ;;
+            u[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]*)
+                __jst_h=${__jst_s#u}
+                __jst_s=${__jst_h#????}
+                __jst_h=${__jst_h%"$__jst_s"}
+                __jst_cp=$((0x$__jst_h))
+                if [ "$__jst_cp" -ge 55296 ] && [ "$__jst_cp" -le 57343 ]; then    # a surrogate
+                    __jst_lo=
+                    if [ "$__jst_cp" -le 56319 ]; then
+                        case $__jst_s in
+                            \\u[dD][c-fC-F][0-9a-fA-F][0-9a-fA-F]*)
+                                __jst_lo=${__jst_s#??}
+                                __jst_s=${__jst_lo#????}
+                                __jst_lo=${__jst_lo%"$__jst_s"}
+                                __jst_cp=$(( 65536 + (__jst_cp - 55296) * 1024 + 0x$__jst_lo - 56320 ))
+                                ;;
+                            \\u*|\\|'')
+                                # the low half may be in text not read yet
+                                [ "$2" = 1 ] || [ "${#__jst_s}" -ge 6 ] || return 1
+                                ;;
+                        esac
+                    fi
+                    [ -n "$__jst_lo" ] || __jst_cp=65533
+                fi
+                [ "$__jst_cp" -gt 0 ] || return 2
+                __json_utf8 "$__jst_cp" __jst_h
+                __jst_v=$__jst_v$__jst_h
+                continue
+                ;;
+            u|u?|u??|u???) [ "$2" = 1 ] && return 2; return 1 ;;
+            '') return 1 ;;
+            *) return 2 ;;
+        esac
+        __jst_s=${__jst_s#?}
+    done
+    eval "$3=\$__jst_v; $4=\${__jst_s#?}"
+}
+
+# __json_utf8 CODEPOINT OUTVAR   the UTF-8 bytes of CODEPOINT (1 to 0x10FFFF).
+__json_utf8() {
+    local __ju8_c=$1 __ju8_o=$2 __ju8_f
+    if [ "$__ju8_c" -lt 128 ]; then
+        __ju8_f="\\$((__ju8_c / 64))$((__ju8_c / 8 % 8))$((__ju8_c % 8))"
+    elif [ "$__ju8_c" -lt 2048 ]; then
+        set -- $((192 + __ju8_c / 64)) $((128 + __ju8_c % 64))
+        __ju8_f="\\$(($1 / 64))$(($1 / 8 % 8))$(($1 % 8))\\$(($2 / 64))$(($2 / 8 % 8))$(($2 % 8))"
+    elif [ "$__ju8_c" -lt 65536 ]; then
+        set -- $((224 + __ju8_c / 4096)) $((128 + __ju8_c / 64 % 64)) $((128 + __ju8_c % 64))
+        __ju8_f="\\$(($1 / 64))$(($1 / 8 % 8))$(($1 % 8))\\$(($2 / 64))$(($2 / 8 % 8))$(($2 % 8))\\$(($3 / 64))$(($3 / 8 % 8))$(($3 % 8))"
+    else
+        set -- $((240 + __ju8_c / 262144)) $((128 + __ju8_c / 4096 % 64)) $((128 + __ju8_c / 64 % 64)) $((128 + __ju8_c % 64))
+        __ju8_f="\\$(($1 / 64))$(($1 / 8 % 8))$(($1 % 8))\\$(($2 / 64))$(($2 / 8 % 8))$(($2 % 8))\\$(($3 / 64))$(($3 / 8 % 8))$(($3 % 8))\\$(($4 / 64))$(($4 / 8 % 8))$(($4 % 8))"
+    fi
+    shlibs.printf "$__ju8_o" "$__ju8_f"
+}
+
+# __json_quote TEXT OUTVAR   TEXT escaped for a JSON string (without the quotes): " and \, and every
+# control character (\n \t \r \b \f, the others as \u00XX).  Other text, UTF-8 included, is kept.
+# Run it in the C locale (the writer does).
+__json_quote() {
+    case $1 in
+        *[\"\\[:cntrl:]]*) ;;
+        *) eval "$2=\$1"; return 0 ;;
+    esac
+    local __jqu_s=$1 __jqu_v= __jqu_p __jqu_c __jqu_n
+    while :; do
+        __jqu_p=${__jqu_s%%[\"\\[:cntrl:]]*}
+        __jqu_v=$__jqu_v$__jqu_p
+        __jqu_s=${__jqu_s#"$__jqu_p"}
+        [ -n "$__jqu_s" ] || break
+        __jqu_p=${__jqu_s#?}
+        __jqu_c=${__jqu_s%"$__jqu_p"}
+        __jqu_s=$__jqu_p
+        case $__jqu_c in
+            \") __jqu_v=$__jqu_v'\"' ;;
+            \\) __jqu_v=$__jqu_v'\\' ;;
+            "$__json_nl") __jqu_v=$__jqu_v'\n' ;;
+            "$__json_tab") __jqu_v=$__jqu_v'\t' ;;
+            "$__json_cr") __jqu_v=$__jqu_v'\r' ;;
+            "$__json_bs") __jqu_v=$__jqu_v'\b' ;;
+            "$__json_ff") __jqu_v=$__jqu_v'\f' ;;
+            *)
+                str.ord "$__jqu_c" __jqu_n
+                shlibs.printf __jqu_c '\\u%04x' "$__jqu_n"
+                __jqu_v=$__jqu_v$__jqu_c
+                ;;
+        esac
+    done
+    eval "$2=\$__jqu_v"
+}

@@ -1,0 +1,37 @@
+shlibs.import json._walk
+shlibs.import json._parse
+
+# json.set [-s] NAME PATH VALUE   store VALUE at PATH in the document NAME.  VALUE is JSON text
+# ('"text"', 42, true, null, '{"a":[1,2]}': any value, nested as deep as you like), or with -s
+# (--string) a plain string, stored as it is.
+#
+# PATH, jq-like:  .  the root      .name  a key      ["any key"] or .["any key"]  a key written as a
+# JSON string (for keys with . [ ] or other odd characters)      [N]  an array index      [-N]  from
+# the end      []  after the end (append).  For example .users[0].name, .tags[], .["a.b"][-1].
+# Whatever is missing on the way is made: an object for a key, an array for an index (a null in the
+# way is replaced the same way); a new key goes after the object's other keys; an index past the end
+# of an array pads it with nulls.  The value that was there is replaced (and freed).
+# NAME may be a reference (from json.get): the value is set in the document it shares, and `.` is
+# the reference's own slot (json.set R . 13 replaces what R points to).
+# Status 0; 2 for invalid JSON, a bad path, a key or index on a string, number or boolean, a negative
+# index past the start, or a NAME that is not a document (a message says
+# which; nothing is changed).
+#
+# One file for every shell.
+__json_set() {
+    local __jse_s=0 __jse_o __jse_p __jse_k __jse_e __jse_new
+    case $1 in -s|--string) __jse_s=1; shift ;; esac
+    [ $# -eq 3 ] || return 2
+    __json_isdoc "$1" json.set __jse_o || return 2
+    if [ "$__jse_s" = 1 ]; then
+        __jse_new=s$3
+    else
+        __json_decode "$__jse_o" "$3" json.set __jse_new || return 2
+    fi
+    if ! __json_walk "$__jse_o" "$1" set "$2" json.set __jse_p __jse_k __jse_e; then
+        __json_release "$__jse_o" "$__jse_new"
+        return 2
+    fi
+    __json_put "$__jse_o" "$__jse_p" "$__jse_k" "$__jse_new" "$__jse_e"
+    __json_release "$__jse_o" "$__jse_e"
+}

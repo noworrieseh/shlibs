@@ -1,0 +1,21 @@
+shlibs.import json._walk
+
+# json.delete NAME PATH   remove the value at PATH from the document NAME: an object key (the other
+# keys keep their order) or an array element (the ones after it move down).  Everything in the value
+# is freed.  Status 0; 1 when PATH does not exist; 2 for a bad path, the root (use json.set NAME . or
+# json.free), or a NAME that is not a document.
+#
+# One file for every shell.  The key or element is found by its position and the ones after it are
+# moved one by one, so deleting near the front of a long array or object costs the most.
+__json_delete() {
+    [ $# -eq 2 ] || return 2
+    local __jdl_s __jdl_p __jdl_k __jdl_e
+    __json_isdoc "$1" json.delete __jdl_s || return 2
+    __json_walk "$__jdl_s" "$1" get "$2" json.delete __jdl_p __jdl_k __jdl_e || return
+    case $__jdl_p in
+        '') printf 'json.delete: the root cannot be deleted\n' >&2; return 2 ;;
+        o*) __json_s_mdel "$__jdl_s" "${__jdl_p#o}" "$__jdl_k" ;;
+        *) __json_s_adel "$__jdl_s" "${__jdl_p#a}" "$__jdl_k" ;;
+    esac
+    __json_release "$__jdl_s" "$__jdl_e"
+}

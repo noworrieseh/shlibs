@@ -1,4 +1,4 @@
-shlibs.import data.array.clear
+shlibs.import data.array.clear data.array.local
 shlibs.import data.array.push
 
 # fs.file.glob for zsh: see the default.  ${~1} makes the value a pattern, (N) is nullglob for this one
@@ -7,7 +7,7 @@ __fs_file_glob() {
     emulate -L zsh
     [[ -n "$1" ]] || return 2
     shlibs.isvarname "$2" || return 2
-    local -a __fgl_m
+    data.array.local __fgl_m
     __fgl_m=( ${~1}(N) )
     data.array.clear "$2"
     (( ${#__fgl_m} )) || return 1

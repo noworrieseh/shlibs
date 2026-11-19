@@ -76,7 +76,14 @@ lib/net/tls uses `verify_chain` (with a LEAFMAP) and `parse`; it no longer calls
   `__crypto_na_sync` (crypto/util) convert at the public boundary and around data.bytes and crypto.hash
   calls, and arrays given back (`pem_read`) are written in both forms. Hostname and SAN names are
   lowercased by `str.lower`, which uses shell code for ASCII in bash 3.2 and sh.
-- `TLS_DEBUG=1` prints the time of each signature check on stderr.
+- **`_common.bash` (and its zsh porter) keep native arrays for the DER walk** under the performance
+  exception in AGENTS.md. A measured `data.array.slice` call costs about 129 us here against 18 us for
+  `${a[@]:10:20}` on the same 100-byte array in bash 5; the parser takes about 15 such slices per
+  certificate, against the ~9 ms parse time in the table below. The portable defaults already work on
+  native arrays converted at the boundaries (above). The four public wrappers in `_common.bash` use
+  `data.array.local`, `fill`, `length` and `slice` for their small copy-in/copy-out arrays; the zsh
+  porter keeps that form. `crypto.sig`'s fast files do use `data.array.slice`/`fill`: they take only a handful of
+  slices per signature check.
 
 ## zsh: _common.bash, adapted when it is loaded
 

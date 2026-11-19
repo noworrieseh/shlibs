@@ -1,0 +1,52 @@
+
+# lib/shlibs/_option: what shlibs.optionenable and shlibs.optiondisable share (see DESIGN.md).  No
+# public function.
+#
+# __shlibs_option_push ON OPT...   turn each OPT on (ON 1) or off (ON 0), and push one entry onto the
+# option stack with the commands that put every OPT back as it was; shlibs.optiondone pops it.
+# Status 1 for an unknown OPT: what was already changed is put back and nothing is pushed.
+#
+# Portable default (POSIX sh, today bash in POSIX mode): `set -o` options only (sh has no shopt).
+# An option with a one-letter form is read from $- with a `case` (allexport a, notify b, noclobber C,
+# errexit e, noglob f, hashall h, monitor m, noexec n, nounset u, verbose v, xtrace x); only an option
+# without one (pipefail ...) needs $(set +o), and that subshell is started once per call, the first
+# time it is needed.  The stack is __SHLIBS_OPT_STACK, a string with one entry per line; every
+# working value is a local.
+__shlibs_option_push() {
+    local __sop_on=$1 __sop_opt __sop_l __sop_was __sop_saved= __sop_state= __sop_nl='
+'
+    shift
+    for __sop_opt in "$@"; do
+        case $__sop_opt in
+            allexport) __sop_l=a ;;
+            notify) __sop_l=b ;;
+            noclobber) __sop_l=C ;;
+            errexit) __sop_l=e ;;
+            noglob) __sop_l=f ;;
+            hashall) __sop_l=h ;;
+            monitor) __sop_l=m ;;
+            noexec) __sop_l=n ;;
+            nounset) __sop_l=u ;;
+            verbose) __sop_l=v ;;
+            xtrace) __sop_l=x ;;
+            *) __sop_l= ;;
+        esac
+        if [ -n "$__sop_l" ]; then
+            case $- in *"$__sop_l"*) __sop_was=- ;; *) __sop_was=+ ;; esac
+        else
+            [ -n "$__sop_state" ] || __sop_state="$(set +o)$__sop_nl"
+            case $__sop_state in
+                *"set -o $__sop_opt$__sop_nl"*) __sop_was=- ;;
+                *"set +o $__sop_opt$__sop_nl"*) __sop_was=+ ;;
+                *) eval "$__sop_saved"; return 1 ;;      # not a set -o option: undo what changed
+            esac
+        fi
+        __sop_saved="${__sop_saved}set ${__sop_was}o $__sop_opt;"
+        if [ "$__sop_on" = 1 ]; then
+            set -o "$__sop_opt" 2>/dev/null || { eval "$__sop_saved"; return 1; }
+        else
+            set +o "$__sop_opt" 2>/dev/null || { eval "$__sop_saved"; return 1; }
+        fi
+    done
+    __SHLIBS_OPT_STACK="${__SHLIBS_OPT_STACK:-}${__sop_saved}$__sop_nl"
+}

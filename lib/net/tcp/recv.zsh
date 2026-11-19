@@ -3,7 +3,7 @@
 # since zsh variables can hold NUL; fewer means the stream ended.  The characters become byte values
 # in one printf ("'c" is the code of c; "'" followed by a NUL gives 0), not one at a time: a loop
 # that appended to a string took 1.7 s for 16 KB (quadratic), the printf about 10 ms.
-shlibs.import data.array.global str.words
+shlibs.import data.array.global data.array.local str.words
 
 __net_tcp_recv() {
     [[ $# -eq 3 ]] || return 2
@@ -12,7 +12,7 @@ __net_tcp_recv() {
     shlibs.isvarname "$3" || return 2
     setopt localoptions noksharrays
     local LC_ALL=C __net_tcp_recv_n=$((10#$2)) __net_tcp_recv_c __net_tcp_recv_r=
-    local -a __net_tcp_recv_ch
+    data.array.local __net_tcp_recv_ch
     if (( __net_tcp_recv_n > 0 )); then
         read -r -k "$__net_tcp_recv_n" -u "$1" __net_tcp_recv_c
         (( ${#__net_tcp_recv_c} == __net_tcp_recv_n )) || return 1

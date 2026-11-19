@@ -1,0 +1,29 @@
+shlibs.import json._walk
+
+# json.length NAME PATH [OUTVAR]   the size of the value at PATH in the document NAME: the number of
+# keys of an object, of elements of an array, of characters of a string (in the current locale, as
+# ${#s}), 0 for null.  In OUTVAR, or printed with a newline.
+# Status 0; 1 when PATH does not exist (OUTVAR is emptied); 2 for a number or boolean (they have no
+# length), or a bad path, NAME or OUTVAR.
+#
+# One file for every shell.
+__json_length() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    local __jln_s __jln_p __jln_k __jln_e __jln_v
+    __json_isdoc "$1" json.length __jln_s || return 2
+    __json_walk "$__jln_s" "$1" get "$2" json.length __jln_p __jln_k __jln_e
+    case $? in
+        0) ;;
+        1) [ -z "$3" ] || eval "$3="; return 1 ;;
+        *) return 2 ;;
+    esac
+    case $__jln_e in
+        o*) __json_s_klen "$__jln_s" "${__jln_e#o}" __jln_v ;;
+        a*) __json_s_alen "$__jln_s" "${__jln_e#a}" __jln_v ;;
+        s*) __jln_v=${__jln_e#s}; __jln_v=${#__jln_v} ;;
+        z) __jln_v=0 ;;
+        *) printf 'json.length: %s has no length\n' "$2" >&2; return 2 ;;
+    esac
+    shlibs.retvar "$3" "$__jln_v"
+}

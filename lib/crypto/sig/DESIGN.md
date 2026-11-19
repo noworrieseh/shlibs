@@ -31,14 +31,32 @@ certificate; x509 and lib/net/tls now call these public functions.
 | file | shells | what |
 |---|---|---|
 | `_common.bash` / `_common` | bash 4.3+ / bash 3.2, sh | the arithmetic (internal): array bignums (`bn_*`, `mont_*`, `mod_*`), the expression generator (`ff_*`), `bn_pow_public`, `rsa_public_op` |
-| `ecdsa.bash` / `ecdsa` | | `crypto.sig.ecdsa`; the curve code (`ec_init`, `ecdsa_fast`) and the original array code (`p256_*`, `ecdsa_verify*_slow`) |
-| `rsa_pkcs1.bash` / `rsa_pkcs1` | | `crypto.sig.rsa_pkcs1`; `__crypto_sig_rsa_key` (the modulus to limbs, size check), which rsa_pss shares |
-| `rsa_pss.bash` / `rsa_pss` | | `crypto.sig.rsa_pss`, `__crypto_sig_mgf1_sha256` |
+| `ecdsa.bash` / `ecdsa` | | `crypto.sig.ecdsa`; the curve code (`ec_init`, `ecdsa_fast`) and the original array code (`p256_*`, `ecdsa_verify*_slow`); byte-array slicing through `data.array.slice` in the `.bash` file (zsh gets it through the porter) |
+| `rsa_pkcs1.bash` / `rsa_pkcs1` | | `crypto.sig.rsa_pkcs1`; `__crypto_sig_rsa_key` (the modulus to limbs, size check), which rsa_pss shares; `data.array.slice`/`fill` in the `.bash` file |
+| `rsa_pss.bash` / `rsa_pss` | | `crypto.sig.rsa_pss`, `__crypto_sig_mgf1_sha256`; `data.array.slice`/`fill` in the `.bash` file |
 | `*.zsh` | zsh | each `.bash` file, rewritten for zsh as it is read (`__crypto_zport_mark` / `__crypto_zport_new`, crypto/util.zsh) |
 
 The internal functions of the four files call each other (a module family, as `hash/_common` is for
 the hashes); nothing outside lib/crypto/sig calls them, except the tests that compare the fast and the
 array code.
+
+## Arrays
+
+Byte arrays in the bash 4.3+ (and zsh-porter) files are declared with `data.array.local` and copied
+and sliced with `data.array.slice` and `data.array.fill`, as AGENTS.md requires; the input namerefs and
+the caller-named locals are just array names to those functions. Native arrays remain in two places, both measured:
+
+- the generated arithmetic (`bn_*`, `ff_*`, `ec_init`, `rsa_public_op`) needs limbs in scalars and one
+  arithmetic command per field operation: the array-code check took 11 s for P-256 and 9 s for
+  RSA-2048 before it, against the times below. A `data.array.*` call per limb would put a function
+  call and an `eval` back in the hot loop.
+- the portable defaults work on native arrays with `eval` copies and convert at the boundary
+  (`crypto/util`'s `__crypto_na_in`/`out`), so they can accept a `data.bytes` proxy or a native array;
+  their P-256 check is ~0.64 s here. Converting every byte access to `data.array.*` would add a call
+  per element throughout the signature arithmetic.
+
+`crypto.asn1.der_read` and the DER walkers of `crypto.x509` still use native arrays; they are outside
+this change and need the same treatment (or a measured exception) in a follow-up.
 
 ## Decisions
 
@@ -84,11 +102,11 @@ array code.
 
 ## Performance
 
-| (Apple silicon) | bash 5.3 | zsh 5.9 | bash 3.2 (portable) | sh (portable) |
+| (Apple silicon, `test/run.sh -v`) | bash 5.3 | zsh 5.9 | bash 3.2 (portable) | sh (portable) |
 |---|---|---|---|---|
-| `crypto.sig.ecdsa`, P-256 | 0.31 s | 0.41 s | 0.43 s | 0.43 s |
-| `crypto.sig.rsa_pkcs1`, RSA-2048 | 0.17 s | 0.18 s | 0.20 s | 0.21 s |
-| `crypto.sig.rsa_pss`, RSA-2048 | 0.19 s | 0.18 s | 0.23 s | 0.24 s |
+| `crypto.sig.ecdsa`, P-256 | 0.45 s | 0.58 s | 0.63 s | 0.64 s |
+| `crypto.sig.rsa_pkcs1`, RSA-2048 | 0.28 s | 0.31 s | 0.45 s | 0.44 s |
+| `crypto.sig.rsa_pss`, RSA-2048 | 0.34 s | 0.32 s | 0.56 s | 0.49 s |
 
 Before the generated expressions: ECDSA P-256 11 s, P-384 32 s, RSA-2048 9 s. About half of an RSA
 check is generating the expression for its modulus, once per call. P-384 costs about 2.5 times P-256.

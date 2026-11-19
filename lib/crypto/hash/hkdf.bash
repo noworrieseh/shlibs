@@ -5,7 +5,7 @@
 #if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hash/hkdf"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.hash.hmac data.bytes.fromstr
+shlibs.import crypto.hash.hmac data.bytes.fromstr data.array.length data.array.fill data.array.push data.array.slice data.array.local
 
 __crypto_hash_hkdf_extract() { # SALT IKM OUT
   local -n _he_salt=$1 _he_ikm=$2 _he_out=$3
@@ -15,33 +15,35 @@ __crypto_hash_hkdf_extract() { # SALT IKM OUT
 __crypto_hash_hkdf_expand() { # PRK INFO OUT LEN
   local -n _ex_prk=$1 _ex_info=$2 _ex_out=$3
   local len=$4
-  local -a t=() result=()
-  local counter=1
-  local -a block th
-  while (( ${#result[@]} < len )); do
-    block=("${t[@]}" "${_ex_info[@]}" "$counter")
-    crypto.hash.hmac _ex_prk block th
-    t=("${th[@]}")
-    result+=("${th[@]}")
+  data.array.local t result block th
+  local _ex_n counter=1
+  data.array.fill t
+  data.array.fill result
+  while :; do
+    data.array.length result _ex_n || return 2
+    (( _ex_n < len )) || break
+    data.array.fill block "${t[@]}" "${_ex_info[@]}" "$counter"
+    crypto.hash.hmac _ex_prk block th || return 1
+    data.array.fill t "${th[@]}"
+    data.array.push result "${th[@]}"
     counter=$((counter + 1))
   done
-  _ex_out=("${result[@]:0:len}")
+  data.array.slice result 0 "$len" _ex_out
 }
 
 __crypto_hash_hkdf_label() { # SECRET LABEL CONTEXT OUT LEN
   local -n _el_secret=$1 _el_ctx=$3 _el_out=$4
   local label=$2 len=$5
   local full="tls13 $label"
-  local -a info=()
-  info+=("$(( (len >> 8) & 255 ))" "$(( len & 255 ))")
-  info+=("${#full}")
-  local i cp
+  data.array.local info
+  local _el_n i cp
+  data.array.fill info "$(( (len >> 8) & 255 ))" "$(( len & 255 ))" "${#full}"
   for ((i = 0; i < ${#full}; i++)); do
     printf -v cp '%d' "'${full:i:1}"
-    info+=("$cp")
+    data.array.push info "$cp"
   done
-  info+=("${#_el_ctx[@]}")
-  info+=("${_el_ctx[@]}")
+  data.array.length _el_ctx _el_n || return 2
+  data.array.push info "$_el_n" "${_el_ctx[@]}"
   __crypto_hash_hkdf_expand _el_secret info _el_out "$len"
 }
 
@@ -49,7 +51,7 @@ __crypto_hash_hkdf_label() { # SECRET LABEL CONTEXT OUT LEN
 # crypto.hash.hkdf SALT IKM INFO LENGTH OUT   HKDF-SHA256 (RFC 5869): extract, then expand to LENGTH bytes
 __crypto_hash_hkdf() {
   [[ $# -eq 5 ]] || return 2
-  local -a __crypto_hash_hkdf_prk
+  data.array.local __crypto_hash_hkdf_prk
   __crypto_hash_hkdf_extract "$1" "$2" __crypto_hash_hkdf_prk
   __crypto_hash_hkdf_expand __crypto_hash_hkdf_prk "$3" "$5" "$4"
 }

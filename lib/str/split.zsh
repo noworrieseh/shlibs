@@ -1,0 +1,22 @@
+
+shlibs.import data.array.clear data.array.push
+
+# str.split STRING DELIMITER [ARRAYVAR] (see split).  zsh: its own splitting,
+# "${(@ps:DELIMITER:)STRING}", which keeps empty parts and a trailing one and takes DELIMITER as
+# literal text of any length; one step, linear.
+__str_split() {
+    emulate -L zsh
+    [[ -z $3 ]] || shlibs.isvarname "$3" || return 2
+    local -a __sps_parts
+    if [[ -z $2 ]]; then
+        __sps_parts=("$1")
+    else
+        __sps_parts=("${(@ps:$2:)1}")
+    fi
+    if [[ -z $3 ]]; then
+        printf '%s\n' "${__sps_parts[@]}"
+        return 0
+    fi
+    data.array.clear "$3"
+    data.array.push "$3" "${__sps_parts[@]}"
+}

@@ -1,0 +1,138 @@
+# lib/json/_dump: the JSON writer shared by json.dump, json.write and json.get (see DESIGN.md).
+
+shlibs.import json._common
+
+# __json_encode DOC ENC UNIT OUTVAR   the encoded value ENC of DOC as JSON text, in OUTVAR (checked by
+# the caller; empty prints it, with a newline).  UNIT empty: compact, no white space at all
+# ({"a":[1,2]}).  Otherwise pretty: one value per line, each level indented by UNIT (spaces or a
+# tab), ": " after a key, empty containers as {} and [].  Keys keep their order.
+#
+# One function for every shell, no recursion: a stack of frames KIND,ID,INDEX,COUNT (a space after
+# each, the innermost first).  The text is built in a part of a few hundred bytes, added to a middle
+# part every 256 bytes, which is added to the result every 8 KB: each append then copies a short
+# string, and the cost stays linear in the length of the text.  It works in the C locale, like the parser.
+__json_encode() {
+    local LC_ALL=C
+    local __jd_d=$1 __jd_e=$2 __jd_u=$3 __jd_out= __jd_mid= __jd_part= __jd_st= __jd_ind= __jd_nl= __jd_sep=: \
+          __jd_top __jd_k __jd_id __jd_i __jd_n __jd_t __jd_v
+    if [ -n "$__jd_u" ]; then
+        __jd_nl=$__json_nl
+        __jd_sep=': '
+    fi
+    while :; do
+        if [ -n "$__jd_e" ]; then
+            case $__jd_e in
+                s*)
+                    __json_quote "${__jd_e#s}" __jd_v
+                    __jd_part=$__jd_part\"$__jd_v\"
+                    ;;
+                n*) __jd_part=$__jd_part${__jd_e#n} ;;
+                t) __jd_part=${__jd_part}true ;;
+                f) __jd_part=${__jd_part}false ;;
+                z) __jd_part=${__jd_part}null ;;
+                o*)
+                    __json_s_klen "$__jd_d" "${__jd_e#o}" __jd_n
+                    if [ "$__jd_n" = 0 ]; then
+                        __jd_part=${__jd_part}{}
+                    else
+                        __jd_ind=$__jd_ind$__jd_u
+                        __jd_part=${__jd_part}{${__jd_nl}${__jd_ind}
+                        __jd_st="o,${__jd_e#o},0,$__jd_n $__jd_st"
+                    fi
+                    ;;
+                a*)
+                    __json_s_alen "$__jd_d" "${__jd_e#a}" __jd_n
+                    if [ "$__jd_n" = 0 ]; then
+                        __jd_part=${__jd_part}[]
+                    else
+                        __jd_ind=$__jd_ind$__jd_u
+                        __jd_part=${__jd_part}[${__jd_nl}${__jd_ind}
+                        __jd_st="a,${__jd_e#a},0,$__jd_n $__jd_st"
+                    fi
+                    ;;
+            esac
+            __jd_e=
+        fi
+        [ -n "$__jd_st" ] || break
+        __jd_top=${__jd_st%% *}
+        __jd_k=${__jd_top%%,*}
+        __jd_t=${__jd_top#*,}
+        __jd_id=${__jd_t%%,*}
+        __jd_t=${__jd_t#*,}
+        __jd_i=${__jd_t%%,*}
+        __jd_n=${__jd_t#*,}
+        if [ "$__jd_i" -lt "$__jd_n" ]; then
+            [ "$__jd_i" = 0 ] || __jd_part=${__jd_part},${__jd_nl}${__jd_ind}
+            if [ "$__jd_k" = o ]; then
+                __json_s_kget "$__jd_d" "$__jd_id" "$__jd_i" __jd_t
+                __json_s_mget "$__jd_d" "$__jd_id" "$__jd_t" __jd_e
+                __json_quote "$__jd_t" __jd_v
+                __jd_part=$__jd_part\"$__jd_v\"$__jd_sep
+            else
+                __json_s_aget "$__jd_d" "$__jd_id" "$__jd_i" __jd_e
+            fi
+            __jd_st="$__jd_k,$__jd_id,$((__jd_i + 1)),$__jd_n ${__jd_st#* }"
+        else
+            __jd_st=${__jd_st#* }
+            __jd_ind=${__jd_ind%"$__jd_u"}
+            if [ "$__jd_k" = o ]; then
+                __jd_part=${__jd_part}${__jd_nl}${__jd_ind}}
+            else
+                __jd_part=${__jd_part}${__jd_nl}${__jd_ind}]
+            fi
+        fi
+        if [ "${#__jd_part}" -gt 256 ]; then
+            __jd_mid=$__jd_mid$__jd_part
+            __jd_part=
+            if [ "${#__jd_mid}" -gt 8192 ]; then
+                __jd_out=$__jd_out$__jd_mid
+                __jd_mid=
+            fi
+        fi
+    done
+    shlibs.retvar "$4" "$__jd_out$__jd_mid$__jd_part"
+}
+
+# __json_fmtopts FUNC UNITVAR COUNTVAR ARG...   read the writer's options from the front of ARG...:
+#   -p, --pretty      pretty-print, indented by 2 spaces
+#   -i N, --indent N  pretty-print, indented by N spaces (0 to 16; 0 is compact)
+#   --tab             pretty-print, indented by tabs
+#   --                end of the options
+# The indent unit (empty for compact) goes in UNITVAR and the number of words read in COUNTVAR, for
+# the caller to shift.  Status 0; 2 for a bad option (message from FUNC).
+__json_fmtopts() {
+    local __jfo_f=$1 __jfo_uv=$2 __jfo_cv=$3 __jfo_u= __jfo_c=0 __jfo_n
+    shift 3
+    while [ $# -gt 0 ]; do
+        __jfo_n=
+        case $1 in
+            -p|--pretty) __jfo_u='  ' ;;
+            --tab) __jfo_u=$__json_tab ;;
+            -i|--indent)
+                [ $# -ge 2 ] || { printf '%s: %s needs a number\n' "$__jfo_f" "$1" >&2; return 2; }
+                __jfo_n=$2
+                shift
+                __jfo_c=$((__jfo_c + 1))
+                ;;
+            -i*) __jfo_n=${1#-i} ;;
+            --indent=*) __jfo_n=${1#--indent=} ;;
+            --) __jfo_c=$((__jfo_c + 1)); break ;;
+            -?*) printf '%s: unknown option: %s\n' "$__jfo_f" "$1" >&2; return 2 ;;
+            *) break ;;
+        esac
+        if [ -n "$__jfo_n" ]; then
+            case $__jfo_n in
+                [0-9]|1[0-6]) ;;
+                *) printf '%s: bad indent: %s (0 to 16)\n' "$__jfo_f" "$__jfo_n" >&2; return 2 ;;
+            esac
+            __jfo_u=
+            while [ "$__jfo_n" -gt 0 ]; do
+                __jfo_u="$__jfo_u "
+                __jfo_n=$((__jfo_n - 1))
+            done
+        fi
+        __jfo_c=$((__jfo_c + 1))
+        shift
+    done
+    eval "$__jfo_uv=\$__jfo_u; $__jfo_cv=\$__jfo_c"
+}

@@ -1,4 +1,4 @@
-shlibs.import data.array.clear
+shlibs.import data.array.clear data.array.local
 shlibs.import data.array.push
 
 # fs.file.list for zsh: see the default (same options and results).  Glob qualifiers do the work: N for
@@ -19,7 +19,7 @@ __fs_file_list() {
     shlibs.isvarname "$2" || return 2
     [[ -n "$1" && -d "$1" ]] || return 1
     local __fls_d=${1%/}
-    local -a __fls_m
+    data.array.local __fls_m
     case $__fls_t in
         f) __fls_m=( "$__fls_d"/*(DN.:t) ) ;;
         d) __fls_m=( "$__fls_d"/*(DN/:t) ) ;;

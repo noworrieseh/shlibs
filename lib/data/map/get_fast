@@ -1,0 +1,14 @@
+shlibs.import data.map.get
+
+# data.map.get_fast NAME KEY [OUTVAR]   data.map.get without its checks, for hot paths whose NAME and
+# OUTVAR are names the caller's own code made: NAME must be a map (made by data.map.global, local or
+# copy) and OUTVAR a valid name; nothing checks either.  Same result as data.map.get: the value, or an
+# empty string for a missing key, in OUTVAR or printed with a newline.  Status 0.  In bash an
+# OUTVAR such as `x[$(cmd)]` would run cmd (printf -v evaluates the subscript), so never pass names
+# that come from outside text (use data.map.get).
+#
+# Portable default (bash 3.2 to 4.2, sh): the emulated map is found through its key table, which is
+# the check, so there is no cheaper way; this is data.map.get itself.  get_fast.bash (bash 4.3+) and
+# get_fast.zsh read the native map directly: about half the cost of data.map.get in bash 5 and zsh,
+# and far less in bash 4.3 and 4.4, whose data.map.ismap runs declare -p in a subshell.
+SHLIBS_ALIAS=__data_map_get

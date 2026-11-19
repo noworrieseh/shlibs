@@ -62,7 +62,7 @@ test_bad_arguments() {
 test_perf() {
     data.array.declare A one two three
     case $TEST_SHELL in
-        bash3) _budget=5000 ;;   # declare -p in a subshell
+        bash3) _budget=250 ;;   # compgen, about 42 us
         *) _budget=100 ;;
     esac
     assert_perf "$_budget" 200 'data.array.isarray A'

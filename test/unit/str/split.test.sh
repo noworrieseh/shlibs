@@ -68,6 +68,73 @@ test_bad_array_name() { assert_rc 2 "str.split a , 'bad name'"; }
 
 # ---- performance ------------------------------------------------------------
 
+# ---- strings longer than 512 characters (the linear paths of the default) ---------------------
+
+__t_long() {   # __t_long DELIMITER N: items item0 .. item<N-1> joined with DELIMITER, in L
+    L=item0; __t_i=1
+    while [ "$__t_i" -lt "$2" ]; do L="$L$1item$__t_i"; __t_i=$((__t_i + 1)); done
+}
+
+__t_check_long() {   # __t_check_long DELIMITER N: str.split gives the N items back
+    __t_long "$1" "$2"
+    str.split "$L" "$1" P
+    data.array.length P n; assert_eq "$2" "$n"
+    data.array.get P 0 v; assert_eq item0 "$v"
+    data.array.get P $(($2 / 2)) v; assert_eq "item$(($2 / 2))" "$v"
+    data.array.get P -1 v; assert_eq "item$(($2 - 1))" "$v"
+}
+
+test_long_single_character() { __t_check_long , 300; __t_check_long '*' 300; __t_check_long '\' 300; }
+test_long_multi_character() { __t_check_long '::' 300; __t_check_long ' ,' 300; __t_check_long ', ' 300; }
+test_long_newline() {
+    nl='
+'
+    __t_check_long "$nl" 300
+    __t_check_long "$nl:" 300
+}
+test_long_spaces_only() { __t_check_long ' ' 300; __t_check_long '  ' 300; }
+
+test_long_empty_parts_and_overlaps() {
+    __t_long , 200
+    str.split ",$L,,a:::b" , P
+    data.array.length P n; assert_eq 203 "$n"     # "", item0 .. item199, "", "a:::b"
+    data.array.get P 0 v; assert_empty "$v"
+    data.array.get P -2 v; assert_empty "$v"
+    data.array.get P -1 v; assert_eq 'a:::b' "$v"
+    __t_long '::' 200
+    str.split "$L:::x::" '::' P
+    data.array.get P -2 v; assert_eq ':x' "$v" "left to right: a:::b is a, :b"
+    data.array.get P -1 v; assert_empty "$v"
+}
+
+test_long_printed() {
+    __t_long , 300
+    run 'str.split "$L" ,'
+    assert_eq 300 "$(printf '%s\n' "$OUTL" | wc -l | tr -d ' ')"
+}
+
+test_long_globs_are_not_expanded() {
+    : > item1
+    __t_long '*' 300
+    str.split "$L*i*" , P
+    data.array.get P 0 v
+    assert_eq "$L*i*" "$v"
+}
+
+# Linear: 4000 parts of a 35 KB string (the old loop: 3.2 s in bash 5, 4.9 s in bash 3.2).
+test_perf_long() {
+    __t_long , 4000
+    case $TEST_SHELL in
+        sh) assert_perf 500000 3 'str.split "$L" , P' '4000 parts at ,' ;;     # 66 ms
+        *) assert_perf 250000 3 'str.split "$L" , P' '4000 parts at ,' ;;      # 1-23 ms
+    esac
+    __t_long '::' 4000
+    case $TEST_SHELL in
+        sh) assert_perf 5000000 2 'str.split "$L" :: P' '4000 parts at ::' ;;  # 1.2 s
+        *) assert_perf 2500000 2 'str.split "$L" :: P' '4000 parts at ::' ;;   # 0-0.5 s
+    esac
+}
+
 test_perf() {
     assert_perf 250 200 "str.split 'a,b,c,d' , parts"
 }

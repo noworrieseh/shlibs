@@ -66,7 +66,7 @@ shlibs              loader; sets SHLIBS_SHELL, SHLIBS_SHELL_INT, SHLIBS_LIB
 curl wget           symbolic links to shlibs: run under those names it is cmd.curl / cmd.wget
                     (`./curl --tls bash URL` is the pure-bash TLS client end to end)
 bash.init zsh.init  per-shell setup
-lib/<library>/      one directory per library (cmd, crypto, data, docopt, env, fs, html, log, net, rand,
+lib/<library>/      one directory per library (cmd, crypto, data, docopt, env, fs, html, json, log, net, rand,
                      regex, shlibs, str, sys, time, token, validate, var, version; net has ip, tcp, tls and http; crypto has hash, aead,
                     cipher, kx, sig, asn1 and x509 subdirectories), each with a DESIGN.md (see "Module design docs")
 test/               test framework, unit tests (test/unit), benchmarks (test/bench) and test fixtures
@@ -112,9 +112,15 @@ change, and update it in the same change. This file only holds what applies to e
 | data.list | Lisp-style lists on top of `array.*` (`data.list.car`, `data.list.cdr`; `lisp.*` removed) | `lib/data/list/DESIGN.md` |
 | math | integer and decimal arithmetic without processes: `math.round`, `floor`, `ceil`, `trunc`, `abs`, `sign`, `isint`, `modulo`, `clamp`, `clamp01`, `inrange`, `lerp`, `percent`, `sum`, `average`, `median`, `min`, `max`, `gcd`, `lcm`, `pow`, `sqrt`; fixed-point helpers in `lib/math/_common` | `lib/math/DESIGN.md` |
 | validate | portable predicates for text values: IP addresses and CIDRs, netmasks, MAC/EUI-64, DNS names, email, URI/URL, UUID, ports, numbers, hex, Base64/Base64url, booleans, Luhn and credit cards; status-only, no processes, helpers in `lib/validate/_common` | `lib/validate/DESIGN.md` |
+| json | JSON documents: `json.parse` / `json.read` text into a named document, `json.get` `set` `delete` `has` `type` `keys` `length` by a jq-like path (`.a[0]["b.c"]`, `[-1]`, `[]` to append), `json.get` always gives a json var (a reference to the slot, sharing the storage), `json.value` a scalar's text, `json.copy` a deep copy, `json.dump` / `json.write` compact or pretty (`-p`, `-i N`, `--tab`), `json.new`, `json.free`; containers kept by `lib/json/_store` (one `data.map`/`data.array` per container, in zsh one map per document) | `lib/json/DESIGN.md` |
 
 Portable code uses `array.*` for indexed arrays and `data.map.*` for associative arrays, never the shell's own
 syntax, so it runs in every shell. A new library gets a `DESIGN.md` too.
+
+**All arrays in `lib` use `data.array.*`** (declaration, indexing, slicing, copying) in every shell
+variant, not just the portable ones. Native arrays are allowed only where there is a performance
+justification: measure the difference, keep the native form in a per-shell file, and record the timing
+and the reason in that library's `DESIGN.md`. Without such a record, use `data.array.*`.
 
 ## How loading works
 
@@ -224,6 +230,23 @@ shlibs.import array path str.trim     # a whole library, or one module
 - zsh `set -A name --foo bar` drops a first word that starts with `-` when `ksh_arrays` is on;
   assign with `name=(...)` instead.
 - Unquoted `$@` in a generated function (see lib/shlibs/map) splits arguments.
+- zsh slows *every* function call with the number of variables in the shell (an empty function: 8
+  us with a few hundred, 34 us with 10000 arrays; each `data.*` call from 36 to 154 us). A design
+  with one global per item (a map or array per record) slows the whole script; lib/json keeps a
+  document in one map in zsh for this (`lib/json/_store.zsh`).
+- bash 3.2: an unquoted assignment `v=${a[@]:i:1}` turns a newline in the element into a space;
+  read one element as `${a[i]}` (lib/data/array/remove_at.bash).
+- bash 3.2 copies a caller's positional parameters at every function call: a loop that calls
+  functions while `"$@"` holds thousands of words is quadratic (lib/str/split moves them into an
+  array first).
+- bash 3.2: every expansion that searches a long string is quadratic, whether `${s#*pat}`,
+  `${s%%pat*}` or removing a literal prefix `${s#"$p"}` (500 keys in one table: 18, 1 and 21 ms;
+  3000 keys: 722, 24 and 856 ms; the C locale does not help); only `case $s in *pat*)` stays
+  cheap. Keep strings that are searched short (lib/data/map/DESIGN.md, "Why buckets").
+- zsh: in an eval'd assignment `name[$i + 1]=v` the space makes the subscript a pattern ("bad
+  pattern"); compute the index first (`name[$((i + 1))]=v`).
+- zsh does not split an unquoted `$var`, so field splitting (`IFS=,; set -- $s`) needs a `.zsh`
+  file there (`${(@ps:,:)s}`, lib/str/split.zsh).
 
 ## Testing
 
@@ -267,7 +290,7 @@ test_roundtrip() {
 
 - Assertions: `assert_eq`, `assert_ne`, `assert_empty`, `assert_nonempty`,
   `assert_contains`, `assert_match`, `assert_ok`, `assert_fails`, `assert_rc N 'cmd'`,
-  `assert_out EXPECTED 'cmd'`, `assert_file`, `fail`. `run 'cmd'` captures `OUT`,
+  `assert_out EXPECTED 'cmd'`, `assert_file`, `assert_no_vars PREFIX`, `fail`. `run 'cmd'` captures `OUT`,
   `OUTL` (trailing newlines removed), `ERR` and `RC` in the current shell.
 - One module per `# import:` line: the harness passes the whole line to `shlibs.import` as one name.
 - Pass shlibs functions to `run`/`assert_*` as a string, not as `"$@"`: aliases expand
@@ -278,6 +301,11 @@ test_roundtrip() {
   skips. `test/run.sh -x` lists every known bug with its reason.
 - Only syntax common to bash 3, bash 4+ and zsh is allowed in `test/framework`.
   Shell differences belong in `test/framework/compat.sh`.
+- `assert_no_vars PREFIX [MSG]` fails when any variable whose name starts with PREFIX is set, and
+  lists them: use it for code that must clean up after itself (`data.map.undeclare`,
+  `data.array.undeclare`, `json.free`). It reads the names with `compgen -v` (bash) or
+  `${(k)parameters}` (zsh) in `test/framework/compat.sh`, not with `set`, which also prints function
+  bodies, so a test's own source text would match.
 - Fixtures: each test runs in its own scratch directory (`$TEST_DIR`, also the cwd);
   `$TEST_ROOT` is the repository. Fixed data lives in `test/support` (`sig_vectors.txt`: ECDSA and
   RSA signatures, valid and invalid, one per line; a test reads it with `while read`).
@@ -362,8 +390,11 @@ compute-heavy code is made fast by doing more per command, not by cleverer arith
   string are each O(length), so a per-character loop over a few kilobytes is quadratic (hex decoding
   4 KB took 200 ms): take the length once and cut the string into pieces of a few hundred
   characters first. `${s//X/y}` on a 100 KB string takes about half a second: generate text with the
-  right names in it rather than substituting into a template of that size. Appending
-  (`s+=...`, `a+=(...)`) is fine.
+  right names in it rather than substituting into a template of that size; in bash 3.2 it is far
+  worse (replacing the commas of a 35 KB string: 91 ms in bash 5, 17 s in bash 3.2). And any
+  expansion copies the variable, a test included (`[ -n "$big" ]`: 0.8 ms on 140 KB), so a loop that
+  looks at a long string once per step is quadratic however cheap the step (GUIDE.md, "Long strings
+  and long lists"). Appending (`s+=...`, `a+=(...)`) is fine.
 - **One `printf` for a whole array** (`printf -v s '%02x' "${a[@]}"`) instead of a loop; guard the empty
   array, for which printf still prints the format once.
 - **Read only what is needed.** Base64-decoding and parsing every certificate of a CA bundle took 4 s;

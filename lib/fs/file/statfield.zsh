@@ -1,3 +1,5 @@
+ 
+shlibs.import data.array.local data.array.get
 
 # The default file first: zsh uses its __fs_file_symmode (plain parameter expansion and arithmetic);
 # __fs_file_statfield and __fs_file_statall are then replaced by the zstat versions below.
@@ -15,12 +17,14 @@ __fs_file_statfield() {
         size|mtime|atime|ctime|mode|uid|gid|nlink) ;;
         *) return 2 ;;
     esac
-    local -a __fsf_v
+    local __fsf_v0
+    data.array.local __fsf_v
     zstat -L -A __fsf_v "+$1" -- "$2" 2>/dev/null || return 1
+    data.array.get __fsf_v 0 __fsf_v0 || return 1
     if [[ "$1" == mode ]]; then
-        shlibs.retvar "$3" "$(( [##8] __fsf_v[1] & 8#7777 ))"
+        shlibs.retvar "$3" "$(( [##8] __fsf_v0 & 8#7777 ))"
     else
-        shlibs.retvar "$3" "$__fsf_v[1]"
+        shlibs.retvar "$3" "$__fsf_v0"
     fi
 }
 
@@ -30,15 +34,24 @@ __fs_file_statall() {
     emulate -L zsh
     [[ -n "$1" ]] && [[ -e "$1" || -L "$1" ]] || return 1
     local -A __fst_h
-    local -a __fst_n
+    local __fst_n0
+    data.array.local __fst_n
     if [[ -n "$2" ]]; then
         zstat -H __fst_h -- "$1" 2>/dev/null || return 1
-        zstat -s -A __fst_n +uid -- "$1"; typeset -g __fst_user=$__fst_n[1]
-        zstat -s -A __fst_n +gid -- "$1"; typeset -g __fst_group=$__fst_n[1]
+        zstat -s -A __fst_n +uid -- "$1"
+        data.array.get __fst_n 0 __fst_n0 || return 1
+        typeset -g __fst_user=$__fst_n0
+        zstat -s -A __fst_n +gid -- "$1"
+        data.array.get __fst_n 0 __fst_n0 || return 1
+        typeset -g __fst_group=$__fst_n0
     else
         zstat -L -H __fst_h -- "$1" 2>/dev/null || return 1
-        zstat -L -s -A __fst_n +uid -- "$1"; typeset -g __fst_user=$__fst_n[1]
-        zstat -L -s -A __fst_n +gid -- "$1"; typeset -g __fst_group=$__fst_n[1]
+        zstat -L -s -A __fst_n +uid -- "$1"
+        data.array.get __fst_n 0 __fst_n0 || return 1
+        typeset -g __fst_user=$__fst_n0
+        zstat -L -s -A __fst_n +gid -- "$1"
+        data.array.get __fst_n 0 __fst_n0 || return 1
+        typeset -g __fst_group=$__fst_n0
     fi
     local -i __fst_m=$__fst_h[mode]
     case $(( (__fst_m >> 12) & 15 )) in

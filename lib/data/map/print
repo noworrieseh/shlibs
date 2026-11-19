@@ -56,14 +56,15 @@ __data_map_print() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     data.map.ismap "$1" || return 2
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
-    local __mpr_rest __mpr_entry
-    eval "__mpr_rest=\$${1}__tab"
+    local __mpr_n __mpr_i=0 __mpr_k
+    eval "__mpr_n=\${${1}__n:-0}"
     set -- "$1" "$2"
-    while [ -n "$__mpr_rest" ]; do
-        __mpr_rest=${__mpr_rest#"$__as_RS"}
-        __mpr_entry=${__mpr_rest%%"$__as_RS"*}
-        __mpr_rest=${__mpr_rest#"$__mpr_entry"}
-        set -- "$@" "${__mpr_entry%"$__as_US"*}"
+    while [ "$__mpr_i" -lt "$__mpr_n" ]; do
+        if eval "[ -n \"\${${1}__item${__mpr_i}_k+x}\" ]"; then
+            eval "__mpr_k=\$${1}__item${__mpr_i}_k"
+            set -- "$@" "$__mpr_k"
+        fi
+        __mpr_i=$((__mpr_i + 1))
     done
     __data_map_print_emit "$@"
 }

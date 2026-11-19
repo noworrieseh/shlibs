@@ -1,0 +1,57 @@
+# __json_refill RESTVAR MIDVAR BUFVAR MOREVAR TMP   the parser reads its text through a window: RESTVAR
+# is the part being parsed, the rest of the text waits in MIDVAR and BUFVAR (how is up to each file).
+# Each call moves the next piece to the end of RESTVAR, and sets MOREVAR to 1 when some text is
+# left, 0 when it is all in RESTVAR.  The parser tests MOREVAR, never the buffers: every expansion
+# of a variable copies it, and testing a 140 KB buffer once per token made the parse quadratic
+# (0.8 ms a test in bash 5).  __json_refill_end TMP is called when the parse is over.  Internal to
+# lib/json/_parse; the variable names are its own, checked locals, and TMP the name of a scratch
+# array of the document (DOC__jtmp).
+#
+# Portable default (sh): POSIX sh has no ${x:OFFSET:LENGTH}, and cutting the head off a string with
+# patterns costs more than it saves (in bash 3.2's POSIX mode, ${x#$q} with q 1024 `?`s took 3.4 ms on
+# 140 KB, and the head ${x%"$tail"} 0.9 s).  So the first call splits all of BUFVAR at its commas,
+# once, by field splitting (IFS=, with globbing off: shlibs.optionenable noglob) into the data.array TMP, and each call joins the
+# next pieces, with their commas, onto RESTVAR until it holds 512 characters (always one at least); MIDVAR is the index of
+# the next piece.  A space is added to the text first, so that a comma at its very end is not lost
+# (field splitting drops a last empty field).  A piece is as long as the text between two commas.
+shlibs.import shlibs.optionenable
+shlibs.import shlibs.optiondone
+shlibs.import data.array.fill
+shlibs.import data.array.get
+shlibs.import data.array.length
+shlibs.import data.array.undeclare
+
+__json_refill() {
+    local __jrf_rv=$1 __jrf_mv=$2 __jrf_bv=$3 __jrf_more=$4 __jrf_a=$5 __jrf_n __jrf_i __jrf_p __jrf_t __jrf_r IFS
+    if eval "[ -n \"\$$__jrf_bv\" ]"; then
+        eval "__jrf_r=\"\$$__jrf_bv \""
+        IFS=,
+        shlibs.optionenable noglob
+        set -- $__jrf_r
+        unset IFS
+        shlibs.optiondone
+        data.array.fill "$__jrf_a" "$@"
+        eval "$__jrf_bv= $__jrf_mv=0"
+    fi
+    eval "__jrf_i=\${$__jrf_mv:-0} __jrf_r=\$$__jrf_rv"
+    data.array.length "$__jrf_a" __jrf_n
+    # at least one piece: the parser also calls this when a string or number runs past the end of
+    # a window that is already long
+    __jrf_p=$__jrf_i
+    while [ "$__jrf_i" -lt "$__jrf_n" ] && { [ "$__jrf_i" = "$__jrf_p" ] || [ "${#__jrf_r}" -lt 512 ]; }; do
+        data.array.get "$__jrf_a" "$__jrf_i" __jrf_t
+        if [ "$__jrf_i" = 0 ]; then
+            __jrf_r=$__jrf_r$__jrf_t
+        else
+            __jrf_r=$__jrf_r,$__jrf_t
+        fi
+        __jrf_i=$((__jrf_i + 1))
+    done
+    eval "$__jrf_rv=\$__jrf_r $__jrf_mv=\$__jrf_i"
+    if [ "$__jrf_i" -lt "$__jrf_n" ]; then eval "$__jrf_more=1"; else eval "$__jrf_more=0"; fi
+}
+
+__json_refill_end() {
+    data.array.undeclare "$1" 2>/dev/null
+    return 0
+}

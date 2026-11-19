@@ -15,7 +15,8 @@ per-function files only import it. The certificate checks are lib/crypto/x509's 
 (`crypto.x509.verify_chain`, with a LEAFMAP that gives the leaf's key, and `crypto.x509.parse` for
 `-s`), and the signatures lib/crypto/sig's; the session's own parts are the Certificate message
 (`__net_tls_certificate_list`, into an array of hex DER certificates) and the CertificateVerify check
-(`__net_tls_certificate_verify`), which were in x509 until it got a public API.
+(`__net_tls_certificate_verify`), which were in x509 until it got a public API. `fetch.bash` reads the
+request and copies the response with `data.array.*`; `.zsh` sources it unchanged.
 
 It is bashcurl's `tls_bash.sh` (`tb_` became `__net_tls_`, `TB_ERR` `TLS_ERROR`), on lib/net
 (`net.tcp.open`, `net.tcp.recv`, `net.tcp.close`) and lib/crypto. `net.http.fetch -T bash` and `cmd.curl --tls bash` use
@@ -77,7 +78,10 @@ rewritten when it is loaded, the session is small enough (640 lines) to keep in 
 zsh's own tools where they make a difference:
 
 - **arrays by name**: `"${(@P)${:-$NAME[@]}}"` reads a caller's byte array whatever `ksh_arrays` is;
-  results go back with `set -A` (bytes never start with `-`) and `${(P)NAME::=VALUE}`.
+  results go back with `data.array.fill` (bytes never start with `-`) and `${(P)NAME::=VALUE}`.
+  `data.array.slice` copies arrays by name and `data.array.concat` appends one to the byte-array
+  writer, so it no longer needs a nameref. Working arrays in both `session.bash` and `session.zsh`
+  are `data.array` arrays, as AGENTS.md requires.
 - **options**: each function that indexes arrays sets `localoptions ksh_arrays c_precedences` (the
   offsets are 0-based); `__net_tls_wrap` adds `typeset_silent` and `unset` (the bash code's `set +u`).
 - **the HTTP scans**: `__net_tls_findcrlf` jumps to the next CR with the subscript flag

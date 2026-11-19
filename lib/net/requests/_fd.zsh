@@ -1,4 +1,7 @@
 
+ 
+shlibs.import data.array.local
+
 # See _fd.  zsh: exec {var}<FILE (a number above 9 before < or > is read as a command name), and
 # zselect from the zsh/zselect module for fdready.
 zmodload zsh/zselect 2>/dev/null
@@ -22,6 +25,6 @@ __net_requests_fdclose() {
 }
 
 __net_requests_fdready() {
-    local -a __nrq_fd_sel
+    data.array.local __nrq_fd_sel
     zselect -a __nrq_fd_sel -t 0 -r "$1" 2>/dev/null
 }

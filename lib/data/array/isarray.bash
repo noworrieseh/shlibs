@@ -27,6 +27,12 @@ elif (( BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4 )); then
         __data_array_ia_f=${__data_array_ia_f%% *}
         [[ $__data_array_ia_f == *a* ]]
     }
+elif (( BASH_VERSINFO[0] < 4 )); then
+    __data_array_isarray() {
+        (( $# == 1 )) || return 2
+        shlibs.isvarname "$1" || return 2
+        compgen -A arrayvar -X "!$1" >/dev/null
+    }
 else
     __data_array_isarray() {
         (( $# == 1 )) || return 2

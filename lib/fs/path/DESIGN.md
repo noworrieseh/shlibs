@@ -78,7 +78,7 @@ zsh's `$userdirs` is not used: on macOS it lists only `/etc/passwd`, not Directo
 
 | module | default | per-shell |
 |---|---|---|
-| `normpath` | string loop over components | `.zsh`: `${(s:/:)}` into an array stack, about 2× faster in zsh |
+| `normpath` | string loop over components | `.zsh`: `${(s:/:)}` into an array stack, about 1.5× faster in zsh |
 | `basename`, `dirname` | case loop | `.zsh`: `${1:t}` / `${1:h}`, about 2× faster in zsh |
 | `trimslash` | case loop | `.zsh`: extended glob `(/##)` |
 | `expanduser`, `realpath` | eval / `cd -P` | `.zsh`: see above |
@@ -90,6 +90,10 @@ whose `optionuse extglob` round trip cost more than the loop), and `abspath` now
 `normpath.zsh`.
 
 `path/__init__` imports `normpath` first; every module also imports what it uses at the top of its file.
+
+The zsh component stack is the one native array here: a version using `data.array.push`/`get`/`pop`/`join`
+measured 397 µs/call in zsh against 80 µs/call for `${(s:/:)}` with a native stack (the portable string
+loop measured 119 µs/call in the same zsh), so the native fast path stays.
 
 ## Fixed
 

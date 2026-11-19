@@ -98,6 +98,10 @@ default file has no array syntax.
 | `rand`, `random` | aliases of lib/rand (`SHLIBS_ALIAS`) | — |
 | all others | one file for every shell | — |
 
+`names.zsh` declares its working array with `data.array.local` (an alias for `local -a` in zsh), as
+AGENTS.md requires for arrays in `lib`; the portable defaults keep plain `local`, because there
+`data.array.local` makes a global proxy array.
+
 `__env_special` and `__env_cr` (a carriage return, from `$'\r'` with no process where the shell has it, else
 one `printf` when `set` is sourced) live in `set`; `unset`, `export`, `default`, `load`, `save` and `with`
 import it. Temporaries in the default files use a per-function prefix (`__eg_`, `__eld_`, `__ewt_` ...) and

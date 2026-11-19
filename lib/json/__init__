@@ -1,0 +1,35 @@
+
+# JSON documents in the shell (see DESIGN.md): read and write JSON text, and get, set and delete
+# values inside a document by a jq-like path.  Objects, arrays, strings, numbers, booleans and null,
+# nested to any depth.  A document is named, like a data.map, and lives in global variables until
+# json.free.  One file for every shell, POSIX code with no subshell or process.
+#
+# Usage:
+#   json.new <name> [object|array]           an empty document
+#   json.parse <name> <text>                 read JSON text into a document
+#   json.read <name> <file>                  read a JSON file (- for stdin)
+#   json.dump [-p] [-i N] [--tab] <name> [<path>] [<outvar>]   as JSON text (pretty with -p, -i, --tab)
+#   json.write [-p] [-i N] [--tab] <name> <file>               write to a file (- for stdout)
+#   json.get <name> <path> [<outvar>]       <outvar> becomes a json var: a reference to the value
+#                                            at <path>, sharing <name>'s storage (none: print it)
+#   json.value <name> [<path>] [<outvar>]    the text of a string, number, boolean or null
+#   json.copy <src> <dst>                    a deep, independent copy of a document or reference
+#   json.set [-s] <name> <path> <json>       store a value given as JSON (-s: a plain string)
+#   json.delete <name> <path>                remove a key or element
+#   json.has <name> <path>                   status 0 if the path exists
+#   json.type <name> <path> [<outvar>]       object array string number boolean null
+#   json.keys <name> <path> [<array>]        an object's keys in order (an array's indexes)
+#   json.length <name> <path> [<outvar>]     number of keys / elements / characters
+#   json.free <name>                         remove the document
+#
+# Paths: .  .key  .a.b  [0]  [-1]  ["any key"]  .list[2].name  and [] (append, json.set only).
+# Status: 0 ok; 1 the path (or file) is not there; 2 bad arguments, path or JSON.
+
+shlibs.log "Entered"
+
+for __json_init_i in new parse read dump write get value set delete has type keys length copy free; do
+    shlibs.import json.${__json_init_i}
+done
+unset __json_init_i
+
+shlibs.log "Done"

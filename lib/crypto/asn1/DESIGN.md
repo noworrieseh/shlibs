@@ -45,6 +45,15 @@ crypto.asn1.der_read SIG "$next" tag soff slen next     # INTEGER s
 - **Output variables are checked** (`shlibs.isvarname`), even though the x509 parser calls `der_read`
   about 70 times per certificate: about 60 us per call in bash 5 with the checks, and well under 1 ms
   of a certificate's parse.
+- **Arrays**: the `.bash` files (and their zsh porters) keep native byte arrays and native indexing
+  under the performance exception in AGENTS.md. They were changed to `data.array.length` /
+  `data.array.get` and measured with `test/run.sh -j 1 -v` (best of 3, 500 calls), then restored:
+  `der_read` went from 85 us to 254 us in bash 5 and 106 us to 248 us in zsh; `oid_text` went from
+  139 us to 730 us in bash 5 and 119 us to 581 us in zsh. Each call would add several
+  `data.array.*` calls plus a `retvar` for bytes that the native code reads in one subscript; the x509
+  parser calls `der_read` about 70 times per certificate. The portable defaults (bash 3.2, sh) already
+  convert through `crypto/util`'s `__crypto_na_in` and use native arrays throughout, so they are
+  unchanged.
 
 Tests: `test/unit/crypto/asn1` (short and long lengths, non-minimal and indefinite lengths, past the
 end, a high tag number; known OIDs and 2.999.3), in all four test shells.

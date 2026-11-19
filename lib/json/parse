@@ -1,0 +1,17 @@
+shlibs.import json._parse
+
+# json.parse NAME TEXT   read the JSON text TEXT (RFC 8259: one value of any type, with white space
+# around it) into the document NAME, made if it does not exist, replaced if it does.  Strings are
+# decoded (\uXXXX to UTF-8, surrogate pairs joined, a lone surrogate becomes U+FFFD), numbers are kept
+# as written, object keys keep their order, and a repeated key keeps its first place and its last
+# value.  Status 0; 2 for invalid JSON (a message on stderr says what and where; NAME is left as it
+# was), \u0000 in a string (a shell variable cannot hold it), a bad NAME, or a NAME that is some
+# other variable.
+#
+# One file for every shell: an iterative parser with no subshell (lib/json/_parse).  bash and zsh
+# read the text through a 4 KB window, so the time grows linearly with its length; POSIX sh has no
+# substring expansion and reads it whole (see DESIGN.md).
+__json_parse() {
+    [ $# -eq 2 ] || return 2
+    __json_load "$1" "$2" json.parse
+}

@@ -1,0 +1,48 @@
+shlibs.import json._walk
+shlibs.import json._dump
+
+# json.value NAME [PATH] [OUTVAR]   the text of the value at PATH (default `.`) in the document or
+# reference NAME: a string decoded, a number as written, true, false or null as those words.  In
+# OUTVAR, or printed with a newline; give PATH to give OUTVAR.  An object or array has no text value:
+# into OUTVAR it is status 2 (json.get gives a reference to it, json.dump its JSON text); without
+# OUTVAR it is printed as json.dump prints it, to show it.
+#   json.get d '.embed.arr[0]' r; json.value r          # 1
+#   json.value d '.embed.arr[0]' v                      # the same, into v
+# Assigning to an OUTVAR that is a reference drops the reference; one that is a document of its own
+# is refused.
+# Status 0; 1 when PATH does not exist (OUTVAR is emptied); 2 for an object or array into OUTVAR,
+# or a bad path, NAME or OUTVAR.
+#
+# One file for every shell.
+__json_value() {
+    [ $# -ge 1 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    local __jvl_s __jvl_p __jvl_k __jvl_e __jvl_v
+    __json_isdoc "$1" json.value __jvl_s || return 2
+    __json_walk "$__jvl_s" "$1" get "${2:-.}" json.value __jvl_p __jvl_k __jvl_e
+    case $? in
+        0) ;;
+        1)
+            if [ -n "$3" ]; then __json_unbind "$3" json.value || return 2; eval "$3="; fi
+            return 1
+            ;;
+        *) return 2 ;;
+    esac
+    case $__jvl_e in
+        s*) __jvl_v=${__jvl_e#s} ;;
+        n*) __jvl_v=${__jvl_e#n} ;;
+        t) __jvl_v=true ;;
+        f) __jvl_v=false ;;
+        z) __jvl_v=null ;;
+        *)
+            if [ -z "$3" ]; then
+                __json_encode "$__jvl_s" "$__jvl_e" '' ''
+                return 0
+            fi
+            printf 'json.value: %s is an object or array (json.get for a reference, json.dump for JSON text)\n' "${2:-.}" >&2
+            return 2
+            ;;
+    esac
+    if [ -n "$3" ]; then __json_unbind "$3" json.value || return 2; fi
+    shlibs.retvar "$3" "$__jvl_v"
+}

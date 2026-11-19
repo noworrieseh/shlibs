@@ -12,11 +12,9 @@ __str_rematch() {
         str.regex "$1" "$2" __str_rematch_x
         return
     fi
-    local -a __str_rematch_m
+    data.array.clear "$3"
+    data.array.push "$3" "$MATCH"
     # $match is unset, not empty, when REGEX has no groups, and "${match[@]}" would then give one
     # empty word
-    __str_rematch_m=("$MATCH")
-    (( ${#match} )) && __str_rematch_m+=("${match[@]}")
-    data.array.clear "$3"
-    data.array.push "$3" "${__str_rematch_m[@]}"
+    (( ${#match} )) && data.array.push "$3" "${match[@]}"
 }

@@ -1,0 +1,20 @@
+shlibs.import json._common
+
+# json.new NAME [object|array]   make NAME an empty JSON document: its root an empty object (the
+# default) or an empty array.  A document NAME is emptied first (everything in it is freed).
+# Status 0; 2 for a bad TYPE, a bad NAME, or a NAME that is already some other variable.
+#
+# One file for every shell.  A document is a set of global variables named after NAME (see
+# DESIGN.md), so it outlives the function that makes it: json.free removes it.
+__json_new() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    local __jnw_k __jnw_e
+    case ${2:-object} in
+        object) __jnw_k=o ;;
+        array) __jnw_k=a ;;
+        *) printf 'json.new: bad type: %s (object or array)\n' "$2" >&2; return 2 ;;
+    esac
+    __json_create "$1" json.new || return 2
+    __json_alloc "$1" "$__jnw_k" __jnw_e
+    eval "${1}__jr=\$__jnw_e"
+}

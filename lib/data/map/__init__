@@ -8,6 +8,7 @@
 #   data.map.local <name>                     a map local to the function (global in bash 3 and sh)
 #   data.map.get <name> <key> [<outvar>]
 #   data.map.set <name> <key> <value>
+#   data.map.get_fast / data.map.set_fast    the same without checks, for names your own code made
 #   data.map.delete <name> <key>
 #   data.map.keys <name> [<outvar>]
 #   data.map.values <name> [<outvar>]
@@ -31,7 +32,7 @@ case $SHLIBS_SHELL_INT in
     *) shlibs.import data.map.common ;;
 esac
 
-for __data_map_init_i in ismap get set delete keys values has equals istrue isfalse print global declare local undeclare clear readonly copy; do
+for __data_map_init_i in ismap get set get_fast set_fast delete keys values has equals istrue isfalse print global declare local undeclare clear readonly copy; do
     shlibs.import data.map.${__data_map_init_i}
 done
 unset __data_map_init_i   # a top-level loop variable would leak into the caller (and take the name "item")

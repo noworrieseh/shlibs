@@ -1,0 +1,17 @@
+shlibs.import json._parse
+shlibs.import fs.file.read
+
+# json.read NAME FILE   read the JSON file FILE (`-` for standard input) into the document NAME, as
+# json.parse does with text.  Status 0; 1 when FILE cannot be read (message); 2 for invalid JSON, a
+# bad NAME, or a NAME that is some other variable (NAME is then left as it was).
+#
+# One file for every shell: fs.file.read, then the parser of json.parse.
+__json_read() {
+    [ $# -eq 2 ] || return 2
+    local __jrd_t
+    if ! fs.file.read "$2" __jrd_t; then
+        printf 'json.read: cannot read %s\n' "$2" >&2
+        return 1
+    fi
+    __json_load "$1" "$__jrd_t" json.read
+}

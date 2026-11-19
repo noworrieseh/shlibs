@@ -49,5 +49,7 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   `{ cmd.cat REQ; :; } | openssl ...`); `-quiet` implies `-ign_eof`, so the end of the request does not
   close the connection before the reply. The pure-bash TLS 1.3 engine is lib/net/tls.
 
+`recv.zsh` keeps its working array in `data.array` form, as required for arrays in `lib`.
+
 Tests: `test/unit/net` (fixtures from `test/support/net.sh`: a Python TCP server; tests skip without
 python3, and the socket tests skip in sh).

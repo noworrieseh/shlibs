@@ -11,13 +11,17 @@
 #   data.array.clear <name>                   remove every element
 #   data.array.fill <name> [<value>...]       create or replace <name> with these elements
 #   data.array.copy <src> <dst>               copy <src> into a new array <dst>
+#   data.array.concat <name> <src>...         append the elements of <src>... to <name>
 #   data.array.length <name> [<outvar>]       number of elements
 #   data.array.get <name> <index> [<outvar>]  element at <index>; -1 is the last
 #   data.array.set <name> <index> <value>     store at <index>; <index> == length appends
+#   data.array.get_fast / data.array.set_fast  the same without checks (index 0..length), for your own arrays
 #   data.array.push <name> <value>...         append
 #   data.array.pop <name> [<outvar>]          remove the last element
 #   data.array.unshift <name> <value>...      insert at the front
 #   data.array.shift <name> [<outvar>]        remove the first element
+#   data.array.remove_at <name> <index> [<outvar>]  remove the element at <index>; -1 is the last
+#   data.array.insert_at <name> <index> <value>...  insert before <index>; <index> == length appends
 #   data.array.join <name> <sep> [<outvar>]   elements joined with <sep>
 #   data.array.reverse <name>                 reverse in place
 #   data.array.rmdups <name>                  remove duplicates, keeping the first of each
@@ -33,7 +37,7 @@
 
 shlibs.log "Entered"
 
-for __data_array_init_i in global declare local undeclare clear fill isarray length get set push pop unshift shift join reverse rmdups randelement sort copy repeat slice map; do
+for __data_array_init_i in global declare local undeclare clear fill isarray length get set get_fast set_fast push pop unshift shift remove_at insert_at join reverse rmdups randelement sort copy concat repeat slice map; do
     shlibs.import data.array.${__data_array_init_i}
 done
 unset __data_array_init_i   # a top-level loop variable would leak into the caller (and take the name "item")

@@ -1,21 +1,24 @@
 
-# optiondone   undo the last optionuse (see lib/shlibs/optionuse).  Status 1 if there is none.
+# shlibs.optiondone   put back the options of the last shlibs.optionenable or shlibs.optiondisable
+# (one group per call).  Status 1 if there is none.
 #
-# Portable default (POSIX sh): the stack is a string with one entry per line.
+# Portable default (POSIX sh): the stack is a string with one entry per line; the working values are
+# locals.
 __shlibs_optiondone() {
     [ -n "${__SHLIBS_OPT_STACK:-}" ] || return 1
-    __od_rest=${__SHLIBS_OPT_STACK%"
+    local __sod_rest __sod_last
+    __sod_rest=${__SHLIBS_OPT_STACK%"
 "}
-    __od_last=${__od_rest##*"
+    __sod_last=${__sod_rest##*"
 "}
-    case $__od_rest in
+    case $__sod_rest in
         *"
-"*) __SHLIBS_OPT_STACK="${__od_rest%"
+"*) __SHLIBS_OPT_STACK="${__sod_rest%"
 "*}
 " ;;
         *) __SHLIBS_OPT_STACK= ;;
     esac
-    eval "$__od_last"
+    eval "$__sod_last"
 }
 
 #optiondone() { __shlibs_optiondone "$@"; }
