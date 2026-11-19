@@ -1,4 +1,5 @@
 shlibs.import json._dump
+shlibs.import json.isdoc
 shlibs.import fs.file.write
 
 # json.write [OPTIONS] NAME FILE   write the document NAME to FILE (`-` for standard output) as JSON
@@ -10,16 +11,16 @@ shlibs.import fs.file.write
 # One file for every shell: the writer of json.dump, then fs.file.write.
 __json_write() {
     local __jwr_u __jwr_c __jwr_s __jwr_e __jwr_t
-    __json_fmtopts json.write __jwr_u __jwr_c "$@" || return 2
+    __json_fmtopts __jwr_u __jwr_c "$@" || return 2
     shift "$__jwr_c"
     [ $# -eq 2 ] || return 2
-    __json_isdoc "$1" json.write __jwr_s || return 2
+    json.isdoc -m "$1" __jwr_s || return 2
     __json_root "$1" "$__jwr_s" __jwr_e
     __json_encode "$__jwr_s" "$__jwr_e" "$__jwr_u" __jwr_t
     if [ "$2" = - ]; then
         printf '%s\n' "$__jwr_t"
     elif ! fs.file.write "$2" "$__jwr_t$__json_nl"; then
-        printf 'json.write: cannot write %s\n' "$2" >&2
+        __json_err="cannot write $2"; log.error "$__json_err"
         return 1
     fi
 }

@@ -1,0 +1,53 @@
+shlibs.import data.float._common
+
+__data_float_round() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __data_float_clear "$3"
+    local __dfr_s __dfr_d __dfr_e __dfr_mag __dfr_int __dfr_frac __dfr_keep= __dfr_drop __dfr_n __dfr_i=0 __dfr_c __dfr_inc __dfr_out
+    __data_float_parts "$1" __dfr_s __dfr_d __dfr_e || return 2
+    case $2 in ''|*[!0123456789]*) return 2 ;; esac
+    [ $2 -le 10000 ] || return 2
+    __data_float_format "" "$__dfr_d" "$__dfr_e" __dfr_mag
+    case $__dfr_mag in
+        *.*) __dfr_int=${__dfr_mag%%.*}; __dfr_frac=${__dfr_mag#*.} ;;
+        *) __dfr_int=$__dfr_mag; __dfr_frac= ;;
+    esac
+    __dfr_n=${#__dfr_frac}
+    if [ $2 -ge $__dfr_n ]; then
+        __dfr_keep=$__dfr_frac
+        while [ $__dfr_n -lt $2 ]; do
+            __dfr_keep=${__dfr_keep}0
+            __dfr_n=$((__dfr_n + 1))
+        done
+    else
+        while [ $__dfr_i -lt $2 ]; do
+            __dfr_keep=$__dfr_keep${__dfr_frac%"${__dfr_frac#?}"}
+            __dfr_frac=${__dfr_frac#?}
+            __dfr_i=$((__dfr_i + 1))
+        done
+        __dfr_drop=$__dfr_frac
+        __dfr_c=${__dfr_drop%"${__dfr_drop#?}"}
+        case $__dfr_c in
+            [56789]*|[56789])
+                if [ -z "$__dfr_keep" ]; then
+                    __data_float_big_add "$__dfr_int" 1 __dfr_inc
+                    __dfr_int=$__dfr_inc
+                else
+                    __data_float_big_add "$__dfr_keep" 1 __dfr_inc
+                    __dfr_keep=$__dfr_inc
+                    if [ ${#__dfr_keep} -gt $2 ]; then
+                        __dfr_keep=${__dfr_keep#?}
+                        __data_float_big_add "$__dfr_int" 1 __dfr_inc
+                        __dfr_int=$__dfr_inc
+                    fi
+                fi
+                ;;
+        esac
+        while [ ${#__dfr_keep} -lt $2 ]; do __dfr_keep=${__dfr_keep}0; done
+    fi
+    __dfr_out=$__dfr_int
+    [ $2 -gt 0 ] && __dfr_out=$__dfr_out.$__dfr_keep
+    [ "$__dfr_s" = - ] && __dfr_out=-$__dfr_out
+    __data_float_emit "$3" "$__dfr_out"
+}

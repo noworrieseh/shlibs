@@ -1,4 +1,5 @@
 shlibs.import json._walk
+shlibs.import json.isdoc
 shlibs.import data.array.fill
 
 # json.keys NAME PATH [ARRAY]   the keys of the object at PATH in the document NAME, in their order,
@@ -13,8 +14,8 @@ __json_keys() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
     local __jks_s __jks_p __jks_k __jks_e __jks_n __jks_i=0 __jks_t
-    __json_isdoc "$1" json.keys __jks_s || return 2
-    __json_walk "$__jks_s" "$1" get "$2" json.keys __jks_p __jks_k __jks_e || return
+    json.isdoc -m "$1" __jks_s || return 2
+    __json_walk "$__jks_s" "$1" get "$2" __jks_p __jks_k __jks_e || return
     case $__jks_e in
         o*)
             if [ -n "$3" ]; then
@@ -42,6 +43,6 @@ __json_keys() {
                 printf '%s\n' "$@"
             fi
             ;;
-        *) printf 'json.keys: %s is not an object or array\n' "$2" >&2; return 2 ;;
+        *) __json_err="$2 is not an object or array"; log.error "$__json_err"; return 2 ;;
     esac
 }

@@ -1,0 +1,29 @@
+
+shlibs.import data.map.get data.map.set json.read json.lasterror net.requests._util net.requests._conn
+
+# net.requests.json RESP DOC   Response.json(): read the body of the response RESP into the json
+# document DOC (lib/json; made, or replaced when it is one), as json.read does, so the values are
+# read with json.get, json.value, json.keys ...
+# Status 0; 1 when RESP has no body (a failed request, or one released); 2 when RESP is not a
+# response, DOC is a bad name or some other variable, or the body is not JSON (an empty body
+# included, as in requests): then RESP's error_type is JSONDecodeError and its error says what is
+# wrong and where (json.read's message, from json.lasterror; json.read has logged it too, with
+# log.error), and DOC is left as it was.
+__net_requests_json() {
+    [ $# -eq 2 ] || return 2
+    __net_requests_istype "$1" response || return 2
+    local __nrq_js_f __nrq_js_rc=0 __nrq_js_m
+    data.map.get "$1" body __nrq_js_f
+    [ -n "$__nrq_js_f" ] && [ -f "$__nrq_js_f" ] || return 1
+    json.read "$2" "$__nrq_js_f" || __nrq_js_rc=$?
+    if [ "$__nrq_js_rc" = 2 ]; then
+        json.lasterror __nrq_js_m
+        case $__nrq_js_m in
+            'invalid JSON: '*)
+                data.map.set "$1" error_type JSONDecodeError
+                data.map.set "$1" error "${__nrq_js_m#invalid JSON: }"
+                ;;
+        esac
+    fi
+    return "$__nrq_js_rc"
+}

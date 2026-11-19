@@ -1,0 +1,187 @@
+shlibs.import data.float._common
+
+__data_float_ieee_scale2() {
+    local __dfsc_cur=$1 __dfsc_next __dfsc_i=0
+    while [ $__dfsc_i -lt $2 ]; do
+        __data_float_big_mulsmall "$__dfsc_cur" 2 __dfsc_next
+        __dfsc_cur=$__dfsc_next
+        __dfsc_i=$((__dfsc_i + 1))
+    done
+    shlibs.retvar "$3" "$__dfsc_cur"
+}
+
+__data_float_ieee_encode() {
+    local __dfi_x=$1 __dfi_width=$2 __dfi_sign= __dfi_d __dfi_e __dfi_mantbits __dfi_expbits __dfi_bias __dfi_emax __dfi_emin
+    local __dfi_num __dfi_den=1 __dfi_q __dfi_c __dfi_exp=0 __dfi_target __dfi_k __dfi_n2 __dfi_den2 __dfi_q2 __dfi_rem __dfi_mant __dfi_expfield __dfi_bits __dfi_hi __dfi_lo
+    if [ $__dfi_width -eq 32 ]; then
+        __dfi_mantbits=23; __dfi_expbits=8; __dfi_bias=127; __dfi_emax=127; __dfi_emin=-126
+    else
+        __dfi_mantbits=52; __dfi_expbits=11; __dfi_bias=1023; __dfi_emax=1023; __dfi_emin=-1022
+    fi
+    case $__dfi_x in
+        -*|+*) __dfi_sign=${__dfi_x%"${__dfi_x#?}"} ;;
+        *) __dfi_sign= ;;
+    esac
+    case ${__dfi_x#[+-]} in
+        nan)
+            if [ $__dfi_width -eq 32 ]; then shlibs.retvar "$3" 7fc00000; else shlibs.retvar "$3" 7ff8000000000000; fi
+            return 0
+            ;;
+        inf)
+            if [ $__dfi_width -eq 32 ]; then
+                [ "$__dfi_sign" = - ] && shlibs.retvar "$3" ff800000 || shlibs.retvar "$3" 7f800000
+            else
+                [ "$__dfi_sign" = - ] && shlibs.retvar "$3" fff0000000000000 || shlibs.retvar "$3" 7ff0000000000000
+            fi
+            return 0
+            ;;
+    esac
+    __data_float_parts "$__dfi_x" __dfi_sign __dfi_d __dfi_e || return 2
+    if [ "$__dfi_d" = 0 ]; then
+        if [ $__dfi_width -eq 32 ]; then
+            [ "$__dfi_sign" = - ] && shlibs.retvar "$3" 80000000 || shlibs.retvar "$3" 00000000
+        else
+            [ "$__dfi_sign" = - ] && shlibs.retvar "$3" 8000000000000000 || shlibs.retvar "$3" 0000000000000000
+        fi
+        return 0
+    fi
+    if [ $__dfi_e -ge 0 ]; then
+        __data_float_scale10 "$__dfi_d" "$__dfi_e" __dfi_num
+    else
+        __dfi_num=$__dfi_d
+        __data_float_scale10 1 $((0 - __dfi_e)) __dfi_den
+    fi
+    __data_float_big_cmp "$__dfi_num" "$__dfi_den" __dfi_c
+    if [ $__dfi_c -lt 0 ]; then
+        __dfi_q=$__dfi_den
+        while :; do
+            __data_float_big_cmp "$__dfi_num" "$__dfi_q" __dfi_c
+            [ $__dfi_c -ge 0 ] && break
+            __data_float_big_mulsmall "$__dfi_num" 2 __dfi_num
+            __dfi_exp=$((__dfi_exp - 1))
+        done
+    else
+        while :; do
+            __data_float_big_mulsmall "$__dfi_den" 2 __dfi_n2
+            __data_float_big_cmp "$__dfi_num" "$__dfi_n2" __dfi_c
+            [ $__dfi_c -lt 0 ] && break
+            __dfi_den=$__dfi_n2
+            __dfi_exp=$((__dfi_exp + 1))
+        done
+    fi
+    if [ $__dfi_exp -gt $__dfi_emax ]; then
+        if [ $__dfi_width -eq 32 ]; then
+            [ "$__dfi_sign" = - ] && shlibs.retvar "$3" ff800000 || shlibs.retvar "$3" 7f800000
+        else
+            [ "$__dfi_sign" = - ] && shlibs.retvar "$3" fff0000000000000 || shlibs.retvar "$3" 7ff0000000000000
+        fi
+        return 0
+    fi
+    __dfi_target=$__dfi_exp
+    [ $__dfi_target -lt $__dfi_emin ] && __dfi_target=$__dfi_emin
+    if [ $__dfi_exp -lt $__dfi_emin ]; then
+        __dfi_k=$((__dfi_mantbits + __dfi_exp - __dfi_emin))
+    else
+        __dfi_k=$__dfi_mantbits
+    fi
+    if [ $__dfi_k -ge 0 ]; then
+        __data_float_ieee_scale2 "$__dfi_num" "$__dfi_k" __dfi_n2
+        __dfi_den2=$__dfi_den
+    else
+        __dfi_n2=$__dfi_num
+        __data_float_ieee_scale2 "$__dfi_den" $((0 - __dfi_k)) __dfi_den2
+    fi
+    __data_float_big_divmod "$__dfi_n2" "$__dfi_den2" __dfi_q2 __dfi_rem
+    __data_float_roundquot "$__dfi_q2" "$__dfi_rem" "$__dfi_den2" __dfi_q2
+    __data_float_big_toint "$__dfi_q2" __dfi_mant
+    if [ $__dfi_target -eq $__dfi_emin ] && [ $__dfi_exp -lt $__dfi_emin ]; then
+        if [ $__dfi_mant -eq $((1 << __dfi_mantbits)) ]; then
+            __dfi_expfield=1
+            __dfi_mant=0
+        else
+            __dfi_expfield=0
+        fi
+    else
+        if [ $__dfi_mant -eq $((1 << (__dfi_mantbits + 1))) ]; then
+            __dfi_mant=$((1 << __dfi_mantbits))
+            __dfi_exp=$((__dfi_exp + 1))
+            [ $__dfi_exp -gt $__dfi_emax ] && {
+                if [ $__dfi_width -eq 32 ]; then
+                    [ "$__dfi_sign" = - ] && shlibs.retvar "$3" ff800000 || shlibs.retvar "$3" 7f800000
+                else
+                    [ "$__dfi_sign" = - ] && shlibs.retvar "$3" fff0000000000000 || shlibs.retvar "$3" 7ff0000000000000
+                fi
+                return 0
+            }
+        fi
+        __dfi_expfield=$((__dfi_exp + __dfi_bias))
+        __dfi_mant=$((__dfi_mant - (1 << __dfi_mantbits)))
+    fi
+    if [ $__dfi_width -eq 32 ]; then
+        __dfi_bits=$(( (__dfi_expfield << 23) | __dfi_mant ))
+        [ "$__dfi_sign" = - ] && __dfi_bits=$((__dfi_bits | 0x80000000))
+        shlibs.printf "$3" '%08x' "$__dfi_bits"
+    else
+        __dfi_hi=$(( (__dfi_expfield << 20) | (__dfi_mant >> 32) ))
+        __dfi_lo=$(( __dfi_mant & 0xffffffff ))
+        [ "$__dfi_sign" = - ] && __dfi_hi=$((__dfi_hi | 0x80000000))
+        shlibs.printf "$3" '%08x%08x' "$__dfi_hi" "$__dfi_lo"
+    fi
+}
+
+__data_float_ieee_decode() {
+    local __dfi_hex=$1 __dfi_width=$2 __dfi_sign=0 __dfi_expfield __dfi_mant __dfi_bits __dfi_hi __dfi_lo __dfi_mantbits __dfi_bias __dfi_emin __dfi_maxexp __dfi_sig __dfi_e __dfi_k __dfi_n __dfi_p __dfi_e10 __dfi_d __dfi_s
+    if [ $__dfi_width -eq 32 ]; then
+        __dfi_mantbits=23; __dfi_bias=127; __dfi_emin=-126; __dfi_maxexp=255
+    else
+        __dfi_mantbits=52; __dfi_bias=1023; __dfi_emin=-1022; __dfi_maxexp=2047
+    fi
+    case $__dfi_hex in
+        *[!0123456789abcdefABCDEF]*|'') return 2 ;;
+    esac
+    if [ $__dfi_width -eq 32 ]; then
+        [ ${#__dfi_hex} -eq 8 ] || return 2
+        __dfi_bits=$((0x$__dfi_hex))
+        __dfi_sign=$((__dfi_bits >> 31))
+        __dfi_expfield=$(( (__dfi_bits >> 23) & 255 ))
+        __dfi_mant=$((__dfi_bits & 0x7fffff))
+    else
+        [ ${#__dfi_hex} -eq 16 ] || return 2
+        __dfi_hi=$((0x${__dfi_hex%????????}))
+        __dfi_lo=$((0x${__dfi_hex#????????}))
+        __dfi_sign=$((__dfi_hi >> 31))
+        __dfi_expfield=$(( (__dfi_hi >> 20) & 2047 ))
+        __dfi_mant=$(( ((__dfi_hi & 0xfffff) << 32) | __dfi_lo ))
+    fi
+    if [ $__dfi_expfield -eq $__dfi_maxexp ]; then
+        if [ $__dfi_mant -eq 0 ]; then
+            [ $__dfi_sign -eq 1 ] && shlibs.retvar "$3" -inf || shlibs.retvar "$3" inf
+        else
+            shlibs.retvar "$3" nan
+        fi
+        return 0
+    fi
+    if [ $__dfi_expfield -eq 0 ]; then
+        if [ $__dfi_mant -eq 0 ]; then
+            [ $__dfi_sign -eq 1 ] && shlibs.retvar "$3" -0 || shlibs.retvar "$3" 0
+            return 0
+        fi
+        __dfi_sig=$__dfi_mant
+        __dfi_e=$((__dfi_emin - __dfi_mantbits))
+    else
+        __dfi_sig=$(( (1 << __dfi_mantbits) + __dfi_mant ))
+        __dfi_e=$((__dfi_expfield - __dfi_bias - __dfi_mantbits))
+    fi
+    if [ $__dfi_e -ge 0 ]; then
+        __data_float_ieee_scale2 "$__dfi_sig" "$__dfi_e" __dfi_n
+        __dfi_e10=0
+    else
+        __dfi_k=$((0 - __dfi_e))
+        __data_float_big_pow 5 "$__dfi_k" __dfi_p
+        __data_float_big_mul "$__dfi_sig" "$__dfi_p" __dfi_n
+        __dfi_e10=$((0 - __dfi_k))
+    fi
+    [ $__dfi_sign -eq 1 ] && __dfi_s=- || __dfi_s=
+    __data_float_normparts "$__dfi_s" "$__dfi_n" "$__dfi_e10" __dfi_s __dfi_n __dfi_e10
+    __data_float_format "$__dfi_s" "$__dfi_n" "$__dfi_e10" "$3"
+}

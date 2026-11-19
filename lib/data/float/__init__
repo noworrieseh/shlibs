@@ -1,0 +1,25 @@
+
+# lib/data/float: floating numbers as decimal text and IEEE-754 bits/bytes
+
+# --- shared helpers ---
+shlibs.import data.float._bigint
+shlibs.import data.float._common
+shlibs.import data.float._ieee
+
+# --- decimal arithmetic ---
+shlibs.import data.float.isvalid
+shlibs.import data.float.normalize
+shlibs.import data.float.compare
+shlibs.import data.float.add
+shlibs.import data.float.sub
+shlibs.import data.float.mul
+shlibs.import data.float.div
+shlibs.import data.float.round
+shlibs.import data.float.abs
+shlibs.import data.float.neg
+
+# --- IEEE-754 conversion ---
+shlibs.import data.float.tobits
+shlibs.import data.float.frombits
+shlibs.import data.float.tobytes
+shlibs.import data.float.frombytes

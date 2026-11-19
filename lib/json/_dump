@@ -93,23 +93,23 @@ __json_encode() {
     shlibs.retvar "$4" "$__jd_out$__jd_mid$__jd_part"
 }
 
-# __json_fmtopts FUNC UNITVAR COUNTVAR ARG...   read the writer's options from the front of ARG...:
+# __json_fmtopts UNITVAR COUNTVAR ARG...   read the writer's options from the front of ARG...:
 #   -p, --pretty      pretty-print, indented by 2 spaces
 #   -i N, --indent N  pretty-print, indented by N spaces (0 to 16; 0 is compact)
 #   --tab             pretty-print, indented by tabs
 #   --                end of the options
 # The indent unit (empty for compact) goes in UNITVAR and the number of words read in COUNTVAR, for
-# the caller to shift.  Status 0; 2 for a bad option (message from FUNC).
+# the caller to shift.  Status 0; 2 for a bad option (logged).
 __json_fmtopts() {
-    local __jfo_f=$1 __jfo_uv=$2 __jfo_cv=$3 __jfo_u= __jfo_c=0 __jfo_n
-    shift 3
+    local __jfo_uv=$1 __jfo_cv=$2 __jfo_u= __jfo_c=0 __jfo_n
+    shift 2
     while [ $# -gt 0 ]; do
         __jfo_n=
         case $1 in
             -p|--pretty) __jfo_u='  ' ;;
             --tab) __jfo_u=$__json_tab ;;
             -i|--indent)
-                [ $# -ge 2 ] || { printf '%s: %s needs a number\n' "$__jfo_f" "$1" >&2; return 2; }
+                [ $# -ge 2 ] || { __json_err="$1 needs a number"; log.error "$__json_err"; return 2; }
                 __jfo_n=$2
                 shift
                 __jfo_c=$((__jfo_c + 1))
@@ -117,13 +117,13 @@ __json_fmtopts() {
             -i*) __jfo_n=${1#-i} ;;
             --indent=*) __jfo_n=${1#--indent=} ;;
             --) __jfo_c=$((__jfo_c + 1)); break ;;
-            -?*) printf '%s: unknown option: %s\n' "$__jfo_f" "$1" >&2; return 2 ;;
+            -?*) __json_err="unknown option: $1"; log.error "$__json_err"; return 2 ;;
             *) break ;;
         esac
         if [ -n "$__jfo_n" ]; then
             case $__jfo_n in
                 [0-9]|1[0-6]) ;;
-                *) printf '%s: bad indent: %s (0 to 16)\n' "$__jfo_f" "$__jfo_n" >&2; return 2 ;;
+                *) __json_err="bad indent: $__jfo_n (0 to 16)"; log.error "$__json_err"; return 2 ;;
             esac
             __jfo_u=
             while [ "$__jfo_n" -gt 0 ]; do

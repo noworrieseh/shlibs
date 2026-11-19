@@ -1,4 +1,5 @@
 shlibs.import json._common
+shlibs.import json.isdoc
 
 # json.copy SRC DST   DST becomes an independent deep copy of the document SRC: changing one never
 # changes the other.  SRC may be a reference (from json.get), so `json.get D .a.b r; json.copy r E`
@@ -10,13 +11,13 @@ shlibs.import json._common
 __json_copy() {
     [ $# -eq 2 ] || return 2
     local __jcp_s __jcp_e __jcp_n
-    __json_isdoc "$1" json.copy __jcp_s || return 2
+    json.isdoc -m "$1" __jcp_s || return 2
     if [ "$1" = "$2" ]; then
-        printf 'json.copy: %s cannot be copied onto itself\n' "$1" >&2
+        __json_err="$1 cannot be copied onto itself"; log.error "$__json_err"
         return 2
     fi
     __json_root "$1" "$__jcp_s" __jcp_e
-    __json_create "$2" json.copy || return 2
+    __json_create "$2" || return 2
     __json_copytree "$__jcp_s" "$__jcp_e" "$2" __jcp_n
     eval "${2}__jr=\$__jcp_n"
 }

@@ -43,6 +43,8 @@ with a newline. `PATH` is described below.
 | `json.type NAME PATH [OUTVAR]` | `object` `array` `string` `number` `boolean` `null` |
 | `json.keys NAME PATH [ARRAY]` | an object's keys in order (an array's indexes) into the `data.array` ARRAY (created or replaced), or printed one per line |
 | `json.length NAME PATH [OUTVAR]` | the number of keys or elements, a string's characters (`${#s}`, in the current locale), 0 for null; status 2 for a number or boolean |
+| `json.isdoc [-m] NAME [DOCVAR]` | status 0 when NAME is a document or a valid reference, 1 when not (another variable, nothing, a stale reference), 2 for a bad name. DOCVAR gets the document whose data NAME uses (NAME itself, or the document a reference points into). Silent, unless `-m`: then a failure is logged (`log.error`) and kept for `json.lasterror`. Every `json.*` function that takes a document starts with it (`json.isdoc -m "$1" S || return 2`): the check has one implementation, the public one |
+| `json.lasterror [OUTVAR]` | the message of the last failure that logged one (printed without OUTVAR); status 2 for a bad OUTVAR |
 | `json.free NAME` | remove the document and everything in it; for a reference, only the reference |
 
 Writer options (`json.dump`, `json.write`): `-p` / `--pretty` (2 spaces per level), `-i N` / `--indent N` /
@@ -53,9 +55,15 @@ empty containers.
 
 Status, as in the rest of shlibs: 0 ok; 1 not there (a path that does not exist, a file that cannot
 be read or written), with OUTVAR emptied; 2 bad arguments: a bad option, path, document name or
-OUTVAR, invalid JSON, a key or index on a value that has none (in `json.set`). A message on stderr
-(`json.parse: invalid JSON: expected a value at: ,3]`) says what went wrong; nothing is changed when
-a call fails.
+OUTVAR, invalid JSON, a key or index on a value that has none (in `json.set`). A message says what went wrong; nothing is changed when a call fails.
+
+Messages go through `log.error` (lib/log), as GUIDE.md asks: `ERROR __json_decode: invalid JSON:
+expected a value at: ,3]` on stderr by default, routed or silenced by `SHLIBS_LOG` (`SHLIBS_LOG=off`,
+`json=off`). The caller named is the function that found the problem, often an internal one
+(`__json_walk`, `__json_decode`); under the sh target there is no caller. Each message is also kept,
+without the level and caller, in `__json_err`, which `json.lasterror [OUTVAR]` gives: code that
+handles a failure itself reads it there (net.requests.json makes it the response's `error`). It is
+the last failure's, and a success does not clear it.
 
 ### Paths
 
@@ -166,8 +174,8 @@ holding the bytes 0x1E or 0x1F too, and `_store` escaped those; `data.map` handl
 | file | what |
 |---|---|
 | `__init__` | imports every module |
-| `new` `parse` `read` `dump` `write` `get` `value` `set` `delete` `has` `type` `keys` `length` `copy` `free` | the public functions, one file each, for every shell |
-| `_common` | constants; documents and references (`__json_isdoc`, `__json_root`, `__json_isref`, `__json_unbind`, `__json_mkref`, `__json_create`); containers (`__json_alloc`, `__json_release`: free a subtree, `__json_copytree`, `__json_put`); string decoding (`__json_str`, `__json_utf8`) and escaping (`__json_quote`) |
+| `new` `parse` `read` `dump` `write` `get` `value` `set` `delete` `has` `type` `keys` `length` `copy` `isdoc` `lasterror` `free` | the public functions, one file each, for every shell; the others call `json.isdoc` for the document check |
+| `_common` | constants; documents and references (`__json_root`, `__json_isref`, `__json_unbind`, `__json_mkref`, `__json_create`); containers (`__json_alloc`, `__json_release`: free a subtree, `__json_copytree`, `__json_put`); string decoding (`__json_str`, `__json_utf8`) and escaping (`__json_quote`) |
 | `_store`, `_store.zsh` | containers (above) |
 | `_parse` | the reader, `__json_decode`, and `__json_load` (parse into a document, keeping the old content until it succeeds) |
 | `_refill`, `_refill.bash`, `_refill.zsh` | the reader's input window (below) |

@@ -23,6 +23,10 @@ shlibs.import shlibs.isvarname
 shlibs.import shlibs.printf
 shlibs.import str.ord
 shlibs.import json._store
+shlibs.import log.error
+
+# __json_err: the message of the last failure that logged one (json.lasterror)
+__json_err=
 
 # constants (set once at load)
 __json_nl='
@@ -32,30 +36,6 @@ shlibs.printf __json_cr '\r'
 shlibs.printf __json_bs '\b'
 shlibs.printf __json_ff '\f'
 __json_ws=" $__json_tab$__json_nl$__json_cr"     # JSON's white space
-
-# __json_isdoc NAME FUNC [SVAR]   status 0 when NAME is a document or a reference, with its owner
-# (the storage name) in SVAR; else a message from FUNC and status 2.  A reference whose slot is
-# gone (its document freed, its parent deleted or replaced, its key deleted, its index past the end)
-# is refused ("stale reference").
-__json_isdoc() {
-    local __jid_s __jid_e
-    if ! shlibs.isvarname "$1"; then
-        printf '%s: bad document name: %s\n' "$2" "$1" >&2
-        return 2
-    fi
-    eval "__jid_s=\${${1}__jo-}"
-    if [ -z "$__jid_s" ]; then
-        printf '%s: %s is not a json document\n' "$2" "$1" >&2
-        return 2
-    fi
-    if [ "$__jid_s" != "$1" ]; then
-        if eval "[ -z \"\${${__jid_s}__jn+x}\" ]" || ! __json_root "$1" "$__jid_s" __jid_e; then
-            printf '%s: %s is a stale reference (what it pointed to is gone)\n' "$2" "$1" >&2
-            return 2
-        fi
-    fi
-    [ -z "$3" ] || eval "$3=\$__jid_s"
-}
 
 # __json_root NAME S ENCVAR   the encoded root value of the document or reference NAME, whose owner
 # is S, in ENCVAR.  For a reference it is read from its slot.  Status 1 (ENCVAR empty) when the slot
@@ -84,7 +64,7 @@ __json_isref() {
     [ -n "$__jir_s" ] && [ "$__jir_s" != "$1" ]
 }
 
-# __json_unbind NAME FUNC   free NAME to be assigned: a reference is dropped (its variables unset;
+# __json_unbind NAME   free NAME to be assigned: a reference is dropped (its variables unset;
 # what it points to is not touched); a document of its own is refused (message, status 2), so data is
 # never thrown away by an assignment; anything else is left alone.
 __json_unbind() {
@@ -92,25 +72,25 @@ __json_unbind() {
     eval "__jub_s=\${${1}__jo-}"
     [ -n "$__jub_s" ] || return 0
     if [ "$__jub_s" = "$1" ]; then
-        printf '%s: %s is a json document (json.free it first)\n' "$2" "$1" >&2
+        __json_err="$1 is a json document (json.free it first)"; log.error "$__json_err"
         return 2
     fi
     eval "unset ${1}__jo ${1}__jp ${1}__jk"
 }
 
-# __json_mkref NAME S PARENT KEY FUNC   make NAME a reference to the slot PARENT KEY of the document S
+# __json_mkref NAME S PARENT KEY   make NAME a reference to the slot PARENT KEY of the document S
 # (PARENT empty: its root); NAME's own value is emptied.  Status 2 when NAME is a document of its own.
 __json_mkref() {
-    __json_unbind "$1" "$5" || return 2
+    __json_unbind "$1" || return 2
     eval "$1= ${1}__jo=\$2 ${1}__jp=\$3 ${1}__jk=\$4"
 }
 
-# __json_create NAME FUNC   make NAME an empty document of its own (root null).  A document NAME is
+# __json_create NAME   make NAME an empty document of its own (root null).  A document NAME is
 # emptied first (its counter is kept, so old ids are never reused); a reference NAME stops being one
 # (what it pointed to is not touched); a NAME that is some other variable with a value is refused
 # (message, status 2); an empty one is used.
 __json_create() {
-    shlibs.isvarname "$1" || { printf '%s: bad document name: %s\n' "$2" "$1" >&2; return 2; }
+    shlibs.isvarname "$1" || { __json_err="bad document name: $1"; log.error "$__json_err"; return 2; }
     local __jcr_r __jcr_s __jcr_n=0
     eval "__jcr_s=\${${1}__jo-}"
     if [ "$__jcr_s" = "$1" ]; then
@@ -121,7 +101,7 @@ __json_create() {
     elif eval "[ -n \"\${${1}-}\" ]"; then
         # a variable with a value is someone's data; an empty one (a `local r`, which bash 5 leaves
         # unset and bash 3.2, zsh and sh set to empty) is free
-        printf '%s: %s is already a variable\n' "$2" "$1" >&2
+        __json_err="$1 is already a variable"; log.error "$__json_err"
         return 2
     fi
     __json_s_init "$1"

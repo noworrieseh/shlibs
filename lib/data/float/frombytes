@@ -1,0 +1,32 @@
+shlibs.import data.float._ieee
+shlibs.import data.bytes.tohex
+shlibs.import data.array.reverse
+
+__data_float_frombytes() {
+    [ $# -ge 2 ] && [ $# -le 4 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    case $2 in 32|64) ;; *) return 2 ;; esac
+    local __dff_endian=be __dff_out= __dff_hex __dff_n
+    if [ $# -eq 4 ]; then
+        __dff_endian=$3
+        __dff_out=$4
+    elif [ $# -eq 3 ]; then
+        case $3 in
+            be|le) __dff_endian=$3 ;;
+            *) __dff_out=$3 ;;
+        esac
+    fi
+    case $__dff_endian in be|le) ;; *) return 2 ;; esac
+    [ -z "$__dff_out" ] || shlibs.isvarname "$__dff_out" || return 2
+    __data_float_clear "$__dff_out"
+    data.bytes.tohex "$1" __dff_hex || return 2
+    __dff_n=$(($2 / 4))
+    [ ${#__dff_hex} -eq $__dff_n ] || return 1
+    if [ "$__dff_endian" = le ]; then
+        data.array.reverse "$1" || return 2
+        data.bytes.tohex "$1" __dff_hex || return 2
+        data.array.reverse "$1" || return 2
+    fi
+    __data_float_ieee_decode "$__dff_hex" "$2" __dff_hex || return $?
+    __data_float_emit "$__dff_out" "$__dff_hex"
+}

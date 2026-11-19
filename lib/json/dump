@@ -1,4 +1,5 @@
 shlibs.import json._walk
+shlibs.import json.isdoc
 shlibs.import json._dump
 
 # json.dump [OPTIONS] NAME [PATH] [OUTVAR]   the document NAME, or the value at PATH in it (default
@@ -15,12 +16,12 @@ shlibs.import json._dump
 # One file for every shell: an iterative writer with no subshell (lib/json/_dump).
 __json_dump() {
     local __jdp_u __jdp_c __jdp_s __jdp_p __jdp_k __jdp_e
-    __json_fmtopts json.dump __jdp_u __jdp_c "$@" || return 2
+    __json_fmtopts __jdp_u __jdp_c "$@" || return 2
     shift "$__jdp_c"
     [ $# -ge 1 ] && [ $# -le 3 ] || return 2
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
-    __json_isdoc "$1" json.dump __jdp_s || return 2
-    __json_walk "$__jdp_s" "$1" get "${2:-.}" json.dump __jdp_p __jdp_k __jdp_e
+    json.isdoc -m "$1" __jdp_s || return 2
+    __json_walk "$__jdp_s" "$1" get "${2:-.}" __jdp_p __jdp_k __jdp_e
     case $? in
         0) ;;
         1) [ -z "$3" ] || eval "$3="; return 1 ;;

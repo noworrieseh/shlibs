@@ -59,7 +59,7 @@ test_invalid_json_is_refused() {
 test_the_message_says_what_and_where() {
     run "json.parse D '{\"a\":[1,2 3]}'"
     assert_eq 2 "$RC"
-    assert_contains "$ERR" "json.parse: invalid JSON: expected ',' or a closing bracket at: 3]}"
+    assert_contains "$ERR" "invalid JSON: expected ',' or a closing bracket at: 3]}"
 }
 
 test_a_failed_parse_leaves_the_document_as_it_was() {

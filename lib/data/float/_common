@@ -1,0 +1,174 @@
+shlibs.import data.float._bigint
+
+__data_float_parse() {
+    local __dfp_x=$1 __dfp_sign= __dfp_rest __dfp_mant __dfp_exp __dfp_edigits __dfp_esign= __dfp_e=0 __dfp_int __dfp_frac= __dfp_d
+    case $__dfp_x in
+        -*) __dfp_sign=-; __dfp_rest=${__dfp_x#-} ;;
+        +*) __dfp_rest=${__dfp_x#+} ;;
+        *) __dfp_rest=$__dfp_x ;;
+    esac
+    case $__dfp_rest in ''|*[!0123456789.eE+-]*) return 2 ;; esac
+    case $__dfp_rest in *[eE]*[eE]*) return 2 ;; esac
+    case $__dfp_rest in
+        *[eE]*)
+            __dfp_mant=${__dfp_rest%%[eE]*}
+            __dfp_exp=${__dfp_rest#*[eE]}
+            case $__dfp_exp in
+                -*) __dfp_esign=-; __dfp_edigits=${__dfp_exp#-} ;;
+                +*) __dfp_edigits=${__dfp_exp#+} ;;
+                *) __dfp_edigits=$__dfp_exp ;;
+            esac
+            case $__dfp_edigits in ''|*[!0123456789]*) return 2 ;; esac
+            __dfp_edigits=${__dfp_edigits#"${__dfp_edigits%%[!0]*}"}
+            __dfp_edigits=${__dfp_edigits:-0}
+            [ ${#__dfp_edigits} -le 5 ] || return 2
+            __dfp_e=$((10#$__dfp_edigits))
+            [ $__dfp_e -le 10000 ] || return 2
+            [ "$__dfp_esign" = - ] && __dfp_e=$((-__dfp_e))
+            ;;
+        *) __dfp_mant=$__dfp_rest ;;
+    esac
+    case $__dfp_mant in *.*.*) return 2 ;; esac
+    case $__dfp_mant in
+        *.*) __dfp_int=${__dfp_mant%%.*}; __dfp_frac=${__dfp_mant#*.} ;;
+        *) __dfp_int=$__dfp_mant; __dfp_frac= ;;
+    esac
+    case $__dfp_int$__dfp_frac in ''|*[!0123456789]*) return 2 ;; esac
+    __dfp_d=$__dfp_int$__dfp_frac
+    __dfp_d=${__dfp_d#"${__dfp_d%%[!0]*}"}
+    if [ -z "$__dfp_d" ]; then
+        __dfp_d=0
+        __dfp_e=0
+    else
+        __dfp_e=$((__dfp_e - ${#__dfp_frac}))
+    fi
+    shlibs.retvar "$2" "$__dfp_sign"
+    shlibs.retvar "$3" "$__dfp_d"
+    shlibs.retvar "$4" "$__dfp_e"
+}
+
+__data_float_normparts() {
+    local __dfc_sign=$1 __dfc_d=$2 __dfc_e=$3
+    if [ "$__dfc_d" = 0 ]; then
+        __dfc_e=0
+    else
+        while [ ${#__dfc_d} -gt 1 ] && [ "${__dfc_d#"${__dfc_d%?}"}" = 0 ]; do
+            __dfc_d=${__dfc_d%?}
+            __dfc_e=$((__dfc_e + 1))
+        done
+    fi
+    shlibs.retvar "$4" "$__dfc_sign"
+    shlibs.retvar "$5" "$__dfc_d"
+    shlibs.retvar "$6" "$__dfc_e"
+}
+
+__data_float_parts() {
+    local __dfc_sign __dfc_d __dfc_e
+    __data_float_parse "$1" __dfc_sign __dfc_d __dfc_e || return 2
+    __data_float_normparts "$__dfc_sign" "$__dfc_d" "$__dfc_e" "$2" "$3" "$4"
+}
+
+__data_float_format() {
+    local __dfc_sign=$1 __dfc_d=$2 __dfc_e=$3 __dfc_out __dfc_i=0 __dfc_frac=
+    __data_float_big_norm "$__dfc_d" __dfc_d
+    if [ "$__dfc_d" = 0 ]; then
+        __dfc_out=0
+    elif [ $__dfc_e -ge 0 ]; then
+        __dfc_out=$__dfc_d
+        while [ $__dfc_i -lt $__dfc_e ]; do
+            __dfc_out=${__dfc_out}0
+            __dfc_i=$((__dfc_i + 1))
+        done
+    else
+        while [ $__dfc_i -lt $((0 - __dfc_e)) ] && [ -n "$__dfc_d" ]; do
+            __dfc_frac=${__dfc_d#"${__dfc_d%?}"}$__dfc_frac
+            __dfc_d=${__dfc_d%?}
+            __dfc_i=$((__dfc_i + 1))
+        done
+        while [ $__dfc_i -lt $((0 - __dfc_e)) ]; do
+            __dfc_frac=0$__dfc_frac
+            __dfc_i=$((__dfc_i + 1))
+        done
+        [ -n "$__dfc_d" ] || __dfc_d=0
+        __dfc_out=$__dfc_d.$__dfc_frac
+    fi
+    [ "$__dfc_sign" = - ] && __dfc_out=-$__dfc_out
+    shlibs.retvar "$4" "$__dfc_out"
+}
+
+__data_float_scale10() {
+    local __dfc_p
+    __data_float_big_pow 10 "$2" __dfc_p
+    __data_float_big_mul "$1" "$__dfc_p" "$3"
+}
+
+__data_float_addmag() {
+    local __dfc_s1=$1 __dfc_e1=$2 __dfc_s2=$3 __dfc_e2=$4 __dfc_m __dfc_a __dfc_b
+    if [ $__dfc_e1 -lt $__dfc_e2 ]; then
+        __dfc_m=$__dfc_e1
+    else
+        __dfc_m=$__dfc_e2
+    fi
+    __data_float_scale10 "$__dfc_s1" $((__dfc_e1 - __dfc_m)) __dfc_a
+    __data_float_scale10 "$__dfc_s2" $((__dfc_e2 - __dfc_m)) __dfc_b
+    __data_float_big_add "$__dfc_a" "$__dfc_b" "$5"
+    shlibs.retvar "$6" "$__dfc_m"
+}
+
+__data_float_submag() {
+    local __dfc_s1=$1 __dfc_e1=$2 __dfc_s2=$3 __dfc_e2=$4 __dfc_m __dfc_a __dfc_b __dfc_c
+    if [ $__dfc_e1 -lt $__dfc_e2 ]; then
+        __dfc_m=$__dfc_e1
+    else
+        __dfc_m=$__dfc_e2
+    fi
+    __data_float_scale10 "$__dfc_s1" $((__dfc_e1 - __dfc_m)) __dfc_a
+    __data_float_scale10 "$__dfc_s2" $((__dfc_e2 - __dfc_m)) __dfc_b
+    __data_float_big_cmp "$__dfc_a" "$__dfc_b" __dfc_c
+    if [ "$__dfc_c" -ge 0 ]; then
+        __data_float_big_sub "$__dfc_a" "$__dfc_b" "$5"
+        shlibs.retvar "$7" ""
+    else
+        __data_float_big_sub "$__dfc_b" "$__dfc_a" "$5"
+        shlibs.retvar "$7" "-"
+    fi
+    shlibs.retvar "$6" "$__dfc_m"
+}
+
+__data_float_clear() {
+    [ -z "$1" ] || shlibs.retvar "$1" ""
+}
+
+__data_float_emit() {
+    if [ -n "$1" ]; then
+        shlibs.retvar "$1" "$2"
+    else
+        printf '%s\n' "$2"
+    fi
+}
+
+__data_float_negtext() {
+    case $1 in
+        -*) shlibs.retvar "$2" "${1#-}" ;;
+        +*) shlibs.retvar "$2" "-${1#+}" ;;
+        *) shlibs.retvar "$2" "-$1" ;;
+    esac
+}
+
+__data_float_roundquot() {
+    local __dfc_q=$1 __dfc_rem=$2 __dfc_den=$3 __dfc_twice __dfc_cmp __dfc_last
+    __data_float_big_mulsmall "$__dfc_rem" 2 __dfc_twice
+    __data_float_big_cmp "$__dfc_twice" "$__dfc_den" __dfc_cmp
+    if [ $__dfc_cmp -gt 0 ]; then
+        __data_float_big_add "$__dfc_q" 1 "$4"
+        return 0
+    fi
+    if [ $__dfc_cmp -eq 0 ]; then
+        __dfc_last=${__dfc_q#"${__dfc_q%?}"}
+        if [ $((__dfc_last % 2)) -eq 1 ]; then
+            __data_float_big_add "$__dfc_q" 1 "$4"
+            return 0
+        fi
+    fi
+    shlibs.retvar "$4" "$__dfc_q"
+}

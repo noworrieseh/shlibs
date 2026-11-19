@@ -1,0 +1,25 @@
+shlibs.import data.float._common
+
+__data_float_add() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    local __dfa_s1 __dfa_d1 __dfa_e1 __dfa_s2 __dfa_d2 __dfa_e2
+    local __dfa_s __dfa_d __dfa_e __dfa_out __dfa_msign
+    __data_float_parts "$1" __dfa_s1 __dfa_d1 __dfa_e1 || return 2
+    __data_float_parts "$2" __dfa_s2 __dfa_d2 __dfa_e2 || return 2
+    if [ "$__dfa_s1" = "$__dfa_s2" ]; then
+        __data_float_addmag "$__dfa_d1" "$__dfa_e1" "$__dfa_d2" "$__dfa_e2" __dfa_d __dfa_e
+        __dfa_s=$__dfa_s1
+    else
+        __data_float_submag "$__dfa_d1" "$__dfa_e1" "$__dfa_d2" "$__dfa_e2" __dfa_d __dfa_e __dfa_msign
+        if [ -z "$__dfa_msign" ]; then
+            __dfa_s=$__dfa_s1
+        else
+            __dfa_s=$__dfa_s2
+        fi
+        [ "$__dfa_d" = 0 ] && __dfa_s=
+    fi
+    __data_float_normparts "$__dfa_s" "$__dfa_d" "$__dfa_e" __dfa_s __dfa_d __dfa_e
+    __data_float_format "$__dfa_s" "$__dfa_d" "$__dfa_e" __dfa_out
+    __data_float_emit "$3" "$__dfa_out"
+}

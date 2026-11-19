@@ -1,0 +1,16 @@
+shlibs.import data.float._common
+
+__data_float_mul() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    local __dfm_s1 __dfm_d1 __dfm_e1 __dfm_s2 __dfm_d2 __dfm_e2
+    local __dfm_s __dfm_d __dfm_e __dfm_out
+    __data_float_parts "$1" __dfm_s1 __dfm_d1 __dfm_e1 || return 2
+    __data_float_parts "$2" __dfm_s2 __dfm_d2 __dfm_e2 || return 2
+    if [ "$__dfm_s1" = "$__dfm_s2" ]; then __dfm_s=; else __dfm_s=-; fi
+    __data_float_big_mul "$__dfm_d1" "$__dfm_d2" __dfm_d
+    __dfm_e=$((__dfm_e1 + __dfm_e2))
+    __data_float_normparts "$__dfm_s" "$__dfm_d" "$__dfm_e" __dfm_s __dfm_d __dfm_e
+    __data_float_format "$__dfm_s" "$__dfm_d" "$__dfm_e" __dfm_out
+    __data_float_emit "$3" "$__dfm_out"
+}

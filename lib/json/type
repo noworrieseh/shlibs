@@ -1,4 +1,5 @@
 shlibs.import json._walk
+shlibs.import json.isdoc
 
 # json.type NAME PATH [OUTVAR]   the type of the value at PATH in the document NAME: object, array,
 # string, number, boolean or null.  In OUTVAR, or printed with a newline.
@@ -9,8 +10,8 @@ __json_type() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
     local __jty_s __jty_p __jty_k __jty_e __jty_v
-    __json_isdoc "$1" json.type __jty_s || return 2
-    __json_walk "$__jty_s" "$1" get "$2" json.type __jty_p __jty_k __jty_e
+    json.isdoc -m "$1" __jty_s || return 2
+    __json_walk "$__jty_s" "$1" get "$2" __jty_p __jty_k __jty_e
     case $? in
         0) ;;
         1) [ -z "$3" ] || eval "$3="; return 1 ;;

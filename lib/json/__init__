@@ -20,6 +20,9 @@
 #   json.type <name> <path> [<outvar>]       object array string number boolean null
 #   json.keys <name> <path> [<array>]        an object's keys in order (an array's indexes)
 #   json.length <name> <path> [<outvar>]     number of keys / elements / characters
+#   json.isdoc <name>                        status 0 if <name> is a document or a valid reference
+#   json.lasterror [<outvar>]                the message of the last failure (failures are logged
+#                                            with log.error; SHLIBS_LOG routes or silences them)
 #   json.free <name>                         remove the document
 #
 # Paths: .  .key  .a.b  [0]  [-1]  ["any key"]  .list[2].name  and [] (append, json.set only).
@@ -27,7 +30,7 @@
 
 shlibs.log "Entered"
 
-for __json_init_i in new parse read dump write get value set delete has type keys length copy free; do
+for __json_init_i in new parse read dump write get value set delete has type keys length copy isdoc lasterror free; do
     shlibs.import json.${__json_init_i}
 done
 unset __json_init_i

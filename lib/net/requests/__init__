@@ -14,6 +14,7 @@ shlibs.import net.requests.delete
 shlibs.import net.requests.head
 shlibs.import net.requests.options
 shlibs.import net.requests.text
+shlibs.import net.requests.json
 shlibs.import net.requests.header
 shlibs.import net.requests.ok
 shlibs.import net.requests.raiseforstatus

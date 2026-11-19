@@ -2,7 +2,7 @@
 
 shlibs.import json._common
 
-# __json_walk S NAME MODE PATH FUNC PARENTVAR KEYVAR ENCVAR   find the slot PATH names in the
+# __json_walk S NAME MODE PATH PARENTVAR KEYVAR ENCVAR   find the slot PATH names in the
 # document NAME, whose storage is S.
 # Its parent (an encoded container, empty for the owner's root) goes in PARENTVAR, its key or index
 # in KEYVAR (the path `.` of a reference is the reference's own slot),
@@ -20,7 +20,7 @@ shlibs.import json._common
 # bad path, a key or index on a string, number or boolean, or a negative index out of range (message).
 # The path is checked in full before anything is made.
 __json_walk() {
-    local __jw_d=$1 __jw_nm=$2 __jw_m=$3 __jw_p=$4 __jw_path=$4 __jw_f=$5 __jw_pv=$6 __jw_kv=$7 __jw_ev=$8 \
+    local __jw_d=$1 __jw_nm=$2 __jw_m=$3 __jw_p=$4 __jw_path=$4 __jw_pv=$5 __jw_kv=$6 __jw_ev=$7 \
           __jw_par= __jw_key= __jw_e __jw_k __jw_v __jw_r __jw_n __jw_c
     # the segments, as pairs in the positional parameters: k KEY or i INDEX (i '' for [])
     set --
@@ -33,12 +33,12 @@ __json_walk() {
                 __json_str "${__jw_p#??}" 1 __jw_v __jw_r || __jw_c=1
                 case $__jw_c$__jw_r in
                     0\]*) __jw_p=${__jw_r#?}; set -- "$@" k "$__jw_v" ;;
-                    *) printf '%s: bad path: %s\n' "$__jw_f" "$__jw_path" >&2; return 2 ;;
+                    *) __json_err="bad path: $__jw_path"; log.error "$__json_err"; return 2 ;;
                 esac
                 ;;
             \[\]*)
                 if [ "$__jw_m" != set ]; then
-                    printf '%s: [] is only for setting: %s\n' "$__jw_f" "$__jw_path" >&2
+                    __json_err="[] is only for setting: $__jw_path"; log.error "$__json_err"
                     return 2
                 fi
                 __jw_p=${__jw_p#??}
@@ -50,7 +50,7 @@ __json_walk() {
                 __jw_p=${__jw_p#"[$__jw_v]"}
                 __jw_n=${__jw_v#-}
                 case $__jw_n in
-                    ''|*[!0-9]*) printf '%s: bad index in path: %s\n' "$__jw_f" "$__jw_path" >&2; return 2 ;;
+                    ''|*[!0-9]*) __json_err="bad index in path: $__jw_path"; log.error "$__json_err"; return 2 ;;
                 esac
                 __jw_n=${__jw_n#"${__jw_n%%[!0]*}"}       # no leading zeros: bash reads 010 as octal
                 case $__jw_v in -*) __jw_n=-${__jw_n:-0} ;; *) __jw_n=${__jw_n:-0} ;; esac
@@ -60,13 +60,13 @@ __json_walk() {
                 __jw_v=${__jw_p#.}
                 __jw_v=${__jw_v%%[.[]*}
                 if [ -z "$__jw_v" ]; then
-                    printf '%s: bad path: %s\n' "$__jw_f" "$__jw_path" >&2
+                    __json_err="bad path: $__jw_path"; log.error "$__json_err"
                     return 2
                 fi
                 __jw_p=${__jw_p#".$__jw_v"}
                 set -- "$@" k "$__jw_v"
                 ;;
-            *) printf '%s: bad path: %s\n' "$__jw_f" "$__jw_path" >&2; return 2 ;;
+            *) __json_err="bad path: $__jw_path"; log.error "$__json_err"; return 2 ;;
         esac
     done
     # start at the root: a reference's root is its slot in its owner
@@ -84,7 +84,7 @@ __json_walk() {
                     return 1
                 fi
                 case $__jw_v in
-                    -*) printf '%s: index out of range: %s\n' "$__jw_f" "$__jw_path" >&2; return 2 ;;
+                    -*) __json_err="index out of range: $__jw_path"; log.error "$__json_err"; return 2 ;;
                 esac
                 if [ "$__jw_k" = k ]; then __jw_c=o; else __jw_c=a; fi
                 __json_alloc "$__jw_d" "$__jw_c" __jw_r
@@ -101,9 +101,9 @@ __json_walk() {
                     n*) __jw_c='a number' ;; *) __jw_c='a boolean' ;;
                 esac
                 if [ "$__jw_k" = k ]; then
-                    printf '%s: %s: a key on %s\n' "$__jw_f" "$__jw_path" "$__jw_c" >&2
+                    __json_err="$__jw_path: a key on $__jw_c"; log.error "$__json_err"
                 else
-                    printf '%s: %s: an index on %s\n' "$__jw_f" "$__jw_path" "$__jw_c" >&2
+                    __json_err="$__jw_path: an index on $__jw_c"; log.error "$__json_err"
                 fi
                 return 2
                 ;;
@@ -128,7 +128,7 @@ __json_walk() {
                     eval "$__jw_pv= $__jw_kv= $__jw_ev="
                     return 1
                 fi
-                printf '%s: index out of range: %s\n' "$__jw_f" "$__jw_path" >&2
+                __json_err="index out of range: $__jw_path"; log.error "$__json_err"
                 return 2
             fi
             __jw_e=

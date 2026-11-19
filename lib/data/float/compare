@@ -1,0 +1,26 @@
+shlibs.import data.float._common
+
+__data_float_compare() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    local __dfq_s1 __dfq_d1 __dfq_e1 __dfq_s2 __dfq_d2 __dfq_e2
+    local __dfq_m __dfq_a __dfq_b __dfq_cmp __dfq_r
+    __data_float_parts "$1" __dfq_s1 __dfq_d1 __dfq_e1 || return 2
+    __data_float_parts "$2" __dfq_s2 __dfq_d2 __dfq_e2 || return 2
+    if [ "$__dfq_d1" = 0 ] && [ "$__dfq_d2" = 0 ]; then
+        __dfq_r=0
+    elif [ "$__dfq_s1" != "$__dfq_s2" ]; then
+        [ "$__dfq_s1" = - ] && __dfq_r=-1 || __dfq_r=1
+    else
+        if [ $__dfq_e1 -lt $__dfq_e2 ]; then __dfq_m=$__dfq_e1; else __dfq_m=$__dfq_e2; fi
+        __data_float_scale10 "$__dfq_d1" $((__dfq_e1 - __dfq_m)) __dfq_a
+        __data_float_scale10 "$__dfq_d2" $((__dfq_e2 - __dfq_m)) __dfq_b
+        __data_float_big_cmp "$__dfq_a" "$__dfq_b" __dfq_cmp
+        if [ "$__dfq_s1" = - ]; then
+            __dfq_r=$((0 - __dfq_cmp))
+        else
+            __dfq_r=$__dfq_cmp
+        fi
+    fi
+    __data_float_emit "$3" "$__dfq_r"
+}

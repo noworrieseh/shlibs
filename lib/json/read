@@ -10,8 +10,8 @@ __json_read() {
     [ $# -eq 2 ] || return 2
     local __jrd_t
     if ! fs.file.read "$2" __jrd_t; then
-        printf 'json.read: cannot read %s\n' "$2" >&2
+        __json_err="cannot read $2"; log.error "$__json_err"
         return 1
     fi
-    __json_load "$1" "$__jrd_t" json.read
+    __json_load "$1" "$__jrd_t"
 }

@@ -1,4 +1,5 @@
 shlibs.import json._walk
+shlibs.import json.isdoc
 
 # json.has NAME PATH   status 0 when PATH exists in the document NAME (a null value included), 1 when
 # it does not, 2 for a bad path or a NAME that is not a document.
@@ -7,6 +8,6 @@ shlibs.import json._walk
 __json_has() {
     [ $# -eq 2 ] || return 2
     local __jhs_s __jhs_p __jhs_k __jhs_e
-    __json_isdoc "$1" json.has __jhs_s || return 2
-    __json_walk "$__jhs_s" "$1" get "$2" json.has __jhs_p __jhs_k __jhs_e
+    json.isdoc -m "$1" __jhs_s || return 2
+    __json_walk "$__jhs_s" "$1" get "$2" __jhs_p __jhs_k __jhs_e
 }

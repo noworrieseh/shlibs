@@ -1,0 +1,10 @@
+shlibs.import data.float._common
+
+__data_float_abs() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    local __dfa_s __dfa_d __dfa_e __dfa_out
+    __data_float_parts "$1" __dfa_s __dfa_d __dfa_e || return 2
+    __data_float_format "" "$__dfa_d" "$__dfa_e" __dfa_out
+    __data_float_emit "$2" "$__dfa_out"
+}

@@ -1,0 +1,32 @@
+shlibs.import json._common
+
+# json.isdoc [-m] NAME [DOCVAR]   status 0 when NAME is a json document or a reference (from
+# json.get) that is still valid; 1 when it is not (any other variable, nothing, a stale reference:
+# its document freed, the object or array that holds it deleted or replaced, its key deleted, its
+# index past the end); 2 for a bad name.  DOCVAR gets the document whose data NAME uses: NAME itself
+# for a document, the document a reference points into.  Silent, unless -m: then a failure is
+# logged with log.error ("R is a stale reference ...") and kept for json.lasterror.  Every json.*
+# function that takes a document starts with `json.isdoc -m "$1" ...`.
+#
+# One file for every shell.
+__json_isdoc() {
+    local __jid_m= __jid_s __jid_e
+    case $1 in -m) __jid_m=1; shift ;; esac
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    if ! shlibs.isvarname "$1" || { [ -n "$2" ] && ! shlibs.isvarname "$2"; }; then
+        [ -z "$__jid_m" ] || { __json_err="bad document name: $1"; log.error "$__json_err"; }
+        return 2
+    fi
+    eval "__jid_s=\${${1}__jo-}"
+    if [ -z "$__jid_s" ]; then
+        [ -z "$__jid_m" ] || { __json_err="$1 is not a json document"; log.error "$__json_err"; }
+        return 1
+    fi
+    if [ "$__jid_s" != "$1" ]; then
+        if eval "[ -z \"\${${__jid_s}__jn+x}\" ]" || ! __json_root "$1" "$__jid_s" __jid_e; then
+            [ -z "$__jid_m" ] || { __json_err="$1 is a stale reference (what it pointed to is gone)"; log.error "$__json_err"; }
+            return 1
+        fi
+    fi
+    [ -z "$2" ] || eval "$2=\$__jid_s"
+}

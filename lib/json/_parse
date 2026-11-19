@@ -3,10 +3,10 @@
 shlibs.import json._common
 shlibs.import json._refill
 
-# __json_decode DOC TEXT FUNC ENCVAR   parse TEXT (one JSON value, RFC 8259, with white space around
+# __json_decode DOC TEXT ENCVAR   parse TEXT (one JSON value, RFC 8259, with white space around
 # it) into new containers of the document DOC, and put the value's encoding in ENCVAR (a name the
 # caller has checked).  Nothing else in DOC changes; the caller places the value.  Status 0; 2 for
-# invalid JSON, with a message from FUNC on stderr, and everything the parse made is removed.
+# invalid JSON, with a message (log.error), and everything the parse made is removed.
 #
 # One function for every shell, no recursion: a stack of the open containers (encoded values with a
 # space after each, the innermost first), and a mode for what may come next:
@@ -19,7 +19,7 @@ shlibs.import json._refill
 # locale: bytes, which is what the window and the patterns need, and UTF-8 passes through unchanged.
 __json_decode() {
     local LC_ALL=C
-    local __jp_d=$1 __jp_rest= __jp_mid= __jp_buf=$2 __jp_f=$3 __jp_st= __jp_top= __jp_e= __jp_root= \
+    local __jp_d=$1 __jp_rest= __jp_mid= __jp_buf=$2 __jp_st= __jp_top= __jp_e= __jp_root= \
           __jp_key= __jp_m=v __jp_t= __jp_r= __jp_fin=1 __jp_more=0 __jp_new=1 __jp_err=
     __json_refill __jp_rest __jp_mid __jp_buf __jp_more "${__jp_d}__jtmp"
     while :; do
@@ -211,33 +211,33 @@ __json_decode() {
             __jp_rest=${__jp_rest%"$__jp_t"}...
         fi
         if [ -n "$__jp_rest" ]; then
-            printf '%s: invalid JSON: %s at: %s\n' "$__jp_f" "$__jp_err" "$__jp_rest" >&2
+            __json_err="invalid JSON: $__jp_err at: $__jp_rest"; log.error "$__json_err"
         else
-            printf '%s: invalid JSON: %s\n' "$__jp_f" "$__jp_err" >&2
+            __json_err="invalid JSON: $__jp_err"; log.error "$__json_err"
         fi
         __json_release "$__jp_d" "$__jp_root"
         return 2
     fi
-    eval "$4=\$__jp_root"
+    eval "$3=\$__jp_root"
 }
 
-# __json_load NAME TEXT FUNC   make NAME the document TEXT: a new document; a document NAME, whose
+# __json_load NAME TEXT   make NAME the document TEXT: a new document; a document NAME, whose
 # old content is freed once TEXT has been read; or a reference NAME, which becomes a document of its
 # own (what it pointed to is not touched).  Status 0; 2 for a bad or taken NAME or invalid JSON
-# (message from FUNC); NAME is then left as it was.
+# (logged); NAME is then left as it was.
 __json_load() {
     local __jld_e __jld_old __jld_ro= __jld_rp= __jld_rk=
     if ! shlibs.isvarname "$1"; then
-        printf '%s: bad document name: %s\n' "$3" "$1" >&2
+        __json_err="bad document name: $1"; log.error "$__json_err"
         return 2
     fi
     eval "__jld_old=\${${1}__jo-}"
     if [ "$__jld_old" != "$1" ]; then
         # not a document of its own yet: make one, and keep a reference's variables to put back
         [ -z "$__jld_old" ] || eval "__jld_ro=\$${1}__jo __jld_rp=\$${1}__jp __jld_rk=\$${1}__jk"
-        __json_create "$1" "$3" || return 2
+        __json_create "$1" || return 2
     fi
-    if ! __json_decode "$1" "$2" "$3" __jld_e; then
+    if ! __json_decode "$1" "$2" __jld_e; then
         if [ "$__jld_old" != "$1" ]; then
             __json_s_drop "$1"
             eval "unset ${1}__jo ${1}__jn ${1}__jr"

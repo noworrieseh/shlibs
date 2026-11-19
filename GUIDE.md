@@ -138,8 +138,16 @@ has the same name as yours, will meet.
 
   When there is no result (status 1), set the output variable to empty, so a stale value is never left
   behind.
-- **Messages go to stderr,** as `lib.func: what went wrong`. Print nothing on stdout when the call
-  failed.
+- **Report failures with `log.error` (lib/log),** not `printf ... >&2`: `log.error "bad path: $p"`.
+  The logger adds the level and the calling function (`ERROR __json_walk: bad path: .[`), so the
+  message is just what went wrong, with no `lib.func:` prefix. `SHLIBS_LOG` then decides where it goes
+  or silences it (`SHLIBS_LOG=off`); by default the stderr logger shows warn and above, so errors still
+  appear. `log.error` keeps `$?`, so `log.error "..."; return 2` and `|| { log.error ...; return 2; }`
+  work. Call it from the function that found the problem, not through a wrapper of your own: the
+  logger names its direct caller. A library whose callers need the text itself keeps it too
+  (`json.lasterror`). Print nothing on stdout when the call failed.
+  `cmd.*` functions are the exception: they stand in for real commands, so their messages go to stderr
+  as the command's would. Older code still prints with `>&2`; convert it when you work on it.
 
 ## 6. Performance
 

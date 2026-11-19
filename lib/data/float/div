@@ -1,0 +1,27 @@
+shlibs.import data.float._common
+
+shlibs.setting DATA_FLOAT.DIV_DIGITS 16 'significant digits kept by data.float.div'
+
+__data_float_div() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __data_float_clear "$3"
+    local __dfd_s1 __dfd_d1 __dfd_e1 __dfd_s2 __dfd_d2 __dfd_e2
+    local __dfd_s __dfd_d __dfd_e __dfd_out __dfd_digits __dfd_k __dfd_num __dfd_q __dfd_rem
+    __data_float_parts "$1" __dfd_s1 __dfd_d1 __dfd_e1 || return 2
+    __data_float_parts "$2" __dfd_s2 __dfd_d2 __dfd_e2 || return 2
+    [ "$__dfd_d2" != 0 ] || return 1
+    __dfd_digits=${SHLIBS_CFG_DATA_FLOAT_DIV_DIGITS:-16}
+    case $__dfd_digits in ''|*[!0123456789]*) return 2 ;; esac
+    [ $__dfd_digits -ge 1 ] && [ $__dfd_digits -le 1000 ] || return 2
+    if [ "$__dfd_s1" = "$__dfd_s2" ]; then __dfd_s=; else __dfd_s=-; fi
+    __dfd_k=$(($__dfd_digits + ${#__dfd_d2} - ${#__dfd_d1}))
+    [ $__dfd_k -ge 0 ] || __dfd_k=0
+    __data_float_scale10 "$__dfd_d1" "$__dfd_k" __dfd_num
+    __data_float_big_divmod "$__dfd_num" "$__dfd_d2" __dfd_q __dfd_rem
+    __data_float_roundquot "$__dfd_q" "$__dfd_rem" "$__dfd_d2" __dfd_q
+    __dfd_e=$((__dfd_e1 - __dfd_e2 - __dfd_k))
+    __data_float_normparts "$__dfd_s" "$__dfd_q" "$__dfd_e" __dfd_s __dfd_d __dfd_e
+    __data_float_format "$__dfd_s" "$__dfd_d" "$__dfd_e" __dfd_out
+    __data_float_emit "$3" "$__dfd_out"
+}

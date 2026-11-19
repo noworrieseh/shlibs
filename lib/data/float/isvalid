@@ -1,0 +1,7 @@
+shlibs.import data.float._common
+
+__data_float_isvalid() {
+    [ $# -eq 1 ] || return 2
+    local __dfv_s __dfv_d __dfv_e
+    __data_float_parse "$1" __dfv_s __dfv_d __dfv_e
+}

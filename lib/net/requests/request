@@ -16,7 +16,8 @@ shlibs.import net.requests._core
 #                 the session's header of that name, and "Name:" removes it (headers=)
 #   -d DATA       the body: a map's items form-encoded (Content-Type
 #                 application/x-www-form-urlencoded), or text sent as it is (data=)
-#   -j JSON       the body, JSON text as it is, Content-Type application/json (json=)
+#   -j JSON       the body, Content-Type application/json (json=): the name of a json document or
+#                 reference (lib/json), written as compact JSON, or JSON text sent as it is
 #   -f FILE       the body, the bytes of FILE (data=open(FILE, 'rb'))
 #   -a USER:PASS  Basic authentication (auth=); not sent to another host after a redirect
 #   -t SECONDS    time limit for the whole request, each redirect included (timeout=)

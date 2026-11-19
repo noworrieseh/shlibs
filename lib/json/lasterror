@@ -1,0 +1,19 @@
+shlibs.import json._common
+
+# json.lasterror [OUTVAR]   the message of the last json.* failure that logged one ("invalid JSON:
+# expected , or } at: ..."), without the log line's level and caller; printed when there is no OUTVAR.
+# Failures are logged with log.error, so SHLIBS_LOG decides whether and where they show; this is for
+# code that handles the failure itself (net.requests.json turns it into the response's error).  The
+# text stays until the next failure: read it right after the call that returned non-zero.
+# Status 0; 2 for a bad OUTVAR or too many arguments.
+#
+# One file for every shell.
+__json_lasterror() {
+    [ $# -le 1 ] || return 2
+    if [ $# -eq 0 ]; then
+        printf '%s\n' "$__json_err"
+        return 0
+    fi
+    shlibs.isvarname "$1" || return 2
+    eval "$1=\$__json_err"
+}

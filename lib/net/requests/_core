@@ -2,6 +2,7 @@
 shlibs.import data.map str.lower str.upper str.trim str.base64enc cmd.cat fs.file.size
 shlibs.import net.tcp.deadline net.http.parseurl net.http.resolve
 shlibs.import net.requests._util net.requests._fd net.requests._conn net.requests._cookies
+shlibs.import json.isdoc json.dump
 
 # (internal to lib/net/requests) sessions and the request engine that every verb calls.
 #
@@ -368,7 +369,14 @@ __net_requests_main_run() {
 
     # the body: json=, data= (a map is form-encoded), or a file; and the query string from params=
     if [ "$__nrq_hasjson" = 1 ]; then
-        __nrq_body=$__nrq_json __nrq_ctype=application/json __nrq_hasbody=1
+        # a json document (or reference) is written as compact JSON, as requests serializes json=;
+        # anything else is JSON text, sent as it is
+        if json.isdoc "$__nrq_json"; then
+            json.dump "$__nrq_json" . __nrq_body
+        else
+            __nrq_body=$__nrq_json
+        fi
+        __nrq_ctype=application/json __nrq_hasbody=1
     elif [ "$__nrq_hasdata" = 1 ]; then
         if shlibs.isvarname "$__nrq_data" && data.map.ismap "$__nrq_data"; then
             __nrq_ctype=application/x-www-form-urlencoded

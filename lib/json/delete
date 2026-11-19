@@ -1,4 +1,5 @@
 shlibs.import json._walk
+shlibs.import json.isdoc
 
 # json.delete NAME PATH   remove the value at PATH from the document NAME: an object key (the other
 # keys keep their order) or an array element (the ones after it move down).  Everything in the value
@@ -10,10 +11,10 @@ shlibs.import json._walk
 __json_delete() {
     [ $# -eq 2 ] || return 2
     local __jdl_s __jdl_p __jdl_k __jdl_e
-    __json_isdoc "$1" json.delete __jdl_s || return 2
-    __json_walk "$__jdl_s" "$1" get "$2" json.delete __jdl_p __jdl_k __jdl_e || return
+    json.isdoc -m "$1" __jdl_s || return 2
+    __json_walk "$__jdl_s" "$1" get "$2" __jdl_p __jdl_k __jdl_e || return
     case $__jdl_p in
-        '') printf 'json.delete: the root cannot be deleted\n' >&2; return 2 ;;
+        '') __json_err="the root cannot be deleted"; log.error "$__json_err"; return 2 ;;
         o*) __json_s_mdel "$__jdl_s" "${__jdl_p#o}" "$__jdl_k" ;;
         *) __json_s_adel "$__jdl_s" "${__jdl_p#a}" "$__jdl_k" ;;
     esac

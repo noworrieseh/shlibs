@@ -1,5 +1,6 @@
 # import: net.requests
 # import: data.map
+# import: json
 . "$TEST_ROOT/test/support/requests.sh"
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 
@@ -19,6 +20,13 @@ test_json_and_form_bodies() {
     rq_need && return 0
     net.requests.request POST -j '{"a": 1}' "$(rq_u /echo)" r; body
     assert_contains "$v" 'body={"a": 1}'; assert_contains "$v" 'content-type=application/json'
+    json.parse J '{"name":"x y","list":[1,true]}'
+    net.requests.request POST -j J "$(rq_u /echo)" r; body
+    assert_contains "$v" 'body={"name":"x y","list":[1,true]}' "a json document is sent as compact JSON"
+    json.get J .list R
+    net.requests.request POST -j R "$(rq_u /echo)" r; body
+    assert_contains "$v" 'body=[1,true]' "a reference: its value"
+    json.free R; json.free J
     data.map.global F; data.map.set F name 'A B'; data.map.set F x '&'
     net.requests.request POST -d F "$(rq_u /echo)" r; body
     assert_contains "$v" 'content-type=application/x-www-form-urlencoded'

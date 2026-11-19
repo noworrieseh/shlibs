@@ -1,4 +1,5 @@
 shlibs.import json._walk
+shlibs.import json.isdoc
 shlibs.import json._parse
 
 # json.set [-s] NAME PATH VALUE   store VALUE at PATH in the document NAME.  VALUE is JSON text
@@ -22,13 +23,13 @@ __json_set() {
     local __jse_s=0 __jse_o __jse_p __jse_k __jse_e __jse_new
     case $1 in -s|--string) __jse_s=1; shift ;; esac
     [ $# -eq 3 ] || return 2
-    __json_isdoc "$1" json.set __jse_o || return 2
+    json.isdoc -m "$1" __jse_o || return 2
     if [ "$__jse_s" = 1 ]; then
         __jse_new=s$3
     else
-        __json_decode "$__jse_o" "$3" json.set __jse_new || return 2
+        __json_decode "$__jse_o" "$3" __jse_new || return 2
     fi
-    if ! __json_walk "$__jse_o" "$1" set "$2" json.set __jse_p __jse_k __jse_e; then
+    if ! __json_walk "$__jse_o" "$1" set "$2" __jse_p __jse_k __jse_e; then
         __json_release "$__jse_o" "$__jse_new"
         return 2
     fi

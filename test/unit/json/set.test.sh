@@ -71,7 +71,7 @@ test_a_replaced_container_is_freed() {
 test_errors_change_nothing() {
     run "json.set D .s.x 1"
     assert_eq 2 "$RC"
-    assert_contains "$ERR" "json.set: .s.x: a key on a string"
+    assert_contains "$ERR" ".s.x: a key on a string"
     assert_rc 2 "json.set D '.l.k' 1"
     assert_rc 2 "json.set D '.a[0]' 1"
     assert_rc 2 "json.set D '.l[-3]' 1"

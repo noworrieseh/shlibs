@@ -25,7 +25,7 @@ test_invalid_json() {
     printf '{"a":}' > bad.json
     run 'json.read D bad.json'
     assert_eq 2 "$RC"
-    assert_contains "$ERR" "json.read: invalid JSON"
+    assert_contains "$ERR" "invalid JSON"
 }
 
 test_perf() {

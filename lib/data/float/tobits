@@ -1,0 +1,11 @@
+shlibs.import data.float._ieee
+
+__data_float_tobits() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __data_float_clear "$3"
+    case $2 in 32|64) ;; *) return 2 ;; esac
+    local __dft_out
+    __data_float_ieee_encode "$1" "$2" __dft_out || return $?
+    __data_float_emit "$3" "$__dft_out"
+}

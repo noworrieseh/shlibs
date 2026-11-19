@@ -6,13 +6,15 @@ curl. The difference that matters is the **session**: it keeps its connections o
 a host pays for one connect, and one TLS handshake. lib/net/http is unchanged and nothing uses this yet.
 
 ```sh
-shlibs.import net.requests data.map.get
+shlibs.import net.requests data.map.get json
 
 net.requests.session S -H 'Accept: application/json' -a user:pass
 net.requests.get -s S -p 'q=shell' https://api.example.com/search r || { data.map.get r error; exit 1; }
 net.requests.raiseforstatus r || { data.map.get r error; exit 1; }
-net.requests.text r body
-net.requests.post -s S -j '{"name": "x"}' https://api.example.com/items r      # the same connection
+net.requests.json r found || { data.map.get r error; exit 1; }     # the body as a json document
+json.value found '.items[0].name' first
+json.new item; json.set -s item .name "$first"
+net.requests.post -s S -j item https://api.example.com/items r      # the same connection; -j takes a document or JSON text
 net.requests.close S
 ```
 
@@ -23,6 +25,7 @@ net.requests.close S
 | `net.requests.request METHOD [OPTIONS] URL RESPVAR` | `requests.request` / `s.request` | one request and its redirects; the response in the map RESPVAR |
 | `net.requests.get` `post` `put` `patch` `delete` `head` `options` `[OPTIONS] URL RESPVAR` | `requests.get` ... | `request` with the method filled in |
 | `net.requests.text RESP [OUTVAR]` | `r.text` | the body as text (NUL bytes lost) |
+| `net.requests.json RESP DOC` | `r.json()` | the body read into the json document DOC (lib/json); a body that is not JSON (an empty one included) is status 2, with `error_type` JSONDecodeError and json.read's message in `error` |
 | `net.requests.header RESP NAME [OUTVAR]` | `r.headers[NAME]` | a header, any case; several joined with `, ` |
 | `net.requests.ok RESP` | `r.ok` | status 0 below 400 |
 | `net.requests.raiseforstatus RESP` | `r.raise_for_status()` | status 1 for 4xx/5xx, with requests' message in `error` |
@@ -31,7 +34,7 @@ net.requests.close S
 | `net.requests.cookie SESSION NAME [OUTVAR]` | `s.cookies.get(NAME)` | a cookie from the jar |
 
 Request options (`request` and every verb): `-s SESSION`, `-p PARAMS`, `-H HEADER` (repeatable),
-`-d DATA`, `-j JSON`, `-f FILE`, `-a USER:PASS`, `-t SECONDS`, `-k`, `-C CAFILE`, `-x PROXY`,
+`-d DATA`, `-j JSON` (a json document or reference, written as compact JSON, or JSON text), `-f FILE`, `-a USER:PASS`, `-t SECONDS`, `-k`, `-C CAFILE`, `-x PROXY`,
 `-b COOKIES`, `-R`/`-L` (allow_redirects), `-o FILE`. Session options: `-H`, `-a`, `-k`/`-K`, `-C`, `-x`,
 `-t`, `-M MAXREDIRS`, `-E openssl|bash`, `-n`/`-N` (trust_env), `-b`. PARAMS, DATA, HEADER, PROXY and COOKIES
 take either text or the name of a data.map map, as requests takes a string or a dict. The full lists are
@@ -141,7 +144,9 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   `-H 'Name:'` removes one (requests' `None`). Defaults: `User-Agent: shlibs-requests/1.0`, `Accept: */*`,
   `Connection: keep-alive`. No `Accept-Encoding`: nothing here would decompress.
 - **Bodies, as requests builds them**: `-d MAP` is form-encoded with that Content-Type; `-d TEXT` is sent
-  as it is with none; `-j` sets `application/json`; POST, PUT and PATCH without a body send
+  as it is with none; `-j` sets `application/json`, and `-j DOC` (a json document or reference,
+  `json.isdoc`) is written with `json.dump` as compact JSON, as requests serializes `json=`, while
+  `-j TEXT` is sent as it is; POST, PUT and PATCH without a body send
   `Content-Length: 0`.
 - **Redirects, as requests follows them**: up to 30 (`-M`); 303 turns any method but HEAD into GET, 301
   and 302 turn POST into GET, and then the body is dropped; 307 and 308 keep both. `Authorization` is not
@@ -155,7 +160,10 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   https through `openssl -proxy` (CONNECT). Only `http://` proxies.
 - **What lib/net/http does that is reused**: `net.http.parseurl`, `net.http.resolve` (redirects) and
   `net.http.parsedate` (cookie expiry), and lib/net/tcp's `__net_tcp_*` time helpers.
-- **Not done**: multipart uploads (`files=`), `Response.json()` (shlibs has no JSON yet), decompression,
+- **JSON responses**: `net.requests.json` reads the body file with `json.read`; json.read logs its
+  message (`log.error`, so `SHLIBS_LOG` decides whether it shows), and `json.lasterror` gives it to
+  become `error`, with `error_type` JSONDecodeError, requests' exception for `r.json()`.
+- **Not done**: multipart uploads (`files=`), decompression,
   streaming a body while it arrives, client certificates, HTTP/2, and proxies with credentials.
 
 ## Costs
@@ -187,7 +195,8 @@ certificate check (about 2 s, then about 50 ms a request on the kept connection;
 `test/unit/net/requests`, against `test/support/requests_server.py` (test/support/http_server.py's handler
 with keep-alive for plain HTTP too, and the paths these tests need), started by `test/support/requests.sh`.
 The tests skip without python3; the https ones need openssl, and the `-E bash` one bash 4.3+. The
-accessor tests use a canned response map (`_canned.sh`). `/conns` (connections the server accepted)
+accessor tests use a canned response map (`_canned.sh`), `net.requests.json`'s included; `-j` with a
+document and a reference is checked against `/echo` in `request.test.sh`. `/conns` (connections the server accepted)
 shows the reuse.
 
 ## Bugs found in other libraries (not changed here)

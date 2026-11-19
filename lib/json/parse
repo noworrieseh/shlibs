@@ -4,7 +4,7 @@ shlibs.import json._parse
 # around it) into the document NAME, made if it does not exist, replaced if it does.  Strings are
 # decoded (\uXXXX to UTF-8, surrogate pairs joined, a lone surrogate becomes U+FFFD), numbers are kept
 # as written, object keys keep their order, and a repeated key keeps its first place and its last
-# value.  Status 0; 2 for invalid JSON (a message on stderr says what and where; NAME is left as it
+# value.  Status 0; 2 for invalid JSON (log.error says what and where, and json.lasterror; NAME is left as it
 # was), \u0000 in a string (a shell variable cannot hold it), a bad NAME, or a NAME that is some
 # other variable.
 #
@@ -13,5 +13,5 @@ shlibs.import json._parse
 # substring expansion and reads it whole (see DESIGN.md).
 __json_parse() {
     [ $# -eq 2 ] || return 2
-    __json_load "$1" "$2" json.parse
+    __json_load "$1" "$2"
 }

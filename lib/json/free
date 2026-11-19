@@ -1,4 +1,5 @@
 shlibs.import json._common
+shlibs.import json.isdoc
 
 # json.free NAME   remove the document NAME and everything in it (its variables are unset).  For a
 # reference (from json.get), only the reference goes: the document it points into is not touched.
@@ -15,7 +16,7 @@ __json_free() {
         eval "unset ${1}__jo ${1}__jp ${1}__jk"
         return 0
     fi
-    __json_isdoc "$1" json.free || return 2
+    json.isdoc -m "$1" || return 2
     eval "__jfe_e=\$${1}__jr"
     __json_release "$1" "$__jfe_e"
     __json_s_drop "$1"

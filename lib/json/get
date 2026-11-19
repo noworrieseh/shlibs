@@ -1,4 +1,5 @@
 shlibs.import json._walk
+shlibs.import json.isdoc
 shlibs.import json._dump
 
 # json.get NAME PATH [OUTVAR]   OUTVAR becomes a reference to the value at PATH in the document NAME
@@ -23,12 +24,12 @@ __json_get() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
     local __jgt_s __jgt_p __jgt_k __jgt_e
-    __json_isdoc "$1" json.get __jgt_s || return 2
-    __json_walk "$__jgt_s" "$1" get "$2" json.get __jgt_p __jgt_k __jgt_e
+    json.isdoc -m "$1" __jgt_s || return 2
+    __json_walk "$__jgt_s" "$1" get "$2" __jgt_p __jgt_k __jgt_e
     case $? in
         0) ;;
         1)
-            if [ -n "$3" ]; then __json_unbind "$3" json.get || return 2; eval "$3="; fi
+            if [ -n "$3" ]; then __json_unbind "$3" || return 2; eval "$3="; fi
             return 1
             ;;
         *) return 2 ;;
@@ -37,5 +38,5 @@ __json_get() {
         __json_encode "$__jgt_s" "$__jgt_e" '' ''
         return 0
     fi
-    __json_mkref "$3" "$__jgt_s" "$__jgt_p" "$__jgt_k" json.get
+    __json_mkref "$3" "$__jgt_s" "$__jgt_p" "$__jgt_k"
 }
