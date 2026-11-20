@@ -71,7 +71,7 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
 | kind | for | how |
 |---|---|---|
 | `tcp` | http, no time limit, bash and zsh | `net.tcp.open`: `/dev/tcp` in bash (3.2 included), `ztcp` in zsh |
-| `nc` | http in sh (no sockets), and http with a time limit | `nc HOST PORT` between two FIFOs |
+| `nc` | http in sh (no sockets), and http with a time limit | `net.tcp.tool`'s program (`nc`, `ncat` or `socat`, the setting `net.tcp.tool`) between two FIFOs |
 | `openssl` | https with `-E openssl`, or by default when `tls` cannot do the request | `openssl s_client -quiet` between two FIFOs; the certificate is checked by openssl at connect |
 | `tls` | https with `-E shell`, and by default where it can (bash or zsh, no proxy, no time limit, a CA bundle given, found by `net.tls.cabundle` or not needed) | lib/net/tls, the shell TLS engine: one connection for the whole shell; its certificate is checked once, before the first request |
 
@@ -119,7 +119,7 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   ConnectionError.
 - **Time limits** (`-t`) cover the whole request, each redirect separately (requests' timeout is per
   socket operation). A shell's own `read` on a socket cannot be interrupted portably, so a request with a
-  time limit goes through `nc`, and a watchdog kills the helper when the time is up; the reads end, the
+  time limit goes through `net.tcp.tool`'s program, and a watchdog kills the helper when the time is up; the reads end, the
   flag file it leaves says Timeout, and the connection is dropped. The shell TLS engine has no time
   limits (lib/net/tls): a request with one uses openssl by default.
 - **Writes** run in a subshell that ignores SIGPIPE, so writing to a connection the peer closed fails

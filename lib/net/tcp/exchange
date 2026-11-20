@@ -1,5 +1,5 @@
 
-shlibs.import net.tcp.deadline
+shlibs.import net.tcp.deadline net.tcp.tool
 
 # net.tcp.exchange [-c CONNECT_TIMEOUT] [-d DEADLINE_MS] [-e ERRVAR] HOST PORT REQUEST_FILE RESPONSE_FILE
 #
@@ -8,11 +8,12 @@ shlibs.import net.tcp.deadline
 # -c limits the time to connect (seconds, a decimal); -d stops the whole exchange at the absolute
 # DEADLINE_MS (see net.tcp.deadline; 0 is none); -e puts a message in ERRVAR when it fails: "failed to
 # connect to HOST:PORT", "connection timed out", "maximum time exceeded", "failed writing TCP
-# request", "failed while exchanging TCP data", "nc is required".  Status 1 on failure, 2 for a bad
-# option or argument.
+# request", "failed while exchanging TCP data", or net.tcp.tool's ("nc, ncat or socat is required").
+# Status 1 on failure, 2 for a bad option or argument.
 #
-# Portable default (sh, bash 3.2): nc, one process; -c becomes nc -w (whole seconds, rounded up,
-# which nc also applies to reads after the request is sent), -d the __net_tcp_limited watchdog.
+# Portable default (sh, bash 3.2): one process, the program net.tcp.tool picks (nc, ncat or socat:
+# the setting net.tcp.tool); -c is its connect time limit (nc -w: whole seconds, rounded up, which
+# nc also applies to reads after the request is sent), -d the __net_tcp_limited watchdog.
 # exchange.bash: /dev/tcp, with a coproc worker that reports its progress, so the connect timeout
 # and the deadline are kept apart (as bash_net.sh did).  exchange.zsh: ztcp without time limits,
 # nc with them.
@@ -49,27 +50,31 @@ __net_tcp_exchange_fail() {
     return 1
 }
 
-# __net_tcp_exchange_nc_run REQUEST_FILE RESPONSE_FILE NC_ARGS...   (redirections inside, see __net_tcp_limited)
+# __net_tcp_exchange_nc_run REQUEST_FILE RESPONSE_FILE COMMAND...   (redirections inside, see __net_tcp_limited)
 __net_tcp_exchange_nc_run() {
     __net_tcp_ex_in=$1
     __net_tcp_ex_out=$2
     shift 2
-    nc "$@" <"$__net_tcp_ex_in" >"$__net_tcp_ex_out" 2>/dev/null
+    "$@" <"$__net_tcp_ex_in" >"$__net_tcp_ex_out" 2>/dev/null
 }
 
-# __net_tcp_exchange_nc HOST PORT REQUEST_FILE RESPONSE_FILE   the nc exchange, after __net_tcp_exchange_opts
+# __net_tcp_exchange_nc HOST PORT REQUEST_FILE RESPONSE_FILE   the exchange through net.tcp.tool's program,
+# after __net_tcp_exchange_opts
 __net_tcp_exchange_nc() {
-    command -v nc >/dev/null 2>&1 || { __net_tcp_exchange_fail 'nc is required'; return; }
     [ -r "$3" ] || { __net_tcp_exchange_fail 'failed writing TCP request'; return; }
     __net_tcp_ex_host=$1
     __net_tcp_ex_port=$2
     __net_tcp_ex_req=$3
     __net_tcp_ex_resp=$4
     set --
-    if [ -n "$__net_tcp_ex_ct" ]; then
-        set -- -w $(( (__net_tcp_ex_ctms + 999) / 1000 ))
-    fi
-    set -- "$@" "$__net_tcp_ex_host" "$__net_tcp_ex_port"
+    [ -z "$__net_tcp_ex_ct" ] || set -- -c "$__net_tcp_ex_ct"
+    net.tcp.tool "$@" "$__net_tcp_ex_host" "$__net_tcp_ex_port" __net_tcp_ex_cmd
+    case $? in
+        0) ;;
+        1) __net_tcp_exchange_fail "$TCP_ERROR"; return ;;
+        *) return 2 ;;
+    esac
+    eval "set -- $__net_tcp_ex_cmd"
     if [ "$__net_tcp_ex_dl" -gt 0 ]; then
         __net_tcp_now_ms
         __net_tcp_limited $((__net_tcp_ex_dl - __net_tcp_now)) __net_tcp_exchange_nc_run "$__net_tcp_ex_req" "$__net_tcp_ex_resp" "$@"

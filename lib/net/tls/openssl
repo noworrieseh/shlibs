@@ -1,5 +1,5 @@
 
-shlibs.import net.tcp.deadline
+shlibs.import net.tcp.deadline net.tcp.sleepsecs
 
 # net.tls.openssl [-k] [-C CAFILE] [-x PROXY_HOST:PORT] [-c SECONDS] [-d DEADLINE_MS] [-e ERRVAR] HOST PORT
 #                 REQUEST_FILE RESPONSE_FILE
@@ -48,6 +48,7 @@ __net_tls_openssl_run() {
     openssl s_client "$@" <"$__net_tls_openssl_rq" >"$__net_tls_openssl_rs" 2>"$__net_tls_openssl_ef" &
     __net_tls_openssl_pid=$!
     __net_tcp_ms_to_secs "$__net_tls_openssl_cms"
+    net.tcp.sleepsecs "$__net_tcp_secs" __net_tcp_secs
     (
         sleep "$__net_tcp_secs" &
         __net_tls_openssl_sl=$!

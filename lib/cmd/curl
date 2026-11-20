@@ -62,8 +62,8 @@ shlibs.import data.map.get data.map.equals data.map.istrue
 #   -h, --help               Show this help
 #   --version                Show the version
 #
-# The shell TLS engine uses $CURL_CA_BUNDLE, $SSL_CERT_FILE or a common system CA bundle,
-# unless --cacert or -k is given.
+# Without --cacert or -k, $CURL_CA_BUNDLE is the CA bundle (either engine); without it too, the
+# shell TLS engine uses $SSL_CERT_FILE or a common system CA bundle, and openssl its own trust store.
 
 shlibs.import docopt
 docopt.read "$SHLIBS_LIB/cmd/curl" __cmd_curl_doc
@@ -280,6 +280,10 @@ __cmd_curl() {
     __cmd_curl_opt --max-time __cmd_curl_mt &&
     __cmd_curl_opt --user-agent __cmd_curl_agent &&
     __cmd_curl_opt --tls __cmd_curl_engine || { __cmd_curl_finish 2; return; }
+    # no --cacert: $CURL_CA_BUNDLE, as curl does with any TLS engine (and an unreadable one is an error)
+    if [ -z "$__cmd_curl_ca" ] && [ "$__cmd_curl_insecure" = 0 ] && [ -n "${CURL_CA_BUNDLE:-}" ]; then
+        __cmd_curl_ca=$CURL_CA_BUNDLE
+    fi
     if [ -n "$__cmd_curl_ca" ] && [ ! -r "$__cmd_curl_ca" ]; then
         __cmd_curl_err "cannot read CA bundle: $__cmd_curl_ca"; __cmd_curl_finish 1; return
     fi
@@ -319,10 +323,10 @@ __cmd_curl() {
         return
     fi
     [ "$__cmd_curl_head" = 0 ] || __cmd_curl_method=HEAD
-    # the shell TLS engine has no trust store: find a bundle as curl would, $CURL_CA_BUNDLE first (none
-    # found: net.http.fetch says so, or uses openssl by default)
+    # the shell TLS engine has no trust store: a bundle from $SSL_CERT_FILE or the usual places (none
+    # found: net.http.fetch says so, or uses openssl by default); openssl has its own
     if [ "$__cmd_curl_engine" != openssl ] && [ "$__cmd_curl_insecure" = 0 ] && [ -z "$__cmd_curl_ca" ] && net.tls.available; then
-        net.tls.cabundle __cmd_curl_ca "${CURL_CA_BUNDLE:-}" || :
+        net.tls.cabundle __cmd_curl_ca || :
     fi
 
     # the net.http.fetch call

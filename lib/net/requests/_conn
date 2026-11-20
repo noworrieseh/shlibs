@@ -1,5 +1,5 @@
 
-shlibs.import net.tcp.open net.tcp.close cmd.cat cmd.mktemp fs.file.size fs.file.cleanup
+shlibs.import net.tcp.open net.tcp.close net.tcp.tool net.tcp.sleepsecs cmd.cat cmd.mktemp fs.file.size fs.file.cleanup
 shlibs.import data.map.get data.map.set str.lower str.trim
 shlibs.import net.requests._util net.requests._fd net.requests._readn
 
@@ -14,7 +14,7 @@ shlibs.import net.requests._util net.requests._fd net.requests._readn
 # last field and may hold spaces ($TMPDIR): it is ${CONN#* * * * }.
 #
 #   tcp      the shell's own socket (net.tcp.open: /dev/tcp in bash, ztcp in zsh); RFD is WFD
-#   nc       `nc HOST PORT` between two FIFOs: plain http where the shell has no sockets (sh), and
+#   nc       net.tcp.tool's program (nc, ncat or socat) between two FIFOs: plain http where the shell has no sockets (sh), and
 #            wherever a time limit is wanted (the helper can be killed; a shell's own read cannot)
 #   openssl  `openssl s_client -quiet` between two FIFOs: https
 #   tls      the shell TLS engine (lib/net/tls); it keeps the socket itself, so RFD and WFD are 0
@@ -78,6 +78,13 @@ __net_requests_conn_helper() {
     ) </dev/null >/dev/null 2>&1 &
 }
 
+# __net_requests_conn_tool PREFIX COMMAND   start net.tcp.tool's COMMAND (quoted words) as the helper
+__net_requests_conn_tool() {
+    local __nrq_ct_d=$1
+    eval "set -- $2"
+    __net_requests_conn_helper "$__nrq_ct_d" "$@"
+}
+
 # __net_requests_conn_openssl PREFIX HOST PORT VERIFY TLSPROXY   start openssl s_client as the helper
 # (see conn_helper): -quiet, the server name (not for an IPv4 address), the certificate check
 # (unless VERIFY is 0; against VERIFY when it is a CA file), -proxy for CONNECT.  The arguments are
@@ -104,7 +111,7 @@ __net_requests_conn_openssl() {
 }
 
 __net_requests_conn_open() {
-    local __nrq_co_fd __nrq_co_pid __nrq_co_r= __nrq_co_w= __nrq_co_kind=$1 __nrq_co_rc __nrq_co_p=$6
+    local __nrq_co_fd __nrq_co_pid __nrq_co_r= __nrq_co_w= __nrq_co_kind=$1 __nrq_co_rc __nrq_co_p=$6 __nrq_co_cmd=
     if [ "$__nrq_co_kind" = tcp ]; then
         net.tcp.open "$2" "$3" __nrq_co_fd 2>/dev/null
         __nrq_co_rc=$?
@@ -122,12 +129,13 @@ __net_requests_conn_open() {
         nc|openssl) ;;
         *) eval "$8=\"unknown transport: \$__nrq_co_kind\""; return 1 ;;
     esac
-    if ! command -v "$__nrq_co_kind" >/dev/null 2>&1; then
-        if [ "$__nrq_co_kind" = nc ]; then
-            eval "$8='nc is required (this shell has no sockets, or a timeout was asked for)'"
-        else
-            eval "$8='openssl is required for https'"
-        fi
+    if [ "$__nrq_co_kind" = nc ]; then
+        net.tcp.tool "$2" "$3" __nrq_co_cmd || {
+            eval "$8=\"\${TCP_ERROR:-no program to connect with} (this shell has no sockets, or a timeout was asked for)\""
+            return 1
+        }
+    elif ! command -v openssl >/dev/null 2>&1; then
+        eval "$8='openssl is required for https'"
         return 1
     fi
     # the FIFOs of a slot are made once (mkfifo is a process) and kept until the script exits
@@ -137,7 +145,7 @@ __net_requests_conn_open() {
     fi
     [ ! -e "$__nrq_co_p.timedout" ] || rm -f "$__nrq_co_p.timedout"
     if [ "$__nrq_co_kind" = nc ]; then
-        __net_requests_conn_helper "$__nrq_co_p" nc "$2" "$3"
+        __net_requests_conn_tool "$__nrq_co_p" "$__nrq_co_cmd"
     else
         __net_requests_conn_openssl "$__nrq_co_p" "$2" "$3" "$4" "$5"
     fi
@@ -330,9 +338,11 @@ __net_requests_recv() {
 # subshell that ends with `exit` runs the script's zshexit hooks, and fs.file.cleanup's would
 # remove this library's temporary directory under the parent.
 __net_requests_watch_start() {
+    local __nrq_ws_s
+    net.tcp.sleepsecs "$2" __nrq_ws_s || __nrq_ws_s=$2      # whole seconds where sleep takes no fractions
     (
         exec sh -c 'sleep "$1" & s=$!; trap "kill \$s 2>/dev/null; exit 0" TERM; wait "$s"; : >"$2"; kill "$3" 2>/dev/null' \
-            shlibs-requests-watchdog "$2" "$3" "$1"
+            shlibs-requests-watchdog "$__nrq_ws_s" "$3" "$1"
     ) >/dev/null 2>&1 &
     eval "$4=\$!"
 }

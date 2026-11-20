@@ -1,0 +1,23 @@
+
+# net.tcp.sleepsecs SECONDS [OUTVAR]   SECONDS (a decimal: 2, 0.25) as an operand this system's sleep
+# takes, in OUTVAR or printed: unchanged where sleep takes fractions (macOS, the BSDs, GNU, BusyBox),
+# rounded up to whole seconds where it does not (POSIX sleep only has to take whole ones), so a time
+# limit is never cut short.  Which it is is found once per shell, with one sleep 0.01; call it in the
+# shell that keeps the answer, not in a subshell that then sleeps.  Status 2 for a SECONDS that is
+# not a decimal.  lib/net's watchdogs (__net_tcp_limited, net.tls.openssl -c, net.requests' time
+# limits) sleep with it.
+__net_tcp_sleepsecs() {
+    case $1 in ''|*[!0123456789.]*|*.*.*|.) return 2 ;; esac
+    if [ -z "${__net_tcp_fracsleep:-}" ]; then
+        if sleep 0.01 2>/dev/null; then __net_tcp_fracsleep=1; else __net_tcp_fracsleep=0; fi
+    fi
+    __net_tcp_ss=$1
+    if [ "$__net_tcp_fracsleep" = 0 ]; then
+        case $1 in
+            *.*)
+                __net_tcp_ss=${1%%.*}
+                case ${1#*.} in *[123456789]*) __net_tcp_ss=$(( ${__net_tcp_ss:-0} + 1 )) ;; esac ;;
+        esac
+    fi
+    shlibs.retvar "${2-}" "${__net_tcp_ss:-0}"
+}

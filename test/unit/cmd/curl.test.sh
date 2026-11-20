@@ -152,66 +152,167 @@ test_long_options() {
     run "cmd.curl --remote-name '$(u /final)'"; assert_eq final "$(cat final)"
 }
 
+# each program net.tcp.tool can connect with (the setting net.tcp.tool), where cmd.curl uses one: plain
+# http in sh, bash 3.2 and with time limits in zsh (bash 4.3+ has /dev/tcp for both).  /delay answers
+# after 0.5 s, past the 0.5 s socat waits after its input ends unless -t says longer
+test_each_connect_program() {
+    need && return 0
+    for p in nc ncat socat; do
+        command -v "$p" >/dev/null 2>&1 || continue
+        SHLIBS_CFG_net_tcp_tool=$p
+        run "cmd.curl '$(u /final)'"; assert_eq 0 "$RC" "$p: $ERR"; assert_eq final "$OUTL" "$p"
+        run "cmd.curl -d a=1 '$(u /echo)'"; assert_contains "$OUT" 'body=a=1' "$p"
+        run "cmd.curl '$(u /delay)'"; assert_eq delayed "$OUTL" "$p: a late reply"
+        run "cmd.curl --connect-timeout 3 --max-time 5 '$(u /delay)'"; assert_eq delayed "$OUTL" "$p: with time limits"
+        run "cmd.curl --max-time 0.2 '$(u /delay)'"; assert_eq 28 "$RC" "$p: --max-time"
+        run "cmd.curl -sS http://127.0.0.1:1/"; assert_eq 1 "$RC" "$p: refused"; assert_contains "$ERR" 'failed to connect' "$p"
+    done
+    SHLIBS_CFG_net_tcp_tool=auto
+}
+
 # ---- https ------------------------------------------------------------------
-# The shell TLS engine (lib/net/tls) is the main HTTPS engine and the default where it runs: bash
-# (3.2 included) and zsh.  One server and one set of certificates for each test (make_certs).
+# Each test runs with every engine the shell has (engines): the shell TLS engine (lib/net/tls, bash with
+# 3.2 included, and zsh) and openssl (every shell; the only one, and the default, in /bin/sh), and once
+# with no --tls, the default.  The server is test/support/http_server.py over TLS 1.3, which closes
+# without a TLS close_notify, with the test CA's leaf for localhost and 127.0.0.1 (make_certs); a
+# second server has a leaf for another name, other.test (other_server).
 shell_tls() { case $TEST_SHELL in bash|bash3|zsh) return 0 ;; *) return 1 ;; esac; }
+engines() { if shell_tls; then echo 'shell openssl'; else echo openssl; fi; }
 need_https() { have_openssl && net_have_python && make_certs && https_server leaf.pem leaf.key && return 1; skip_on "$TEST_SHELL" "openssl and python3 are needed"; return 0; }
 s() { printf 'https://localhost:%s%s' "$HTTPS_PORT" "$1"; }
+other_server() {
+    openssl ecparam -name prime256v1 -genkey -noout -out o.key 2>/dev/null &&
+    openssl req -new -key o.key -subj /CN=other.test -out o.csr 2>/dev/null &&
+    printf 'subjectAltName=DNS:other.test\nextendedKeyUsage=serverAuth\n' >oext &&
+    openssl x509 -req -in o.csr -CA ca.pem -CAkey ca.key -CAcreateserial -sha256 -days 1 -extfile oext -out o.pem 2>/dev/null || return 1
+    __os_pid=$HTTPS_PID __os_port=$HTTPS_PORT; HTTPS_PID=
+    https_server o.pem o.key || return 1
+    OTHER_PORT=$HTTPS_PORT OTHER_PID=$HTTPS_PID HTTPS_PID=$__os_pid HTTPS_PORT=$__os_port
+}
+other_stop() { [ -z "${OTHER_PID:-}" ] || { kill "$OTHER_PID" 2>/dev/null; wait "$OTHER_PID" 2>/dev/null; OTHER_PID=; }; }
+
 test_https_cacert() {
-    shell_tls || return 0
     need_https && return 0
-    run "cmd.curl --cacert ca.pem '$(s /final)'"; assert_eq 0 "$RC" "$ERR"; assert_eq final "$OUTL"
-    run "cmd.curl --tls shell --cacert ca.pem '$(s /final)'"; assert_eq final "$OUTL" "--tls shell"
-    run "cmd.curl -sS --cacert other.pem '$(s /final)'"; assert_eq 1 "$RC" "a CA that did not sign the server's certificate"
-    assert_contains "$ERR" 'certificate chain does not reach a supplied CA'
+    run "cmd.curl --cacert ca.pem '$(s /final)'"; assert_eq 0 "$RC" "the default: $ERR"; assert_eq final "$OUTL"
+    for e in $(engines); do
+        run "cmd.curl --tls $e --cacert ca.pem '$(s /final)'"; assert_eq 0 "$RC" "$e: $ERR"; assert_eq final "$OUTL" "$e"
+        run "cmd.curl --tls $e --cacert ca.pem 'https://127.0.0.1:$HTTPS_PORT/final'"; assert_eq final "$OUTL" "$e: an IP address"
+        run "cmd.curl -sS --tls $e --cacert other.pem '$(s /final)'"; assert_eq 1 "$RC" "$e: a CA that did not sign the certificate"
+        assert_contains "$ERR" 'certificate' "$e"
+    done
     run "cmd.curl --cacert /nonexistent '$(s /final)'"; assert_eq 1 "$RC"; assert_contains "$ERR" 'cannot read CA bundle'
 }
+test_https_hostname_mismatch() {
+    need_https && return 0
+    other_server || { fail 'no second server'; return; }
+    for e in $(engines); do
+        run "cmd.curl -sS --tls $e --cacert ca.pem 'https://localhost:$OTHER_PORT/final'"
+        assert_eq 1 "$RC" "$e: a certificate for other.test"; assert_contains "$ERR" 'certificate' "$e"; assert_eq '' "$OUT" "$e: nothing printed"
+        run "cmd.curl -k --tls $e 'https://localhost:$OTHER_PORT/final'"; assert_eq final "$OUTL" "$e: -k"
+    done
+    other_stop
+}
 test_https_insecure() {
-    shell_tls || return 0
     need_https && return 0
-    run "cmd.curl -k '$(s /final)'"; assert_eq 0 "$RC"; assert_eq final "$OUTL"
-    run "cmd.curl --insecure '$(s /final)'"; assert_eq final "$OUTL"
+    for e in $(engines); do
+        run "cmd.curl --tls $e -k '$(s /final)'"; assert_eq 0 "$RC" "$e: $ERR"; assert_eq final "$OUTL" "$e"
+        run "cmd.curl --tls $e --insecure '$(s /final)'"; assert_eq final "$OUTL" "$e: --insecure"
+    done
 }
-# no --cacert: $CURL_CA_BUNDLE first, as curl does, then $SSL_CERT_FILE
+# no --cacert: $CURL_CA_BUNDLE, as curl does with any engine (-k: nothing to check), then $SSL_CERT_FILE
+# (the shell engine's net.tls.cabundle; openssl's own default store reads it too)
 test_https_ca_bundle_from_the_environment() {
-    shell_tls || return 0
     need_https && return 0
+    for e in $(engines); do
+        CURL_CA_BUNDLE=$PWD/ca.pem; run "cmd.curl --tls $e '$(s /final)'"; unset CURL_CA_BUNDLE
+        assert_eq 0 "$RC" "$e: $ERR"; assert_eq final "$OUTL" "$e: \$CURL_CA_BUNDLE"
+        CURL_CA_BUNDLE=$PWD/other.pem; run "cmd.curl -s --tls $e '$(s /final)'"; unset CURL_CA_BUNDLE
+        assert_eq 1 "$RC" "$e: a wrong \$CURL_CA_BUNDLE"
+        CURL_CA_BUNDLE=$PWD/other.pem; run "cmd.curl -k --tls $e '$(s /final)'"; unset CURL_CA_BUNDLE
+        assert_eq 0 "$RC" "$e: -k with a wrong \$CURL_CA_BUNDLE"
+        export SSL_CERT_FILE=$PWD/ca.pem; run "cmd.curl --tls $e '$(s /final)'"; unset SSL_CERT_FILE   # exported: openssl reads it
+        assert_eq 0 "$RC" "$e: $ERR"; assert_eq final "$OUTL" "$e: \$SSL_CERT_FILE"
+    done
     CURL_CA_BUNDLE=$PWD/ca.pem; run "cmd.curl '$(s /final)'"; unset CURL_CA_BUNDLE
-    assert_eq 0 "$RC" "$ERR"; assert_eq final "$OUTL" "\$CURL_CA_BUNDLE"
-    SSL_CERT_FILE=$PWD/ca.pem; run "cmd.curl '$(s /final)'"; unset SSL_CERT_FILE
-    assert_eq 0 "$RC" "$ERR"; assert_eq final "$OUTL" "\$SSL_CERT_FILE"
-    CURL_CA_BUNDLE=$PWD/other.pem; run "cmd.curl -s '$(s /final)'"; unset CURL_CA_BUNDLE
-    assert_eq 1 "$RC" "a wrong \$CURL_CA_BUNDLE"
+    assert_eq final "$OUTL" "the default engine, \$CURL_CA_BUNDLE"
+    CURL_CA_BUNDLE=/nonexistent; run "cmd.curl '$(s /final)'"; unset CURL_CA_BUNDLE
+    assert_eq 1 "$RC"; assert_contains "$ERR" 'cannot read CA bundle: /nonexistent'
 }
-# redirects, -w, -i, -f, a POST and a cookie over HTTPS
+# redirects, -w, -i, -I, -D, -f, -o, a POST, a cookie and a jar over HTTPS
 test_https_requests() {
-    shell_tls || return 0
     need_https && return 0
-    run "cmd.curl -sL --cacert ca.pem -w ' %{http_code} %{url_effective}' '$(s /redirect)'"
-    assert_eq "final
- 200 $(s /final)" "$OUT"
-    run "cmd.curl -i --cacert ca.pem '$(s /final)'"; assert_contains "$OUT" 'HTTP/1.1 200'
-    run "cmd.curl -sf --cacert ca.pem '$(s /status/404)'"; assert_eq 22 "$RC"
-    run "cmd.curl --cacert ca.pem -d a=1 -b c=2 '$(s /echo)'"; assert_contains "$OUT" 'method=POST'; assert_contains "$OUT" 'body=a=1'; assert_contains "$OUT" 'cookie=c=2'
+    for e in $(engines); do
+        run "cmd.curl -sL --tls $e --cacert ca.pem -w ' %{http_code} %{url_effective}' '$(s /redirect)'"
+        assert_eq "final
+ 200 $(s /final)" "$OUT" "$e"
+        run "cmd.curl -i --tls $e --cacert ca.pem '$(s /final)'"; assert_contains "$OUT" 'HTTP/1.1 200' "$e"
+        run "cmd.curl -I --tls $e --cacert ca.pem '$(s /)'"; assert_contains "$OUT" 'Content-Length: 26' "$e: -I"
+        run "cmd.curl -s --tls $e --cacert ca.pem -D h -o b '$(s /final)'"; assert_contains "$(cat h)" 'HTTP/1.1 200' "$e: -D"; assert_eq final "$(cat b)" "$e: -o"
+        run "cmd.curl -sf --tls $e --cacert ca.pem '$(s /status/404)'"; assert_eq 22 "$RC" "$e: -f"
+        run "cmd.curl --tls $e --cacert ca.pem -d a=1 -b c=2 '$(s /echo)'"
+        assert_contains "$OUT" 'method=POST' "$e"; assert_contains "$OUT" 'body=a=1' "$e"; assert_contains "$OUT" 'cookie=c=2' "$e"
+        run "cmd.curl -s --tls $e --cacert ca.pem -c jar -o /dev/null '$(s /cookies/set)'"; assert_contains "$(cat jar)" "$(printf 'secure\tyes')" "$e: a Secure cookie over https"
+        run "cmd.curl --tls $e --cacert ca.pem '$(s /chunked)'"; assert_eq chunked-body "$OUTL" "$e: chunked"
+    done
 }
-# with a time limit the default is openssl (the shell engine has none); an explicit --tls shell refuses it
-test_https_time_limit_engine() {
-    shell_tls || return 0
+# time limits: openssl keeps them (curl's 28 when one runs out); the shell engine has none, so the
+# default takes openssl when there is one, and an explicit --tls shell refuses it
+test_https_time_limits() {
     need_https && return 0
-    run "cmd.curl --tls shell --max-time 5 --cacert ca.pem '$(s /final)'"; assert_eq 1 "$RC"; assert_contains "$ERR" 'time limits are not supported'
+    run "cmd.curl --tls openssl --connect-timeout 3 --max-time 5 --cacert ca.pem '$(s /final)'"; assert_eq 0 "$RC" "$ERR"; assert_eq final "$OUTL"
+    run "cmd.curl --tls openssl --max-time 0.2 --cacert ca.pem '$(s /delay)'"; assert_eq 28 "$RC"; assert_contains "$ERR" 'maximum time exceeded'
+    run "cmd.curl --connect-timeout 3 --max-time 5 --cacert ca.pem '$(s /final)'"; assert_eq final "$OUTL" "the default"
+    if shell_tls; then
+        run "cmd.curl --tls shell --max-time 5 --cacert ca.pem '$(s /final)'"; assert_eq 1 "$RC"; assert_contains "$ERR" 'time limits are not supported'
+    fi
+}
+# a connect time limit over openssl, against a server that accepts and never answers: curl's 28
+test_https_connect_timeout() {
+    net_have_python && have_openssl || { skip_on "$TEST_SHELL" "openssl and python3 are needed" && return 0; }
+    net_fixture stall || { fail 'no fixture'; return; }
+    run "cmd.curl -k --tls openssl --connect-timeout 0.5 'https://127.0.0.1:$NET_PORT/'"
+    assert_eq 28 "$RC"; assert_contains "$ERR" 'connection timed out'
+}
+test_https_refused() {
+    for e in $(engines); do
+        run "cmd.curl -sS -k --tls $e https://127.0.0.1:1/"; assert_eq 1 "$RC" "$e"; assert_contains "$ERR" 'failed to connect to 127.0.0.1:1' "$e"
+    done
+}
+# macOS's /usr/bin/openssl is LibreSSL: it checks the chain with -verify, and the host name is checked
+# in shell code (net.tls._hostcheck)
+test_https_libressl() {
+    case $(/usr/bin/openssl version 2>/dev/null) in LibreSSL*) ;; *) skip_on "$TEST_SHELL" "/usr/bin/openssl is not LibreSSL" && return 0 ;; esac
+    need_https && return 0
+    other_server || { fail 'no second server'; return; }
+    __t_path=$PATH; PATH=/usr/bin:$PATH; __net_tls_openssl_caps=
+    run "cmd.curl --tls openssl --cacert ca.pem '$(s /final)'"; set -- "$RC" "$OUTL"
+    run "cmd.curl -sS --tls openssl --cacert other.pem '$(s /final)'"; set -- "$@" "$RC" "$ERR"
+    run "cmd.curl -sS --tls openssl --cacert ca.pem 'https://localhost:$OTHER_PORT/final'"; set -- "$@" "$RC" "$ERR" "$OUT"
+    PATH=$__t_path; __net_tls_openssl_caps=
+    other_stop
+    assert_eq 0 "$1"; assert_eq final "$2"
+    assert_eq 1 "$3" "the wrong CA"; assert_contains "$4" 'certificate verification failed'
+    assert_eq 1 "$5" "the wrong host"; assert_contains "$6" 'certificate hostname does not match'; assert_eq '' "$7"
+}
+# no openssl: https needs it where the shell engine does not run (sh), or when asked for; elsewhere
+# the default is the shell engine.  PATH is a directory of everything in /usr/bin but openssl, and /bin
+test_https_without_openssl() {
+    need_https && return 0
+    mkdir nossl && ln -s /usr/bin/* nossl/ 2>/dev/null; rm -f nossl/openssl
+    __t_path=$PATH; PATH=$PWD/nossl:/bin
+    run "cmd.curl -sS --tls openssl -k '$(s /final)'"; set -- "$RC" "$ERR"
+    run "cmd.curl -sS --cacert ca.pem '$(s /final)'"; set -- "$@" "$RC" "$ERR" "$OUTL"
+    PATH=$__t_path
+    assert_eq 1 "$1" "--tls openssl"; assert_contains "$2" 'openssl is required for https'
+    if shell_tls; then
+        assert_eq 0 "$3" "the default, the shell engine: $4"; assert_eq final "$5"
+    else
+        assert_eq 1 "$3" "the default, openssl"; assert_contains "$4" 'openssl is required for https'
+    fi
 }
 test_https_shell_engine_elsewhere() {
-    shell_tls && return 0
+    shell_tls && { skip_on "$TEST_SHELL" "the shell TLS engine runs in this shell (the other https tests use it)"; return 0; }
     run "cmd.curl --tls shell -k https://localhost:1/"; assert_eq 1 "$RC"; assert_contains "$ERR" 'needs bash or zsh'
-}
-# the openssl engine (secondary), against a server that closes without a TLS close_notify
-test_https_openssl() {
-    need_https && return 0
-    run "cmd.curl --tls openssl --cacert ca.pem '$(s /final)'"; assert_eq 0 "$RC"; assert_eq final "$OUTL"
-    run "cmd.curl --tls openssl -k '$(s /final)'"; assert_eq 0 "$RC"; assert_eq final "$OUTL"
-    run "cmd.curl -sS --tls openssl --cacert other.pem '$(s /final)'"; assert_eq 1 "$RC"; assert_contains "$ERR" 'certificate verification failed'
-    run "cmd.curl --tls openssl --connect-timeout 3 --max-time 5 --cacert ca.pem '$(s /final)'"; assert_eq 0 "$RC" "time limits over openssl: $ERR"; assert_eq final "$OUTL"
 }
 
 # ---- performance ------------------------------------------------------------

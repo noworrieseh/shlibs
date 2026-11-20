@@ -1,5 +1,5 @@
 
-shlibs.import time.now
+shlibs.import time.now net.tcp.sleepsecs
 
 # net.tcp.deadline SECONDS [OUTVAR]   the moment SECONDS (a decimal such as 2.5) from now, in
 # milliseconds since the epoch, in OUTVAR or printed: the absolute deadline that net.tcp.exchange,
@@ -50,6 +50,7 @@ __net_tcp_limited() {
     shift
     [ "$__net_tcp_lim_ms" -gt 0 ] || return 124
     __net_tcp_ms_to_secs "$__net_tcp_lim_ms"
+    net.tcp.sleepsecs "$__net_tcp_secs" __net_tcp_secs      # whole seconds where sleep takes no fractions
     "$@" &
     __net_tcp_lim_pid=$!
     (

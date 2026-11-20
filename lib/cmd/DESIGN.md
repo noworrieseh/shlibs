@@ -131,9 +131,12 @@ name, the same on every system and with no process in zsh, use `fs.file.statfiel
   options after the URL, unique long-option prefixes.
 - **`--tls ENGINE`** in `curl` and `wget` is `net.http.fetch -T`: `shell` (lib/net/tls) or `openssl`. With no
   `--tls`, net.http.fetch picks per request: the shell engine where it can do it, openssl otherwise
-  (lib/net/http/DESIGN.md). The shell engine has no trust store, so the CA bundle comes from
-  `net.tls.cabundle` (`curl` tries `$CURL_CA_BUNDLE` first, as curl does). `wget --tls=shell` with no
+  (lib/net/http/DESIGN.md). Without `--cacert`, `curl` takes `$CURL_CA_BUNDLE` as the CA bundle with either engine, as curl does
+  (an unreadable one is an error); the shell engine has no trust store, so without either the bundle
+  comes from `net.tls.cabundle` (`$SSL_CERT_FILE`, then the usual places), and openssl uses its own. `wget --tls=shell` with no
   bundle anywhere is status 2; the old name `bash` is gone (status 2, unsupported TLS engine).
+- **`curl` and `wget` in /bin/sh** need external programs, as lib/net does there: `nc`, `ncat` or `socat`
+  (the setting `net.tcp.tool`) for http and `openssl` for https; lib/net/tcp/DESIGN.md, "What /bin/sh needs".
 - **`curl` and `wget` are thin**: all HTTP work is lib/net/http's. `wget -r` and `-m` only map their options
   onto `net.http.crawl` (see lib/net/http/DESIGN.md); `-O` and `-S` are refused with them. A saved file gets
   the server's `Last-Modified` time, with or without `-N`, as wget does.

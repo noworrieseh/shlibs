@@ -11,14 +11,17 @@ that talks to a server. Adapted from bashcurl's `bash_net.sh`, which was bash-on
 | `net.tcp.send FD STRING`, `net.tcp.sendfile FD FILE`, `net.tcp.sendbytes FD ARRAY` | write a string, a file (`cmd.cat`) or a byte array (`data.bytes.write`) | default only |
 | `net.tcp.recv FD COUNT ARRAY` | exactly COUNT bytes, NULs included, into a byte array; status 1 at end of stream | default `dd bs=1` and `od`; `.bash` `read -r -d '' -n`; `.zsh` `read -k`, then one printf for all the bytes (a loop appending to a string took 1.7 s for 16 KB, the printf 10 ms) |
 | `net.tcp.capture [-d DL] [-e ERRVAR] FD FILE` | copy everything until the peer closes to FILE | default `cmd.cat` (under the watchdog with `-d`); `.bash` a `read -t` loop |
-| `net.tcp.exchange [-c CT] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | connect, send the file REQ, save the whole reply in RESP | default `nc`; `.bash` `/dev/tcp` (a coproc worker when there are limits); `.zsh` `ztcp`, or `nc` when there are limits |
+| `net.tcp.exchange [-c CT] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | connect, send the file REQ, save the whole reply in RESP | default `net.tcp.tool`'s program; `.bash` `/dev/tcp` (a coproc worker when there are limits); `.zsh` `ztcp`, or `net.tcp.tool`'s program when there are limits |
+| `net.tcp.tool [-c SECS] HOST PORT OUTVAR` | the command that connects (stdin to the connection, the connection to stdout), as quoted words for `eval "set -- $OUTVAR"`; `TCP_ERROR` when none is installed | default only: `nc`, `ncat` or `socat`, by the setting `net.tcp.tool` (below) |
+| `net.tcp.sleepsecs SECONDS [OUTVAR]` | SECONDS as an operand this system's `sleep` takes: unchanged, or rounded up to whole seconds where `sleep` takes no fractions | default only (one `sleep 0.01`, once per shell) |
 | `net.tls.openssl [-k] [-C CA] [-x PROXY] [-c SECS] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | the same over TLS | default only: `openssl s_client` |
 
 Status 0 ok; 1 the network operation failed (ERRVAR, from `-e`, gets the message); 2 bad options,
 arguments, descriptor or name, or a missing facility (no sockets in POSIX sh).
 
 Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exceeded`,
-`failed writing TCP request`, `failed while exchanging TCP data`, `socket read failed`, `nc is required`,
+`failed writing TCP request`, `failed while exchanging TCP data`, `socket read failed`, `nc, ncat or socat is required`
+(or `ncat is required` ... when the setting names one),
 `openssl is required for https`, `certificate verification failed: REASON`, `TLS connection failed`.
 
 ## Decisions
@@ -26,9 +29,26 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
 - **Deadlines are absolute** (`net.tcp.deadline`), so one `-m` time limit in lib/net/http covers the request and
   every redirect. `-c` (connect timeout) is relative and per connection.
 - **Which shells have sockets.** bash has `/dev/tcp`, zsh the `zsh/net/tcp` module (`ztcp`); POSIX sh
-  has neither, so `open` fails with status 2 and `exchange` uses `nc`, as bash 3.2 does when there are
+  has neither, so `open` fails with status 2 and `exchange` uses a program, as bash 3.2 does when there are
   time limits it cannot enforce (no coproc). `nc -w` takes whole seconds, so the connect timeout is
   rounded up and the deadline is kept by the watchdog.
+- **The program, for /bin/sh** (`net.tcp.tool`): none is POSIX, and systems differ, so it is the setting
+  `net.tcp.tool`: `auto` (the default: the first of `nc`, `ncat`, `socat` installed) or one of them
+  (`shlibs.set net.tcp.tool socat`, or `SHLIBS_CFG_net_tcp_tool=socat`). Tested with GNU netcat 0.7.1, the
+  BSD `nc` of macOS, Nmap's `ncat` 7.99 and `socat` 1.8.1 (test/unit/net/tcp/tool.test.sh runs each one
+  installed; cmd.curl's and net.requests' tests too). Each reads the reply after its input ends, until
+  the server closes, except `socat`, which closes 0.5 s after its input ends and loses a slower reply
+  with status 0: it gets `-t 86400`. Its `connect-timeout=` keeps decimals; `nc` and `ncat` get `-w`,
+  rounded up. Callers run the command with `eval "set -- $CMD"` and `"$@"`, so one rule serves
+  `net.tcp.exchange` and net.requests' helpers.
+- **What /bin/sh needs**, all outside the shell: one of `nc`, `ncat`, `socat` for plain http; `openssl`
+  for https (lib/net/tls's engine needs bash or zsh); `cat`, `wc`, `dd`, `rm`, `mv`, `mkdir` and `sed`
+  (cmd.cat, cmd.wc, chunked bodies, temporary files, str.rematch), `sleep` for time limits, and `perl`
+  (Time::HiRes) for millisecond deadlines, else `date +%s` (whole seconds). Never `/dev/tcp`: the
+  default files do not touch it, and bash in POSIX mode (macOS's /bin/sh) does not get the `.bash` ones.
+- **Fractions of a second for `sleep`.** The watchdogs sleep for decimals (`sleep 0.2`), which macOS,
+  the BSDs, GNU and BusyBox take but POSIX does not require: `net.tcp.sleepsecs` rounds up to whole
+  seconds where `sleep` refuses them, so a limit runs a little long but never short.
 - **The watchdog** (`__net_tcp_limited MS CMD...` in `deadline`) runs CMD in the background and a subshell
   that sleeps (in a killable `sleep`) and kills it; status 124 on time out. A background command in a
   non-interactive shell has `/dev/null` as stdin, so CMD must be a function that does its own

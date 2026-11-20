@@ -85,6 +85,18 @@ test_https_shell_engine_keeps_the_connection() {
     net.requests.get -s S "$(rq_s /conns)" r; body; assert_eq 1 "$v" "one handshake for three requests"
     net.requests.get -s S -t 1 "$(rq_s /)" r; assert_eq 1 $?; g error_type; assert_eq Timeout "$v"
 }
+# a time limit makes every shell use the helper (net.tcp.tool's program between FIFOs): each one installed
+test_each_connect_program() {
+    rq_need && return 0
+    for p in nc ncat socat; do
+        command -v "$p" >/dev/null 2>&1 || continue
+        SHLIBS_CFG_net_tcp_tool=$p
+        net.requests.get -t 5 "$(rq_u /)" r; assert_eq 0 $? "$p"; body; assert_eq 'hello from bashcurl tests' "$v" "$p"
+        net.requests.post -t 5 -d z=9 "$(rq_u /echo)" r; body; assert_contains "$v" body=z=9 "$p"
+        net.requests.get -t 0.3 "$(rq_u /delay)" r; assert_eq 1 $? "$p: the time limit"; g error_type; assert_eq Timeout "$v" "$p"
+    done
+    SHLIBS_CFG_net_tcp_tool=auto
+}
 test_bad_arguments() {
     assert_rc 2 'net.requests.request'
     assert_rc 2 'net.requests.request GET http://x/'

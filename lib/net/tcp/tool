@@ -1,0 +1,66 @@
+shlibs.import str.quote net.tcp.deadline
+
+shlibs.setting net.tcp.tool auto 'the program that makes TCP connections where the shell has no sockets (sh) or a time limit needs a process: auto (the first of nc, ncat and socat installed), nc, ncat or socat'
+
+# net.tcp.tool [-c SECONDS] HOST PORT OUTVAR   the command that connects to HOST:PORT, copies its stdin to
+# the connection and the connection to its stdout until the server closes it, in OUTVAR as words
+# quoted for eval (str.quote): eval "set -- $OUTVAR", then "$@".  -c is a time limit for connecting
+# (a decimal).  The program is the setting net.tcp.tool: auto (the first of nc, ncat and socat that
+# is installed), or one of them.  Status 1 when it is not installed, with the reason in TCP_ERROR ("nc,
+# ncat or socat is required", "ncat is required"); 2 for a bad option, setting or argument.
+#
+# POSIX sh has no sockets, so this is what lib/net connects with there (net.tcp.exchange, net.requests),
+# and in every shell where a time limit needs a process.  What each needs:
+#   nc HOST PORT, ncat HOST PORT   -c becomes -w with whole seconds, rounded up (nc applies it to reads
+#                                  after the request as well).  BSD and GNU nc and Nmap's ncat read the
+#                                  reply after their input ends, until the server closes.
+#   socat -t 86400 - TCP:HOST:PORT socat closes the connection 0.5 s after its input ends unless -t says
+#                                  longer, losing a slower reply with status 0, so -t is a day; -c becomes
+#                                  connect-timeout=SECONDS (decimals kept); an IPv6 HOST goes in brackets.
+__net_tcp_tool() {
+    __net_tcp_tl_oi=$OPTIND
+    __net_tcp_tl_ct=
+    OPTIND=1
+    while getopts ":c:" __net_tcp_tl_opt; do
+        case $__net_tcp_tl_opt in
+            c) __net_tcp_tl_ct=$OPTARG ;;
+            *) OPTIND=$__net_tcp_tl_oi; return 2 ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+    OPTIND=$__net_tcp_tl_oi
+    [ $# -eq 3 ] || return 2
+    shlibs.isvarname "$3" || return 2
+    case $__net_tcp_tl_ct in
+        '') ;;
+        *[!0123456789.]*|*.*.*|.) return 2 ;;
+    esac
+    TCP_ERROR=
+    case ${SHLIBS_CFG_net_tcp_tool:-auto} in
+        auto)
+            for __net_tcp_tl_p in nc ncat socat; do
+                command -v "$__net_tcp_tl_p" >/dev/null 2>&1 && break
+                __net_tcp_tl_p=
+            done
+            [ -n "$__net_tcp_tl_p" ] || { TCP_ERROR='nc, ncat or socat is required'; return 1; } ;;
+        nc|ncat|socat)
+            __net_tcp_tl_p=$SHLIBS_CFG_net_tcp_tool
+            command -v "$__net_tcp_tl_p" >/dev/null 2>&1 || { TCP_ERROR="$__net_tcp_tl_p is required"; return 1; } ;;
+        *) return 2 ;;
+    esac
+    str.quote "$1" __net_tcp_tl_h
+    str.quote "$2" __net_tcp_tl_port
+    if [ "$__net_tcp_tl_p" = socat ]; then
+        case $1 in *:*) __net_tcp_tl_a="TCP:[$1]:$2" ;; *) __net_tcp_tl_a="TCP:$1:$2" ;; esac
+        [ -z "$__net_tcp_tl_ct" ] || __net_tcp_tl_a="$__net_tcp_tl_a,connect-timeout=$__net_tcp_tl_ct"
+        str.quote "$__net_tcp_tl_a" __net_tcp_tl_a
+        shlibs.retvar "$3" "socat -t 86400 - $__net_tcp_tl_a"
+        return
+    fi
+    __net_tcp_tl_w=
+    if [ -n "$__net_tcp_tl_ct" ]; then
+        __net_tcp_secs_to_ms "$__net_tcp_tl_ct" || return 2
+        __net_tcp_tl_w="-w $(( (__net_tcp_ms + 999) / 1000 )) "
+    fi
+    shlibs.retvar "$3" "$__net_tcp_tl_p $__net_tcp_tl_w$__net_tcp_tl_h $__net_tcp_tl_port"
+}
