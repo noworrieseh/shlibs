@@ -78,7 +78,7 @@ test_recursive_errors() {
     run "cmd.wget -l many -r http://h/"; assert_eq 2 "$RC"
     run "cmd.wget --cut-dirs=-1 -r http://h/"; assert_eq 2 "$RC"
     run "cmd.wget -e foo=bar -r http://h/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'only robots=on|off'
-    run "cmd.wget -q -r -e robots=off http://127.0.0.1:1/"; assert_eq 1 "$RC" "no response"
+    run "cmd.wget -q -r -e robots=off http://127.0.0.1:1/"; assert_eq 4 "$RC" "no response: a network failure"
 }
 test_argument_validation() {
     run "cmd.wget"; assert_eq 2 "$RC"
@@ -98,7 +98,7 @@ test_argument_validation() {
 # -T and --max-time: /delay answers after 0.5 s
 test_timeouts() {
     need && return 0
-    run "cmd.wget --max-time=0.2 '$(u /delay)'"; assert_eq 1 "$RC"; assert_contains "$ERR" 'maximum time exceeded'
+    run "cmd.wget --max-time=0.2 '$(u /delay)'"; assert_eq 4 "$RC"; assert_contains "$ERR" 'maximum time exceeded'
     cmd.wget -q -T 3 --max-time 5 "$(u /delay)"; assert_eq 0 $?; assert_eq delayed "$(cat delay)"
     run "cmd.wget --timeout=x http://a/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'nonnegative numbers'
     run "cmd.wget --max-time=-1 http://a/"; assert_eq 2 "$RC"
@@ -119,16 +119,14 @@ test_robots_on() {
 # HTTPS with the openssl engine (secondary to the shell engine, below): --ca-certificate, a wrong CA, --no-check-certificate
 need_https() { have_openssl && net_have_python && make_certs && https_server leaf.pem leaf.key && return 1; skip_on "$TEST_SHELL" "openssl and python3 are needed"; return 0; }
 s() { printf 'https://localhost:%s%s' "$HTTPS_PORT" "$1"; }
-# xfail: test/support/http_server.py closes without a TLS close_notify, so openssl s_client exits 1
-# ("unexpected eof while reading") after reading the whole response, and net.tls.openssl reports
-# "TLS connection failed"; see lib/net/tls/openssl
+# test/support/http_server.py closes without a TLS close_notify (OpenSSL 3's s_client called that an
+# error until net.tls.openssl passed -ignore_unexpected_eof)
 test_https_openssl() {
     need_https && return 0
-    xfail_on "$TEST_SHELL" 'net.tls.openssl: s_client exits 1 when the server closes without close_notify'
     cmd.wget -q --tls=openssl --ca-certificate=ca.pem -O a "$(s /final)"; assert_eq 0 $?; assert_eq final "$(cat a)"
-    run "cmd.wget -q --tls openssl --ca-certificate other.pem -O b '$(s /final)'"; assert_eq 1 "$RC" "a CA that did not sign the server's certificate"
+    run "cmd.wget -q --tls openssl --ca-certificate other.pem -O b '$(s /final)'"; assert_eq 5 "$RC" "a CA that did not sign the server's certificate"
     cmd.wget -q --tls=openssl --no-check-certificate -O c "$(s /final)"; assert_eq 0 $?; assert_eq final "$(cat c)"
-    cmd.wget -q --tls=openssl -O d "$(s /final)"; assert_eq 1 $? "--tls=openssl, no CA bundle: the system's, which does not have the test CA"
+    cmd.wget -q --tls=openssl -O d "$(s /final)"; assert_eq 5 $? "--tls=openssl, no CA bundle: the system's, which does not have the test CA"
 }
 # --tls=shell (lib/net/tls, TLS 1.3 in shell code): the main HTTPS engine, and the default where it runs.  It needs bash (3.2 included) or zsh;
 # the other shells say so.  One server and one set of certificates for each test (make_certs).
@@ -143,7 +141,7 @@ test_shell_tls_ca_certificate() {
     need_https && return 0
     cmd.wget -q --tls=shell --ca-certificate=ca.pem -O a "$(s /final)"; assert_eq 0 $?; assert_eq final "$(cat a)"
     run "cmd.wget -q --tls shell --ca-certificate other.pem -O b '$(s /final)'"
-    assert_eq 1 "$RC" "a CA that did not sign the server's certificate"; assert_no_file b
+    assert_eq 5 "$RC" "a CA that did not sign the server's certificate"; assert_no_file b
 }
 test_shell_tls_no_check_certificate() {
     shell_tls || return 0
@@ -155,7 +153,7 @@ test_shell_tls_ssl_cert_file() {
     shell_tls || return 0
     need_https && return 0
     SSL_CERT_FILE=$PWD/ca.pem cmd.wget -q --tls=shell -O a "$(s /final)"; assert_eq 0 $?; assert_eq final "$(cat a)"
-    SSL_CERT_FILE=$PWD/other.pem run "cmd.wget -q --tls=shell -O b '$(s /final)'"; assert_eq 1 "$RC" "the wrong bundle"
+    SSL_CERT_FILE=$PWD/other.pem run "cmd.wget -q --tls=shell -O b '$(s /final)'"; assert_eq 5 "$RC" "the wrong bundle"
 }
 # a redirect, -S, -N and the default file name over one HTTPS engine
 test_shell_tls_single_document() {
@@ -175,7 +173,32 @@ test_shell_tls_mirror() {
     run "cmd.wget -q -m -np -nH --cut-dirs=2 --tls=shell --ca-certificate=ca.pem -P out '$(s /site/sub/)'"
     assert_eq 0 "$RC"; assert_eq 'deep.html deeper.txt index.html robots.txt ' "$(files out)"
     run "cmd.wget -q -m -np --tls=shell --ca-certificate=other.pem -P bad '$(s /site/sub/)'"
-    assert_eq 1 "$RC" "the wrong CA"
+    assert_eq 5 "$RC" "the wrong CA"
+}
+
+# wget's statuses: 3 a file that cannot be written, 4 a network failure, 7 a malformed response, 1
+# anything else that is not an HTTP error or a usage error; with -r, the lowest status other than 0
+# and 1 wins
+test_exit_statuses() {
+    run "cmd.wget -q http://127.0.0.1:1/"; assert_eq 4 "$RC" "connection refused"
+    run "cmd.wget -q nope"; assert_eq 1 "$RC" "an invalid URL"
+    run "cmd.wget -q ftp://x/"; assert_eq 1 "$RC" "an unsupported scheme"
+    need && return 0
+    run "cmd.wget -q -O /nonexistent/dir/f '$(u /final)'"; assert_eq 3 "$RC" "a directory that cannot be created"
+    mkdir ro; chmod 555 ro
+    run "cmd.wget -q -O ro/f '$(u /final)'"; assert_eq 3 "$RC" "a file that cannot be written"
+    chmod 755 ro
+    run "cmd.wget -q '$(u /close)'"; assert_eq 4 "$RC" "an empty response"
+    run "cmd.wget -q '$(u /malformed-status)'"; assert_eq 7 "$RC" "a malformed status line"
+    run "cmd.wget -q '$(u /bad-chunk)'"; assert_eq 7 "$RC" "a malformed chunked body"
+    run "cmd.wget -q -r -l 1 -np -P /nonexistent/dir '$(u /site/)'"; assert_eq 3 "$RC" "-r: nothing can be saved, and a 404 (8): 3 wins"
+}
+# a crawl with a 404 and a certificate failure: 5 beats 8 (the lowest wins)
+test_shell_tls_mirror_status_precedence() {
+    shell_tls || return 0
+    need_https && return 0
+    run "cmd.wget -q -r -l 1 -np --tls=shell --ca-certificate=other.pem -P p '$(s /site/)'"
+    assert_eq 5 "$RC" "the certificate check fails, and /site/missing.html is a 404"
 }
 
 # docopt parses the options: the last of a repeated option wins, values may be attached, bundles,

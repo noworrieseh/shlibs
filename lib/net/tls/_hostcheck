@@ -1,0 +1,43 @@
+shlibs.import data.bytes.b64dec data.array.slice data.map.ismap data.map.global crypto.asn1.der_read
+shlibs.import crypto.x509.parse crypto.x509.hostmatch
+
+# (internal to lib/net/tls) the host-name check of net.tls.openssl for an openssl whose s_client has no
+# -verify_hostname or -verify_ip (LibreSSL, as macOS's /usr/bin/openssl is).  net.tls.openssl imports
+# this file only then: it loads lib/crypto/x509.
+#
+# __net_tls_hostcheck SESSION_FILE HOST   status 0 when the peer certificate in SESSION_FILE (what
+# s_client -sess_out wrote for the same connection: a PEM "SSL SESSION PARAMETERS" block, the DER
+# SSL_SESSION whose [3] field is the peer's certificate) is for HOST, by crypto.x509.hostmatch; 1 when
+# it is not, or there is no certificate to check, with the reason in X509_ERROR.  The chain itself was
+# checked by s_client (-verify_return_error); only the name is checked here.
+__net_tls_hostcheck() {
+    __ntls_hc_t=
+    while IFS= read -r __ntls_hc_l || [ -n "$__ntls_hc_l" ]; do
+        case $__ntls_hc_l in
+            -----*|'') ;;
+            *) __ntls_hc_t=$__ntls_hc_t$__ntls_hc_l ;;
+        esac
+    done <"$1" 2>/dev/null
+    X509_ERROR='no TLS session to check the server name against'
+    [ -n "$__ntls_hc_t" ] || return 1
+    X509_ERROR='bad TLS session'
+    data.bytes.b64dec "$__ntls_hc_t" __ntls_hc_b || return 1
+    crypto.asn1.der_read __ntls_hc_b 0 __ntls_hc_tag __ntls_hc_o __ntls_hc_n __ntls_hc_next || return 1
+    [ "$__ntls_hc_tag" = 48 ] || return 1                       # SEQUENCE
+    __ntls_hc_p=$__ntls_hc_o __ntls_hc_e=$((__ntls_hc_o + __ntls_hc_n))
+    while [ "$__ntls_hc_p" -lt "$__ntls_hc_e" ]; do
+        crypto.asn1.der_read __ntls_hc_b "$__ntls_hc_p" __ntls_hc_tag __ntls_hc_o __ntls_hc_n __ntls_hc_next || return 1
+        if [ "$__ntls_hc_tag" = 163 ]; then                      # [3] EXPLICIT: the peer's Certificate
+            crypto.asn1.der_read __ntls_hc_b "$__ntls_hc_o" __ntls_hc_tag __ntls_hc_co __ntls_hc_cn __ntls_hc_cnext || return 1
+            [ "$__ntls_hc_tag" = 48 ] || return 1
+            data.array.slice __ntls_hc_b "$__ntls_hc_o" $((__ntls_hc_cnext - __ntls_hc_o)) __ntls_hc_c
+            data.map.ismap __ntls_hc_m || data.map.global __ntls_hc_m
+            crypto.x509.parse __ntls_hc_c __ntls_hc_m || return 1
+            crypto.x509.hostmatch __ntls_hc_m "$2"
+            return
+        fi
+        __ntls_hc_p=$__ntls_hc_next
+    done
+    X509_ERROR='the TLS session has no server certificate'
+    return 1
+}

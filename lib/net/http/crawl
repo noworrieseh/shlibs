@@ -5,6 +5,8 @@ shlibs.import net.http.robots net.http.robotsallow html.links
 shlibs.import data.array.clear data.array.push data.array.get data.array.length data.map.global data.map.clear data.map.has data.map.set
 shlibs.import fs.file.mtime fs.file.setmtime cmd.cat str.lower
 
+data.array.clear HTTP_CRAWL_FAILURES
+
 # net.http.crawl [OPTIONS] URL [-- FETCH_OPTION...]   fetch URL and, recursively, the pages and files it
 # links to on the same scheme, host and port, saving each one under a directory named after the URL
 # (as wget -r does: DIR/host[:port]/path, index.html for a path that ends in /, the query kept in the
@@ -28,7 +30,9 @@ shlibs.import fs.file.mtime fs.file.setmtime cmd.cat str.lower
 #   -v LABEL   report each file on stderr as "LABEL: ..."
 #
 # Results: HTTP_CRAWL_SAVED, HTTP_CRAWL_KEPT (not modified), HTTP_CRAWL_ERRORS (HTTP 400 or more, not
-# saved) and HTTP_CRAWL_FAILED (no response) count the URLs.  Status 0 when every URL was saved or
+# saved) and HTTP_CRAWL_FAILED (no response, or not saved) count the URLs; HTTP_CRAWL_FAILURES
+# (data.array.* array) holds why, one reason per failure as HTTP_ERROR gave it ("failed to connect to
+# h:1", "cannot write F", a failed certificate check once for all it dropped).  Status 0 when every URL was saved or
 # kept, 1 when any had an error or failed, 2 for a bad option or URL.
 __net_http_crawl() {
     __net_http_crawl_depth=5 __net_http_crawl_ts=0 __net_http_crawl_np=0 __net_http_crawl_nh=0 __net_http_crawl_cut=0
@@ -69,6 +73,7 @@ __net_http_crawl() {
     __net_http_crawl_top=${__net_http_u_path%%\?*}
     case $__net_http_crawl_top in */) ;; *) __net_http_crawl_top=${__net_http_crawl_top%/*}/ ;; esac
     HTTP_CRAWL_SAVED=0 HTTP_CRAWL_KEPT=0 HTTP_CRAWL_ERRORS=0 HTTP_CRAWL_FAILED=0
+    data.array.clear HTTP_CRAWL_FAILURES
     __net_http_crawl_stage=${__net_http_crawl_dir%/}/.shlibs-crawl.$$ __net_http_crawl_sn=0
     data.array.clear __net_http_crawl_sf
     data.array.clear __net_http_crawl_sd
@@ -105,6 +110,7 @@ __net_http_crawl() {
 __net_http_crawl_finish() {
     if ! net.http.verify; then
         __net_http_crawl_msg "$HTTP_ERROR: nothing from the connection is saved"
+        data.array.push HTTP_CRAWL_FAILURES "$HTTP_ERROR"
         HTTP_CRAWL_FAILED=$((HTTP_CRAWL_FAILED + HTTP_CRAWL_SAVED)) HTTP_CRAWL_SAVED=0
         [ ! -d "$__net_http_crawl_stage" ] || rm -rf "$__net_http_crawl_stage"
         [ "$HTTP_CRAWL_FAILED" -gt 0 ] || HTTP_CRAWL_FAILED=1
@@ -120,12 +126,20 @@ __net_http_crawl_finish() {
         if { [ -d "$__net_http_crawl_m" ] || mkdir -p "$__net_http_crawl_m" 2>/dev/null; } && mv -f "$__net_http_crawl_f" "$__net_http_crawl_t" 2>/dev/null; then
             :
         else
-            HTTP_CRAWL_FAILED=$((HTTP_CRAWL_FAILED + 1)) HTTP_CRAWL_SAVED=$((HTTP_CRAWL_SAVED - 1))
-            __net_http_crawl_msg "cannot write $__net_http_crawl_t"
+            HTTP_CRAWL_SAVED=$((HTTP_CRAWL_SAVED - 1))
+            __net_http_crawl_failed "cannot write $__net_http_crawl_t"
         fi
     done
     [ ! -d "$__net_http_crawl_stage" ] || rm -rf "$__net_http_crawl_stage"
     return 0
+}
+
+# __net_http_crawl_failed REASON [PREFIX]   one more failed URL: counted, REASON kept in
+# HTTP_CRAWL_FAILURES, and reported (PREFIX, the URL, before it) with -v
+__net_http_crawl_failed() {
+    HTTP_CRAWL_FAILED=$((HTTP_CRAWL_FAILED + 1))
+    data.array.push HTTP_CRAWL_FAILURES "$1"
+    __net_http_crawl_msg "${2:-}$1"
 }
 
 # __net_http_crawl_msg TEXT   a report line, with -v
@@ -180,8 +194,7 @@ __net_http_crawl_get() {
     fi
     if ! net.http.fetch "$@" "$__net_http_crawl_gu"; then
         [ "$__net_http_crawl_gd" = robots ] && return 0
-        HTTP_CRAWL_FAILED=$((HTTP_CRAWL_FAILED + 1))
-        __net_http_crawl_msg "$__net_http_crawl_gu: $HTTP_ERROR"
+        __net_http_crawl_failed "$HTTP_ERROR" "$__net_http_crawl_gu: "
         return 0
     fi
     __net_http_crawl_html=0
@@ -196,14 +209,12 @@ __net_http_crawl_get() {
             fi
             __net_http_crawl_gm=${__net_http_crawl_gw%/*}
             if [ ! -d "$__net_http_crawl_gm" ] && ! mkdir -p "$__net_http_crawl_gm" 2>/dev/null; then
-                HTTP_CRAWL_FAILED=$((HTTP_CRAWL_FAILED + 1))
-                __net_http_crawl_msg "cannot create directory $__net_http_crawl_gm"
+                __net_http_crawl_failed "cannot create directory $__net_http_crawl_gm"
                 net.http.cleanup
                 return 0
             fi
             if ! cmd.cat "$HTTP_BODY" >"$__net_http_crawl_gw" 2>/dev/null; then
-                HTTP_CRAWL_FAILED=$((HTTP_CRAWL_FAILED + 1))
-                __net_http_crawl_msg "cannot write $__net_http_crawl_gf"
+                __net_http_crawl_failed "cannot write $__net_http_crawl_gf"
                 net.http.cleanup
                 return 0
             fi

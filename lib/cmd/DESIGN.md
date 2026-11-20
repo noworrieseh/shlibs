@@ -51,7 +51,11 @@ set file times) and `mktemp -d` outside zsh (no shell can make a directory witho
 
 Status 0 ok; 1 as the command has it (a FILE that cannot be read, no match, nothing created); 2 a bad or
 unsupported option or argument. A FILE that cannot be read does not stop the others, as with the commands.
-`curl` and `wget` return the real commands' statuses (22 for `curl -f`, 8 for wget on HTTP errors).
+`curl` and `wget` return the real commands' statuses (22 for `curl -f`, 28 for a `curl` time limit that ran
+out, 2 for a `curl` time limit that is not a number; for wget 3 a file that could not be written, 4 a network
+failure, 5 a certificate that could not be verified, 7 a malformed response, 8 an HTTP error, and with `-r`/`-m` the lowest of those, as wget does). Both tell the
+kind of failure from lib/net's `HTTP_ERROR` messages (`net.http.crawl` keeps them in `HTTP_CRAWL_FAILURES`);
+both engines name a failed certificate check "certificate verification failed: ..." or by x509's reason.
 
 ## BSD and GNU differences followed
 

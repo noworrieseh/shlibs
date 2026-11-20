@@ -20,6 +20,10 @@ test_limited_kills_a_slow_command() {
     __net_tcp_limited 2000 false; assert_eq 1 $?
     __net_tcp_limited 0 true; assert_eq 124 $?
 }
+# a command killed at its time limit leaves nothing on stderr (bash 3.2 reported the killed job there)
+test_limited_kill_is_silent() {
+    run "__net_tcp_limited 200 sleep 3"; assert_eq 124 "$RC"; assert_eq '' "$ERR"
+}
 test_bad_arguments() { assert_rc 2 "net.tcp.deadline x"; assert_rc 2 "net.tcp.deadline 1.2.3"; assert_rc 2 "net.tcp.deadline -1"; assert_rc 2 "net.tcp.deadline 1 'bad name'"; }
 
 # ---- performance ------------------------------------------------------------

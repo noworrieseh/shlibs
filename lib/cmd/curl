@@ -25,7 +25,8 @@ shlibs.import data.map.get data.map.equals data.map.istrue
 #                 [--data-binary DATA]... [--data-urlencode DATA]... [--] [<url>...]
 #
 # A basic curl implemented in shell code (shlibs: lib/net/http).  Its status is what curl's
-# would be: 0 ok, 1 failure, 2 usage error, 22 an HTTP status of 400 or more with -f.
+# would be: 0 ok, 1 failure, 2 usage error, 22 an HTTP status of 400 or more with -f,
+# 28 a time limit ran out.
 #
 # Options:
 #   -X, --request METHOD     HTTP method (default: GET, or POST with a body)
@@ -306,7 +307,7 @@ __cmd_curl() {
         return
     fi
     for __cmd_curl_v in "$__cmd_curl_ct" "$__cmd_curl_mt"; do
-        [ -z "$__cmd_curl_v" ] || __net_tcp_secs_to_ms "$__cmd_curl_v" || { __cmd_curl_err 'time limits must be nonnegative numbers'; __cmd_curl_finish 1; return; }
+        [ -z "$__cmd_curl_v" ] || __net_tcp_secs_to_ms "$__cmd_curl_v" || { __cmd_curl_err 'time limits must be nonnegative numbers'; __cmd_curl_finish 2; return; }
     done
     case $__cmd_curl_cookie in
         ''|*=*) ;;
@@ -350,7 +351,15 @@ __cmd_curl() {
     case $? in
         0) ;;
         2) __cmd_curl_err 'invalid arguments'; __cmd_curl_finish 2; return ;;
-        *) __cmd_curl_err "$HTTP_ERROR"; __cmd_curl_finish 1; return ;;
+        *)
+            __cmd_curl_err "$HTTP_ERROR"
+            # curl's 28 (CURLE_OPERATION_TIMEDOUT) for --max-time or --connect-timeout: lib/net/tcp's and
+            # net.tls.openssl's messages for them
+            case $HTTP_ERROR in
+                *'maximum time exceeded'*|*'connection timed out'*) __cmd_curl_finish 28 ;;
+                *) __cmd_curl_finish 1 ;;
+            esac
+            return ;;
     esac
     if [ -n "$__cmd_curl_jar" ] && [ ! -e "$__cmd_curl_jar" ]; then
         printf '# Netscape HTTP Cookie File\n' >"$__cmd_curl_jar" 2>/dev/null || { __cmd_curl_err "cannot write cookie jar $__cmd_curl_jar"; __cmd_curl_finish 1; return; }

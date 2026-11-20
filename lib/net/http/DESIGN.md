@@ -50,7 +50,7 @@ Status: 0 a response arrived, whatever its HTTP status; 1 none did (`HTTP_ERROR`
 - **The TLS engine.** `-T shell` is lib/net/tls; it has no system trust store, so without `-C` or `-k` it
   trusts the bundle `net.tls.cabundle` finds (`$SSL_CERT_FILE`, then the usual system paths), and it does
   not support `-x`, `-c` or `-m`, because lib/net/tls has no time limits; a verified fetch of example.com
-  takes about 5.6 s (lib/net/tls/DESIGN.md). `-T openssl` is `openssl s_client` with the system's trust
+  takes about 5.6 s (lib/net/tls/DESIGN.md). `-T openssl` is `openssl s_client` (lib/net/tcp/DESIGN.md, "Which openssl") with the system's trust
   store. With no `-T`, each https request picks: the shell engine when `net.tls.available` (bash, 3.2
   included, and zsh), no proxy applies, there is no `-c` or `-m`, and a CA bundle is given, found or not needed (`-k`);
   openssl otherwise. So sh uses openssl, and a request with a time limit or a proxy does
@@ -73,7 +73,9 @@ Tests: `test/unit/net/http` (the server in `test/support/http_server.py`; the ht
 
 `net.http.crawl [OPTIONS] URL [-- FETCH_OPTION...]`: `-l DEPTH` (default 5, 0 no limit), `-N`, `-p` (no
 parent), `-n` (no host directory), `-c N` (cut directories), `-P DIR`, `-R` (no robots.txt), `-A AGENT`,
-`-v LABEL`. Counts in `HTTP_CRAWL_SAVED`, `HTTP_CRAWL_KEPT`, `HTTP_CRAWL_ERRORS`, `HTTP_CRAWL_FAILED`.
+`-v LABEL`. Counts in `HTTP_CRAWL_SAVED`, `HTTP_CRAWL_KEPT`, `HTTP_CRAWL_ERRORS`, `HTTP_CRAWL_FAILED`, and the
+failures' reasons (each its `HTTP_ERROR`) in the array `HTTP_CRAWL_FAILURES`, so a caller can tell them
+apart (`cmd.wget` turns them into wget's statuses).
 
 - **wget's layout**: `DIR/host[:port]/path`, `index.html` for a path ending in `/`, the query kept in the
   file name (`a.html?v=1`), robots.txt saved beside the pages. Checked against wget 1.2x on the same site.

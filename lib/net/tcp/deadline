@@ -60,7 +60,9 @@ __net_tcp_limited() {
         kill "$__net_tcp_lim_pid" 2>/dev/null
     ) 2>/dev/null &
     __net_tcp_lim_wd=$!
-    wait "$__net_tcp_lim_pid"
+    # 2>/dev/null: bash 3.2 reports a killed job ("... Terminated: 15") on the shell's stderr when it is
+    # waited for; CMD's own stderr was set when it started, so nothing of its is lost
+    wait "$__net_tcp_lim_pid" 2>/dev/null
     __net_tcp_lim_rc=$?
     kill "$__net_tcp_lim_wd" 2>/dev/null
     wait "$__net_tcp_lim_wd" 2>/dev/null

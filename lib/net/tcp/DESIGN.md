@@ -12,14 +12,14 @@ that talks to a server. Adapted from bashcurl's `bash_net.sh`, which was bash-on
 | `net.tcp.recv FD COUNT ARRAY` | exactly COUNT bytes, NULs included, into a byte array; status 1 at end of stream | default `dd bs=1` and `od`; `.bash` `read -r -d '' -n`; `.zsh` `read -k`, then one printf for all the bytes (a loop appending to a string took 1.7 s for 16 KB, the printf 10 ms) |
 | `net.tcp.capture [-d DL] [-e ERRVAR] FD FILE` | copy everything until the peer closes to FILE | default `cmd.cat` (under the watchdog with `-d`); `.bash` a `read -t` loop |
 | `net.tcp.exchange [-c CT] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | connect, send the file REQ, save the whole reply in RESP | default `nc`; `.bash` `/dev/tcp` (a coproc worker when there are limits); `.zsh` `ztcp`, or `nc` when there are limits |
-| `net.tls.openssl [-k] [-C CA] [-x PROXY] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | the same over TLS | default only: `openssl s_client` |
+| `net.tls.openssl [-k] [-C CA] [-x PROXY] [-c SECS] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | the same over TLS | default only: `openssl s_client` |
 
 Status 0 ok; 1 the network operation failed (ERRVAR, from `-e`, gets the message); 2 bad options,
 arguments, descriptor or name, or a missing facility (no sockets in POSIX sh).
 
 Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exceeded`,
 `failed writing TCP request`, `failed while exchanging TCP data`, `socket read failed`, `nc is required`,
-`openssl is required for https`, `TLS connection failed`.
+`openssl is required for https`, `certificate verification failed: REASON`, `TLS connection failed`.
 
 ## Decisions
 
@@ -44,10 +44,28 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   from the same socket. `dd bs=1` is the only portable way not to read ahead; bash and zsh do it with
   `read`, where a short `read -d ''` means a NUL.
 - **TLS uses openssl.** `net.tls.openssl` passes `-servername` unless HOST is an IPv4 address, and checks
-  the certificate with `-verify_return_error` plus `-verify_hostname` or `-verify_ip` (`-k` turns this
-  off). The request file is s_client's stdin (`<REQ`, no pipe or subshell: it used to be
+  the certificate with `-verify 10 -verify_return_error` plus `-verify_hostname` or `-verify_ip` (`-k`
+  turns this off). The request file is s_client's stdin (`<REQ`, no pipe or subshell: it used to be
   `{ cmd.cat REQ; :; } | openssl ...`); `-quiet` implies `-ign_eof`, so the end of the request does not
   close the connection before the reply. The shell TLS 1.3 engine is lib/net/tls.
+- **Which openssl.** What `s_client` can do is probed once per shell (`s_client -help`), and the code
+  follows it; tested with OpenSSL 3.3, 3.5, 3.6 and LibreSSL 3.3 (macOS's /usr/bin/openssl):
+  - OpenSSL 3 calls a server that closes without close_notify (common, and what test/support/http_server.py
+    does) an error after the whole response: `-ignore_unexpected_eof` where it exists. A cut-off body is
+    still caught by lib/net/http, which checks the response's framing. LibreSSL and OpenSSL 1.1 do not
+    treat it as an error.
+  - LibreSSL checks no certificate without `-verify DEPTH` (`-verify_return_error` alone accepts any), and
+    has no `-verify_hostname` or `-verify_ip`. There the chain is s_client's to check and the name is
+    checked in shell code: `-sess_out` writes the session of the same connection, whose DER has the peer
+    certificate in its `[3]` field; `net.tls._hostcheck` (imported only then: it loads lib/crypto/x509)
+    parses it with `crypto.x509.parse` and checks it with `crypto.x509.hostmatch`, and RESPONSE_FILE is
+    emptied when it does not match. About 60 ms in bash and 250 ms in sh.
+  - **Messages** come from s_client's stderr: its first `verify error:num=N:REASON` (unless `-k`, where
+    s_client reports and goes on) is `certificate verification failed: REASON`; a refused or unreachable
+    host is `failed to connect to H:P`; else `TLS connection failed`.
+  - **`-c`**: s_client has no connect time limit. With `-c`, a watchdog kills it when, at the limit, it has
+    shown no sign of a handshake (a `depth=`, `verify return:` or `verify error:` line, or data);
+    `connection timed out`. `-d` covers the whole exchange, as before.
 
 `recv.zsh` keeps its working array in `data.array` form, as required for arrays in `lib`.
 

@@ -1,14 +1,17 @@
 
 shlibs.import net.http net.http.parseparts data.array cmd.cat cmd._helpers fs.file.mtime fs.file.setmtime
 shlibs.import net.tls.available net.tls.cabundle
-shlibs.import data.map.get data.map.equals data.map.istrue
+shlibs.import data.map.get data.map.equals data.map.istrue str.lower
 
 # cmd.wget [OPTIONS] URL   a small wget, on net.http.fetch (from bashcurl's bashwget).  Redirects are
 # followed; the body is saved under the final URL's last path part (index.html for none) in the
 # current directory, or where -O and -P say, with the server's Last-Modified time.  With -r or -m it
 # mirrors instead, with net.http.crawl: URL and what it links to on the same host, into host/path
 # directories.  Messages go to stderr as "cmd.wget: ..." (a usage error is docopt's message:
-# "docopt: ...").
+# "docopt: ...").  The status is wget's: 0 ok, 1 another failure, 2 a usage error, 3 a file that could
+# not be written, 4 a network failure (connecting, a time limit, the connection or the TLS handshake),
+# 5 a certificate that could not be verified, 7 a malformed HTTP response, 8 an HTTP status of 400 or more; with -r or -m, of the statuses other than 0 and 1 the
+# lowest wins, as in wget.
 #
 # The options are parsed by docopt from the usage text below, which is also what --help prints
 # (docopt.read of this file, once, when it is sourced).  docopt.repeat is last here, as in wget: an
@@ -23,7 +26,8 @@ shlibs.import data.map.get data.map.equals data.map.istrue
 # Usage: cmd.wget [options] [--header STRING]... [-e COMMAND]... [-n LETTERS]... [--] [<url>...]
 #
 # Download files with the shlibs HTTP client (lib/net/http).  Its status is what wget's would be:
-# 0 ok, 1 failure, 2 usage error, 8 an HTTP status of 400 or more (a single document is still saved).
+# 0 ok, 1 failure, 2 usage error, 3 file I/O error, 4 network failure, 5 certificate verification
+# failure, 7 protocol error, 8 an HTTP status of 400 or more (a single document is still saved).
 #
 # Options:
 #   -O, --output-document FILE  Write documents to FILE (- for stdout; a FILE ending in / is a
@@ -61,6 +65,26 @@ shlibs.import docopt
 docopt.read "$SHLIBS_LIB/cmd/wget" __cmd_wget_doc
 
 __cmd_wget_usage() { printf '%s\n' "$__cmd_wget_doc"; }
+
+# __cmd_wget_code REASON   wget's status for a failure reason (an HTTP_ERROR, or a message of this file
+# or net.http.crawl) in __cmd_wget_code: 5 a certificate that could not be verified, 4 a network
+# failure (a malformed TLS handshake included), 3 a file that could not be written, 7 a malformed HTTP
+# response, 1 anything else.  The reasons are the messages of lib/net/http, lib/net/tcp, lib/net/tls and
+# lib/crypto/x509; the order of the patterns matters ("malformed ServerHello" is 4, not 7).
+__cmd_wget_code() {
+    str.lower "$1" __cmd_wget_lc
+    case $__cmd_wget_lc in
+        *certificate*|*'ca bundle'*|*'pem certificates'*) __cmd_wget_code=5 ;;
+        *'failed to connect'*|*'connection timed out'*|*'maximum time exceeded'*|*'tcp data'*|*'tcp request'*|\
+        *'socket read failed'*|*'empty response'*|*'tls connection'*|*'connection closed'*|*handshake*|\
+        *serverhello*|*clienthello*|*changecipherspec*|*finished*|*'key share'*|*'unsupported cipher'*|\
+        *'unsupported group'*|*'application data'*) __cmd_wget_code=4 ;;
+        *'cannot write'*|*'cannot create directory'*|*'failed writing response output'*) __cmd_wget_code=3 ;;
+        *malformed*|*'could not parse the response'*|*'length mismatch'*|*transfer-encoding*|*content-length*|\
+        *'bad chunk size'*) __cmd_wget_code=7 ;;
+        *) __cmd_wget_code=1 ;;
+    esac
+}
 
 __cmd_wget_msg() { [ "$__cmd_wget_quiet" = 1 ] || printf 'cmd.wget: %s\n' "$*" >&2; }
 __cmd_wget_die() { printf 'cmd.wget: %s\n' "$*" >&2; return 2; }
@@ -223,7 +247,7 @@ __cmd_wget() {
     case $? in
         0) ;;
         2) __cmd_wget_die 'invalid arguments'; return ;;
-        *) __cmd_wget_msg "$HTTP_ERROR"; net.http.cleanup; return 1 ;;
+        *) __cmd_wget_msg "$HTTP_ERROR"; __cmd_wget_code "$HTTP_ERROR"; net.http.cleanup; return "$__cmd_wget_code" ;;
     esac
     if [ "$HTTP_STATUS" = 304 ] && [ -n "$__cmd_wget_pre" ]; then
         __cmd_wget_msg "'$__cmd_wget_pre' not modified on server; not retrieving"
@@ -254,14 +278,14 @@ __cmd_wget() {
         __cmd_wget_dest=${__cmd_wget_prefix%/}/$__cmd_wget_name
     fi
     if [ "$__cmd_wget_dest" = - ]; then
-        cmd.cat "$HTTP_BODY" || { __cmd_wget_msg 'failed writing response output'; net.http.cleanup; return 1; }
+        cmd.cat "$HTTP_BODY" || { __cmd_wget_msg 'failed writing response output'; net.http.cleanup; return 3; }
     else
         __cmd_wget_dir=${__cmd_wget_dest%/*}
         [ "$__cmd_wget_dir" != "$__cmd_wget_dest" ] || __cmd_wget_dir=.
         if [ -n "$__cmd_wget_dir" ] && [ ! -d "$__cmd_wget_dir" ]; then
-            mkdir -p "$__cmd_wget_dir" || { __cmd_wget_msg "cannot create directory $__cmd_wget_dir"; net.http.cleanup; return 1; }
+            mkdir -p "$__cmd_wget_dir" || { __cmd_wget_msg "cannot create directory $__cmd_wget_dir"; net.http.cleanup; return 3; }
         fi
-        cmd.cat "$HTTP_BODY" >"$__cmd_wget_dest" 2>/dev/null || { __cmd_wget_msg "cannot write $__cmd_wget_dest"; net.http.cleanup; return 1; }
+        cmd.cat "$HTTP_BODY" >"$__cmd_wget_dest" 2>/dev/null || { __cmd_wget_msg "cannot write $__cmd_wget_dest"; net.http.cleanup; return 3; }
         if net.http.header last-modified __cmd_wget_t && net.http.parsedate "$__cmd_wget_t" __cmd_wget_t; then
             fs.file.setmtime "$__cmd_wget_dest" "$__cmd_wget_t"
         fi
@@ -274,7 +298,8 @@ __cmd_wget() {
 }
 
 # __cmd_wget_mirror FETCH_OPTION...   -r and -m: net.http.crawl from __cmd_wget_url.  Status as wget's: 0 ok,
-# 8 when a URL gave an HTTP error, 1 when one got no response or could not be saved.
+# else the lowest of the statuses other than 0 and 1 (3 file, 4 network, 5 certificate, 7 protocol,
+# 8 HTTP error), else 1.
 __cmd_wget_mirror() {
     set -- -l "$__cmd_wget_level" -P "$__cmd_wget_prefix" -c "$__cmd_wget_cut" -A "$__cmd_wget_agent" \
         "$__cmd_wget_url" -- "$@"
@@ -288,8 +313,19 @@ __cmd_wget_mirror() {
         0) ;;
         2) return 2 ;;
         *)
-            [ "$HTTP_CRAWL_FAILED" = 0 ] || return 1
-            return 8 ;;
+            # wget's rule: of the statuses other than 0 and 1, the lowest wins (8 for HTTP errors)
+            __cmd_wget_best=
+            [ "$HTTP_CRAWL_ERRORS" = 0 ] || __cmd_wget_best=8
+            data.array.length HTTP_CRAWL_FAILURES __cmd_wget_n
+            __cmd_wget_i=0
+            while [ "$__cmd_wget_i" -lt "$__cmd_wget_n" ]; do
+                data.array.get HTTP_CRAWL_FAILURES "$__cmd_wget_i" __cmd_wget_r
+                __cmd_wget_i=$((__cmd_wget_i + 1))
+                __cmd_wget_code "$__cmd_wget_r"
+                [ "$__cmd_wget_code" != 1 ] || continue
+                [ -n "$__cmd_wget_best" ] && [ "$__cmd_wget_best" -le "$__cmd_wget_code" ] || __cmd_wget_best=$__cmd_wget_code
+            done
+            return "${__cmd_wget_best:-1}" ;;
     esac
     __cmd_wget_msg "downloaded $HTTP_CRAWL_SAVED files, $HTTP_CRAWL_KEPT not modified"
     return 0

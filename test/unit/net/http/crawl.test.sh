@@ -58,6 +58,8 @@ test_errors() {
     assert_rc 2 "net.http.crawl -l many http://h/"
     assert_rc 2 "net.http.crawl nope"
     net.http.crawl -R http://127.0.0.1:1/ 2>/dev/null; assert_eq 1 $?; assert_eq 1 "$HTTP_CRAWL_FAILED"
+    data.array.length HTTP_CRAWL_FAILURES n; assert_eq 1 "$n"
+    data.array.get HTTP_CRAWL_FAILURES 0 r; assert_eq 'failed to connect to 127.0.0.1:1' "$r" "the reason, without the URL"
 }
 
 # -T shell: one kept connection, its certificate checked in the background

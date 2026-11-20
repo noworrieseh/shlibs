@@ -1,21 +1,104 @@
 
 shlibs.import net.tcp.deadline
 
-# net.tls.openssl [-k] [-C CAFILE] [-x PROXY_HOST:PORT] [-d DEADLINE_MS] [-e ERRVAR] HOST PORT
+# net.tls.openssl [-k] [-C CAFILE] [-x PROXY_HOST:PORT] [-c SECONDS] [-d DEADLINE_MS] [-e ERRVAR] HOST PORT
 #                 REQUEST_FILE RESPONSE_FILE
 #
 # net.tcp.exchange over TLS, through openssl s_client: the server's certificate is checked against
 # HOST (as a name, or an IPv4 address) and the system's trust store, or CAFILE (-C), unless -k
-# turns checking off.  -x connects through an HTTP proxy (CONNECT); -d and -e as in net.tcp.exchange.
-# Messages: "openssl is required for https", "TLS connection failed", "maximum time exceeded".
-# Status 1 on failure, 2 for a bad option or argument.  One file for every shell: openssl is the
-# process (with the __net_tcp_limited watchdog for -d).
-__net_tls_openssl_run() { # REQUEST_FILE RESPONSE_FILE OPENSSL_ARGS...
-    __net_tls_openssl_req=$1
-    __net_tls_openssl_resp=$2
-    shift 2
+# turns checking off.  -x connects through an HTTP proxy (CONNECT); -c is a time limit for connecting
+# (s_client has none: it is killed when it has shown no sign of the handshake, a certificate line on
+# its stderr or data, in time); -d and -e as in net.tcp.exchange.
+# Messages: "openssl is required for https", "failed to connect to HOST:PORT", "connection timed out",
+# "maximum time exceeded", "certificate verification failed: REASON" (REASON as openssl, or
+# crypto.x509.hostmatch, gives it), "TLS connection failed".  Status 1 on failure, 2 for a bad option
+# or argument.  One file for every shell: openssl is the process (with the __net_tcp_limited watchdog
+# for -d).
+#
+# Which openssl: what s_client can do is probed once per shell (one s_client -help): OpenSSL 3 reports a
+# server that closes without close_notify as an error, so -ignore_unexpected_eof is passed where it
+# exists (the response is still checked by lib/net/http: a short body is an error there).  An s_client
+# without -verify_hostname or -verify_ip (LibreSSL, as macOS's /usr/bin/openssl is) checks the chain
+# only (with -verify, which LibreSSL needs before it checks anything); the name is then checked here, on the peer certificate of the same connection (-sess_out,
+# net.tls._hostcheck), and RESPONSE_FILE is emptied when it does not match.
+
+# __net_tls_openssl_probe   the s_client options this openssl has, in __net_tls_openssl_caps
+# (":vh:" -verify_hostname, ":vip:" -verify_ip, ":eof:" -ignore_unexpected_eof), once per shell
+__net_tls_openssl_probe() {
+    [ -z "${__net_tls_openssl_caps:-}" ] || return 0
+    __net_tls_openssl_h=$(openssl s_client -help 2>&1)
+    __net_tls_openssl_caps=:
+    case $__net_tls_openssl_h in *-verify_hostname*) __net_tls_openssl_caps=${__net_tls_openssl_caps}vh: ;; esac
+    case $__net_tls_openssl_h in *-verify_ip*) __net_tls_openssl_caps=${__net_tls_openssl_caps}vip: ;; esac
+    case $__net_tls_openssl_h in *-ignore_unexpected_eof*) __net_tls_openssl_caps=${__net_tls_openssl_caps}eof: ;; esac
+    __net_tls_openssl_h=
+}
+
+# __net_tls_openssl_run REQUEST_FILE RESPONSE_FILE ERR_FILE CONNECT_MS OPENSSL_ARGS...   one s_client;
+# status 125 when CONNECT_MS (0: none) ran out before the handshake started
+__net_tls_openssl_run() {
+    __net_tls_openssl_rq=$1 __net_tls_openssl_rs=$2 __net_tls_openssl_ef=$3 __net_tls_openssl_cms=$4
+    shift 4
     # the request file as stdin: no pipe; -quiet implies -ign_eof, so s_client still waits for the reply
-    openssl s_client "$@" <"$__net_tls_openssl_req" >"$__net_tls_openssl_resp" 2>/dev/null
+    if [ "$__net_tls_openssl_cms" -le 0 ]; then
+        openssl s_client "$@" <"$__net_tls_openssl_rq" >"$__net_tls_openssl_rs" 2>"$__net_tls_openssl_ef"
+        return
+    fi
+    rm -f "$__net_tls_openssl_ef.timeout"
+    openssl s_client "$@" <"$__net_tls_openssl_rq" >"$__net_tls_openssl_rs" 2>"$__net_tls_openssl_ef" &
+    __net_tls_openssl_pid=$!
+    __net_tcp_ms_to_secs "$__net_tls_openssl_cms"
+    (
+        sleep "$__net_tcp_secs" &
+        __net_tls_openssl_sl=$!
+        trap 'kill "$__net_tls_openssl_sl" 2>/dev/null; exit 0' TERM
+        wait "$__net_tls_openssl_sl"
+        # connected: data arrived, or s_client showed the certificate ("depth=", "verify return:" and
+        # "verify error:" lines; not "verify depth is", which -verify prints before connecting)
+        [ ! -s "$__net_tls_openssl_rs" ] || exit 0
+        while IFS= read -r __net_tls_openssl_l; do
+            case $__net_tls_openssl_l in depth=*|'verify return:'*|'verify error:'*) exit 0 ;; esac
+        done <"$__net_tls_openssl_ef"
+        kill "$__net_tls_openssl_pid" 2>/dev/null && : >"$__net_tls_openssl_ef.timeout"
+    ) 2>/dev/null &
+    __net_tls_openssl_wd=$!
+    wait "$__net_tls_openssl_pid" 2>/dev/null       # (bash 3.2 reports a killed job: see net.tcp.deadline)
+    __net_tls_openssl_rc=$?
+    kill "$__net_tls_openssl_wd" 2>/dev/null
+    wait "$__net_tls_openssl_wd" 2>/dev/null
+    if [ -e "$__net_tls_openssl_ef.timeout" ]; then
+        rm -f "$__net_tls_openssl_ef.timeout"
+        return 125
+    fi
+    return "$__net_tls_openssl_rc"
+}
+
+# __net_tls_openssl_why STATUS   the message for a failed run, from its status and s_client's stderr,
+# in __net_tls_openssl_msg
+__net_tls_openssl_why() {
+    case $1 in
+        124) __net_tls_openssl_msg='maximum time exceeded'; return ;;
+        125) __net_tls_openssl_msg='connection timed out'; return ;;
+    esac
+    __net_tls_openssl_msg='TLS connection failed'
+    __net_tls_openssl_v= __net_tls_openssl_c=0
+    while IFS= read -r __net_tls_openssl_l || [ -n "$__net_tls_openssl_l" ]; do
+        case $__net_tls_openssl_l in
+            'verify error:num='*)
+                # "verify error:num=20:unable to get local issuer certificate": the first one
+                [ -n "$__net_tls_openssl_v" ] || __net_tls_openssl_v=${__net_tls_openssl_l#verify error:num=*:} ;;
+            *'Connection refused'*|*'connect:errno='*|*"Can't assign requested address"*|*'No route to host'*|\
+            *'Network is unreachable'*|*'Operation timed out'*|*'getaddrinfo'*|*'gethostbyname'*|\
+            *'nodename nor servname'*|*'Name or service not known'*|*'BIO_lookup'*)
+                __net_tls_openssl_c=1 ;;
+        esac
+    done <"$__net_tls_openssl_ef" 2>/dev/null
+    # with -k, s_client reports what it would have refused, and goes on: not the reason for a failure
+    if [ -n "$__net_tls_openssl_v" ] && [ "$__net_tls_openssl_k" = 0 ]; then
+        __net_tls_openssl_msg="certificate verification failed: $__net_tls_openssl_v"
+    elif [ "$__net_tls_openssl_c" = 1 ]; then
+        __net_tls_openssl_msg="failed to connect to $__net_tls_openssl_host:$__net_tls_openssl_port"
+    fi
 }
 
 __net_tls_openssl() {
@@ -23,14 +106,16 @@ __net_tls_openssl() {
     __net_tls_openssl_k=0
     __net_tls_openssl_ca=
     __net_tls_openssl_proxy=
+    __net_tls_openssl_ct=
     __net_tls_openssl_dl=0
     __net_tls_openssl_err=
     OPTIND=1
-    while getopts ":kC:x:d:e:" __net_tls_openssl_opt; do
+    while getopts ":kC:x:c:d:e:" __net_tls_openssl_opt; do
         case $__net_tls_openssl_opt in
             k) __net_tls_openssl_k=1 ;;
             C) __net_tls_openssl_ca=$OPTARG ;;
             x) __net_tls_openssl_proxy=$OPTARG ;;
+            c) __net_tls_openssl_ct=$OPTARG ;;
             d) __net_tls_openssl_dl=$OPTARG ;;
             e) __net_tls_openssl_err=$OPTARG ;;
             *) OPTIND=$__net_tls_openssl_oi; return 2 ;;
@@ -40,6 +125,11 @@ __net_tls_openssl() {
     OPTIND=$__net_tls_openssl_oi
     [ $# -eq 4 ] || return 2
     case $__net_tls_openssl_dl in ''|*[!0123456789]*) return 2 ;; esac
+    __net_tls_openssl_cms=0
+    if [ -n "$__net_tls_openssl_ct" ]; then
+        __net_tcp_secs_to_ms "$__net_tls_openssl_ct" || return 2
+        __net_tls_openssl_cms=$__net_tcp_ms
+    fi
     if [ -n "$__net_tls_openssl_err" ]; then
         shlibs.isvarname "$__net_tls_openssl_err" || return 2
     fi
@@ -47,10 +137,13 @@ __net_tls_openssl() {
         [ -z "$__net_tls_openssl_err" ] || shlibs.retvar "$__net_tls_openssl_err" 'openssl is required for https'
         return 1
     fi
+    __net_tls_openssl_probe
     __net_tls_openssl_host=$1
     __net_tls_openssl_port=$2
     __net_tls_openssl_req=$3
     __net_tls_openssl_resp=$4
+    __net_tls_openssl_ef=$4.err
+    __net_tls_openssl_sf=
     __net_tls_openssl_ip=0
     case $__net_tls_openssl_host in
         *[!0123456789.]*|.*|*.|*..*) ;;
@@ -58,27 +151,41 @@ __net_tls_openssl() {
     esac
     set -- -quiet -connect "$__net_tls_openssl_host:$__net_tls_openssl_port"
     [ "$__net_tls_openssl_ip" = 1 ] || set -- "$@" -servername "$__net_tls_openssl_host"
+    case $__net_tls_openssl_caps in *:eof:*) set -- "$@" -ignore_unexpected_eof ;; esac
     if [ "$__net_tls_openssl_k" = 0 ]; then
-        set -- "$@" -verify_return_error
-        if [ "$__net_tls_openssl_ip" = 1 ]; then
-            set -- "$@" -verify_ip "$__net_tls_openssl_host"
-        else
-            set -- "$@" -verify_hostname "$__net_tls_openssl_host"
-        fi
+        # -verify turns the check on (LibreSSL's s_client checks nothing without it, -verify_return_error
+        # or not); -verify_return_error makes a failed check end the handshake
+        set -- "$@" -verify 10 -verify_return_error
+        case $__net_tls_openssl_ip$__net_tls_openssl_caps in
+            1*:vip:*) set -- "$@" -verify_ip "$__net_tls_openssl_host" ;;
+            0*:vh:*) set -- "$@" -verify_hostname "$__net_tls_openssl_host" ;;
+            *)  # this s_client cannot check the name: net.tls._hostcheck does, on the same connection
+                __net_tls_openssl_sf=$__net_tls_openssl_resp.sess
+                rm -f "$__net_tls_openssl_sf"
+                set -- "$@" -sess_out "$__net_tls_openssl_sf" ;;
+        esac
         [ -z "$__net_tls_openssl_ca" ] || set -- "$@" -CAfile "$__net_tls_openssl_ca"
     fi
     [ -z "$__net_tls_openssl_proxy" ] || set -- "$@" -proxy "$__net_tls_openssl_proxy"
     if [ "$__net_tls_openssl_dl" -gt 0 ]; then
         __net_tcp_now_ms
-        __net_tcp_limited $((__net_tls_openssl_dl - __net_tcp_now)) __net_tls_openssl_run "$__net_tls_openssl_req" "$__net_tls_openssl_resp" "$@"
+        __net_tcp_limited $((__net_tls_openssl_dl - __net_tcp_now)) __net_tls_openssl_run "$__net_tls_openssl_req" "$__net_tls_openssl_resp" "$__net_tls_openssl_ef" "$__net_tls_openssl_cms" "$@"
     else
-        __net_tls_openssl_run "$__net_tls_openssl_req" "$__net_tls_openssl_resp" "$@"
+        __net_tls_openssl_run "$__net_tls_openssl_req" "$__net_tls_openssl_resp" "$__net_tls_openssl_ef" "$__net_tls_openssl_cms" "$@"
     fi
-    case $? in
-        0) return 0 ;;
-        124) __net_tls_openssl_msg='maximum time exceeded' ;;
-        *) __net_tls_openssl_msg='TLS connection failed' ;;
-    esac
+    __net_tls_openssl_rc=$?
+    if [ "$__net_tls_openssl_rc" = 0 ] && [ -n "$__net_tls_openssl_sf" ]; then
+        shlibs.import net.tls._hostcheck
+        if ! __net_tls_hostcheck "$__net_tls_openssl_sf" "$__net_tls_openssl_host"; then
+            : >"$__net_tls_openssl_resp"
+            __net_tls_openssl_rc=1
+            __net_tls_openssl_msg="certificate verification failed: $X509_ERROR"
+        fi
+    elif [ "$__net_tls_openssl_rc" != 0 ]; then
+        __net_tls_openssl_why "$__net_tls_openssl_rc"
+    fi
+    rm -f "$__net_tls_openssl_ef" ${__net_tls_openssl_sf:+"$__net_tls_openssl_sf"}
+    [ "$__net_tls_openssl_rc" != 0 ] || return 0
     [ -z "$__net_tls_openssl_err" ] || shlibs.retvar "$__net_tls_openssl_err" "$__net_tls_openssl_msg"
     return 1
 }

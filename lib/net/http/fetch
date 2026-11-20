@@ -399,8 +399,8 @@ __HTTP_EOF__
             return 1
         fi
     else
-        [ -z "$__net_http_opt_ct" ] || { __net_http_fail 'a connect time limit is not supported by the OpenSSL transport'; return 1; }
         set -- -d "$__net_http_deadline" -e __net_http_neterr
+        [ -z "$__net_http_opt_ct" ] || set -- "$@" -c "$__net_http_opt_ct"
         [ "$__net_http_opt_insecure" = 0 ] || set -- "$@" -k
         [ -z "$__net_http_opt_ca" ] || set -- "$@" -C "$__net_http_opt_ca"
         if [ -n "$__net_http_proxy" ]; then

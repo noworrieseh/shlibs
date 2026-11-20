@@ -26,6 +26,8 @@ default https engine of `net.http.fetch` (`-T shell`), `net.requests` (`-E shell
 `net.tls.available` (status 0 in bash and zsh; `available.bash`, `available.zsh`, and a default
 that says no) and `net.tls.cabundle VAR [FILE...]` (the first readable CA bundle: each FILE,
 `$SSL_CERT_FILE`, then the usual system paths), since the engine has no trust store of its own.
+`net.tls.openssl` is the openssl transport (lib/net/tcp/DESIGN.md, "Which openssl"); `_hostcheck` is its
+host-name check for an s_client without `-verify_hostname` (LibreSSL), on lib/crypto/x509.
 
 Supported: TLS 1.3 only, the `TLS_AES_128_GCM_SHA256` cipher suite, the X25519 key share, SNI, and the
 server's ECDSA or RSA signatures; HTTP/1.1 keep-alive through `net.tls.exchange`. No session resumption,
