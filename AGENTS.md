@@ -64,7 +64,7 @@ file.
 ```
 shlibs              loader; sets SHLIBS_SHELL, SHLIBS_SHELL_INT, SHLIBS_LIB
 curl wget           symbolic links to shlibs: run under those names it is cmd.curl / cmd.wget
-                    (`./curl --tls bash URL` is the pure-bash TLS client end to end)
+                    (`./curl --tls shell URL` is the shell TLS engine end to end)
 bash.init zsh.init  per-shell setup
 lib/<library>/      one directory per library (cmd, crypto, data, docopt, env, fs, html, json, log, net, rand,
                      regex, shlibs, str, sys, time, token, validate, var, version; net has ip, tcp, tls and http; crypto has hash, aead,
@@ -108,7 +108,7 @@ change, and update it in the same change. This file only holds what applies to e
 | net.tcp | TCP connections and TCP/TLS exchanges (`/dev/tcp`, `ztcp`, `nc`; `net.tls.openssl`: `openssl s_client`) | `lib/net/tcp/DESIGN.md` |
 | net.http | HTTP/1.1 client: `net.http.fetch`, redirects, cookies, proxies; `net.http.crawl` (wget `-r`), robots.txt, HTTP dates | `lib/net/http/DESIGN.md` |
 | html | what a crawler needs from HTML: `html.links` | `lib/html/DESIGN.md` |
-| crypto, net.tls | pure bash (4.3+) and pure zsh SHA-2, HMAC, HKDF, AES-GCM, X25519 (`crypto.hash`, `crypto.aead`, `crypto.cipher`, `crypto.kx`), signature checks (`crypto.sig`: ECDSA P-256/P-384, RSA PKCS#1 v1.5 and PSS), DER reading (`crypto.asn1`), certificates (`crypto.x509`: verify, verify_chain, parse, pem_read, hostmatch); zsh adapts the sig, asn1 and x509 bash files at load (crypto/util.zsh), TLS 1.3; all `crypto` defaults are full portable pure-shell ports with no openssl calls | `lib/crypto/DESIGN.md`, `lib/crypto/sig/DESIGN.md`, `lib/crypto/asn1/DESIGN.md`, `lib/crypto/x509/DESIGN.md`, `lib/net/tls/DESIGN.md` |
+| crypto, net.tls | pure bash (4.3+) and pure zsh SHA-2, HMAC, HKDF, AES-GCM, X25519 (`crypto.hash`, `crypto.aead`, `crypto.cipher`, `crypto.kx`), signature checks (`crypto.sig`: ECDSA P-256/P-384, RSA PKCS#1 v1.5 and PSS), DER reading (`crypto.asn1`), certificates (`crypto.x509`: verify, verify_chain, parse, pem_read, hostmatch); zsh adapts the sig, asn1 and x509 bash files at load (crypto/util.zsh), TLS 1.3 (`net.tls`: bash, 3.2 included, and zsh; bash before 4.3 runs the crypto defaults); all `crypto` defaults are full portable pure-shell ports with no openssl calls | `lib/crypto/DESIGN.md`, `lib/crypto/sig/DESIGN.md`, `lib/crypto/asn1/DESIGN.md`, `lib/crypto/x509/DESIGN.md`, `lib/net/tls/DESIGN.md` |
 | net.ip | IP addresses as data: `net.ip.tohex` (the canonical bytes of an IPv4 or IPv6 address, as hex) | `lib/net/ip/DESIGN.md` |
 | data.list | Lisp-style lists on top of `array.*` (`data.list.car`, `data.list.cdr`; `lisp.*` removed) | `lib/data/list/DESIGN.md` |
 | math | integer and decimal arithmetic without processes: `math.round`, `floor`, `ceil`, `trunc`, `abs`, `sign`, `isint`, `modulo`, `clamp`, `clamp01`, `inrange`, `lerp`, `percent`, `sum`, `average`, `median`, `min`, `max`, `gcd`, `lcm`, `pow`, `sqrt`; fixed-point helpers in `lib/math/_common` | `lib/math/DESIGN.md` |
@@ -171,7 +171,7 @@ shlibs.import array path str.trim     # a whole library, or one module
   alias is made only after its file is read; a per-shell file that sources the default counts as
   the same module), the shlibs bootstrap in lib/shlibs, a module imported lazily inside a function
   body (its alias is made after the function was read: `net.http.fetch` imports `net.tls.fetch` only for
-  `-T bash` and calls `__net_tls_fetch`), and places that need a function's name rather than a call
+  the shell engine and calls `__net_tls_fetch`), and places that need a function's name rather than a call
   (`SHLIBS_ALIAS=__data_map_global`, `command -v __net_tls_fetch`).
 - Validate output-variable names before assigning (letters, digits, underscore, not
   starting with a digit) and return 2 on a bad one: `shlibs.isvarname NAME || return 2` (several

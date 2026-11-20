@@ -60,21 +60,33 @@ test_errors() {
     net.http.crawl -R http://127.0.0.1:1/ 2>/dev/null; assert_eq 1 $?; assert_eq 1 "$HTTP_CRAWL_FAILED"
 }
 
-# -T bash: one kept connection, its certificate checked in the background
+# -T shell: one kept connection, its certificate checked in the background
 test_bash_tls_one_connection() {
     [ "$TEST_SHELL" = bash ] && have_openssl || return 0
     make_certs && https_server leaf.pem leaf.key || { fail 'no https server'; return; }
-    net.http.crawl -l 0 -p -n -c 1 -P out "https://localhost:$HTTPS_PORT/site/sub/" -- -T bash -C ca.pem
+    net.http.crawl -l 0 -p -n -c 1 -P out "https://localhost:$HTTPS_PORT/site/sub/" -- -T shell -C ca.pem
     assert_eq 0 $? "$HTTP_CRAWL_FAILED failed"
     assert_eq 'robots.txt sub/deep.html sub/deeper.txt sub/index.html ' "$(files out)" "moved into place after the check"
-    net.http.fetch -T bash -k "https://localhost:$HTTPS_PORT/conns"; assert_eq 2 "$(cat "$HTTP_BODY")" "the crawl's connection and this one"
+    net.http.fetch -T shell -k "https://localhost:$HTTPS_PORT/conns"; assert_eq 2 "$(cat "$HTTP_BODY")" "the crawl's connection and this one"
 }
 test_bash_tls_bad_certificate() {
     [ "$TEST_SHELL" = bash ] && have_openssl || return 0
     make_certs && https_server leaf.pem leaf.key || { fail 'no https server'; return; }
-    run "net.http.crawl -l 0 -p -v t -P out 'https://localhost:$HTTPS_PORT/site/sub/' -- -T bash -C other.pem"
+    run "net.http.crawl -l 0 -p -v t -P out 'https://localhost:$HTTPS_PORT/site/sub/' -- -T shell -C other.pem"
     assert_eq 1 "$RC"; assert_contains "$ERR" 'nothing from the connection is saved'
     assert_eq '' "$(files out)" "no file kept"
+}
+
+# a chain checked against one CA bundle is not taken as checked against another (the -s shortcut
+# is per CA bundle): a good crawl, then the same server with a CA that did not sign it
+test_bash_tls_checked_chain_is_per_ca() {
+    [ "$TEST_SHELL" = bash ] && have_openssl || return 0
+    make_certs && https_server leaf.pem leaf.key || { fail 'no https server'; return; }
+    net.http.crawl -l 0 -p -P good "https://localhost:$HTTPS_PORT/site/sub/" -- -T shell -C ca.pem
+    assert_eq 0 $? "$HTTP_CRAWL_FAILED failed"
+    net.http.crawl -l 0 -p -P bad "https://localhost:$HTTPS_PORT/site/sub/" -- -T shell -C other.pem 2>/dev/null
+    assert_eq 1 $? "the wrong CA after a good crawl"
+    assert_eq '' "$(files bad)" "no file kept"
 }
 
 # ---- performance ------------------------------------------------------------

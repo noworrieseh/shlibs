@@ -63,7 +63,7 @@ test_body_cut_short_and_bad_chunks() {
 }
 test_https_openssl_one_connection() {
     need_https && return 0
-    net.requests.session S -C ca.pem
+    net.requests.session S -E openssl -C ca.pem
     net.requests.get -s S "$(rq_s /conns)" r; assert_eq 0 $?; body; assert_eq 1 "$v"
     net.requests.post -s S -d z=9 "$(rq_s /echo)" r; body; assert_contains "$v" body=z=9
     net.requests.get -s S "$(rq_s /cookie/set)" r
@@ -76,10 +76,10 @@ test_https_certificate_errors() {
     g error_type; assert_eq SSLError "$v"
     net.requests.get -k "$(rq_s /)" r; assert_eq 0 $?
 }
-test_https_bash_engine_keeps_the_connection() {
-    case $TEST_SHELL in bash|zsh) ;; *) skip_on "$TEST_SHELL" "the bash TLS engine needs bash 4.3+ or zsh" && return 0 ;; esac
+test_https_shell_engine_keeps_the_connection() {
+    case $TEST_SHELL in bash|bash3|zsh) ;; *) skip_on "$TEST_SHELL" "the shell TLS engine needs bash or zsh" && return 0 ;; esac
     need_https && return 0
-    net.requests.session S -E bash -C ca.pem
+    net.requests.session S -E shell -C ca.pem
     net.requests.get -s S "$(rq_s /)" r; assert_eq 0 $?; body; assert_eq 'hello from bashcurl tests' "$v"
     net.requests.get -s S "$(rq_s /chunked)" r; body; assert_eq chunked-body "$v"
     net.requests.get -s S "$(rq_s /conns)" r; body; assert_eq 1 "$v" "one handshake for three requests"

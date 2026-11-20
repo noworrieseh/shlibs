@@ -1,8 +1,9 @@
 # lib/net/http: HTTP/1.1 client
 
 An HTTP/1.1 client in shell code over lib/net/tcp, from bashcurl's `bash_http.sh`. One file per function,
-for every shell: the transport is `net.tcp.exchange` (http) or `net.tls.openssl` (https, openssl), or the
-pure-bash TLS engine in lib/net/tls with `-T bash`. `cmd.curl` and `cmd.wget` (lib/cmd) are built on it.
+for every shell: the transport is `net.tcp.exchange` (http), and for https the shell TLS engine in
+lib/net/tls (`-T shell`, the default where it can run) or `net.tls.openssl` (`-T openssl`). `cmd.curl`
+and `cmd.wget` (lib/cmd) are built on it.
 
 | function | meaning |
 |---|---|
@@ -23,7 +24,7 @@ pure-bash TLS engine in lib/net/tls with `-T bash`. `cmd.curl` and `cmd.wget` (l
 
 `net.http.fetch` options: `-X METHOD`, `-H HEADER` (repeatable), `-d DATA`, `-f FILE`, `-u USER:PASS`,
 `-A AGENT`, `-L`, `-M MAXREDIRS`, `-k`, `-C CAFILE`, `-x PROXY`, `-c CONNECT_SECONDS`, `-m MAX_SECONDS`,
-`-b COOKIES|FILE`, `-j JARFILE`, `-T openssl|bash`, `-K` (keep the connection: `-T bash` over https), `-v`.
+`-b COOKIES|FILE`, `-j JARFILE`, `-T shell|openssl`, `-K` (keep the connection: the shell engine over https), `-v`.
 
 Results, kept until the next call: `HTTP_STATUS`, `HTTP_URL` (after redirects), `HTTP_HEADERS` (array:
 status line, then header lines), `HTTP_ALLHEADERS` (every response's, each followed by an empty
@@ -46,8 +47,14 @@ Status: 0 a response arrived, whatever its HTTP status; 1 none did (`HTTP_ERROR`
   `-proxy`). The proxy's URL is parsed with the same parser, so the request URL is saved and re-parsed.
 - **Cookies**: `-b` takes `name=value; ...` or a Netscape file; `-j` writes the cookies the server set
   (host-only, path, secure and expiry are kept) in Netscape format.
-- **`-T bash`** needs `-C` or `-k` (it has no system trust store) and does not support `-x`, `-c` or `-m`,
-  because lib/net/tls has no time limits; a verified fetch of example.com takes about 5.6 s (lib/net/tls/DESIGN.md).
+- **The TLS engine.** `-T shell` is lib/net/tls; it has no system trust store, so without `-C` or `-k` it
+  trusts the bundle `net.tls.cabundle` finds (`$SSL_CERT_FILE`, then the usual system paths), and it does
+  not support `-x`, `-c` or `-m`, because lib/net/tls has no time limits; a verified fetch of example.com
+  takes about 5.6 s (lib/net/tls/DESIGN.md). `-T openssl` is `openssl s_client` with the system's trust
+  store. With no `-T`, each https request picks: the shell engine when `net.tls.available` (bash, 3.2
+  included, and zsh), no proxy applies, there is no `-c` or `-m`, and a CA bundle is given, found or not needed (`-k`);
+  openssl otherwise. So sh uses openssl, and a request with a time limit or a proxy does
+  everywhere. An explicit `-T shell` that cannot do the request fails and says why.
 
 Tests: `test/unit/net/http` (the server in `test/support/http_server.py`; the https tests need openssl).
 
@@ -57,8 +64,10 @@ Tests: `test/unit/net/http` (the server in `test/support/http_server.py`; the ht
   `-k`; it is replaced when the server answers `Connection: close`, and once, for a method other
   than POST or PATCH, when the server closed it while it was idle. Each new connection's certificate
   is checked in the background (`HTTP_UNVERIFIED=1` until `net.http.verify`); a connection whose chain
-  matches one already being checked only has its CertificateVerify signature checked. openssl and
-  plain http still send `Connection: close` (one `s_client` or `/dev/tcp` per request).
+  matches one already being checked against the same CA bundle only has its CertificateVerify
+  signature checked. The list of checked chains lasts as long as the shell, so it is keyed by CA
+  bundle and chain: a chain that passed with one `-C` is checked in full again with another.
+  openssl and plain http still send `Connection: close` (one `s_client` or `/dev/tcp` per request).
 
 ## Crawling (`net.http.crawl`, for `wget -r` and `--mirror`)
 
@@ -77,7 +86,7 @@ parent), `-n` (no host directory), `-c N` (cut directories), `-P DIR`, `-R` (no 
   file gets the Last-Modified time (`fs.file.setmtime`). A kept HTML file (by its name: `.html`, `.htm`) is
   read for links from the local copy, so an update still walks the whole tree; wget 1.2x does not, and
   stops at the first 304 page.
-- **One connection with `-T bash`**: every fetch uses `-K`; files that arrive while the certificate
+- **One connection with the shell engine**: every fetch uses `-K`; files that arrive while the certificate
   check is pending go to `DIR/.shlibs-crawl.PID` and are moved into place after `net.http.verify` passes
   (all dropped, and the crawl failed, when it does not). The crawl tests' site, over loopback with
   a P-256 test CA: about 2 s for the whole crawl, check included.

@@ -4,6 +4,6 @@ shlibs.import net.tls.session
 # against its CA bundle (lib/x509), and the CertificateVerify signature over the handshake.  -s skips
 # the chain, for a connection whose chain (net.tls.chain-compared by the caller) was already checked.
 # Status 0 when both pass, or at once for an insecure connection; 1 when not (TLS_ERROR); 2 in a
-# shell other than bash 4.3+.  It takes about 0.7 s for a P-256 test chain and about 4 s for example.com's
+# shell other than bash and zsh (sh).  It takes about 0.7 s for a P-256 test chain and about 4 s for example.com's
 # (pure bash), longer than servers wait mid-handshake, so run it after net.tls.open, in a background subshell if requests should go on meanwhile:
 # the subshell has a copy of the session's handshake data.

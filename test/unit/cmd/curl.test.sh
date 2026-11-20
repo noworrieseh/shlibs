@@ -28,15 +28,15 @@ test_docopt_command_line() {
     shlibs.set docopt.var NOTCURL; run "cmd.curl --version"; shlibs.reset docopt.var
     assert_contains "$OUT" 'cmd.curl 1.0' "a caller's docopt.var does not matter"
 }
-# --tls bash without --cacert or -k finds a CA bundle (here $CURL_CA_BUNDLE), so the request reaches
-# the engine instead of stopping at net.http.fetch's "needs -C (a CA file) or -k"
+# --tls shell without --cacert or -k finds a CA bundle (here $CURL_CA_BUNDLE), so the request reaches
+# the engine instead of stopping at net.http.fetch's "found no CA bundle"
 test_bash_tls_finds_a_ca_bundle() {
     : >ca.pem; CURL_CA_BUNDLE=$PWD/ca.pem
-    run "cmd.curl --tls bash https://127.0.0.1:1/"; unset CURL_CA_BUNDLE
+    run "cmd.curl --tls shell https://127.0.0.1:1/"; unset CURL_CA_BUNDLE
     assert_eq 1 "$RC"
     case $TEST_SHELL in
-        bash|zsh) assert_contains "$ERR" 'failed to connect to 127.0.0.1:1' ;;   # the pure-shell engine runs
-        *)    assert_contains "$ERR" 'needs bash 4.3 or later' ;;
+        bash|bash3|zsh) assert_contains "$ERR" 'failed to connect to 127.0.0.1:1' ;;   # the pure-shell engine runs
+        *)    assert_contains "$ERR" 'needs bash or zsh' ;;
     esac
 }
 test_invalid_url_and_scheme() { run "cmd.curl nope"; assert_eq 1 "$RC"; assert_contains "$ERR" 'invalid URL'; run "cmd.curl ftp://x/"; assert_contains "$ERR" 'unsupported scheme'; }

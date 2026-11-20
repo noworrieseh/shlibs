@@ -1,0 +1,43 @@
+
+# fs.file.touch FILE...
+#
+# Create each FILE that does not exist, empty, without starting a process, and update the access and
+# modification times of existing paths (including directories) with touch(1). Shell code cannot set
+# times, so existing paths need that one process; creation uses `: >>` after checking the parent
+# directory, so zsh does not print a failed redirection's error. A dangling symlink gets its target
+# created; an existing symlink is followed by touch.
+# Status 0 when every FILE exists, was created or was touched; 1 when one could not be created or
+# touched; 2 for no operand or an empty path.
+#
+# One file for every shell; only existing paths start a process.
+__fs_file_touch() {
+    [ $# -gt 0 ] || return 2
+    for __ft_f in "$@"; do
+        if [ -z "$__ft_f" ]; then
+            unset __ft_f
+            return 2
+        fi
+    done
+    __ft_rc=0
+    for __ft_f in "$@"; do
+        if [ -e "$__ft_f" ]; then
+            command touch -- "$__ft_f" >/dev/null 2>&1 || __ft_rc=1
+            continue
+        fi
+        case $__ft_f in
+            */) __ft_rc=1; continue ;;
+        esac
+        case $__ft_f in
+            */*) __ft_dir=${__ft_f%/*}; __ft_dir=${__ft_dir:-/} ;;
+            *)   __ft_dir=. ;;
+        esac
+        if [ -d "$__ft_dir" ] && [ -w "$__ft_dir" ]; then
+            : >> "$__ft_f" || __ft_rc=1
+        else
+            __ft_rc=1
+        fi
+    done
+    set -- "$__ft_rc"
+    unset __ft_f __ft_dir __ft_rc
+    return "$1"
+}

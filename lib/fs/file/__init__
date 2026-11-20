@@ -28,5 +28,6 @@ shlibs.import fs.file.size
 shlibs.import fs.file.mtime
 shlibs.import fs.file.setmtime
 shlibs.import fs.file.mode
+shlibs.import fs.file.touch
 
 shlibs.log "Done"

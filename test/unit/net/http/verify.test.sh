@@ -5,7 +5,7 @@
 . "$TEST_ROOT/test/unit/net/tls/_helpers.sh"
 
 teardown() { net.http.close; servers_stop; }
-get() { net.http.fetch -K -T bash "$@"; }
+get() { net.http.fetch -K -T shell "$@"; }
 
 test_nothing_pending() { assert_rc 0 'net.http.verify'; assert_eq 0 "$HTTP_UNVERIFIED"; }
 test_one_connection_then_verified() {
@@ -17,6 +17,24 @@ test_one_connection_then_verified() {
     get -C ca.pem "https://localhost:$HTTPS_PORT/chunked"; assert_eq 'chunked-body' "$(cmd.cat "$HTTP_BODY")"
     get -C ca.pem "https://localhost:$HTTPS_PORT/conns"; assert_eq 1 "$(cmd.cat "$HTTP_BODY")" "one connection"
     net.http.verify; assert_eq 0 $? "$HTTP_ERROR"; assert_eq 0 "$HTTP_UNVERIFIED"
+}
+# no -T: the shell engine where it can do the request (one kept connection with -K), openssl when the
+# request needs what the shell engine lacks (a time limit, a proxy) or the shell cannot run it.  The
+# two tell apart on a refused port: "failed to connect" is the shell engine's, openssl says
+# "TLS connection ... failed"
+test_default_engine() {
+    if ! only_pure; then
+        net.http.fetch -k https://localhost:1/; assert_eq 1 $?
+        assert_contains "$HTTP_ERROR" 'TLS connection' "openssl where the shell engine cannot run"
+        return 0
+    fi
+    ka_ready || return 0
+    net.http.fetch -K -C ca.pem "https://localhost:$HTTPS_PORT/"; assert_eq 0 $? "$HTTP_ERROR"
+    net.http.fetch -K -C ca.pem "https://localhost:$HTTPS_PORT/conns"; assert_eq 1 "$(cmd.cat "$HTTP_BODY")" "the shell engine: one kept connection"
+    net.http.verify; assert_eq 0 $? "$HTTP_ERROR"
+    net.http.fetch -k https://localhost:1/; assert_eq 'failed to connect to localhost:1' "$HTTP_ERROR" "the shell engine"
+    net.http.fetch -k -m 5 https://localhost:1/; assert_contains "$HTTP_ERROR" 'TLS connection' "a time limit: openssl"
+    net.http.fetch -k -x http://127.0.0.1:1 https://localhost:1/; assert_contains "$HTTP_ERROR" 'TLS connection' "a proxy: openssl"
 }
 test_reconnects_after_close() {
     only_pure || return 0

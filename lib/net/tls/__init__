@@ -1,7 +1,10 @@
 
-# TLS: the pure-bash TLS 1.3 client (bash 4.3+; see DESIGN.md) and net.tls.openssl (openssl).
+# TLS: the shell TLS engine, a TLS 1.3 client in shell code (bash 4.3+ and zsh; see DESIGN.md), and
+# net.tls.openssl (openssl).
 
 shlibs.log "Entered"
+shlibs.import net.tls.available
+shlibs.import net.tls.cabundle
 shlibs.import net.tls.session
 shlibs.import net.tls.open
 shlibs.import net.tls.exchange

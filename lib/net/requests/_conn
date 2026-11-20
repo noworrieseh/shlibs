@@ -17,7 +17,7 @@ shlibs.import net.requests._util net.requests._fd net.requests._readn
 #   nc       `nc HOST PORT` between two FIFOs: plain http where the shell has no sockets (sh), and
 #            wherever a time limit is wanted (the helper can be killed; a shell's own read cannot)
 #   openssl  `openssl s_client -quiet` between two FIFOs: https
-#   tls      the pure-bash TLS engine (lib/net/tls); it keeps the socket itself, so RFD and WFD are 0
+#   tls      the shell TLS engine (lib/net/tls); it keeps the socket itself, so RFD and WFD are 0
 #
 #   __net_requests_conn_open KIND HOST PORT VERIFY TLSPROXY PREFIX CONNVAR ERRVAR
 #   __net_requests_conn_alive CONN            status 1 when CONN is known to be unusable

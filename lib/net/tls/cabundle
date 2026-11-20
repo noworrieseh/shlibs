@@ -1,0 +1,23 @@
+
+# net.tls.cabundle VAR [FILE...]   the first readable CA bundle (PEM) into VAR: each FILE given (empty
+# ones are skipped), then $SSL_CERT_FILE, then the usual system places.  The shell TLS engine has no
+# trust store of its own: this is what it trusts when no CA bundle is given (cmd.curl passes
+# $CURL_CA_BUNDLE first, as curl does).  Status 1 when there is none, 2 for a bad VAR.
+__net_tls_cabundle() {
+    shlibs.isvarname "$1" || return 2
+    __ntls_cb_v=$1
+    shift
+    for __ntls_cb_f in "$@" "${SSL_CERT_FILE:-}" /etc/ssl/cert.pem /etc/ssl/certs/ca-certificates.crt \
+        /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem /opt/homebrew/etc/openssl@3/cert.pem \
+        /opt/homebrew/etc/ca-certificates/cert.pem /usr/local/etc/openssl@3/cert.pem \
+        /usr/local/etc/ca-certificates/cert.pem; do
+        if [ -n "$__ntls_cb_f" ] && [ -f "$__ntls_cb_f" ] && [ -r "$__ntls_cb_f" ]; then
+            shlibs.retvar "$__ntls_cb_v" "$__ntls_cb_f"
+            set -- "$?"
+            unset __ntls_cb_v __ntls_cb_f
+            return "$1"
+        fi
+    done
+    unset __ntls_cb_v __ntls_cb_f
+    return 1
+}

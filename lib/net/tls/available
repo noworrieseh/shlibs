@@ -1,0 +1,6 @@
+
+# net.tls.available   status 0 when this shell can run the shell TLS engine (lib/net/tls: bash, 3.2
+# included, and zsh), 1 when it cannot (sh); it loads nothing else.  net.http.fetch and net.requests use it to pick their
+# default engine (shell where it can do the request, openssl otherwise).  This default file is the
+# answer for the other shells; available.bash and available.zsh say yes.
+__net_tls_available() { return 1; }

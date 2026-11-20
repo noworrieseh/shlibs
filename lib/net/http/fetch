@@ -1,5 +1,6 @@
 
 shlibs.import data.array data.map str.lower str.base64enc net.tcp.deadline net.tcp.exchange net.tls.openssl
+shlibs.import net.tls.available net.tls.cabundle
 shlibs.import cmd.cat cmd.wc cmd.mktemp shlibs.printf time.now str.upper str.trim
 shlibs.import net.http.parseurl net.http.parseparts net.http.resolve net.http.cleanup net.http.header
 
@@ -32,9 +33,11 @@ shlibs.import net.http.parseurl net.http.parseparts net.http.resolve net.http.cl
 #   -c SECONDS    the time limit for connecting;  -m SECONDS  the time limit for everything
 #   -b COOKIES    cookies to send: "name=value; ..." or a Netscape cookie file
 #   -j FILE       a Netscape cookie jar: cookies the server sets are saved there
-#   -T ENGINE     the TLS engine: openssl (default; openssl s_client) or bash (lib/net/tls, pure bash
-#                 TLS 1.3: slow, needs -C or -k, no -x, -c or -m)
-#   -K            keep the connection for the next net.http.fetch -K (with -T bash, over https; the
+#   -T ENGINE     the TLS engine: shell (lib/net/tls, TLS 1.3 in shell code, bash and zsh: no -x,
+#                 -c or -m; without -C or -k it trusts net.tls.cabundle's bundle) or openssl (openssl
+#                 s_client).  Default: shell where it can do the request (this shell runs it, no proxy,
+#                 no -c or -m, a CA bundle given, found or not needed), openssl otherwise
+#   -K            keep the connection for the next net.http.fetch -K (with the shell engine, over https; the
 #                 other transports close it): each new connection's certificate is checked in a
 #                 background subshell, so a response may arrive before its check ends.
 #                 HTTP_UNVERIFIED is 1 while a check is pending: call net.http.verify before trusting
@@ -280,6 +283,16 @@ __net_http_save_cookies() {
 # __net_http_once URL   one request to the parsed URL (__net_http_u_*), through __net_http_proxy
 __net_http_once() {
     __net_http_once_url=$1
+    # the TLS engine: -T, or the default (see the header): shell when it can do this request
+    __net_http_engine=$__net_http_opt_engine
+    if [ -z "$__net_http_engine" ] && [ "$__net_http_u_scheme" = https ]; then
+        __net_http_engine=openssl
+        if [ -z "$__net_http_opt_ct" ] && [ -z "$__net_http_opt_mt" ] && [ -z "$__net_http_proxy" ] && net.tls.available; then
+            if [ "$__net_http_opt_insecure" = 1 ] || [ -n "$__net_http_opt_ca" ] || net.tls.cabundle __net_http_opt_ca; then
+                __net_http_engine=shell
+            fi
+        fi
+    fi
     __net_http_raw= __net_http_bodyf= __net_http_reqf=
     __net_http_origin=$__net_http_u_scheme://$__net_http_u_host:$__net_http_u_port
     __net_http_same=0
@@ -292,7 +305,7 @@ __net_http_once() {
     __net_http_tmp __net_http_bodyf || { __net_http_fail "$HTTP_ERROR"; return 1; }
     __net_http_tmp __net_http_reqf || { __net_http_fail "$HTTP_ERROR"; return 1; }
     __net_http_connhdr=close
-    if [ "$__net_http_opt_keep" = 1 ] && [ "$__net_http_opt_engine" = bash ] && [ "$__net_http_u_scheme" = https ]; then
+    if [ "$__net_http_opt_keep" = 1 ] && [ "$__net_http_engine" = shell ] && [ "$__net_http_u_scheme" = https ]; then
         __net_http_connhdr=keep-alive
     fi
 
@@ -369,15 +382,13 @@ __HTTP_EOF__
             __net_http_fail "${__net_http_neterr:-failed HTTP exchange}"
             return 1
         }
-    elif [ "$__net_http_opt_engine" = bash ]; then
-        [ -z "$__net_http_opt_ct" ] && [ -z "$__net_http_opt_mt" ] || { __net_http_fail 'time limits are not supported by the bash TLS engine'; return 1; }
-        [ "$__net_http_opt_insecure" = 1 ] || [ -n "$__net_http_opt_ca" ] || { __net_http_fail 'the bash TLS engine needs -C (a CA file) or -k'; return 1; }
-        [ -z "$__net_http_proxy" ] || { __net_http_fail 'HTTP proxies are not supported with the bash TLS engine'; return 1; }
+    elif [ "$__net_http_engine" = shell ]; then
+        net.tls.available || { __net_http_fail 'the shell TLS engine needs bash or zsh'; return 1; }
+        [ -z "$__net_http_opt_ct" ] && [ -z "$__net_http_opt_mt" ] || { __net_http_fail 'time limits are not supported by the shell TLS engine'; return 1; }
+        [ "$__net_http_opt_insecure" = 1 ] || [ -n "$__net_http_opt_ca" ] || net.tls.cabundle __net_http_opt_ca ||
+            { __net_http_fail 'the shell TLS engine found no CA bundle: give -C (a CA file) or -k'; return 1; }
+        [ -z "$__net_http_proxy" ] || { __net_http_fail 'HTTP proxies are not supported with the shell TLS engine'; return 1; }
         shlibs.import net.tls 2>/dev/null
-        if ! command -v __net_tls_fetch >/dev/null 2>&1; then
-            __net_http_fail 'the bash TLS engine (lib/net/tls) is not available in this shell'
-            return 1
-        fi
         if [ "$__net_http_opt_keep" = 1 ]; then
             if ! __net_http_ka_exchange; then
                 __net_http_fail "${TLS_ERROR:-TLS connection to $__net_http_u_host:$__net_http_u_port failed}"
@@ -513,7 +524,7 @@ __net_http_pick_proxy() {
     esac
 }
 
-# ---- keep-alive (-K with -T bash): one lib/net/tls connection kept between calls ------------------
+# ---- keep-alive (-K with the shell engine): one lib/net/tls connection kept between calls ------------------
 # lib/net/tls is imported inside __net_http_once, after this file was read, so its functions are called by
 # their __net_tls_ names here (their aliases do not exist for this code).
 
@@ -553,14 +564,16 @@ __net_http_ka_exchange() {
 }
 
 # __net_http_ka_startverify   check the new connection's certificate in a background subshell (the
-# CertificateVerify signature only, -s, when the chain is one already being checked); the result
+# CertificateVerify signature only, -s, when the chain is one already being checked against the same
+# CA bundle); the result
 # goes to a file that net.http.verify reads
 __net_http_ka_startverify() {
     [ "$__net_http_opt_insecure" = 1 ] && return 0
     __net_tls_chain __net_http_ka_chain
     __net_http_ka_skip=
-    case $__net_http_ka_chains in *"|$__net_http_ka_chain|"*) __net_http_ka_skip=-s ;; esac
-    __net_http_ka_chains="$__net_http_ka_chains|$__net_http_ka_chain|"
+    # a chain counts as checked only against the same CA bundle: another -C must check it again
+    case $__net_http_ka_chains in *"|$__net_http_opt_ca|$__net_http_ka_chain|"*) __net_http_ka_skip=-s ;; esac
+    __net_http_ka_chains="$__net_http_ka_chains|$__net_http_opt_ca|$__net_http_ka_chain|"
     __net_http_tmp __net_http_ka_vf || return 1
     if [ -n "$__net_http_ka_skip" ]; then
         ( __net_tls_detach; __net_tls_verify -s; printf '%s\n%s\n' "$?" "$TLS_ERROR" >"$__net_http_ka_vf" ) &
@@ -621,7 +634,7 @@ __net_http_fetch() {
     __net_http_opt_method= __net_http_opt_data= __net_http_opt_dataset=0 __net_http_opt_file= __net_http_opt_auth=
     __net_http_opt_agent=shlibs-http/1.0 __net_http_opt_follow=0 __net_http_opt_max=10 __net_http_opt_insecure=0
     __net_http_opt_ca= __net_http_opt_proxy= __net_http_opt_ct= __net_http_opt_mt= __net_http_opt_cookie= __net_http_opt_jar=
-    __net_http_opt_engine=openssl __net_http_opt_verbose=0 __net_http_opt_keep=0
+    __net_http_opt_engine= __net_http_opt_verbose=0 __net_http_opt_keep=0
     data.array.clear __net_http_reqh
     OPTIND=1
     while getopts ":X:H:d:f:u:A:LM:kC:x:c:m:b:j:T:vK" __net_http_opt; do
@@ -650,7 +663,7 @@ __net_http_fetch() {
     shift $((OPTIND - 1))
     OPTIND=$__net_http_oi
     [ $# -eq 1 ] || return 2
-    case $__net_http_opt_engine in openssl|bash) ;; *) return 2 ;; esac
+    case $__net_http_opt_engine in ''|openssl|shell) ;; *) return 2 ;; esac
     case $__net_http_opt_max in ''|*[!0123456789]*) return 2 ;; esac
     for __net_http_v in "$__net_http_opt_ct" "$__net_http_opt_mt"; do
         [ -z "$__net_http_v" ] || __net_tcp_secs_to_ms "$__net_http_v" || return 2

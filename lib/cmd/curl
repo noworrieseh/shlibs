@@ -1,6 +1,6 @@
 
 shlibs.import net.http data.array data.bytes.read data.bytes.write data.bytes.valid data.bytes.fromstr cmd.cat cmd.mktemp shlibs.printf
-shlibs.import cmd._helpers
+shlibs.import cmd._helpers net.tls.available net.tls.cabundle
 shlibs.import str.lower str.words
 shlibs.import data.map.get data.map.equals data.map.istrue
 
@@ -52,7 +52,8 @@ shlibs.import data.map.get data.map.equals data.map.istrue
 #   --proxy URL              Send requests through an HTTP proxy
 #   --connect-timeout SECS   Time limit for connecting
 #   --max-time SECS          Time limit for the whole transfer
-#   --tls ENGINE             TLS engine: openssl or bash (pure shell TLS 1.3) [default: openssl]
+#   --tls ENGINE             TLS engine: shell (TLS 1.3 in shell code) or openssl; by default
+#                            shell where it can do the request, openssl otherwise
 #   -f, --fail               Status 22 for an HTTP status of 400 or more
 #   -s, --silent             No error messages (except usage errors)
 #   -S, --show-error         Show errors even with --silent
@@ -60,7 +61,7 @@ shlibs.import data.map.get data.map.equals data.map.istrue
 #   -h, --help               Show this help
 #   --version                Show the version
 #
-# The bash TLS engine uses $CURL_CA_BUNDLE, $SSL_CERT_FILE or a common system CA bundle,
+# The shell TLS engine uses $CURL_CA_BUNDLE, $SSL_CERT_FILE or a common system CA bundle,
 # unless --cacert or -k is given.
 
 shlibs.import docopt
@@ -240,7 +241,7 @@ __cmd_curl() {
     __cmd_curl_dumpf= __cmd_curl_wout= __cmd_curl_include=0 __cmd_curl_head=0 __cmd_curl_follow=0
     __cmd_curl_silent=0 __cmd_curl_showerr=0 __cmd_curl_verbose=0 __cmd_curl_insecure=0 __cmd_curl_fail=0
     __cmd_curl_auth= __cmd_curl_ca= __cmd_curl_proxy= __cmd_curl_ct= __cmd_curl_mt= __cmd_curl_cookie=
-    __cmd_curl_jar= __cmd_curl_agent=cmd.curl/1.0 __cmd_curl_engine=openssl __cmd_curl_url=
+    __cmd_curl_jar= __cmd_curl_agent=cmd.curl/1.0 __cmd_curl_engine= __cmd_curl_url=
     data.array.clear __cmd_curl_hdrs
     if [ $# -eq 0 ]; then
         __cmd_curl_usage >&2
@@ -285,8 +286,8 @@ __cmd_curl() {
 '*) __cmd_curl_err 'user agent cannot contain line breaks'; __cmd_curl_finish 2; return ;; esac
     str.lower "$__cmd_curl_engine" __cmd_curl_engine
     case $__cmd_curl_engine in
-        openssl|bash) ;;
-        *) __cmd_curl_err "unsupported TLS engine: $__cmd_curl_engine (use openssl or bash)"; __cmd_curl_finish 2; return ;;
+        ''|openssl|shell) ;;
+        *) __cmd_curl_err "unsupported TLS engine: $__cmd_curl_engine (use shell or openssl)"; __cmd_curl_finish 2; return ;;
     esac
     __cmd_curl_each --header __cmd_curl_header || { __cmd_curl_finish 2; return; }
     # the body: each data option's pieces in order, the options one after another (see the header)
@@ -317,13 +318,15 @@ __cmd_curl() {
         return
     fi
     [ "$__cmd_curl_head" = 0 ] || __cmd_curl_method=HEAD
-    # the bash TLS engine has no trust store: find a bundle as curl would (none found: net.http.fetch says so)
-    if [ "$__cmd_curl_engine" = bash ] && [ "$__cmd_curl_insecure" = 0 ] && [ -z "$__cmd_curl_ca" ]; then
-        __cmd_cabundle __cmd_curl_ca "${CURL_CA_BUNDLE:-}" || :
+    # the shell TLS engine has no trust store: find a bundle as curl would, $CURL_CA_BUNDLE first (none
+    # found: net.http.fetch says so, or uses openssl by default)
+    if [ "$__cmd_curl_engine" != openssl ] && [ "$__cmd_curl_insecure" = 0 ] && [ -z "$__cmd_curl_ca" ] && net.tls.available; then
+        net.tls.cabundle __cmd_curl_ca "${CURL_CA_BUNDLE:-}" || :
     fi
 
     # the net.http.fetch call
-    set -- -A "$__cmd_curl_agent" -T "$__cmd_curl_engine"
+    set -- -A "$__cmd_curl_agent"
+    [ -z "$__cmd_curl_engine" ] || set -- "$@" -T "$__cmd_curl_engine"
     [ -z "$__cmd_curl_method" ] || set -- "$@" -X "$__cmd_curl_method"
     [ -z "$__cmd_curl_data" ] || set -- "$@" -f "$__cmd_curl_data"
     [ -z "$__cmd_curl_auth" ] || set -- "$@" -u "$__cmd_curl_auth"

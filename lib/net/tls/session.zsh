@@ -225,7 +225,7 @@ __net_tls_open_impl() {
   local host=$1 port=$2 sni=$3 ca_bundle=${4:-} insecure=${5:-0}
   local -i tls_started=$SECONDS
   ((__TLS_S_OPEN)) && __net_tls_close_impl
-  ((insecure)) || [[ -n $ca_bundle ]] || { TLS_ERROR='the bash TLS engine needs a CA bundle or insecure mode'; return 1; }
+  ((insecure)) || [[ -n $ca_bundle ]] || { TLS_ERROR='the shell TLS engine needs a CA bundle or insecure mode'; return 1; }
   data.array.local client_priv client_pub client_hello rec ccs payload sh_msg sh_body shared
   data.array.local zeros32 empty_hash empty_ctx transcript_hash empty_msg early_secret derived hs_secret
   data.array.local c_hs_secret s_hs_secret c_hs_key c_hs_iv s_hs_key s_hs_iv
@@ -613,7 +613,7 @@ __net_tls_verify_impl() {
   [[ ${1:-} == -s ]] && skip=1
   ((__TLS_S_INSECURE)) && return 0
   ((__TLS_S_VERIFIED)) && return 0
-  [[ -n $__TLS_S_CA ]] || { TLS_ERROR='the bash TLS engine needs a CA bundle or insecure mode'; return 1; }
+  [[ -n $__TLS_S_CA ]] || { TLS_ERROR='the shell TLS engine needs a CA bundle or insecure mode'; return 1; }
   __net_tls_certificate_list __TLS_S_CERT _vi_chain || return 1
   if ((!skip)); then
     crypto.x509.verify_chain "$__TLS_S_SNI" "$__TLS_S_CA" _vi_chain _vi_leaf || {

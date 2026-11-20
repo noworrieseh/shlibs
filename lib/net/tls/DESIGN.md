@@ -1,4 +1,4 @@
-# lib/net/tls: pure-shell TLS 1.3 client (bash 4.3+ and zsh)
+# lib/net/tls: pure-shell TLS 1.3 client (bash, 3.2 included, and zsh)
 
 | function | meaning |
 |---|---|
@@ -9,7 +9,7 @@
 | `net.tls.isopen` | status 0 while a connection is open |
 | `net.tls.fetch HOST PORT SNI REQUEST_FILE RESPONSE_FILE [CA_BUNDLE] [INSECURE]` | one connection: open, the request, everything until the server closes, close, verify; RESPONSE_FILE only when the check passes |
 
-Status 0 ok, 1 failure (`TLS_ERROR`), 2 usage, or a shell other than bash 4.3+ and zsh (the default
+Status 0 ok, 1 failure (`TLS_ERROR`), 2 usage, or a shell other than bash and zsh, that is sh (the default
 `session` file has stubs). The code is in `session.bash` and `session.zsh` (see "zsh" below); the
 per-function files only import it. The certificate checks are lib/crypto/x509's public functions
 (`crypto.x509.verify_chain`, with a LEAFMAP that gives the leaf's key, and `crypto.x509.parse` for
@@ -19,8 +19,13 @@ per-function files only import it. The certificate checks are lib/crypto/x509's 
 request and copies the response with `data.array.*`; `.zsh` sources it unchanged.
 
 It is bashcurl's `tls_bash.sh` (`tb_` became `__net_tls_`, `TB_ERR` `TLS_ERROR`), on lib/net
-(`net.tcp.open`, `net.tcp.recv`, `net.tcp.close`) and lib/crypto. `net.http.fetch -T bash` and `cmd.curl --tls bash` use
-it; everywhere else https goes through openssl (`net.tls.openssl`).
+(`net.tcp.open`, `net.tcp.recv`, `net.tcp.close`) and lib/crypto. It is "the shell TLS engine": the
+default https engine of `net.http.fetch` (`-T shell`), `net.requests` (`-E shell`), `cmd.curl` and
+`cmd.wget` (`--tls=shell`) wherever it can do the request; everywhere else https goes through openssl
+(`net.tls.openssl`). Two small functions, which load nothing else, serve that choice:
+`net.tls.available` (status 0 in bash and zsh; `available.bash`, `available.zsh`, and a default
+that says no) and `net.tls.cabundle VAR [FILE...]` (the first readable CA bundle: each FILE,
+`$SSL_CERT_FILE`, then the usual system paths), since the engine has no trust store of its own.
 
 Supported: TLS 1.3 only, the `TLS_AES_128_GCM_SHA256` cipher suite, the X25519 key share, SNI, and the
 server's ECDSA or RSA signatures; HTTP/1.1 keep-alive through `net.tls.exchange`. No session resumption,
@@ -69,6 +74,19 @@ P-256 and P-384, RSA-PSS and RSA PKCS#1 with SHA-256.
   `TLS_ERROR` if they want to.
 
 
+## bash 3.2
+
+`session.bash` and `fetch.bash` are one text for every bash from 3.2: no namerefs, so an array argument
+is a name, read and written with `eval` (`eval "_ra_nonce=(\"\${$2[@]}\")"`, `eval "$6=(...)"`),
+and the header text is lowered with `str.lower`, not `${text,,}`. The names passed down to lib/crypto
+are the caller's own (lib/crypto's locals are prefixed, `_gc_...`, so they cannot hide them), and each
+function's working arrays carry its prefix (`_ra_`, `_rd_`, `_tcl_` ...) so that a caller's name never
+resolves to one of them. bash 3.2 has the rest: `local -a NAME=(...)`, `+=`, `${a[@]:i:n}`,
+`printf -v`, `[[ =~ ]]` with `BASH_REMATCH`, and `read -d '' -n N -u FD` for `net.tcp.recv`. The
+socket is `net.tcp.open.bash`'s 3.2 branch (the first free descriptor from 10). Before bash 4.3 every
+lib/crypto `.bash` file declines and its portable default runs, which is the main cost: about 1.2 to
+1.4 times bash 5.3 (table below), and a verified fetch on loopback in about 3 s against 2 s.
+
 ## zsh
 
 `session.zsh` is the protocol code of `session.bash` written again for zsh, step for step (same
@@ -95,7 +113,7 @@ zsh's own tools where they make a difference:
   (`"'"${^chars}`) takes about 10 ms (see lib/net/tcp/DESIGN.md).
 
 Costs (zsh 5.9 and bash 5.3, Apple silicon, the test servers on loopback, from the `test_perf`
-figures):
+figures; bash 3.2 below the table):
 
 | | zsh | bash |
 |---|---|---|
@@ -104,7 +122,12 @@ figures):
 | `net.tls.exchange`, a 160-byte response | 9 ms | 15 ms |
 | `crypto.x509.verify`, the P-256 test chain | 0.44 s | 0.35 s |
 
+bash 3.2 against bash 5.3 in one run of both (`test/run.sh -v -s "bash3 bash" net.tls`, so the two
+shared the machine and both figures are above the table's): `net.tls.open` 0.87 s and 0.73 s,
+`net.tls.fetch` (insecure) 1.43 s and 1.13 s, `net.tls.exchange` 36 ms and 23 ms, `net.tls.verify -s`
+0.66 s and 0.48 s.
+
 Tests: `test/unit/net/tls` (an `openssl s_server -tls1_3` from `test/support/certs.sh` for `net.tls.fetch`, and
 `test/support/http_server.py --tls` for keep-alive, with `/conns` counting connections; `verify.test.sh`
 also runs a P-384 leaf (scheme 1283) and an RSA chain (2052, PKCS#1 chain signatures) from
-`make_more_certs`; bash and zsh (`pure_crypto`); several minutes).
+`make_more_certs`; bash, bash3 and zsh (`pure_crypto`); several minutes).

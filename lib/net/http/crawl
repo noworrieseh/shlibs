@@ -10,7 +10,7 @@ shlibs.import fs.file.mtime fs.file.setmtime cmd.cat str.lower
 # (as wget -r does: DIR/host[:port]/path, index.html for a path that ends in /, the query kept in the
 # name).  Breadth first; each URL once.  Redirects are followed as links at the same depth (on the same
 # host only).  FETCH_OPTIONs go to every net.http.fetch (-T, -k, -C, -H, -x, -c, -m, -b ...; not -L).
-# The fetches use net.http.fetch -K: with -T bash, one connection carries every request (a new one only
+# The fetches use net.http.fetch -K: with the shell engine, one connection carries every request (a new one only
 # when the server closes it), and its certificate is checked in the background while the crawl goes
 # on; the files that arrive meanwhile wait in DIR/.shlibs-crawl.PID and are moved into place only
 # when net.http.verify says the check passed (none are kept when it fails).

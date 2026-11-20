@@ -1,6 +1,6 @@
 
 shlibs.import data.map str.lower str.upper str.trim str.base64enc cmd.cat fs.file.size
-shlibs.import net.tcp.deadline net.http.parseurl net.http.resolve
+shlibs.import net.tcp.deadline net.http.parseurl net.http.resolve net.tls.available net.tls.cabundle
 shlibs.import net.requests._util net.requests._fd net.requests._conn net.requests._cookies
 shlibs.import json.isdoc json.dump
 
@@ -27,7 +27,7 @@ __net_requests_newsession() {
     data.map.set "$1" timeout ''
     data.map.set "$1" max_redirects 30
     data.map.set "$1" trust_env 1
-    data.map.set "$1" engine openssl
+    data.map.set "$1" engine ''            # shell where it can do the request, openssl otherwise
     data.map.set "$1" auth ''
     data.map.set "$1" proxy_http ''
     data.map.set "$1" proxy_https ''
@@ -93,19 +93,19 @@ __net_requests_fail() {
 }
 
 # __net_requests_tlsopen SESSION KEY HOST PORT VERIFY CONNVAR ERRTYPEVAR ERRVAR   a connection through
-# the pure-bash TLS engine (lib/net/tls, imported here on first use, so its functions are called
+# the shell TLS engine (lib/net/tls, imported here on first use, so its functions are called
 # by their __net_tls_ names).  The certificate is checked before the first request, once per
 # connection: it takes seconds, so the connection is worth keeping.
 __net_requests_tlsopen() {
     local __nrq_to_ca= __nrq_to_k=0
-    shlibs.import net.tls 2>/dev/null
-    if ! command -v __net_tls_open >/dev/null 2>&1; then
-        eval "$7=ConnectionError $8='the bash TLS engine (lib/net/tls) is not available in this shell'"
+    if ! net.tls.available; then
+        eval "$7=ConnectionError $8='the shell TLS engine needs bash or zsh'"
         return 1
     fi
+    shlibs.import net.tls 2>/dev/null
     case $5 in
         0) __nrq_to_k=1 ;;
-        1) eval "$7=SSLError $8='the bash TLS engine has no trust store: give a CA file (-C) or -k'"; return 1 ;;
+        1) eval "$7=SSLError $8='the shell TLS engine found no CA bundle: give a CA file (-C) or -k'"; return 1 ;;
         *) __nrq_to_ca=$5 ;;
     esac
     [ -z "$__net_requests_tls_owner" ] || __net_tls_close
@@ -426,12 +426,17 @@ __net_requests_main_run() {
             __net_requests_proxyfor https "$__nrq_host" "$__nrq_pp" "$__nrq_trust" __nrq_hp ||
                 { __net_requests_fail "$__nrq_resp" InvalidProxyURL "only http:// proxies are supported: $__nrq_pp"; return 1; }
             __nrq_target=$__nrq_path __nrq_chost=$__nrq_host __nrq_cport=$__nrq_port __nrq_tproxy=$__nrq_hp
-            if [ "$__nrq_engine" = bash ]; then
+            # the engine: -E, or by default shell when it can do this request (no proxy, no time limit,
+            # a CA bundle given, found or not needed), openssl otherwise.  verify=1 (the system's trust
+            # store) becomes the bundle net.tls.cabundle finds, for the shell engine
+            __nrq_kind=openssl
+            if [ "$__nrq_engine" = shell ]; then
                 __nrq_kind=tls
-                [ -z "$__nrq_hp" ] || { __net_requests_fail "$__nrq_resp" InvalidProxyURL 'proxies are not supported by the bash TLS engine'; return 1; }
-                [ -z "$__nrq_to" ] || { __net_requests_fail "$__nrq_resp" Timeout 'timeouts are not supported by the bash TLS engine'; return 1; }
-            else
-                __nrq_kind=openssl
+                [ -z "$__nrq_hp" ] || { __net_requests_fail "$__nrq_resp" InvalidProxyURL 'proxies are not supported by the shell TLS engine'; return 1; }
+                [ -z "$__nrq_to" ] || { __net_requests_fail "$__nrq_resp" Timeout 'timeouts are not supported by the shell TLS engine'; return 1; }
+                [ "$__nrq_ver" != 1 ] || ! net.tls.available || net.tls.cabundle __nrq_ver || :
+            elif [ -z "$__nrq_engine" ] && [ -z "$__nrq_hp" ] && [ -z "$__nrq_to" ] && net.tls.available; then
+                if [ "$__nrq_ver" != 1 ] || net.tls.cabundle __nrq_ver; then __nrq_kind=tls; fi
             fi
         else
             __net_requests_proxyfor http "$__nrq_host" "$__nrq_ph" "$__nrq_trust" __nrq_hp ||

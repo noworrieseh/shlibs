@@ -47,7 +47,7 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   the certificate with `-verify_return_error` plus `-verify_hostname` or `-verify_ip` (`-k` turns this
   off). The request file is s_client's stdin (`<REQ`, no pipe or subshell: it used to be
   `{ cmd.cat REQ; :; } | openssl ...`); `-quiet` implies `-ign_eof`, so the end of the request does not
-  close the connection before the reply. The pure-bash TLS 1.3 engine is lib/net/tls.
+  close the connection before the reply. The shell TLS 1.3 engine is lib/net/tls.
 
 `recv.zsh` keeps its working array in `data.array` form, as required for arrays in `lib`.
 

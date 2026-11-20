@@ -1,10 +1,8 @@
 
-# See fetch.  bash 4.3+: net.tls.open, the request, every byte until the server closes, net.tls.close, then
-# net.tls.verify (after the connection is closed: the pure-bash signature checks take longer than servers
+# See fetch.  bash (3.2 and later): net.tls.open, the request, every byte until the server closes, net.tls.close, then
+# net.tls.verify (after the connection is closed: the shell-code signature checks take longer than servers
 # wait; see DESIGN.md).  RESPONSE_FILE is written only when the check passes.  TLS_DEBUG=1 prints
-# timings to stderr.  Written for bash 4.3+: an older bash runs the portable default instead.
-#if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/net/tls/fetch"; return; fi
-if shlibs.bashbefore 4 3; then return 1; fi
+# timings to stderr.
 
 shlibs.import net.tls.session data.bytes.read data.bytes.write data.array.local data.array.concat
 

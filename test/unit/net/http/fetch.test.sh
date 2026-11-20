@@ -91,14 +91,14 @@ test_protocol_errors() {
     net.http.fetch "$(u /close)"; assert_eq 1 $?; assert_contains "$HTTP_ERROR" 'empty response'
 }
 test_connection_refused() { net.http.fetch http://127.0.0.1:1/; assert_eq 1 $?; assert_eq 'failed to connect to 127.0.0.1:1' "$HTTP_ERROR"; }
-# -T bash imports net.tls.fetch inside net.http.fetch, after net.http.fetch was read, so net.http.fetch must call
+# -T shell imports net.tls.fetch inside net.http.fetch, after net.http.fetch was read, so net.http.fetch must call
 # __net_tls_fetch: the alias net.tls.fetch does not exist for it (command not found).  This file must not
 # import tls, or the alias would exist in advance and hide that.  The error must be the engine's own.
-test_bash_engine_is_reached() {
-    net.http.fetch -T bash -k https://127.0.0.1:1/; assert_eq 1 $?
+test_shell_engine_is_reached() {
+    net.http.fetch -T shell -k https://127.0.0.1:1/; assert_eq 1 $?
     case $TEST_SHELL in
-        bash|zsh) assert_eq 'failed to connect to 127.0.0.1:1' "$HTTP_ERROR" ;;   # the pure-shell engine runs
-        *)    assert_eq 'the bash TLS engine needs bash 4.3 or later' "$HTTP_ERROR" ;;
+        bash|bash3|zsh) assert_eq 'failed to connect to 127.0.0.1:1' "$HTTP_ERROR" ;;   # the pure-shell engine runs
+        *)    assert_eq 'the shell TLS engine needs bash or zsh' "$HTTP_ERROR" ;;
     esac
 }
 test_time_limits() {

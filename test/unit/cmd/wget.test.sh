@@ -1,6 +1,7 @@
 # import: cmd.wget
 # import: fs.file.mtime
 . "$TEST_ROOT/test/support/net.sh"
+. "$TEST_ROOT/test/support/certs.sh"
 
 setup() { net_have_python && http_server; }
 teardown() { servers_stop; }
@@ -31,7 +32,7 @@ test_quiet_and_server_response() {
     run "cmd.wget '$(u /final)'"; assert_contains "$ERR" "'./final' saved [6]"
     run "cmd.wget -q -S '$(u /final)'"; assert_contains "$ERR" 'HTTP/1.1 200'; case $ERR in *saved*) fail 'quiet printed a message' ;; esac
 }
-test_agent_and_header() { need && return 0; cmd.wget -q -O e -U ua/3 --header='X-Test: 7' "$(u /echo)"; assert_contains "$(cat e)" 'user-agent=ua/3'; assert_contains "$(cat e)" 'x-test=7'; }
+test_agent_and_header() { need && return 0; cmd.wget -q -O e -U ua/3 --header='X-Test: 7' --header 'Authorization: Basic eA==' "$(u /echo)"; assert_contains "$(cat e)" 'user-agent=ua/3'; assert_contains "$(cat e)" 'x-test=7'; assert_contains "$(cat e)" 'authorization=Basic eA=='; }
 files() { (cd "$1" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | tr '\n' ' '); }
 
 # the /site/ tree of test/support/http_server.py: robots.txt disallows /site/private/, /site/missing.html
@@ -81,12 +82,117 @@ test_recursive_errors() {
 }
 test_argument_validation() {
     run "cmd.wget"; assert_eq 2 "$RC"
-    run "cmd.wget -x http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'unsupported option'
+    run "cmd.wget -x http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'unknown option: -x'
+    run "cmd.wget -nv http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'unsupported option: -nv'
+    run "cmd.wget -O '' http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'requires an argument'
     run "cmd.wget http://a/ http://b/"; assert_eq 2 "$RC"
     run "cmd.wget --max-redirect=x http://a/"; assert_eq 2 "$RC"
     run "cmd.wget --header=nocolon http://a/"; assert_eq 2 "$RC"
+    run "cmd.wget --header= http://a/"; assert_eq 2 "$RC"
+    run "cmd.wget -P '' http://a/"; assert_eq 2 "$RC"
+    run "cmd.wget --proxy http://a/"; assert_eq 2 "$RC" "--proxy takes the URL as its value: no URL left"
     run "cmd.wget --tls=gnutls http://a/"; assert_eq 2 "$RC"
     run "cmd.wget --ca-certificate=/nonexistent http://a/"; assert_eq 2 "$RC"
+}
+
+# -T and --max-time: /delay answers after 0.5 s
+test_timeouts() {
+    need && return 0
+    run "cmd.wget --max-time=0.2 '$(u /delay)'"; assert_eq 1 "$RC"; assert_contains "$ERR" 'maximum time exceeded'
+    cmd.wget -q -T 3 --max-time 5 "$(u /delay)"; assert_eq 0 $?; assert_eq delayed "$(cat delay)"
+    run "cmd.wget --timeout=x http://a/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'nonnegative numbers'
+    run "cmd.wget --max-time=-1 http://a/"; assert_eq 2 "$RC"
+}
+# --proxy: the test server answers an absolute target itself, so it can stand in for a proxy
+test_proxy() {
+    need && return 0
+    cmd.wget -q --proxy "127.0.0.1:$HTTP_PORT" -O e http://example.invalid/echo
+    assert_eq 0 $?; assert_contains "$(cat e)" 'target=http://example.invalid/echo'
+}
+# -e: robots=on after robots=off turns it back on (the -e commands in order)
+test_robots_on() {
+    need && return 0
+    cmd.wget -q -r -l 1 -np -nH --cut-dirs=1 -e robots=off -e robots=on -P out "$(u /site/)"
+    case $(files out) in *private*) fail 'robots.txt was not obeyed' ;; esac
+    assert_contains "$(files out)" 'robots.txt'
+}
+# HTTPS with the openssl engine (secondary to the shell engine, below): --ca-certificate, a wrong CA, --no-check-certificate
+need_https() { have_openssl && net_have_python && make_certs && https_server leaf.pem leaf.key && return 1; skip_on "$TEST_SHELL" "openssl and python3 are needed"; return 0; }
+s() { printf 'https://localhost:%s%s' "$HTTPS_PORT" "$1"; }
+# xfail: test/support/http_server.py closes without a TLS close_notify, so openssl s_client exits 1
+# ("unexpected eof while reading") after reading the whole response, and net.tls.openssl reports
+# "TLS connection failed"; see lib/net/tls/openssl
+test_https_openssl() {
+    need_https && return 0
+    xfail_on "$TEST_SHELL" 'net.tls.openssl: s_client exits 1 when the server closes without close_notify'
+    cmd.wget -q --tls=openssl --ca-certificate=ca.pem -O a "$(s /final)"; assert_eq 0 $?; assert_eq final "$(cat a)"
+    run "cmd.wget -q --tls openssl --ca-certificate other.pem -O b '$(s /final)'"; assert_eq 1 "$RC" "a CA that did not sign the server's certificate"
+    cmd.wget -q --tls=openssl --no-check-certificate -O c "$(s /final)"; assert_eq 0 $?; assert_eq final "$(cat c)"
+    cmd.wget -q --tls=openssl -O d "$(s /final)"; assert_eq 1 $? "--tls=openssl, no CA bundle: the system's, which does not have the test CA"
+}
+# --tls=shell (lib/net/tls, TLS 1.3 in shell code): the main HTTPS engine, and the default where it runs.  It needs bash (3.2 included) or zsh;
+# the other shells say so.  One server and one set of certificates for each test (make_certs).
+shell_tls() { case $TEST_SHELL in bash|bash3|zsh) return 0 ;; *) return 1 ;; esac; }
+test_shell_tls_other_shells() {
+    shell_tls && return 0
+    run "cmd.wget --tls=shell --no-check-certificate https://localhost:1/"
+    assert_eq 1 "$RC"; assert_contains "$ERR" 'needs bash or zsh'
+}
+test_shell_tls_ca_certificate() {
+    shell_tls || return 0
+    need_https && return 0
+    cmd.wget -q --tls=shell --ca-certificate=ca.pem -O a "$(s /final)"; assert_eq 0 $?; assert_eq final "$(cat a)"
+    run "cmd.wget -q --tls shell --ca-certificate other.pem -O b '$(s /final)'"
+    assert_eq 1 "$RC" "a CA that did not sign the server's certificate"; assert_no_file b
+}
+test_shell_tls_no_check_certificate() {
+    shell_tls || return 0
+    need_https && return 0
+    cmd.wget -q --tls=shell --no-check-certificate -O a "$(s /final)"; assert_eq 0 $?; assert_eq final "$(cat a)"
+}
+# no --ca-certificate: $SSL_CERT_FILE is the bundle (and a wrong one fails)
+test_shell_tls_ssl_cert_file() {
+    shell_tls || return 0
+    need_https && return 0
+    SSL_CERT_FILE=$PWD/ca.pem cmd.wget -q --tls=shell -O a "$(s /final)"; assert_eq 0 $?; assert_eq final "$(cat a)"
+    SSL_CERT_FILE=$PWD/other.pem run "cmd.wget -q --tls=shell -O b '$(s /final)'"; assert_eq 1 "$RC" "the wrong bundle"
+}
+# a redirect, -S, -N and the default file name over one HTTPS engine
+test_shell_tls_single_document() {
+    shell_tls || return 0
+    need_https && return 0
+    run "cmd.wget -S --tls=shell --ca-certificate=ca.pem '$(s /redirect)'"
+    assert_eq 0 "$RC"; assert_eq final "$(cat final)"; assert_contains "$ERR" 'HTTP/1.1 200'
+    run "cmd.wget -N --tls=shell --ca-certificate=ca.pem '$(s /site/sub/deeper.txt)'"; assert_eq 0 "$RC"
+    run "cmd.wget -N --tls=shell --ca-certificate=ca.pem '$(s /site/sub/deeper.txt)'"
+    assert_eq 0 "$RC"; assert_contains "$ERR" 'not modified on server'
+    run "cmd.wget -q --tls=shell --ca-certificate=ca.pem '$(s /status/404)'"; assert_eq 8 "$RC"
+}
+# -m over HTTPS: wget passes the engine and the CA bundle on to net.http.crawl
+test_shell_tls_mirror() {
+    shell_tls || return 0
+    need_https && return 0
+    run "cmd.wget -q -m -np -nH --cut-dirs=2 --tls=shell --ca-certificate=ca.pem -P out '$(s /site/sub/)'"
+    assert_eq 0 "$RC"; assert_eq 'deep.html deeper.txt index.html robots.txt ' "$(files out)"
+    run "cmd.wget -q -m -np --tls=shell --ca-certificate=other.pem -P bad '$(s /site/sub/)'"
+    assert_eq 1 "$RC" "the wrong CA"
+}
+
+# docopt parses the options: the last of a repeated option wins, values may be attached, bundles,
+# -n takes letters as in wget, -l wins over -m, a caller's docopt.var does not matter
+test_docopt_command_line() {
+    need && return 0
+    cmd.wget -q -O a -O b "$(u /final)"; assert_eq final "$(cat b)"; [ ! -e a ] || fail '-O a was used'
+    cmd.wget -qOc "$(u /final)"; assert_eq final "$(cat c)"
+    cmd.wget "$(u /final)" -q --output-document d; assert_eq final "$(cat d)" "options after the URL"
+    cmd.wget -q -rnHp -l 1 --cut-dirs 1 -P out "$(u /site/sub/)"
+    assert_eq 'robots.txt sub/deep.html sub/index.html ' "$(files out)" "-l 1: not deeper.txt"
+    run "cmd.wget -q -m -l 1 -np -P m '$(u /site/)'"; assert_eq 8 "$RC"
+    h=127.0.0.1:$HTTP_PORT
+    assert_eq "$h/robots.txt $h/site/a.html $h/site/a.html?v=1 $h/site/index.html $h/site/pic.png $h/site/sub/index.html $h/site/target.html " "$(files m)" "-l 1 with -m"
+    shlibs.set docopt.var NOTWGET; run "cmd.wget --version"; shlibs.reset docopt.var
+    assert_contains "$OUT" 'cmd.wget 1.0'
+    run "cmd.wget -h"; assert_eq 0 "$RC"; assert_contains "$OUT" '--no-host-directories'
 }
 
 # ---- performance ------------------------------------------------------------

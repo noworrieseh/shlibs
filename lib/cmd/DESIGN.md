@@ -47,7 +47,7 @@ set file times) and `mktemp -d` outside zsh (no shell can make a directory witho
 | `cmd.gnustat [--var VAR] [-L] -c FMT \| --format=FMT \| --printf=FMT FILE...` | GNU syntax everywhere. Native: the real stat. Elsewhere: `%a %A %f %F %s %b %B %o %u %U %g %G %h %i %d %n %N %X %Y %Z %W %%` | as bsdstat | |
 | `cmd.shlibs [OPTIONS] COMMAND` | the `shlibs` tool (`list`, `info`, `add`, `remove`, `help`, `clean`, `export SOURCE SHELL FILE`, `-c SCRIPT`), parsed with docopt. `export` is `shlibs.export` (lib/shlibs/DESIGN.md, "Standalone scripts"). `-c` runs SCRIPT with `eval` after importing every `lib.func` it names, because an alias made by `shlibs.import` on a line is too late for the rest of that line (`shlibs -c 'shlibs.import sys; sys.arch.name'`) | one file | |
 | `cmd.curl [OPTIONS] URL` | a small curl on `net.http.fetch`: `-X -H -d --data-raw --data-binary --data-urlencode -o -O -D -w -i -I -L -u -A -k --cacert -b -c --proxy --connect-timeout --max-time --tls -f -s -S -v`, parsed with docopt (below) | one file | |
-| `cmd.wget [OPTIONS] URL` | a small wget on `net.http.fetch`: `-O -P -q -S -U --header --no-check-certificate --ca-certificate -T --max-time --max-redirect --proxy --tls -N`; recursive and mirroring on `net.http.crawl`: `-r -l -m -np -nH --cut-dirs -e robots=off` | one file | |
+| `cmd.wget [OPTIONS] URL` | a small wget on `net.http.fetch`: `-O -P -q -S -U --header --no-check-certificate --ca-certificate -T --max-time --max-redirect --proxy --tls -N`; recursive and mirroring on `net.http.crawl`: `-r -l -m -np -nH --cut-dirs -e robots=off`, parsed with docopt (below) | one file | |
 
 Status 0 ok; 1 as the command has it (a FILE that cannot be read, no match, nothing created); 2 a bad or
 unsupported option or argument. A FILE that cannot be read does not stop the others, as with the commands.
@@ -80,8 +80,6 @@ name, the same on every system and with no process in zsh, use `fs.file.statfiel
 - `__cmd_flavor`: sets `__SHLIBS_CMD_FLAVOR` to `bsd` or `gnu`.
 - `__cmd_binary VAR NAME [ARG...]`: runs a binary and captures its output exactly (trailing newlines
   kept), into VAR or to stdout. The only way a `cmd.*` runs one.
-- `__cmd_cabundle VAR [FILE...]`: the first readable CA bundle (each FILE, `$SSL_CERT_FILE`, then the
-  usual system paths), for `curl --tls bash` and `wget --tls=bash`; status 1 for none.
 - `__cmd_unsupported NAME WHAT`: the status-2 message.
 
 `cmd.real` (run the real command past a shlibs link) was removed; `__cmd_binary` replaces it inside lib/cmd.
@@ -120,6 +118,18 @@ name, the same on every system and with no process in zsh, use `fs.file.statfiel
   Cost: a cached parse is 10-15 ms on the Linux VM (`cmd.curl` to a local server: 11 ms with the old loop,
   25 ms now); the first call in a shell also builds the parse (about 60 ms there). See
   lib/docopt/DESIGN.md, "The cache".
+- **`wget` parses with docopt** too, the same way as `curl` (`--var __cmd_wget_args`, `docopt.repeat=last`,
+  `DOCOPT_NO_HELP=1`, status 64 returned as 2; unknown options are docopt's `docopt: unknown option: -x`).
+  `-np` and `-nH` are what they are in wget: `-n LETTERS`, a short option whose value is a set of letters
+  (`-nH`, `-np`, `-nHp`; `-rnHp` bundles), `H` for `--no-host-directories` and `p` for `--no-parent`; any
+  other letter is status 2. `--header` and `-e` are lists. An `-l` given with `-m` wins wherever it is
+  (in wget the later one wins). New with docopt: attached values (`-Ofile`), bundles (`-qO file`),
+  options after the URL, unique long-option prefixes.
+- **`--tls ENGINE`** in `curl` and `wget` is `net.http.fetch -T`: `shell` (lib/net/tls) or `openssl`. With no
+  `--tls`, net.http.fetch picks per request: the shell engine where it can do it, openssl otherwise
+  (lib/net/http/DESIGN.md). The shell engine has no trust store, so the CA bundle comes from
+  `net.tls.cabundle` (`curl` tries `$CURL_CA_BUNDLE` first, as curl does). `wget --tls=shell` with no
+  bundle anywhere is status 2; the old name `bash` is gone (status 2, unsupported TLS engine).
 - **`curl` and `wget` are thin**: all HTTP work is lib/net/http's. `wget -r` and `-m` only map their options
   onto `net.http.crawl` (see lib/net/http/DESIGN.md); `-O` and `-S` are refused with them. A saved file gets
   the server's `Last-Modified` time, with or without `-N`, as wget does.

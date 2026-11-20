@@ -7,4 +7,4 @@ shlibs.import net.tls.session
 # (no body).  TLS_REUSABLE is 1 when the connection can carry another request (no "Connection: close",
 # not HTTP/1.0 without keep-alive, body length known, still open); TLS_GOT counts the bytes received,
 # 0 when the server closed an idle connection before answering (safe to reconnect and send again).
-# Status 0; 1 on failure (TLS_ERROR); 2 for missing arguments or a shell other than bash 4.3+.
+# Status 0; 1 on failure (TLS_ERROR); 2 for missing arguments or a shell other than bash and zsh (sh).

@@ -36,7 +36,7 @@ net.requests.close S
 Request options (`request` and every verb): `-s SESSION`, `-p PARAMS`, `-H HEADER` (repeatable),
 `-d DATA`, `-j JSON` (a json document or reference, written as compact JSON, or JSON text), `-f FILE`, `-a USER:PASS`, `-t SECONDS`, `-k`, `-C CAFILE`, `-x PROXY`,
 `-b COOKIES`, `-R`/`-L` (allow_redirects), `-o FILE`. Session options: `-H`, `-a`, `-k`/`-K`, `-C`, `-x`,
-`-t`, `-M MAXREDIRS`, `-E openssl|bash`, `-n`/`-N` (trust_env), `-b`. PARAMS, DATA, HEADER, PROXY and COOKIES
+`-t`, `-M MAXREDIRS`, `-E shell|openssl`, `-n`/`-N` (trust_env), `-b`. PARAMS, DATA, HEADER, PROXY and COOKIES
 take either text or the name of a data.map map, as requests takes a string or a dict. The full lists are
 in the header comments of `request` and `session`.
 
@@ -72,8 +72,8 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
 |---|---|---|
 | `tcp` | http, no time limit, bash and zsh | `net.tcp.open`: `/dev/tcp` in bash (3.2 included), `ztcp` in zsh |
 | `nc` | http in sh (no sockets), and http with a time limit | `nc HOST PORT` between two FIFOs |
-| `openssl` | https (the default engine) | `openssl s_client -quiet` between two FIFOs; the certificate is checked by openssl at connect |
-| `tls` | https with `-E bash` | lib/net/tls (pure bash, 4.3+): one connection for the whole shell; its certificate is checked once, before the first request |
+| `openssl` | https with `-E openssl`, or by default when `tls` cannot do the request | `openssl s_client -quiet` between two FIFOs; the certificate is checked by openssl at connect |
+| `tls` | https with `-E shell`, and by default where it can (bash or zsh, no proxy, no time limit, a CA bundle given, found by `net.tls.cabundle` or not needed) | lib/net/tls, the shell TLS engine: one connection for the whole shell; its certificate is checked once, before the first request |
 
 - **Why a helper process between FIFOs.** One `openssl s_client` per connection (lib/net/http starts one
   per request) and `nc` where the shell has no sockets. The library writes requests into one FIFO and
@@ -94,7 +94,7 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   exits without `net.requests.close` leaves nothing running for more than about 2 s.
 - **File names without cmd.mktemp.** The library's directory is made once per process with a random
   name and mode 700, so names inside it need not be random: a response's body is `body.RESPVAR`
-  (reused, and emptied, by the next request into the same map), the bash TLS engine's files are
+  (reused, and emptied, by the next request into the same map), the shell TLS engine's files are
   `tls.req` and `tls.raw`. `cmd.mktemp` cost 4 to 5 ms a call. The one caveat: a background job and
   its parent that make requests into response maps of the same name share the body file.
 - **Reading a response without reading past it** is what makes a second request possible. Status line
@@ -120,8 +120,8 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
 - **Time limits** (`-t`) cover the whole request, each redirect separately (requests' timeout is per
   socket operation). A shell's own `read` on a socket cannot be interrupted portably, so a request with a
   time limit goes through `nc`, and a watchdog kills the helper when the time is up; the reads end, the
-  flag file it leaves says Timeout, and the connection is dropped. The bash TLS engine has no time
-  limits (lib/net/tls).
+  flag file it leaves says Timeout, and the connection is dropped. The shell TLS engine has no time
+  limits (lib/net/tls): a request with one uses openssl by default.
 - **Writes** run in a subshell that ignores SIGPIPE, so writing to a connection the peer closed fails
   instead of ending the script.
 - **zsh subshells and `exit`.** A zsh subshell that ends with `exit` runs the script's `zshexit` hooks,
@@ -187,14 +187,14 @@ and the `mkfifo` (FIFO slots). In bash 3.2 and sh most of what is left is the po
 the `dd` per body; there a request without a session over https still costs more than net.http
 (starting the `openssl` helper, its supervisor and the FIFOs, against one `s_client` run). The first
 request on a connection adds the connect: nothing to speak of for `tcp`, a few milliseconds for the
-`nc` or `openssl` helper (plus openssl's handshake), and with `-E bash` the pure-bash handshake and the
+`nc` or `openssl` helper (plus openssl's handshake), and with the shell engine its handshake and the
 certificate check (about 2 s, then about 50 ms a request on the kept connection; lib/net/tls/DESIGN.md).
 
 ## Tests
 
 `test/unit/net/requests`, against `test/support/requests_server.py` (test/support/http_server.py's handler
 with keep-alive for plain HTTP too, and the paths these tests need), started by `test/support/requests.sh`.
-The tests skip without python3; the https ones need openssl, and the `-E bash` one bash 4.3+. The
+The tests skip without python3; the https ones need openssl, and the shell engine ones bash or zsh. The
 accessor tests use a canned response map (`_canned.sh`), `net.requests.json`'s included; `-j` with a
 document and a reference is checked against `/echo` in `request.test.sh`. `/conns` (connections the server accepted)
 shows the reuse.

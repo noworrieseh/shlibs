@@ -36,6 +36,7 @@ for text.
 | `fs.file.statfield FIELD FILE [OUTVAR]` | one stat field by name, the same on every system: `size`, `mtime`, `atime`, `ctime`, `mode` (octal as chmod takes it: `4755`), `uid`, `gid`, `nlink`; a symlink is described itself (the old `cmd.stat -f FIELD`). `__fs_file_statall FILE [L]` fills `__fst_*` with every field (used by `cmd.bsdstat` and `cmd.gnustat`) | stat(1), BSD or GNU syntax found on first call; `.zsh`: `zstat`, no process |
 | `fs.file.size FILE [OUTVAR]`, `fs.file.mtime ...`, `fs.file.mode ...` | one `fs.file.statfield` field (bytes, epoch seconds, octal permission bits as chmod takes them) | one stat (none in zsh) |
 | `fs.file.setmtime FILE EPOCH` | set the modification and access times (as wget does from Last-Modified) | touch -t, with TZ=UTC0 |
+| `fs.file.touch FILE...` | create missing files, empty; update the times of existing paths | `: >>` for new files, touch(1) for existing paths |
 
 Status: 0 done (or true); 1 missing or unreadable file, nothing matched, false, a lock not taken, a
 write that failed; 2 a usage error (bad option, missing argument, bad variable or array name). Failures
@@ -46,7 +47,13 @@ check `__fs_file_writable` (in `write`) first.
 
 - **file or cmd.** A function that does what a command does, with that command's options, belongs in
   lib/cmd; these have no single command behind them (or wrap one with a different interface, like
-  `fs.file.find`, which fills an array instead of printing).
+  `fs.file.find`, which fills an array instead of printing). `cmd.touch` keeps the command's interface
+  and refuses an existing file; `fs.file.touch` is the script-level create-and-update operation.
+- **touch** creates a missing file with `: >>` after its parent directory is checked (zsh prints a failed
+  redirection's error even with `2>/dev/null`); a trailing `/` is refused for a missing path. A dangling
+  symlink gets its target created. Shell code cannot set times, so existing paths, including directories,
+  are passed to `touch(1)`: that is the only process this function starts. Use `fs.file.setmtime` when a
+  specific epoch is needed.
 - **Exact text.** `read` keeps trailing newlines and `write` adds none, so `fs.file.read f s; fs.file.write g
   "$s"` copies a text file exactly. `lines`/`writelines` are the line-oriented pair.
 - **atomicwrite** creates its temporary name itself (`.NAME.<pid>.<rand>.tmp` beside FILE, made with

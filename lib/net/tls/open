@@ -5,5 +5,5 @@ shlibs.import net.tls.session
 # open one is closed first).  The certificate is not checked here: net.tls.verify checks it against
 # CA_BUNDLE (PEM), unless INSECURE is 1, and nothing received may be trusted until it has.  Status 0;
 # 1 on failure (TLS_ERROR says why; CA_BUNDLE is needed unless INSECURE); 2 for missing arguments or
-# a shell other than bash 4.3+.  One handshake costs about 0.5 s on loopback
+# a shell other than bash and zsh (sh).  One handshake costs about 0.5 s on loopback
 # (pure bash; see DESIGN.md).
