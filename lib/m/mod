@@ -1,0 +1,17 @@
+shlibs.import m._dec
+
+# m.mod A B [OUTVAR]   the remainder of A / B with the sign of B (floored division: -7 mod 3 is 2,
+# 7 mod -3 is -2), exactly; decimals too (5.5 mod 2 is 1.5).  See m.rem for the sign of A.
+# Status 0; 1 for a zero B, or when the common exponent needs more than m.maxdigits digits; 2 when
+# A or B is not a number, for wrong arguments or a bad OUTVAR.  OUTVAR is emptied unless 0.
+__m_mod() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __m_dec_clear "$3"
+    local __mmo_s1 __mmo_d1 __mmo_e1 __mmo_s2 __mmo_d2 __mmo_e2 __mmo_s __mmo_d __mmo_e
+    __m_dec_parse "$1" __mmo_s1 __mmo_d1 __mmo_e1 || return 2
+    __m_dec_parse "$2" __mmo_s2 __mmo_d2 __mmo_e2 || return 2
+    __m_dec_mod "$__mmo_s1" "$__mmo_d1" "$__mmo_e1" "$__mmo_s2" "$__mmo_d2" "$__mmo_e2" 1 __mmo_s __mmo_d __mmo_e || return 1
+    __m_dec_fmt "$__mmo_s" "$__mmo_d" "$__mmo_e" __mmo_s
+    shlibs.retvar "$3" "$__mmo_s"
+}

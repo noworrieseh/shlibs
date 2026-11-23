@@ -1,0 +1,16 @@
+shlibs.import m._dec
+
+shlibs.import m.round
+
+# m.quantize X PLACES MODE [OUTVAR]   X rounded to PLACES decimal places by MODE, printed with exactly
+# that many places.  MODE: half_even (bankers': 2.5 gives 2), half_up (halves away from zero, as
+# m.round), half_down (halves towards zero), up (away from zero), down (towards zero), floor, ceil.
+# Status 0; 1 when the result would need more than m.maxdigits digits; 2 when X is not a number,
+# PLACES not an integer, MODE unknown, for wrong arguments or a bad OUTVAR.  OUTVAR emptied unless 0.
+__m_quantize() {
+    [ $# -ge 3 ] && [ $# -le 4 ] || return 2
+    [ -z "$4" ] || shlibs.isvarname "$4" || return 2
+    __m_dec_clear "$4"
+    case $3 in half_even|half_up|half_down|up|down|floor|ceil) ;; *) return 2 ;; esac
+    __m_dec_quantize "$1" "$2" "$3" "$4"
+}

@@ -1,0 +1,6 @@
+shlibs.import m.fix._fast
+
+# m.fix.or_fast TYPE A B OUTVAR   A or B, wrapping, on shell words, with no
+# checks at all (see m.fix._fast): for code that has made its own words (m.fix.toword) and calls this
+# in a loop.  Wrong input gives a wrong answer, not an error.  The checked function is m.fix.or.
+SHLIBS_ALIAS='__m_fix_fast2 or'

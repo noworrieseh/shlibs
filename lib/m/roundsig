@@ -1,0 +1,17 @@
+shlibs.import m._dec
+
+# m.roundsig X N [OUTVAR]   X rounded to N significant digits (N >= 1), half to even, in canonical
+# form (m.roundsig 123456 2 is 120000, m.roundsig 0.0012345 3 is 0.00123, 2.5 1 is 2).
+# Status 0; 2 when X is not a number, N not a positive integer, for wrong arguments or a bad OUTVAR.
+__m_roundsig() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __m_dec_clear "$3"
+    local __mrs_s __mrs_d __mrs_e
+    case $2 in ''|*[!0123456789]*|0*) return 2 ;; esac
+    [ ${#2} -le 9 ] || return 2
+    __m_dec_parse "$1" __mrs_s __mrs_d __mrs_e || return 2
+    __m_dec_round "$__mrs_s" "$__mrs_d" "$__mrs_e" $((${#__mrs_d} + __mrs_e - $2)) half_even 0 __mrs_s __mrs_d __mrs_e
+    __m_dec_fmt "$__mrs_s" "$__mrs_d" "$__mrs_e" __mrs_s
+    shlibs.retvar "$3" "$__mrs_s"
+}

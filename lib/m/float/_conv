@@ -1,0 +1,28 @@
+shlibs.import m.float._out
+
+# m.float._conv: __m_flt_conv KIND FMT X [OUTVAR], the conversions of m.float (internals).  KIND:
+# bits (FMT's bits, W/4 lower-case hex digits, no prefix), dec (the shortest decimal that reads back
+# as the same value), hex (C99 hex-float), exact (the exact decimal value) or class (zero, subnormal,
+# normal, inf or nan).  Public names are aliases with KIND filled in.
+__m_flt_conv() {
+    local __mfv_k=$1 __mfv_f=$2 __mfv_c __mfv_s __mfv_m __mfv_e __mfv_fo __mfv_r __mfv_p __mfv_n __mfv_x __mfv_w __mfv_b
+    shift 2
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __m_dec_clear "$2"
+    __m_flt_format "$__mfv_f" __mfv_p __mfv_n __mfv_x __mfv_w __mfv_b || return 2
+    __m_flt_in "$__mfv_f" "$1" __mfv_c __mfv_s __mfv_m __mfv_e __mfv_fo || return 2
+    case $__mfv_k in
+        bits) __m_flt_pack "$__mfv_f" "$__mfv_c" "$__mfv_s" "$__mfv_m" "$__mfv_e" __mfv_r ;;
+        dec) __m_flt_short "$__mfv_f" "$__mfv_c" "$__mfv_s" "$__mfv_m" "$__mfv_e" __mfv_r ;;
+        hex) __m_flt_hexf "$__mfv_c" "$__mfv_s" "$__mfv_m" "$__mfv_e" __mfv_r ;;
+        exact) __m_flt_exact "$__mfv_c" "$__mfv_s" "$__mfv_m" "$__mfv_e" __mfv_r ;;
+        class)
+            case $__mfv_c in
+                z) __mfv_r=zero ;; i) __mfv_r=inf ;; q) __mfv_r=nan ;;
+                n) if [ "$__mfv_m" -lt $((1 << (__mfv_p - 1))) ]; then __mfv_r=subnormal; else __mfv_r=normal; fi ;;
+            esac
+            ;;
+    esac
+    shlibs.retvar "$2" "$__mfv_r"
+}

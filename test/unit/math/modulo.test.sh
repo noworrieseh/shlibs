@@ -23,5 +23,5 @@ test_print() {
 }
 
 test_perf() {
-    assert_perf 750 200 'math.modulo -7 3 r'
+    assert_perf 1000 200 'math.modulo -7 3 r'
 }

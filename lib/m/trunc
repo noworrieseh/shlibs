@@ -1,0 +1,31 @@
+shlibs.import m._dec
+
+# m.trunc X [OUTVAR]   X without its fraction, towards zero (-2.5 gives -2).
+# Status 0; 2 when X is not a number, for wrong arguments or a bad OUTVAR
+# (OUTVAR emptied).
+__m_trunc() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    # fast path: X already in canonical plain form ([-]digits[.digits] without leading zeros or
+    # trailing fractional zeros): the answer is text work; shlibs.retvar checks OUTVAR
+    local __m_r=
+    case ${1#-} in
+        ''|*[!0123456789.]*|*.*.*|.*|*.|0[0123456789]*|*.*0) ;;
+        *)
+        # at most 19 characters, so the text needs no more padding zeros than m.plain allows
+        [ ${#1} -gt 19 ] || case ${SHLIBS_CFG_m_plain:-20} in 1[89]|[23456789][0123456789]|[123456789][0123456789][0123456789]*)
+        case $1 in
+            *.*) __m_r=${1%.*}; [ "$__m_r" != -0 ] || __m_r=0 ;;
+            -0) __m_r=0 ;; *) __m_r=$1 ;;
+        esac
+        ;; esac
+        if [ -n "$__m_r" ]; then shlibs.retvar "$2" "$__m_r"; return; fi
+        ;;
+    esac
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __m_dec_clear "$2"
+    local __mtrc_s __mtrc_d __mtrc_e
+    __m_dec_parse "$1" __mtrc_s __mtrc_d __mtrc_e || return 2
+    __m_dec_round "$__mtrc_s" "$__mtrc_d" "$__mtrc_e" 0 down 0 __mtrc_s __mtrc_d __mtrc_e
+    __m_dec_fmt "$__mtrc_s" "$__mtrc_d" "$__mtrc_e" __mtrc_s
+    shlibs.retvar "$2" "$__mtrc_s"
+}

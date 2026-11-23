@@ -1,0 +1,30 @@
+shlibs.import m._dec
+
+# m.int.fromhex HEX [OUTVAR]   the hexadecimal HEX (either case, an optional sign and 0x) as a decimal
+# integer of any size (ff is 255, -0x10 is -16).  See m.fix for two's complement bit patterns.
+# Status 0; 1 when the result would have more than m.maxdigits digits; 2 when HEX is not hex, for
+# wrong arguments or a bad OUTVAR.  OUTVAR is emptied unless the status is 0.
+# Every shell: 7 hex digits at a time, multiplied in with m._nat.
+__m_int_fromhex() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __m_dec_clear "$2"
+    local __mix_h=$1 __mix_s= __mix_r=0 __mix_t __mix_c
+    case $__mix_h in -*) __mix_s=-; __mix_h=${__mix_h#-} ;; +*) __mix_h=${__mix_h#+} ;; esac
+    case $__mix_h in 0x*|0X*) __mix_h=${__mix_h#0[xX]} ;; esac
+    case $__mix_h in ''|*[!0123456789abcdefABCDEF]*) return 2 ;; esac
+    [ $((${#__mix_h} * 5 / 4)) -le "${SHLIBS_CFG_m_maxdigits:-10000}" ] || return 1
+    case $((${#__mix_h} % 7)) in
+        1) __mix_h=000000$__mix_h ;; 2) __mix_h=00000$__mix_h ;; 3) __mix_h=0000$__mix_h ;;
+        4) __mix_h=000$__mix_h ;; 5) __mix_h=00$__mix_h ;; 6) __mix_h=0$__mix_h ;;
+    esac
+    while [ -n "$__mix_h" ]; do
+        __mix_t=${__mix_h#???????}
+        __mix_c=$((0x${__mix_h%"$__mix_t"}))
+        __mix_h=$__mix_t
+        __m_nat_mulsmall "$__mix_r" 268435456 __mix_r
+        __m_nat_add "$__mix_r" "$__mix_c" __mix_r
+    done
+    [ "$__mix_r" = 0 ] || __mix_r=$__mix_s$__mix_r
+    shlibs.retvar "$2" "$__mix_r"
+}

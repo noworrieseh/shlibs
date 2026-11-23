@@ -1,0 +1,36 @@
+shlibs.import m.float._flt
+
+# m.float.cmp FMT A B [OUTVAR]   -1, 0 or 1 as A < B, A = B (-0 = 0) or A > B, both rounded to FMT
+# first (m.float.cmp f32 0.1 0.10000000149 is 0).  Status 0; 1 (OUTVAR emptied) when either is nan,
+# which is unordered; 2 for an unknown FMT, a value that is not one, wrong arguments or a bad OUTVAR.
+# Every shell: the packed bits as sign and magnitude (below 2^63 even for f64).
+__m_float_cmp() {
+    [ $# -ge 3 ] && [ $# -le 4 ] || return 2
+    [ -z "$4" ] || shlibs.isvarname "$4" || return 2
+    __m_dec_clear "$4"
+    local __mfq_c __mfq_s __mfq_m __mfq_e __mfq_f __mfq_h __mfq_a __mfq_b __mfq_t __mfq_r
+    __m_flt_in "$1" "$2" __mfq_c __mfq_s __mfq_m __mfq_e __mfq_f || return 2
+    [ "$__mfq_c" != q ] || __mfq_r=q
+    __m_flt_pack "$1" "$__mfq_c" "$__mfq_s" "$__mfq_m" "$__mfq_e" __mfq_h
+    __m_float_key "$__mfq_h" __mfq_a
+    __m_flt_in "$1" "$3" __mfq_c __mfq_s __mfq_m __mfq_e __mfq_f || return 2
+    [ "$__mfq_c" != q ] || __mfq_r=q
+    [ -z "$__mfq_r" ] || return 1
+    __m_flt_pack "$1" "$__mfq_c" "$__mfq_s" "$__mfq_m" "$__mfq_e" __mfq_h
+    __m_float_key "$__mfq_h" __mfq_b
+    if [ "$__mfq_a" -lt "$__mfq_b" ]; then __mfq_r=-1; elif [ "$__mfq_a" -gt "$__mfq_b" ]; then __mfq_r=1; else __mfq_r=0; fi
+    shlibs.retvar "$4" "$__mfq_r"
+}
+
+# __m_float_key HEX OUT   the bits as one ordered integer: the magnitude, negated for a negative sign
+__m_float_key() {
+    local __mfy_h __mfy_l __mfy_m __mfy_s
+    case ${#1} in
+        16) __mfy_l=${1#????????}; __mfy_h=$((0x${1%"$__mfy_l"})); __mfy_l=$((0x$__mfy_l))
+            __mfy_s=$((__mfy_h >> 31)); __mfy_m=$(( ((__mfy_h & 2147483647) << 32) | __mfy_l )) ;;
+        8) __mfy_h=$((0x$1)); __mfy_s=$((__mfy_h >> 31)); __mfy_m=$((__mfy_h & 2147483647)) ;;
+        *) __mfy_h=$((0x$1)); __mfy_s=$((__mfy_h >> 15)); __mfy_m=$((__mfy_h & 32767)) ;;
+    esac
+    [ "$__mfy_s" = 0 ] || __mfy_m=$((-__mfy_m))
+    eval "$2=\$__mfy_m"
+}

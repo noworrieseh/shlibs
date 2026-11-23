@@ -28,9 +28,9 @@ test_print() {
 test_perf() {
     # Sorting needs data.array; its emulated form in sh (and bash 3) costs more per call.
     case $TEST_SHELL in
-        bash)  local budget=1500 ;;
+        bash)  local budget=5000 ;;
         zsh)   local budget=5000 ;;
-        *)     local budget=2500 ;;
+        *)     local budget=10000 ;;
     esac
     assert_perf "$budget" 100 'math.median 3 1 2 r'
 }

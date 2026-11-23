@@ -1,0 +1,27 @@
+shlibs.import m.fix._conv
+
+# m.fix.from TYPE X [OUTVAR]   X checked against the type: X itself, in canonical form, when it is in
+# the range (m.fix.from u8 255 is 255).
+# X may be any integer (an m decimal with an integer value, of any size) or 0x and a bit pattern.
+# Status 0; 1 when X is outside the type's range, or too long; 2 for an unknown TYPE, a value that
+# is not an integer, wrong arguments or a bad OUTVAR.  OUTVAR is emptied unless the status is 0.
+__m_fix_from() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __m_dec_clear "$3"
+    local __mfr_b __mfr_s __mfr_xs __mfr_xd __mfr_lo __mfr_hi __mfr_c __mfr_r __mfr_m __mfr_q
+    __m_fix_type "$1" __mfr_b __mfr_s || return 2
+    __m_fix_any "$__mfr_b" "$__mfr_s" "$2" __mfr_xs __mfr_xd || return $?
+    __m_fix_limits "$__mfr_b" "$__mfr_s" __mfr_lo __mfr_hi
+    __mfr_r=$__mfr_xs$__mfr_xd
+    if [ "$__mfr_xs" = - ]; then
+        __m_nat_cmp "$__mfr_xd" "${__mfr_lo#-}" __mfr_c
+        if [ "$__mfr_lo" = 0 ] && [ "$__mfr_xd" != 0 ]; then __mfr_c=1; fi
+        [ "$__mfr_c" -le 0 ] || return 1
+    else
+        __m_nat_cmp "$__mfr_xd" "$__mfr_hi" __mfr_c
+        [ "$__mfr_c" -le 0 ] || return 1
+    fi
+    [ "$__mfr_xd" != 0 ] || __mfr_r=0
+    shlibs.retvar "$3" "$__mfr_r"
+}

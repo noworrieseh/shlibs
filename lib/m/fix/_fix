@@ -1,0 +1,225 @@
+shlibs.import m._dec
+
+# m.fix._fix: fixed-width integers for m.fix (internals; every shell)
+#
+# TYPE is i8, i16, i32, i64 (two's complement) or u8, u16, u32, u64 (unsigned).  A value is written
+# as a decimal integer literal in the type's range ([+-]digits) or as 0x and at most BITS/4 hex
+# digits, read as the type's bit pattern (0xff is 255 as u8 and -1 as i8).  Results are decimal text.
+#
+# Inside a call a value is a shell word: the integer itself, or for u64 above 2^63 - 1 the negative
+# number with the same 64 bits.  The text -9223372036854775808 is never read back by arithmetic
+# (zsh refuses it, see lib/math/DESIGN.md "64-bit values"): every 64-bit word that can be the
+# lowest value is read only as a bare name inside $(( )), and __m_fix_word stores that value as the
+# expression (-9223372036854775807-1), which bash and zsh evaluate in place.  Tests on words are
+# arithmetic ($(( a < 0 ))), never [ "$a" -lt 0 ], for the same reason.
+#
+# __m_fix_type TYPE BITS SIGNED    BITS 8..64, SIGNED 1 or 0; status 2 for an unknown TYPE
+# __m_fix_in BITS SIGNED X OUT     X as a word; status 2 when X is not a value of the type
+# __m_fix_out BITS SIGNED W OUT    the word W as decimal text
+# __m_fix_word VAR                 rewrite VAR if it holds the text of -2^63
+# __m_fix_fit BITS SIGNED MODE R OUT   R (an exact result, |R| < 2^63, BITS < 64) for the type:
+#                                  MODE chk: status 1 when out of range; wrap: reduced modulo
+#                                  2^BITS; sat: limited to the range
+# __m_fix_shift BITS X OUT         a shift or rotate count, 0 to BITS - 1; status 2 otherwise
+# __m_fix_pattern BITS W OUT       the word's BITS-bit pattern as a non-negative word (u64: as is)
+# __m_fix_unpattern BITS SIGNED P OUT   a pattern back to the type's word (sign extension)
+
+__m_fix_type() {
+    case $1 in
+        i8) eval "$2=8 $3=1" ;; i16) eval "$2=16 $3=1" ;; i32) eval "$2=32 $3=1" ;; i64) eval "$2=64 $3=1" ;;
+        u8) eval "$2=8 $3=0" ;; u16) eval "$2=16 $3=0" ;; u32) eval "$2=32 $3=0" ;; u64) eval "$2=64 $3=0" ;;
+        *) return 2 ;;
+    esac
+}
+
+__m_fix_word() {
+    eval "case \$$1 in -9223372036854775808) $1='(-9223372036854775807-1)' ;; esac"
+}
+
+__m_fix_in() {
+    local __mfi_b=$1 __mfi_x=$3 __mfi_n= __mfi_v __mfi_c __mfi_p
+    # the common case first: a plain literal of at most 18 characters, read by arithmetic directly
+    case $__mfi_x in
+        0|[123456789]*|-[123456789]*)
+            case ${__mfi_x#-} in
+                *[!0123456789]*) ;;
+                *)
+                    if [ ${#__mfi_x} -le 18 ]; then
+                        __mfi_v=$((__mfi_x))
+                        if [ "$__mfi_b" -lt 64 ]; then
+                            if [ "$2" = 1 ]; then
+                                [ "$__mfi_v" -ge $((-(1 << (__mfi_b - 1)))) ] && [ "$__mfi_v" -lt $((1 << (__mfi_b - 1))) ] || return 2
+                            else
+                                [ "$__mfi_v" -ge 0 ] && [ "$__mfi_v" -lt $((1 << __mfi_b)) ] || return 2
+                            fi
+                        elif [ "$2" = 0 ]; then
+                            [ "$__mfi_v" -ge 0 ] || return 2
+                        fi
+                        eval "$4=\$__mfi_v"
+                        return 0
+                    fi
+                    ;;
+            esac
+            ;;
+    esac
+    # 19 and 20 digits for 64 bits: compared as two 10-digit halves (each with a 1 in front, so no
+    # octal), and built as ten times all but the last digit plus that digit, which wraps to the word
+    # with the same bits in every shell.  (With a plus or leading zeros they take the general path.)
+    case $__mfi_b:$__mfi_x in
+        64:[123456789]??????????????????|64:[123456789]???????????????????|64:-[123456789]??????????????????)
+            case ${__mfi_x#-} in *[!0123456789]*) ;; *)
+                case $__mfi_x in -*) __mfi_n=- __mfi_x=${__mfi_x#-} ;; esac
+                __mfi_p=${__mfi_x%??????????}
+                __mfi_c=${__mfi_x#"$__mfi_p"}
+                if [ "$2" = 1 ]; then
+                    [ ${#__mfi_x} = 19 ] || return 2
+                    if [ -n "$__mfi_n" ]; then
+                        [ "1$__mfi_p" -lt 1922337203 ] || { [ "1$__mfi_p" = 1922337203 ] && [ "1$__mfi_c" -le 16854775808 ]; } || return 2
+                        if [ "$__mfi_x" = 9223372036854775808 ]; then __mfi_v='(-9223372036854775807-1)'; else __mfi_v=$((0 - __mfi_x)); fi
+                    else
+                        [ "1$__mfi_p" -lt 1922337203 ] || { [ "1$__mfi_p" = 1922337203 ] && [ "1$__mfi_c" -le 16854775807 ]; } || return 2
+                        __mfi_v=$__mfi_x
+                    fi
+                else
+                    [ -z "$__mfi_n" ] || return 2
+                    if [ ${#__mfi_x} = 20 ]; then
+                        [ "1$__mfi_p" -lt 11844674407 ] || { [ "1$__mfi_p" = 11844674407 ] && [ "1$__mfi_c" -le 13709551615 ]; } || return 2
+                    fi
+                    __mfi_p=${__mfi_x%?}
+                    __mfi_v=$(( (__mfi_p * 10) + ${__mfi_x#"$__mfi_p"} ))
+                    case $__mfi_v in -9223372036854775808) __mfi_v='(-9223372036854775807-1)' ;; esac
+                fi
+                eval "$4=\$__mfi_v"
+                return 0
+                ;;
+            esac
+            ;;
+    esac
+    case $__mfi_x in
+        0x*|0X*)
+            __mfi_x=${__mfi_x#0[xX]}
+            case $__mfi_x in ''|*[!0123456789abcdefABCDEF]*) return 2 ;; esac
+            __mfi_x=${__mfi_x#"${__mfi_x%%[!0]*}"}
+            [ ${#__mfi_x} -le $((__mfi_b / 4)) ] || return 2
+            if [ ${#__mfi_x} -gt 8 ]; then
+                # more than 8 digits (64 bits only): two halves joined by a shift, which wraps the same
+                # in every shell (zsh refuses a literal above 2^63 - 1)
+                __mfi_p=${__mfi_x%????????}
+                __mfi_v=$(( (0x$__mfi_p << 32) | 0x${__mfi_x#"$__mfi_p"} ))
+                case $__mfi_v in -9223372036854775808) __mfi_v='(-9223372036854775807-1)' ;; esac
+            else
+                __mfi_v=$((0x${__mfi_x:-0}))
+                if [ "$2" = 1 ] && [ "$__mfi_b" -lt 64 ] && [ "$__mfi_v" -ge $((1 << (__mfi_b - 1))) ]; then
+                    __mfi_v=$((__mfi_v - (1 << __mfi_b)))
+                fi
+            fi
+            eval "$4=\$__mfi_v"
+            return 0
+            ;;
+        -*) __mfi_n=- __mfi_x=${__mfi_x#-} ;;
+        +*) __mfi_x=${__mfi_x#+} ;;
+    esac
+    case $__mfi_x in ''|*[!0123456789]*) return 2 ;; esac
+    __mfi_x=${__mfi_x#"${__mfi_x%%[!0]*}"}
+    __mfi_x=${__mfi_x:-0}
+    if [ "$__mfi_b" -lt 64 ]; then
+        [ ${#__mfi_x} -le 10 ] || return 2
+        __mfi_v=$__mfi_n$__mfi_x
+        if [ "$2" = 1 ]; then
+            [ "$__mfi_v" -ge $((-(1 << (__mfi_b - 1)))) ] && [ "$__mfi_v" -lt $((1 << (__mfi_b - 1))) ] || return 2
+        else
+            [ "$__mfi_v" -ge 0 ] && [ "$__mfi_v" -lt $((1 << __mfi_b)) ] || return 2
+        fi
+        eval "$4=\$((__mfi_v))"
+        return 0
+    fi
+    if [ "$2" = 1 ]; then
+        if [ -n "$__mfi_n" ]; then
+            __m_nat_cmp "$__mfi_x" 9223372036854775808 __mfi_c
+            [ "$__mfi_c" -le 0 ] || return 2
+            if [ "$__mfi_c" -eq 0 ]; then __mfi_v='(-9223372036854775807-1)'; else __mfi_v=$((-__mfi_x)); fi
+        else
+            __m_nat_cmp "$__mfi_x" 9223372036854775807 __mfi_c
+            [ "$__mfi_c" -le 0 ] || return 2
+            __mfi_v=$__mfi_x
+        fi
+    else
+        [ -z "$__mfi_n" ] || [ "$__mfi_x" = 0 ] || return 2
+        __m_nat_cmp "$__mfi_x" 18446744073709551615 __mfi_c
+        [ "$__mfi_c" -le 0 ] || return 2
+        __m_nat_cmp "$__mfi_x" 9223372036854775807 __mfi_c
+        if [ "$__mfi_c" -le 0 ]; then
+            __mfi_v=$__mfi_x
+        else
+            __mfi_p=${__mfi_x%?}
+            __mfi_v=$(( (__mfi_p * 10) + ${__mfi_x#"$__mfi_p"} ))
+            __m_fix_word __mfi_v
+        fi
+    fi
+    eval "$4=\$__mfi_v"
+}
+
+__m_fix_out() {
+    local __mfo_w=$3 __mfo_q __mfo_r
+    if [ "$1" -lt 64 ]; then
+        eval "$4=\$__mfo_w"
+    elif [ "$2" = 1 ]; then
+        case $__mfo_w in
+            '(-9223372036854775807-1)'|-9223372036854775808) eval "$4=-9223372036854775808" ;;
+            *) eval "$4=\$__mfo_w" ;;
+        esac
+    elif [ $((__mfo_w < 0)) -eq 0 ]; then
+        eval "$4=\$__mfo_w"
+    else
+        __mfo_q=$(( ((__mfo_w >> 1) & 0x7FFFFFFFFFFFFFFF) / 5 ))
+        __mfo_r=$(( __mfo_w - (__mfo_q * 10) ))
+        eval "$4=\$__mfo_q\$__mfo_r"
+    fi
+}
+
+__m_fix_fit() {
+    local __mff_b=$1 __mff_r=$4 __mff_lo __mff_hi
+    if [ "$2" = 1 ]; then
+        __mff_lo=$((-(1 << (__mff_b - 1)))) __mff_hi=$(((1 << (__mff_b - 1)) - 1))
+    else
+        __mff_lo=0 __mff_hi=$(((1 << __mff_b) - 1))
+    fi
+    if [ "$__mff_r" -lt "$__mff_lo" ] || [ "$__mff_r" -gt "$__mff_hi" ]; then
+        case $3 in
+            chk) return 1 ;;
+            sat) if [ "$__mff_r" -lt "$__mff_lo" ]; then __mff_r=$__mff_lo; else __mff_r=$__mff_hi; fi ;;
+            wrap)
+                __mff_r=$((__mff_r & ((1 << __mff_b) - 1)))
+                if [ "$2" = 1 ] && [ "$__mff_r" -gt "$__mff_hi" ]; then __mff_r=$((__mff_r - (1 << __mff_b))); fi
+                ;;
+        esac
+    fi
+    eval "$5=\$__mff_r"
+}
+
+__m_fix_shift() {
+    local __mfs_n
+    case $2 in ''|*[!0123456789]*) return 2 ;; esac
+    __mfs_n=${2#"${2%%[!0]*}"}
+    __mfs_n=${__mfs_n:-0}
+    [ ${#__mfs_n} -le 2 ] && [ "$__mfs_n" -lt "$1" ] || return 2
+    eval "$3=\$__mfs_n"
+}
+
+__m_fix_pattern() {
+    local __mfp_w=$2
+    if [ "$1" -lt 64 ]; then
+        eval "$3=\$(( __mfp_w & ((1 << $1) - 1) ))"
+    else
+        eval "$3=\$__mfp_w"
+    fi
+}
+
+__m_fix_unpattern() {
+    local __mfu_p=$3
+    if [ "$1" -lt 64 ] && [ "$2" = 1 ] && [ "$__mfu_p" -ge $((1 << ($1 - 1))) ]; then
+        __mfu_p=$((__mfu_p - (1 << $1)))
+    fi
+    [ "$1" -lt 64 ] || __m_fix_word __mfu_p
+    eval "$4=\$__mfu_p"
+}

@@ -1,0 +1,51 @@
+shlibs.import m._dec
+
+# m.round X PLACES [OUTVAR]   X rounded to PLACES decimal places, halves away from zero, printed
+# with exactly that many places (m.round 2.5 0 is 3, m.round 3.14159 2 is 3.14, m.round 1.5 3 is
+# 1.500).  A negative PLACES rounds to tens, hundreds ... (m.round 1250 -2 is 1300).  For another
+# rounding rule use m.quantize; for significant digits m.roundsig.
+# Status 0; 1 when the result would need more than m.maxdigits digits; 2 when X is not a number,
+# PLACES not an integer, for wrong arguments or a bad OUTVAR.  OUTVAR is emptied unless 0.
+__m_round() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    local __m_x __m_y __m_f __m_r __m_p __mro_q=
+    # fast path: a short plain X and PLACES 0 to 17 (halves away from zero, on the magnitude)
+    case $2 in [0123456789]|1[01234567])
+        if __m_dec_small "$1" 0; then
+            __m_x=${__m_x#-}
+            if [ "$__m_f" -le "$2" ]; then
+                if [ $((${#__m_x} + $2 - __m_f)) -le 18 ]; then
+                    __m_dec_pow10 $(($2 - __m_f))
+                    __mro_q=$((__m_x * __m_p))
+                fi
+            else
+                __m_dec_pow10 $((__m_f - $2))
+                __mro_q=$(( (__m_x / __m_p) + (((__m_x % __m_p) * 2) >= __m_p) ))
+            fi
+            if [ -n "$__mro_q" ]; then
+                case $1 in -*) __mro_q=-$__mro_q ;; esac
+                __m_dec_smallfixed "$__mro_q" "$2"
+                shlibs.retvar "$3" "$__m_r"
+                return
+            fi
+        fi
+        ;;
+    esac
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __m_dec_clear "$3"
+    __m_dec_quantize "$1" "$2" half_up "$3"
+}
+
+# __m_dec_quantize X PLACES MODE OUTVAR   shared by m.round and m.quantize (arguments checked there)
+__m_dec_quantize() {
+    local __mrd_s __mrd_d __mrd_e __mrd_p=$2 __mrd_ps=
+    case $__mrd_p in -*) __mrd_p=${__mrd_p#-}; __mrd_ps=- ;; +*) __mrd_p=${__mrd_p#+} ;; esac
+    case $__mrd_p in ''|*[!0123456789]*) return 2 ;; esac
+    __mrd_p=${__mrd_p#"${__mrd_p%%[!0]*}"}
+    [ ${#__mrd_p} -le 9 ] || return 1
+    __mrd_p=$__mrd_ps${__mrd_p:-0}
+    __m_dec_parse "$1" __mrd_s __mrd_d __mrd_e || return 2
+    __m_dec_round "$__mrd_s" "$__mrd_d" "$__mrd_e" $((-__mrd_p)) "$3" 0 __mrd_s __mrd_d __mrd_e
+    __m_dec_fixed "$__mrd_s" "$__mrd_d" "$__mrd_e" "$__mrd_p" __mrd_s || return 1
+    shlibs.retvar "$4" "$__mrd_s"
+}

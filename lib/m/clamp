@@ -1,0 +1,21 @@
+shlibs.import m._dec
+
+# m.clamp X MIN MAX [OUTVAR]   X limited to [MIN, MAX]: the argument chosen, exactly as written
+# (m.clamp +05 0 10 is +05).  Status 0; 2 when a value is not a number, MIN > MAX, for wrong
+# arguments or a bad OUTVAR (OUTVAR emptied).
+__m_clamp() {
+    [ $# -ge 3 ] && [ $# -le 4 ] || return 2
+    [ -z "$4" ] || shlibs.isvarname "$4" || return 2
+    __m_dec_clear "$4"
+    local __mcl_s1 __mcl_d1 __mcl_e1 __mcl_s2 __mcl_d2 __mcl_e2 __mcl_s3 __mcl_d3 __mcl_e3 __mcl_c
+    __m_dec_parse "$1" __mcl_s1 __mcl_d1 __mcl_e1 || return 2
+    __m_dec_parse "$2" __mcl_s2 __mcl_d2 __mcl_e2 || return 2
+    __m_dec_parse "$3" __mcl_s3 __mcl_d3 __mcl_e3 || return 2
+    __m_dec_cmp "$__mcl_s2" "$__mcl_d2" "$__mcl_e2" "$__mcl_s3" "$__mcl_d3" "$__mcl_e3" __mcl_c
+    [ "$__mcl_c" -le 0 ] || return 2
+    __m_dec_cmp "$__mcl_s1" "$__mcl_d1" "$__mcl_e1" "$__mcl_s2" "$__mcl_d2" "$__mcl_e2" __mcl_c
+    if [ "$__mcl_c" -lt 0 ]; then shlibs.retvar "$4" "$2"; return 0; fi
+    __m_dec_cmp "$__mcl_s1" "$__mcl_d1" "$__mcl_e1" "$__mcl_s3" "$__mcl_d3" "$__mcl_e3" __mcl_c
+    if [ "$__mcl_c" -gt 0 ]; then shlibs.retvar "$4" "$3"; return 0; fi
+    shlibs.retvar "$4" "$1"
+}

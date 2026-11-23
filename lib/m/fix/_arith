@@ -1,0 +1,211 @@
+shlibs.import m.fix._fix
+
+# m.fix._arith: __m_fix_arith OP MODE TYPE A [B] [OUTVAR], the arithmetic of m.fix (internals).
+#
+# OP is add, sub, mul, div, rem (two values) or neg, abs (one).  MODE is how a result outside the
+# type is handled: chk (status 1, OUTVAR emptied), wrap (modulo 2^BITS, as C's unsigned and Rust's
+# wrapping_*) or sat (limited to the type's range).  The public names are aliases with OP and MODE
+# filled in (lib/m/fix/add: SHLIBS_ALIAS='__m_fix_arith add chk'), so each operation is written once.
+# Division rounds towards zero and its remainder has the sign of A, as in C; dividing by zero is
+# status 1 in every mode.
+#
+# Up to 32 bits the exact result is computed in 64-bit shell arithmetic and then fitted
+# (__m_fix_fit); u32 products are the exception (up to 2^64), checked with a division.  For 64 bits
+# the shell's own arithmetic wraps, and overflow is detected from the signs (add, sub), by dividing
+# back (signed mul), from 32-bit halves (unsigned mul), and unsigned order and division use the
+# sign-flip compare and Hacker's Delight's divlu step, so no value ever leaves 64 bits.
+__m_fix_arith() {
+    local __mfa_op=$1 __mfa_mode=$2 __mfa_b __mfa_s __mfa_x __mfa_y=0 __mfa_r __mfa_o __mfa_v=0
+    local __mfa_ah __mfa_al __mfa_bh __mfa_bl __mfa_t __mfa_q __mfa_lo __mfa_hi
+    shift 2
+    case $__mfa_op in
+        neg|abs) [ $# -ge 2 ] && [ $# -le 3 ] || return 2; __mfa_o=$3 ;;
+        *) [ $# -ge 3 ] && [ $# -le 4 ] || return 2; __mfa_o=$4 ;;
+    esac
+    [ -z "$__mfa_o" ] || shlibs.isvarname "$__mfa_o" || return 2
+    # fast path: two plain literals of at most 18 characters (no plus, no leading zero, no 0x),
+    # whose exact result shell arithmetic holds: up to 32 bits it is fitted to the type, for 64 bits
+    # it already fits (|A|, |B| < 10^18), except a negative u64 result, which takes the general path
+    case $__mfa_op in
+        add|sub|mul|div|rem)
+            case ${2#-}:${3#-} in
+                *[!0123456789:]*|*:*:*|:*|*:|0?*|*:0?*) ;;
+                *)
+                    if [ ${#2} -le 18 ] && [ ${#3} -le 18 ]; then
+                        case $1 in
+                            i8) __mfa_b=8 __mfa_s=1 ;; i16) __mfa_b=16 __mfa_s=1 ;; i32) __mfa_b=32 __mfa_s=1 ;; i64) __mfa_b=64 __mfa_s=1 ;;
+                            u8) __mfa_b=8 __mfa_s=0 ;; u16) __mfa_b=16 __mfa_s=0 ;; u32) __mfa_b=32 __mfa_s=0 ;; u64) __mfa_b=64 __mfa_s=0 ;;
+                            *) __m_dec_clear "$__mfa_o"; return 2 ;;
+                        esac
+                        __mfa_x=$(($2)) __mfa_y=$(($3))
+                        if [ "$__mfa_b" -lt 64 ]; then
+                            if [ "$__mfa_s" = 1 ]; then __mfa_lo=$((-(1 << (__mfa_b - 1)))) __mfa_hi=$(((1 << (__mfa_b - 1)) - 1))
+                            else __mfa_lo=0 __mfa_hi=$(((1 << __mfa_b) - 1)); fi
+                            if [ "$__mfa_x" -lt "$__mfa_lo" ] || [ "$__mfa_x" -gt "$__mfa_hi" ] || [ "$__mfa_y" -lt "$__mfa_lo" ] || [ "$__mfa_y" -gt "$__mfa_hi" ]; then
+                                __m_dec_clear "$__mfa_o"; return 2
+                            fi
+                        elif [ "$__mfa_s" = 0 ] && { [ "$__mfa_x" -lt 0 ] || [ "$__mfa_y" -lt 0 ]; }; then
+                            __m_dec_clear "$__mfa_o"; return 2
+                        fi
+                        __mfa_r=
+                        case $__mfa_op in
+                            add) __mfa_r=$((__mfa_x + __mfa_y)) ;;
+                            sub) __mfa_r=$((__mfa_x - __mfa_y)) ;;
+                            mul) [ $((${#2} + ${#3})) -gt 18 ] || __mfa_r=$((__mfa_x * __mfa_y)) ;;
+                            *)
+                                if [ "$__mfa_y" -eq 0 ]; then __m_dec_clear "$__mfa_o"; return 1; fi
+                                if [ "$__mfa_op" = div ]; then __mfa_r=$((__mfa_x / __mfa_y)); else __mfa_r=$((__mfa_x % __mfa_y)); fi
+                                ;;
+                        esac
+                        if [ -n "$__mfa_r" ]; then
+                            if [ "$__mfa_b" -lt 64 ]; then
+                                if [ "$__mfa_r" -lt "$__mfa_lo" ] || [ "$__mfa_r" -gt "$__mfa_hi" ]; then
+                                    __m_fix_fit "$__mfa_b" "$__mfa_s" "$__mfa_mode" "$__mfa_r" __mfa_r || { __m_dec_clear "$__mfa_o"; return 1; }
+                                fi
+                                shlibs.retvar "$__mfa_o" "$__mfa_r"
+                                return 0
+                            elif [ "$__mfa_s" = 1 ] || [ "$__mfa_r" -ge 0 ]; then
+                                shlibs.retvar "$__mfa_o" "$__mfa_r"
+                                return 0
+                            fi
+                        fi
+                    fi
+                    ;;
+            esac
+            ;;
+    esac
+    __m_dec_clear "$__mfa_o"
+    __m_fix_type "$1" __mfa_b __mfa_s || return 2
+    __m_fix_in "$__mfa_b" "$__mfa_s" "$2" __mfa_x || return 2
+    case $__mfa_op in
+        neg) __mfa_op=sub __mfa_y=$__mfa_x __mfa_x=0 ;;
+        abs)
+            if [ "$__mfa_s" = 1 ] && [ $((__mfa_x < 0)) -eq 1 ]; then __mfa_op=sub __mfa_y=$__mfa_x __mfa_x=0; else __mfa_op=keep; fi
+            ;;
+        *) __m_fix_in "$__mfa_b" "$__mfa_s" "$3" __mfa_y || return 2 ;;
+    esac
+    case $__mfa_op in div|rem) [ $((__mfa_y == 0)) -eq 0 ] || return 1 ;; esac
+    if [ "$__mfa_b" -lt 64 ]; then
+        case $__mfa_op in
+            keep) __mfa_r=$__mfa_x ;;
+            add) __mfa_r=$((__mfa_x + __mfa_y)) ;;
+            sub) __mfa_r=$((__mfa_x - __mfa_y)) ;;
+            mul)
+                if [ "$__mfa_b" = 32 ] && [ "$__mfa_s" = 0 ] && [ "$__mfa_x" -ne 0 ] && [ "$__mfa_y" -gt $((4294967295 / __mfa_x)) ]; then
+                    case $__mfa_mode in
+                        chk) return 1 ;;
+                        sat) __mfa_r=4294967295 ;;
+                        wrap) __mfa_r=$(((__mfa_x * __mfa_y) & 4294967295)) ;;
+                    esac
+                else
+                    __mfa_r=$((__mfa_x * __mfa_y))
+                fi
+                ;;
+            div) __mfa_r=$((__mfa_x / __mfa_y)) ;;
+            rem) __mfa_r=$((__mfa_x % __mfa_y)) ;;
+        esac
+        __m_fix_fit "$__mfa_b" "$__mfa_s" "$__mfa_mode" "$__mfa_r" __mfa_r || return 1
+    elif [ "$__mfa_s" = 1 ]; then
+        case $__mfa_op in
+            keep) __mfa_r=$__mfa_x ;;
+            add)
+                __mfa_r=$((__mfa_x + __mfa_y))
+                __m_fix_word __mfa_r
+                [ $(( ((__mfa_x < 0) == (__mfa_y < 0)) && ((__mfa_r < 0) != (__mfa_x < 0)) )) -eq 0 ] || __mfa_v=$((__mfa_x < 0 ? -1 : 1))
+                ;;
+            sub)
+                __mfa_r=$((__mfa_x - __mfa_y))
+                __m_fix_word __mfa_r
+                [ $(( ((__mfa_x < 0) != (__mfa_y < 0)) && ((__mfa_r < 0) != (__mfa_x < 0)) )) -eq 0 ] || __mfa_v=$((__mfa_x < 0 ? -1 : 1))
+                ;;
+            mul)
+                __mfa_r=$((__mfa_x * __mfa_y))
+                __m_fix_word __mfa_r
+                if [ $(( (__mfa_x != 0) && (__mfa_y != 0) )) -eq 1 ]; then
+                    if [ $((__mfa_y == -1)) -eq 1 ]; then
+                        [ $((__mfa_x == (-9223372036854775807 - 1))) -eq 0 ] || __mfa_v=1
+                    elif [ $(( (__mfa_r / __mfa_y) != __mfa_x )) -eq 1 ]; then
+                        __mfa_v=$(( ((__mfa_x < 0) != (__mfa_y < 0)) ? -1 : 1 ))
+                    fi
+                fi
+                ;;
+            div)
+                if [ $(( (__mfa_y == -1) && (__mfa_x == (-9223372036854775807 - 1)) )) -eq 1 ]; then
+                    __mfa_r=$__mfa_x __mfa_v=1
+                else
+                    __mfa_r=$((__mfa_x / __mfa_y))
+                    __m_fix_word __mfa_r
+                fi
+                ;;
+            rem)
+                if [ $((__mfa_y == -1)) -eq 1 ]; then __mfa_r=0; else __mfa_r=$((__mfa_x % __mfa_y)); fi
+                ;;
+        esac
+        if [ "$__mfa_v" != 0 ]; then
+            case $__mfa_mode in
+                chk) return 1 ;;
+                sat) if [ "$__mfa_v" = 1 ]; then __mfa_r=9223372036854775807; else __mfa_r='(-9223372036854775807-1)'; fi ;;
+            esac
+        fi
+    else
+        case $__mfa_op in
+            keep) __mfa_r=$__mfa_x ;;
+            add)
+                __mfa_r=$((__mfa_x + __mfa_y))
+                __m_fix_word __mfa_r
+                __mfa_v=$(( (__mfa_r ^ (1 << 63)) < (__mfa_x ^ (1 << 63)) ))
+                ;;
+            sub)
+                __mfa_r=$((__mfa_x - __mfa_y))
+                __m_fix_word __mfa_r
+                __mfa_v=$(( (__mfa_x ^ (1 << 63)) < (__mfa_y ^ (1 << 63)) ))
+                [ "$__mfa_v" = 0 ] || __mfa_v=-1
+                ;;
+            mul)
+                __mfa_r=$((__mfa_x * __mfa_y))
+                __m_fix_word __mfa_r
+                __mfa_ah=$(( (__mfa_x >> 32) & 4294967295 )) __mfa_al=$(( __mfa_x & 4294967295 ))
+                __mfa_bh=$(( (__mfa_y >> 32) & 4294967295 )) __mfa_bl=$(( __mfa_y & 4294967295 ))
+                if [ "$__mfa_ah" -ne 0 ] && [ "$__mfa_bh" -ne 0 ]; then
+                    __mfa_v=1
+                else
+                    if [ "$__mfa_ah" -ne 0 ]; then __mfa_t=$__mfa_ah __mfa_q=$__mfa_bl; else __mfa_t=$__mfa_bh __mfa_q=$__mfa_al; fi
+                    if [ "$__mfa_q" -ne 0 ] && [ "$__mfa_t" -gt $((4294967295 / __mfa_q)) ]; then
+                        __mfa_v=1
+                    else
+                        __mfa_t=$(( __mfa_al * __mfa_bl ))
+                        __m_fix_word __mfa_t
+                        __mfa_q=$(( __mfa_t + (((__mfa_ah * __mfa_bl) + (__mfa_al * __mfa_bh)) << 32) ))
+                        __m_fix_word __mfa_q
+                        __mfa_v=$(( (__mfa_q ^ (1 << 63)) < (__mfa_t ^ (1 << 63)) ))
+                    fi
+                fi
+                ;;
+            div|rem)
+                if [ $((__mfa_y < 0)) -eq 1 ]; then
+                    __mfa_q=$(( ((__mfa_x ^ (1 << 63)) < (__mfa_y ^ (1 << 63))) ? 0 : 1 ))
+                    __m_fix_word __mfa_q
+                elif [ $((__mfa_x < 0)) -eq 0 ]; then
+                    __mfa_q=$((__mfa_x / __mfa_y))
+                    __m_fix_word __mfa_q
+                else
+                    __mfa_q=$(( (((__mfa_x >> 1) & 0x7FFFFFFFFFFFFFFF) / __mfa_y) << 1 ))
+                    __m_fix_word __mfa_q
+                    __mfa_t=$(( __mfa_x - (__mfa_q * __mfa_y) ))
+                    __m_fix_word __mfa_t
+                    [ $(( (__mfa_t ^ (1 << 63)) < (__mfa_y ^ (1 << 63)) )) -eq 1 ] || __mfa_q=$((__mfa_q + 1))
+                fi
+                if [ "$__mfa_op" = div ]; then __mfa_r=$__mfa_q; else __mfa_r=$(( __mfa_x - (__mfa_q * __mfa_y) )); fi
+                ;;
+        esac
+        if [ "$__mfa_v" != 0 ]; then
+            case $__mfa_mode in
+                chk) return 1 ;;
+                sat) if [ "$__mfa_v" = 1 ]; then __mfa_r=-1; else __mfa_r=0; fi ;;
+            esac
+        fi
+    fi
+    [ "$__mfa_b" -lt 64 ] || __m_fix_word __mfa_r
+    __m_fix_out "$__mfa_b" "$__mfa_s" "$__mfa_r" __mfa_r
+    shlibs.retvar "$__mfa_o" "$__mfa_r"
+}

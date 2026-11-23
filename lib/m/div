@@ -1,0 +1,19 @@
+shlibs.import m._dec
+
+# m.div A B [OUTVAR]   A / B, rounded to m.digits significant digits (default 16), half to
+# even; a quotient that is exact in that many digits is exact (1 / 8 is 0.125).
+# Status 0; 1 for a zero B; 2 also for a bad m.digits setting; 2 when A or B is not a number, for wrong
+# arguments or a bad OUTVAR.  OUTVAR is emptied unless the status is 0.
+# Every shell: m._dec on the parsed (sign, digits, exponent) of each argument.
+__m_div() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __m_dec_clear "$3"
+    local __mdv_s1 __mdv_d1 __mdv_e1 __mdv_s2 __mdv_d2 __mdv_e2 __mdv_s __mdv_d __mdv_e __mdv_n
+    __m_dec_parse "$1" __mdv_s1 __mdv_d1 __mdv_e1 || return 2
+    __m_dec_parse "$2" __mdv_s2 __mdv_d2 __mdv_e2 || return 2
+    __m_dec_digits __mdv_n || return 2
+    __m_dec_div "$__mdv_s1" "$__mdv_d1" "$__mdv_e1" "$__mdv_s2" "$__mdv_d2" "$__mdv_e2" "$__mdv_n" __mdv_s __mdv_d __mdv_e || return 1
+    __m_dec_fmt "$__mdv_s" "$__mdv_d" "$__mdv_e" __mdv_s
+    shlibs.retvar "$3" "$__mdv_s"
+}

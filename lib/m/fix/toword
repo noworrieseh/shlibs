@@ -1,0 +1,35 @@
+shlibs.import m.fix._fix
+
+# m.fix.toword TYPE X [OUTVAR]   X as text that shell arithmetic reads back as the same 64 bits in
+# every shell: the value itself, except that a u64 above 2^63 - 1 is the negative number with the
+# same bits (m.fix.toword u64 18446744073709551615 is -1) and -2^63 is the expression
+# (-9223372036854775807-1), which zsh can read (expand it inside arithmetic: $(( $w + 1 ))).  The
+# replacement for math.int64 / math.int64hex (m.fix.toword i64 0x8000000000000000).
+# Status 0; 2 for an unknown TYPE, a value that is not of the type, wrong arguments or a bad OUTVAR.
+__m_fix_toword() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    local __mfw_b __mfw_s __mfw_w __mfw_p
+    # fast path: exactly 16 hex digits for a 64-bit type (constants and tables: what math.int64hex
+    # was for), joined from two halves as __m_fix_in does
+    case $1:$2 in
+        i64:0[xX]????????????????|u64:0[xX]????????????????)
+            __mfw_w=${2#0[xX]}
+            case $__mfw_w in *[!0123456789abcdefABCDEF]*) ;; *)
+                __mfw_p=${__mfw_w%????????}
+                __mfw_w=$(( (0x$__mfw_p << 32) | 0x${__mfw_w#"$__mfw_p"} ))
+                case $__mfw_w in -9223372036854775808) __mfw_w='(-9223372036854775807-1)' ;; esac
+                shlibs.retvar "$3" "$__mfw_w"
+                return
+                ;;
+            esac
+            ;;
+    esac
+    # the OUTVAR is checked and emptied only on a failure; on success shlibs.retvar checks it
+    if __m_fix_type "$1" __mfw_b __mfw_s && __m_fix_in "$__mfw_b" "$__mfw_s" "$2" __mfw_w; then
+        shlibs.retvar "$3" "$__mfw_w"
+        return
+    fi
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __m_dec_clear "$3"
+    return 2
+}

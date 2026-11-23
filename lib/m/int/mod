@@ -1,0 +1,38 @@
+shlibs.import m.int._int
+
+# m.int.mod A B [OUTVAR]   the remainder of m.int.fdiv, with the sign of B (-7 mod 2 is 1), as Python's %.
+# Status 0; 1 for a zero B, or when an argument has more than m.maxdigits digits; 2 when A or B is
+# not an integer, for wrong arguments or a bad OUTVAR.  OUTVAR is emptied unless the status is 0.
+# Every shell: m._nat division (Knuth's algorithm D on 9-digit chunks past 18 digits).
+__m_int_mod() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    # fast path: plain integer literals (no plus, no leading zero) of up to 18 characters are
+    # shell integers already; shlibs.retvar checks the OUTVAR name
+    local __m_r __m_x __m_y
+    case ${1#-}:${2#-} in
+        *[!0123456789:]*|*:*:*|:*|*:|0?*|*:0?*) ;;
+        *)
+            if [ ${#1} -le 18 ] && [ ${#2} -le 18 ]; then
+                if [ "$2" -eq 0 ]; then
+                    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+                    __m_dec_clear "$3"; return 1
+                fi
+                __m_r=$(($1 % $2)); [ "$__m_r" -eq 0 ] || [ $(( (__m_r < 0) != ($2 < 0) )) -eq 0 ] || __m_r=$((__m_r + $2))
+                shlibs.retvar "$3" "$__m_r"
+                return
+            fi
+            ;;
+    esac
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __m_dec_clear "$3"
+    local __mim_s1 __mim_d1 __mim_s2 __mim_d2 __mim_q __mim_r __mim_s=
+    __m_int_parse "$1" __mim_s1 __mim_d1 || return $?
+    __m_int_parse "$2" __mim_s2 __mim_d2 || return $?
+    [ "$__mim_d2" != 0 ] || return 1
+    __m_nat_divmod "$__mim_d1" "$__mim_d2" __mim_q __mim_r
+    if [ "$__mim_r" != 0 ] && [ "$__mim_s1" != "$__mim_s2" ]; then
+        __m_nat_sub "$__mim_d2" "$__mim_r" __mim_r
+    fi
+    __m_int_fmt "$__mim_s2" "$__mim_r" __mim_r
+    shlibs.retvar "$3" "$__mim_r"
+}

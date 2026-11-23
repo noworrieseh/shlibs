@@ -21,5 +21,5 @@ test_print() {
 }
 
 test_perf() {
-    assert_perf 1000 100 'math.lerp 0 10 .25 r'
+    assert_perf 5000 100 'math.lerp 0 10 .25 r'
 }

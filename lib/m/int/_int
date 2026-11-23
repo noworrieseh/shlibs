@@ -1,0 +1,23 @@
+shlibs.import m._dec
+
+# m.int._int: integer helpers for m.int (internals; every shell)
+#
+# __m_int_parse X S D   X as an integer: S "" or "-", D a natural.  X may be written as any m
+#                       decimal whose value is an integer (12, -0, 1.0, 1e3).  Status 2 when X is
+#                       not one, 1 when its digits would pass the m.maxdigits setting.
+# __m_int_fmt S D OUT   S D as text ("-" dropped from zero)
+__m_int_parse() {
+    local __mip_s __mip_d __mip_e __mip_z
+    __m_dec_parse "$1" __mip_s __mip_d __mip_e || return 2
+    [ "$__mip_e" -ge 0 ] || return 2
+    if [ "$__mip_e" -gt 0 ]; then
+        [ $((${#__mip_d} + __mip_e)) -le "${SHLIBS_CFG_m_maxdigits:-10000}" ] || return 1
+        __m_nat_rep 0 "$__mip_e" __mip_z
+        __mip_d=$__mip_d$__mip_z
+    fi
+    eval "$2=\$__mip_s $3=\$__mip_d"
+}
+
+__m_int_fmt() {
+    if [ "$2" = 0 ]; then eval "$3=0"; else eval "$3=\$1\$2"; fi
+}

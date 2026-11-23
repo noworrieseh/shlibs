@@ -1,0 +1,16 @@
+# lib/m/float: IEEE 754 binary floats f16, bf16, f32 and f64 (see lib/m/DESIGN.md)
+
+shlibs.import m.float.isvalid
+shlibs.import m.float.class
+shlibs.import m.float.cmp
+shlibs.import m.float.tobits
+shlibs.import m.float.todec
+shlibs.import m.float.tohex
+shlibs.import m.float.exact
+shlibs.import m.float.add
+shlibs.import m.float.sub
+shlibs.import m.float.mul
+shlibs.import m.float.div
+shlibs.import m.float.sqrt
+shlibs.import m.float.neg
+shlibs.import m.float.abs

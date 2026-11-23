@@ -1,0 +1,9 @@
+shlibs.import m.fix._arith
+
+# m.fix.sub TYPE A B [OUTVAR]   A - B for the fixed-width type TYPE.
+# Status 1 (OUTVAR emptied) when the result is outside the type.
+# TYPE is i8 i16 i32 i64 u8 u16 u32 u64; a value is a decimal integer literal in the type's
+# range or 0x and its bit pattern (see lib/m/DESIGN.md).
+# Status 0; 2 for an unknown TYPE, a value that is not of the type, wrong arguments or a bad OUTVAR.
+# The function is __m_fix_arith in m.fix._arith, with OP and MODE filled in by this alias.
+SHLIBS_ALIAS='__m_fix_arith sub chk'

@@ -1,0 +1,35 @@
+shlibs.import m.int._int
+
+# m.int.rem A B [OUTVAR]   the remainder of m.int.div, with the sign of A (-7 rem 2 is -1), as shell %.
+# Status 0; 1 for a zero B, or when an argument has more than m.maxdigits digits; 2 when A or B is
+# not an integer, for wrong arguments or a bad OUTVAR.  OUTVAR is emptied unless the status is 0.
+# Every shell: m._nat division (Knuth's algorithm D on 9-digit chunks past 18 digits).
+__m_int_rem() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    # fast path: plain integer literals (no plus, no leading zero) of up to 18 characters are
+    # shell integers already; shlibs.retvar checks the OUTVAR name
+    local __m_r __m_x __m_y
+    case ${1#-}:${2#-} in
+        *[!0123456789:]*|*:*:*|:*|*:|0?*|*:0?*) ;;
+        *)
+            if [ ${#1} -le 18 ] && [ ${#2} -le 18 ]; then
+                if [ "$2" -eq 0 ]; then
+                    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+                    __m_dec_clear "$3"; return 1
+                fi
+                __m_r=$(($1 % $2))
+                shlibs.retvar "$3" "$__m_r"
+                return
+            fi
+            ;;
+    esac
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __m_dec_clear "$3"
+    local __mir_s1 __mir_d1 __mir_s2 __mir_d2 __mir_q __mir_r __mir_s=
+    __m_int_parse "$1" __mir_s1 __mir_d1 || return $?
+    __m_int_parse "$2" __mir_s2 __mir_d2 || return $?
+    [ "$__mir_d2" != 0 ] || return 1
+    __m_nat_divmod "$__mir_d1" "$__mir_d2" __mir_q __mir_r
+    __m_int_fmt "$__mir_s1" "$__mir_r" __mir_r
+    shlibs.retvar "$3" "$__mir_r"
+}

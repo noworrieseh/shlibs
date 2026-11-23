@@ -1,0 +1,8 @@
+shlibs.import m.float._conv
+
+# m.float.exact FMT X [OUTVAR]   X rounded to FMT, as its exact decimal value (m.float.exact f32 0.1 is
+# 0.100000001490116119384765625).  Long for small subnormals; scientific past m.plain zeros.
+# FMT is f16, bf16, f32 or f64.  A value is a decimal (rounded to the nearest value of FMT), a C99
+# hex-float (0x1.8p+3), 0x and FMT's bits as hex, or nan, inf, infinity (any case, signed).
+# Status 0; 2 for an unknown FMT, a value that is not one, wrong arguments or a bad OUTVAR.
+SHLIBS_ALIAS='__m_flt_conv exact'

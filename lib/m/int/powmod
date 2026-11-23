@@ -1,0 +1,31 @@
+shlibs.import m.int._int
+
+# m.int.powmod B E M [OUTVAR]   B^E mod M, from 0 to M - 1, for E >= 0 and M > 0, of any size
+# (m.int.powmod 4 13 497 is 445).  Status 0; 1 for M 0 or negative, a negative E, or more than
+# m.maxdigits digits; 2 when an argument is not an integer, for wrong arguments or a bad OUTVAR.
+# Every shell: square and multiply, reducing by M after each product.
+__m_int_powmod() {
+    [ $# -ge 3 ] && [ $# -le 4 ] || return 2
+    [ -z "$4" ] || shlibs.isvarname "$4" || return 2
+    __m_dec_clear "$4"
+    local __mip2_sb __mip2_b __mip2_se __mip2_e __mip2_sm __mip2_m __mip2_r=1 __mip2_q __mip2_t
+    __m_int_parse "$1" __mip2_sb __mip2_b || return $?
+    __m_int_parse "$2" __mip2_se __mip2_e || return $?
+    __m_int_parse "$3" __mip2_sm __mip2_m || return $?
+    [ "$__mip2_sm" != - ] && [ "$__mip2_m" != 0 ] && [ "$__mip2_se" != - ] || return 1
+    __m_nat_divmod "$__mip2_b" "$__mip2_m" __mip2_q __mip2_b
+    if [ "$__mip2_sb" = - ] && [ "$__mip2_b" != 0 ]; then __m_nat_sub "$__mip2_m" "$__mip2_b" __mip2_b; fi
+    [ "$__mip2_m" != 1 ] || __mip2_r=0
+    while [ "$__mip2_e" != 0 ]; do
+        __m_nat_divsmall "$__mip2_e" 2 __mip2_e __mip2_t
+        if [ "$__mip2_t" = 1 ]; then
+            __m_nat_mul "$__mip2_r" "$__mip2_b" __mip2_r
+            __m_nat_divmod "$__mip2_r" "$__mip2_m" __mip2_q __mip2_r
+        fi
+        if [ "$__mip2_e" != 0 ]; then
+            __m_nat_mul "$__mip2_b" "$__mip2_b" __mip2_b
+            __m_nat_divmod "$__mip2_b" "$__mip2_m" __mip2_q __mip2_b
+        fi
+    done
+    shlibs.retvar "$4" "$__mip2_r"
+}

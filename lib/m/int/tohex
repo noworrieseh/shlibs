@@ -1,0 +1,23 @@
+shlibs.import m.int._int
+
+# m.int.tohex X [OUTVAR]   the integer X in lower-case hexadecimal, of any size, with no prefix and a
+# "-" for a negative X (255 is ff, -255 is -ff, 0 is 0).  See m.fix.tohex for two's complement.
+# Status 0; 1 when X has more than m.maxdigits digits; 2 when X is not an integer, for wrong
+# arguments or a bad OUTVAR.  OUTVAR is emptied unless the status is 0.
+# Every shell: division by 16^7 (7 hex digits per m._nat step), each part through shlibs.printf.
+__m_int_tohex() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __m_dec_clear "$2"
+    local __mih_s __mih_d __mih_r __mih_p __mih_o=
+    __m_int_parse "$1" __mih_s __mih_d || return $?
+    while [ ${#__mih_d} -gt 18 ]; do
+        __m_nat_divsmall "$__mih_d" 268435456 __mih_d __mih_r
+        shlibs.printf __mih_p '%07x' "$__mih_r"
+        __mih_o=$__mih_p$__mih_o
+    done
+    shlibs.printf __mih_p '%x' "$__mih_d"
+    __mih_o=$__mih_p$__mih_o
+    [ "$__mih_o" = 0 ] || __mih_o=$__mih_s$__mih_o
+    shlibs.retvar "$2" "$__mih_o"
+}

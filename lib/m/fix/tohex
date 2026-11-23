@@ -1,0 +1,22 @@
+shlibs.import m.fix._fix
+
+# m.fix.tohex TYPE X [OUTVAR]   X's bit pattern as exactly BITS/4 lower-case hex digits, two's
+# complement for signed types and no prefix (m.fix.tohex i8 -1 is ff, u16 255 is 00ff); m.fix reads
+# it back with a 0x in front.  Status 0; 2 for an unknown TYPE, a value that is not of the type,
+# wrong arguments or a bad OUTVAR (OUTVAR emptied).
+# Every shell: shlibs.printf on the pattern, a 64-bit one as two 32-bit halves.
+__m_fix_tohex() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __m_dec_clear "$3"
+    local __mfh_b __mfh_s __mfh_w __mfh_r
+    __m_fix_type "$1" __mfh_b __mfh_s || return 2
+    __m_fix_in "$__mfh_b" "$__mfh_s" "$2" __mfh_w || return 2
+    case $__mfh_b in
+        8) shlibs.printf __mfh_r '%02x' $(( __mfh_w & 255 )) ;;
+        16) shlibs.printf __mfh_r '%04x' $(( __mfh_w & 65535 )) ;;
+        32) shlibs.printf __mfh_r '%08x' $(( __mfh_w & 4294967295 )) ;;
+        64) shlibs.printf __mfh_r '%08x%08x' $(( (__mfh_w >> 32) & 4294967295 )) $(( __mfh_w & 4294967295 )) ;;
+    esac
+    shlibs.retvar "$3" "$__mfh_r"
+}

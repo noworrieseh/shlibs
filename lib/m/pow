@@ -1,0 +1,35 @@
+shlibs.import m._dec
+
+# m.pow X N [OUTVAR]   X to the integer power N.  A positive N is exact (m.pow 1.5 3 is 3.375,
+# m.pow 2 100 is all 31 digits); a negative N is 1 / X^-N rounded as m.div rounds; N 0 gives 1.
+# Status 0; 1 for 0 to a negative power, or when the exact power would need more than m.maxdigits
+# digits; 2 when X is not a number, N not an integer, for wrong arguments or a bad OUTVAR.
+# Every shell: exponentiation by squaring (m._nat), one division for a negative N.
+__m_pow() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __m_dec_clear "$3"
+    local __mpw_s __mpw_d __mpw_e __mpw_ns __mpw_nd __mpw_ne __mpw_n __mpw_k
+    __m_dec_parse "$1" __mpw_s __mpw_d __mpw_e || return 2
+    __m_dec_parse "$2" __mpw_ns __mpw_nd __mpw_ne || return 2
+    [ "$__mpw_ne" -ge 0 ] || return 2
+    if [ "$__mpw_nd" = 0 ]; then shlibs.retvar "$3" 1; return 0; fi
+    if [ "$__mpw_d" = 0 ]; then
+        [ "$__mpw_ns" != - ] || return 1
+        shlibs.retvar "$3" 0
+        return 0
+    fi
+    [ $((${#__mpw_nd} + __mpw_ne)) -le 9 ] || return 1
+    __m_nat_rep 0 "$__mpw_ne" __mpw_n
+    __mpw_n=$__mpw_nd$__mpw_n
+    [ $((${#__mpw_d} * __mpw_n)) -le "${SHLIBS_CFG_m_maxdigits:-10000}" ] || [ "$__mpw_d" = 1 ] || return 1
+    __m_nat_pow "$__mpw_d" "$__mpw_n" __mpw_d
+    __mpw_e=$((__mpw_e * __mpw_n))
+    if [ "$__mpw_s" = - ] && [ $((__mpw_n % 2)) -eq 0 ]; then __mpw_s=; fi
+    if [ "$__mpw_ns" = - ]; then
+        __m_dec_digits __mpw_k || return 2
+        __m_dec_div "" 1 0 "$__mpw_s" "$__mpw_d" "$__mpw_e" "$__mpw_k" __mpw_s __mpw_d __mpw_e
+    fi
+    __m_dec_fmt "$__mpw_s" "$__mpw_d" "$__mpw_e" __mpw_s
+    shlibs.retvar "$3" "$__mpw_s"
+}

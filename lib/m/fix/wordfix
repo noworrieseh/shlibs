@@ -1,0 +1,18 @@
+shlibs.import data.array.length data.array.get data.array.set
+
+# m.fix.wordfix ARRAYVAR   make every element of the data.array ARRAYVAR readable as a number in every
+# shell: an element holding -9223372036854775808 (which arithmetic can produce and store as text)
+# becomes the expression (-9223372036854775807-1).  For tables built by arithmetic, after they are
+# built (the replacement for math.int64fix).  Status 0; 2 for a bad name or not one argument.
+# Every shell: element by element through data.array.
+__m_fix_wordfix() {
+    [ $# -eq 1 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    local __mfx_n __mfx_i=0 __mfx_e
+    data.array.length "$1" __mfx_n || return 2
+    while [ "$__mfx_i" -lt "$__mfx_n" ]; do
+        data.array.get "$1" "$__mfx_i" __mfx_e
+        [ "$__mfx_e" != -9223372036854775808 ] || data.array.set "$1" "$__mfx_i" '(-9223372036854775807-1)'
+        __mfx_i=$((__mfx_i + 1))
+    done
+}

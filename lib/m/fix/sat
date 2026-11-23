@@ -1,0 +1,26 @@
+shlibs.import m.fix._conv
+
+# m.fix.sat TYPE X [OUTVAR]   X limited to the type's range (m.fix.sat u8 300 is 255, i8 -1000 is -128).
+# X may be any integer (an m decimal with an integer value, of any size) or 0x and a bit pattern.
+# Status 0; 1 when X has more than m.maxdigits digits; 2 for an unknown TYPE, a value that is not
+# an integer, wrong arguments or a bad OUTVAR.  OUTVAR is emptied unless the status is 0.
+__m_fix_sat() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __m_dec_clear "$3"
+    local __mfs_b __mfs_s __mfs_xs __mfs_xd __mfs_lo __mfs_hi __mfs_c __mfs_r __mfs_m __mfs_q
+    __m_fix_type "$1" __mfs_b __mfs_s || return 2
+    __m_fix_any "$__mfs_b" "$__mfs_s" "$2" __mfs_xs __mfs_xd || return $?
+    __m_fix_limits "$__mfs_b" "$__mfs_s" __mfs_lo __mfs_hi
+    __mfs_r=$__mfs_xs$__mfs_xd
+    if [ "$__mfs_xs" = - ]; then
+        __m_nat_cmp "$__mfs_xd" "${__mfs_lo#-}" __mfs_c
+        if [ "$__mfs_lo" = 0 ] && [ "$__mfs_xd" != 0 ]; then __mfs_c=1; fi
+        [ "$__mfs_c" -le 0 ] || __mfs_r=$__mfs_lo __mfs_xd=1
+    else
+        __m_nat_cmp "$__mfs_xd" "$__mfs_hi" __mfs_c
+        [ "$__mfs_c" -le 0 ] || __mfs_r=$__mfs_hi __mfs_xd=1
+    fi
+    [ "$__mfs_xd" != 0 ] || __mfs_r=0
+    shlibs.retvar "$3" "$__mfs_r"
+}

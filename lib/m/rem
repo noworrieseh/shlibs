@@ -1,0 +1,17 @@
+shlibs.import m._dec
+
+# m.rem A B [OUTVAR]   the remainder of A / B with the sign of A (truncated division, like shell %:
+# -7 rem 3 is -1), exactly; decimals too.  See m.mod for the sign of B.
+# Status 0; 1 for a zero B, or when the common exponent needs more than m.maxdigits digits; 2 when
+# A or B is not a number, for wrong arguments or a bad OUTVAR.  OUTVAR is emptied unless 0.
+__m_rem() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __m_dec_clear "$3"
+    local __mre_s1 __mre_d1 __mre_e1 __mre_s2 __mre_d2 __mre_e2 __mre_s __mre_d __mre_e
+    __m_dec_parse "$1" __mre_s1 __mre_d1 __mre_e1 || return 2
+    __m_dec_parse "$2" __mre_s2 __mre_d2 __mre_e2 || return 2
+    __m_dec_mod "$__mre_s1" "$__mre_d1" "$__mre_e1" "$__mre_s2" "$__mre_d2" "$__mre_e2" 0 __mre_s __mre_d __mre_e || return 1
+    __m_dec_fmt "$__mre_s" "$__mre_d" "$__mre_e" __mre_s
+    shlibs.retvar "$3" "$__mre_s"
+}

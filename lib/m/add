@@ -1,0 +1,25 @@
+shlibs.import m._dec
+
+# m.add A B [OUTVAR]   A + B, exactly.
+# Status 0; 1 when the exact result would need more than m.maxdigits digits
+# (1e100000 + 1); 2 when A or B is not a number, for wrong
+# arguments or a bad OUTVAR.  OUTVAR is emptied unless the status is 0.
+# Every shell: m._dec on the parsed (sign, digits, exponent) of each argument.
+__m_add() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    # fast path: shlibs.retvar checks the OUTVAR name (and stores nothing on a bad one)
+    local __m_x __m_y __m_f __m_r
+    if __m_dec_small "$1" "$2"; then
+        __m_dec_smallfmt $((__m_x + __m_y)) "$__m_f"
+        shlibs.retvar "$3" "$__m_r"
+        return
+    fi
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __m_dec_clear "$3"
+    local __mad_s1 __mad_d1 __mad_e1 __mad_s2 __mad_d2 __mad_e2 __mad_s __mad_d __mad_e
+    __m_dec_parse "$1" __mad_s1 __mad_d1 __mad_e1 || return 2
+    __m_dec_parse "$2" __mad_s2 __mad_d2 __mad_e2 || return 2
+    __m_dec_add "$__mad_s1" "$__mad_d1" "$__mad_e1" "$__mad_s2" "$__mad_d2" "$__mad_e2" __mad_s __mad_d __mad_e || return 1
+    __m_dec_fmt "$__mad_s" "$__mad_d" "$__mad_e" __mad_s
+    shlibs.retvar "$3" "$__mad_s"
+}

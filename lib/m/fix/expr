@@ -1,0 +1,33 @@
+shlibs.import m.fix._expr
+
+# m.fix.expr OP TYPE A [B] [OUTVAR]   the shell arithmetic expression for OP on TYPE, for code that
+# builds its own $(( )) and must not pay for a function call per operation (crypto rounds): the
+# formula m.fix itself uses, written once (lib/m/fix/_expr).
+#   m.fix.expr rotr u32 x 7 e       # (((x) << 25) & 4294967295) | (((x) & 4294967295) >> 7)), in parentheses
+#   m.fix.expr add_wrap u32 "$e" k e2;  : $(( r = $e2 ))
+# OP: add_wrap sub_wrap mul_wrap neg_wrap and or xor not shl shr rotl rotr (neg_wrap and not take A
+# only).  A and B are operand expressions: variable names, integer literals or other expressions m.fix
+# made; B of shl, shr, rotl and rotr is the bit count, 0 to BITS - 1 (not checked when it is a
+# name; a literal count is folded into the constants).  Operands may be used more than once, so they must have no side effects.  The value is the
+# type's value: modulo 2^BITS, sign-extended for signed types below 64 bits.  For a 64-bit result,
+# expand it with $(( )) and keep the text away from -9223372036854775808 (m.fix.toword).
+# Status 0; 2 for an unknown OP or TYPE, an operand with characters other than letters, digits, _
+# space ( ) + - * / % & | ^ ~ < > ! = ? : (no $, `, [ or quotes: nothing that expands when the
+# caller evaluates it), wrong arguments or a bad OUTVAR.
+__m_fix_expr() {
+    local __mfe_b __mfe_s __mfe_c= __mfe_o __mfe_r
+    [ $# -ge 3 ] || return 2
+    case $1 in
+        neg_wrap|not) [ $# -le 4 ] || return 2; __mfe_o=$4 ;;
+        add_wrap|sub_wrap|mul_wrap|and|or|xor|shl|shr|rotl|rotr) [ $# -ge 4 ] && [ $# -le 5 ] || return 2; __mfe_o=$5; __mfe_c=$4 ;;
+        *) return 2 ;;
+    esac
+    [ -z "$__mfe_o" ] || shlibs.isvarname "$__mfe_o" || return 2
+    __m_dec_clear "$__mfe_o"
+    __m_fix_type "$2" __mfe_b __mfe_s || return 2
+    case $3$__mfe_c in *[!A-Za-z0-9_\ \(\)+*/%\&\|^~\<\>!=?:-]*) return 2 ;; esac
+    case $3 in '') return 2 ;; esac
+    case $1 in neg_wrap|not) ;; *) [ -n "$__mfe_c" ] || return 2 ;; esac
+    __m_fix_template "$1" "$__mfe_b" "$__mfe_s" "$3" "$__mfe_c" __mfe_r || return 2
+    shlibs.retvar "$__mfe_o" "$__mfe_r"
+}

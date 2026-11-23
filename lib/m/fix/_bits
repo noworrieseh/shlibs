@@ -1,0 +1,79 @@
+shlibs.import m.fix._expr
+
+# m.fix._bits: __m_fix_bit OP TYPE A [B] [OUTVAR], the bitwise operations of m.fix (internals).
+#
+# OP is and, or, xor (two values), shl, shr, rotl, rotr (a value and a count, 0 to BITS - 1), or
+# not, popcount, clz, ctz, bswap (one value).  They work on the type's bit pattern: a signed result
+# is that pattern read back as two's complement (m.fix.shl i8 64 1 is -128), shr is arithmetic for
+# signed types and logical for unsigned ones, popcount/clz/ctz count bits, and bswap reverses the
+# bytes (an 8-bit value is its own swap).  Public names are aliases with OP filled in.
+#
+# and, or, xor, not, shl, shr, rotl and rotr evaluate m.fix._expr's templates (the formulas m.fix.expr
+# hands out).  Every shell, 64-bit included: popcount is the SWAR sum (three masks and one multiply), a logical
+# shift right of a 64-bit word is the arithmetic one masked with (1 << (64 - n)) - 1, and clz finds
+# the highest bit with a binary search over 32, 16, 8, 4, 2, 1.
+__m_fix_bit() {
+    local __mfb_op=$1 __mfb_b __mfb_s __mfb_x __mfb_y __mfb_n=0 __mfb_r __mfb_o __mfb_p __mfb_t __mfb_k __mfb_m
+    shift
+    case $__mfb_op in
+        and|or|xor|shl|shr|rotl|rotr) [ $# -ge 3 ] && [ $# -le 4 ] || return 2; __mfb_o=$4 ;;
+        *) [ $# -ge 2 ] && [ $# -le 3 ] || return 2; __mfb_o=$3 ;;
+    esac
+    [ -z "$__mfb_o" ] || shlibs.isvarname "$__mfb_o" || return 2
+    __m_dec_clear "$__mfb_o"
+    __m_fix_type "$1" __mfb_b __mfb_s || return 2
+    __m_fix_in "$__mfb_b" "$__mfb_s" "$2" __mfb_x || return 2
+    case $__mfb_op in
+        and|or|xor) __m_fix_in "$__mfb_b" "$__mfb_s" "$3" __mfb_y || return 2 ;;
+        shl|shr|rotl|rotr) __m_fix_shift "$__mfb_b" "$3" __mfb_n || return 2 ;;
+    esac
+    __m_fix_pattern "$__mfb_b" "$__mfb_x" __mfb_p
+    if [ "$__mfb_b" -lt 64 ]; then __mfb_m=$(((1 << __mfb_b) - 1)); else __mfb_m=-1; fi
+    case $__mfb_op in
+        and|or|xor|not|shl|shr|rotl|rotr)
+            # the formula is m.fix._expr's template, the same text m.fix.expr hands out
+            local __mfx_a=$__mfb_x __mfx_b=$__mfb_y
+            case $__mfb_op in shl|shr|rotl|rotr) __mfx_b=$__mfb_n ;; esac
+            __m_fix_cached "$__mfb_op" "$1" __mfb_t
+            __mfb_r=$(( $__mfb_t ))
+            ;;
+        popcount) __m_fix_popcount "$__mfb_p" __mfb_r ;;
+        ctz)
+            if [ $((__mfb_p == 0)) -eq 1 ]; then __mfb_r=$__mfb_b; else
+                __m_fix_popcount $(( (__mfb_p & (-__mfb_p)) - 1 )) __mfb_r
+            fi
+            ;;
+        clz)
+            if [ $((__mfb_p == 0)) -eq 1 ]; then __mfb_r=$__mfb_b
+            elif [ $((__mfb_p < 0)) -eq 1 ]; then __mfb_r=0
+            else
+                __mfb_t=$__mfb_p __mfb_r=1
+                for __mfb_k in 32 16 8 4 2 1; do
+                    if [ $((__mfb_t >> __mfb_k)) -ne 0 ]; then __mfb_t=$((__mfb_t >> __mfb_k)); __mfb_r=$((__mfb_r + __mfb_k)); fi
+                done
+                __mfb_r=$((__mfb_b - __mfb_r))
+            fi
+            ;;
+        bswap)
+            __mfb_r=0 __mfb_k=0
+            while [ "$__mfb_k" -lt "$__mfb_b" ]; do
+                __mfb_r=$(( (__mfb_r << 8) | ((__mfb_p >> __mfb_k) & 255) ))
+                __mfb_k=$((__mfb_k + 8))
+            done
+            ;;
+    esac
+    [ "$__mfb_op" != bswap ] || __m_fix_unpattern "$__mfb_b" "$__mfb_s" "$__mfb_r" __mfb_r
+    [ "$__mfb_b" -lt 64 ] || __m_fix_word __mfb_r
+    case $__mfb_op in popcount|clz|ctz) ;; *) __m_fix_out "$__mfb_b" "$__mfb_s" "$__mfb_r" __mfb_r ;; esac
+    shlibs.retvar "$__mfb_o" "$__mfb_r"
+}
+
+# __m_fix_popcount P OUT   the number of 1 bits in the 64-bit word P
+__m_fix_popcount() {
+    local __mfc_c=$1
+    __mfc_c=$(( __mfc_c - ((__mfc_c >> 1) & 0x5555555555555555) ))
+    __m_fix_word __mfc_c
+    __mfc_c=$(( (__mfc_c & 0x3333333333333333) + ((__mfc_c >> 2) & 0x3333333333333333) ))
+    __mfc_c=$(( (__mfc_c + (__mfc_c >> 4)) & 0x0F0F0F0F0F0F0F0F ))
+    eval "$2=\$(( (__mfc_c * 0x0101010101010101) >> 56 ))"
+}

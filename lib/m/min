@@ -1,0 +1,19 @@
+shlibs.import m._dec
+
+# m.min VALUE... [OUTVAR]   the smallest value, exactly as written (m.min 3 +1.0 2 is +1.0).
+# A last argument that is a variable name is the OUTVAR (no number is a name).
+# Status 0; 2 when a value is not a number, for no value or a bad OUTVAR.
+__m_min() {
+    local __mmi_o __mmi_n __mmi_i=1 __mmi_v __mmi_s __mmi_d __mmi_e __mmi_s2 __mmi_d2 __mmi_e2 __mmi_c __mmi_r
+    __m_dec_vargs __mmi_o __mmi_n "$@" || return 2
+    __m_dec_clear "$__mmi_o"
+    __mmi_s= __mmi_d= __mmi_e=
+    while [ "$__mmi_i" -le "$__mmi_n" ]; do
+        eval "__mmi_v=\${$__mmi_i}"
+        __m_dec_parse "$__mmi_v" __mmi_s2 __mmi_d2 __mmi_e2 || return 2
+        if [ -n "$__mmi_d" ]; then __m_dec_cmp "$__mmi_s2" "$__mmi_d2" "$__mmi_e2" "$__mmi_s" "$__mmi_d" "$__mmi_e" __mmi_c; else __mmi_c=-1; fi
+        if [ "$__mmi_c" -lt 0 ]; then __mmi_s=$__mmi_s2 __mmi_d=$__mmi_d2 __mmi_e=$__mmi_e2 __mmi_r=$__mmi_v; fi
+        __mmi_i=$((__mmi_i + 1))
+    done
+    shlibs.retvar "$__mmi_o" "$__mmi_r"
+}

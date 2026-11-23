@@ -1,0 +1,45 @@
+shlibs.import m.int._int
+
+# m.int.gcd A B [OUTVAR]   the greatest common divisor of A and B, never negative; gcd 0 0 is 0.
+# Status 0; 1 when an argument has more than m.maxdigits digits; 2 when A or B is not an integer,
+# for wrong arguments or a bad OUTVAR.  OUTVAR is emptied unless the status is 0.
+# Every shell: Euclid's algorithm, in shell arithmetic once both fit in 18 digits.
+__m_int_gcd() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    # fast path: plain integer literals (no plus, no leading zero) of up to 18 characters are
+    # shell integers already; shlibs.retvar checks the OUTVAR name
+    local __m_r __m_x __m_y
+    case ${1#-}:${2#-} in
+        *[!0123456789:]*|*:*:*|:*|*:|0?*|*:0?*) ;;
+        *)
+            if [ ${#1} -le 18 ] && [ ${#2} -le 18 ]; then
+                __m_x=${1#-} __m_y=${2#-}; while [ "$__m_y" -ne 0 ]; do __m_r=$((__m_x % __m_y)) __m_x=$__m_y __m_y=$__m_r; done; __m_r=$__m_x
+                shlibs.retvar "$3" "$__m_r"
+                return
+            fi
+            ;;
+    esac
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __m_dec_clear "$3"
+    local __mig_s __mig_a __mig_b __mig_q __mig_r
+    __m_int_parse "$1" __mig_s __mig_a || return $?
+    __m_int_parse "$2" __mig_s __mig_b || return $?
+    __m_int_gcdnat "$__mig_a" "$__mig_b" __mig_a
+    shlibs.retvar "$3" "$__mig_a"
+}
+
+# __m_int_gcdnat A B OUT   gcd of two naturals (also used by m.int.lcm)
+__m_int_gcdnat() {
+    local __mign_a=$1 __mign_b=$2 __mign_q __mign_r
+    while [ "$__mign_b" != 0 ]; do
+        if [ ${#__mign_a} -le 18 ] && [ ${#__mign_b} -le 18 ]; then
+            while [ "$__mign_b" -ne 0 ]; do
+                __mign_r=$((__mign_a % __mign_b)); __mign_a=$__mign_b; __mign_b=$__mign_r
+            done
+            break
+        fi
+        __m_nat_divmod "$__mign_a" "$__mign_b" __mign_q __mign_r
+        __mign_a=$__mign_b __mign_b=$__mign_r
+    done
+    eval "$3=\$__mign_a"
+}

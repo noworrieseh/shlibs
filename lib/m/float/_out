@@ -1,0 +1,150 @@
+shlibs.import m.float._flt
+
+# m.float._out: writing m.float values (internals; every shell)
+#
+# __m_flt_exact C S M E OUT      the exact decimal value (M * 2^E expanded with m._nat: 2^E or 5^-E by
+#                                squaring), in m's canonical form; -0, inf, -inf, nan as such
+# __m_flt_short FMT C S M E OUT  the shortest decimal that reads back as the same value
+# __m_flt_hexf C S M E OUT       C99 hex-float, normalised: 0x1.8p+3, 0x1p-1074, 0x0p+0, -0x0p+0
+# __m_flt_emit FMT FORM C S M E OUT   the value in FORM: dec (shortest), hex (hex-float), bits (0x and
+#                                W/4 hex digits)
+#
+# Shortest output follows Steele and White: the value's rounding interval is [v - h, v + h], with
+# h = 2^(E-1), the lower half-gap halved again at a power of two (the gap below is half the size),
+# and both ends included when M is even (ties to even reads them back to M).  The exact digits of v
+# rounded down and up to K significant digits are the only K-digit candidates; whether one lies in
+# the interval is decided exactly by comparing C*10^F with (2M +- 1)*2^(E-1) as naturals.  K is found
+# by binary search between 1 and the digits that always suffice (17 for f64, 9 f32, 5 f16, 4 bf16):
+# a K that works makes every larger one work.
+
+__m_flt_exact() {
+    local __mfe_d __mfe_e=0 __mfe_t __mfe_r __mfe_s=
+    [ "$2" = 0 ] || __mfe_s=-
+    case $1 in
+        q) eval "$5=nan"; return 0 ;;
+        i) eval "$5=\${__mfe_s}inf"; return 0 ;;
+        z) eval "$5=\${__mfe_s}0"; return 0 ;;
+    esac
+    if [ "$4" -ge 0 ]; then
+        __m_nat_pow 2 "$4" __mfe_t; __m_nat_mul "$3" "$__mfe_t" __mfe_d
+    else
+        __m_nat_pow 5 $((0 - $4)) __mfe_t; __m_nat_mul "$3" "$__mfe_t" __mfe_d; __mfe_e=$4
+    fi
+    __m_dec_trim "$__mfe_d" "$__mfe_e" __mfe_d __mfe_e
+    __m_dec_fmt "$__mfe_s" "$__mfe_d" "$__mfe_e" __mfe_r
+    eval "$5=\$__mfe_r"
+}
+
+# __m_flt_cmpx C F N G P2 OUT   compare C*10^F with N*2^G (naturals C, N; P2 is 2^|G|): -1, 0 or 1
+__m_flt_cmpx() {
+    local __mfx_l=$1 __mfx_r=$3 __mfx_t
+    if [ "$2" -ge 0 ]; then __m_nat_rep 0 "$2" __mfx_t; __mfx_l=$__mfx_l$__mfx_t
+    else __m_nat_rep 0 $((0 - $2)) __mfx_t; __mfx_r=$__mfx_r$__mfx_t; fi
+    __m_nat_norm "$__mfx_r" __mfx_r
+    if [ "$4" -ge 0 ]; then __m_nat_mul "$__mfx_r" "$5" __mfx_r
+    else __m_nat_mul "$__mfx_l" "$5" __mfx_l; fi
+    __m_nat_cmp "$__mfx_l" "$__mfx_r" "$6"
+}
+
+__m_flt_short() {
+    local __mfs_p __mfs_n __mfs_x __mfs_w __mfs_b __mfs_s= __mfs_d __mfs_e=0 __mfs_t __mfs_k __mfs_lo=1 __mfs_hi
+    local __mfs_ph __mfs_pl __mfs_hn __mfs_ln __mfs_lg __mfs_in __mfs_c __mfs_ce __mfs_cl __mfs_ch __mfs_ok __mfs_r __mfs_v
+    [ "$3" = 0 ] || __mfs_s=-
+    case $2 in q|i|z) __m_flt_exact "$2" "$3" "$4" "$5" "$6"; return 0 ;; esac
+    __m_flt_format "$1" __mfs_p __mfs_n __mfs_x __mfs_w __mfs_b
+    # integers below 2^P: every neighbour is an integer, so the integer is the shortest
+    if [ "$5" -ge 0 ] && [ $(($5 + __mfs_p)) -le 62 ] && [ $(($4 << $5)) -lt $((1 << __mfs_p)) ]; then
+        eval "$6=\$__mfs_s\$(($4 << $5))"
+        return 0
+    fi
+    case $1 in f64) __mfs_hi=17 ;; f32) __mfs_hi=9 ;; f16) __mfs_hi=5 ;; bf16) __mfs_hi=4 ;; esac
+    # the exact digits of v
+    if [ "$5" -ge 0 ]; then
+        __m_nat_pow 2 "$5" __mfs_t; __m_nat_mul "$4" "$__mfs_t" __mfs_d
+    else
+        __m_nat_pow 5 $((0 - $5)) __mfs_t; __m_nat_mul "$4" "$__mfs_t" __mfs_d; __mfs_e=$5
+    fi
+    __m_dec_trim "$__mfs_d" "$__mfs_e" __mfs_d __mfs_e
+    # the interval: (2M - 1)*2^(E-1) to (2M + 1)*2^(E-1), below (4M - 1)*2^(E-2) at a power of two
+    __mfs_hn=$(((2 * $4) + 1))
+    if [ "$4" -eq $((1 << (__mfs_p - 1))) ] && [ "$5" -gt $((__mfs_n - (__mfs_p - 1))) ]; then
+        __mfs_ln=$(((4 * $4) - 1)) __mfs_lg=$(($5 - 2))
+    else
+        __mfs_ln=$(((2 * $4) - 1)) __mfs_lg=$(($5 - 1))
+    fi
+    __mfs_in=$(($4 % 2 == 0))
+    __m_nat_pow 2 $(( ($5 - 1) < 0 ? 1 - $5 : $5 - 1 )) __mfs_ph
+    if [ "$__mfs_lg" -eq $(($5 - 1)) ]; then __mfs_pl=$__mfs_ph
+    else __m_nat_pow 2 $(( __mfs_lg < 0 ? -__mfs_lg : __mfs_lg )) __mfs_pl; fi
+    while [ "$__mfs_lo" -lt "$__mfs_hi" ]; do
+        __mfs_k=$(((__mfs_lo + __mfs_hi) / 2))
+        __m_flt_cand "$__mfs_d" "$__mfs_e" "$__mfs_k" "$__mfs_ln" "$__mfs_lg" "$__mfs_pl" "$__mfs_hn" $(($5 - 1)) "$__mfs_ph" "$__mfs_in" __mfs_ok __mfs_c __mfs_ce
+        if [ "$__mfs_ok" = 1 ]; then __mfs_hi=$__mfs_k; else __mfs_lo=$((__mfs_k + 1)); fi
+    done
+    __m_flt_cand "$__mfs_d" "$__mfs_e" "$__mfs_lo" "$__mfs_ln" "$__mfs_lg" "$__mfs_pl" "$__mfs_hn" $(($5 - 1)) "$__mfs_ph" "$__mfs_in" __mfs_ok __mfs_c __mfs_ce
+    __m_dec_trim "$__mfs_c" "$__mfs_ce" __mfs_c __mfs_ce
+    __m_dec_fmt "$__mfs_s" "$__mfs_c" "$__mfs_ce" __mfs_r
+    eval "$6=\$__mfs_r"
+}
+
+# __m_flt_cand D E K LN LG PL HN HG PH IN OK C F   is a K-digit decimal in the interval of the exact value
+# D*10^E?  OK 1 or 0; C*10^F is the candidate (the nearer one when both neighbours qualify).
+__m_flt_cand() {
+    local __mfc_h __mfc_t __mfc_f __mfc_lo __mfc_hi __mfc_a __mfc_b __mfc_x __mfc_y
+    if [ ${#1} -le "$3" ]; then eval "${11}=1 ${12}=\$1 ${13}=\$2"; return 0; fi
+    __m_nat_split "$1" $((${#1} - $3)) __mfc_lo __mfc_t
+    __mfc_f=$(($2 + ${#1} - $3))
+    __m_nat_add "$__mfc_lo" 1 __mfc_hi
+    # lower candidate: not below the low end (or equal and IN)
+    __m_flt_cmpx "$__mfc_lo" "$__mfc_f" "$4" "$5" "$6" __mfc_a
+    __mfc_x=0; if [ "$__mfc_a" -gt 0 ] || { [ "$__mfc_a" -eq 0 ] && [ "${10}" = 1 ]; }; then __mfc_x=1; fi
+    __m_flt_cmpx "$__mfc_hi" "$__mfc_f" "$7" "$8" "$9" __mfc_b
+    __mfc_y=0; if [ "$__mfc_b" -lt 0 ] || { [ "$__mfc_b" -eq 0 ] && [ "${10}" = 1 ]; }; then __mfc_y=1; fi
+    if [ "$__mfc_x$__mfc_y" = 11 ]; then
+        # both: the nearer, by comparing the dropped digits with half a unit (ties: the even one)
+        __m_nat_norm "$__mfc_t" __mfc_t
+        __m_nat_rep 0 $((${#1} - $3 - 1)) __mfc_h
+        __m_nat_cmp "$__mfc_t" "5$__mfc_h" __mfc_a
+        if [ "$__mfc_a" -gt 0 ]; then __mfc_x=0
+        elif [ "$__mfc_a" -eq 0 ]; then case $__mfc_lo in *[13579]) __mfc_x=0 ;; esac
+        fi
+    fi
+    if [ "$__mfc_x" = 1 ]; then eval "${11}=1 ${12}=\$__mfc_lo ${13}=\$__mfc_f"
+    elif [ "$__mfc_y" = 1 ]; then eval "${11}=1 ${12}=\$__mfc_hi ${13}=\$__mfc_f"
+    else eval "${11}=0 ${12}=0 ${13}=0"
+    fi
+}
+
+__m_flt_hexf() {
+    local __mfh_s= __mfh_l __mfh_m=$3 __mfh_f __mfh_k __mfh_r __mfh_x
+    [ "$2" = 0 ] || __mfh_s=-
+    case $1 in
+        q) eval "$5=nan"; return 0 ;;
+        i) eval "$5=\${__mfh_s}inf"; return 0 ;;
+        z) eval "$5=\${__mfh_s}0x0p+0"; return 0 ;;
+    esac
+    __m_flt_bitlen "$__mfh_m" __mfh_l
+    __mfh_x=$(($4 + __mfh_l - 1))
+    __mfh_f=$((__mfh_m - (1 << (__mfh_l - 1))))
+    __mfh_k=$((__mfh_l - 1))
+    while [ $((__mfh_k % 4)) -ne 0 ]; do __mfh_f=$((__mfh_f << 1)); __mfh_k=$((__mfh_k + 1)); done
+    if [ "$__mfh_k" -eq 0 ] || [ "$__mfh_f" -eq 0 ]; then
+        __mfh_r=0x1
+    else
+        shlibs.printf __mfh_r '%0'$((__mfh_k / 4))'x' "$__mfh_f"
+        while :; do case $__mfh_r in *0) __mfh_r=${__mfh_r%0} ;; *) break ;; esac; done
+        __mfh_r=0x1.$__mfh_r
+    fi
+    if [ "$__mfh_x" -ge 0 ]; then __mfh_r=${__mfh_r}p+$__mfh_x; else __mfh_r=${__mfh_r}p$__mfh_x; fi
+    eval "$5=\$__mfh_s\$__mfh_r"
+}
+
+__m_flt_emit() {
+    local __mfo_r
+    case $2 in
+        bits) __m_flt_pack "$1" "$3" "$4" "$5" "$6" __mfo_r; __mfo_r=0x$__mfo_r ;;
+        hex) __m_flt_hexf "$3" "$4" "$5" "$6" __mfo_r ;;
+        *) __m_flt_short "$1" "$3" "$4" "$5" "$6" __mfo_r ;;
+    esac
+    eval "$7=\$__mfo_r"
+}

@@ -1,0 +1,34 @@
+shlibs.import m.fix._expr
+
+# m.fix._fast: the _fast variants of m.fix (internals; every shell).
+#
+# __m_fix_fast2 OP TYPE A B OUTVAR   OP (add_wrap sub_wrap mul_wrap and or xor shl shr rotl rotr) on
+# __m_fix_fast1 OP TYPE A OUTVAR     words A and B; neg_wrap and not on A
+#
+# Following the shlibs _fast convention, nothing is checked: A and B must be shell words of the type
+# (as m.fix.toword gives them: in the type's range, a u64 above 2^63 - 1 as its negative word, -2^63
+# as (-9223372036854775807-1)), a shift count 0 to BITS - 1, and OUTVAR a variable name made by the
+# caller's own code.  The result is a word of the same kind (m.fix.fromword turns a u64 word back
+# into its decimal).  The status is 0, or 2 for an unknown TYPE.
+#
+# The expression is m.fix._expr's template for OP and TYPE on the names __mfx_a and __mfx_b, built
+# on the first call and kept in __M_FIX_E_<OP>_<TYPE> (a constant from then on, like lib/crypto's
+# generated round expressions), so a call is one lookup, one $(( )) and one assignment.
+
+__m_fix_fast2() {
+    local __mfx_a=$3 __mfx_b=$4 __mfx_t __mfx_r
+    eval "__mfx_t=\${__M_FIX_E_$1_$2-}"
+    [ -n "$__mfx_t" ] || __m_fix_cached "$1" "$2" __mfx_t || return 2
+    __mfx_r=$(( $__mfx_t ))
+    case $__mfx_r in -9223372036854775808) __mfx_r='(-9223372036854775807-1)' ;; esac
+    eval "$5=\$__mfx_r"
+}
+
+__m_fix_fast1() {
+    local __mfx_a=$3 __mfx_b=0 __mfx_t __mfx_r
+    eval "__mfx_t=\${__M_FIX_E_$1_$2-}"
+    [ -n "$__mfx_t" ] || __m_fix_cached "$1" "$2" __mfx_t || return 2
+    __mfx_r=$(( $__mfx_t ))
+    case $__mfx_r in -9223372036854775808) __mfx_r='(-9223372036854775807-1)' ;; esac
+    eval "$4=\$__mfx_r"
+}

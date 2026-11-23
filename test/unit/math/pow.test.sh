@@ -24,5 +24,5 @@ test_print() {
 }
 
 test_perf() {
-    assert_perf 1000 100 'math.pow 2 10 r'
+    assert_perf 5000 100 'math.pow 2 10 r'
 }

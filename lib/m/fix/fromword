@@ -1,0 +1,49 @@
+shlibs.import m.fix._fix
+
+# m.fix.fromword TYPE WORD [OUTVAR]   the value of TYPE whose bits a shell arithmetic word holds: WORD
+# is a signed 64-bit integer (as $(( )) prints it) or (-9223372036854775807-1); for u64 a negative
+# WORD is the number above 2^63 - 1 with those bits (m.fix.fromword u64 -1 is 18446744073709551615,
+# the replacement for math.uint64).  For narrower types WORD must be in the type's range.
+# Status 0; 2 for an unknown TYPE, a WORD that is not one, wrong arguments or a bad OUTVAR.
+__m_fix_fromword() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    local __mfr2_b __mfr2_s __mfr2_w
+    # fast path: a plain i64 or u64 word of up to 18 characters (most are): no type table, no reader
+    case $2 in
+        0|[123456789]*|-[123456789]*)
+            case ${2#-} in *[!0123456789]*) ;; *)
+                if [ ${#2} -le 18 ]; then
+                    case $1 in
+                        i64) shlibs.retvar "$3" "$2"; return ;;
+                        u64)
+                            if [ "$2" -ge 0 ]; then shlibs.retvar "$3" "$2"; return; fi
+                            __m_fix_out 64 0 "$2" __mfr2_w
+                            shlibs.retvar "$3" "$__mfr2_w"
+                            return
+                            ;;
+                    esac
+                fi
+                ;;
+            esac
+            ;;
+    esac
+    # the OUTVAR is checked and emptied only on a failure; on success shlibs.retvar checks it
+    if __m_fix_type "$1" __mfr2_b __mfr2_s; then
+        case $2 in
+            '(-9223372036854775807-1)'|'(-9223372036854775807 - 1)') __mfr2_w='(-9223372036854775807-1)' ;;
+            *) __m_fix_in 64 1 "$2" __mfr2_w || __mfr2_w= ;;
+        esac
+        if [ -n "$__mfr2_w" ] && [ "$__mfr2_b" -lt 64 ]; then
+            __m_fix_out 64 1 "$__mfr2_w" __mfr2_w
+            __m_fix_in "$__mfr2_b" "$__mfr2_s" "$__mfr2_w" __mfr2_w || __mfr2_w=
+        fi
+        if [ -n "$__mfr2_w" ]; then
+            __m_fix_out "$__mfr2_b" "$__mfr2_s" "$__mfr2_w" __mfr2_w
+            shlibs.retvar "$3" "$__mfr2_w"
+            return
+        fi
+    fi
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __m_dec_clear "$3"
+    return 2
+}

@@ -1,0 +1,10 @@
+shlibs.import m.float._arith
+
+# m.float.div FMT A B [OUTVAR]   A / B (x / 0 is inf or -inf, 0 / 0 is nan), as IEEE 754 FMT arithmetic: correctly rounded to
+# nearest, ties to even (m.float.add f64 0.1 0.2 is 0.30000000000000004).  The result is written as
+# the first value was: the shortest decimal that reads back exactly, a hex-float, or 0x bits.
+# FMT is f16, bf16, f32 or f64.  A value is a decimal (rounded to the nearest value of FMT), a C99
+# hex-float (0x1.8p+3), 0x and FMT's bits as hex, or nan, inf, infinity (any case, signed).
+# Status 0 (nan and inf are values); 2 for an unknown FMT, a value that is not one, wrong arguments
+# or a bad OUTVAR.  The function is __m_flt_arith in m.float._arith, with OP filled in by this alias.
+SHLIBS_ALIAS='__m_flt_arith div'

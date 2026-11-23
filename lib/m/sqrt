@@ -1,0 +1,28 @@
+shlibs.import m._dec
+
+# m.sqrt X [OUTVAR]   the square root of X >= 0, rounded to m.digits significant digits (default
+# 16), half to even; a root that is exact in that many digits is exact (m.sqrt 2.25 is 1.5).
+# Status 0; 1 for a negative X; 2 when X is not a number, for a bad m.digits setting, wrong
+# arguments or a bad OUTVAR.  OUTVAR is emptied unless the status is 0.
+# Every shell: the integer square root (m._nat, Newton) of the digits scaled to N + 1 digits.
+__m_sqrt() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __m_dec_clear "$2"
+    local __msq_s __msq_d __msq_e __msq_n __msq_k __msq_z __msq_r __msq_t __msq_st=0
+    __m_dec_parse "$1" __msq_s __msq_d __msq_e || return 2
+    __m_dec_digits __msq_n || return 2
+    [ "$__msq_s" != - ] || return 1
+    if [ "$__msq_d" = 0 ]; then shlibs.retvar "$2" 0; return 0; fi
+    __msq_k=$((2 * __msq_n + 2 - ${#__msq_d}))
+    [ "$__msq_k" -ge 0 ] || __msq_k=0
+    [ $(((__msq_e - __msq_k) % 2)) -eq 0 ] || __msq_k=$((__msq_k + 1))
+    __m_nat_rep 0 "$__msq_k" __msq_z
+    __m_nat_isqrt "$__msq_d$__msq_z" __msq_r
+    __m_nat_mul "$__msq_r" "$__msq_r" __msq_t
+    [ "$__msq_t" = "$__msq_d$__msq_z" ] || __msq_st=1
+    __m_dec_trim "$__msq_r" $(((__msq_e - __msq_k) / 2)) __msq_r __msq_e
+    __m_dec_round "" "$__msq_r" "$__msq_e" $((${#__msq_r} + __msq_e - __msq_n)) half_even "$__msq_st" __msq_s __msq_d __msq_e
+    __m_dec_fmt "$__msq_s" "$__msq_d" "$__msq_e" __msq_s
+    shlibs.retvar "$2" "$__msq_s"
+}

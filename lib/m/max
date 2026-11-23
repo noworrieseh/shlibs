@@ -1,0 +1,19 @@
+shlibs.import m._dec
+
+# m.max VALUE... [OUTVAR]   the largest value, exactly as written.
+# A last argument that is a variable name is the OUTVAR (no number is a name).
+# Status 0; 2 when a value is not a number, for no value or a bad OUTVAR.
+__m_max() {
+    local __mmx_o __mmx_n __mmx_i=1 __mmx_v __mmx_s __mmx_d __mmx_e __mmx_s2 __mmx_d2 __mmx_e2 __mmx_c __mmx_r
+    __m_dec_vargs __mmx_o __mmx_n "$@" || return 2
+    __m_dec_clear "$__mmx_o"
+    __mmx_s= __mmx_d= __mmx_e=
+    while [ "$__mmx_i" -le "$__mmx_n" ]; do
+        eval "__mmx_v=\${$__mmx_i}"
+        __m_dec_parse "$__mmx_v" __mmx_s2 __mmx_d2 __mmx_e2 || return 2
+        if [ -n "$__mmx_d" ]; then __m_dec_cmp "$__mmx_s2" "$__mmx_d2" "$__mmx_e2" "$__mmx_s" "$__mmx_d" "$__mmx_e" __mmx_c; else __mmx_c=1; fi
+        if [ "$__mmx_c" -gt 0 ]; then __mmx_s=$__mmx_s2 __mmx_d=$__mmx_d2 __mmx_e=$__mmx_e2 __mmx_r=$__mmx_v; fi
+        __mmx_i=$((__mmx_i + 1))
+    done
+    shlibs.retvar "$__mmx_o" "$__mmx_r"
+}

@@ -1,0 +1,26 @@
+shlibs.import m._dec
+
+# m.sum VALUE... [OUTVAR]   the exact sum of the values.
+# A last argument that is a variable name is the OUTVAR (no number is a name).
+# Status 0; 1 when the sum would need more than m.maxdigits digits; 2 when a value is not a
+# number, for no value or a bad OUTVAR.  OUTVAR is emptied unless the status is 0.
+__m_sum() {
+    local __msu_o __msu_n __msu_i=1 __msu_v __msu_s __msu_d __msu_e __msu_s2 __msu_d2 __msu_e2 __msu_c __msu_r
+    __m_dec_vargs __msu_o __msu_n "$@" || return 2
+    local __m_x __m_y __m_f __m_r __m_p
+    if __m_dec_smallsum "$__msu_n" "$@"; then
+        __m_dec_smallfmt "$__m_x" "$__m_f"
+        shlibs.retvar "$__msu_o" "$__m_r"
+        return
+    fi
+    __m_dec_clear "$__msu_o"
+    __msu_s= __msu_d=0 __msu_e=0
+    while [ "$__msu_i" -le "$__msu_n" ]; do
+        eval "__msu_v=\${$__msu_i}"
+        __m_dec_parse "$__msu_v" __msu_s2 __msu_d2 __msu_e2 || return 2
+        __m_dec_add "$__msu_s" "$__msu_d" "$__msu_e" "$__msu_s2" "$__msu_d2" "$__msu_e2" __msu_s __msu_d __msu_e || return 1
+        __msu_i=$((__msu_i + 1))
+    done
+    __m_dec_fmt "$__msu_s" "$__msu_d" "$__msu_e" __msu_r
+    shlibs.retvar "$__msu_o" "$__msu_r"
+}

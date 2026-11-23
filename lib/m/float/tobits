@@ -1,0 +1,8 @@
+shlibs.import m.float._conv
+
+# m.float.tobits FMT X [OUTVAR]   X as FMT's bits: W/4 lower-case hex digits, no prefix (m.float.tobits f32 1.5 is
+# 3fc00000; give it back as 0x3fc00000).  NaN is the canonical quiet NaN (7fc00000).
+# FMT is f16, bf16, f32 or f64.  A value is a decimal (rounded to the nearest value of FMT), a C99
+# hex-float (0x1.8p+3), 0x and FMT's bits as hex, or nan, inf, infinity (any case, signed).
+# Status 0; 2 for an unknown FMT, a value that is not one, wrong arguments or a bad OUTVAR.
+SHLIBS_ALIAS='__m_flt_conv bits'

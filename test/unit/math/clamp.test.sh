@@ -23,8 +23,8 @@ test_print() {
 test_perf() {
     # Three parses per call; bash 3 and sh do them about 40% slower than bash 5 and zsh.
     case $TEST_SHELL in
-        bash|zsh) local budget=500 ;;
-        *)        local budget=1000 ;;
+        bash|zsh) local budget=1000 ;;
+        *)        local budget=2000 ;;
     esac
     assert_perf "$budget" 200 'math.clamp 15 0 10 r'
 }

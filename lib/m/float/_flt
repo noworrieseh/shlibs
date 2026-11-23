@@ -1,0 +1,207 @@
+shlibs.import m._dec
+
+# m.float._flt: IEEE 754 binary floats for m.float (internals; every shell)
+#
+# FMT is f16 (binary16), bf16 (bfloat16), f32 (binary32) or f64 (binary64).  Inside a call a value
+# is unpacked into four shell values: a class C (n finite non-zero, z zero, i infinity, q NaN), a
+# sign S (0 or 1), an integer significand M and an exponent E, value = (-1)^S * M * 2^E.  Every
+# result goes through __m_flt_round, the one place that rounds (to nearest, ties to even), makes
+# subnormals and overflows to infinity, so each operation only has to deliver its exact result with
+# enough extra bits: M below 2^62 with at least P + 2 bits, and STICKY set when bits were dropped.
+#
+# __m_flt_format FMT P EMIN EMAX W BIAS   precision, exponent range, width and bias; 2 if unknown
+# __m_flt_bitlen N OUT                     bits of N, for 0 <= N < 2^63
+# __m_flt_round S M E STICKY P EMIN EMAX OC OS OM OE   the nearest value of the format
+# __m_flt_pack FMT C S M E OUT             the bits as W/4 lower-case hex digits
+# __m_flt_unpack FMT HEX OC OS OM OE       the reverse
+# __m_flt_fromdec S D E10 FMT OC OS OM OE  the decimal D*10^E10 rounded correctly (bounded cost)
+# __m_flt_in FMT X OC OS OM OE OFORM       read X: nan, inf, infinity (any case, signed), 0x and
+#                                          W/4 hex digits (bits), C99 hex-float (0x1.8p+3), or an
+#                                          m decimal; OFORM is bits, hex or dec.  Status 2 if not.
+
+__m_flt_format() {
+    case $1 in
+        f64) eval "$2=53 $3=-1022 $4=1023 $5=64 $6=1023" ;;
+        f32) eval "$2=24 $3=-126 $4=127 $5=32 $6=127" ;;
+        f16) eval "$2=11 $3=-14 $4=15 $5=16 $6=15" ;;
+        bf16) eval "$2=8 $3=-126 $4=127 $5=16 $6=127" ;;
+        *) return 2 ;;
+    esac
+}
+
+__m_flt_bitlen() {
+    local __mfbl_t=$1 __mfbl_n=1
+    : $(( ((__mfbl_t >> 32) != 0) && (__mfbl_n += 32, __mfbl_t >>= 32), ((__mfbl_t >> 16) != 0) && (__mfbl_n += 16, __mfbl_t >>= 16),
+          ((__mfbl_t >> 8) != 0) && (__mfbl_n += 8, __mfbl_t >>= 8), ((__mfbl_t >> 4) != 0) && (__mfbl_n += 4, __mfbl_t >>= 4),
+          ((__mfbl_t >> 2) != 0) && (__mfbl_n += 2, __mfbl_t >>= 2), ((__mfbl_t >> 1) != 0) && (__mfbl_n += 1),
+          (__mfbl_t == 0) && (__mfbl_n = 0) ))
+    eval "$2=\$__mfbl_n"
+}
+
+__m_flt_round() {
+    local __mfr_s=$1 __mfr_m=$2 __mfr_e=$3 __mfr_st=$4 __mfr_p=$5 __mfr_l __mfr_x __mfr_b __mfr_h __mfr_lo __mfr_up=0
+    if [ "$__mfr_m" -eq 0 ]; then eval "$8=z $9=\$__mfr_s ${10}=0 ${11}=0"; return 0; fi
+    __m_flt_bitlen "$__mfr_m" __mfr_l
+    __mfr_x=$((__mfr_e + __mfr_l - 1))
+    if [ "$__mfr_x" -lt "$6" ]; then __mfr_b=$(($6 - (__mfr_p - 1))); else __mfr_b=$((__mfr_x - (__mfr_p - 1))); fi
+    __mfr_h=$((__mfr_b - __mfr_e))
+    if [ "$__mfr_h" -gt 62 ]; then
+        __mfr_m=0
+    elif [ "$__mfr_h" -gt 0 ]; then
+        __mfr_lo=$((__mfr_m & ((1 << __mfr_h) - 1)))
+        __mfr_m=$((__mfr_m >> __mfr_h))
+        __mfr_h=$((1 << (__mfr_h - 1)))
+        if [ "$__mfr_lo" -gt "$__mfr_h" ]; then __mfr_up=1
+        elif [ "$__mfr_lo" -eq "$__mfr_h" ] && { [ "$__mfr_st" = 1 ] || [ $((__mfr_m & 1)) -eq 1 ]; }; then __mfr_up=1
+        fi
+        __mfr_m=$((__mfr_m + __mfr_up))
+    elif [ "$__mfr_h" -lt 0 ]; then
+        __mfr_m=$((__mfr_m << (-__mfr_h)))
+    fi
+    if [ "$__mfr_m" -eq $((1 << __mfr_p)) ]; then __mfr_m=$((1 << (__mfr_p - 1))); __mfr_b=$((__mfr_b + 1)); fi
+    if [ "$__mfr_m" -eq 0 ]; then eval "$8=z $9=\$__mfr_s ${10}=0 ${11}=0"; return 0; fi
+    __m_flt_bitlen "$__mfr_m" __mfr_l
+    if [ $((__mfr_b + __mfr_l - 1)) -gt "$7" ]; then eval "$8=i $9=\$__mfr_s ${10}=0 ${11}=0"; return 0; fi
+    eval "$8=n $9=\$__mfr_s ${10}=\$__mfr_m ${11}=\$__mfr_b"
+}
+
+__m_flt_pack() {
+    local __mfk_p __mfk_n __mfk_x __mfk_w __mfk_b __mfk_f=0 __mfk_g=0 __mfk_r
+    __m_flt_format "$1" __mfk_p __mfk_n __mfk_x __mfk_w __mfk_b
+    case $2 in
+        n)
+            if [ "$4" -lt $((1 << (__mfk_p - 1))) ]; then __mfk_g=$4
+            else __mfk_f=$(($5 + (__mfk_p - 1) + __mfk_b)); __mfk_g=$(($4 - (1 << (__mfk_p - 1)))); fi
+            ;;
+        i) __mfk_f=$(((1 << (__mfk_w - __mfk_p)) - 1)) ;;
+        q) __mfk_f=$(((1 << (__mfk_w - __mfk_p)) - 1)); __mfk_g=$((1 << (__mfk_p - 2))) ;;
+    esac
+    [ "$2" != q ] || set -- "$1" "$2" 0 "$4" "$5" "$6"
+    case $__mfk_w in
+        64) shlibs.printf __mfk_r '%08x%08x' $(( ($3 << 31) | (__mfk_f << 20) | (__mfk_g >> 32) )) $(( __mfk_g & 4294967295 )) ;;
+        32) shlibs.printf __mfk_r '%08x' $(( ($3 << 31) | (__mfk_f << 23) | __mfk_g )) ;;
+        16) shlibs.printf __mfk_r '%04x' $(( ($3 << 15) | (__mfk_f << (__mfk_p - 1)) | __mfk_g )) ;;
+    esac
+    eval "$6=\$__mfk_r"
+}
+
+__m_flt_unpack() {
+    local __mfu_p __mfu_n __mfu_x __mfu_w __mfu_b __mfu_s __mfu_f __mfu_g __mfu_h __mfu_t
+    __m_flt_format "$1" __mfu_p __mfu_n __mfu_x __mfu_w __mfu_b
+    if [ "$__mfu_w" = 64 ]; then
+        __mfu_t=${2#????????}
+        __mfu_h=$((0x${2%"$__mfu_t"}))
+        __mfu_t=$((0x$__mfu_t))
+        __mfu_s=$((__mfu_h >> 31))
+        __mfu_f=$(((__mfu_h >> 20) & 2047))
+        __mfu_g=$((((__mfu_h & 1048575) << 32) | __mfu_t))
+    else
+        __mfu_h=$((0x$2))
+        __mfu_s=$((__mfu_h >> (__mfu_w - 1)))
+        __mfu_f=$(((__mfu_h >> (__mfu_p - 1)) & ((1 << (__mfu_w - __mfu_p)) - 1)))
+        __mfu_g=$((__mfu_h & ((1 << (__mfu_p - 1)) - 1)))
+    fi
+    if [ "$__mfu_f" -eq $(((1 << (__mfu_w - __mfu_p)) - 1)) ]; then
+        if [ "$__mfu_g" -eq 0 ]; then eval "$3=i"; else eval "$3=q"; fi
+        eval "$4=\$__mfu_s $5=0 $6=0"
+    elif [ "$__mfu_f" -eq 0 ]; then
+        if [ "$__mfu_g" -eq 0 ]; then eval "$3=z $4=\$__mfu_s $5=0 $6=0"
+        else eval "$3=n $4=\$__mfu_s $5=\$__mfu_g $6=\$((__mfu_n - (__mfu_p - 1)))"; fi
+    else
+        eval "$3=n $4=\$__mfu_s $5=\$((__mfu_g | (1 << (__mfu_p - 1)))) $6=\$((__mfu_f - __mfu_b - (__mfu_p - 1)))"
+    fi
+}
+
+# Decimal to binary.  Past the bounds (from n + E10, the decimal exponent of the leading digit) the
+# result is infinity or zero without arithmetic.  Otherwise t, an estimate of floor(log2 value) good
+# to about 2, comes from the leading 18 digits and E10 * log2(10) (1741647 / 2^19), and one m._nat
+# division gives q = floor(D * 10^E10 * 2^s) with s chosen so q has P + 1 to P + 7 bits; its
+# remainder is the sticky bit.  A q that came out shorter than P + 2 bits is recomputed once with s
+# raised by the shortfall.
+__m_flt_fromdec() {
+    local __mfd_p __mfd_n __mfd_x __mfd_w __mfd_b __mfd_k=${#2} __mfd_a __mfd_h __mfd_l __mfd_t __mfd_s
+    local __mfd_num __mfd_den __mfd_z __mfd_q __mfd_r __mfd_i=0
+    __m_flt_format "$4" __mfd_p __mfd_n __mfd_x __mfd_w __mfd_b
+    if [ "$2" = 0 ]; then eval "$5=z $6=\$1 $7=0 $8=0"; return 0; fi
+    __mfd_a=$((__mfd_k + $3))
+    if [ "$__mfd_a" -gt $(((((__mfd_x + 1) * 78913) / 262144) + 3)) ]; then eval "$5=i $6=\$1 $7=0 $8=0"; return 0; fi
+    if [ "$__mfd_a" -lt $(((((__mfd_n - __mfd_p) * 78913) / 262144) - 3)) ]; then eval "$5=z $6=\$1 $7=0 $8=0"; return 0; fi
+    if [ "$3" -ge 0 ] && [ "$__mfd_a" -le 18 ]; then
+        __m_nat_rep 0 "$3" __mfd_z
+        __m_flt_round "$1" "$2$__mfd_z" 0 0 "$__mfd_p" "$__mfd_n" "$__mfd_x" "$5" "$6" "$7" "$8"
+        return 0
+    fi
+    if [ "$__mfd_k" -gt 18 ]; then __m_nat_head "$2" 18 __mfd_h; else __mfd_h=$2; fi
+    __m_flt_bitlen "$__mfd_h" __mfd_l
+    __mfd_t=$((__mfd_k - ${#__mfd_h} + $3))
+    __mfd_z=$(((__mfd_t * 1741647) / 524288))
+    [ "$__mfd_t" -ge 0 ] || [ $(((__mfd_t * 1741647) % 524288)) -eq 0 ] || __mfd_z=$((__mfd_z - 1))
+    __mfd_s=$((__mfd_p + 3 - (__mfd_l - 1 + __mfd_z)))
+    while :; do
+        __mfd_num=$2 __mfd_den=1
+        if [ "$3" -ge 0 ]; then __m_nat_rep 0 "$3" __mfd_z; __mfd_num=$__mfd_num$__mfd_z
+        else __m_nat_rep 0 $((0 - $3)) __mfd_z; __mfd_den=1$__mfd_z; fi
+        if [ "$__mfd_s" -ge 0 ]; then
+            __m_nat_pow 2 "$__mfd_s" __mfd_z; __m_nat_mul "$__mfd_num" "$__mfd_z" __mfd_num
+        else
+            __m_nat_pow 2 $((-__mfd_s)) __mfd_z; __m_nat_mul "$__mfd_den" "$__mfd_z" __mfd_den
+        fi
+        __m_nat_divmod "$__mfd_num" "$__mfd_den" __mfd_q __mfd_r
+        __m_flt_bitlen "$__mfd_q" __mfd_l
+        [ "$__mfd_l" -lt $((__mfd_p + 2)) ] && [ "$__mfd_i" -eq 0 ] || break
+        __mfd_s=$((__mfd_s + __mfd_p + 2 - __mfd_l))
+        __mfd_i=1
+    done
+    [ "$__mfd_r" = 0 ] && __mfd_r=0 || __mfd_r=1
+    __m_flt_round "$1" "$__mfd_q" $((-__mfd_s)) "$__mfd_r" "$__mfd_p" "$__mfd_n" "$__mfd_x" "$5" "$6" "$7" "$8"
+}
+
+__m_flt_in() {
+    local __mfn_x=$2 __mfn_s=0 __mfn_p __mfn_n __mfn_xx __mfn_w __mfn_b __mfn_m __mfn_e __mfn_i __mfn_f __mfn_d __mfn_t __mfn_st=0 __mfn_ds
+    __m_flt_format "$1" __mfn_p __mfn_n __mfn_xx __mfn_w __mfn_b || return 2
+    case $__mfn_x in
+        -*) __mfn_s=1; __mfn_x=${__mfn_x#-} ;;
+        +*) __mfn_x=${__mfn_x#+} ;;
+    esac
+    case $__mfn_x in
+        [Nn][Aa][Nn]) eval "$3=q $4=0 $5=0 $6=0 $7=dec"; return 0 ;;
+        [Ii][Nn][Ff]|[Ii][Nn][Ff][Ii][Nn][Ii][Tt][Yy]) eval "$3=i $4=\$__mfn_s $5=0 $6=0 $7=dec"; return 0 ;;
+        0[xX]*[pP]*)
+            __mfn_x=${__mfn_x#0[xX]}
+            __mfn_m=${__mfn_x%%[pP]*}
+            __mfn_e=${__mfn_x#*[pP]}
+            case $__mfn_e in -*) __mfn_t=-; __mfn_e=${__mfn_e#-} ;; +*) __mfn_t=; __mfn_e=${__mfn_e#+} ;; *) __mfn_t= ;; esac
+            case $__mfn_e in ''|*[!0123456789]*) return 2 ;; esac
+            __mfn_e=${__mfn_e#"${__mfn_e%%[!0]*}"}
+            [ ${#__mfn_e} -le 6 ] || return 2
+            __mfn_e=$__mfn_t${__mfn_e:-0}
+            case $__mfn_m in ''|.|*.*.*|*[!0123456789abcdefABCDEF.]*) return 2 ;; esac
+            case $__mfn_m in *.*) __mfn_i=${__mfn_m%%.*}; __mfn_f=${__mfn_m#*.} ;; *) __mfn_i=$__mfn_m __mfn_f= ;; esac
+            __mfn_e=$((__mfn_e - (4 * ${#__mfn_f})))
+            __mfn_d=$__mfn_i$__mfn_f
+            __mfn_d=${__mfn_d#"${__mfn_d%%[!0]*}"}
+            if [ ${#__mfn_d} -gt 15 ]; then
+                __m_nat_head "$__mfn_d" 15 __mfn_t
+                __mfn_f=${__mfn_d#"$__mfn_t"}
+                case $__mfn_f in *[!0]*) __mfn_st=1 ;; esac
+                __mfn_e=$((__mfn_e + (4 * ${#__mfn_f})))
+                __mfn_d=$__mfn_t
+            fi
+            __m_flt_round "$__mfn_s" $((0x${__mfn_d:-0})) "$__mfn_e" "$__mfn_st" "$__mfn_p" "$__mfn_n" "$__mfn_xx" "$3" "$4" "$5" "$6"
+            eval "$7=hex"
+            return 0
+            ;;
+        0[xX]*)
+            case $2 in [-+]*) return 2 ;; esac
+            __mfn_x=${__mfn_x#0[xX]}
+            case $__mfn_x in ''|*[!0123456789abcdefABCDEF]*) return 2 ;; esac
+            [ ${#__mfn_x} -eq $((__mfn_w / 4)) ] || return 2
+            __m_flt_unpack "$1" "$__mfn_x" "$3" "$4" "$5" "$6"
+            eval "$7=bits"
+            return 0
+            ;;
+    esac
+    __m_dec_parse "$__mfn_x" __mfn_ds __mfn_d __mfn_e || return 2
+    __m_flt_fromdec "$__mfn_s" "$__mfn_d" "$__mfn_e" "$1" "$3" "$4" "$5" "$6"
+    eval "$7=dec"
+}

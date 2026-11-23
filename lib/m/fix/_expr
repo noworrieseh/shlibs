@@ -1,0 +1,88 @@
+shlibs.import m.fix._fix
+
+# m.fix._expr: the arithmetic of m.fix's wrapping and bitwise operations, as expression text
+# (internals; every shell).  This is the one place those formulas are written: m.fix.expr hands them
+# to callers that build their own $(( )) (crypto rounds), __m_fix_bit evaluates them for and, or,
+# xor, not, shl, shr, rotl and rotr, and the _fast variants evaluate them cached.
+#
+# __m_fix_cached OP TYPE OUT   the same on the names __mfx_a and __mfx_b, cached per OP and TYPE
+# __m_fix_template OP BITS SIGNED A B OUT   the expression for OP on the operand expressions A and B
+#   (B: the second operand, or the bit count of a shift or rotation, 0 to BITS - 1; unused by
+#   neg_wrap and not).  OP: add_wrap sub_wrap mul_wrap neg_wrap and or xor not shl shr rotl rotr.
+#   Operands are used in parentheses and may appear more than once, so they must have no side
+#   effects.  The result is the type's value: reduced modulo 2^BITS, sign-extended for a signed type
+#   narrower than 64 bits.  Every operator is parenthesised (zsh's default precedence is not C's).
+#   Status 2 for an unknown OP.
+__m_fix_template() {
+    local __mft_a="($4)" __mft_c="($5)" __mft_b=$2 __mft_m= __mft_s= __mft_t __mft_k __mft_p
+    if [ "$__mft_b" -lt 64 ]; then __mft_m=$(((1 << __mft_b) - 1)) __mft_s=$((1 << (__mft_b - 1))); fi
+    case $1 in
+        add_wrap) __mft_t="$__mft_a + $__mft_c" ;;
+        sub_wrap) __mft_t="$__mft_a - $__mft_c" ;;
+        mul_wrap) __mft_t="$__mft_a * $__mft_c" ;;
+        neg_wrap) __mft_t="0 - $__mft_a" ;;
+        shl) __mft_t="$__mft_a << $__mft_c" ;;
+        and) eval "$6=\"(\$__mft_a & \$__mft_c)\""; return 0 ;;
+        or) eval "$6=\"(\$__mft_a | \$__mft_c)\""; return 0 ;;
+        xor) eval "$6=\"(\$__mft_a ^ \$__mft_c)\""; return 0 ;;
+        not)
+            if [ -n "$__mft_m" ] && [ "$3" = 0 ]; then __mft_t="((~$__mft_a) & $__mft_m)"; else __mft_t="(~$__mft_a)"; fi
+            eval "$6=\$__mft_t"; return 0
+            ;;
+        shr)
+            if [ "$3" = 1 ] || [ -n "$__mft_m" ]; then __mft_t="($__mft_a >> $__mft_c)"
+            else
+                case $5 in
+                    0) __mft_t=$__mft_a ;;
+                    [123456789]|[123456789][0123456789]) __mft_t="(($__mft_a >> $5) & $(((1 << (64 - $5)) - 1)))" ;;
+                    *) __mft_t="($__mft_c ? (($__mft_a >> $__mft_c) & ((1 << (64 - $__mft_c)) - 1)) : $__mft_a)" ;;
+                esac
+            fi
+            eval "$6=\$__mft_t"; return 0
+            ;;
+        rotl|rotr)
+            case $5 in
+                0|[123456789]|[123456789][0123456789])
+                    # a literal count: the constants are worked out here, no ternary
+                    if [ "$1" = rotl ]; then __mft_k=$(($5 % __mft_b)); else __mft_k=$(((__mft_b - $5) % __mft_b)); fi
+                    if [ "$__mft_k" -eq 0 ]; then
+                        if [ -n "$__mft_m" ]; then __mft_t="($__mft_a & $__mft_m)"; [ "$3" = 0 ] || __mft_t=$__mft_a; else __mft_t=$__mft_a; fi
+                    elif [ -n "$__mft_m" ]; then
+                        __mft_t="((($__mft_a << $__mft_k) & $__mft_m) | (($__mft_a & $__mft_m) >> $((__mft_b - __mft_k))))"
+                        [ "$3" = 0 ] || __mft_t="((($__mft_t) ^ $__mft_s) - $__mft_s)"
+                    else
+                        __mft_t="(($__mft_a << $__mft_k) | (($__mft_a >> $((64 - __mft_k))) & $(((1 << __mft_k) - 1))))"
+                    fi
+                    eval "$6=\$__mft_t"; return 0
+                    ;;
+            esac
+            if [ "$1" = rotl ]; then __mft_k=$__mft_c; else __mft_k="(($__mft_b - $__mft_c) % $__mft_b)"; fi
+            if [ -n "$__mft_m" ]; then
+                __mft_p="($__mft_a & $__mft_m)"
+                __mft_t="($__mft_k ? ((($__mft_p << $__mft_k) & $__mft_m) | ($__mft_p >> ($__mft_b - $__mft_k))) : $__mft_p)"
+                [ "$3" = 0 ] || __mft_t="((($__mft_t) ^ $__mft_s) - $__mft_s)"
+            else
+                __mft_t="($__mft_k ? (($__mft_a << $__mft_k) | (($__mft_a >> (64 - $__mft_k)) & ((1 << $__mft_k) - 1))) : $__mft_a)"
+            fi
+            eval "$6=\$__mft_t"; return 0
+            ;;
+        *) return 2 ;;
+    esac
+    if [ -z "$__mft_m" ]; then __mft_t="($__mft_t)"
+    elif [ "$3" = 0 ]; then __mft_t="(($__mft_t) & $__mft_m)"
+    else __mft_t="(((($__mft_t) & $__mft_m) ^ $__mft_s) - $__mft_s)"; fi
+    eval "$6=\$__mft_t"
+}
+
+# __m_fix_cached OP TYPE OUT   OUT = the template for OP and TYPE on the operand names __mfx_a and
+# __mfx_b, built on first use and kept in the constant __M_FIX_E_<OP>_<TYPE> (as lib/crypto keeps its
+# generated round expressions).  Used by __m_fix_bit and the _fast variants.  Status 2 for an
+# unknown OP or TYPE.
+__m_fix_cached() {
+    eval "$3=\${__M_FIX_E_$1_$2-}"
+    eval "[ -n \"\$$3\" ]" && return 0
+    local __mfz_b __mfz_s __mfz_t
+    __m_fix_type "$2" __mfz_b __mfz_s || return 2
+    __m_fix_template "$1" "$__mfz_b" "$__mfz_s" __mfx_a __mfx_b __mfz_t || return 2
+    eval "__M_FIX_E_$1_$2=\$__mfz_t $3=\$__mfz_t"
+}

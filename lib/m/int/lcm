@@ -1,0 +1,21 @@
+shlibs.import m.int._int
+
+shlibs.import m.int.gcd
+
+# m.int.lcm A B [OUTVAR]   the least common multiple of A and B, never negative; 0 when either is 0.
+# Status 0; 1 when an argument or the result has more than m.maxdigits digits; 2 when A or B is not
+# an integer, for wrong arguments or a bad OUTVAR.  OUTVAR is emptied unless the status is 0.
+__m_int_lcm() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    __m_dec_clear "$3"
+    local __mil_s __mil_a __mil_b __mil_g __mil_r
+    __m_int_parse "$1" __mil_s __mil_a || return $?
+    __m_int_parse "$2" __mil_s __mil_b || return $?
+    if [ "$__mil_a" = 0 ] || [ "$__mil_b" = 0 ]; then shlibs.retvar "$3" 0; return 0; fi
+    [ $((${#__mil_a} + ${#__mil_b})) -le "${SHLIBS_CFG_m_maxdigits:-10000}" ] || return 1
+    __m_int_gcdnat "$__mil_a" "$__mil_b" __mil_g
+    __m_nat_divmod "$__mil_a" "$__mil_g" __mil_a __mil_r
+    __m_nat_mul "$__mil_a" "$__mil_b" __mil_a
+    shlibs.retvar "$3" "$__mil_a"
+}

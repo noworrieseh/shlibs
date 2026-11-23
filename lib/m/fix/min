@@ -1,0 +1,12 @@
+shlibs.import m.fix._conv
+
+# m.fix.min TYPE [OUTVAR]   the lowest value of the type (m.fix.min i8 is -128).
+# Status 0; 2 for an unknown TYPE, wrong arguments or a bad OUTVAR.
+__m_fix_min() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    local __mfl_b __mfl_s __mfl_lo __mfl_hi
+    __m_fix_type "$1" __mfl_b __mfl_s || { __m_dec_clear "$2"; return 2; }
+    __m_fix_limits "$__mfl_b" "$__mfl_s" __mfl_lo __mfl_hi
+    shlibs.retvar "$2" "$__mfl_lo"
+}

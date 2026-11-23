@@ -1,0 +1,15 @@
+# lib/m/int: integers of any size (see lib/m/DESIGN.md).  Sums, products, powers, comparisons and
+# signs of integers are the decimal functions m.add, m.mul, m.pow, m.cmp ...: an integer is a decimal.
+
+shlibs.import m.int._int
+shlibs.import m.int.isvalid
+shlibs.import m.int.div
+shlibs.import m.int.fdiv
+shlibs.import m.int.rem
+shlibs.import m.int.mod
+shlibs.import m.int.gcd
+shlibs.import m.int.lcm
+shlibs.import m.int.isqrt
+shlibs.import m.int.powmod
+shlibs.import m.int.tohex
+shlibs.import m.int.fromhex

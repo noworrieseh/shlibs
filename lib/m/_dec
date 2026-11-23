@@ -1,0 +1,408 @@
+shlibs.import m._nat
+
+# m._dec: exact decimals for lib/m (internals; every shell)
+#
+# A decimal is held as three values: a sign S ("" or "-"), a natural D with no trailing zero (or
+# "0") and a shell-integer exponent E, value = S D * 10^E.  Zero is always S="" D=0 E=0: the decimal
+# family has no negative zero (the binary floats, m.float, do).  Helpers store results in the
+# variables named by their last arguments (names chosen by lib/m code) and return 0, or 1 when a
+# result would need more than the m.maxdigits setting of digits (or 2 where noted).
+#
+# __m_dec_parse X S D E        X as a decimal; status 2 when X is not one.  Grammar:
+#                              [+-] digits [. digits] [e|E [+-] digits], or [+-] . digits [...];
+#                              an exponent has at most 9 digits after its leading zeros
+# __m_dec_trim D E OD OE       move D's trailing zeros into the exponent
+# __m_dec_fmt S D E OUT        canonical text: plain while it needs at most m.plain padding zeros
+#                              (1e20 is 100000000000000000000, 1e-6 is 0.000001), else d.ddde+-X
+# __m_dec_fixed S D E P OUT    plain text with exactly P (>= 0) decimal places; status 1 past
+#                              m.maxdigits digits (the value must already be a multiple of 10^-P)
+# __m_dec_round S D E Q MODE STICKY OS OD OE
+#                              round to a multiple of 10^Q.  MODE: half_even, half_up (halves
+#                              away from zero), half_down, up (away from zero), down (towards
+#                              zero), floor, ceil.  STICKY 1 says the true value is a little more
+#                              (in magnitude) than D*10^E: digits a division or root left out
+# __m_dec_align D1 E1 D2 E2 A B E   both as naturals A, B over the common exponent E; status 1
+#                              when that needs more than m.maxdigits digits
+# __m_dec_add S1 D1 E1 S2 D2 E2 OS OD OE   the exact sum
+# __m_dec_mul S1 D1 E1 S2 D2 E2 OS OD OE   the exact product
+# __m_dec_div S1 D1 E1 S2 D2 E2 N OS OD OE the quotient to N significant digits, half to even;
+#                              status 1 for a zero divisor
+# __m_dec_cmp S1 D1 E1 S2 D2 E2 OUT        -1, 0 or 1
+# __m_dec_digits OUT           the m.digits setting, checked (1 to 1000); status 2 otherwise
+# __m_dec_clear OUT            empty OUT (when it is a name), so a failed call leaves no value
+
+shlibs.setting m.digits 16 'significant digits kept by m.div, m.sqrt and a negative m.pow (1 to 1000)'
+shlibs.setting m.maxdigits 10000 'the longest significand an exact m result may have; longer is status 1'
+shlibs.setting m.plain 20 'padding zeros m prints before it switches a result to scientific form'
+
+__m_dec_clear() {
+    [ -z "$1" ] || eval "$1="
+}
+
+__m_dec_digits() {
+    local __mdg_n=${SHLIBS_CFG_m_digits:-16}
+    case $__mdg_n in ''|*[!0123456789]*|0*) return 2 ;; esac
+    [ ${#__mdg_n} -le 4 ] && [ "$__mdg_n" -le 1000 ] || return 2
+    eval "$1=\$__mdg_n"
+}
+
+__m_dec_parse() {
+    local __mdp_x=$1 __mdp_s= __mdp_m __mdp_e=0 __mdp_es= __mdp_i __mdp_f= __mdp_d __mdp_z
+    case $__mdp_x in
+        -*) __mdp_s=-; __mdp_x=${__mdp_x#-} ;;
+        +*) __mdp_x=${__mdp_x#+} ;;
+    esac
+    case $__mdp_x in ''|*[!0123456789.eE+-]*) return 2 ;; esac
+    case $__mdp_x in
+        *[eE]*)
+            __mdp_m=${__mdp_x%%[eE]*}
+            __mdp_e=${__mdp_x#*[eE]}
+            case $__mdp_e in
+                -*) __mdp_es=-; __mdp_e=${__mdp_e#-} ;;
+                +*) __mdp_e=${__mdp_e#+} ;;
+            esac
+            case $__mdp_e in ''|*[!0123456789]*) return 2 ;; esac
+            __mdp_e=${__mdp_e#"${__mdp_e%%[!0]*}"}
+            [ ${#__mdp_e} -le 9 ] || return 2
+            __mdp_e=$__mdp_es${__mdp_e:-0}
+            ;;
+        *) __mdp_m=$__mdp_x ;;
+    esac
+    case $__mdp_m in ''|.|*.*.*|*[!0123456789.]*) return 2 ;; esac
+    case $__mdp_m in
+        *.*) __mdp_i=${__mdp_m%%.*}; __mdp_f=${__mdp_m#*.} ;;
+        *) __mdp_i=$__mdp_m ;;
+    esac
+    __mdp_d=$__mdp_i$__mdp_f
+    __mdp_d=${__mdp_d#"${__mdp_d%%[!0]*}"}
+    if [ -z "$__mdp_d" ]; then
+        __mdp_d=0 __mdp_e=0 __mdp_s=
+    else
+        __mdp_e=$((__mdp_e - ${#__mdp_f}))
+        case $__mdp_d in
+            *0)
+                __mdp_z=${__mdp_d##*[!0]}
+                __mdp_d=${__mdp_d%"$__mdp_z"}
+                __mdp_e=$((__mdp_e + ${#__mdp_z}))
+                ;;
+        esac
+    fi
+    eval "$2=\$__mdp_s $3=\$__mdp_d $4=\$__mdp_e"
+}
+
+__m_dec_trim() {
+    local __mdt_d=$1 __mdt_e=$2 __mdt_z
+    case $__mdt_d in
+        0) __mdt_e=0 ;;
+        *0)
+            __mdt_z=${__mdt_d##*[!0]}
+            __mdt_d=${__mdt_d%"$__mdt_z"}
+            __mdt_e=$((__mdt_e + ${#__mdt_z}))
+            ;;
+    esac
+    eval "$3=\$__mdt_d $4=\$__mdt_e"
+}
+
+__m_dec_fmt() {
+    local __mdf_s=$1 __mdf_d=$2 __mdf_e=$3 __mdf_n=${#2} __mdf_p=${SHLIBS_CFG_m_plain:-20} __mdf_z __mdf_i __mdf_f __mdf_r
+    case $__mdf_p in ''|*[!0123456789]*) __mdf_p=20 ;; esac
+    if [ "$__mdf_d" = 0 ]; then
+        __mdf_r=0
+    elif [ "$__mdf_e" -ge 0 ] && [ "$__mdf_e" -le "$__mdf_p" ]; then
+        __m_nat_rep 0 "$__mdf_e" __mdf_z
+        __mdf_r=$__mdf_s$__mdf_d$__mdf_z
+    elif [ "$__mdf_e" -lt 0 ] && [ "$__mdf_n" -gt $((-__mdf_e)) ]; then
+        __m_nat_split "$__mdf_d" $((-__mdf_e)) __mdf_i __mdf_f
+        __mdf_r=$__mdf_s$__mdf_i.$__mdf_f
+    elif [ "$__mdf_e" -lt 0 ] && [ $((-__mdf_e - __mdf_n)) -le "$__mdf_p" ]; then
+        __m_nat_rep 0 $((-__mdf_e - __mdf_n)) __mdf_z
+        __mdf_r=${__mdf_s}0.$__mdf_z$__mdf_d
+    else
+        __mdf_f=${__mdf_d#?}
+        __mdf_i=${__mdf_d%"$__mdf_f"}
+        [ -z "$__mdf_f" ] || __mdf_i=$__mdf_i.$__mdf_f
+        __mdf_r=$__mdf_s${__mdf_i}e$((__mdf_n - 1 + __mdf_e))
+    fi
+    eval "$4=\$__mdf_r"
+}
+
+__m_dec_fixed() {
+    local __mdx_s=$1 __mdx_d=$2 __mdx_e=$3 __mdx_p=$4 __mdx_i __mdx_f __mdx_z __mdx_k __mdx_m=${SHLIBS_CFG_m_maxdigits:-10000}
+    [ "$__mdx_p" -ge 0 ] || __mdx_p=0
+    [ "$__mdx_p" -le "$__mdx_m" ] && [ $((${#__mdx_d} + __mdx_e)) -le "$__mdx_m" ] || return 1
+    if [ "$__mdx_d" = 0 ]; then
+        __mdx_s= __mdx_i=0 __mdx_f=
+        __m_nat_rep 0 "$__mdx_p" __mdx_f
+    elif [ "$__mdx_e" -ge 0 ]; then
+        __m_nat_rep 0 "$__mdx_e" __mdx_z
+        __mdx_i=$__mdx_d$__mdx_z
+        __m_nat_rep 0 "$__mdx_p" __mdx_f
+    else
+        __mdx_k=$((-__mdx_e))
+        if [ ${#__mdx_d} -gt "$__mdx_k" ]; then
+            __m_nat_split "$__mdx_d" "$__mdx_k" __mdx_i __mdx_f
+        else
+            __m_nat_rep 0 $((__mdx_k - ${#__mdx_d})) __mdx_z
+            __mdx_i=0 __mdx_f=$__mdx_z$__mdx_d
+        fi
+        __m_nat_rep 0 $((__mdx_p - __mdx_k)) __mdx_z
+        __mdx_f=$__mdx_f$__mdx_z
+    fi
+    [ -z "$__mdx_f" ] || __mdx_i=$__mdx_i.$__mdx_f
+    eval "$5=\$__mdx_s\$__mdx_i"
+}
+
+__m_dec_round() {
+    local __mdr_s=$1 __mdr_d=$2 __mdr_e=$3 __mdr_q=$4 __mdr_mode=$5 __mdr_st=$6
+    local __mdr_k __mdr_n=${#2} __mdr_keep __mdr_drop __mdr_f=0 __mdr_rest=0 __mdr_up=0 __mdr_z
+    if [ "$__mdr_d" = 0 ]; then
+        eval "$7= $8=0 $9=0"
+        return 0
+    fi
+    if [ "$__mdr_e" -ge "$__mdr_q" ]; then
+        if [ "$__mdr_st" != 1 ]; then
+            eval "$7=\$__mdr_s $8=\$__mdr_d $9=\$__mdr_e"
+            return 0
+        fi
+        __m_nat_rep 0 $((__mdr_e - __mdr_q)) __mdr_z
+        __mdr_keep=$__mdr_d$__mdr_z __mdr_rest=1
+    else
+        __mdr_k=$((__mdr_q - __mdr_e))
+        if [ "$__mdr_k" -gt "$__mdr_n" ]; then
+            __mdr_keep=0 __mdr_rest=1
+        else
+            __m_nat_split "$__mdr_d" "$__mdr_k" __mdr_keep __mdr_drop
+            __mdr_keep=${__mdr_keep:-0}
+            __mdr_z=${__mdr_drop#?}
+            __mdr_f=${__mdr_drop%"$__mdr_z"}
+            [ -z "$__mdr_z" ] || __mdr_rest=1
+        fi
+        [ "$__mdr_st" != 1 ] || __mdr_rest=1
+    fi
+    case $__mdr_mode in
+        half_even)
+            if [ "$__mdr_f" -gt 5 ] || { [ "$__mdr_f" -eq 5 ] && [ "$__mdr_rest" -eq 1 ]; }; then
+                __mdr_up=1
+            elif [ "$__mdr_f" -eq 5 ]; then
+                case $__mdr_keep in *[13579]) __mdr_up=1 ;; esac
+            fi
+            ;;
+        half_up) [ "$__mdr_f" -lt 5 ] || __mdr_up=1 ;;
+        half_down)
+            if [ "$__mdr_f" -gt 5 ] || { [ "$__mdr_f" -eq 5 ] && [ "$__mdr_rest" -eq 1 ]; }; then __mdr_up=1; fi
+            ;;
+        up) [ "$__mdr_f$__mdr_rest" = 00 ] || __mdr_up=1 ;;
+        down) ;;
+        floor) [ "$__mdr_s" != - ] || [ "$__mdr_f$__mdr_rest" = 00 ] || __mdr_up=1 ;;
+        ceil) [ "$__mdr_s" = - ] || [ "$__mdr_f$__mdr_rest" = 00 ] || __mdr_up=1 ;;
+    esac
+    [ "$__mdr_up" -eq 0 ] || __m_nat_add "$__mdr_keep" 1 __mdr_keep
+    __m_dec_trim "$__mdr_keep" "$__mdr_q" __mdr_d __mdr_e
+    [ "$__mdr_d" != 0 ] || __mdr_s=
+    eval "$7=\$__mdr_s $8=\$__mdr_d $9=\$__mdr_e"
+}
+
+__m_dec_align() {
+    local __mda_e=$2 __mda_z __mda_m=${SHLIBS_CFG_m_maxdigits:-10000}
+    [ "$4" -ge "$__mda_e" ] || __mda_e=$4
+    [ $((${#1} + $2 - __mda_e)) -le "$__mda_m" ] && [ $((${#3} + $4 - __mda_e)) -le "$__mda_m" ] || return 1
+    __m_nat_rep 0 $(($2 - __mda_e)) __mda_z
+    eval "$5=\$1\$__mda_z"
+    __m_nat_rep 0 $(($4 - __mda_e)) __mda_z
+    eval "$6=\$3\$__mda_z $7=\$__mda_e"
+}
+
+__m_dec_add() {
+    local __mdd_a __mdd_b __mdd_e __mdd_c __mdd_s=$1 __mdd_r
+    if [ "$2" = 0 ]; then eval "$7=\$4 $8=\$5 $9=\$6"; return 0; fi
+    if [ "$5" = 0 ]; then eval "$7=\$1 $8=\$2 $9=\$3"; return 0; fi
+    __m_dec_align "$2" "$3" "$5" "$6" __mdd_a __mdd_b __mdd_e || return 1
+    if [ "$1" = "$4" ]; then
+        __m_nat_add "$__mdd_a" "$__mdd_b" __mdd_r
+    else
+        __m_nat_cmp "$__mdd_a" "$__mdd_b" __mdd_c
+        if [ "$__mdd_c" -ge 0 ]; then
+            __m_nat_sub "$__mdd_a" "$__mdd_b" __mdd_r
+        else
+            __m_nat_sub "$__mdd_b" "$__mdd_a" __mdd_r
+            __mdd_s=$4
+        fi
+    fi
+    __m_dec_trim "$__mdd_r" "$__mdd_e" __mdd_r __mdd_e
+    [ "$__mdd_r" != 0 ] || __mdd_s=
+    eval "$7=\$__mdd_s $8=\$__mdd_r $9=\$__mdd_e"
+}
+
+__m_dec_mul() {
+    local __mdm_r __mdm_e __mdm_s=
+    [ $((${#2} + ${#5})) -le "${SHLIBS_CFG_m_maxdigits:-10000}" ] || return 1
+    __m_nat_mul "$2" "$5" __mdm_r
+    [ "$1" = "$4" ] || __mdm_s=-
+    __m_dec_trim "$__mdm_r" $(($3 + $6)) __mdm_r __mdm_e
+    [ "$__mdm_r" != 0 ] || __mdm_s=
+    eval "$7=\$__mdm_s $8=\$__mdm_r $9=\$__mdm_e"
+}
+
+__m_dec_div() {
+    local __mdk_k __mdk_z __mdk_q __mdk_r __mdk_e __mdk_s= __mdk_st=0
+    [ "$5" != 0 ] || return 1
+    if [ "$2" = 0 ]; then eval "$8= $9=0 ${10}=0"; return 0; fi
+    __mdk_k=$(($7 + ${#5} - ${#2} + 1))
+    [ "$__mdk_k" -ge 0 ] || __mdk_k=0
+    __m_nat_rep 0 "$__mdk_k" __mdk_z
+    __m_nat_divmod "$2$__mdk_z" "$5" __mdk_q __mdk_r
+    [ "$__mdk_r" = 0 ] || __mdk_st=1
+    [ "$1" = "$4" ] || __mdk_s=-
+    __m_dec_trim "$__mdk_q" $(($3 - $6 - __mdk_k)) __mdk_q __mdk_e
+    __m_dec_round "$__mdk_s" "$__mdk_q" "$__mdk_e" $((${#__mdk_q} + __mdk_e - $7)) half_even "$__mdk_st" "$8" "$9" "${10}"
+}
+
+__m_dec_cmp() {
+    local __mdc_a=1 __mdc_b=1 __mdc_x=$2 __mdc_y=$5 __mdc_z __mdc_r
+    if [ "$2" = 0 ]; then __mdc_a=0; elif [ "$1" = - ]; then __mdc_a=-1; fi
+    if [ "$5" = 0 ]; then __mdc_b=0; elif [ "$4" = - ]; then __mdc_b=-1; fi
+    if [ "$__mdc_a" -ne "$__mdc_b" ] || [ "$__mdc_a" -eq 0 ]; then
+        if [ "$__mdc_a" -gt "$__mdc_b" ]; then __mdc_r=1; elif [ "$__mdc_a" -lt "$__mdc_b" ]; then __mdc_r=-1; else __mdc_r=0; fi
+    elif [ $((${#2} + $3)) -ne $((${#5} + $6)) ]; then
+        if [ $((${#2} + $3)) -gt $((${#5} + $6)) ]; then __mdc_r=$__mdc_a; else __mdc_r=$((-__mdc_a)); fi
+    else
+        if [ ${#__mdc_x} -lt ${#__mdc_y} ]; then
+            __m_nat_rep 0 $((${#__mdc_y} - ${#__mdc_x})) __mdc_z; __mdc_x=$__mdc_x$__mdc_z
+        elif [ ${#__mdc_y} -lt ${#__mdc_x} ]; then
+            __m_nat_rep 0 $((${#__mdc_x} - ${#__mdc_y})) __mdc_z; __mdc_y=$__mdc_y$__mdc_z
+        fi
+        __m_nat_cmp "$__mdc_x" "$__mdc_y" __mdc_r
+        [ "$__mdc_a" -eq 1 ] || __mdc_r=$((-__mdc_r))
+    fi
+    eval "$7=\$__mdc_r"
+}
+
+# __m_dec_mod S1 D1 E1 S2 D2 E2 FLOOR OS OD OE   the remainder of A / B: with FLOOR 1 it has the
+# sign of B (floored division), with FLOOR 0 the sign of A (truncated division, like shell %).
+# Status 1 for a zero B, or when the common exponent needs more than m.maxdigits digits.
+__m_dec_mod() {
+    local __mdo_a __mdo_b __mdo_e __mdo_q __mdo_r __mdo_s
+    [ "$5" != 0 ] || return 1
+    if [ "$2" = 0 ]; then eval "$8= $9=0 ${10}=0"; return 0; fi
+    __m_dec_align "$2" "$3" "$5" "$6" __mdo_a __mdo_b __mdo_e || return 1
+    __m_nat_divmod "$__mdo_a" "$__mdo_b" __mdo_q __mdo_r
+    __mdo_s=$1
+    if [ "$__mdo_r" != 0 ] && [ "$7" = 1 ] && [ "$1" != "$4" ]; then
+        __m_nat_sub "$__mdo_b" "$__mdo_r" __mdo_r
+        __mdo_s=$4
+    fi
+    __m_dec_trim "$__mdo_r" "$__mdo_e" __mdo_r __mdo_e
+    [ "$__mdo_r" != 0 ] || __mdo_s=
+    eval "$8=\$__mdo_s $9=\$__mdo_r ${10}=\$__mdo_e"
+}
+
+# __m_dec_vargs OUTVAR-VAR COUNT-VAR ARGS...   split the arguments of a function that takes values
+# and an optional OUTVAR: a last argument that is a variable name (no number is one) is the OUTVAR.
+# Status 2 when no value is left.
+__m_dec_vargs() {
+    local __mdv2_o=$1 __mdv2_n=$2 __mdv2_l
+    shift 2
+    [ $# -ge 1 ] || return 2
+    eval "__mdv2_l=\${$#}"
+    if shlibs.isvarname "$__mdv2_l"; then
+        [ $# -ge 2 ] || return 2
+        eval "$__mdv2_o=\$__mdv2_l $__mdv2_n=\$(($# - 1))"
+    else
+        eval "$__mdv2_o= $__mdv2_n=\$#"
+    fi
+}
+
+# Fast paths.  Most calls in scripts have short plain operands (12, -3.25, 0.5), whose whole
+# computation fits one $(( )); these helpers let a public function do that in a few dozen commands
+# instead of the full parse / align / format chain, and fall back to it (status 1) otherwise.
+#
+# They return their results in fixed names that the calling function declares local (dynamic
+# scoping), not through eval: __m_x __m_y __m_f, __m_r, __m_p.  That saves an eval per result.  The
+# names are a contract inside lib/m only: a caller that did not declare them would leave globals.
+#
+# __m_dec_small A B             when A and B are plain decimals ([-]digits[.digits]: no exponent, no
+#                               plus, no leading zero, no bare point) whose integer digits plus the
+#                               longer fraction fit 17 digits: __m_x and __m_y are them as integers
+#                               over 10^__m_f.  Status 1 otherwise, and while m.plain is below 18 (a
+#                               result could then need scientific form).
+# __m_dec_smallfmt R F          __m_r = the integer R over 10^F (F <= 18) in canonical form
+# __m_dec_smallfixed R P        __m_r = the integer R over 10^P with exactly P places, no "-" on zero
+# __m_dec_smallsum N VALUE...   when the first N values are all plain short decimals and their exact
+#                               sum stays within 17 digits: __m_x = the sum as an integer over
+#                               10^__m_f (uses __m_y and __m_p too).  Status 1 otherwise.
+# __m_dec_pow10 K               __m_p = 10^K, for K from 0 to 18
+__m_dec_pow10() {
+    case $1 in
+        0) __m_p=1 ;; 1) __m_p=10 ;; 2) __m_p=100 ;; 3) __m_p=1000 ;; 4) __m_p=10000 ;; 5) __m_p=100000 ;;
+        6) __m_p=1000000 ;; 7) __m_p=10000000 ;; 8) __m_p=100000000 ;; 9) __m_p=1000000000 ;;
+        10) __m_p=10000000000 ;; 11) __m_p=100000000000 ;; 12) __m_p=1000000000000 ;;
+        13) __m_p=10000000000000 ;; 14) __m_p=100000000000000 ;; 15) __m_p=1000000000000000 ;;
+        16) __m_p=10000000000000000 ;; 17) __m_p=100000000000000000 ;; 18) __m_p=1000000000000000000 ;;
+        *) return 1 ;;
+    esac
+}
+
+__m_dec_small() {
+    local __mdq_a=${1#-} __mdq_b=${2#-} __mdq_ia __mdq_fa= __mdq_ib __mdq_fb=
+    # a result has at most 17 padding zeros: plain only while m.plain is 18 or more
+    case ${SHLIBS_CFG_m_plain:-20} in 1[89]|[23456789][0123456789]|[123456789][0123456789][0123456789]*) ;; *) return 1 ;; esac
+    case $__mdq_a in ''|*[!0123456789.]*|*.*.*|.*|*.|0[0123456789]*) return 1 ;; esac
+    case $__mdq_b in ''|*[!0123456789.]*|*.*.*|.*|*.|0[0123456789]*) return 1 ;; esac
+    [ ${#__mdq_a} -le 18 ] && [ ${#__mdq_b} -le 18 ] || return 1
+    case $__mdq_a in *.*) __mdq_ia=${__mdq_a%.*} __mdq_fa=${__mdq_a#*.} ;; *) __mdq_ia=$__mdq_a ;; esac
+    case $__mdq_b in *.*) __mdq_ib=${__mdq_b%.*} __mdq_fb=${__mdq_b#*.} ;; *) __mdq_ib=$__mdq_b ;; esac
+    while [ ${#__mdq_fa} -lt ${#__mdq_fb} ]; do __mdq_fa=${__mdq_fa}0; done
+    while [ ${#__mdq_fb} -lt ${#__mdq_fa} ]; do __mdq_fb=${__mdq_fb}0; done
+    [ $((${#__mdq_ia} + ${#__mdq_fa})) -le 17 ] && [ $((${#__mdq_ib} + ${#__mdq_fb})) -le 17 ] || return 1
+    __mdq_a=$__mdq_ia$__mdq_fa __mdq_b=$__mdq_ib$__mdq_fb
+    __mdq_a=${__mdq_a#"${__mdq_a%%[!0]*}"} __mdq_b=${__mdq_b#"${__mdq_b%%[!0]*}"}
+    case $1 in -*) __m_x=-${__mdq_a:-0} ;; *) __m_x=${__mdq_a:-0} ;; esac
+    case $2 in -*) __m_y=-${__mdq_b:-0} ;; *) __m_y=${__mdq_b:-0} ;; esac
+    __m_f=${#__mdq_fa}
+}
+
+__m_dec_smallfmt() {
+    local __mdh_r=$1 __mdh_s= __mdh_x __mdh_i __m_p
+    case $__mdh_r in -*) __mdh_s=- __mdh_r=${__mdh_r#-} ;; esac
+    if [ "$__mdh_r" = 0 ]; then __m_r=0; return 0; fi
+    if [ "$2" = 0 ]; then __m_r=$__mdh_s$__mdh_r; return 0; fi
+    __m_dec_pow10 "$2"
+    __mdh_i=$((__mdh_r / __m_p))
+    __mdh_x=$(( (__mdh_r % __m_p) + __m_p ))
+    __mdh_x=${__mdh_x#1}
+    __mdh_x=${__mdh_x%"${__mdh_x##*[!0]}"}
+    [ -z "$__mdh_x" ] || __mdh_i=$__mdh_i.$__mdh_x
+    __m_r=$__mdh_s$__mdh_i
+}
+
+__m_dec_smallfixed() {
+    local __mdy_r=$1 __mdy_s= __mdy_x __m_p
+    case $__mdy_r in -*) __mdy_s=- __mdy_r=${__mdy_r#-} ;; esac
+    [ "$__mdy_r" != 0 ] || __mdy_s=
+    if [ "$2" = 0 ]; then __m_r=$__mdy_s$__mdy_r; return 0; fi
+    __m_dec_pow10 "$2"
+    __mdy_x=$(( (__mdy_r % __m_p) + __m_p ))
+    __m_r=$__mdy_s$((__mdy_r / __m_p)).${__mdy_x#1}
+}
+
+__m_dec_smallsum() {
+    local __mds_n=$1 __mds_i=0 __mds_v __mds_a=0 __mds_f=0
+    shift
+    while [ "$__mds_i" -lt "$__mds_n" ]; do
+        __mds_i=$((__mds_i + 1))
+        eval "__mds_v=\${$__mds_i}"
+        __m_dec_small "$__mds_v" 0 || return 1
+        if [ "$__m_f" -gt "$__mds_f" ]; then
+            [ $((${#__mds_a} + __m_f - __mds_f)) -le 17 ] || return 1
+            __m_dec_pow10 $((__m_f - __mds_f))
+            __mds_a=$((__mds_a * __m_p)) __mds_f=$__m_f
+        elif [ "$__m_f" -lt "$__mds_f" ]; then
+            [ $((${#__m_x} + __mds_f - __m_f)) -le 17 ] || return 1
+            __m_dec_pow10 $((__mds_f - __m_f))
+            __m_x=$((__m_x * __m_p))
+        fi
+        __mds_a=$((__mds_a + __m_x))
+        [ ${#__mds_a} -le 17 ] || return 1
+    done
+    __m_x=$__mds_a __m_f=$__mds_f
+}

@@ -1,0 +1,41 @@
+# lib/m: one math library: exact decimals (m.*), integers of any size (m.int.*), fixed-width
+# integers (m.fix.*) and IEEE binary floats (m.float.*).  See lib/m/DESIGN.md.
+
+# --- decimals: tests and conversions ---
+shlibs.import m.isvalid
+shlibs.import m.isint
+shlibs.import m.normalize
+shlibs.import m.cmp
+shlibs.import m.abs
+shlibs.import m.neg
+shlibs.import m.sign
+
+# --- decimals: arithmetic ---
+shlibs.import m.add
+shlibs.import m.sub
+shlibs.import m.mul
+shlibs.import m.div
+shlibs.import m.mod
+shlibs.import m.rem
+shlibs.import m.pow
+shlibs.import m.sqrt
+
+# --- decimals: rounding ---
+shlibs.import m.round
+shlibs.import m.quantize
+shlibs.import m.roundsig
+shlibs.import m.floor
+shlibs.import m.ceil
+shlibs.import m.trunc
+
+# --- decimals: ranges and aggregates ---
+shlibs.import m.clamp
+shlibs.import m.min
+shlibs.import m.max
+shlibs.import m.sum
+shlibs.import m.average
+
+# --- the other families ---
+shlibs.import m.int
+shlibs.import m.fix
+shlibs.import m.float

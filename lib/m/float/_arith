@@ -1,0 +1,158 @@
+shlibs.import m.float._out
+
+# m.float._arith: __m_flt_arith OP FMT A [B] [OUTVAR], the arithmetic of m.float (internals).
+#
+# OP is add, sub, mul, div (two values) or sqrt, neg, abs (one).  Results are correctly rounded
+# (to nearest, ties to even) and follow IEEE 754 for zeros, infinities and NaN: 1 / 0 is inf,
+# 0 / 0 and sqrt(-1) are nan, x - x is +0, sqrt(-0) is -0.  None of those is an error: the status is
+# 0 for any valid input.  The result is written in the form of A: shortest decimal for a decimal A,
+# hex-float for a hex-float A, 0x bits for 0x bits, so a chain of operations on bits or hex-floats
+# never converts to decimal.  Public names are aliases with OP filled in.
+#
+# Every operation works on the unpacked (sign, significand, exponent) in shell arithmetic, no
+# m._nat: add aligns with three guard bits and jams the bits shifted out into the lowest one; mul
+# multiplies exactly (f64: 27-bit and 26-bit halves, a 106-bit product in two words, cut to 58 bits
+# with a sticky bit); div is long division, 62 - P quotient bits per step; sqrt is the bit-pair
+# square root, its remainder staying below 2^(P+5).  __m_flt_round then rounds once.
+__m_flt_arith() {
+    local __mfa_op=$1 __mfa_f=$2 __mfa_o __mfa_p __mfa_n __mfa_x __mfa_w __mfa_bi
+    local __mfa_ca __mfa_sa __mfa_ma __mfa_ea __mfa_fa __mfa_cb __mfa_sb=0 __mfa_mb=0 __mfa_eb=0 __mfa_fb
+    local __mfa_c __mfa_s __mfa_m __mfa_e __mfa_d __mfa_t __mfa_q __mfa_r __mfa_k __mfa_st __mfa_i __mfa_h
+    local __mfa_a0 __mfa_a1 __mfa_b0 __mfa_b1 __mfa_lo __mfa_hi
+    shift 2
+    case $__mfa_op in
+        sqrt|neg|abs) [ $# -ge 1 ] && [ $# -le 2 ] || return 2; __mfa_o=$2 ;;
+        *) [ $# -ge 2 ] && [ $# -le 3 ] || return 2; __mfa_o=$3 ;;
+    esac
+    [ -z "$__mfa_o" ] || shlibs.isvarname "$__mfa_o" || return 2
+    __m_dec_clear "$__mfa_o"
+    __m_flt_format "$__mfa_f" __mfa_p __mfa_n __mfa_x __mfa_w __mfa_bi || return 2
+    __m_flt_in "$__mfa_f" "$1" __mfa_ca __mfa_sa __mfa_ma __mfa_ea __mfa_fa || return 2
+    case $__mfa_op in
+        sqrt|neg|abs) ;;
+        *) __m_flt_in "$__mfa_f" "$2" __mfa_cb __mfa_sb __mfa_mb __mfa_eb __mfa_fb || return 2 ;;
+    esac
+    __mfa_c=$__mfa_ca __mfa_s=$__mfa_sa __mfa_m=$__mfa_ma __mfa_e=$__mfa_ea
+    case $__mfa_op in
+        neg) [ "$__mfa_c" = q ] || __mfa_s=$((1 - __mfa_s)) ;;
+        abs) __mfa_s=0 ;;
+        sub|add)
+            if [ "$__mfa_op" = sub ] && [ "$__mfa_cb" != q ]; then __mfa_sb=$((1 - __mfa_sb)); fi
+            if [ "$__mfa_ca" = q ] || [ "$__mfa_cb" = q ]; then __mfa_c=q
+            elif [ "$__mfa_ca" = i ]; then [ "$__mfa_cb" != i ] || [ "$__mfa_sa" = "$__mfa_sb" ] || __mfa_c=q
+            elif [ "$__mfa_cb" = i ]; then __mfa_c=i __mfa_s=$__mfa_sb
+            elif [ "$__mfa_ca" = z ]; then
+                __mfa_c=$__mfa_cb __mfa_s=$__mfa_sb __mfa_m=$__mfa_mb __mfa_e=$__mfa_eb
+                [ "$__mfa_cb" != z ] || __mfa_s=$((__mfa_sa & __mfa_sb))
+            elif [ "$__mfa_cb" != z ]; then
+                __mfa_ma=$((__mfa_ma << 3)) __mfa_ea=$((__mfa_ea - 3))
+                __mfa_mb=$((__mfa_mb << 3)) __mfa_eb=$((__mfa_eb - 3))
+                if [ "$__mfa_ea" -lt "$__mfa_eb" ]; then
+                    __mfa_t=$__mfa_ma __mfa_ma=$__mfa_mb __mfa_mb=$__mfa_t
+                    __mfa_t=$__mfa_ea __mfa_ea=$__mfa_eb __mfa_eb=$__mfa_t
+                    __mfa_t=$__mfa_sa __mfa_sa=$__mfa_sb __mfa_sb=$__mfa_t
+                fi
+                __mfa_d=$((__mfa_ea - __mfa_eb))
+                if [ "$__mfa_d" -ge 62 ]; then
+                    __mfa_mb=$((__mfa_mb != 0))
+                elif [ "$__mfa_d" -gt 0 ]; then
+                    __mfa_mb=$(( (__mfa_mb >> __mfa_d) | ((__mfa_mb & ((1 << __mfa_d) - 1)) != 0) ))
+                fi
+                if [ "$__mfa_sa" = "$__mfa_sb" ]; then __mfa_m=$((__mfa_ma + __mfa_mb)) __mfa_s=$__mfa_sa
+                elif [ "$__mfa_ma" -ge "$__mfa_mb" ]; then __mfa_m=$((__mfa_ma - __mfa_mb)) __mfa_s=$__mfa_sa
+                else __mfa_m=$((__mfa_mb - __mfa_ma)) __mfa_s=$__mfa_sb
+                fi
+                [ "$__mfa_m" -ne 0 ] || __mfa_s=0
+                __m_flt_round "$__mfa_s" "$__mfa_m" "$__mfa_ea" 0 "$__mfa_p" "$__mfa_n" "$__mfa_x" __mfa_c __mfa_s __mfa_m __mfa_e
+            fi
+            ;;
+        mul)
+            __mfa_s=$((__mfa_sa ^ __mfa_sb))
+            if [ "$__mfa_ca" = q ] || [ "$__mfa_cb" = q ]; then __mfa_c=q
+            elif [ "$__mfa_ca$__mfa_cb" = iz ] || [ "$__mfa_ca$__mfa_cb" = zi ]; then __mfa_c=q
+            elif [ "$__mfa_ca" = i ] || [ "$__mfa_cb" = i ]; then __mfa_c=i
+            elif [ "$__mfa_ca" = z ] || [ "$__mfa_cb" = z ]; then __mfa_c=z
+            else
+                __mfa_e=$((__mfa_ea + __mfa_eb))
+                if [ "$__mfa_p" -le 30 ]; then
+                    __mfa_m=$((__mfa_ma * __mfa_mb))
+                else
+                    __mfa_a1=$((__mfa_ma >> 27)) __mfa_a0=$((__mfa_ma & 134217727))
+                    __mfa_b1=$((__mfa_mb >> 27)) __mfa_b0=$((__mfa_mb & 134217727))
+                    __mfa_t=$(( (__mfa_a1 * __mfa_b0) + (__mfa_a0 * __mfa_b1) ))
+                    __mfa_lo=$(( (__mfa_a0 * __mfa_b0) + ((__mfa_t & 134217727) << 27) ))
+                    __mfa_hi=$(( (__mfa_a1 * __mfa_b1) + (__mfa_t >> 27) + (__mfa_lo >> 54) ))
+                    __mfa_lo=$(( __mfa_lo & 18014398509481983 ))
+                    if [ "$__mfa_hi" -eq 0 ]; then
+                        __mfa_m=$__mfa_lo
+                    else
+                        __m_flt_bitlen "$__mfa_hi" __mfa_h
+                        __mfa_k=$((__mfa_h - 4))
+                        if [ "$__mfa_k" -le 0 ]; then
+                            __mfa_m=$(( (__mfa_hi << 54) | __mfa_lo ))
+                        else
+                            __mfa_m=$(( (__mfa_hi << (54 - __mfa_k)) | (__mfa_lo >> __mfa_k) | ((__mfa_lo & ((1 << __mfa_k) - 1)) != 0) ))
+                            __mfa_e=$((__mfa_e + __mfa_k))
+                        fi
+                    fi
+                fi
+                __m_flt_round "$__mfa_s" "$__mfa_m" "$__mfa_e" 0 "$__mfa_p" "$__mfa_n" "$__mfa_x" __mfa_c __mfa_s __mfa_m __mfa_e
+            fi
+            ;;
+        div)
+            __mfa_s=$((__mfa_sa ^ __mfa_sb))
+            if [ "$__mfa_ca" = q ] || [ "$__mfa_cb" = q ]; then __mfa_c=q
+            elif [ "$__mfa_ca$__mfa_cb" = ii ] || [ "$__mfa_ca$__mfa_cb" = zz ]; then __mfa_c=q
+            elif [ "$__mfa_ca" = i ] || [ "$__mfa_cb" = z ]; then __mfa_c=i
+            elif [ "$__mfa_ca" = z ] || [ "$__mfa_cb" = i ]; then __mfa_c=z
+            else
+                __m_flt_norm "$__mfa_ma" "$__mfa_ea" "$__mfa_p" __mfa_ma __mfa_ea
+                __m_flt_norm "$__mfa_mb" "$__mfa_eb" "$__mfa_p" __mfa_mb __mfa_eb
+                __mfa_k=$((__mfa_p + 3)) __mfa_h=$((62 - __mfa_p))
+                __mfa_q=$((__mfa_ma / __mfa_mb)) __mfa_r=$((__mfa_ma % __mfa_mb)) __mfa_i=$__mfa_k
+                while [ "$__mfa_i" -gt 0 ]; do
+                    [ "$__mfa_h" -le "$__mfa_i" ] || __mfa_h=$__mfa_i
+                    __mfa_r=$((__mfa_r << __mfa_h))
+                    __mfa_q=$(( (__mfa_q << __mfa_h) | (__mfa_r / __mfa_mb) ))
+                    __mfa_r=$((__mfa_r % __mfa_mb))
+                    __mfa_i=$((__mfa_i - __mfa_h))
+                done
+                __mfa_m=$(( __mfa_q | (__mfa_r != 0) ))
+                __m_flt_round "$__mfa_s" "$__mfa_m" $((__mfa_ea - __mfa_eb - __mfa_k)) 0 "$__mfa_p" "$__mfa_n" "$__mfa_x" __mfa_c __mfa_s __mfa_m __mfa_e
+            fi
+            ;;
+        sqrt)
+            if [ "$__mfa_c" = q ] || [ "$__mfa_c" = z ]; then :
+            elif [ "$__mfa_s" = 1 ]; then __mfa_c=q
+            elif [ "$__mfa_c" = n ]; then
+                __m_flt_norm "$__mfa_m" "$__mfa_e" "$__mfa_p" __mfa_m __mfa_e
+                if [ $((__mfa_e % 2)) -ne 0 ]; then __mfa_m=$((__mfa_m << 1)) __mfa_e=$((__mfa_e - 1)); fi
+                __mfa_k=$(((__mfa_p + 5) / 2))
+                __m_flt_bitlen "$__mfa_m" __mfa_t
+                __mfa_i=$(((__mfa_t + (2 * __mfa_k) + 1) / 2))
+                __mfa_q=0 __mfa_r=0
+                while [ "$__mfa_i" -gt 0 ]; do
+                    __mfa_i=$((__mfa_i - 1))
+                    __mfa_d=$(((2 * __mfa_i) - (2 * __mfa_k)))
+                    if [ "$__mfa_d" -ge 0 ]; then __mfa_t=$(((__mfa_m >> __mfa_d) & 3)); else __mfa_t=0; fi
+                    __mfa_r=$(( (__mfa_r << 2) | __mfa_t ))
+                    __mfa_t=$(( (__mfa_q << 2) | 1 ))
+                    if [ "$__mfa_r" -ge "$__mfa_t" ]; then __mfa_r=$((__mfa_r - __mfa_t)) __mfa_q=$(( (__mfa_q << 1) | 1 ))
+                    else __mfa_q=$((__mfa_q << 1)); fi
+                done
+                __mfa_m=$(( __mfa_q | (__mfa_r != 0) ))
+                __m_flt_round 0 "$__mfa_m" $(((__mfa_e - (2 * __mfa_k)) / 2)) 0 "$__mfa_p" "$__mfa_n" "$__mfa_x" __mfa_c __mfa_s __mfa_m __mfa_e
+            fi
+            ;;
+    esac
+    __m_flt_emit "$__mfa_f" "$__mfa_fa" "$__mfa_c" "$__mfa_s" "$__mfa_m" "$__mfa_e" __mfa_r
+    shlibs.retvar "$__mfa_o" "$__mfa_r"
+}
+
+# __m_flt_norm M E P OM OE   shift a subnormal significand up to P bits (value unchanged)
+__m_flt_norm() {
+    local __mfm_m=$1 __mfm_e=$2 __mfm_l
+    __m_flt_bitlen "$__mfm_m" __mfm_l
+    if [ "$__mfm_l" -lt "$3" ]; then __mfm_m=$((__mfm_m << ($3 - __mfm_l))) __mfm_e=$((__mfm_e - ($3 - __mfm_l))); fi
+    eval "$4=\$__mfm_m $5=\$__mfm_e"
+}

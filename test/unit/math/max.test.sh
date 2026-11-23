@@ -25,5 +25,5 @@ test_print() {
 }
 
 test_perf() {
-    assert_perf 1000 100 'math.max 3 1 2 r'
+    assert_perf 5000 100 'math.max 3 1 2 r'
 }

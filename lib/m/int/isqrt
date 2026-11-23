@@ -1,0 +1,30 @@
+shlibs.import m.int._int
+
+# m.int.isqrt X [OUTVAR]   the largest integer whose square is not above X >= 0 (8 gives 2, 9 gives
+# 3), of any size.  Status 0; 1 for a negative X, or more than m.maxdigits digits; 2 when X is not
+# an integer, for wrong arguments or a bad OUTVAR.  OUTVAR is emptied unless the status is 0.
+# Every shell: Newton's method in shell arithmetic up to 18 digits, on m._nat past that.
+__m_int_isqrt() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    # fast path: a plain integer literal of up to 18 digits, rooted in shell arithmetic
+    local __m_r
+    case $1 in
+        0|[123456789]*)
+            case $1 in *[!0123456789]*) ;; *)
+                if [ ${#1} -le 18 ]; then
+                    __m_nat_isqrt18 "$1" __m_r
+                    shlibs.retvar "$2" "$__m_r"
+                    return
+                fi
+                ;;
+            esac
+            ;;
+    esac
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    __m_dec_clear "$2"
+    local __miq_s __miq_d
+    __m_int_parse "$1" __miq_s __miq_d || return $?
+    [ "$__miq_s" != - ] || return 1
+    __m_nat_isqrt "$__miq_d" __miq_d
+    shlibs.retvar "$2" "$__miq_d"
+}

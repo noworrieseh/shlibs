@@ -1,0 +1,31 @@
+shlibs.import m._dec
+
+# m.average VALUE... [OUTVAR]   the mean of the values: their exact sum divided by their count, rounded as
+# m.div rounds (m.average 1 2 is 1.5, m.average 1 2 2 is 1.666666666666667).
+# A last argument that is a variable name is the OUTVAR (no number is a name).
+# Status 0; 1 when the sum would need more than m.maxdigits digits; 2 when a value is not a
+# number, for a bad m.digits setting, for no value or a bad OUTVAR.  OUTVAR emptied unless 0.
+__m_average() {
+    local __mav_o __mav_n __mav_i=1 __mav_v __mav_s __mav_d __mav_e __mav_s2 __mav_d2 __mav_e2 __mav_c __mav_r
+    __m_dec_vargs __mav_o __mav_n "$@" || return 2
+    # fast path: short plain values whose mean is exact in the same places (2 4 6, 1.5 2.5)
+    local __m_x __m_y __m_f __m_r __m_p
+    if __m_dec_smallsum "$__mav_n" "$@" && [ $((__m_x % __mav_n)) -eq 0 ]; then
+        __m_dec_smallfmt $((__m_x / __mav_n)) "$__m_f"
+        shlibs.retvar "$__mav_o" "$__m_r"
+        return
+    fi
+    __m_dec_clear "$__mav_o"
+    __mav_s= __mav_d=0 __mav_e=0
+    __m_dec_digits __mav_c || return 2
+    while [ "$__mav_i" -le "$__mav_n" ]; do
+        eval "__mav_v=\${$__mav_i}"
+        __m_dec_parse "$__mav_v" __mav_s2 __mav_d2 __mav_e2 || return 2
+        __m_dec_add "$__mav_s" "$__mav_d" "$__mav_e" "$__mav_s2" "$__mav_d2" "$__mav_e2" __mav_s __mav_d __mav_e || return 1
+        __mav_i=$((__mav_i + 1))
+    done
+    __m_dec_trim "$__mav_n" 0 __mav_d2 __mav_e2
+    __m_dec_div "$__mav_s" "$__mav_d" "$__mav_e" "" "$__mav_d2" "$__mav_e2" "$__mav_c" __mav_s __mav_d __mav_e
+    __m_dec_fmt "$__mav_s" "$__mav_d" "$__mav_e" __mav_r
+    shlibs.retvar "$__mav_o" "$__mav_r"
+}

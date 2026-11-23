@@ -1,0 +1,32 @@
+shlibs.import m.fix._fix
+
+# m.fix._conv: range limits and conversions shared by m.fix.from, cast, sat, min and max (internals)
+#
+# __m_fix_limits BITS SIGNED LO HI   the type's lowest and highest value as decimal text
+# __m_fix_any BITS SIGNED X S D      X as an integer of any size: S "" or "-", D a natural.  0x hex
+#                                    is the type's bit pattern (at most BITS/4 digits); anything
+#                                    else is an m decimal with an integer value.  Status 2 when X is
+#                                    neither, 1 when it has more than m.maxdigits digits.
+__m_fix_limits() {
+    case $1 in
+        64) if [ "$2" = 1 ]; then eval "$3=-9223372036854775808 $4=9223372036854775807"; else eval "$3=0 $4=18446744073709551615"; fi ;;
+        *) if [ "$2" = 1 ]; then eval "$3=\$((-(1 << ($1 - 1)))) $4=\$(((1 << ($1 - 1)) - 1))"; else eval "$3=0 $4=\$(((1 << $1) - 1))"; fi ;;
+    esac
+}
+
+__m_fix_any() {
+    local __mfy_w __mfy_s __mfy_d __mfy_e __mfy_z
+    case $3 in
+        0x*|0X*)
+            __m_fix_in "$1" "$2" "$3" __mfy_w || return 2
+            __m_fix_out "$1" "$2" "$__mfy_w" __mfy_d
+            case $__mfy_d in -*) eval "$4=- $5=\${__mfy_d#-}" ;; *) eval "$4= $5=\$__mfy_d" ;; esac
+            return 0
+            ;;
+    esac
+    __m_dec_parse "$3" __mfy_s __mfy_d __mfy_e || return 2
+    [ "$__mfy_e" -ge 0 ] || return 2
+    [ $((${#__mfy_d} + __mfy_e)) -le "${SHLIBS_CFG_m_maxdigits:-10000}" ] || return 1
+    __m_nat_rep 0 "$__mfy_e" __mfy_z
+    eval "$4=\$__mfy_s $5=\$__mfy_d\$__mfy_z"
+}
