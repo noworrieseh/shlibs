@@ -93,6 +93,41 @@ test_script_keeps_its_first_lines_and_loses_the_loader() {
     esac
 }
 
+# names from a library's __aliases__ table (lib/m/__aliases__): the table and the modules its rows need
+# come into the bundle, and the bundle makes only the names imported, as shlibs.import does
+test_table_names_are_bundled() {
+    __xt_shell
+    cat > "$TEST_DIR/tbl" <<EOF
+#!/bin/sh
+. "$TEST_ROOT/shlibs"
+shlibs.import m.i32.add m.fix
+m.i32.add 5 7 r; printf '%s ' "\$r"
+m.fix.add_wrap i16 32767 1 r; printf '%s ' "\$r"
+if alias m.u8.add >/dev/null 2>&1; then echo extra; else echo only; fi
+EOF
+    run 'shlibs.export "$TEST_DIR/tbl" "$XT_SHELL" "$TEST_DIR/tbl.x"'
+    assert_eq 0 "$RC"
+    assert_empty "$ERR"
+    run 'HOME=/nonexistent "$TEST_SHELL_CMD" "$TEST_DIR/tbl.x"'
+    assert_eq "12 -32768 only" "$OUTL" "$ERR"
+}
+
+test_whole_table_library_is_bundled() {
+    __xt_shell
+    cat > "$TEST_DIR/all" <<EOF
+#!/bin/sh
+. "$TEST_ROOT/shlibs"
+shlibs.import m
+m.u8.add_wrap 250 10 r; printf '%s ' "\$r"
+m.f32.add 0.1 0.2 r; printf '%s\n' "\$r"
+EOF
+    run 'shlibs.export "$TEST_DIR/all" "$XT_SHELL" "$TEST_DIR/all.x"'
+    assert_eq 0 "$RC"
+    assert_empty "$ERR"
+    run 'HOME=/nonexistent "$TEST_SHELL_CMD" "$TEST_DIR/all.x"'
+    assert_eq "4 0.3" "$OUTL" "$ERR"
+}
+
 test_library_files_read_as_data_are_bundled() {
     # cmd.curl reads its usage from lib/cmd/curl with docopt.read
     __xt_shell

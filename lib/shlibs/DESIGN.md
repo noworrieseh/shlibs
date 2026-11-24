@@ -150,6 +150,46 @@ shlibs does not load docopt.
 also follows a symlink in the last component. It now handles a bare file name and reports a missing
 directory on stderr with status 1 (it used zsh's `print`).
 
+## Names from a table: `__aliases__`
+
+Some public names are only an alias for one function with arguments filled in (`m.i32.add` is
+`__m_fix_arith add chk i32`). A file per name would be hundreds of one-line modules, each needing a
+test. Instead a library may hold a table, `lib/LIB/__aliases__`:
+
+```
+T = i8 i16 i32 i64 u8 u16 u32 u64       # values of the placeholder {T}
+m.fix.add_wrap  m.fix._arith  __m_fix_arith add wrap
+m.{T}.add       m.fix._arith  __m_fix_arith add chk {T}
+```
+
+Each row is NAME, NEEDS and TARGET. It makes `alias NAME='TARGET'` after `shlibs.import NEEDS` (`-`
+for none). A placeholder makes one row per value. The table is called `__aliases__`, like `__init__`: a
+file of the library, not a module. Nothing imports it (its rows are read with `read`), and the export
+walk skips `__*__` files when it brings in a whole directory. Its name differs from the loader's code
+file lib/shlibs/_aliases, which export scans as code.
+
+**Only what is imported is made.** `shlibs.import` falls back to the table only for a name that has
+no file (lib/shlibs/import, after the file test). It uses the table of the nearest library above the
+name, and tries an exact row first, then the names under it:
+
+- `shlibs.import m.i32.add` makes one alias.
+- `shlibs.import m.i32` makes the m.i32.* names.
+- A library's `__init__` makes its share with `shlibs.aliases LIB [PREFIX]`: `m/__init__` makes
+  every row, and `m/fix/__init__` makes `shlibs.aliases m m.fix`.
+
+A name made this way is an alias, so a later import skips it, as it skips any loaded module. A
+name that exists already is kept.
+
+**Cost.** An exact name is matched without expanding its placeholder: the value is read from the
+name, using the text around `{T}`. The prefix mode skips rows whose fixed text cannot match. The
+file is read with `read` from disk, or from the bundle's text, with no subshell. In bash 5, one m
+name takes about 1.6 ms once its module is loaded. All 572 m names take about 69 ms, or 39 ms when
+they all exist already (lib/m/DESIGN.md, Names).
+
+Code: lib/shlibs/_aliases (`__shlibs_aliases_rows`, `__shlibs_aliases_scan`,
+`__shlibs_aliases_import`, `__shlibs_aliases_find`) and lib/shlibs/aliases. Tests:
+test/unit/shlibs/aliases.test.sh (a fixture table in TEST_DIR) and test/unit/m/names.test.sh.
+
 ## Standalone scripts: `shlibs export`
 
 ```sh
@@ -173,6 +213,14 @@ cannot be: it is reported on stderr, and at run time it says "not in this bundle
 that is handled is a library `__init__` that imports its modules in a loop (`data.map`, `time`,
 `version`): such a library brings in its whole directory. `lib/shlibs/import`, `install` and `bundled`
 are not copied: the runtime defines them.
+
+**Table names.** An imported name with no file that a library's `__aliases__` declares brings in
+that table, as text read through `shlibs.bundled`, and the NEEDS modules of the rows it matches.
+`m.i32.add` brings in only m.fix._arith and what that imports. A library brings in its table and
+what all its rows need. A library below one with a table, such as m.fix, brings in the rows under
+its name. The bundle's `shlibs.import` falls back to the table as the loader does, so it makes the
+same names. The one computed import in lib/shlibs/_aliases (`shlibs.import "$2"`, a row's NEEDS) is
+not reported, because the walk follows the rows instead.
 
 **How it loads.** Each file is a single-quoted string, `__shlibs_bundle_tN`, found by its path under
 lib/ (`__shlibs_bundle_id`, a generated `case`). `shlibs.import` resolves a name as lib/shlibs/import
@@ -204,7 +252,8 @@ its file under `SHLIBS_LIB`, which a bundle's code has none of). Files outside l
 and `--help` takes about 0.2 s (`./curl --help` about 0.15 s: two parses of each file, the assignment and the eval); export takes about 1.5 s.
 
 Tests: `test/unit/shlibs/export.test.sh` (each test exports for the shell under test, runs the bundle
-with `HOME=/nonexistent`, and compares a script with its bundle), `bundled.test.sh`.
+with `HOME=/nonexistent`, and compares a script with its bundle; two tests bundle m table names),
+`bundled.test.sh`.
 
 ## Known bugs (marked `xfail_on` in test/unit/shlibs)
 

@@ -1,0 +1,16 @@
+shlibs.import shlibs._aliases
+
+# shlibs.aliases LIB [PREFIX]   make the names LIB's table (lib/LIB/__aliases__) declares: all of them,
+# or those equal to PREFIX or under it.  A library's __init__ calls it for its share, so that
+# `shlibs.import LIB` gives every name (lib/m/__init__: shlibs.aliases m; lib/m/fix/__init__:
+# shlibs.aliases m m.fix).  Names that exist already are kept; each row's NEEDS module is imported
+# first.  The table format is in lib/shlibs/_aliases.
+# Status 0; 1 when LIB has no table, or no name matched; 2 for wrong arguments.
+__shlibs_aliases() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    if [ $# -eq 1 ]; then
+        __shlibs_aliases_rows "$1" "$1" all make
+    else
+        __shlibs_aliases_rows "$1" "$2" prefix make
+    fi
+}

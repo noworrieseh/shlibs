@@ -1,5 +1,0 @@
-shlibs.import m.fix._fast
-
-# m.fix.neg_fast TYPE A OUTVAR   -A, wrapping, on a shell word, with no checks at all (see
-# m.fix._fast).  Wrong input gives a wrong answer, not an error.  The checked function is m.fix.neg_wrap.
-SHLIBS_ALIAS='__m_fix_fast1 neg_wrap'

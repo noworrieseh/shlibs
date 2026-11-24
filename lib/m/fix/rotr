@@ -1,8 +1,0 @@
-shlibs.import m.fix._bits
-
-# m.fix.rotr TYPE X N [OUTVAR]   X rotated right by N bits.
-# TYPE is i8 i16 i32 i64 u8 u16 u32 u64; a value is a decimal integer literal in the type's
-# range or 0x and its bit pattern (see lib/m/DESIGN.md).
-# Status 0; 2 for an unknown TYPE, a value that is not of the type, a bad count, wrong arguments
-# or a bad OUTVAR.  The function is __m_fix_bit in m.fix._bits, with OP filled in by this alias.
-SHLIBS_ALIAS='__m_fix_bit rotr'

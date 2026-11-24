@@ -1,0 +1,180 @@
+# shlibs._aliases: names a library declares in a table rather than in files (internals of the loader)
+#
+# A library directory may hold a table, __aliases__ (lib/m/__aliases__), of public names that have no file
+# of their own: each is an alias for a function call with some arguments already filled in
+# (m.i32.add is __m_fix_arith add chk i32).  The table is read only when a name is imported that has
+# no file, and only the names imported are made: `shlibs.import m.i32.add` makes that one alias,
+# `shlibs.import m.i32` the names under m.i32, and a library's __init__ makes its share with
+# shlibs.aliases.  A name made from a table is skipped by later imports like any loaded module (its
+# alias exists).
+#
+# Table lines (fields separated by spaces):
+#   NAME NEEDS TARGET...   the alias NAME for TARGET (the rest of the line), made after the module
+#                          NEEDS is imported (- for none)
+#   VAR = WORD...          the values of the placeholder {VAR} (letters, digits and _)
+#   # ...                  a comment; empty lines are skipped
+# NAME, NEEDS and TARGET may use one placeholder, any number of times, declared on an earlier line:
+# the row is one alias per value (m.{T}.add with T = i8 ... u64).
+#
+# __shlibs_aliases_text PATH OUT       the table's text: from the bundle when this is one
+#                                      (shlibs.bundled), else read from disk; status 1 when none
+# __shlibs_aliases_rows LIB WANT MODE ACTION [OUT]
+#                                      go through LIB's table (LIB a library: m, data.map) for the names
+#                                      WANT: MODE exact (that name), prefix (WANT and the names under
+#                                      it) or all.  ACTION make: create them, importing NEEDS first;
+#                                      list: OUT = their NEEDS modules, space-separated (shlibs.export).
+#                                      Status 0 when a row matched, 1 when none or no table
+# __shlibs_aliases_import NAME         the loader's fallback for a NAME with no file: the table of the
+#                                      nearest library above NAME, an exact row first, else the names
+#                                      under NAME.  Status 1 when no table has it
+# __shlibs_aliases_find NAME LIBOUT    the nearest library above NAME that has a table; status 1: none
+
+__shlibs_aliases_text() {
+    local __sat_l __sat_t=
+    if shlibs.bundled "$1" "$2"; then return 0; fi
+    [ -f "$1" ] || return 1
+    while IFS= read -r __sat_l || [ -n "$__sat_l" ]; do
+        __sat_t="$__sat_t$__sat_l
+"
+    done < "$1"
+    eval "$2=\$__sat_t"
+}
+
+# __shlibs_aliases_path LIB OUT   lib.sub -> $SHLIBS_LIB/lib/sub/__aliases__
+__shlibs_aliases_path() {
+    local __sap_r=$1 __sap_p=
+    while :; do
+        case $__sap_r in
+            *.*) __sap_p=$__sap_p${__sap_r%%.*}/ __sap_r=${__sap_r#*.} ;;
+            *) __sap_p=$__sap_p$__sap_r; break ;;
+        esac
+    done
+    eval "$2=\$SHLIBS_LIB/\$__sap_p/__aliases__"
+}
+
+# __shlibs_aliases_sub TEXT VAR VALUE OUT   TEXT with every {VAR} replaced by VALUE
+__shlibs_aliases_sub() {
+    local __sas_t=$1
+    while :; do
+        case $__sas_t in
+            *"{$2}"*) __sas_t=${__sas_t%%"{$2}"*}$3${__sas_t#*"{$2}"} ;;
+            *) break ;;
+        esac
+    done
+    eval "$4=\$__sas_t"
+}
+
+# __shlibs_aliases_one NAME NEEDS TARGET ACTION LISTVAR   make or list one row
+__shlibs_aliases_one() {
+    if [ "$4" = list ]; then
+        [ "$2" = - ] || eval "$5=\"\$$5 \$2\""
+        return 0
+    fi
+    alias "$1" >/dev/null 2>&1 && return 0
+    [ "$2" = - ] || shlibs.import "$2"
+    alias "$1=$3"
+}
+
+__shlibs_aliases_rows() {
+    local __sar_path __sar_text
+    __shlibs_aliases_path "$1" __sar_path
+    # read from disk directly; a bundle has the table as text (shlibs.bundled)
+    if [ -f "$__sar_path" ]; then
+        __shlibs_aliases_scan "$2" "$3" "$4" "${5-}" < "$__sar_path"
+    elif shlibs.bundled "$__sar_path" __sar_text; then
+        __shlibs_aliases_scan "$2" "$3" "$4" "${5-}" <<SHLIBS_ALIASES_EOF
+$__sar_text
+SHLIBS_ALIASES_EOF
+    else
+        return 1
+    fi
+}
+
+# __shlibs_aliases_scan WANT MODE ACTION OUT   the table on standard input: the work of
+# __shlibs_aliases_rows (one function for both sources)
+__shlibs_aliases_scan() {
+    local __sar_want=$1 __sar_mode=$2 __sar_act=$3 __sar_hit=1
+    local __sar_name __sar_needs __sar_tgt __sar_var __sar_vals __sar_val __sar_x __sar_n __sar_g __sar_list=
+    while read -r __sar_name __sar_needs __sar_tgt; do
+        case $__sar_name in ''|'#'*) continue ;; esac
+        if [ "$__sar_needs" = '=' ]; then
+            case $__sar_name in *[!A-Za-z0-9_]*) continue ;; esac
+            eval "local __sar_V_$__sar_name=\$__sar_tgt"
+            continue
+        fi
+        case $__sar_name in
+            *'{'*'}'*)
+                __sar_var=${__sar_name#*'{'}
+                __sar_var=${__sar_var%%'}'*}
+                case $__sar_var in ''|*[!A-Za-z0-9_]*) continue ;; esac
+                eval "__sar_vals=\${__sar_V_$__sar_var-}"
+                # the text around the placeholder decides most rows without trying every value: an
+                # exact WANT must start and end with it, and the value is what is left between
+                __sar_x=${__sar_name%%'{'*}
+                __sar_g=${__sar_name#*'}'}
+                case $__sar_mode in
+                    exact)
+                        case $__sar_want in "$__sar_x"*"$__sar_g") ;; *) continue ;; esac
+                        __sar_val=${__sar_want#"$__sar_x"}
+                        __sar_val=${__sar_val%"$__sar_g"}
+                        case " $__sar_vals " in *" $__sar_val "*) __sar_vals=$__sar_val ;; *) continue ;; esac
+                        ;;
+                    prefix)
+                        case $__sar_x in "$__sar_want"*) ;; *) case $__sar_want in "$__sar_x"*) ;; *) continue ;; esac ;; esac
+                        ;;
+                esac
+                ;;
+            *)
+                __sar_var= __sar_vals=-
+                case $__sar_mode in
+                    exact) [ "$__sar_name" = "$__sar_want" ] || continue ;;
+                    prefix) case $__sar_name in "$__sar_want"|"$__sar_want".*) ;; *) continue ;; esac ;;
+                esac
+                ;;
+        esac
+        while [ -n "$__sar_vals" ]; do
+            __sar_val=${__sar_vals%% *}
+            case $__sar_vals in *' '*) __sar_vals=${__sar_vals#* } ;; *) __sar_vals= ;; esac
+            [ -n "$__sar_val" ] || continue
+            if [ -n "$__sar_var" ]; then
+                __shlibs_aliases_sub "$__sar_name" "$__sar_var" "$__sar_val" __sar_x
+            else
+                __sar_x=$__sar_name
+            fi
+            case $__sar_mode in
+                exact) [ "$__sar_x" = "$__sar_want" ] || continue ;;
+                prefix) case $__sar_x in "$__sar_want"|"$__sar_want".*) ;; *) continue ;; esac ;;
+            esac
+            if [ -n "$__sar_var" ]; then
+                __shlibs_aliases_sub "$__sar_needs" "$__sar_var" "$__sar_val" __sar_n
+                __shlibs_aliases_sub "$__sar_tgt" "$__sar_var" "$__sar_val" __sar_g
+            else
+                __sar_n=$__sar_needs __sar_g=$__sar_tgt
+            fi
+            __shlibs_aliases_one "$__sar_x" "$__sar_n" "$__sar_g" "$__sar_act" __sar_list || return 1
+            __sar_hit=0
+            [ "$__sar_mode" != exact ] || break 2
+        done
+    done
+    [ "$__sar_act" != list ] || [ -z "$4" ] || eval "$4=\$__sar_list"
+    return $__sar_hit
+}
+
+__shlibs_aliases_find() {
+    local __saf_l=$1 __saf_p __saf_t
+    while :; do
+        case $__saf_l in *.*) __saf_l=${__saf_l%.*} ;; *) return 1 ;; esac
+        __shlibs_aliases_path "$__saf_l" __saf_p
+        if [ -f "$__saf_p" ] || shlibs.bundled "$__saf_p" __saf_t; then
+            eval "$2=\$__saf_l"
+            return 0
+        fi
+    done
+}
+
+__shlibs_aliases_import() {
+    local __sai_l
+    __shlibs_aliases_find "$1" __sai_l || return 1
+    __shlibs_aliases_rows "$__sai_l" "$1" exact make && return 0
+    __shlibs_aliases_rows "$__sai_l" "$1" prefix make
+}

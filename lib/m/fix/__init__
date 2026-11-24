@@ -1,34 +1,13 @@
-# lib/m/fix: fixed-width integers i8 ... u64 (see lib/m/DESIGN.md)
+# lib/m/fix: fixed-width integers i8 ... u64 (see lib/m/DESIGN.md).  The modules with a file of
+# their own are imported here; the operations and their _wrap, _sat and _fast variants are names in
+# lib/m/__aliases__, made by shlibs.aliases (only the m.fix ones: m.i32.add and the other typed names
+# come with shlibs.import m, or one at a time).
 
-shlibs.import m.fix.add
-shlibs.import m.fix.add_wrap
-shlibs.import m.fix.add_sat
-shlibs.import m.fix.sub
-shlibs.import m.fix.sub_wrap
-shlibs.import m.fix.sub_sat
-shlibs.import m.fix.mul
-shlibs.import m.fix.mul_wrap
-shlibs.import m.fix.mul_sat
-shlibs.import m.fix.neg
-shlibs.import m.fix.neg_wrap
-shlibs.import m.fix.neg_sat
-shlibs.import m.fix.abs
-shlibs.import m.fix.abs_wrap
-shlibs.import m.fix.abs_sat
-shlibs.import m.fix.div
-shlibs.import m.fix.rem
-shlibs.import m.fix.and
-shlibs.import m.fix.or
-shlibs.import m.fix.xor
-shlibs.import m.fix.not
-shlibs.import m.fix.shl
-shlibs.import m.fix.shr
-shlibs.import m.fix.rotl
-shlibs.import m.fix.rotr
-shlibs.import m.fix.popcount
-shlibs.import m.fix.clz
-shlibs.import m.fix.ctz
-shlibs.import m.fix.bswap
+shlibs.import m.fix._fix
+shlibs.import m.fix._arith
+shlibs.import m.fix._bits
+shlibs.import m.fix._expr
+shlibs.import m.fix._fast
 shlibs.import m.fix.from
 shlibs.import m.fix.cast
 shlibs.import m.fix.sat
@@ -40,15 +19,4 @@ shlibs.import m.fix.toword
 shlibs.import m.fix.fromword
 shlibs.import m.fix.wordfix
 shlibs.import m.fix.expr
-shlibs.import m.fix.add_fast
-shlibs.import m.fix.sub_fast
-shlibs.import m.fix.mul_fast
-shlibs.import m.fix.and_fast
-shlibs.import m.fix.or_fast
-shlibs.import m.fix.xor_fast
-shlibs.import m.fix.shl_fast
-shlibs.import m.fix.shr_fast
-shlibs.import m.fix.rotl_fast
-shlibs.import m.fix.rotr_fast
-shlibs.import m.fix.neg_fast
-shlibs.import m.fix.not_fast
+shlibs.aliases m m.fix

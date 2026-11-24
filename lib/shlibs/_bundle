@@ -88,7 +88,8 @@ __shlibs_bundle_source() {
 # module whose alias exists (except a bootstrapped one, replaced once); a library runs its __init__;
 # a module is FUNC.<SHLIBS_SHELL_INT>, or FUNC when there is none or it fails (a .bash file returns 1
 # in a bash too old for it), and gets the alias NAME for __lib_func (or the SHLIBS_ALIAS its file
-# sets).  Status 1 when NAME is not in the bundle or its file fails.
+# sets); a name with no file comes from its library's __aliases__ table, as outside a bundle.  Status 1
+# when NAME is not in the bundle or its file fails.
 __shlibs_bundle_import() {
     local __sbi_p= __sbi_f= __sbi_r=$1 __sbi_n=
     if alias "$1" >/dev/null 2>&1; then
@@ -118,6 +119,11 @@ __shlibs_bundle_import() {
     if __shlibs_bundle_id "$__sbi_p" __sbi_n; then
         __shlibs_bundle_register "$__sbi_p" "$1" "$__sbi_f"
         return
+    fi
+    # no file: a name a library's __aliases__ table declares (lib/shlibs/_aliases), which reads the
+    # table from the bundle through shlibs.bundled
+    if command -v __shlibs_aliases_import >/dev/null 2>&1 && __shlibs_aliases_import "$1"; then
+        return 0
     fi
     printf 'shlibs.import: %s is not in this bundle\n' "$1" >&2
     return 1

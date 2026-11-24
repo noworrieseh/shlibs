@@ -39,3 +39,7 @@ shlibs.import m.average
 shlibs.import m.int
 shlibs.import m.fix
 shlibs.import m.float
+
+# --- every name of lib/m/__aliases__: with the families above, the typed m.i8 ... m.u64 and m.f16 ...
+# m.f64 names (shlibs.import m is the one import that makes them all)
+shlibs.aliases m

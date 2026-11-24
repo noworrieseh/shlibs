@@ -1,0 +1,129 @@
+# lib/m/__aliases__: the public names of lib/m that have no file of their own (format: lib/shlibs/_aliases).
+# shlibs.import of one of them makes just that alias; lib/m/fix/__init__ and lib/m/float/__init__ make
+# the m.fix.* and m.float.* rows, lib/m/__init__ all of them.  See lib/m/DESIGN.md, "Names".
+
+T = i8 i16 i32 i64 u8 u16 u32 u64
+F = f16 bf16 f32 f64
+
+# ---- m.fix: the operation's variants, one implementation each (TYPE is the first argument)
+m.fix.add          m.fix._arith  __m_fix_arith add chk
+m.fix.add_wrap     m.fix._arith  __m_fix_arith add wrap
+m.fix.add_sat      m.fix._arith  __m_fix_arith add sat
+m.fix.sub          m.fix._arith  __m_fix_arith sub chk
+m.fix.sub_wrap     m.fix._arith  __m_fix_arith sub wrap
+m.fix.sub_sat      m.fix._arith  __m_fix_arith sub sat
+m.fix.mul          m.fix._arith  __m_fix_arith mul chk
+m.fix.mul_wrap     m.fix._arith  __m_fix_arith mul wrap
+m.fix.mul_sat      m.fix._arith  __m_fix_arith mul sat
+m.fix.neg          m.fix._arith  __m_fix_arith neg chk
+m.fix.neg_wrap     m.fix._arith  __m_fix_arith neg wrap
+m.fix.neg_sat      m.fix._arith  __m_fix_arith neg sat
+m.fix.abs          m.fix._arith  __m_fix_arith abs chk
+m.fix.abs_wrap     m.fix._arith  __m_fix_arith abs wrap
+m.fix.abs_sat      m.fix._arith  __m_fix_arith abs sat
+m.fix.div          m.fix._arith  __m_fix_arith div chk
+m.fix.rem          m.fix._arith  __m_fix_arith rem chk
+m.fix.and          m.fix._bits   __m_fix_bit and
+m.fix.or           m.fix._bits   __m_fix_bit or
+m.fix.xor          m.fix._bits   __m_fix_bit xor
+m.fix.not          m.fix._bits   __m_fix_bit not
+m.fix.shl          m.fix._bits   __m_fix_bit shl
+m.fix.shr          m.fix._bits   __m_fix_bit shr
+m.fix.rotl         m.fix._bits   __m_fix_bit rotl
+m.fix.rotr         m.fix._bits   __m_fix_bit rotr
+m.fix.popcount     m.fix._bits   __m_fix_bit popcount
+m.fix.clz          m.fix._bits   __m_fix_bit clz
+m.fix.ctz          m.fix._bits   __m_fix_bit ctz
+m.fix.bswap        m.fix._bits   __m_fix_bit bswap
+m.fix.add_fast     m.fix._fast   __m_fix_fast2 add_wrap
+m.fix.sub_fast     m.fix._fast   __m_fix_fast2 sub_wrap
+m.fix.mul_fast     m.fix._fast   __m_fix_fast2 mul_wrap
+m.fix.and_fast     m.fix._fast   __m_fix_fast2 and
+m.fix.or_fast      m.fix._fast   __m_fix_fast2 or
+m.fix.xor_fast     m.fix._fast   __m_fix_fast2 xor
+m.fix.shl_fast     m.fix._fast   __m_fix_fast2 shl
+m.fix.shr_fast     m.fix._fast   __m_fix_fast2 shr
+m.fix.rotl_fast    m.fix._fast   __m_fix_fast2 rotl
+m.fix.rotr_fast    m.fix._fast   __m_fix_fast2 rotr
+m.fix.neg_fast     m.fix._fast   __m_fix_fast1 neg_wrap
+m.fix.not_fast     m.fix._fast   __m_fix_fast1 not
+
+# ---- m.float: the operations (FMT is the first argument)
+m.float.add        m.float._arith  __m_flt_arith add
+m.float.sub        m.float._arith  __m_flt_arith sub
+m.float.mul        m.float._arith  __m_flt_arith mul
+m.float.div        m.float._arith  __m_flt_arith div
+m.float.sqrt       m.float._arith  __m_flt_arith sqrt
+m.float.neg        m.float._arith  __m_flt_arith neg
+m.float.abs        m.float._arith  __m_flt_arith abs
+m.float.tobits     m.float._conv   __m_flt_conv bits
+m.float.todec      m.float._conv   __m_flt_conv dec
+m.float.tohex      m.float._conv   __m_flt_conv hex
+m.float.exact      m.float._conv   __m_flt_conv exact
+m.float.class      m.float._conv   __m_flt_conv class
+
+# ---- typed names: m.i32.add A B is m.fix.add i32 A B, m.f64.add A B is m.float.add f64 A B
+m.{T}.add          m.fix._arith  __m_fix_arith add chk {T}
+m.{T}.add_wrap     m.fix._arith  __m_fix_arith add wrap {T}
+m.{T}.add_sat      m.fix._arith  __m_fix_arith add sat {T}
+m.{T}.sub          m.fix._arith  __m_fix_arith sub chk {T}
+m.{T}.sub_wrap     m.fix._arith  __m_fix_arith sub wrap {T}
+m.{T}.sub_sat      m.fix._arith  __m_fix_arith sub sat {T}
+m.{T}.mul          m.fix._arith  __m_fix_arith mul chk {T}
+m.{T}.mul_wrap     m.fix._arith  __m_fix_arith mul wrap {T}
+m.{T}.mul_sat      m.fix._arith  __m_fix_arith mul sat {T}
+m.{T}.neg          m.fix._arith  __m_fix_arith neg chk {T}
+m.{T}.neg_wrap     m.fix._arith  __m_fix_arith neg wrap {T}
+m.{T}.neg_sat      m.fix._arith  __m_fix_arith neg sat {T}
+m.{T}.abs          m.fix._arith  __m_fix_arith abs chk {T}
+m.{T}.abs_wrap     m.fix._arith  __m_fix_arith abs wrap {T}
+m.{T}.abs_sat      m.fix._arith  __m_fix_arith abs sat {T}
+m.{T}.div          m.fix._arith  __m_fix_arith div chk {T}
+m.{T}.rem          m.fix._arith  __m_fix_arith rem chk {T}
+m.{T}.and          m.fix._bits   __m_fix_bit and {T}
+m.{T}.or           m.fix._bits   __m_fix_bit or {T}
+m.{T}.xor          m.fix._bits   __m_fix_bit xor {T}
+m.{T}.not          m.fix._bits   __m_fix_bit not {T}
+m.{T}.shl          m.fix._bits   __m_fix_bit shl {T}
+m.{T}.shr          m.fix._bits   __m_fix_bit shr {T}
+m.{T}.rotl         m.fix._bits   __m_fix_bit rotl {T}
+m.{T}.rotr         m.fix._bits   __m_fix_bit rotr {T}
+m.{T}.popcount     m.fix._bits   __m_fix_bit popcount {T}
+m.{T}.clz          m.fix._bits   __m_fix_bit clz {T}
+m.{T}.ctz          m.fix._bits   __m_fix_bit ctz {T}
+m.{T}.bswap        m.fix._bits   __m_fix_bit bswap {T}
+m.{T}.add_fast     m.fix._fast   __m_fix_fast2 add_wrap {T}
+m.{T}.sub_fast     m.fix._fast   __m_fix_fast2 sub_wrap {T}
+m.{T}.mul_fast     m.fix._fast   __m_fix_fast2 mul_wrap {T}
+m.{T}.and_fast     m.fix._fast   __m_fix_fast2 and {T}
+m.{T}.or_fast      m.fix._fast   __m_fix_fast2 or {T}
+m.{T}.xor_fast     m.fix._fast   __m_fix_fast2 xor {T}
+m.{T}.shl_fast     m.fix._fast   __m_fix_fast2 shl {T}
+m.{T}.shr_fast     m.fix._fast   __m_fix_fast2 shr {T}
+m.{T}.rotl_fast    m.fix._fast   __m_fix_fast2 rotl {T}
+m.{T}.rotr_fast    m.fix._fast   __m_fix_fast2 rotr {T}
+m.{T}.neg_fast     m.fix._fast   __m_fix_fast1 neg_wrap {T}
+m.{T}.not_fast     m.fix._fast   __m_fix_fast1 not {T}
+m.{T}.from         m.fix.from      __m_fix_from {T}
+m.{T}.cast         m.fix.cast      __m_fix_cast {T}
+m.{T}.sat          m.fix.sat       __m_fix_sat {T}
+m.{T}.min          m.fix.min       __m_fix_min {T}
+m.{T}.max          m.fix.max       __m_fix_max {T}
+m.{T}.isvalid      m.fix.isvalid   __m_fix_isvalid {T}
+m.{T}.tohex        m.fix.tohex     __m_fix_tohex {T}
+m.{T}.toword       m.fix.toword    __m_fix_toword {T}
+m.{T}.fromword     m.fix.fromword  __m_fix_fromword {T}
+m.{F}.add          m.float._arith  __m_flt_arith add {F}
+m.{F}.sub          m.float._arith  __m_flt_arith sub {F}
+m.{F}.mul          m.float._arith  __m_flt_arith mul {F}
+m.{F}.div          m.float._arith  __m_flt_arith div {F}
+m.{F}.sqrt         m.float._arith  __m_flt_arith sqrt {F}
+m.{F}.neg          m.float._arith  __m_flt_arith neg {F}
+m.{F}.abs          m.float._arith  __m_flt_arith abs {F}
+m.{F}.tobits       m.float._conv   __m_flt_conv bits {F}
+m.{F}.todec        m.float._conv   __m_flt_conv dec {F}
+m.{F}.tohex        m.float._conv   __m_flt_conv hex {F}
+m.{F}.exact        m.float._conv   __m_flt_conv exact {F}
+m.{F}.class        m.float._conv   __m_flt_conv class {F}
+m.{F}.cmp          m.float.cmp     __m_float_cmp {F}
+m.{F}.isvalid      m.float.isvalid __m_float_isvalid {F}

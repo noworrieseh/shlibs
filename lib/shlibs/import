@@ -118,6 +118,12 @@ __shlibs_import() {
 			fi
 		fi
 		if [ ! -e "${LIBPATH}" ]; then
+            # no file: a name a library declares in its __aliases__ table (lib/shlibs/_aliases), once
+            # that code is loaded
+            if command -v __shlibs_aliases_import >/dev/null 2>&1 && __shlibs_aliases_import "${LIB}"; then
+                shift
+                continue
+            fi
             shlibs.log "Unknown library: $LIB"
             shift
             continue

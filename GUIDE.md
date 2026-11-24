@@ -285,6 +285,11 @@ A module is one public function, `lib.func`, in `lib/<lib>/<func>`.
 - **Another public name:** set `SHLIBS_ALIAS=__other` in the file to make the alias point elsewhere
   (`data.map.declare` → `__data_map_global`). An alias can even expand to shell code (`data.map.local` is
   `local -A`), when the code has to run in the caller.
+- **Many names for one function:** when names differ only in the arguments filled in (`m.i32.add` is
+  `__m_fix_arith add chk i32`), write rows in the library's `__aliases__` table, not one-line files:
+  `m.{T}.add  m.fix._arith  __m_fix_arith add chk {T}`. `shlibs.import` makes only the names imported,
+  and the library's `__init__` makes them all with `shlibs.aliases LIB` (lib/shlibs/DESIGN.md). One test
+  file covers the table (test/unit/m/names.test.sh).
 - **Loading:** add the module to its library's `__init__`, and describe it in that library's
   `DESIGN.md`.
 - **Tests:** give it a `test/unit/<lib>/<func>.test.sh` that covers every status and the shells'

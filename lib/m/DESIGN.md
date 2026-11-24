@@ -162,20 +162,60 @@ lib/m/
   float/        _flt (formats, rounding, pack/unpack, decimal and hex-float input),
                 _out (shortest, exact, hex-float output), _arith (__m_flt_arith), _conv
                 (__m_flt_conv); the public names
+  __aliases__   the names that have no file: the m.fix and m.float variants and the typed
+                m.i8 ... m.u64 and m.f16 ... m.f64 names (Names, below)
 ```
 
 There are no per-shell variants: every file is the portable default, measured in all four shells.
 
-**One implementation per operation, aliases for the variants.** `m.fix.add`, `m.fix.add_wrap` and
-`m.fix.add_sat` are three one-line files whose `SHLIBS_ALIAS` is `'__m_fix_arith add chk'`,
-`'__m_fix_arith add wrap'` and `'__m_fix_arith add sat'`. The loader already makes `alias
-NAME="$SHLIBS_ALIAS"`, and an alias is text substitution, so `m.fix.add_wrap i8 127 1 r` runs
-`__m_fix_arith add wrap i8 127 1 r`. There is no wrapper call and no run-time dispatch on the name.
-`m.float.add` and its siblings (`'__m_flt_arith add'`), the bitwise operations (`'__m_fix_bit
-rotl'`) and the float conversions (`'__m_flt_conv dec'`) work the same way. The TYPE or FMT stays an
-argument, read with one `case` per call (about a microsecond). Typed names such as `m.i32.add` or
-`m.f64.add` could be added later as more stubs of the same kind (`SHLIBS_ALIAS='__m_fix_arith add
-chk i32'`): they would cost nothing at run time, but each one is a module that needs its own test.
+## Names
+
+**One implementation per operation; the names are a table.** Every variant of an operation is an
+alias for one function with some arguments filled in: `m.fix.add_wrap` is `__m_fix_arith add wrap`,
+`m.i32.add` is `__m_fix_arith add chk i32`, `m.f64.sqrt` is `__m_flt_arith sqrt f64`. An alias is
+text substitution, so `m.i32.add 5 7 r` runs `__m_fix_arith add chk i32 5 7 r`: no wrapper call and
+no run-time dispatch on the name. The TYPE or FMT is read with one `case` per call (about a
+microsecond).
+
+These names have no files. They are rows of `lib/m/__aliases__`, read by the loader
+(lib/shlibs/_aliases, format there):
+
+```
+T = i8 i16 i32 i64 u8 u16 u32 u64
+F = f16 bf16 f32 f64
+m.fix.add_wrap   m.fix._arith  __m_fix_arith add wrap
+m.{T}.add        m.fix._arith  __m_fix_arith add chk {T}
+m.{F}.add        m.float._arith __m_flt_arith add {F}
+```
+
+The second field is the module the function lives in, imported before the alias is made. A row
+with `{T}` is one name per type.
+
+Only what is imported is made:
+
+| import | names made | bash 5 |
+|---|---|---:|
+| `shlibs.import m.i32.add` | m.i32.add (and the modules it needs) | 3 ms |
+| `shlibs.import m.i32` | the 50 m.i32.* names | 28 ms |
+| `shlibs.import m.fix` | the m.fix.* functions and names, no typed ones | 26 ms |
+| `shlibs.import m.float` | the m.float.* functions and names, no typed ones | 19 ms |
+| `shlibs.import m` | everything: 456 typed names and the other 116 | 121 ms |
+
+`m/__init__` ends with `shlibs.aliases m` (every row), `m/fix/__init__` with `shlibs.aliases m
+m.fix` and `m/float/__init__` with `shlibs.aliases m m.float`. Of the 121 ms for `m`, about 69 are
+the table (39 when every name exists already) and the rest loading files. Once its module is
+loaded, one more name costs about 1.6 ms.
+
+The typed names, for each T: the m.fix arithmetic and bit operations with their `_wrap`, `_sat`
+and `_fast` variants (add ... bswap, add_fast ... not_fast), and from, cast, sat, min, max, isvalid,
+tohex, toword, fromword. For each F: add, sub, mul, div, sqrt, neg, abs, tobits, todec, tohex,
+exact, class, cmp, isvalid. `m.fix.expr` and `m.fix.wordfix` take more than a type, so they have no
+typed names.
+
+`shlibs export` follows the table: a script that imports `m.i32.add` gets the table and the modules
+that row needs, and the bundle makes the same names the script would (lib/shlibs/DESIGN.md).
+test/unit/m/names.test.sh checks that every row is made by `shlibs.import m`, that its function is
+loaded, and that a single import makes a single name.
 
 ## Representation and techniques
 
@@ -243,8 +283,8 @@ templates in `lib/m/fix/_expr` (`__m_fix_template`), and used three ways:
   operand of the next. Operands may contain only letters, digits, `_`, spaces and arithmetic
   operators (no `$`, backquote, `[` or quotes), so nothing in them expands when the caller
   evaluates the result.
-- **The `_fast` variants evaluate them cached.** `m.fix.add_fast` and its siblings are alias stubs
-  onto `__m_fix_fast2` / `__m_fix_fast1`. The template for OP and TYPE, on the names `__mfx_a` and
+- **The `_fast` variants evaluate them cached.** `m.fix.add_fast` and its siblings are table names
+  (Names) for `__m_fix_fast2` / `__m_fix_fast1`. The template for OP and TYPE, on the names `__mfx_a` and
   `__mfx_b`, is built on the first call and kept in `__M_FIX_E_<OP>_<TYPE>` (`__m_fix_cached`), so a
   call is one lookup, one `$(( ))` and one assignment: about 20 to 28 us, against 120 to 240 us for
   the checked functions. They follow the shlibs `_fast` convention: words in, words out, nothing
@@ -487,5 +527,5 @@ Before the vectors were cut down to their present size, larger runs passed in al
   `m.float.fma`; `nextup`, `nextdown`, `frexp`, `ldexp`; float `tobytes` / `frombytes` (meanwhile,
   `m.float.tobits` with `data.bytes.fromhex`).
 - **Smaller pieces:** the decimal contexts `dec32` / `dec64` / `dec128`; `m.lerp`, `m.percent`,
-  `m.median`; data.array input to the variadic functions; typed alias names (`m.i32.add`).
+  `m.median`; data.array input to the variadic functions.
 - **Out of scope for now:** `sin`, `cos`, `log` and `exp`.

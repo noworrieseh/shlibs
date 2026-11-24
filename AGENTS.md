@@ -112,7 +112,7 @@ change, and update it in the same change. This file only holds what applies to e
 | net.ip | IP addresses as data: `net.ip.tohex` (the canonical bytes of an IPv4 or IPv6 address, as hex) | `lib/net/ip/DESIGN.md` |
 | data.list | Lisp-style lists on top of `array.*` (`data.list.car`, `data.list.cdr`; `lisp.*` removed) | `lib/data/list/DESIGN.md` |
 | math | integer and decimal arithmetic without processes: `math.round`, `floor`, `ceil`, `trunc`, `abs`, `sign`, `isint`, `modulo`, `clamp`, `clamp01`, `inrange`, `lerp`, `percent`, `sum`, `average`, `median`, `min`, `max`, `gcd`, `lcm`, `pow`, `sqrt`; fixed-point helpers in `lib/math/_common` | `lib/math/DESIGN.md` |
-| m | one math library, pure shell: exact decimals (`m.add`, `div` to `m.digits` significant digits, `round`, `quantize`, `pow`, `sqrt` ...), integers of any size (`m.int.div`, `mod`, `gcd`, `powmod`, `isqrt`), fixed-width i8..u64 with checked, `_wrap` and `_sat` arithmetic, bit operations and 64-bit shell words (`m.fix.add_wrap i8 127 1`, `m.fix.toword u64 ...`), unchecked word `_fast` variants and `m.fix.expr` (the formulas as arithmetic text, for crypto-style inline `$(( ))`), IEEE 754 f16/bf16/f32/f64 (`m.float.add f64 0.1 0.2`, `tobits`, shortest `todec`); kernels in `lib/m/_nat` and `_dec`; independent of `lib/math` and `lib/data/float` | `lib/m/DESIGN.md` |
+| m | one math library, pure shell: exact decimals (`m.add`, `div` to `m.digits` significant digits, `round`, `quantize`, `pow`, `sqrt` ...), integers of any size (`m.int.div`, `mod`, `gcd`, `powmod`, `isqrt`), fixed-width i8..u64 with checked, `_wrap` and `_sat` arithmetic, bit operations and 64-bit shell words (`m.fix.add_wrap i8 127 1`, `m.fix.toword u64 ...`), unchecked word `_fast` variants and `m.fix.expr` (the formulas as arithmetic text, for crypto-style inline `$(( ))`), IEEE 754 f16/bf16/f32/f64 (`m.float.add f64 0.1 0.2`, `tobits`, shortest `todec`); typed names from `lib/m/__aliases__` (`m.i32.add`, `m.u64.rotl_fast`, `m.f64.sqrt`), made only when imported; kernels in `lib/m/_nat` and `_dec`; independent of `lib/math` and `lib/data/float` | `lib/m/DESIGN.md` |
 | validate | portable predicates for text values: IP addresses and CIDRs, netmasks, MAC/EUI-64, DNS names, email, URI/URL, UUID, ports, numbers, hex, Base64/Base64url, booleans, Luhn and credit cards; status-only, no processes, helpers in `lib/validate/_common` | `lib/validate/DESIGN.md` |
 | json | JSON documents: `json.parse` / `json.read` text into a named document, `json.get` `set` `delete` `has` `type` `keys` `length` by a jq-like path (`.a[0]["b.c"]`, `[-1]`, `[]` to append), `json.get` always gives a json var (a reference to the slot, sharing the storage), `json.value` a scalar's text, `json.copy` a deep copy, `json.dump` / `json.write` compact or pretty (`-p`, `-i N`, `--tab`), `json.new`, `json.free`, `json.isdoc` (status 0 for a document or valid reference; `net.requests -j` uses it), `json.lasterror` (failures are logged with `log.error`; this gives the last message); containers kept by `lib/json/_store` (one `data.map`/`data.array` per container, in zsh one map per document) | `lib/json/DESIGN.md` |
 
@@ -137,6 +137,11 @@ shlibs.import array path str.trim     # a whole library, or one module
   exists, otherwise the plain `func` (the portable default).
 - A library directory has an `__init__` that imports its modules. A module file may
   set `SHLIBS_ALIAS` to name a different function.
+- A name with no file may be a row of its library's table, `lib/<lib>/__aliases__` (lib/m has one):
+  `NAME NEEDS TARGET`, with placeholders such as `m.{T}.add`. Importing the name makes only that
+  alias, and importing a prefix (`m.i32`) makes the names under it. `shlibs.aliases LIB [PREFIX]` in an
+  `__init__` makes the library's share. `shlibs export` bundles the table and what the rows need.
+  Details: lib/shlibs/DESIGN.md, "Names from a table".
 - **Imports go at the top of a script.** Public names are aliases, and an alias only
   exists for code parsed after the import. A library that calls another module's
   alias inside a function must import that module first (this was the cause of the

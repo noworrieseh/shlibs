@@ -1,3 +1,4 @@
+shlibs.import shlibs._aliases
 shlibs.import fs.file.read
 shlibs.import fs.file.write
 shlibs.import fs.file.list
@@ -21,6 +22,8 @@ shlibs.import str.replaceall
 #
 # Which modules: those named by `shlibs.import` in SOURCE, then in each file brought in, recursively,
 # with the files a library file sources (`. "${SHLIBS_LIB}/..."`) or reads ("$SHLIBS_LIB/cmd/curl").
+# A name with no file that a library's __aliases__ table declares brings in the table and the modules
+# its rows need; a library brings in its table and what all of its rows need (lib/shlibs/_aliases).
 # Files are chosen for SHELL as shlibs.import chooses them: FUNC.SHELL and FUNC, which it falls back to
 # when FUNC.SHELL fails (so a bash bundle runs in every bash, 3.2 to 5).  An import whose name is only known when it runs (`shlibs.import "$x"`)
 # cannot be followed: it is reported on stderr, and the bundle says "not in this bundle" if it is
@@ -91,6 +94,21 @@ __shlibs_export() {
                 __sx_seenm="$__sx_seenm$__sx_mod "
                 __shlibs_export_path "$__sx_mod" __sx_p
                 if [ -d "$__sx_lib/$__sx_p" ]; then
+                    if [ -f "$__sx_lib/$__sx_p/__aliases__" ]; then
+                        # the library's names table, and what all its rows need: its __init__ may
+                        # make them all (shlibs.aliases)
+                        __sx_q="$__sx_q f:$__sx_p/__aliases__"
+                        if __shlibs_aliases_rows "$__sx_mod" "$__sx_mod" all list __sx_w; then
+                            __shlibs_export_queue m "$__sx_w" __sx_q
+                        fi
+                    elif __shlibs_aliases_find "$__sx_mod" __sx_r &&
+                         __shlibs_aliases_rows "$__sx_r" "$__sx_mod" prefix list __sx_w; then
+                        # a library under one with a table (m.fix in lib/m/__aliases__): the table,
+                        # and what the rows under its name need
+                        __shlibs_export_path "$__sx_r" __sx_e
+                        __sx_q="$__sx_q f:$__sx_e/__aliases__"
+                        __shlibs_export_queue m "$__sx_w" __sx_q
+                    fi
                     if [ -f "$__sx_lib/$__sx_p/__init__" ]; then
                         __sx_q="$__sx_q f:$__sx_p/__init__"
                     else
@@ -101,6 +119,13 @@ __shlibs_export() {
                     # .bash file in a bash too old for it returns 1)
                     [ ! -f "$__sx_lib/$__sx_p.$__sx_shell" ] || __sx_q="$__sx_q f:$__sx_p.$__sx_shell"
                     [ ! -f "$__sx_lib/$__sx_p" ] || __sx_q="$__sx_q f:$__sx_p"
+                elif __shlibs_aliases_find "$__sx_mod" __sx_r && { __shlibs_aliases_rows "$__sx_r" "$__sx_mod" exact list __sx_w ||
+                         __shlibs_aliases_rows "$__sx_r" "$__sx_mod" prefix list __sx_w; }; then
+                    # a name from a library's __aliases__ table: the table (read at run time through
+                    # shlibs.bundled) and the modules its rows need
+                    __shlibs_export_path "$__sx_r" __sx_p
+                    __sx_q="$__sx_q f:$__sx_p/__aliases__"
+                    __shlibs_export_queue m "$__sx_w" __sx_q
                 else
                     printf 'shlibs.export: %s: no such module (imported, but not in %s)\n' "$__sx_mod" "$__sx_lib" >&2
                 fi
@@ -111,6 +136,12 @@ __shlibs_export() {
                 __sx_seenf="$__sx_seenf$__sx_p "
                 __sx_dep= __sx_mods= __sx_files= __sx_dyn=
                 case $__sx_p in
+                    */__aliases__)
+                        fs.file.read "$__sx_lib/$__sx_p" __sx_text || {
+                            printf 'shlibs.export: cannot read %s\n' "$__sx_lib/$__sx_p" >&2
+                            return 1
+                        }
+                        ;;
                     shlibs/import|shlibs/install|shlibs/bundled)
                         __sx_text="# lib/$__sx_p: the bundle runtime defines this function (lib/shlibs/_bundle)
 "
@@ -121,6 +152,8 @@ __shlibs_export() {
                             return 1
                         }
                         __shlibs_export_scan "$__sx_text" __sx_mods __sx_dep __sx_files __sx_dyn
+                        # its one computed import is a table row's NEEDS, which the walk follows
+                        [ "$__sx_p" != shlibs/_aliases ] || __sx_dyn=
                         # what `. FILE` would source comes from the bundle
                         # (`source` first: its replacement ends in `source "${SHLIBS_LIB}/` too)
                         str.replaceall __sx_text 'source "${SHLIBS_LIB}/' '__shlibs_bundle_source "${SHLIBS_LIB}/'
@@ -142,7 +175,7 @@ __shlibs_export() {
                             data.array.get __sx_ents "$__sx_i" __sx_e
                             __sx_i=$((__sx_i + 1))
                             case $__sx_e in
-                                __init__|*.md|*.*.*) continue ;;
+                                __*__|*.md|*.*.*) continue ;;
                                 *.*) __sx_e=${__sx_e%.*} ;;
                             esac
                             __sx_r=${__sx_p%/__init__}/$__sx_e

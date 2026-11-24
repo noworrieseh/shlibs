@@ -1,8 +1,0 @@
-shlibs.import m.fix._arith
-
-# m.fix.rem TYPE A B [OUTVAR]   the remainder of m.fix.div, with the sign of A (C %).
-# Status 0; 1 (OUTVAR emptied) for a zero B; 2 for an
-# unknown TYPE, a value that is not of the type, wrong arguments or a bad OUTVAR.
-# TYPE is i8 i16 i32 i64 u8 u16 u32 u64; a value is a decimal integer literal in the type's
-# range or 0x and its bit pattern (see lib/m/DESIGN.md).
-SHLIBS_ALIAS='__m_fix_arith rem chk'

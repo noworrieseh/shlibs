@@ -1,6 +1,0 @@
-shlibs.import m.fix._fast
-
-# m.fix.shr_fast TYPE A N OUTVAR   A shifted right by N bits (arithmetic for signed types, logical for unsigned), wrapping, on shell words, with no
-# checks at all (see m.fix._fast): for code that has made its own words (m.fix.toword) and calls this
-# in a loop.  Wrong input gives a wrong answer, not an error.  The checked function is m.fix.shr.
-SHLIBS_ALIAS='__m_fix_fast2 shr'

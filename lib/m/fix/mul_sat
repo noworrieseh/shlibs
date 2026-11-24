@@ -1,9 +1,0 @@
-shlibs.import m.fix._arith
-
-# m.fix.mul_sat TYPE A B [OUTVAR]   A * B for the fixed-width type TYPE.
-# The result is limited to the type's range (saturating arithmetic).
-# TYPE is i8 i16 i32 i64 u8 u16 u32 u64; a value is a decimal integer literal in the type's
-# range or 0x and its bit pattern (see lib/m/DESIGN.md).
-# Status 0; 2 for an unknown TYPE, a value that is not of the type, wrong arguments or a bad OUTVAR.
-# The function is __m_fix_arith in m.fix._arith, with OP and MODE filled in by this alias.
-SHLIBS_ALIAS='__m_fix_arith mul sat'

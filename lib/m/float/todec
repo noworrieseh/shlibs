@@ -1,8 +1,0 @@
-shlibs.import m.float._conv
-
-# m.float.todec FMT X [OUTVAR]   X rounded to FMT, as the shortest decimal that reads back as the same value
-# (m.float.todec f32 0.1 is 0.1, m.float.todec f64 0x3fb999999999999a is 0.1; -0, inf, nan as such).
-# FMT is f16, bf16, f32 or f64.  A value is a decimal (rounded to the nearest value of FMT), a C99
-# hex-float (0x1.8p+3), 0x and FMT's bits as hex, or nan, inf, infinity (any case, signed).
-# Status 0; 2 for an unknown FMT, a value that is not one, wrong arguments or a bad OUTVAR.
-SHLIBS_ALIAS='__m_flt_conv dec'
