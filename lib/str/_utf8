@@ -1,0 +1,195 @@
+shlibs.import shlibs.printf
+
+# Internal helpers of the sh (dash) files of lib/str (not public functions).  dash has no multibyte
+# support: ${#s}, ${s#?}, `?` and [...] in patterns all work on bytes.  lib/str treats text as UTF-8
+# (ASCII included) in every shell, so the .sh files of the functions that count, cut or match
+# characters use these.  ASCII text takes the same paths as before, at the cost of one `case`.
+#
+#   __str_u8_len STRING OUTVAR            the number of characters: bytes less continuation bytes
+#   __str_u8_take STRING N HEADVAR RESTVAR  the first N characters (all of them when there are fewer),
+#                                         and the rest
+#   __str_u8_first STRING CHARVAR RESTVAR the first character and the rest; status 1 for ""
+#   __str_u8_isws CHAR                    status 0 when CHAR (one character) is white space: ASCII
+#                                         [:space:] or the Unicode spaces bash and zsh count in a
+#                                         UTF-8 locale on macOS (U+00A0, U+1680, U+2000-U+200A, U+2028,
+#                                         U+2029, U+202F, U+205F, U+3000)
+#   __str_u8_lws STRING OUTVAR            STRING without its leading white space (as __str_u8_isws)
+#   __str_u8_rws STRING OUTVAR            STRING without its trailing white space
+#   __str_u8_globneed PATTERN TEXT...     status 0 when PATTERN has ? or [ and PATTERN or a TEXT is not
+#                                         ASCII: then a byte match could cut a character
+#   __str_u8_pmap PATTERN OUTVAR          PATTERN with each non-ASCII character as one byte of its own;
+#                                         status 1 for more than 127 different ones
+#   __str_u8_tmap TEXT OUTVAR             TEXT with the pattern's characters as those bytes and every
+#                                         other non-ASCII character as 0xFF (see "Patterns" below)
+#
+# Bytes are classified with patterns built from these bytes once, at load.
+shlibs.printf __str_u8_A '\001-\177'          # an ASCII byte (as a [...] range)
+shlibs.printf __str_u8_C '[\200-\277]'        # a UTF-8 continuation byte
+shlibs.printf __str_u8_Cr '\200-\277'         # the same as a range, for inside [...]
+shlibs.printf __str_u8_H '[\200-\377]'        # any byte above 127
+shlibs.printf __str_u8_s1 '\001'
+shlibs.printf __str_u8_s2 '\002'
+# the Unicode white space (above), as one `|`-free list of whole characters between \001 bytes
+shlibs.printf __str_u8_ws '\001\302\240\001\341\232\200\001\342\200\200\001\342\200\201\001\342\200\202\001\342\200\203\001\342\200\204\001\342\200\205\001\342\200\206\001\342\200\207\001\342\200\210\001\342\200\211\001\342\200\212\001\342\200\250\001\342\200\251\001\342\200\257\001\342\201\237\001\343\200\200\001'
+
+__str_u8_len() {
+    case $1 in
+        *[!$__str_u8_A]*) ;;
+        *) eval "$2=\${#1}"; return 0 ;;
+    esac
+    local __u8l_r=$1 __u8l_n=0
+    while :; do
+        case $__u8l_r in
+            *$__str_u8_C*) __u8l_r=${__u8l_r#*$__str_u8_C}; __u8l_n=$((__u8l_n + 1)) ;;
+            *) break ;;
+        esac
+    done
+    eval "$2=\$((\${#1} - __u8l_n))"
+}
+
+# __str_u8_q N OUTVAR: a pattern of N `?` (built by doubling)
+__str_u8_q() {
+    local __u8q_q= __u8q_b='?' __u8q_k=$1
+    while [ "$__u8q_k" -gt 0 ]; do
+        [ $((__u8q_k % 2)) -eq 0 ] || __u8q_q=$__u8q_q$__u8q_b
+        __u8q_k=$((__u8q_k / 2))
+        [ "$__u8q_k" -eq 0 ] || __u8q_b=$__u8q_b$__u8q_b
+    done
+    eval "$2=\$__u8q_q"
+}
+
+# Take K bytes, finish the character the last one started, and count the characters taken: never
+# more than K, so the loop ends after a few rounds even in text that is mostly multibyte.
+__str_u8_take() {
+    local __u8t_h= __u8t_r=$1 __u8t_k=$2 __u8t_c __u8t_p __u8t_q __u8t_n
+    while [ "$__u8t_k" -gt 0 ] && [ -n "$__u8t_r" ]; do
+        if [ "${#__u8t_r}" -le "$__u8t_k" ]; then
+            __u8t_c=$__u8t_r __u8t_r=
+        else
+            __str_u8_q "$__u8t_k" __u8t_q
+            __u8t_p=${__u8t_r#$__u8t_q}
+            __u8t_c=${__u8t_r%"$__u8t_p"} __u8t_r=$__u8t_p
+            while :; do
+                case $__u8t_r in
+                    $__str_u8_C*) __u8t_p=${__u8t_r#?}; __u8t_c=$__u8t_c${__u8t_r%"$__u8t_p"}; __u8t_r=$__u8t_p ;;
+                    *) break ;;
+                esac
+            done
+        fi
+        __str_u8_len "$__u8t_c" __u8t_n
+        __u8t_h=$__u8t_h$__u8t_c __u8t_k=$((__u8t_k - __u8t_n))
+    done
+    eval "$3=\$__u8t_h; $4=\$__u8t_r"
+}
+
+__str_u8_first() {
+    local __u8f_c __u8f_r __u8f_p
+    [ -n "$1" ] || { eval "$2=; $3="; return 1; }
+    __u8f_r=${1#?}
+    __u8f_c=${1%"$__u8f_r"}
+    case $__u8f_c in
+        $__str_u8_H)
+            while :; do
+                case $__u8f_r in
+                    $__str_u8_C*) __u8f_p=${__u8f_r#?}; __u8f_c=$__u8f_c${__u8f_r%"$__u8f_p"}; __u8f_r=$__u8f_p ;;
+                    *) break ;;
+                esac
+            done ;;
+    esac
+    eval "$2=\$__u8f_c; $3=\$__u8f_r"
+}
+
+__str_u8_isws() {
+    case $1 in
+        [[:space:]]) return 0 ;;
+        $__str_u8_H*) case $__str_u8_ws in *"$__str_u8_s1$1$__str_u8_s1"*) return 0 ;; esac ;;
+    esac
+    return 1
+}
+
+__str_u8_lws() {
+    local __u8w_s=$1 __u8w_c __u8w_r
+    while :; do
+        __u8w_s=${__u8w_s#"${__u8w_s%%[![:space:]]*}"}
+        case $__u8w_s in $__str_u8_H*) ;; *) break ;; esac
+        __str_u8_first "$__u8w_s" __u8w_c __u8w_r
+        __str_u8_isws "$__u8w_c" || break
+        __u8w_s=$__u8w_r
+    done
+    eval "$2=\$__u8w_s"
+}
+
+# Trailing: strip ASCII white space, then look at the last character: the bytes after the last
+# byte that is not a continuation byte.
+__str_u8_rws() {
+    local __u8w_s=$1 __u8w_c
+    while :; do
+        __u8w_s=${__u8w_s%"${__u8w_s##*[![:space:]]}"}
+        case $__u8w_s in *$__str_u8_H) ;; *) break ;; esac
+        __u8w_c=${__u8w_s##*[!$__str_u8_Cr]}                # the trailing continuation bytes
+        __u8w_c=${__u8w_s%"$__u8w_c"}; __u8w_c=${__u8w_s#"${__u8w_c%?}"}   # with their lead byte
+        __str_u8_isws "$__u8w_c" || break
+        __u8w_s=${__u8w_s%"$__u8w_c"}
+    done
+    eval "$2=\$__u8w_s"
+}
+
+__str_u8_globneed() {
+    case $1 in *[?[]*) ;; *) return 1 ;; esac
+    local __u8g_a
+    for __u8g_a in "$@"; do
+        case $__u8g_a in *$__str_u8_H*) return 0 ;; esac
+    done
+    return 1
+}
+
+# Patterns.  A pattern's non-ASCII characters get bytes of their own (0x80-0xFE, in order of first
+# use: __str_u8_pmap), and every other non-ASCII character of the text becomes 0xFF (__str_u8_tmap):
+# the pattern cannot tell those apart anyway, and `?` sees one byte per character.  The callers take
+# only lengths from the mapped text (one byte per character) and cut the original text with
+# __str_u8_take, so nothing is mapped back and the text may hold any number of different characters.
+shlibs.printf __str_u8_x '\377'
+__str_u8_pmap() {
+    local __u8m_s=$1 __u8m_o= __u8m_p __u8m_c __u8m_b __u8m_v
+    __str_u8_tab= __str_u8_n=0
+    while :; do
+        case $__u8m_s in *$__str_u8_H*) ;; *) break ;; esac
+        __u8m_p=${__u8m_s%%$__str_u8_H*}
+        __u8m_o=$__u8m_o$__u8m_p
+        __str_u8_first "${__u8m_s#"$__u8m_p"}" __u8m_c __u8m_s
+        case $__str_u8_tab in
+            *"$__str_u8_s1$__u8m_c$__str_u8_s2"*)
+                __u8m_b=${__str_u8_tab#*"$__str_u8_s1$__u8m_c$__str_u8_s2"}
+                __u8m_b=${__u8m_b%%"$__str_u8_s1"*}
+                ;;
+            *)
+                [ "$__str_u8_n" -lt 127 ] || return 1
+                __u8m_v=$((128 + __str_u8_n))
+                shlibs.printf __u8m_b "\\$((__u8m_v / 64))$((__u8m_v / 8 % 8))$((__u8m_v % 8))"
+                __str_u8_tab=$__str_u8_tab$__str_u8_s1$__u8m_c$__str_u8_s2$__u8m_b
+                __str_u8_n=$((__str_u8_n + 1))
+                ;;
+        esac
+        __u8m_o=$__u8m_o$__u8m_b
+    done
+    eval "$2=\$__u8m_o\$__u8m_s"
+}
+
+__str_u8_tmap() {
+    local __u8m_s=$1 __u8m_o= __u8m_p __u8m_c __u8m_b
+    while :; do
+        case $__u8m_s in *$__str_u8_H*) ;; *) break ;; esac
+        __u8m_p=${__u8m_s%%$__str_u8_H*}
+        __u8m_o=$__u8m_o$__u8m_p
+        __str_u8_first "${__u8m_s#"$__u8m_p"}" __u8m_c __u8m_s
+        case $__str_u8_tab in
+            *"$__str_u8_s1$__u8m_c$__str_u8_s2"*)
+                __u8m_b=${__str_u8_tab#*"$__str_u8_s1$__u8m_c$__str_u8_s2"}
+                __u8m_b=${__u8m_b%%"$__str_u8_s1"*}
+                ;;
+            *) __u8m_b=$__str_u8_x ;;
+        esac
+        __u8m_o=$__u8m_o$__u8m_b
+    done
+    eval "$2=\$__u8m_o\$__u8m_s"
+}

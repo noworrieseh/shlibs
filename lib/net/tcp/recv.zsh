@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 # See recv.  zsh: read -k COUNT takes that many characters (bytes in the C locale), NULs included,
 # since zsh variables can hold NUL; fewer means the stream ended.  The characters become byte values
@@ -6,6 +7,7 @@
 shlibs.import data.array.global data.array.local str.words
 
 __net_tcp_recv() {
+    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
     [[ $# -eq 3 ]] || return 2
     case $1 in ''|*[!0123456789]*) return 2 ;; esac
     case $2 in ''|*[!0123456789]*) return 2 ;; esac

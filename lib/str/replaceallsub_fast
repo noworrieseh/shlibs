@@ -1,0 +1,7 @@
+shlibs.import str.replaceallsub
+
+# str.replaceallsub_fast VAR SUB REP   str.replaceallsub without its checks, for hot paths that always
+# pass three arguments and a VAR their own code named: nothing checks either.  Same result and status
+# (0 replaced, 1 SUB does not occur) as str.replaceallsub.  The alias is str.replaceallsub's own
+# __str_replaceallsub_do, so each shell runs its variant of the replacement.
+SHLIBS_ALIAS=__str_replaceallsub_do

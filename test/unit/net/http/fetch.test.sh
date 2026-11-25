@@ -97,8 +97,8 @@ test_connection_refused() { net.http.fetch http://127.0.0.1:1/; assert_eq 1 $?; 
 test_shell_engine_is_reached() {
     net.http.fetch -T shell -k https://127.0.0.1:1/; assert_eq 1 $?
     case $TEST_SHELL in
-        bash|bash3|zsh) assert_eq 'failed to connect to 127.0.0.1:1' "$HTTP_ERROR" ;;   # the pure-shell engine runs
-        *)    assert_eq 'the shell TLS engine needs bash or zsh' "$HTTP_ERROR" ;;
+        bash|bash3|zsh|sh) assert_eq 'failed to connect to 127.0.0.1:1' "$HTTP_ERROR" ;;   # the pure-shell engine runs
+        *)    assert_eq 'the shell TLS engine is not available in this shell' "$HTTP_ERROR" ;;
     esac
 }
 test_time_limits() {

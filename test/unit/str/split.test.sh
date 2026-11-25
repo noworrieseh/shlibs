@@ -46,6 +46,7 @@ test_empty_delimiter_gives_the_whole_string() { assert_out "abc" "str.split abc 
 test_empty_string_gives_one_empty_part() { assert_out "" "str.split '' ,"; }
 
 test_into_an_array() {
+    data.array.global parts
     str.split 'a,,b c,' , parts
     data.array.length parts n;  assert_eq 4 "$n"
     data.array.get parts 0 v;   assert_eq a "$v"
@@ -54,11 +55,13 @@ test_into_an_array() {
     data.array.get parts 3 v;   assert_eq '' "$v"
 }
 test_into_an_array_replaces_it() {
+    data.array.global parts
     str.split 'a,b,c' , parts
     str.split 'x' , parts
     data.array.length parts n;  assert_eq 1 "$n"
 }
 test_parts_may_hold_newlines_in_an_array() {
+    data.array.local parts
     str.split "a
 b,c" , parts
     data.array.get parts 0 v;   assert_eq "a
@@ -76,6 +79,7 @@ __t_long() {   # __t_long DELIMITER N: items item0 .. item<N-1> joined with DELI
 }
 
 __t_check_long() {   # __t_check_long DELIMITER N: str.split gives the N items back
+    data.array.isarray P || data.array.global P
     __t_long "$1" "$2"
     str.split "$L" "$1" P
     data.array.length P n; assert_eq "$2" "$n"
@@ -95,6 +99,7 @@ test_long_newline() {
 test_long_spaces_only() { __t_check_long ' ' 300; __t_check_long '  ' 300; }
 
 test_long_empty_parts_and_overlaps() {
+    data.array.global P
     __t_long , 200
     str.split ",$L,,a:::b" , P
     data.array.length P n; assert_eq 203 "$n"     # "", item0 .. item199, "", "a:::b"
@@ -114,6 +119,7 @@ test_long_printed() {
 }
 
 test_long_globs_are_not_expanded() {
+    data.array.global P
     : > item1
     __t_long '*' 300
     str.split "$L*i*" , P
@@ -123,6 +129,7 @@ test_long_globs_are_not_expanded() {
 
 # Linear: 4000 parts of a 35 KB string (the old loop: 3.2 s in bash 5, 4.9 s in bash 3.2).
 test_perf_long() {
+    data.array.global P
     __t_long , 4000
     case $TEST_SHELL in
         sh) assert_perf 500000 3 'str.split "$L" , P' '4000 parts at ,' ;;     # 66 ms
@@ -136,5 +143,6 @@ test_perf_long() {
 }
 
 test_perf() {
+    data.array.global parts
     assert_perf 250 200 "str.split 'a,b,c,d' , parts"
 }

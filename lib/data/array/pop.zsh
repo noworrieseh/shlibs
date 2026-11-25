@@ -1,8 +1,10 @@
+shlibs.import data.array.isarray
 
 # See pop.
 __data_array_pop() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     emulate -L zsh
-    shlibs.isvarname "$1" || return 2
+    data.array.isarray "$1" || return 2
     local __data_array_pop_v
     if (( ${(P)#1} == 0 )); then
         [[ -n $2 ]] && shlibs.retvar "$2" ""

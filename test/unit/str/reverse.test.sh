@@ -9,6 +9,13 @@ a" "$v"; }
 test_works_under_shlibs_compat() { f() { str.reverse 'a b' r; echo "$r"; }; assert_out 'b a' 'shlibs.compat f'; }
 test_bad_output_variable_name() { assert_rc 2 "str.reverse a 'bad name'"; }
 
+test_utf8_characters_stay_whole() {
+    LC_ALL=en_US.UTF-8
+    str.reverse 'aé€b' a; str.reverse '日本語' b
+    unset LC_ALL
+    assert_eq "b€éa 語本日" "$a $b"
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

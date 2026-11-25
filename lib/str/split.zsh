@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 shlibs.import data.array.clear data.array.push
 
@@ -5,6 +6,7 @@ shlibs.import data.array.clear data.array.push
 # "${(@ps:DELIMITER:)STRING}", which keeps empty parts and a trailing one and takes DELIMITER as
 # literal text of any length; one step, linear.
 __str_split() {
+    [ $# -lt 3 ] || data.array.isarray "$3" || return 2   # a data.array made by global or local
     emulate -L zsh
     [[ -z $3 ]] || shlibs.isvarname "$3" || return 2
     local -a __sps_parts

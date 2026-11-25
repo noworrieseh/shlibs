@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray data.array._int
 
 # data.array.insert_at NAME INDEX VALUE...   insert the VALUEs, in the order given, before the element
 # at INDEX: the elements from INDEX on move up.  INDEX equal to the length appends; a negative INDEX
@@ -9,9 +10,15 @@
 # from the end, so the cost grows with the number of elements after INDEX.  insert_at.bash and
 # insert_at.zsh rebuild the array from two slices and the VALUEs in one assignment.
 __data_array_insert_at() {
-    shlibs.isvarname "$1" || return 2
-    case ${2#-} in ''|*[!0-9]*) return 2 ;; esac
+    [ $# -ge 2 ] || return 2
+    data.array.isarray "$1" || return 2
     local __arin_a=$1 __arin_n __arin_i=$2 __arin_j __arin_k
+    # the index: 0-99 and -1 to -9 as they are; anything else through __data_array_int (leading
+    # zeros, -0, a sign, a huge number), status 2 for one that is not an integer
+    case $__arin_i in
+        [0123456789]|[123456789][0123456789]|-[123456789]) ;;
+        *) __data_array_int "$__arin_i" __arin_i; [ $? -lt 2 ] || return 2 ;;
+    esac
     shift 2
     eval "__arin_n=\${${__arin_a}__a_n:-0}"
     [ "$__arin_i" -lt 0 ] && __arin_i=$((__arin_n + __arin_i))

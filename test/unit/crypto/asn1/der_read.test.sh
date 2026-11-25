@@ -1,5 +1,6 @@
 # import: crypto.asn1.der_read
 # import: data.bytes.fromhex
+# import: data.array
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 
 test_short_form() {

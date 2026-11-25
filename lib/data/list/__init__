@@ -25,7 +25,7 @@
 #   data.list.remove <value> <list> <dst>     a copy without every <value>
 #
 # Status: 0 ok; 1 not found (car, cadr, last, null, member, position), with the output left
-# empty; 2 for a bad name, index or argument count.  A destination is created or replaced.
+# empty; 2 for a bad name, index or argument count.  A destination must be a data.array; it is replaced.
 
 shlibs.log "Entered"
 

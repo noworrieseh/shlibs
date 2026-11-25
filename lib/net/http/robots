@@ -1,13 +1,17 @@
+shlibs.import data.array.local
+shlibs.import data.array.isarray
 
 shlibs.import data.array.clear data.array.push data.array.length data.array.get str.lower str.trim str.ltrim str.rtrim
 
 # net.http.robots FILE AGENT ARRAY   the robots.txt rules in FILE that apply to the user agent AGENT, into
-# ARRAY (created or replaced), as RFC 9309 chooses them: the groups whose User-agent is AGENT's product
+# ARRAY (must exist, replaced), as RFC 9309 chooses them: the groups whose User-agent is AGENT's product
 # token (the part before the first "/" or space, in any case), all of them merged, or else the "*"
 # groups.  Each element is "A" (Allow) or "D" (Disallow) followed by the rule's path; empty rules and
 # other lines (Sitemap, Crawl-delay) are left out.  Check a path with net.http.robotsallow.  Status 0; 1
 # when FILE cannot be read (no rules: everything is allowed); 2 for a bad name.
 __net_http_robots() {
+    data.array.local __net_http_rb_star
+    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$3" || return 2
     data.array.clear "$3"

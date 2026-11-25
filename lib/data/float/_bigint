@@ -1,8 +1,9 @@
 __data_float_big_norm() {
     local __dfn_s=$1
-    while [ -n "$__dfn_s" ] && [ "${__dfn_s:0:1}" = 0 ]; do
-        __dfn_s=${__dfn_s#?}
-    done
+    # Strip every leading zero in one prefix removal: `${s%%[!0]*}` is the run of zeros, and a
+    # string of only zeros leaves an empty remainder.  The old per-character loop was quadratic in
+    # bash 3.2 and used `${s:0:1}`, which dash does not parse.
+    __dfn_s=${__dfn_s#"${__dfn_s%%[!0]*}"}
     shlibs.retvar "$2" "${__dfn_s:-0}"
 }
 
@@ -18,8 +19,9 @@ __data_float_big_cmp() {
     fi
     while [ $__dfcmp_i -lt $__dfcmp_n ]; do
         if [ $((__dfcmp_n - __dfcmp_i)) -ge 9 ]; then
-            __dfcmp_ca=${__dfcmp_a:0:9}
-            __dfcmp_cb=${__dfcmp_b:0:9}
+            # Remove the remainder to leave the first nine digits.  `${s:0:9}` is not POSIX.
+            __dfcmp_ca=${__dfcmp_a%"${__dfcmp_a#?????????}"}
+            __dfcmp_cb=${__dfcmp_b%"${__dfcmp_b#?????????}"}
             __dfcmp_a=${__dfcmp_a#?????????}
             __dfcmp_b=${__dfcmp_b#?????????}
             __dfcmp_i=$((__dfcmp_i + 9))
@@ -28,8 +30,13 @@ __data_float_big_cmp() {
             __dfcmp_cb=$__dfcmp_b
             __dfcmp_i=$__dfcmp_n
         fi
-        __dfcmp_va=$((10#$__dfcmp_ca))
-        __dfcmp_vb=$((10#$__dfcmp_cb))
+        # A chunk may start with zeros; dash reads 010 as octal and has no 10# prefix.
+        __dfcmp_ca=${__dfcmp_ca#"${__dfcmp_ca%%[!0]*}"}
+        __dfcmp_cb=${__dfcmp_cb#"${__dfcmp_cb%%[!0]*}"}
+        __dfcmp_ca=${__dfcmp_ca:-0}
+        __dfcmp_cb=${__dfcmp_cb:-0}
+        __dfcmp_va=$((__dfcmp_ca))
+        __dfcmp_vb=$((__dfcmp_cb))
         if [ $__dfcmp_va -gt $__dfcmp_vb ]; then
             __dfcmp_r=1
             break
@@ -49,7 +56,8 @@ __data_float_big_add() {
         __dfadd_db=0
         if [ $__dfadd_ai -gt 0 ]; then
             if [ $__dfadd_ai -ge 9 ]; then
-                __dfadd_da=${__dfadd_a: -9}
+                # Removing all but the last nine digits leaves that suffix; `${s: -9}` is not POSIX.
+                __dfadd_da=${__dfadd_a#"${__dfadd_a%?????????}"}
                 __dfadd_a=${__dfadd_a%?????????}
                 __dfadd_ai=$((__dfadd_ai - 9))
             else
@@ -60,7 +68,7 @@ __data_float_big_add() {
         fi
         if [ $__dfadd_bi -gt 0 ]; then
             if [ $__dfadd_bi -ge 9 ]; then
-                __dfadd_db=${__dfadd_b: -9}
+                __dfadd_db=${__dfadd_b#"${__dfadd_b%?????????}"}
                 __dfadd_b=${__dfadd_b%?????????}
                 __dfadd_bi=$((__dfadd_bi - 9))
             else
@@ -69,7 +77,12 @@ __data_float_big_add() {
                 __dfadd_bi=0
             fi
         fi
-        __dfadd_s=$((10#$__dfadd_da + 10#$__dfadd_db + __dfadd_c))
+        # A chunk may start with zeros; dash reads 010 as octal and has no 10# prefix.
+        __dfadd_da=${__dfadd_da#"${__dfadd_da%%[!0]*}"}
+        __dfadd_db=${__dfadd_db#"${__dfadd_db%%[!0]*}"}
+        __dfadd_da=${__dfadd_da:-0}
+        __dfadd_db=${__dfadd_db:-0}
+        __dfadd_s=$((__dfadd_da + __dfadd_db + __dfadd_c))
         shlibs.printf __dfadd_part '%09d' "$((__dfadd_s % 1000000000))"
         __dfadd_out=$__dfadd_part$__dfadd_out
         __dfadd_c=$((__dfadd_s / 1000000000))
@@ -81,7 +94,7 @@ __data_float_big_sub() {
     local __dfsub_a=$1 __dfsub_b=$2 __dfsub_ai=${#1} __dfsub_bi=${#2} __dfsub_borrow=0 __dfsub_da __dfsub_db __dfsub_d __dfsub_part __dfsub_out=
     while [ $__dfsub_ai -gt 0 ]; do
         if [ $__dfsub_ai -ge 9 ]; then
-            __dfsub_da=${__dfsub_a: -9}
+            __dfsub_da=${__dfsub_a#"${__dfsub_a%?????????}"}
             __dfsub_a=${__dfsub_a%?????????}
             __dfsub_ai=$((__dfsub_ai - 9))
         else
@@ -92,7 +105,7 @@ __data_float_big_sub() {
         __dfsub_db=0
         if [ $__dfsub_bi -gt 0 ]; then
             if [ $__dfsub_bi -ge 9 ]; then
-                __dfsub_db=${__dfsub_b: -9}
+                __dfsub_db=${__dfsub_b#"${__dfsub_b%?????????}"}
                 __dfsub_b=${__dfsub_b%?????????}
                 __dfsub_bi=$((__dfsub_bi - 9))
             else
@@ -101,7 +114,11 @@ __data_float_big_sub() {
                 __dfsub_bi=0
             fi
         fi
-        __dfsub_d=$((10#$__dfsub_da - 10#$__dfsub_db - __dfsub_borrow))
+        __dfsub_da=${__dfsub_da#"${__dfsub_da%%[!0]*}"}
+        __dfsub_db=${__dfsub_db#"${__dfsub_db%%[!0]*}"}
+        __dfsub_da=${__dfsub_da:-0}
+        __dfsub_db=${__dfsub_db:-0}
+        __dfsub_d=$((__dfsub_da - __dfsub_db - __dfsub_borrow))
         if [ $__dfsub_d -lt 0 ]; then
             __dfsub_d=$((__dfsub_d + 1000000000))
             __dfsub_borrow=1
@@ -118,7 +135,7 @@ __data_float_big_mulsmall() {
     local __dfms_a=$1 __dfms_n=$2 __dfms_i=${#1} __dfms_c=0 __dfms_chunk __dfms_s __dfms_part __dfms_out=
     while [ $__dfms_i -gt 0 ]; do
         if [ $__dfms_i -ge 9 ]; then
-            __dfms_chunk=${__dfms_a: -9}
+            __dfms_chunk=${__dfms_a#"${__dfms_a%?????????}"}
             __dfms_a=${__dfms_a%?????????}
             __dfms_i=$((__dfms_i - 9))
         else
@@ -126,7 +143,9 @@ __data_float_big_mulsmall() {
             __dfms_a=
             __dfms_i=0
         fi
-        __dfms_s=$((10#$__dfms_chunk * __dfms_n + __dfms_c))
+        __dfms_chunk=${__dfms_chunk#"${__dfms_chunk%%[!0]*}"}
+        __dfms_chunk=${__dfms_chunk:-0}
+        __dfms_s=$((__dfms_chunk * __dfms_n + __dfms_c))
         shlibs.printf __dfms_part '%09d' "$((__dfms_s % 1000000000))"
         __dfms_out=$__dfms_part$__dfms_out
         __dfms_c=$((__dfms_s / 1000000000))
@@ -143,14 +162,16 @@ __data_float_big_mul() {
     local __dfmul_a=$1 __dfmul_b=$2 __dfmul_part __dfmul_zeros= __dfmul_res=0 __dfmul_chunk
     while [ -n "$__dfmul_b" ]; do
         if [ ${#__dfmul_b} -ge 9 ]; then
-            __dfmul_chunk=${__dfmul_b: -9}
+            __dfmul_chunk=${__dfmul_b#"${__dfmul_b%?????????}"}
             __dfmul_b=${__dfmul_b%?????????}
         else
             __dfmul_chunk=$__dfmul_b
             __dfmul_b=
         fi
-        if [ "$((10#$__dfmul_chunk))" -ne 0 ]; then
-            __data_float_big_mulsmall "$__dfmul_a" "$((10#$__dfmul_chunk))" __dfmul_part
+        __dfmul_chunk=${__dfmul_chunk#"${__dfmul_chunk%%[!0]*}"}
+        __dfmul_chunk=${__dfmul_chunk:-0}
+        if [ "$__dfmul_chunk" -ne 0 ]; then
+            __data_float_big_mulsmall "$__dfmul_a" "$__dfmul_chunk" __dfmul_part
             __data_float_big_add "$__dfmul_part$__dfmul_zeros" "$__dfmul_res" __dfmul_res
         fi
         __dfmul_zeros=${__dfmul_zeros}000000000
@@ -161,7 +182,7 @@ __data_float_big_mul() {
 __data_float_big_divmod() {
     local __dfdiv_a=$1 __dfdiv_b=$2 __dfdiv_rem=0 __dfdiv_q= __dfdiv_d __dfdiv_c __dfdiv_cmp
     while [ -n "$__dfdiv_a" ]; do
-        __dfdiv_d=${__dfdiv_a:0:1}
+        __dfdiv_d=${__dfdiv_a%"${__dfdiv_a#?}"}
         __dfdiv_a=${__dfdiv_a#?}
         __dfdiv_rem=$__dfdiv_rem$__dfdiv_d
         __data_float_big_norm "$__dfdiv_rem" __dfdiv_rem
@@ -190,5 +211,5 @@ __data_float_big_pow() {
 __data_float_big_toint() {
     local __dfint_s
     __data_float_big_norm "$1" __dfint_s
-    shlibs.retvar "$2" "$((10#$__dfint_s))"
+    shlibs.retvar "$2" "$((__dfint_s))"
 }

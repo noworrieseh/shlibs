@@ -13,9 +13,11 @@ shlibs.import data.array.fill
 # data.array.clear to empty it); 2 for a bad name. NAME is taken when NAME or NAME__a_n is set (POSIX sh
 # cannot see a variable that is declared but has no value).
 __data_array_global() {
+    [ $# -ge 1 ] || return 2
     shlibs.isvarname "$1" || return 2
     local __ard_x
     eval "__ard_x=\${$1+x}\${${1}__a_n+x}"
     [ -z "$__ard_x" ] || return 1
+    eval "${1}__a_n=0"      # now an array (data.array.isarray), so fill accepts it
     data.array.fill "$@"
 }

@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 # See sha384 for the contract.  zsh: pure zsh, sharing the round constants of sha384.bash (sourced),
 # but not its per-round expressions, for two reasons:
@@ -62,6 +63,7 @@ __crypto_hash_sha384_init() {
 }
 
 __crypto_hash_sha384() { # IN OUT
+  data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
   [[ $# -eq 2 ]] || return 2
   setopt localoptions noksharrays    # until the input is copied: under ksh_arrays ${(P)1} is one element
   # every local starts with "_" so that none can shadow the caller's IN or OUT array

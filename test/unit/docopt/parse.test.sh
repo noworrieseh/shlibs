@@ -1,6 +1,10 @@
 # import: docopt
 # import: data.map
+# import: data.array
 . "$TEST_ROOT/test/unit/docopt/_usage.sh"
+
+_NL='
+'
 
 test_command_with_repeated_argument() {
     docopt.parse "$USAGE_NAVAL" ship new Guardian Titanic
@@ -56,7 +60,7 @@ test_no_usage_section_is_a_usage_error() {
 }
 
 test_short_option_cluster() {
-    docopt.parse $'Usage: tool [-abc] <file>\n\nOptions:\n  -a  A\n  -b  B\n  -c  C\n' -ac x
+    docopt.parse "Usage: tool [-abc] <file>${_NL}${_NL}Options:${_NL}  -a  A${_NL}  -b  B${_NL}  -c  C${_NL}" -ac x
     assert_eq 0 "$?"
     dv -a; assert_eq true "$DV" "-a"
     dv -b; assert_eq false "$DV" "-b"
@@ -64,14 +68,14 @@ test_short_option_cluster() {
 }
 
 test_option_with_separate_value() {
-    docopt.parse $'Usage: tool [-o FILE] <in>\n\nOptions:\n  -o FILE  Output [default: a.out]\n' -o out.bin src.c
+    docopt.parse "Usage: tool [-o FILE] <in>${_NL}${_NL}Options:${_NL}  -o FILE  Output [default: a.out]${_NL}" -o out.bin src.c
     dv -o;     assert_eq out.bin "$DV" "-o"
     dv '<in>'; assert_eq src.c "$DV" "<in>"
 }
 
 test_double_dash_ends_options() {
     # as in Python docopt, -- itself is an argument unless Usage has [--]
-    docopt.parse $'Usage: tool [-v] <file>...\n\nOptions:\n  -v  Verbose\n' -- -x y
+    docopt.parse "Usage: tool [-v] <file>...${_NL}${_NL}Options:${_NL}  -v  Verbose${_NL}" -- -x y
     assert_eq 0 "$?"
     dv '<file>,#'; assert_eq 3 "$DV" "count"
     dv '<file>,0'; assert_eq -- "$DV" "first"
@@ -206,7 +210,7 @@ test_bar_outside_a_group_separates_whole_patterns() {
 }
 
 test_argument_name_with_a_space() {
-    docopt.parse $'Usage: tool [--out=<file name>] <input file>\n' --out o v
+    docopt.parse "Usage: tool [--out=<file name>] <input file>${_NL}" --out o v
     assert_eq 0 "$?"
     dv '--out';        assert_eq o "$DV" "--out"
     dv '<input file>'; assert_eq v "$DV" "<input file>"
@@ -214,7 +218,7 @@ test_argument_name_with_a_space() {
 }
 
 test_short_option_with_attached_value() {
-    docopt.parse $'Usage: tool [-o FILE] <in>\n\nOptions:\n  -o FILE  Output [default: a.out]\n' -oout.bin src.c
+    docopt.parse "Usage: tool [-o FILE] <in>${_NL}${_NL}Options:${_NL}  -o FILE  Output [default: a.out]${_NL}" -oout.bin src.c
     dv -o; assert_eq out.bin "$DV" "-o"
 }
 
@@ -236,7 +240,7 @@ test_usage_only_flag_before_an_argument() {
 dt() { data.map.get DOCOPT_TYPE "$1" DT; }
 
 test_types_follow_python() {
-    docopt.parse $'Usage: p [-v...] [--name=<n>] [--level=<l>] go <x> [<y>...]\n\nOptions:\n  --level=<l>  L [default: 3]\n' -vv go X
+    docopt.parse "Usage: p [-v...] [--name=<n>] [--level=<l>] go <x> [<y>...]${_NL}${_NL}Options:${_NL}  --level=<l>  L [default: 3]${_NL}" -vv go X
     assert_eq 0 "$?"
     dt -v;      assert_eq int "$DT" "-v type";      dv -v; assert_eq 2 "$DV" "-v count"
     dt --name;  assert_eq none "$DT" "--name type"; dv --name; assert_eq "" "$DV" "--name is None"
@@ -247,14 +251,14 @@ test_types_follow_python() {
 }
 
 test_only_usage_and_shortcut_options_are_in_the_result() {
-    docopt.parse $'Usage: p [-a]\n\nOptions:\n  -a  A\n  -b  B\n'
+    docopt.parse "Usage: p [-a]${_NL}${_NL}Options:${_NL}  -a  A${_NL}  -b  B${_NL}"
     assert_eq 0 "$?"
     assert_ok 'data.map.has DOCOPT -a'
     assert_fails 'data.map.has DOCOPT -b'
 }
 
 test_options_shortcut_excludes_usage_only_options() {
-    _u=$'Usage:\n  p [options] <x>\n  p -t <y>\n\nOptions:\n  -q  Quiet\n'
+    _u="Usage:${_NL}  p [options] <x>${_NL}  p -t <y>${_NL}${_NL}Options:${_NL}  -q  Quiet${_NL}"
     docopt.parse "$_u" -t a
     assert_eq 0 "$?"
     dv -t;    assert_eq true "$DV" "-t is a flag"
@@ -263,7 +267,7 @@ test_options_shortcut_excludes_usage_only_options() {
 }
 
 test_wrapped_option_description() {
-    _u=$'Usage: p [options]\n\nOptions:\n  --speed=<kn>  Speed in knots,\n                wrapped [default: 5].\n  --quiet       Quiet.\n'
+    _u="Usage: p [options]${_NL}${_NL}Options:${_NL}  --speed=<kn>  Speed in knots,${_NL}                wrapped [default: 5].${_NL}  --quiet       Quiet.${_NL}"
     docopt.parse "$_u" --quiet
     assert_eq 0 "$?"
     dv --quiet; assert_eq true "$DV" "--quiet after a wrapped description"
@@ -271,7 +275,7 @@ test_wrapped_option_description() {
 }
 
 test_options_on_the_section_line_and_several_sections() {
-    _u=$'Usage: p [options]\n\nOptions: -a  A.\n\nAdvanced options:\n  -b  B.\n'
+    _u="Usage: p [options]${_NL}${_NL}Options: -a  A.${_NL}${_NL}Advanced options:${_NL}  -b  B.${_NL}"
     docopt.parse "$_u" -ab
     assert_eq 0 "$?"
     dv -a; assert_eq true "$DV" "-a"
@@ -279,7 +283,7 @@ test_options_on_the_section_line_and_several_sections() {
 }
 
 test_long_option_prefix() {
-    _u=$'Usage: p [--verbose] [--version-check]\n'
+    _u="Usage: p [--verbose] [--version-check]${_NL}"
     docopt.parse "$_u" --verb
     assert_eq 0 "$?"
     dv --verbose; assert_eq true "$DV" "--verb is --verbose"
@@ -294,19 +298,20 @@ test_repeated_command_counts() {
 }
 
 test_repeated_option_default_is_split() {
-    docopt.parse $'Usage: p [--dir=<d>]...\n\nOptions:\n  --dir=<d>  Dirs [default: a b]\n'
+    docopt.parse "Usage: p [--dir=<d>]...${_NL}${_NL}Options:${_NL}  --dir=<d>  Dirs [default: a b]${_NL}"
     dv '--dir,#'; assert_eq 2 "$DV" "count"
     dv '--dir,1'; assert_eq b "$DV" "second"
 }
 
 test_either_keeps_the_branch_that_consumes_most() {
-    docopt.parse $'Usage: p (<a> | <a> <b>)\n' 1 2
+    docopt.parse "Usage: p (<a> | <a> <b>)${_NL}" 1 2
     assert_eq 0 "$?"
     dv '<b>'; assert_eq 2 "$DV" "<b>"
 }
 
 test_usage_errors_in_the_doc() {
-    assert_rc 64 "docopt.parse \$'Usage: p\\nusage: q' x"
+    _u="Usage: p${_NL}usage: q"
+    assert_rc 64 'docopt.parse "$_u" x'
     assert_contains "$ERR" "More than one"
     assert_rc 64 "docopt.parse 'Usage: p [a'"
     assert_contains "$ERR" "unmatched"
@@ -326,7 +331,7 @@ test_negative_numbers_are_arguments() {
 
 test_option_descriptions_anywhere() {
     # before the usage, without indentation, after a blank line, with no "options:" heading
-    _u=$'My tool.\n\n-q  Quiet.\n\nUsage: p [options]\n\n  -a  A\n\n  -b  B\n--long=<v>  Long [default: x]\n'
+    _u="My tool.${_NL}${_NL}-q  Quiet.${_NL}${_NL}Usage: p [options]${_NL}${_NL}  -a  A${_NL}${_NL}  -b  B${_NL}--long=<v>  Long [default: x]${_NL}"
     docopt.parse "$_u" -qab
     assert_eq 0 "$?"
     dv -q;     assert_eq true "$DV" "-q, described before the usage"
@@ -336,28 +341,32 @@ test_option_descriptions_anywhere() {
 
 test_description_wrapped_without_a_double_space() {
     # the spellings end at the end of the line, so "output file" is description
-    docopt.parse $'Usage: p [options]\n\n-o FILE\n   output file [default: a.out]\n'
+    docopt.parse "Usage: p [options]${_NL}${_NL}-o FILE${_NL}   output file [default: a.out]${_NL}"
     dv -o; assert_eq a.out "$DV" "-o default"
 }
 
 test_help_text_errors() {
-    assert_rc 64 "docopt.parse \$'Usage: p [options]\\n  options: -x\\n'"
+    _u="Usage: p [options]${_NL}  options: -x${_NL}"
+    assert_rc 64 'docopt.parse "$_u"'
     assert_contains "$ERR" '"options:"'
-    assert_rc 64 "docopt.parse \$'Usage: p\\n\\nExample usage: p\\n'"
+    _u="Usage: p${_NL}${_NL}Example usage: p${_NL}"
+    assert_rc 64 'docopt.parse "$_u"'
     assert_contains "$ERR" "More than one"
-    assert_rc 64 "docopt.parse \$'Usage:\\n\\np\\n'"
+    _u="Usage:${_NL}${_NL}p${_NL}"
+    assert_rc 64 'docopt.parse "$_u"'
     assert_contains "$ERR" "empty"
 }
 
 test_option_described_twice_is_ambiguous() {
-    _u=$'Usage: p [options]\n\n-a  A\n-a  A again\n'
+    _u="Usage: p [options]${_NL}${_NL}-a  A${_NL}-a  A again${_NL}"
     assert_rc 64 'docopt.parse "$_u" -a'
     assert_contains "$ERR" "ambiguously"
 }
 
 test_help_after_an_ambiguous_prefix() {
     # docopt-ng: an ambiguous prefix is an unknown option, so a later --help still prints help
-    run '( docopt.parse $'"'"'Usage: p [--verbose] [--version-x]\n'"'"' --ver --help )'
+    _u="Usage: p [--verbose] [--version-x]${_NL}"
+    run '( docopt.parse "$_u" --ver --help )'
     assert_eq 0 "$RC"
     assert_contains "$OUT" "Usage: p"
 }
@@ -365,13 +374,14 @@ test_help_after_an_ambiguous_prefix() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    # 10 to 19 ms in every shell (no process is run, so sh is no slower)
-    assert_perf 100000 5 'docopt.parse "$USAGE_NAVAL" ship new Guardian Titanic' 'parse naval ship new'
+    # 2 to 9 ms with the cached DOC in every shell (no process is run)
+    assert_perf 50000 5 'docopt.parse "$USAGE_NAVAL" ship new Guardian Titanic' 'parse naval ship new'
 }
 
 # ---- --var VAR: results in VAR, VAR_TYPE and VAR_NAMES ------------------------
 
 test_var_stores_results_in_the_named_maps() {
+    data.array.global ARGS_NAMES
     docopt.parse "$USAGE_NAVAL" ship new Guardian
     docopt.parse --var ARGS "$USAGE_NAVAL" ship Boat move 10 20 --speed=7
     assert_eq 0 "$?"
@@ -521,7 +531,7 @@ test_cache_after_an_unknown_option() {
 
 test_cache_with_alternating_docs() {
     _a='Usage: p [-v] <x>'
-    _b=$'Usage: q [--level=<l>] go\n\nOptions:\n  --level=<l>  L [default: 3]\n'
+    _b="Usage: q [--level=<l>] go${_NL}${_NL}Options:${_NL}  --level=<l>  L [default: 3]${_NL}"
     docopt.parse "$_a" -v one; dv '<x>'; assert_eq one "$DV"
     docopt.parse "$_b" go;     dv --level; assert_eq 3 "$DV"; assert_fails 'data.map.has DOCOPT -v'
     docopt.parse "$_a" two;    dv '<x>'; assert_eq two "$DV"; dv -v; assert_eq false "$DV"

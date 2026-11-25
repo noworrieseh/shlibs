@@ -1,8 +1,9 @@
+shlibs.import data.array.isarray
 shlibs.import data.array.clear
 shlibs.import data.array.push
 
 # env.names ARRAY   the names of the exported variables into the data.array.* array ARRAY
-# (created, or emptied first): what a command started now would find in its environment.
+# (must exist, emptied first): what a command started now would find in its environment.
 # Status 0; 2 for a bad ARRAY name.
 #
 # Default (bash, sh): one `export -p` (a subshell); a name is taken from each line that starts with
@@ -11,6 +12,7 @@ shlibs.import data.array.push
 # The order is the shell's (bash sorts them).  zsh reads the parameter table with no process
 # (names.zsh).
 __env_names() {
+    data.array.isarray "$1" || return 2   # a data.array made by data.array.global or data.array.local
     shlibs.isvarname "$1" || return 2
     __enm_a=$1
     __enm_out=$(export -p)

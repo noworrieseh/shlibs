@@ -34,6 +34,16 @@ test_errors() {
     assert_contains "$ERR" "not supported"
 }
 
+# -c counts bytes in a UTF-8 locale too (zsh counts characters in ${#s} and s[i,j] unless told not to)
+test_bytes_of_utf8_text() {
+    printf 'h\303\251\342\202\254llo\n' > u8.txt
+    LC_ALL=en_US.UTF-8
+    for o in '-c 4' '-c 6' '-c 7' '-c +2' '-c +4'; do
+        same_out "tail $o u8.txt" "cmd.tail $o u8.txt"
+    done
+    unset LC_ALL
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

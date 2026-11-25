@@ -1,8 +1,10 @@
+shlibs.import data.array.isarray
 
 # data.array.randelement NAME [OUTVAR]   a random element, in OUTVAR or printed; returns 1 for an
 # empty data.array.
 __data_array_randelement() {
-    shlibs.isvarname "$1" || return 2
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    data.array.isarray "$1" || return 2
     local -a __data_array_rand_a
     eval "__data_array_rand_a=(\"\${$1[@]}\")"
     if [ "${#__data_array_rand_a[@]}" -eq 0 ]; then

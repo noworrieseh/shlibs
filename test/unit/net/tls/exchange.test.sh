@@ -7,7 +7,11 @@
 teardown() { net.tls.close; servers_stop; }
 body() { cmd.cat resp | sed '1,/^\r$/d'; }
 
-test_other_shells_report_status_2() { pure_crypto && return 0; assert_rc 2 "net.tls.exchange req resp"; }
+test_no_connection() {
+    only_pure || return 0
+    net.tls.close
+    : >req; net.tls.exchange req resp; assert_eq 1 $?; assert_eq 'no open TLS connection' "$TLS_ERROR"
+}
 test_several_requests_on_one_connection() {
 only_pure || return 0
 ka_ready || { skip_on "$TEST_SHELL" "openssl and python3 are needed for the test server" && return 0; }
@@ -37,5 +41,9 @@ only_pure || return 0
 ka_ready || return 0
 net.tls.open 127.0.0.1 "$HTTPS_PORT" localhost '' 1 || { fail "$TLS_ERROR"; return; }
 rq GET /
-assert_perf 100000 3 'net.tls.exchange req resp'   # a 60-byte request, a 160-byte response: about 15 ms
+_budget=100000
+case $TEST_SHELL in
+    sh) _budget=2000000 ;;  # sh: proxy arrays and dd|od reads; about 0.5 s for one exchange
+esac
+assert_perf "$_budget" 3 'net.tls.exchange req resp'   # a 60-byte request, a 160-byte response: about 15 ms
 }

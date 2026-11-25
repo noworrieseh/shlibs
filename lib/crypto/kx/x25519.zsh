@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 # See x25519 for the contract.  zsh: the pure code of x25519.bash.  The generator of the field
 # arithmetic (__crypto_kx_x25519_init, __crypto_kx_x25519_op: plain text substitution and
@@ -30,6 +31,7 @@ __crypto_kx_x25519_init() {
 }
 
 __crypto_kx_x25519() { # SCALAR U OUT
+  data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
   [[ $# -eq 3 ]] || return 2
   setopt localoptions noksharrays
   local -a _x_s=("${(@P)1}") _x_b=("${(@P)2}")

@@ -1,4 +1,4 @@
-# lib/net/tls: pure-shell TLS 1.3 client (bash, 3.2 included, and zsh)
+# lib/net/tls: pure-shell TLS 1.3 client (bash, 3.2 included, zsh and sh)
 
 | function | meaning |
 |---|---|
@@ -9,25 +9,30 @@
 | `net.tls.isopen` | status 0 while a connection is open |
 | `net.tls.fetch HOST PORT SNI REQUEST_FILE RESPONSE_FILE [CA_BUNDLE] [INSECURE]` | one connection: open, the request, everything until the server closes, close, verify; RESPONSE_FILE only when the check passes |
 
-Status 0 ok, 1 failure (`TLS_ERROR`), 2 usage, or a shell other than bash and zsh, that is sh (the default
-`session` file has stubs). The code is in `session.bash` and `session.zsh` (see "zsh" below); the
-per-function files only import it. The certificate checks are lib/crypto/x509's public functions
+Status 0 ok, 1 failure (`TLS_ERROR`), 2 usage, or a shell with no port (the default `session` file has
+stubs). The code is in `session.bash`, `session.zsh` and `session.sh` (see "zsh" and "POSIX sh" below);
+the per-function files only import it. The certificate checks are lib/crypto/x509's public functions
 (`crypto.x509.verify_chain`, with a LEAFMAP that gives the leaf's key, and `crypto.x509.parse` for
 `-s`), and the signatures lib/crypto/sig's; the session's own parts are the Certificate message
 (`__net_tls_certificate_list`, into an array of hex DER certificates) and the CertificateVerify check
 (`__net_tls_certificate_verify`), which were in x509 until it got a public API. `fetch.bash` reads the
-request and copies the response with `data.array.*`; `.zsh` sources it unchanged.
+request and copies the response with `data.array.*`; `.zsh` and `.sh` are the same steps in the
+shells' own syntax.
 
 It is bashcurl's `tls_bash.sh` (`tb_` became `__net_tls_`, `TB_ERR` `TLS_ERROR`), on lib/net
 (`net.tcp.open`, `net.tcp.recv`, `net.tcp.close`) and lib/crypto. It is "the shell TLS engine": the
 default https engine of `net.http.fetch` (`-T shell`), `net.requests` (`-E shell`), `cmd.curl` and
 `cmd.wget` (`--tls=shell`) wherever it can do the request; everywhere else https goes through openssl
 (`net.tls.openssl`). Two small functions, which load nothing else, serve that choice:
-`net.tls.available` (status 0 in bash and zsh; `available.bash`, `available.zsh`, and a default
-that says no) and `net.tls.cabundle VAR [FILE...]` (the first readable CA bundle: each FILE,
+`net.tls.available` (status 0 in bash and zsh, and in sh with a TCP connector;
+`available.bash`, `available.zsh`, `available.sh`, and a default that says no) and
+`net.tls.cabundle VAR [FILE...]` (the first readable CA bundle: each FILE,
 `$SSL_CERT_FILE`, then the usual system paths), since the engine has no trust store of its own.
 `net.tls.openssl` is the openssl transport (lib/net/tcp/DESIGN.md, "Which openssl"); `_hostcheck` is its
-host-name check for an s_client without `-verify_hostname` (LibreSSL), on lib/crypto/x509.
+host-name check for an s_client without `-verify_hostname` (LibreSSL), on lib/crypto/x509. In sh,
+`available.sh` says yes when `nc`, `ncat` or `socat` is installed (or the configured
+`net.tcp.tool` is): the engine itself never calls openssl or a connector directly, it uses
+`net.tcp.open`; only the test servers use openssl.
 
 Supported: TLS 1.3 only, the `TLS_AES_128_GCM_SHA256` cipher suite, the X25519 key share, SNI, and the
 server's ECDSA or RSA signatures; HTTP/1.1 keep-alive through `net.tls.exchange`. No session resumption,
@@ -89,6 +94,45 @@ socket is `net.tcp.open.bash`'s 3.2 branch (the first free descriptor from 10). 
 lib/crypto `.bash` file declines and its portable default runs, which is the main cost: about 1.2 to
 1.4 times bash 5.3 (table below), and a verified fetch on loopback in about 3 s against 2 s.
 
+## POSIX sh
+
+`session.sh` is the protocol code of `session.bash` step for step (same functions, globals and
+messages) in POSIX syntax, on the sh files of lib/crypto. `fetch.sh` differs from `fetch.bash` only
+in the file comment and `[ $# -ge 5 ]`; `available.sh` checks the connector without importing
+anything. There is no socket API: `net.tcp.open.sh` starts `nc`, `ncat` or `socat` through
+`net.tcp.tool` and returns a descriptor handle (`rfd wfd helperpid prefix`), which TLS passes to
+`net.tcp.close` and to its own writers. A record's header and body are read with `net.tcp.recv`,
+whose `recv.sh` never reads past COUNT (`dd bs=K count=1`, repeated on a short read). The engine
+used to read with its own `od -An -v -tu1 -N N`, which is not exact on a pipe (`od` buffers through
+stdio and drops what it read ahead), so it hung whenever the server's next record was already in the
+FIFO; see lib/net/tcp/DESIGN.md. The helpers that pull the read/write fd out of the handle
+(`__net_tcp_sh_rfd`, `__net_tcp_sh_wfd`) once passed output names that were locals of
+`__net_tcp_sh_parse` under dash, so they set nothing, and TLS parsed the handle itself; the parser's
+locals are now `__ntq_*`, both helpers work (checked under dash), and `recv.sh` uses them.
+`__net_tls_sendbytes` still parses the handle with its own prefixed locals. `net.tcp.open.sh` can choose descriptors 4 and 5, but `net.http.fetch`'s
+response parser opens its raw response on 4 and its chunked file on 5 and closes them: after the first
+kept request the socket would be gone and every later request would reconnect (two or three
+connections where one was expected). `__net_tls_sh_remap` moves either descriptor to a free one from
+3, 6, 7, 8 and 9 and returns a new handle, leaving the helper and FIFOs alone. Writing a close_notify
+after the peer has closed gives SIGPIPE in dash, so
+`__net_tls_sendbytes` writes in a subshell with `trap '' PIPE`. A background verifier must not close
+its inherited descriptors: dash's background subshell shares the descriptor table, so `exec N<&-`
+there closes the parent's socket as well and the next kept request reconnect (two or three
+connections where one was expected). `__net_tls_detach` only forgets the session; the child exits
+and drops its copy.
+
+`data.array.local` arrays are global in sh, so every working array has a function prefix
+(`_to_`, `_ra_`, `_te_`, `_tf_`, ...); no caller's variable can be overwritten. Byte arrays are
+`data.array.*` proxies throughout, each element read with `data.array.get`: no native arrays,
+`[[ ]]`, C-style `for`, `printf -v`, `$'...'`, `${a[@]}`, `${s:i:n}`, `BASH_REMATCH`, hex in `[ ]`
+or arithmetic expression variables. The TLS_DEBUG timings use `date +%s` (sh has no `SECONDS`).
+
+Measured under `test/run.sh -v -s sh net.tls` (Apple silicon, test servers on loopback, test files
+in parallel, so the figures include some contention): `net.tls.open` 3.7 s, `net.tls.fetch` insecure
+14.2 s, `net.tls.exchange` of a 160-byte response 0.50 s, `net.tls.verify -s` 4.1 s. The test
+budgets for sh are set from those figures; the rest of the protocol and all error strings are the
+same as in the other shells.
+
 ## zsh
 
 `session.zsh` is the protocol code of `session.bash` written again for zsh, step for step (same
@@ -132,4 +176,8 @@ shared the machine and both figures are above the table's): `net.tls.open` 0.87 
 Tests: `test/unit/net/tls` (an `openssl s_server -tls1_3` from `test/support/certs.sh` for `net.tls.fetch`, and
 `test/support/http_server.py --tls` for keep-alive, with `/conns` counting connections; `verify.test.sh`
 also runs a P-384 leaf (scheme 1283) and an RSA chain (2052, PKCS#1 chain signatures) from
-`make_more_certs`; bash, bash3 and zsh (`pure_crypto`); several minutes).
+`make_more_certs`; bash, bash3, zsh and sh (`pure_crypto`, which needs a connector for sh); several
+minutes). The earlier status-2 checks for sh were replaced by the real API tests: a bad-argument
+check, starting closed, `no open TLS connection`, and a verify without a session give the same
+status and `TLS_ERROR` in every shell. `test/unit/net/http/verify.test.sh` and
+`test/unit/net/requests/request.test.sh` run their shell-engine cases under sh as well.

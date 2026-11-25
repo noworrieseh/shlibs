@@ -31,6 +31,15 @@ test_any_variable_name_works() {
     done
 }
 
+test_utf8_question_mark_is_one_character() {
+    LC_ALL=en_US.UTF-8
+    v='a€b€c'; str.replaceall v '?€' '«»'; a=$v
+    v='ééé'; str.replaceall v '[é]' 'e'; b=$v
+    v='日本日本'; str.replaceall v '日?' 'に'; c=$v
+    unset LC_ALL
+    assert_eq "«»«»c eee にに" "$a $b $c"
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

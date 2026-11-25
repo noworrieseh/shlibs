@@ -73,6 +73,23 @@ test_script_bundle_behaves_as_the_script() {
     assert_eq "hello WORLD" "$OUTL" "$ERR"
 }
 
+# A bundle names its shell as the loader does (SHLIBS_SHELL is dash under dash, not sh: shlibs.hasfunc
+# and shlibs.getfunc test for it).
+test_bundle_names_the_shell_as_the_loader_does() {
+    __xt_shell
+    cat > "$TEST_DIR/who" <<EOF
+. "$TEST_ROOT/shlibs"
+shlibs.import str.upper
+printf '%s %s\\n' "\$SHLIBS_SHELL" "\$SHLIBS_SHELL_INT"
+EOF
+    run '"$TEST_SHELL_CMD" "$TEST_DIR/who"'
+    want=$OUTL
+    assert_nonempty "$want" "the script itself: $ERR"
+    assert_ok 'shlibs.export "$TEST_DIR/who" "$XT_SHELL" "$TEST_DIR/who.x" 2>/dev/null'
+    run 'HOME=/nonexistent "$TEST_SHELL_CMD" "$TEST_DIR/who.x"'
+    assert_eq "$want" "$OUTL" "$ERR"
+}
+
 test_script_keeps_its_first_lines_and_loses_the_loader() {
     __xt_shell
     __xt_script

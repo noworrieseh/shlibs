@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 # See aes for the contract.  zsh: the pure code of aes.bash.  The S-box text, the round constants,
 # __crypto_cipher_aes_xtime and the generator of the one-expression encryption
@@ -100,6 +101,7 @@ __crypto_cipher_aes_block() { # IN16 RK176 OUT16
 }
 
 __crypto_cipher_aes() { # KEY BLOCK OUT
+  data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
   [[ $# -eq 3 ]] || return 2
   setopt localoptions ksharrays cprecedences
   __crypto_cipher_aes_ttable_init

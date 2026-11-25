@@ -18,5 +18,5 @@ test_errors() {
 }
 
 test_perf() {
-    assert_perf 5000 50 'data.float.round 3.14159 2 r'
+    assert_perf 2500 50 'data.float.round 3.14159 2 r'
 }

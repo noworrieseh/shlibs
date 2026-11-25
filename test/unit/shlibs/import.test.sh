@@ -64,11 +64,13 @@ test_a_bootstrapped_module_is_replaced_once() {
     __shlibs_hasfunc() { echo probe; }
     __shlibs_bootstrapped=' shlibs.hasfunc '
     shlibs.import shlibs.hasfunc
-    typeset -f __shlibs_hasfunc | grep -q probe && fail "the bootstrapped version was not replaced"
+    run '__shlibs_hasfunc'
+    [ "$OUTL" = probe ] && fail "the bootstrapped version was not replaced"
     assert_eq ' ' "$__shlibs_bootstrapped"
     __shlibs_hasfunc() { echo probe; }
     shlibs.import shlibs.hasfunc
-    typeset -f __shlibs_hasfunc | grep -q probe || fail "replaced a second time"
+    run '__shlibs_hasfunc'
+    [ "$OUTL" = probe ] || fail "replaced a second time"
     return 0
 }
 

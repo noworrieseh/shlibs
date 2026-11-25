@@ -6,7 +6,7 @@
 # option stack with the commands that put every OPT back as it was; shlibs.optiondone pops it.
 # Status 1 for an unknown OPT: what was already changed is put back and nothing is pushed.
 #
-# Portable default (POSIX sh, today bash in POSIX mode): `set -o` options only (sh has no shopt).
+# Portable default (sh: dash and bash in POSIX mode): `set -o` options only (sh has no shopt).
 # An option with a one-letter form is read from $- with a `case` (allexport a, notify b, noclobber C,
 # errexit e, noglob f, hashall h, monitor m, noexec n, nounset u, verbose v, xtrace x); only an option
 # without one (pipefail ...) needs $(set +o), and that subshell is started once per call, the first

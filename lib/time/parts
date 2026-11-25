@@ -1,16 +1,17 @@
+shlibs.import data.array.isarray
 shlibs.import time.format
 shlibs.import str.words
 shlibs.import str.isint
 shlibs.import data.array.get
 shlibs.import data.array.set
 
-# time.parts EPOCH ARRAY   the local calendar parts of EPOCH in ARRAY (created or replaced):
+# time.parts EPOCH ARRAY   the local calendar parts of EPOCH in ARRAY (must exist, replaced):
 #   0 year, 1 month, 2 day, 3 hour, 4 minute, 5 second,
 #   6 weekday (0 is Sunday), 7 day of year (1 to 366)
 # All fields are plain decimal integers.  Status 0; 2 for a bad EPOCH or ARRAY name.
 __time_parts() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$2" || return 2
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
     time.format "$1" '%Y %m %d %H %M %S %w %j' __time_parts_s || return $?
     str.words "$__time_parts_s" "$2" || return $?
     __time_parts_i=0

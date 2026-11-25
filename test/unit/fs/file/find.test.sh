@@ -2,6 +2,7 @@
 # import: data.array.join
 # import: data.array.length
 # import: data.array.sort
+# import: data.array
 
 setup() {
     mkdir -p t/a/b
@@ -9,7 +10,7 @@ setup() {
     ln -s x.txt t/l
 }
 
-sorted() { fs.file.find "$@" F; data.array.sort F; data.array.join F '|' r; }
+sorted() { data.array.isarray F || data.array.global F; fs.file.find "$@" F; data.array.sort F; data.array.join F '|' r; }
 
 test_everything_below() {
     sorted t
@@ -30,6 +31,7 @@ test_names_with_spaces() {
 }
 
 test_empty_result() {
+    data.array.global F
     mkdir e
     fs.file.find e F
     data.array.length F n
@@ -37,6 +39,7 @@ test_empty_result() {
 }
 
 test_bad_arguments() {
+    data.array.global F
     assert_rc 1 "fs.file.find nosuch F"
     assert_rc 2 "fs.file.find -t x t F"
     assert_rc 2 "fs.file.find t 'bad name'"
@@ -46,5 +49,6 @@ test_bad_arguments() {
 
 # one find process
 test_perf() {
+    data.array.global F
     assert_perf 25000 10 'fs.file.find t F'
 }

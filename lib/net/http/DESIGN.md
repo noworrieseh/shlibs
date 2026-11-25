@@ -52,11 +52,15 @@ Status: 0 a response arrived, whatever its HTTP status; 1 none did (`HTTP_ERROR`
   not support `-x`, `-c` or `-m`, because lib/net/tls has no time limits; a verified fetch of example.com
   takes about 5.6 s (lib/net/tls/DESIGN.md). `-T openssl` is `openssl s_client` (lib/net/tcp/DESIGN.md, "Which openssl") with the system's trust
   store. With no `-T`, each https request picks: the shell engine when `net.tls.available` (bash, 3.2
-  included, and zsh), no proxy applies, there is no `-c` or `-m`, and a CA bundle is given, found or not needed (`-k`);
-  openssl otherwise. So sh uses openssl, and a request with a time limit or a proxy does
-  everywhere. An explicit `-T shell` that cannot do the request fails and says why.
+  included, zsh and dash/sh with a TCP connector), no proxy applies, there is no `-c` or `-m`, and a CA
+  bundle is given, found or not needed (`-k`); openssl otherwise. In sh that means the shell engine by
+  default for a plain fetch with a connector, and openssl for a time limit or a proxy. An explicit
+  `-T shell` that cannot do the request fails and says why.
 
-Tests: `test/unit/net/http` (the server in `test/support/http_server.py`; the https tests need openssl).
+Tests: `test/unit/net/http` (the server in `test/support/http_server.py`; the https tests need openssl
+for the server). These run under sh too, including the shell-engine cases when a connector is installed;
+openssl is the other transport. The `sh` performance budgets are in the tests' `case $TEST_SHELL`
+branches.
 
 - **Keep-alive is for the bash engine** (`-K`): its handshake costs about 0.5 to 1.7 s and its
   certificate check up to about 4 s (lib/net/tls/DESIGN.md), against milliseconds for openssl, and a

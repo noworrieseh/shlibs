@@ -3,7 +3,7 @@
 Floating numbers for shell scripts: exact decimal text arithmetic and IEEE-754
 binary32/binary64 conversions. Everything is pure shell: no `awk`, `bc`, `expr`,
 subshell or other process is started, so it works in bash 3.2, bash 5, zsh and
-POSIX sh.
+POSIX sh, including real `/bin/dash`.
 
 ## Representation
 
@@ -16,9 +16,13 @@ is always plain decimal text, never scientific notation.
 
 Arithmetic is done with a small private big-integer layer (`_bigint`). Numbers
 are handled in nine-digit chunks: bash 3.2 makes repeated `${s#"${s%?}"}`
-prefix searches quadratic, while `${s: -9}` and `${s%?????????}` stay cheap.
-`_common` parses, normalises, formats and scales decimal parts; `_ieee` converts
-between the decimal parts and IEEE-754 bits.
+prefix searches quadratic, while cutting a chunk with `${s%?????????}` stays
+cheap. The chunk cuts use only parameter expansion (`${s#"$rest"}` for the last
+nine digits, `${s%"$rest"}` for the first nine), and leading zeros are removed
+with `${s#"${s%%[!0]*}"}` before a chunk reaches `$(( ))`: dash has neither
+`${s: -9}` nor `10#` arithmetic, and reads `010` as octal. `_common` parses,
+normalises, formats and scales decimal parts; `_ieee` converts between the
+decimal parts and IEEE-754 bits.
 
 ## Functions
 
@@ -71,42 +75,46 @@ temporary reverse.
 int conversion for non-negative decimal strings. `_common` has parse,
 normalise, format, scaling, magnitude add/subtract, quotient rounding and
 emit helpers. `_ieee` has encode and decode. Each public function has one file;
-there are no per-shell variants because the chunk code is portable. `lib/data/__init__`
-imports the library.
+there are no per-shell variants because the chunk code is now portable in every
+shell. The dash port also replaced `big_norm`'s per-character zero strip with
+one prefix removal, which made the whole library faster (see the table below).
+`lib/data/__init__` imports the library.
 
 ## Tests
 
 `test/unit/data/float/*.test.sh` covers decimal syntax, normalisation, the four
 operations, comparison, rounding, signed zero, NaN/Inf, binary32/64 boundaries
-(smallest subnormal, largest finite, overflow), byte order and usage errors. A
-47-case IEEE-754 oracle was also checked against Python's `struct` and `decimal`
-modules in bash 5, bash 3.2, zsh and sh, with no failures; no Python code is used
-by the library.
+(smallest subnormal, largest finite, overflow), byte order and usage errors. The
+tests now run under all four shells, including real dash (`sh`); the earlier
+47-case IEEE-754 oracle was checked against Python's `struct` and `decimal`
+modules with no failures, and no Python code is used by the library.
 
 ## Performance
 
 Best-of-three `assert_perf` figures from
-`test/run.sh -v -s 'bash bash3 zsh sh' data.float`, slowest shell (sh in every
-case) and budget in us/call:
+`test/run.sh -v -s 'bash bash3 zsh sh' data.float`, in us/call after the dash
+port. "Slowest" is the worst of the four shells (bash 3.2 in every case); the
+dash column is the portable code path:
 
-| function | measured | budget |
-|---|---:|---:|
-| `isvalid` | 203 | 1000 |
-| `normalize` | 607 | 2500 |
-| `compare` | 3715 | 15000 |
-| `add` | 5909 | 20000 |
-| `sub` | 5048 | 25000 |
-| `mul` | 2554 | 10000 |
-| `div` | 50246 | 250000 |
-| `round` | 795 | 5000 |
-| `abs` | 553 | 2500 |
-| `neg` | 464 | 2500 |
-| `tobits` | 38284 | 200000 |
-| `frombits` | 24358 | 100000 |
-| `tobytes` | 38753 | 200000 |
-| `frombytes` | 24594 | 100000 |
+| function | slowest | sh (dash) | budget |
+|---|---:|---:|---:|
+| `isvalid` | 178 | 56 | 1000 |
+| `normalize` | 574 | 177 | 2500 |
+| `compare` | 1917 | 1374 | 10000 |
+| `add` | 2718 | 1824 | 15000 |
+| `sub` | 3012 | 1664 | 15000 |
+| `mul` | 1611 | 854 | 10000 |
+| `div` | 23355 | 17741 | 100000 |
+| `round` | 530 | 203 | 2500 |
+| `abs` | 445 | 172 | 2500 |
+| `neg` | 377 | 112 | 2500 |
+| `tobits` | 15706 | 13347 | 100000 |
+| `frombits` | 7723 | 7303 | 50000 |
+| `tobytes` | 18526 | 13163 | 100000 |
+| `frombytes` | 8065 | 7618 | 50000 |
 
-The sh figures are the portable code path; the same functions cost 111 to
-18850 us/call in bash 5 and 107 to 16108 us/call in zsh for the same inputs.
-The budgets leave roughly four times the slowest measured cost for a slower
-machine, as `TEST_PERF_SCALE` is not applied inside individual test files.
+These replace the earlier figures (where `sh` meant bash in POSIX mode and the
+slowest costs were 203 to 50246 us/call). The one-shot zero strip in `big_norm`
+and the removal of `10#` are the main gains; the budgets leave about four to six
+times the slowest measured cost, as `TEST_PERF_SCALE` is not applied inside
+individual test files.

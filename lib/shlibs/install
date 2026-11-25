@@ -2,7 +2,13 @@
 __shlibs_install() {
     shlibs.log "Install $1"
     local _pkg=$1
-    local _pkgdir="${_pkg//.//}"
+    local _pkgdir= _rest=$_pkg
+    while :; do
+        case $_rest in
+            *.*) _pkgdir=${_pkgdir}${_rest%%.*}/; _rest=${_rest#*.} ;;
+            *) _pkgdir=$_pkgdir$_rest; break ;;
+        esac
+    done
 
     if [ ! -e "${SHLIBS_LIB}" ]; then
         shlibs.log "Create library folder ${SHLIBS_LIB}"
@@ -33,7 +39,9 @@ __shlibs_install() {
                     fi
                     ;;
             esac
-        done <<< "$SHLIBS_SOURCES"
+        done <<SHLIBS_INSTALL_EOF
+$SHLIBS_SOURCES
+SHLIBS_INSTALL_EOF
     fi
     shlibs.log "Library not found: ${_pkg}"
     return 1

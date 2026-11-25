@@ -30,6 +30,14 @@ test_works_under_shlibs_compat() {
     assert_out cd 'shlibs.compat f'
 }
 
+test_utf8_positions_are_characters() {
+    LC_ALL=en_US.UTF-8
+    str.sub 'héllo wörld €' 1 4 a; str.sub 'héllo wörld €' -1 1 b; str.sub '日本語テキスト' 2 3 c
+    str.sub 'é€ü' -2 '' d; str.sub 'é€ü' 1 -1 e; str.sub 'é€ü' 9 2 f
+    unset LC_ALL
+    assert_eq "éllo|€|語テキ|€ü|€|" "$a|$b|$c|$d|$e|$f"
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

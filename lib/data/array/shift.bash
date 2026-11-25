@@ -1,8 +1,10 @@
+shlibs.import data.array.isarray
 
 # data.array.shift NAME [OUTVAR]   remove the first element and put it in OUTVAR (or print it);
 # returns 1, and leaves OUTVAR empty, when the array is empty.
 __data_array_shift() {
-    shlibs.isvarname "$1" || return 2
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    data.array.isarray "$1" || return 2
     local -a __data_array_shift_a
     local __data_array_shift_v
     eval "__data_array_shift_a=(\"\${$1[@]}\")"

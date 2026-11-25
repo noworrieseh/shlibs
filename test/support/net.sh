@@ -15,6 +15,7 @@ net_fixture() {
     rm -f "$NET_PORTFILE"
     python3 "$TEST_ROOT/test/support/net_fixture.py" "$1" "$NET_PORTFILE" "$NET_CAPTURE" >/dev/null 2>&1 &
     NET_PID=$!
+    t_track "$NET_PID"
     __n=0
     while [ "$__n" -lt 200 ]; do
         if [ -s "$NET_PORTFILE" ]; then
@@ -32,6 +33,7 @@ http_server() {
     rm -f "$HTTP_PORTFILE"   # a stale file would read as a started server
     python3 -u "$TEST_ROOT/test/support/http_server.py" >"$HTTP_PORTFILE" 2>/dev/null &
     HTTP_PID=$!
+    t_track "$HTTP_PID"
     __n=0
     while [ "$__n" -lt 200 ]; do
         if [ -s "$HTTP_PORTFILE" ]; then
@@ -50,6 +52,7 @@ https_server() {
     rm -f "$HTTPS_PORTFILE"
     python3 -u "$TEST_ROOT/test/support/http_server.py" --tls "$1" "$2" >"$HTTPS_PORTFILE" 2>/dev/null &
     HTTPS_PID=$!
+    t_track "$HTTPS_PID"
     __n=0
     while [ "$__n" -lt 200 ]; do
         if [ -s "$HTTPS_PORTFILE" ]; then

@@ -1,8 +1,10 @@
+shlibs.import data.array.isarray
 
 # Portable default: see declare.
 shlibs.import data.array.fill
 __data_array_undeclare() {
-    shlibs.isvarname "$1" || return 2
+    [ $# -eq 1 ] || return 2
+    data.array.isarray "$1" || return 2
     data.array.fill "$1"
     eval "unset ${1}__a_n"
 }

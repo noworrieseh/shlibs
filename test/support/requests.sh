@@ -19,6 +19,7 @@ __rq_start() { # PORTFILE PIDVAR PORTVAR ARGS...
     rm -f "$__rq_pf"
     python3 -u "$TEST_ROOT/test/support/requests_server.py" "$@" >"$__rq_pf" 2>/dev/null &
     eval "$__rq_pv=\$!"
+    t_track "$!"
     __rq_n=0
     while [ "$__rq_n" -lt 200 ]; do
         if [ -s "$__rq_pf" ]; then

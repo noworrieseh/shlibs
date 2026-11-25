@@ -301,6 +301,7 @@ __m_dec_mod() {
 # Status 2 when no value is left.
 __m_dec_vargs() {
     local __mdv2_o=$1 __mdv2_n=$2 __mdv2_l
+    [ $# -ge 2 ] || return 2
     shift 2
     [ $# -ge 1 ] || return 2
     eval "__mdv2_l=\${$#}"

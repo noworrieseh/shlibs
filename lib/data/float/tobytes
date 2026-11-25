@@ -1,10 +1,11 @@
+shlibs.import data.array.isarray
 shlibs.import data.float._ieee
 shlibs.import data.bytes.fromhex
 shlibs.import data.array.reverse
 
 __data_float_tobytes() {
     [ $# -ge 3 ] && [ $# -le 4 ] || return 2
-    shlibs.isvarname "$3" || return 2
+    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
     case $2 in 32|64) ;; *) return 2 ;; esac
     [ -z "$4" ] || case $4 in be|le) ;; *) return 2 ;; esac
     local __dfb_out

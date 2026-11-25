@@ -15,8 +15,10 @@ Conventions for every function:
 - **Literal or pattern:** a SUB, PREFIX, SUFFIX or DELIM is literal text. A PAT is a glob pattern (bash
   `case` syntax: `*`, `?`, `[...]`); pass it through `str.escape` to match text literally. A REGEX is a
   POSIX extended regular expression.
-- **Characters:** lengths, positions and `?` count characters of the current locale (set `LC_ALL=C` for
-  bytes). `str.ord`, `str.chr`, `str.urlencode` and `str.urldecode` always work on bytes. The
+- **Characters:** text is ASCII or UTF-8, in every shell. Lengths, positions, widths, `?` and `[...]`
+  in a PAT, and white space count characters, not bytes: bash and zsh in a UTF-8 locale, and dash
+  always (its own `.sh` files, below, "UTF-8 in dash"). `str.ord`, `str.chr`, `str.urlencode` and
+  `str.urldecode` work on bytes by design. The
   character-class tests and `str.quote` are ASCII only, with the letters spelled out, because ranges such
   as `[a-z]` can match other characters outside the C locale.
 - **Numbers** are read with `str.isint`, so `08` is eight (not a bad octal number) and `+3` is three.
@@ -49,9 +51,9 @@ All tests return 2 unless given exactly the arguments shown.
 
 | function | meaning | files |
 |---|---|---|
-| `str.len S [OUTVAR]` | length in characters | default (`${#1}`) |
+| `str.len S [OUTVAR]` | length in characters of the current locale | default: `${#1}`. `.sh`: dash counts bytes in every locale, so in a UTF-8 locale (`LC_ALL`, else `LC_CTYPE`, else `LANG`) a string with a byte above 127 is its bytes less its continuation bytes (0x80-0xBF), cut out one at a time (linear); ASCII, and any other locale, is `${#1}` |
 | `str.index S SUB [OUTVAR]`, `str.rindex S SUB [OUTVAR]` | 0-based position of the first (last) SUB; status 1 if absent. An empty SUB is at 0 (at the end) | default |
-| `str.count S SUB [OUTVAR]` | non-overlapping occurrences from the left (`aaaa` holds `aa` twice); an empty SUB gives length + 1, as in Python | default |
+| `str.count S SUB [OUTVAR]` | non-overlapping occurrences from the left (`aaaa` holds `aa` twice); an empty SUB gives length + 1, as in Python | default cuts at each SUB; `.bash` (`.zsh` sources it) removes every SUB with `${1//"$2"}` and divides the length removed by `${#2}` (about 20 us either way for a short string; the expansion wins as SUB gets frequent) |
 | `str.sub S START LEN [OUTVAR]` | LEN characters from START. Negative START counts from the end; LEN empty means to the end, negative LEN stops that many before the end (bash's `${s:START:LEN}`). Out-of-range positions are clamped, never an error | default cuts with a pattern of N `?` built by doubling; `.bash` (`.zsh` sources it) replaces only `__str_sub_take` with `${1:$2:$3}` |
 | `str.field S DELIM N [OUTVAR]` | field N (1-based, as in cut and awk); status 1 when S has fewer fields; empty DELIM is status 2 | default |
 | `str.ord S [OUTVAR]` | value 0-255 of the first byte of S, in the C locale (`é` gives 195) | one file: `shlibs.printf '%d' "'c"` |
@@ -75,6 +77,8 @@ All tests return 2 unless given exactly the arguments shown.
 | `str.trimquotes S [OUTVAR]` | remove every `'` and `"` | default; `.bash` (`.zsh` sources it) |
 | `str.replace VAR PAT REP` | the first match of PAT in `$VAR` becomes the literal REP, stored back in VAR; status 1 no match (an empty PAT never matches), 2 bad VAR or argument count | default `${s%%PAT*}` and `${s##PAT}`; `.zsh` (`${~2}`) |
 | `str.replaceall VAR PAT REP` | every match, left to right, longest at each position, non-overlapping; REP is not searched again; an empty match (PAT `*`) moves on one character | as `replace` |
+| `str.replaceallsub VAR SUB REP` | `str.replaceall` for literal text: every SUB, left to right, non-overlapping, becomes REP; glob characters, a leading `#` or `%`, `&` and `\` are all literal; status 1 when SUB does not occur (an empty SUB never does), 2 bad VAR or argument count | default `${s%%"SUB"*}` and `${s#*"SUB"}`; `.bash` (`.zsh` sources it) redefines only `__str_replaceallsub_do`, with one `${s//"SUB"/"REP"}` (see Decisions) |
+| `str.replaceallsub_fast VAR SUB REP` | `str.replaceallsub` without the argument-count and name checks, for VARs the caller's own code names (lib/docopt/parse) | the alias points at `__str_replaceallsub_do`, so each shell runs its own variant; about 10 us a call in bash and zsh, 15 us in dash, against about 25 and 19 us checked |
 
 ### Building
 
@@ -116,13 +120,42 @@ The `sed` versions treat S line by line (`^` and `$` match at each line), and S 
 | function | meaning | files |
 |---|---|---|
 | `str.base64enc S [OUTVAR]`, `str.base64dec TEXT [OUTVAR]` | Base64 of the bytes of S (RFC 4648, `=` padding, no line breaks), and back; `base64dec` returns 1 for bad Base64 or a result with a NUL byte | one file each, on `data.bytes.fromstr` + `data.bytes.b64enc` and `data.bytes.b64dec` + `data.bytes.tostr` (lib/data/bytes); `fromstr` runs `od` in `sh` |
-| `str.escape S [OUTVAR]` | backslash in front of every character that is special in a glob in any shell: `\ * ? [ ] ( ) \| < > ^ # ~ !`. The result matches S literally as a PAT | default |
+| `str.escape S [OUTVAR]` | backslash in front of every character that is special in a glob in any shell: `\ * ? [ ] ( ) \| < > ^ # ~ !`. The result matches S literally as a PAT | default; `.sh` for sh (dash), which leaves `^` unescaped |
 | `str.quote S [OUTVAR]` | S quoted so `eval` reads it back as one word, like Python's `shlex.quote`: safe strings (`A-Za-z0-9@%+=:,./_-`) as they are, `''` for empty, otherwise single quotes with `'` as `'\''`. The same in every shell, unlike `printf %q` | default |
 | `str.squote S [OUTVAR]` | S always in single quotes, with `'` as `'\''` (GNU stat's `%N` style); was a private helper in `cmd.gnustat` | default (a loop: rescans the rest at every `'`); `.bash` (`${1//\'/$r}`, bash 3.2 on; `.zsh` sources it): 2 ms instead of 270 ms for a 34 KB text, which `shlibs.export` quotes by the hundred |
 | `str.urlencode S [OUTVAR]` | every byte except `A-Za-z0-9.~_-` as `%XX`, byte by byte in the C locale (UTF-8 is encoded as its bytes) | one file: unreserved runs copied in one step, ASCII punctuation from a table, other bytes through `shlibs.printf '%02X' "'c"` |
 | `str.urldecode S [OUTVAR]` | `+` becomes a space, `%XX` is decoded; a `%` not followed by two hex digits, and `%00`, are left as they are | the result is built as a printf format (literal `%` and `\` doubled, escapes as `\ooo`) and formatted once with `shlibs.printf`; one file |
 
 ## Decisions and limits
+
+- **UTF-8 in dash.** dash has no multibyte support: `${#s}`, `${s#?}`, and `?` and `[...]` in a
+  pattern all work on bytes, and its `[[:space:]]` knows only ASCII. The functions that count, cut or
+  match characters therefore have `.sh` files for dash, built on the internal helpers in `_utf8`:
+  - counting: `len`, `sub`, `index`, `rindex`, `truncate`, `lpad`, `rpad`, `center` (CHAR may be any
+    one character), `wrap`, `reverse`, `capitalize`, `istartswith`, `iendswith`. A character is a
+    lead byte and its continuation bytes (0x80-0xBF): the length is the bytes less the continuation
+    bytes, and `__str_u8_take` takes N characters by taking N bytes, completing the character the
+    last one started and counting what it got (never more than N), a few rounds even for text that is
+    mostly multibyte.
+  - white space: `trim`, `ltrim`, `rtrim`, `isspace` and the word breaks of `wrap` also count the
+    Unicode spaces bash and zsh count in a UTF-8 locale on macOS (U+00A0, U+1680, U+2000-U+200A,
+    U+2028, U+2029, U+202F, U+205F, U+3000; not U+0085 or U+200B). glibc's `[:space:]` leaves out the
+    no-break ones, so bash on Linux can differ there.
+  - patterns: `match`, `lstrip`, `rstrip`, `replace` and `replaceall` (and `strip`, `stripall`
+    through them). When a PAT has `?` or `[` and the text is not ASCII, the match runs on a copy with
+    one byte per character: the characters PAT names get bytes of their own (0x80-0xFE), every other
+    non-ASCII character becomes 0xFF, which PAT cannot tell apart from each other anyway. Only lengths
+    are taken from the copy; the result is cut from the original with `__str_u8_take`, so the text
+    may hold any number of different characters and REP goes in as it is. Two limits: a `[...]` range
+    or class meant to match non-ASCII characters (`[à-ü]`, `[[:alpha:]]` for `é`) still matches bytes,
+    and so does a PAT that names more than 127 different non-ASCII characters.
+  ASCII text takes the same path as before at the cost of one `case`, and nothing here depends on
+  the locale: dash text is UTF-8.
+- **Case conversion runs tr in a UTF-8 locale.** ASCII letters are converted in shell code (`_case`);
+  other text goes to `tr`, which sees only exported variables, and scripts often set `LC_ALL` without
+  exporting it. `tr` therefore gets `LC_ALL` explicitly: the caller's locale when `LC_ALL`, `LC_CTYPE`
+  or `LANG` names UTF-8, else `C.UTF-8` (`__str_case_locale`). This is the default file, so bash 3.2
+  (which uses it) and dash both convert `é` whether or not the locale is exported.
 
 - **No global state.** Every function keeps its working values in `local`s prefixed with its own
   name (`__str_center_w`, `__sst_q` in `__str_sub_take`), and helpers hand results back through a
@@ -141,13 +174,19 @@ The `sed` versions treat S line by line (`^` and `$` match at each line), and S 
   shell code in `sh`. They used to have `.bash` and `.zsh` files only to swap `$(printf)` for
   `printf -v`; those were removed, and `sh` lost a subshell per call (`ord` 0.75 ms to about 0.24 ms).
 - **No `${s/PAT/REP}` anywhere** (only `${s//PAT}` with an empty replacement in `stripall.bash` and
-  `.zsh`). It differs between shells: a PAT from a variable that starts with `#` or `%` is an anchor in
+  `.zsh`, `${1//"SUB"}` in `count.bash`, and `${s//"SUB"/"REP"}` with both parts quoted in
+  `replaceallsub.bash`). It differs between shells: a PAT from a variable that starts with `#` or `%` is an anchor in
   bash but literal in zsh; an unquoted `&` in REP is the matched text in bash 5.2+ (`patsub_replacement`);
   a quoted REP keeps its quote characters in bash 3.2; an empty PAT inserts REP in zsh; `*` does not match
   an empty value in bash 3.2. The POSIX `${s%%PAT*}` (what precedes the leftmost match) and `${s##PAT}`
   (drop the longest match there) behave the same everywhere, and `strip`, `replace` and `replaceall` are
   built on them. `strip.bash` used `${1/$2}` and anchored `#` and `%` patterns in bash 4+; it was removed.
-  `${1//$2}` is safe: after `//` a `#` or `%` is literal.
+  `${1//$2}` is safe: after `//` a `#` or `%` is literal. Literal text is different: `${s//"SUB"/"REP"}`,
+  with SUB and REP *quoted variables*, was checked to be literal in bash 3.2, bash 5.3 and zsh 5.9 for
+  `&`, `\&`, `\`, quotes, `$`, `*`, `[b]`, `#` and `%` (the bash 3.2 quote problem is quote characters
+  written in the REP itself, not a quoted variable; a quoted REP is what turns `&` off in bash 5.2+).
+  `str.replaceallsub` relies on that and still returns 1 itself for an empty SUB, which zsh would treat
+  as an insertion.
 - **`str.regex` default** exists because POSIX has no regular expressions. It marks the leftmost match
   with control characters through `sed -E`, retrying without `\1` when the regex has no group.
   `str.rematch` does the same with every group; the number of `(` in REGEX is an upper bound on the
@@ -163,6 +202,10 @@ The `sed` versions treat S line by line (`^` and `$` match at each line), and S 
   is not always the match (`ab$` in `abab`). Trailing newlines of S are lost.
 - **`str.lt`** needs a process in `sh`: POSIX test(1) has no `<`. bash 4.1+ compares in the locale's
   collation, hence `local LC_ALL=C`.
+- **`str.escape` in dash.** A backslash before `^` in a pattern that comes from a variable is kept as
+  a literal backslash in dash, so `\^x` would not match `^x`. `^` is not a glob character there, so
+  `escape.sh` leaves it alone; the default still escapes it for shells whose extended globbing gives
+  it a meaning.
 - **`str.words` and IFS.** The bash and default versions set IFS to white space for the split; `words.zsh`
   makes IFS local, because zsh's `${=1}` splits on the caller's IFS. It still assigns with `name=(...)`,
   because `set -A name --foo` drops a first word starting with `-`.
@@ -185,7 +228,10 @@ The `sed` versions treat S line by line (`^` and `$` match at each line), and S 
 
 ## Tests
 
-`test/unit/str/*.test.sh` (all shells; `sh` runs them against the default files).
+`test/unit/str/*.test.sh` (all shells; `sh` runs them against the default files and the `.sh` files
+above). Each function that counts, cuts or matches characters has a `test_utf8_*` case with 2-, 3- and
+4-byte characters and CJK text, with the same expected result in every shell; `lstrip` also checks a
+text of 200 different characters, more than the 128 high bytes. Every case passes in every shell.
 
 ## str.split
 

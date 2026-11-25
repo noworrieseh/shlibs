@@ -3,7 +3,8 @@
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
 test_byte_arrays() { data.array.declare A 0 1 255 72; assert_ok "data.bytes.valid A"; data.bytes.valid A l; assert_eq "0 1 255 72" "$l"; }
-test_empty_and_absent_arrays() { data.array.declare E; assert_ok "data.bytes.valid E"; assert_ok "data.bytes.valid NONE"; }
+test_empty_array() { data.array.declare E; assert_ok "data.bytes.valid E"; }
+test_not_an_array_is_status_2() { assert_rc 2 "data.bytes.valid NONE"; _s=1; assert_rc 2 "data.bytes.valid _s"; }
 test_not_bytes() {
     for v in 256 999 1000 -1 01 00 x '' ' 1' '1 2' '$(x)' '1|2' '1,2' 0x10 +5 99999999999999999999; do
         data.array.undeclare B 2>/dev/null; data.array.declare B 1 "$v"

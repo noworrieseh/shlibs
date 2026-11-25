@@ -9,7 +9,7 @@ test_login_shell() {
     case $TEST_SHELL in
         zsh)   out=$(zsh -l s.sh 2>/dev/null) ;;
         bash3) out=$(/bin/bash -l s.sh 2>/dev/null) ;;
-        sh)    return 0 ;;   # sh has no -l option
+        sh)    return 0 ;;   # dash accepts -l but cannot report a login shell
         *)     out=$(bash -l s.sh 2>/dev/null) ;;
     esac
     assert_eq login "$out"

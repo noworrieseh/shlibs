@@ -16,7 +16,7 @@
 # (field splitting drops a last empty field).  A piece is as long as the text between two commas.
 shlibs.import shlibs.optionenable
 shlibs.import shlibs.optiondone
-shlibs.import data.array.fill
+shlibs.import data.array.fill data.array.isarray data.array.global
 shlibs.import data.array.get
 shlibs.import data.array.length
 shlibs.import data.array.undeclare
@@ -30,6 +30,7 @@ __json_refill() {
         set -- $__jrf_r
         unset IFS
         shlibs.optiondone
+        data.array.isarray "$__jrf_a" || data.array.global "$__jrf_a"   # the scratch window, made once per parse
         data.array.fill "$__jrf_a" "$@"
         eval "$__jrf_bv= $__jrf_mv=0"
     fi

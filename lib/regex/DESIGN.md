@@ -24,4 +24,5 @@ references `\1`-`\9`, the GNU escapes `\< \> \b \B \w \W \s \S`), wrong argument
 - **ERE is the one dialect.** Everything is matched as an ERE; other dialects are translated
   (`regex.frombre`) rather than matched by a second engine.
 
-Tests: `test/unit/regex`.
+Tests: `test/unit/regex`. The `sh` target runs `/bin/dash` against the awk-based default and all of
+them pass.

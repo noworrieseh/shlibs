@@ -1,9 +1,10 @@
 shlibs.import json._walk
 shlibs.import json.isdoc
+shlibs.import str.len
 
 # json.length NAME PATH [OUTVAR]   the size of the value at PATH in the document NAME: the number of
 # keys of an object, of elements of an array, of characters of a string (in the current locale, as
-# ${#s}), 0 for null.  In OUTVAR, or printed with a newline.
+# str.len counts them), 0 for null.  In OUTVAR, or printed with a newline.
 # Status 0; 1 when PATH does not exist (OUTVAR is emptied); 2 for a number or boolean (they have no
 # length), or a bad path, NAME or OUTVAR.
 #
@@ -22,7 +23,7 @@ __json_length() {
     case $__jln_e in
         o*) __json_s_klen "$__jln_s" "${__jln_e#o}" __jln_v ;;
         a*) __json_s_alen "$__jln_s" "${__jln_e#a}" __jln_v ;;
-        s*) __jln_v=${__jln_e#s}; __jln_v=${#__jln_v} ;;
+        s*) str.len "${__jln_e#s}" __jln_v ;;   # characters, also in dash (str/len.sh)
         z) __jln_v=0 ;;
         *) __json_err="$2 has no length"; log.error "$__json_err"; return 2 ;;
     esac

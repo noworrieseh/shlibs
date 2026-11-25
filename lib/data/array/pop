@@ -1,7 +1,9 @@
+shlibs.import data.array.isarray
 
 # Portable default: see declare.
 __data_array_pop() {
-    shlibs.isvarname "$1" || return 2
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    data.array.isarray "$1" || return 2
     local __arp_n __arp_v
     eval "__arp_n=\${${1}__a_n:-0}"
     if [ "$__arp_n" -eq 0 ]; then

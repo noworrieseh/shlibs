@@ -22,7 +22,8 @@ __data_float_parse() {
             __dfp_edigits=${__dfp_edigits#"${__dfp_edigits%%[!0]*}"}
             __dfp_edigits=${__dfp_edigits:-0}
             [ ${#__dfp_edigits} -le 5 ] || return 2
-            __dfp_e=$((10#$__dfp_edigits))
+            # Leading zeros are gone, so a bare variable is decimal in every shell (dash has no 10#).
+            __dfp_e=$((__dfp_edigits))
             [ $__dfp_e -le 10000 ] || return 2
             [ "$__dfp_esign" = - ] && __dfp_e=$((-__dfp_e))
             ;;

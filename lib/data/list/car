@@ -2,7 +2,7 @@
 shlibs.import data.array.get
 
 # data.list.car LIST [OUTVAR]   the first element, in OUTVAR or printed.  Status 1 and OUTVAR empty
-# for the empty list or an absent LIST; 2 for a bad name.
+# for the empty list; 2 when LIST is not a list (an absent one included) or for a bad name.
 __data_list_car() {
     data.array.get "$1" 0 "$2"
 }

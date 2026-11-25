@@ -39,6 +39,16 @@ test_errors() {
     assert_rc 2 'cmd.head -n 2>/dev/null'
 }
 
+# -c counts bytes in a UTF-8 locale too (zsh counts characters in ${#s} and s[i,j] unless told not to)
+test_bytes_of_utf8_text() {
+    printf 'h\303\251\342\202\254llo\n' > u8.txt
+    LC_ALL=en_US.UTF-8
+    for o in '-c 2' '-c 3' '-c 4' '-c 7'; do
+        same_out "head $o u8.txt" "cmd.head $o u8.txt"
+    done
+    unset LC_ALL
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

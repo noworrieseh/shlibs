@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 shlibs.import data.bytes.valid data.array.clear data.array.push
 
@@ -235,6 +236,8 @@ __crypto_aead_gcm_decrypt() {
 }
 
 __crypto_aead_gcmseal() {
+    data.array.isarray "$5" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$6" || return 2   # a data.array made by data.array.global or data.array.local
   [ $# -eq 6 ] || return 2
   __crypto_aead_gcm_crypt "$@"
 }

@@ -1,11 +1,22 @@
 
-
 __shlibs_hasfunc() {
     shlibs.log "$*"
 	local FILE=$1
 	local FN=$2
+	local __shf_shell=${SHLIBS_SHELL_CMD:-/bin/dash}
 	if [ "${SHLIBS_SHELL}" = "bash" ]; then
 		bash --norc --noprofile -c "source $FILE; compgen -A function ${FN}" > /dev/null 2>&1
+		local CODE=$?
+	elif [ "${SHLIBS_SHELL}" = "dash" ]; then
+		# dash has no compgen: source the file in a clean dash and ask it whether FN is a command
+		"$__shf_shell" -c '
+			case $1 in
+				/*|./*) __p=$1 ;;
+				*) __p=./$1 ;;
+			esac
+			. "$__p" >/dev/null 2>&1 || exit 1
+			command -v "$2" >/dev/null 2>&1 || exit 1
+		' dash "$FILE" "$FN" > /dev/null 2>&1
 		local CODE=$?
 	else
         zsh -f -c 'source "$1"; [[ -n ${(k)functions[$2]} ]]' zsh "$FILE" "$FN"

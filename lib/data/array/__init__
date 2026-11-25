@@ -12,6 +12,8 @@
 #   data.array.fill <name> [<value>...]       create or replace <name> with these elements
 #   data.array.copy <src> <dst>               copy <src> into a new array <dst>
 #   data.array.concat <name> <src>...         append the elements of <src>... to <name>
+#   (every function but global, local, clear, fill, repeat, map and isarray refuses a <name> that is not
+#    an array with status 2; see DESIGN.md)
 #   data.array.length <name> [<outvar>]       number of elements
 #   data.array.get <name> <index> [<outvar>]  element at <index>; -1 is the last
 #   data.array.set <name> <index> <value>     store at <index>; <index> == length appends
@@ -27,9 +29,9 @@
 #   data.array.rmdups <name>                  remove duplicates, keeping the first of each
 #   data.array.randelement <name> [<outvar>]  a random element
 #   data.array.sort <name>                    sort in place, in byte order
-#   data.array.repeat <name> <count> <value>  <count> copies of <value> (created or replaced)
+#   data.array.repeat <name> <count> <value>  <count> copies of <value> (must exist, replaced)
 #   data.array.slice <src> <start> <len> <dst>  part of <src> into <dst>, as ${a[@]:start:len}
-#   data.array.map <name> <func> [<value>...]  <func> applied to each <value> (created or replaced)
+#   data.array.map <name> <func> [<value>...]  <func> applied to each <value> (must exist, replaced)
 #   data.array.isarray <name>                 status 0 if <name> is an array (empty included), 1 if not
 #
 # Without <outvar> a result is printed.  A bad array name, variable name or index returns 2;

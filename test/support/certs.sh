@@ -21,6 +21,7 @@ tls_server() {
     __ts_port=$((30000 + $$ % 20000))
     openssl s_server -quiet -tls1_3 -accept "$__ts_port" -cert leaf.pem -key leaf.key -www >/dev/null 2>&1 &
     TLS_SPID=$!
+    t_track "$TLS_SPID"
     sleep 0.5
     eval "$1=\$__ts_port"
 }

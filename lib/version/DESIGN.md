@@ -114,4 +114,4 @@ three). `satisfies` has its range reader in the same file, `extract` its identif
   checking requirements, slow for sorting thousands of versions.
 
 Tests: `test/unit/version` (`atleast.test.sh` holds the predicates and `between`; `parts.test.sh` the
-part functions).
+part functions). The `sh` target runs `/bin/dash` against the portable defaults; all of them pass.

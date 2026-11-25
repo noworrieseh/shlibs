@@ -1,4 +1,5 @@
 # import: data.array
+# import: data.map
 # import: shlibs.compat
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
@@ -66,6 +67,28 @@ test_works_under_shlibs_compat() {
     f() { data.array.declare a p q r; data.array.remove_at a 1 v; data.array.length a n; echo "$v $n"; }
     assert_out "q 2" 'shlibs.compat f'
 }
+
+# a name that is not an array (a scalar, a map, nothing) is refused with status 2 and left alone, as in
+# every shell; data.map.* refuses a non-map the same way
+test_not_an_array_is_status_2() {
+    data.array.isarray naa_src || data.array.global naa_src 1
+    naa_s=keep; data.map.ismap naa_m || data.map.global naa_m; data.map.set naa_m 0 zero
+    assert_rc 2 'data.array.remove_at naa_s 0 v' "scalar"
+    assert_eq keep "$naa_s" "scalar unchanged"
+    assert_rc 2 'data.array.remove_at naa_m 0 v' "map"
+    data.map.get naa_m 0 naa_v; assert_eq zero "$naa_v" "map unchanged"
+    assert_rc 2 'data.array.remove_at naa_unset 0 v' "unset"
+}
+
+ix_reset() { data.array.isarray ix_A || data.array.global ix_A; data.array.fill ix_A a b c d e f g h i j; }
+
+test_index_forms() {
+    ix_reset; data.array.remove_at ix_A 08 v; assert_eq i "$v" "08"; assert_eq "a|b|c|d|e|f|g|h|j|" "$(contents ix_A)"
+    ix_reset; data.array.remove_at ix_A -0 v; assert_eq a "$v" "-0"
+    ix_reset; v=STALE; data.array.remove_at ix_A 99999999999999999999 v; assert_eq 1 $? "huge"; assert_eq "" "$v"
+    assert_eq "a|b|c|d|e|f|g|h|i|j|" "$(contents ix_A)" "unchanged"
+}
+test_argument_count() { ix_reset; assert_rc 2 'data.array.remove_at ix_A'; assert_rc 2 'data.array.remove_at ix_A 0 v extra'; }
 
 # ---- performance ------------------------------------------------------------
 

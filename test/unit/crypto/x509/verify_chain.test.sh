@@ -8,6 +8,7 @@
 setup() { have_openssl && make_certs; }
 
 test_chain_and_leafmap() {
+    data.array.global C
     only_pure || return 0
     have_openssl || { skip_on "$TEST_SHELL" "openssl is needed to make test certificates" && return 0; }
     crypto.x509.pem_read leaf.pem C || { fail "$X509_ERROR"; return; }
@@ -18,6 +19,7 @@ test_chain_and_leafmap() {
     crypto.x509.verify_chain localhost ca.pem C; assert_eq 0 $? "without a map"
 }
 test_wrong_host() {
+    data.array.global C
     only_pure || return 0
     have_openssl || return 0
     crypto.x509.pem_read leaf.pem C
@@ -25,6 +27,7 @@ test_wrong_host() {
     assert_eq 'certificate hostname does not match' "$X509_ERROR"
 }
 test_issuer_order() {
+    data.array.global C
     # the issuers after the leaf may come in any order, with unrelated certificates among them
     only_pure || return 0
     have_openssl || return 0
@@ -35,7 +38,7 @@ test_issuer_order() {
 test_empty_chain() {
     only_pure || return 0
     have_openssl || return 0
-    data.array.global E 2>/dev/null || E=()
+    data.array.global E 2>/dev/null || data.array.clear E
     crypto.x509.verify_chain localhost ca.pem E; assert_eq 1 $?
     assert_eq 'no certificates in the chain' "$X509_ERROR"
 }
@@ -50,6 +53,7 @@ test_bad_arguments() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
+    data.array.global C
     only_pure || return 0
     have_openssl || return 0
     crypto.x509.pem_read leaf.pem C

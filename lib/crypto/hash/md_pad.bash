@@ -1,8 +1,10 @@
+shlibs.import data.array.isarray
 
 # See md_pad for the contract.  bash 4.3+: namerefs and native arrays.
 if shlibs.bashbefore 4 3; then return 1; fi
 
 __crypto_hash_md_pad() {
+    data.array.isarray "$1" || return 2   # a data.array made by data.array.global or data.array.local
     [[ $# -eq 3 ]] || return 2
     shlibs.isvarname "$1" || return 2
     case $2 in 64|128) ;; *) return 2 ;; esac

@@ -1,3 +1,4 @@
+shlibs.import data.array.local
 
 # See rsa_pss.  bash 4.3+.
 # Written for bash 4.3+: an older bash runs the portable default instead.

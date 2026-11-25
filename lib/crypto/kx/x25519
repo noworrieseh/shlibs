@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 shlibs.import crypto.util data.bytes.valid data.bytes.fromwords
 
@@ -136,6 +137,7 @@ CHAIN
 }
 
 __crypto_kx_x25519() {
+    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
   [ $# -eq 3 ] || return 2
   [ -n "${__CRYPTO_KX_X25519_STEP[0]:-}" ] || __crypto_kx_x25519_init
   local _x_k_b _x_u_b

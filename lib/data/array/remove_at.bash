@@ -1,12 +1,19 @@
+shlibs.import data.array.isarray data.array._int
 
 # data.array.remove_at NAME INDEX [OUTVAR] (see remove_at).  bash (3.2 on): the array is rebuilt from
 # the slices before and after INDEX in one assignment, so a sparse array comes back compacted, as
 # with pop.
 __data_array_remove_at() {
-    shlibs.isvarname "$1" || return 2
-    case ${2#-} in ''|*[!0-9]*) return 2 ;; esac
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    data.array.isarray "$1" || return 2
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
     local __data_array_remove_at_n __data_array_remove_at_i=$2 __data_array_remove_at_v
+    # the index: 0-99 and -1 to -9 as they are; anything else through __data_array_int (leading
+    # zeros, -0, a sign, a huge number), status 2 for one that is not an integer
+    case $__data_array_remove_at_i in
+        [0123456789]|[123456789][0123456789]|-[123456789]) ;;
+        *) __data_array_int "$__data_array_remove_at_i" __data_array_remove_at_i; [ $? -lt 2 ] || return 2 ;;
+    esac
     eval "__data_array_remove_at_n=\${#$1[@]}"
     [ "$__data_array_remove_at_i" -lt 0 ] && __data_array_remove_at_i=$((__data_array_remove_at_n + __data_array_remove_at_i))
     if [ "$__data_array_remove_at_i" -lt 0 ] || [ "$__data_array_remove_at_i" -ge "$__data_array_remove_at_n" ]; then

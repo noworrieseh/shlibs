@@ -160,7 +160,8 @@ Every module has `test/unit/time/<function>.test.sh` with a `test_perf` test.  T
 negative epochs, early years, leap days, month clamping, invalid fields, OUTVAR validation and
 ISO offsets.
 The variants `format.bash`, `format.zsh`, `now.bash` and `now.zsh` are exercised through the
-`format` and `now` tests; `__init__` is covered by importing the whole library.
+`format` and `now` tests; `__init__` is covered by importing the whole library. The `sh` target runs
+`/bin/dash` against the defaults, and all of them pass.
 
 ```sh
 test/run.sh time                 # bash, bash3, zsh and sh from test/shells.conf

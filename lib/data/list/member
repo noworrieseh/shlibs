@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 shlibs.import data.array.length
 shlibs.import data.array.get
@@ -5,9 +6,10 @@ shlibs.import data.array.clear
 shlibs.import data.array.slice
 
 # data.list.member VALUE LIST DST   the tail of LIST starting at the first element equal to VALUE,
-# in DST (created, or replaced).  Status 1 and DST empty when VALUE is absent.  As in Lisp,
+# in DST (must exist, replaced).  Status 1 and DST empty when VALUE is absent.  As in Lisp,
 # VALUE is compared as text, not as a pattern.  DST may be LIST.
 __data_list_member() {
+    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$2" || return 2
     shlibs.isvarname "$3" || return 2

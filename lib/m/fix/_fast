@@ -20,7 +20,7 @@ __m_fix_fast2() {
     eval "__mfx_t=\${__M_FIX_E_$1_$2-}"
     [ -n "$__mfx_t" ] || __m_fix_cached "$1" "$2" __mfx_t || return 2
     __mfx_r=$(( $__mfx_t ))
-    case $__mfx_r in -9223372036854775808) __mfx_r='(-9223372036854775807-1)' ;; esac
+    case $__mfx_r in -9223372036854775808) __m_fix_minword __mfx_r ;; esac
     eval "$5=\$__mfx_r"
 }
 
@@ -29,6 +29,6 @@ __m_fix_fast1() {
     eval "__mfx_t=\${__M_FIX_E_$1_$2-}"
     [ -n "$__mfx_t" ] || __m_fix_cached "$1" "$2" __mfx_t || return 2
     __mfx_r=$(( $__mfx_t ))
-    case $__mfx_r in -9223372036854775808) __mfx_r='(-9223372036854775807-1)' ;; esac
+    case $__mfx_r in -9223372036854775808) __m_fix_minword __mfx_r ;; esac
     eval "$4=\$__mfx_r"
 }

@@ -1,4 +1,5 @@
 # import: math
+# import: data.array
 
 test_values() {
     math.sum 1 2 3 r; assert_eq 6 "$r"

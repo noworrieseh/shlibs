@@ -1,8 +1,10 @@
+shlibs.import data.array.isarray
 
 shlibs.import data.array.slice
 
-# data.list.cdr LIST DST   all but the first element of LIST, in DST (created, or replaced).
-# The empty list, or an absent LIST, gives the empty list.  DST may be LIST.
+# data.list.cdr LIST DST   all but the first element of LIST, in DST (must exist, replaced).
+# The empty list gives the empty list; status 2 when LIST is not a list.  DST may be LIST.
 __data_list_cdr() {
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
     data.array.slice "$1" 1 '' "$2"
 }

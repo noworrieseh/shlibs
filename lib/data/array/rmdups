@@ -1,7 +1,9 @@
+shlibs.import data.array.isarray
 
 # Portable default: see declare.  Keeps the first of each element, compacting in place.
 __data_array_rmdups() {
-    shlibs.isvarname "$1" || return 2
+    [ $# -eq 1 ] || return 2
+    data.array.isarray "$1" || return 2
     local __ard2_n __ard2_k=0 __ard2_i=0 __ard2_j __ard2_v __ard2_w __ard2_seen
     eval "__ard2_n=\${${1}__a_n:-0}"
     while [ "$__ard2_i" -lt "$__ard2_n" ]; do

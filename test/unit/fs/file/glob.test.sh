@@ -1,8 +1,10 @@
 # import: fs.file.glob
 # import: data.array.join
 # import: data.array.length
+# import: data.array
 
 test_matches_sorted() {
+    data.array.global G
     : > b.txt; : > a.txt; : > c.log
     fs.file.glob '*.txt' G
     data.array.join G '|' r
@@ -10,6 +12,7 @@ test_matches_sorted() {
 }
 
 test_no_match_gives_empty_array() {
+    data.array.global G
     fs.file.glob '*.none' G
     assert_eq 1 $?
     data.array.length G n
@@ -17,6 +20,7 @@ test_no_match_gives_empty_array() {
 }
 
 test_spaces_in_pattern_and_names() {
+    data.array.global G
     mkdir 'x y'; : > 'x y/a b.txt'
     fs.file.glob 'x y/*.txt' G
     data.array.join G '|' r
@@ -24,6 +28,7 @@ test_spaces_in_pattern_and_names() {
 }
 
 test_literal_existing_path() {
+    data.array.global G
     : > plain
     fs.file.glob plain G
     data.array.join G '|' r
@@ -31,6 +36,7 @@ test_literal_existing_path() {
 }
 
 test_noglob_and_ifs_restored() {
+    data.array.global G
     : > a.txt
     set -f
     IFS=:
@@ -44,6 +50,7 @@ test_noglob_and_ifs_restored() {
 }
 
 test_dot_files_need_a_dot() {
+    data.array.global G
     : > .hidden; : > shown
     fs.file.glob '*' G
     data.array.join G '|' r
@@ -61,6 +68,7 @@ test_bad_arguments() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
+    data.array.global G
     : > a.txt; : > b.txt; : > c.txt
     assert_perf 1000 200 'fs.file.glob "*.txt" G'
 }

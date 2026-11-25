@@ -1,14 +1,16 @@
+shlibs.import data.array.isarray
 
 shlibs.import data.array.global str.words
 
 # net.tcp.recv FD COUNT ARRAYVAR   read exactly COUNT bytes, NULs included, from the descriptor FD into
-# the byte array ARRAYVAR (lib/data/bytes; created or replaced).  Status 1 when the stream ends first
+# the byte array ARRAYVAR (lib/data/bytes; must exist, replaced).  Status 1 when the stream ends first
 # (ARRAYVAR is left alone), 2 for a bad FD, COUNT or name.
 #
 # Portable default: dd with a one-byte block size, so that it never takes more than COUNT bytes
 # from the stream, and od: one pipeline.  recv.bash uses read -d '' -n,
 # which stops at a NUL (a 0 byte) or after the bytes still wanted; recv.zsh read -k.
 __net_tcp_recv() {
+    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
     [ $# -eq 3 ] || return 2
     case $1 in ''|*[!0123456789]*) return 2 ;; esac
     case $2 in ''|*[!0123456789]*) return 2 ;; esac

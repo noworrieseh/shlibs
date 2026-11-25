@@ -40,3 +40,5 @@ Gotchas:
 
 Tests: `test/unit/rand/rand.test.sh`, `test/unit/rand/random.test.sh` (ranges, every face of a die, negative
 and 4-draw ranges, leading zeros, print mode varying in a subshell, usage errors, no leaked globals).
+The `sh` target runs `/bin/dash` against the default files; the print-mode variation case skips there,
+because the emulated generator seeds each subshell identically (see above). All other cases pass.

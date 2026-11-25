@@ -37,6 +37,7 @@ test_default_engine() {
     fake_openssl
     net.http.fetch -k https://localhost:1/; set -- "$HTTP_ERROR"
     net.http.fetch -k -m 5 https://localhost:1/; set -- "$@" "$HTTP_ERROR"
+    no_proxy= NO_PROXY=
     net.http.fetch -k -x http://127.0.0.1:1 https://localhost:1/; set -- "$@" "$HTTP_ERROR"
     real_openssl
     assert_eq 'failed to connect to localhost:1' "$1" "the shell engine"

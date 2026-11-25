@@ -113,10 +113,20 @@ __net_requests_conn_openssl() {
 __net_requests_conn_open() {
     local __nrq_co_fd __nrq_co_pid __nrq_co_r= __nrq_co_w= __nrq_co_kind=$1 __nrq_co_rc __nrq_co_p=$6 __nrq_co_cmd=
     if [ "$__nrq_co_kind" = tcp ]; then
-        net.tcp.open "$2" "$3" __nrq_co_fd 2>/dev/null
+        # In sh, net.tcp.open returns "RFD WFD PID PREFIX".  Ask it to use this session's slot so the
+        # PREFIX in the connection record stays the one used for time limits and slot reuse.  The
+        # helper exists only where the handle exists; other shells keep their one numeric descriptor.
+        if command -v __net_tcp_sh_open_at >/dev/null 2>&1; then
+            __net_tcp_sh_open_at "$2" "$3" "$__nrq_co_p" __nrq_co_fd 2>/dev/null
+        else
+            net.tcp.open "$2" "$3" __nrq_co_fd 2>/dev/null
+        fi
         __nrq_co_rc=$?
         if [ "$__nrq_co_rc" = 0 ]; then
-            eval "$7=\"tcp \$__nrq_co_fd \$__nrq_co_fd 0 \$__nrq_co_p\""
+            case $__nrq_co_fd in
+                *' '*) eval "$7=\"tcp \$__nrq_co_fd\"" ;;
+                *) eval "$7=\"tcp \$__nrq_co_fd \$__nrq_co_fd 0 \$__nrq_co_p\"" ;;
+            esac
             return 0
         fi
         if [ "$__nrq_co_rc" != 2 ]; then
@@ -201,7 +211,15 @@ __net_requests_conn_close() {
     __nrq_cc_w=${__nrq_cc_w%% *}
     __nrq_cc_p=${__nrq_cc_p%% *}
     case $__nrq_cc_k in
-        tcp) net.tcp.close "$__nrq_cc_r" 2>/dev/null ;;
+        tcp)
+            # A sh handle has a nonzero supervisor pid and two different descriptors; hand the whole
+            # handle to net.tcp.close.  bash and zsh keep one numeric fd (pid 0).
+            if [ "$__nrq_cc_p" = 0 ]; then
+                net.tcp.close "$__nrq_cc_r" 2>/dev/null
+            else
+                net.tcp.close "${1#* }" 2>/dev/null
+            fi
+            ;;
         tls) ! command -v __net_tls_close >/dev/null 2>&1 || __net_tls_close ;;
         nc|openssl)
             __net_requests_fdclose "$__nrq_cc_w" 2>/dev/null

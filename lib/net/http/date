@@ -1,3 +1,4 @@
+shlibs.import data.array.local
 
 shlibs.import time.partsutc data.array.get shlibs.printf
 
@@ -5,6 +6,7 @@ shlibs.import time.partsutc data.array.get shlibs.printf
 # "Sun, 06 Nov 1994 08:49:37 GMT"), for If-Modified-Since, in OUTVAR or printed.  Status 2 for a bad
 # EPOCH or OUTVAR name.
 __net_http_date() {
+    data.array.local __net_http_date_p
     [ $# -ge 1 ] || return 2
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
     time.partsutc "$1" __net_http_date_p || return 2

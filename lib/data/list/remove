@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 shlibs.import data.array.length
 shlibs.import data.array.get
@@ -7,9 +8,10 @@ shlibs.import data.array.clear
 shlibs.import data.array.push
 
 # data.list.remove VALUE LIST DST   a copy of LIST without every element equal to VALUE, in DST
-# (created, or replaced); the order of the others is kept.  Status 0 whether or not VALUE
+# (must exist, replaced); the order of the others is kept.  Status 0 whether or not VALUE
 # was present.  DST may be LIST, which removes in place.
 __data_list_remove() {
+    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$2" || return 2
     shlibs.isvarname "$3" || return 2

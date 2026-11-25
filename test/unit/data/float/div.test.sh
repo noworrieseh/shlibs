@@ -24,5 +24,5 @@ test_setting() {
 }
 
 test_perf() {
-    assert_perf 250000 10 'data.float.div 1 3 r'
+    assert_perf 100000 10 'data.float.div 1 3 r'
 }

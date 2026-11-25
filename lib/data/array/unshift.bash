@@ -1,7 +1,9 @@
+shlibs.import data.array.isarray
 
 # data.array.unshift NAME VALUE...   insert the elements at the front, in the order given
 __data_array_unshift() {
-    shlibs.isvarname "$1" || return 2
+    [ $# -ge 1 ] || return 2
+    data.array.isarray "$1" || return 2
     local __data_array_unshift_n=$1
     shift
     [ $# -gt 0 ] || return 0

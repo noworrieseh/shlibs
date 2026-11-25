@@ -8,6 +8,13 @@ test_output_variable() { str.capitalize abc v; assert_eq Abc "$v"; }
 test_works_under_shlibs_compat() { f() { str.capitalize abc r; echo "$r"; }; assert_out Abc 'shlibs.compat f'; }
 test_bad_output_variable_name() { assert_rc 2 "str.capitalize a 'bad name'"; }
 
+test_utf8_first_character() {
+    LC_ALL=en_US.UTF-8
+    str.capitalize 'éa' a; str.capitalize 'ñandú' b
+    unset LC_ALL
+    assert_eq "Éa Ñandú" "$a $b"
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

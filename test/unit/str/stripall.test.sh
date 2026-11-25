@@ -16,6 +16,13 @@ test_star_removes_everything() { assert_out "" "str.stripall abc '*'"; }
 test_output_variable() { str.stripall a-b-c - v; assert_eq abc "$v"; }
 test_bad_output_variable_name() { assert_rc 2 "str.stripall a a 'bad name'"; }
 
+test_utf8_question_mark_is_one_character() {
+    LC_ALL=en_US.UTF-8
+    str.stripall 'é1ü2€3' '?[0-9]' a; str.stripall 'éaüa' '?a' b; str.stripall 'xéyéz' 'é' c
+    unset LC_ALL
+    assert_eq "[] [] [xyz]" "[$a] [$b] [$c]"
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

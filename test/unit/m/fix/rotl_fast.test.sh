@@ -11,7 +11,7 @@ test_vectors() {
 
 test_words() {
     m.fix.toword i64 -9223372036854775808 w
-    m.fix.rotl_fast i64 "$w" 0 r; assert_ne -9223372036854775808 "$r" "-2^63 never comes back as plain text"
+    m.fix.rotl_fast i64 "$w" 0 r; m_assert_minword_repr "$r" -9223372036854775808
     m.fix.fromword i64 "$r" r; assert_ne '' "$r"
 }
 

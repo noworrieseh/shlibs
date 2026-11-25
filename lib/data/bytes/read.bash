@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 # See read.  bash (3.2 to 5.x): read -r -d '' in the C locale, without a process: each NUL ends a
 # piece and stands for a 0.  The bytes are appended to a local array, which is assigned once (a
@@ -5,6 +6,7 @@
 # bash 3.2 gives a byte above 127 as a negative number, so 256 is added back.
 
 __data_bytes_read() {
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
     [[ $# -eq 2 ]] || return 2
     shlibs.isvarname "$2" || return 2
     [[ -r $1 && ! -d $1 ]] || return 1

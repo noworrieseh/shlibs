@@ -1,4 +1,5 @@
 # import: crypto.x509.verify
+# import: data.array
 . "$TEST_ROOT/test/support/certs.sh"
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 

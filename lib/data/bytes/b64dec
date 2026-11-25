@@ -1,8 +1,9 @@
+shlibs.import data.array.isarray
 
 shlibs.import data.array.global str.words
 
 # data.bytes.b64dec TEXT ARRAYVAR   decode the Base64 TEXT (RFC 4648; white space is ignored, = padding
-# is required) into the byte array ARRAYVAR (created or replaced).  Status 1 when TEXT is not valid
+# is required) into the byte array ARRAYVAR (must exist, replaced).  Status 1 when TEXT is not valid
 # Base64 (ARRAYVAR is left alone), 2 for a bad name or not exactly two arguments.
 #
 # A character's value is its position in the alphabet, the length of what comes before it there.
@@ -10,7 +11,7 @@ __data_bytes_b64dec_abc=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123
 
 __data_bytes_b64dec() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$2" || return 2
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
     __data_bytes_b64dec_s=$1
     while :; do
         case $__data_bytes_b64dec_s in

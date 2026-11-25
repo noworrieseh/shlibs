@@ -3,10 +3,11 @@
 The primitives a TLS 1.3 client needs, on byte arrays (lib/data/bytes), from bashcurl's `bash_crypto.sh`.
 The `.bash` files are pure bash 4.3+ (namerefs, no external tools), and the `.zsh` files pure zsh (see
 "zsh" below; `crypto.asn1`, `crypto.sig` and `crypto.x509` in zsh are their `.bash` files adapted as
-they are read, by the porter in util.zsh). In bash 3.2
-and sh the default files run: every `crypto` function is a full portable pure-shell port, using `eval`
-copies and native arrays where the `.bash` files use namerefs. No function in this library shells out
-to openssl.
+they are read, by the porter in util.zsh). In bash 3.2 the extensionless defaults run: full portable
+pure-shell ports using `eval` copies and native arrays where the `.bash` files use namerefs. Under sh
+(`SHLIBS_SHELL_INT=sh`) the compute-heavy modules have `.sh` variants using `data.array.*` proxies and
+generated arithmetic compiled to semicolon-separated assignments run by `eval`; modules whose default
+is already POSIX use that default. No function in this library shells out to openssl.
 
 `crypto` is split by what the primitive does: `hash` (SHA-2, HMAC, HKDF), `aead` (AES-GCM), `cipher`
 (AES block), `kx` (X25519), `sig` (ECDSA and RSA signature checks), `asn1` (DER reading) and `x509`
@@ -15,25 +16,25 @@ crypto.aead.gcmseal`).
 
 | function | meaning | default file |
 |---|---|---|
-| `crypto.hash.sha256 IN OUT` | SHA-256 (32 bytes) | `hash/sha256`: portable pure shell |
-| `crypto.hash.sha384 IN OUT` | SHA-384 (48 bytes) | `hash/sha384`: portable pure shell |
-| `crypto.hash.hmac KEY MSG OUT` | HMAC-SHA256 | `hash/hmac`: portable pure shell |
-| `crypto.hash.hkdf SALT IKM INFO LENGTH OUT` | HKDF-SHA256 (RFC 5869) | `hash/hkdf`: portable pure shell |
-| `crypto.hash.md_pad ARRAY BLOCK LENBYTES` | append Merkle-Damgard padding (BLOCK 64/128, LENBYTES 8/16) | `hash/md_pad`: portable pure shell |
-| `crypto.cipher.aes KEY BLOCK OUT` | AES-128, one 16-byte block, encryption only | `cipher/aes`: portable pure shell |
-| `crypto.aead.gcmseal KEY IV AAD PT OUT TAG` | AES-128-GCM encryption; 16-byte tag in TAG | `aead/gcmseal`: portable pure shell |
-| `crypto.aead.gcmopen KEY IV AAD CT TAG OUT` | AES-128-GCM decryption; status 1 for a bad tag | `aead/gcmopen`: portable pure shell |
-| `crypto.kx.x25519 SCALAR U OUT` | X25519 (RFC 7748), 32 bytes each | `kx/x25519`: portable pure shell |
-| `crypto.sig.ecdsa QX QY SIG DIGEST` | ECDSA P-256 / P-384 check; status 1 for an invalid signature | `sig/ecdsa`: portable pure shell |
-| `crypto.sig.rsa_pkcs1 N E SIG DIGEST` | RSA PKCS#1 v1.5 check, SHA-256 or SHA-384 digest | `sig/rsa_pkcs1`: portable pure shell |
-| `crypto.sig.rsa_pss N E SIG DIGEST` | RSA-PSS check (SHA-256, MGF1-SHA-256, 32-byte salt) | `sig/rsa_pss`: portable pure shell |
-| `crypto.asn1.der_read ARRAY POS TAG OFF LEN NEXT` | one DER element: tag, contents offset and length, next offset | `asn1/der_read`: portable pure shell |
-| `crypto.asn1.oid_text ARRAY OFF LEN OUT` | a DER OBJECT IDENTIFIER in dotted form | `asn1/oid_text`: portable pure shell |
-| `crypto.x509.verify HOST CABUNDLE CHAINFILE` | certificate chain and hostname check; reason in `X509_ERROR` | one file for all shells, on `x509/_common` |
-| `crypto.x509.verify_chain HOST CABUNDLE CHAIN [LEAFMAP]` | the same for an array of hex DER certificates | one file, on `x509/_common` |
-| `crypto.x509.parse DER MAP` | a certificate's fields into a data.map | one file, on `x509/_common` |
-| `crypto.x509.pem_read FILE ARRAY` | the certificates of a PEM file, as hex DER | one file, on `x509/_common` |
-| `crypto.x509.hostmatch MAP HOST` | HOST against a parsed certificate's subjectAltName | one file, on `x509/_common` |
+| `crypto.hash.sha256 IN OUT` | SHA-256 (32 bytes) | `hash/sha256`: portable pure shell; `sha256.sh`: POSIX sh, eval'd assignments |
+| `crypto.hash.sha384 IN OUT` | SHA-384 (48 bytes) | `hash/sha384`: portable pure shell; `sha384.sh`: POSIX sh, eval'd assignments |
+| `crypto.hash.hmac KEY MSG OUT` | HMAC-SHA256 | `hash/hmac`: portable pure shell; `hmac.sh`: POSIX sh over the sh SHA-256 |
+| `crypto.hash.hkdf SALT IKM INFO LENGTH OUT` | HKDF-SHA256 (RFC 5869) | `hash/hkdf`: portable pure shell; `hkdf.sh`: POSIX sh over the sh HMAC |
+| `crypto.hash.md_pad ARRAY BLOCK LENBYTES` | append Merkle-Damgard padding (BLOCK 64/128, LENBYTES 8/16) | `hash/md_pad`: portable pure shell; `md_pad.sh`: POSIX sh on proxies |
+| `crypto.cipher.aes KEY BLOCK OUT` | AES-128, one 16-byte block, encryption only | `cipher/aes`: portable pure shell; `cipher/aes.sh`: POSIX sh, same scalar algorithm |
+| `crypto.aead.gcmseal KEY IV AAD PT OUT TAG` | AES-128-GCM encryption; 16-byte tag in TAG | `aead/gcmseal`: portable pure shell; `aead/gcmseal.sh`: POSIX sh, bit-at-a-time GHASH over scalars |
+| `crypto.aead.gcmopen KEY IV AAD CT TAG OUT` | AES-128-GCM decryption; status 1 for a bad tag | `aead/gcmopen`: portable pure shell (also used under sh, through gcmseal.sh's decrypt helper) |
+| `crypto.kx.x25519 SCALAR U OUT` | X25519 (RFC 7748), 32 bytes each | `kx/x25519`: portable pure shell; `kx/x25519.sh`: POSIX sh, eval'd assignment templates |
+| `crypto.sig.ecdsa QX QY SIG DIGEST` | ECDSA P-256 / P-384 check; status 1 for an invalid signature | `sig/ecdsa`: portable pure shell; `sig/ecdsa.sh`: POSIX sh, generated arithmetic compiled to `eval`'d assignments |
+| `crypto.sig.rsa_pkcs1 N E SIG DIGEST` | RSA PKCS#1 v1.5 check, SHA-256 or SHA-384 digest | `sig/rsa_pkcs1`: portable pure shell; `sig/rsa_pkcs1.sh`: POSIX sh |
+| `crypto.sig.rsa_pss N E SIG DIGEST` | RSA-PSS check (SHA-256, MGF1-SHA-256, 32-byte salt) | `sig/rsa_pss`: portable pure shell; `sig/rsa_pss.sh`: POSIX sh |
+| `crypto.asn1.der_read ARRAY POS TAG OFF LEN NEXT` | one DER element: tag, contents offset and length, next offset | `asn1/der_read`: portable pure shell; `asn1/der_read.sh`: POSIX sh |
+| `crypto.asn1.oid_text ARRAY OFF LEN OUT` | a DER OBJECT IDENTIFIER in dotted form | `asn1/oid_text`: portable pure shell; `asn1/oid_text.sh`: POSIX sh |
+| `crypto.x509.verify HOST CABUNDLE CHAINFILE` | certificate chain and hostname check; reason in `X509_ERROR` | one file, on `x509/_common` (`verify.sh` under sh) |
+| `crypto.x509.verify_chain HOST CABUNDLE CHAIN [LEAFMAP]` | the same for an array of hex DER certificates | one file, on `x509/_common` (`verify_chain.sh` under sh) |
+| `crypto.x509.parse DER MAP` | a certificate's fields into a data.map | one file, on `x509/_common` (`parse.sh` under sh) |
+| `crypto.x509.pem_read FILE ARRAY` | the certificates of a PEM file, as hex DER | one file, on `x509/_common` (`pem_read.sh` under sh) |
+| `crypto.x509.hostmatch MAP HOST` | HOST against a parsed certificate's subjectAltName | one file, on `x509/_common` (`hostmatch.sh` under sh) |
 
 The arguments are names of byte arrays, except where a map, a file, a host or a number is listed.
 Status 0 ok; 1 as listed; 2 a bad argument count or an input that is not a byte array. The groups
@@ -41,9 +42,11 @@ with more to say have their own design docs: `sig/DESIGN.md`, `asn1/DESIGN.md`, 
 
 `crypto.util` (internal) is `__crypto_zchunk` and the porter of the `.bash` files
 (`__crypto_zport_mark`, `__crypto_zport_new`, `__crypto_zport`, `__crypto_zeval`) in `util.zsh`
-(below); there is no `util.bash`, and the default `util` has the native/proxy array bridge of the
-portable sig and x509 defaults (`__crypto_na_in`, `na_out`, `na_sync`, `na_fromhex`, `na_tohex`,
-`na_eq`), which nothing in bash 4.3+ calls. The byte helpers the crypto, x509 and tls code shared are the general data.bytes
+(below); there is no `util.bash`. The default `util` has the native/proxy array bridge of the bash 3.2
+sig and x509 defaults (`__crypto_na_in`, `na_out`, `na_sync`, `na_fromhex`, `na_tohex`, `na_eq`),
+which nothing in bash 4.3+ calls. `util.sh` is the sh form of that bridge: `na_in` and `na_out` copy
+between proxy arrays, `na_sync` is a no-op, and `na_fromhex`, `na_tohex` and `na_eq` wrap `data.bytes.*`.
+The byte helpers the crypto, x509 and tls code shared are the general data.bytes
 functions, whose bash and zsh files use the same techniques: `fromhex`, `tohex`, `write`, `read`,
 `random`, `fromstr` and `eq_fast` (the unchecked `eq`; was `__crypto_hex2b`, `b2hex`, `writeb`, `file2b`, `randhex`,
 `tobytes` and `eq`); `zero` is `data.array.repeat NAME N 0`; `xor`, `emit` and `mktemp` had no
@@ -65,21 +68,34 @@ HKDF-Expand-Label), `__crypto_hash_copy_in` in hash/_common (the portable hash d
   AES/GHASH tables, X25519 limbs, and the bignum/Montgomery code, where a call per element would
   dominate the arithmetic (see the timings in this file, sig/DESIGN.md, asn1/DESIGN.md and
   x509/DESIGN.md). The x509 DER walk and the asn1 readers have their own measured exceptions; the
-  portable defaults bridge proxies and native arrays through `crypto/util`.
+  bash 3.2 default bridges proxies and native arrays through `crypto/util`. There are no native arrays
+  in the sh variants: hash, cipher, aead, kx, asn1, sig and x509 all work on `data.array.*` proxies.
+- **Who makes the arrays.** The public functions refuse an output that is not a data.array (only
+  `data.array.global` and `data.array.local` make arrays; see lib/data/array/DESIGN.md). Inside the
+  modules, working arrays are declared with `data.array.local` in the function that uses them, and
+  tables built at load (the SHA-384 constants, the X25519 inversion chain, the TLS and X.509 state) are
+  made once with `data.array.isarray NAME || data.array.global NAME`. The sh-only private helpers that
+  write a result through a name (`__crypto_na_copy`, `__crypto_sig_ff_from_bytes` and the other
+  `.sh` converters) make that array themselves when it is new, as they always did: under dash every
+  emulated array is global anyway, and their callers are the modules' own functions.
 - **The fast files are bash-only, but the defaults are no longer stubs.** The pure code was written for
   bash's namerefs and integer arrays and runs hot loops (AES rounds, field multiplication) as single
-  large arithmetic expressions. The `.bash` files keep that form; the defaults for bash 3.2 and sh
-  keep the same expressions but copy nameref arguments in and out with `eval` and work on native arrays.
-  Where `data.bytes.*` writes its `NAME__a_N` representation, the crypto defaults convert at the
-  boundary. `hash/_common` holds the two copy helpers the hash defaults share; it accepts either the
-  proxy form or a native array on input and writes both on output, so callers can use either. The
-   portable defaults cost about 2.1 ms for SHA-256, 3.0 ms for SHA-384 and 8 ms for HMAC-SHA256 in sh
-   (bash 3.2 POSIX mode, Apple silicon), against 1.2 ms, 1.8 ms and 4.7 ms in the pure-bash files.
+  large arithmetic expressions. The `.bash` files keep that form; bash 3.2 gets the extensionless
+  defaults, which keep the same expressions but copy nameref arguments in and out with `eval` and work
+  on native arrays. Under sh the `.sh` variants keep the same algorithms on `data.array.*` proxies:
+  dash has neither a comma operator nor expression-valued arithmetic, so generated hot loops are
+  compiled once into semicolon-separated assignments and run with `eval` (`sha256.sh`, `x25519.sh`,
+  `ecdsa.sh`). Where `data.bytes.*` writes its `NAME__a_N` representation, the defaults convert at the
+  boundary. `hash/_common` holds the two copy helpers the bash 3.2 hash defaults share; it accepts
+  either the proxy form or a native array on input and writes both on output, while `hash/_common.sh`
+  copies proxy to proxy. The bash 3.2 defaults cost about 2.1 ms for SHA-256, 3.0 ms for SHA-384 and
+  8 ms for HMAC-SHA256 (bash 3.2 POSIX mode, Apple silicon), against 1.2 ms, 1.8 ms and 4.7 ms in
+  the pure-bash files; real dash figures are in the sh section below.
 - **Merkle-Damgard padding is shared.** SHA-256 and SHA-384 used six copies of the same 0x80/zeros/
-  bit-length rule. `crypto.hash.md_pad ARRAY BLOCK LENBYTES` is the public form, and all six SHA files
-  call it on their native message array; there is no proxy/native bridge in this module. For a 3-byte
-   message it costs about 0.2 ms (bash), 0.06 ms (zsh), 0.7 ms (bash 3.2) and 0.7 ms (sh), including
-   the test's array reset.
+  bit-length rule. `crypto.hash.md_pad ARRAY BLOCK LENBYTES` is the public form: the bash, zsh and
+  bash 3.2 files call it on their native message array, and `md_pad.sh` reads and writes proxies.
+  For a 3-byte message it costs about 0.2 ms (bash), 0.06 ms (zsh), 0.7 ms (bash 3.2) and 0.85 ms
+  (dash), including the test's array reset.
 - **Digest serialization is shared too.** The six SHA files used their own big-endian loops to turn
   `_H` into the digest. They now call `data.bytes.fromwords 4|8 OUT be ...` straight into the caller's
   array; it validates each word with `math.int64` and writes the byte array once, so a failed call leaves
@@ -113,7 +129,10 @@ HKDF-Expand-Label), `__crypto_hash_copy_in` in hash/_common (the portable hash d
   once for x25519) rather than written out, which keeps the files readable. They read and write the
   caller's local variables by fixed names (`_ae_x0`, `_gc_zh`, `_p0` ...): that is passing data through
   names, accepted here, inside one module family, because it is what removes the function calls. Every
-  such expression ends in `,1` so that its status is 0 under `set -e`.
+  such expression ends in `,1` so that its status is 0 under `set -e`. Dash cannot use that form:
+  `$((a,b))` is a syntax error and `x='a=1,b=2'; $((x))` fails, so the `.sh` variants generate the same
+  templates as semicolon-separated `var=$((...))` assignments and run them with one `eval` per block
+  or ladder step.
 - **aes: one expression per block.** State as four 32-bit words, T-tables, all ten rounds unrolled with
   literal round-key indices (`__CRYPTO_CIPHER_AES_ENC`, working on `_ae_x0.._ae_x3` and the word array
   `_ae_k`). `__crypto_cipher_aes_expand`/`__crypto_cipher_aes_block` keep their byte-array round-key
@@ -129,7 +148,10 @@ HKDF-Expand-Label), `__crypto_hash_copy_in` in hash/_common (the portable hash d
   256 with sixteen 16-bit limbs), each limb a scalar variable. A ladder step (18 field operations) is one
   generated expression; two copies with the points' roles exchanged replace the conditional swap; the
   inversion is the standard 254-squaring addition chain. About 40 times faster (6 s to 0.15 s). The
-  bounds that keep it from overflowing are in the comment at the top of `kx/x25519.bash`.
+  bounds that keep it from overflowing are in the comment at the top of `kx/x25519.bash`. The
+  `.sh` variant builds the same templates as semicolon-separated `$((...))` assignments (dash has
+  no comma operator), eval'd once per ladder step and once per inversion-chain entry; its byte
+  arrays stay `data.array.*` proxies.
 - **hex in 64-bit steps.** `data.bytes.fromhex` (`fromhex.bash`, `fromhex.zsh`; this was
   `__crypto_hex2b`) converts sixteen digits per step after cutting the text into 256-digit pieces
   (substrings far into a long string are slow: 4 KB went from 200 ms to 13 ms). `data.bytes.tohex` and
@@ -228,10 +250,52 @@ at `__crypto_zport_mark` there). It was x509's own (`x509/verify.zsh`) until the
 moved out; a function is rewritten once, so a module whose `.bash` file imports another of the family
 is safe. lib/net/tls has a zsh session too (lib/net/tls/DESIGN.md).
 
+## sh (dash)
+
+`SHLIBS_SHELL_INT=sh` loads the `.sh` files below before the extensionless defaults. They keep the same
+public names and algorithms but work on `data.array.*` proxies: there are no native arrays, `[[ ]]`,
+`(( ))`, `${x:i:n}` or process substitutions. `crypto.util.sh` supplies the proxy bridge. Generated
+arithmetic is compiled once into semicolon-separated assignments and run with `eval`, because dash
+rejects both comma expressions and expression-valued arithmetic.
+
+| group | sh files | note |
+|---|---|---|
+| hash | `_common.sh`, `md_pad.sh`, `sha256.sh`, `sha384.sh`, `hmac.sh`, `hkdf.sh` | proxy-to-proxy copies; the three hashes chain through the sh SHA-256 |
+| cipher / aead | `cipher/aes.sh`, `aead/gcmseal.sh` | scalar AES; `gcmopen` is unchanged and uses the decrypt helper from `gcmseal.sh`, whose GHASH is bit-at-a-time |
+| kx | `kx/x25519.sh` | the same ten-limb field arithmetic; ladder and inversion templates are eval'd assignments |
+| asn1 | `asn1/der_read.sh`, `oid_text.sh` | `data.array.*` proxies throughout |
+| sig | `sig/_common.sh`, `ecdsa.sh`, `rsa_pkcs1.sh`, `rsa_pss.sh` | the same curve/RSA arithmetic, compiled to `eval`'d assignments; `__crypto_sig_sh_compile` replaces `#` placeholders with limb indices |
+| x509 | `_common.sh` and five public `.sh` wrappers | each wrapper sources its extensionless file; `_common.sh` uses proxies and imports the signature modules lazily |
+
+`ecdsa.sh`'s two slow wrappers delegate to the fast verifier rather than supplying an independent
+array fallback (dash has no native arrays); the test vectors do not exercise the exceptional path
+where the fast code returns status 2.
+
+Measured under dash on the same machine (`test/run.sh -v`):
+
+| | sh |
+|---|---|
+| `md_pad`, 3 bytes | 0.85 ms |
+| `sha256` / `sha384`, 3 bytes | 3.3 ms / 8.3 ms |
+| `hmac` / `hkdf` | 19.1 ms / 40.9 ms |
+| `aes`, key schedule + one block | 1.9 ms |
+| `gcmseal` / `gcmopen`, one block | 27.7 ms / 45.1 ms |
+| `x25519` | 272 ms |
+| `der_read` / `oid_text` | 57 us / 301 us |
+| `ecdsa`, P-256 | 0.84 s |
+| `rsa_pkcs1` / `rsa_pss`, RSA-2048 | 2.25 s / 2.42 s |
+| `x509.verify` / `x509.parse` | 0.62 s / 109 ms |
+
+The GCM cost is 128 eval'd GHASH bit steps per block, since dash has neither the 64-bit word pairs
+nor comma expressions. The sh SHA-256 was checked against Python `hashlib` over 225 inputs including
+in-place output and the block boundaries, AES-GCM against Python `cryptography` on 14 random cases,
+and the x509 parse/hostmatch output against bash on the generated P-256, P-384 and RSA fixtures.
+
 Tests: `test/unit/crypto/{hash,aead,cipher,kx,sig,asn1,x509}` (vectors from FIPS 180-4, RFC 4231, RFC 5869,
 FIPS 197, the GCM spec and RFC 7748; the signature vectors in `test/support/sig_vectors.txt`;
 `test/unit/crypto/_helpers.sh` has `pure_crypto`, `only_pure`, `h`, `hx` and `xh` (a native array as
-well, for the internal functions of the portable defaults); x509 tests use `test/support/certs.sh`).
+well for the internal functions of the portable defaults, but proxy-only under sh); x509 tests use
+`test/support/certs.sh`).
 The zsh files were also checked
 against the bash ones on 374 random inputs (every SHA length from 0 to 140 and around the block
 boundaries, HMAC keys around 64 bytes, HKDF lengths, GCM AAD and data lengths around 16, tampered

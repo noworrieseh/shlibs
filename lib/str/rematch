@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 shlibs.import data.array.clear data.array.push str.split shlibs.printf
 
@@ -18,6 +19,7 @@ shlibs.printf __str_rematch_RS '\036'
 shlibs.printf __str_rematch_US '\037'
 
 __str_rematch() {
+    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
     local __str_rematch_g __str_rematch_i __str_rematch_out __str_rematch_rep __str_rematch_t
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$3" || return 2

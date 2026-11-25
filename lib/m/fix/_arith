@@ -17,6 +17,13 @@ shlibs.import m.fix._fix
 __m_fix_arith() {
     local __mfa_op=$1 __mfa_mode=$2 __mfa_b __mfa_s __mfa_x __mfa_y=0 __mfa_r __mfa_o __mfa_v=0
     local __mfa_ah __mfa_al __mfa_bh __mfa_bl __mfa_t __mfa_q __mfa_lo __mfa_hi
+    # The alias supplies OP and MODE; a short call can leave fewer than two words, and dash exits
+    # on a failing shift.  Empty the OUTVAR before checking.
+    case $__mfa_op in
+        neg|abs) __m_dec_clear "$5" ;;
+        *) __m_dec_clear "$6" ;;
+    esac
+    [ $# -ge 2 ] || return 2
     shift 2
     case $__mfa_op in
         neg|abs) [ $# -ge 2 ] && [ $# -le 3 ] || return 2; __mfa_o=$3 ;;
@@ -144,7 +151,7 @@ __m_fix_arith() {
         if [ "$__mfa_v" != 0 ]; then
             case $__mfa_mode in
                 chk) return 1 ;;
-                sat) if [ "$__mfa_v" = 1 ]; then __mfa_r=9223372036854775807; else __mfa_r='(-9223372036854775807-1)'; fi ;;
+                sat) if [ "$__mfa_v" = 1 ]; then __mfa_r=9223372036854775807; else __m_fix_minword __mfa_r; fi ;;
             esac
         fi
     else

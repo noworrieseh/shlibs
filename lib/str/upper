@@ -6,11 +6,12 @@ shlibs.import str._case
 # The . after STRING keeps trailing newlines, which $(...) would otherwise drop.  .bash and .zsh
 # use the shells' own case conversion.
 __str_upper() {
-    local __str_upper_v
+    local __str_upper_v __str_upper_l
     if __str_case upper "$1"; then
         shlibs.retvar "$2" "$__str_case_r"
         return
     fi
-    __str_upper_v=$(printf '%s.' "$1" | tr '[:lower:]' '[:upper:]')
+    __str_case_locale __str_upper_l
+    __str_upper_v=$(printf '%s.' "$1" | LC_ALL=$__str_upper_l tr '[:lower:]' '[:upper:]')
     shlibs.retvar "$2" "${__str_upper_v%.}"
 }

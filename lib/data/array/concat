@@ -2,20 +2,17 @@ shlibs.import data.array.isarray
 shlibs.import data.array.length
 shlibs.import data.array.get
 shlibs.import data.array.push
-shlibs.import data.array.clear
 
-# data.array.concat NAME ARRAY...  append the elements of ARRAY... to NAME, in order.
-# NAME is created if absent; a source must be an array.  NAME may also be one of the sources.
-# Status 2 for a bad name, 1 when a source is not an array.
+# data.array.concat NAME ARRAY...  append the elements of ARRAY... to NAME, in order.  NAME and every
+# source must be arrays (data.array.clear NAME first to replace); NAME may also be one of the sources.
+# Status 2 when NAME or a source is not an array, or for fewer than two arguments.
 __data_array_concat() {
     [ $# -ge 2 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    data.array.isarray "$1" || return 2
     local __adc_dst=$1 __adc_src __adc_n __adc_i __adc_v
     shift
-    data.array.isarray "$__adc_dst" || data.array.clear "$__adc_dst" || return 2
     for __adc_src in "$@"; do
-        shlibs.isvarname "$__adc_src" || return 2
-        data.array.isarray "$__adc_src" || return 1
+        data.array.isarray "$__adc_src" || return 2
         data.array.length "$__adc_src" __adc_n || return 2
         __adc_i=0
         while [ "$__adc_i" -lt "$__adc_n" ]; do

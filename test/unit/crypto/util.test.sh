@@ -1,4 +1,5 @@
 # import: crypto.util
+# import: data.array
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 
 test_loaded() {

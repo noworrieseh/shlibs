@@ -17,7 +17,7 @@ __m_fix_toword() {
             case $__mfw_w in *[!0123456789abcdefABCDEF]*) ;; *)
                 __mfw_p=${__mfw_w%????????}
                 __mfw_w=$(( (0x$__mfw_p << 32) | 0x${__mfw_w#"$__mfw_p"} ))
-                case $__mfw_w in -9223372036854775808) __mfw_w='(-9223372036854775807-1)' ;; esac
+                case $__mfw_w in -9223372036854775808) __m_fix_minword __mfw_w ;; esac
                 shlibs.retvar "$3" "$__mfw_w"
                 return
                 ;;

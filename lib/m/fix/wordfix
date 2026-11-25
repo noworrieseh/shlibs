@@ -1,4 +1,4 @@
-shlibs.import data.array.length data.array.get data.array.set
+shlibs.import data.array.length data.array.get data.array.set m.fix._fix
 
 # m.fix.wordfix ARRAYVAR   make every element of the data.array ARRAYVAR readable as a number in every
 # shell: an element holding -9223372036854775808 (which arithmetic can produce and store as text)
@@ -12,7 +12,7 @@ __m_fix_wordfix() {
     data.array.length "$1" __mfx_n || return 2
     while [ "$__mfx_i" -lt "$__mfx_n" ]; do
         data.array.get "$1" "$__mfx_i" __mfx_e
-        [ "$__mfx_e" != -9223372036854775808 ] || data.array.set "$1" "$__mfx_i" '(-9223372036854775807-1)'
+        [ "$__mfx_e" != -9223372036854775808 ] || { __m_fix_minword __mfx_e; data.array.set "$1" "$__mfx_i" "$__mfx_e"; }
         __mfx_i=$((__mfx_i + 1))
     done
 }

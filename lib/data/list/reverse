@@ -1,10 +1,12 @@
+shlibs.import data.array.isarray
 
 shlibs.import data.array.slice
 shlibs.import data.array.reverse
 
-# data.list.reverse LIST DST   the elements of LIST in reverse order, in DST (created, or replaced).
+# data.list.reverse LIST DST   the elements of LIST in reverse order, in DST (must exist, replaced).
 # DST may be LIST, which reverses in place.
 __data_list_reverse() {
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
     [ $# -eq 2 ] || return 2
     shlibs.isvarname "$1" || return 2
     shlibs.isvarname "$2" || return 2

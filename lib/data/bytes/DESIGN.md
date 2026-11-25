@@ -8,7 +8,7 @@ data. Adapted from `bash_data.sh` (its `tb_*` functions), which was bash 4.3-onl
 
 | function | meaning | files |
 |---|---|---|
-| `data.bytes.valid ARRAYVAR [OUTVAR]` | status 0 when ARRAYVAR is a byte array (an absent one is empty); OUTVAR gets the bytes as one space-separated string | `valid.bash`: one join and one case and one arithmetic command over the whole array (below); `valid.zsh`: one `${A:#PATTERN}` expansion |
+| `data.bytes.valid ARRAYVAR [OUTVAR]` | status 0 when ARRAYVAR is a byte array (an empty one is; a name that is not an array is status 2); OUTVAR gets the bytes as one space-separated string | `valid.bash`: one join and one case and one arithmetic command over the whole array (below); `valid.zsh`: one `${A:#PATTERN}` expansion |
 | `data.bytes.fromhex HEX ARRAYVAR` | hex text (either case, white space ignored) to bytes; status 1 for bad hex, ARRAYVAR left alone | `fromhex.bash` (bash 3.2 to 5.x): sixteen digits (one 64-bit number) per step, over 256-digit pieces; `fromhex.zsh`: the same with two 8-digit halves (zsh refuses a number above 2^63); the default for sh |
 | `data.bytes.tohex ARRAYVAR [OUTVAR]` | bytes to lower-case hex | `tohex.bash`, `tohex.zsh`: one printf over the whole array; the default: a table of the 256 digit pairs |
 | `data.bytes.fromstr STRING ARRAYVAR` | the bytes of STRING (C locale) | default `od` (one process); `.bash` `printf -v` per character; `.zsh` one printf over all the characters |
@@ -28,7 +28,7 @@ data. Adapted from `bash_data.sh` (its `tb_*` functions), which was bash 4.3-onl
 `str.base64enc` and `str.base64dec` (lib/str) are the string forms of `b64enc` and `b64dec`.
 
 Status: 0 ok; 1 as listed; 2 for a bad name, an argument count, or an input array that is not a byte
-data.array. An output array is created, or replaced if it exists, and is left alone when the call fails.
+data.array, or an output array that is not a data.array (declare it first with `data.array.local`). An output array is replaced, and is left alone when the call fails.
 
 ## Formats (`calcsize`, `pack`, `unpack`)
 
@@ -128,4 +128,5 @@ which does not help when `LC_ALL` is set, defined its helpers as global function
 `_val`, gave `Q` values above 2^63-1 as negative numbers, and printed space-separated values (ambiguous
 for strings with spaces; now an array).
 
-Tests: `test/unit/bytes`.
+Tests: `test/unit/data/bytes`, one file per function, all shells. The `sh` target runs `/bin/dash`
+against the default files (the `od`-based ones for string, file and random bytes) and all of them pass.

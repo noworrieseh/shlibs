@@ -1,12 +1,7 @@
 # import: net.tls.available
 
-# the shell TLS engine runs in bash (3.2 included) and zsh, not in sh
-test_available() {
-    case $TEST_SHELL in
-        bash|bash3|zsh) assert_rc 0 net.tls.available ;;
-        *) assert_rc 1 net.tls.available ;;
-    esac
-}
+# the shell TLS engine runs in bash (3.2 included), zsh and sh (with nc, ncat or socat)
+test_available() { assert_rc 0 net.tls.available; }
 
 # ---- performance ------------------------------------------------------------
 

@@ -1,4 +1,5 @@
 # import: math
+# import: data.array
 
 test_values() {
     math.median 3 1 2 r; assert_eq 2 "$r"

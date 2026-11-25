@@ -1,17 +1,18 @@
 
-shlibs.import data.array.join data.array.length
+shlibs.import data.array.isarray data.array.join data.array.length
 
 # data.bytes.valid ARRAYVAR [OUTVAR]
 #
 # Status 0 when the data.array.* array ARRAYVAR is a byte array: every element a decimal number 0 to 255
-# written without leading zeros (an absent array is an empty one).  OUTVAR, when given, gets the
+# written without leading zeros (an empty array is one).  OUTVAR, when given, gets the
 # elements as one string separated by single spaces ("72 105"), the form the other bytes functions
-# work on.  Status 1 when an element is not a byte, 2 for a bad name.
+# work on.  Status 1 when an element is not a byte, 2 when ARRAYVAR is not an array (data.array.isarray:
+# a scalar, a map or an unset name) or for a bad OUTVAR.
 #
 # The check is made of patterns only, so it is quick; once it has passed, the list holds nothing
 # but digits and spaces, and the other modules can read it with eval "set -- $list" safely.
 __data_bytes_valid() {
-    shlibs.isvarname "$1" || return 2
+    data.array.isarray "$1" || return 2
     data.array.join "$1" ' ' __data_bytes_valid_l || return 2
     case $__data_bytes_valid_l in
         *[!0123456789\ ]*|' '*|*' '|*'  '*|0[0-9]*|*' '0[0-9]*|*[0-9][0-9][0-9][0-9]*) return 1 ;;

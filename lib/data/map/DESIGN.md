@@ -14,7 +14,7 @@ Code that needs a map uses `data.map.*` so it runs in every shell. Indexed array
 | `data.map.copy SRC DST` | copy SRC into a new map DST (created with `data.map.global`; a copy of a read-only map is writable); status 1 when DST is taken, 2 when SRC is not a map |
 | `data.map.readonly NAME` | make the map read-only until the shell ends: reads work, `set`, `delete`, `clear`, `undeclare` return 1 and change nothing; status 2 when NAME is not a map |
 | `data.map.ismap NAME` | status 0 if NAME is a map (made by `data.map.global`, `data.map.local` or `data.map.copy`, empty or not; natively, any associative array), 1 if not (unset, an ordinary variable, an array); 2 bad name. bash 5 `${NAME@a}`, zsh `${(tP)1}`, the default `NAME__tab`; bash 4.4 `${NAME@a}` when it shows `A`, else `declare -p` in a subshell (only an empty map, or a name that is not one, forks); bash 4.3 always `declare -p` in a subshell |
-| `data.map.clear NAME` | remove every key, keep the map |
+| `data.map.clear NAME...` | remove every key of each map, keep the maps. Every NAME is checked before any is cleared: no NAME or one that is not a map is status 2, a read-only map (`data.map.readonly`) status 1, and then nothing is cleared |
 | `data.map.get NAME KEY [OUTVAR]` | the value; a missing key gives an empty string |
 | `data.map.set NAME KEY VALUE` | store; an existing key is overwritten |
 | `data.map.get_fast NAME KEY [OUTVAR]` / `data.map.set_fast NAME KEY VALUE` | `get` and `set` without their checks, for hot paths whose NAME (a map, not read-only) and OUTVAR the caller's own code made: nothing is checked, and in bash an OUTVAR such as `x[$(cmd)]` would run cmd (`printf -v` evaluates the subscript), so never pass outside text. bash 4.3+ (nameref) and zsh (`${(P)1}`, `eval "name[\$2]=\$3"`) access the map directly; the portable default is `get`/`set` themselves (`SHLIBS_ALIAS`), since the emulation finds a map through its key table. Measured on macOS, us per call: get 37 → 12 (bash 5.3), 30 → 10 (zsh); set 27 → 9, 21 → 9. In bash 4.3/4.4 the gain is larger: there `ismap` runs `declare -p` in a subshell. Used by lib/json/_store |
@@ -93,7 +93,10 @@ of keys slightly slower than one table was (a set 85 us at one key, against abou
 second declaration cannot silently wipe someone else's data. The native version asks `typeset -p NAME`,
 which sees every kind of variable in bash and zsh, even one declared without a value. The default can
 only test `${NAME+x}` and `${NAME__tab+x}` (the emulated map's key table), so it misses a variable
-declared without a value and an empty bash 3 data.array. The declare perf test declares a new name per call.
+declared without a value and an empty bash 3 data.array. In dash, a bare `local NAME` is invisible to
+`${NAME+x}` (bash and zsh show it as empty), so `data.map.global` cannot refuse that name;
+`ismap.test.sh` skips that one case under `sh` and tests an assigned empty local in every shell. The
+declare perf test declares a new name per call.
 
 ## Why `data.map.local` is an alias
 
@@ -158,8 +161,11 @@ for `SYS_ARCHINFO`.
 
 ## Tests and benchmark
 
-`test/unit/map/*.test.sh` (all shells, including a 20-key hostile-key round trip that also checks that
-no key was executed; `bash3` and `sh` run them against the default files). `test/run.sh -b map` (`test/bench/data.map.bench.sh`) compares `data.map.*` with native arrays.
+`test/unit/data/map/*.test.sh` (all shells, including a hostile-key round trip that also checks that
+no key was executed; `bash3` and `sh` run them against the default files). The `sh` target runs
+`/bin/dash` against the defaults; its only skips are the zsh `ksh_arrays` case, the global-instead-of-local
+`data.map.local` case, and the invisible bare-local case above. `test/run.sh -b map`
+(`test/bench/data.map.bench.sh`) compares `data.map.*` with native arrays.
 
 Figures from `test/run.sh -b map` on the owner's Mac (macOS, 50 keys, microseconds per call;
 `data.map.*` called through its alias, native in brackets):

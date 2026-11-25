@@ -24,8 +24,8 @@ docopt-ng is docopt (github.com/docopt/docopt master, whose suite it extends) wi
 
 | file | what it is |
 |---|---|
-| `parse` | the parser, a library (`shlibs.import docopt`; `docopt.parse [--var VAR] DOC [ARG...]`, also `docopt_parse`, and `docopt_parse_options_first`). Run directly it prints a message and exits 2 |
-| `cmd` | the docopts-compatible command (`cmd -h USAGE : ARGS`, `-A NAME`, `-G PREFIX`, `-V`, `--debug`, `-O`, `-H`, `-s SEP`, `--no-declare`, `--no-mangle`); it loads shlibs itself, so it can be run as `lib/docopt/cmd` |
+| `parse` | the parser, a library (`shlibs.import docopt`; `docopt.parse [--var VAR] DOC [ARG...]`, also `docopt_parse`, and `docopt_parse_options_first`). One POSIX file for every shell (see "Shell neutrality"). Run directly it prints a message and exits 2 |
+| `cmd` | the docopts-compatible command (`cmd -h USAGE : ARGS`, `-A NAME`, `-G PREFIX`, `-V`, `--debug`, `-O`, `-H`, `-s SEP`, `--no-declare`, `--no-mangle`); it loads shlibs itself, so it can be run as `lib/docopt/cmd`. The file keeps the `# Usage:` block and hands the work to `cmd.bash` (bash/zsh) or `cmd.sh` (sh). The code it prints uses `data.array.*` / `data.map.*`, so `eval "$output"` works in every shell |
 | `read` | `docopt.read FILE [OUTVAR]`: prints (or stores in OUTVAR, as `$(...)` would) the first comment block that starts with `# Usage:` and ends at the first empty line, with one level of `#` removed; one file for every shell, a `read` loop with no process (it was awk); status 1 for an unreadable FILE. A library FILE that a standalone script made by `shlibs export` carries (`"$SHLIBS_LIB/cmd/curl"`, which is not on disk there) is read from the bundle: `shlibs.bundled` first |
 | `enabled` | `docopt.enabled [--var VAR] KEY`: status 0 if the last parse set KEY to `true` in DOCOPT (a command or flag that was given), 1 otherwise (false, a value, a count, or no such KEY), 2 for not one argument; `data.map.istrue DOCOPT KEY`, one file for every shell |
 | `value` | `docopt.value [--var VAR] KEY [OUTVAR]`: the value the last parse gave KEY in DOCOPT (true/false, a count, text, empty for None); a list KEY gives its elements one per line; status 1 when KEY is not a key of the parse, 2 for wrong arguments; one file for every shell |
@@ -146,21 +146,37 @@ the argument's name.
 
 ## Shell neutrality
 
-`parse` has no shell tests. What differs between shells comes from shlibs: `shlibs.compat` (bash-style
-word splitting and silent repeated `local`; a plain call in bash, options set in `compat.zsh`), `data.array.*`
-for every indexed array and `data.map.*` for every associative data.array. It never indexes an array itself
-(`${a[i]}`, `a+=(...)`, `local -a`): `data.array.*` arrays are ordinary variables in `sh`. `data.array.*` arrays
-are global variables in `sh`, so the recursive functions (the grammar, `_docopt_mult`, `_dm`) keep their
-state in locals and strings and only append to or read the tables. The code is bash-style otherwise
-(`[[ ]]`, `(( ))`, `${x:i:n}`, `${x//a/b}`, `local`): it runs in bash, bash 3, zsh and bash's POSIX mode
-(`sh`), not yet in dash. A guard, `_DOCOPT_LOADED`, makes sourcing `parse` a second time a no-op.
+`parse` is one file for every shell, written in the POSIX sh that dash accepts, plus `local`. It does
+not test for a shell. What differs between shells comes from shlibs: `shlibs.compat` (bash-style word
+splitting and silent repeated `local`), `data.array.*` for every indexed array, `data.map.*` for every
+associative array, and `str.*` for the string operations that bash and zsh do faster natively:
+
+| operation | call | bash / zsh variant |
+|---|---|---|
+| replace literal text (`${x//"a"/"b"}`) | `str.replaceallsub_fast VAR SUB REP` (status 1 when nothing was replaced, hence `\|\| :`) | one `${x//"SUB"/"REP"}` expansion |
+| count the matcher's tag dots (`${x//[!.]/}` and `${#x}`) | `str.count "$_M_L" . VAR` | one `${1//"SUB"}` expansion |
+| control bytes (`$'\n'`, `$'\t'`, `$'\001'`, `$'\002'`) | `str.chr` once at load time (`_DO_NL`, `_DO_TAB`, `_DP_SP`, `_DC_FS`) | none needed |
+
+The first character of a short-option bundle is cut inline with `${s%"${s#?}"}`: POSIX, as cheap as
+`${s:0:1}`, and run once per bundle. Everything else is syntax whose POSIX form costs about the same:
+`[ ]` and `case` for `[[ ]]`, `$(( ))` for `(( ))`, `while` for C-style `for`, concatenation for `+=`.
+
+It never indexes an array itself (`${a[i]}`, `a+=(...)`, `local -a`). `data.array.*` arrays are global
+variables in `sh`, so the recursive functions (the grammar, `_docopt_mult`, `_dm`) keep their state in
+locals and strings and only append to or read the tables. A guard, `_DOCOPT_LOADED`, makes sourcing
+`parse` a second time a no-op.
+
+History: the dash port first lived beside the bash/zsh file as `parse.sh` and `parse.bash`, with `parse`
+a dispatcher. The POSIX file was measured 4-6% slower on a cached parse and 6-12% slower on a first
+parse, with identical results and the full suite passing in bash, bash 3.2 and zsh, so it became the
+only file; the replace and count steps moved into `str` with native variants (2026-11).
 
 Gotchas met here:
 
 - zsh: a word starting with `=` is a command lookup (`EQUALS`), so `${r//=1 /=2 }` fails ("2 not found");
   the replacement is a variable (`_DP_ONE`, `_DP_TWO`).
-- Quotes in a `${x//pat/rep}` replacement are not removed the same way in every bash version: replacements
-  are variables (`_DP_LB` and the like), patterns are quoted.
+- `${x//pat/rep}` replacements differ between shells (`&` in bash 5.2+, quotes); `str.replaceallsub`
+  quotes both SUB and REP, which is literal in bash 3.2, bash 5.3 and zsh (lib/str/DESIGN.md).
 - `_docopt_option_text` and friends set `REPLY`: save it before calling another function.
 - Case-insensitive matches (`usage:`, `options:`, `[default: `) are spelled-out `case` patterns, and
   "upper-case word" spells the letters out, since `[A-Z]` can match lower case outside the C locale and
@@ -173,18 +189,47 @@ Everything about running as a command: the option parsing, `-V` (reads `lib/doco
 help text, reading usage from stdin (`-h -`, `-s SEP`), and the code it prints. The help is the `# Usage:`
 comment block at the top of `cmd`, read by `docopt.read`, so that block must stay one unbroken run of
 comment lines (a non-comment line ends it). It works only from `DOCOPT`, `DOCOPT_TYPE` and `DOCOPT_NAMES`:
-bool and int values are printed bare, str quoted, None empty, lists as arrays (`-A`: `KEY,N` and `KEY,#`).
-The quoting is `str.squote`: always single quotes, with an internal `'` written `'\''`.
-Output order is fixed: `_docopt_cli_sorted_keys` puts plain keys and list elements first and `KEY,#` last,
-each in byte order, using `data.array.sort`, so all shells print the same text. Names are mangled to valid
-variable names (`--dry-run` gives `dry_run`, `<name>` gives `name`) unless `--no-mangle`.
+bool and int values are printed bare, str quoted, None empty. The quoting is `str.squote`: always single
+quotes, with an internal `'` written `'\''`. Output order is fixed: `_docopt_cli_sorted_keys` puts plain
+keys and list elements first and `KEY,#` last, each in byte order, using `data.array.sort`, so all shells
+print the same text. Names are mangled to valid variable names (`--dry-run` gives `dry_run`, `<name>`
+gives `name`) unless `--no-mangle`.
+
+The generated code is a shlibs contract, not native shell syntax: scalars are ordinary assignments,
+lists are `data.array.isarray NAME || data.array.global NAME; data.array.fill NAME 'value' ...`
+(`fill` needs an existing array; a caller that wants the list local declares it with
+`data.array.local NAME` before the `eval`), and `-A` uses `data.map.ismap NAME || data.map.global NAME`,
+`data.map.clear NAME` and `data.map.set NAME 'key' value`. `--no-declare` omits the map setup.
+`eval "$output"` therefore gives the same result in dash, bash 3.2, bash 5 and zsh, with no native
+arrays required of the caller.
+
+`cmd` is a dispatcher like `parse`: it keeps the help block, then sources `cmd.bash` (bash/zsh) or
+`cmd.sh` (sh). Both emit the same code and read the help block from the file named by
+`_DOCOPT_BASH_HELP_FILE`.
 
 ## Performance
 
 Per parse of the Naval Fate usage on macOS (`test_perf` in parse.test.sh), before the cache: 13 ms in
 bash 5.3, 16 ms in bash 3.2, 10 ms in zsh, 19 ms in `sh`. `sh` used to take 220 to 300 ms because the
-portable `str.regex` runs `sed`; nothing here runs a process now. The 221 reference cases take about a
-second in each shell (they are all different DOCs, so the cache does not help them).
+portable `str.regex` runs `sed`; nothing here runs a process now. The same test now measures the cached
+path (the DOC is constant) at 2.7 ms in bash 5.3, 8.5 ms in bash 3.2, 1.9 ms in zsh and 3.2 ms in
+`sh`, so its budget is 50 ms. The 221 reference cases take about a second in each shell (they are all
+different DOCs, so the cache does not help them). Running `lib/docopt/cmd` is 53-78 ms, dominated by
+starting the shell and loading shlibs.
+
+One POSIX `parse` against the former bash/zsh file (Naval Fate, macOS, best of three; a first parse
+changes the DOC each time):
+
+| shell | cached: old `.bash` / now | first parse: old `.bash` / now |
+|---|---|---|
+| bash 5.3 | 2.71 / 2.86 ms | 16.5 / 17.5 ms |
+| bash 3.2 | 5.98 / 6.18 ms | 24.6 / 26.1 ms |
+| zsh 5.9 | 1.78 / 1.87 ms | 11.6 / 12.8 ms |
+| dash | (3.24 ms, the port) / 3.25 ms | (13.7 ms) / 13.8 ms |
+
+The `str` calls save little over the port's own helpers (about 10 us a call against 12-14 us; a
+function call and an `eval` cost more than the expansion), and a cached parse makes none of them. The
+remaining 3-10% is the POSIX syntax spread over the whole matcher.
 
 The cost is the `data.array.*`/`data.map.*` calls: about 35-47 us each in bash 5.1 on a Linux VM, against
 2 us for a native array read, and a parse makes hundreds of them, more the more options DOC describes.
@@ -201,4 +246,5 @@ inside `<...>`, which docopt-ng's tokenizer also mangles.
 
 Tests: `test/unit/docopt`: `parse.test.sh` and `cli.test.sh` (helpers in `_usage.sh`), and
 `testcases.test.sh`, which runs `_testcases.sh` and `_extracases.sh`, generated by `gen_testcases.py` from
-docopt-ng's `testcases.docopt` (kept beside it, MIT license) and from `extracases.docopt`.
+docopt-ng's `testcases.docopt` (kept beside it, MIT license) and from `extracases.docopt`. All four run
+under bash 5, bash 3.2, zsh and dash; the reference cases pass unchanged in all four.

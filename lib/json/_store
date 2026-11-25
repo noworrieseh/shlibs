@@ -41,7 +41,7 @@ shlibs.import data.map.get_fast
 shlibs.import data.map.set_fast
 shlibs.import data.map.delete
 shlibs.import data.map.undeclare
-shlibs.import data.array.fill
+shlibs.import data.array.fill data.array.global data.array.clear
 shlibs.import data.array.get_fast
 shlibs.import data.array.set_fast
 shlibs.import data.array.push
@@ -60,9 +60,9 @@ __json_s_drop() { return 0; }
 __json_s_alloc() {
     if [ "$3" = o ]; then
         data.map.global "${1}__j$2" || data.map.clear "${1}__j$2"
-        data.array.fill "${1}__k$2"
+        data.array.global "${1}__k$2" || data.array.clear "${1}__k$2"
     else
-        data.array.fill "${1}__j$2"
+        data.array.global "${1}__j$2" || data.array.clear "${1}__j$2"
     fi
 }
 

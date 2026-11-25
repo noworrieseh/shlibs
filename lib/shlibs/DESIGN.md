@@ -1,25 +1,33 @@
 # lib/shlibs: the core
 
-The loader (`./shlibs`) sets `SHLIBS_SHELL` (`bash`, `zsh`), `SHLIBS_SHELL_INT` (which implementation files to
-use: `bash` (every version), `zsh`, and `sh` when bash runs in POSIX mode, detected from `$SHELLOPTS`, as
-`/bin/sh` does on macOS; see AGENTS.md), `SHLIBS_SHELL_VERSION`, `SHLIBS_SRC`, `SHLIBS_CALLER` and
-`SHLIBS_LIB`, defines `shlibs.import`, and imports this library. Run as a command it is the `shlibs` tool,
+The loader (`./shlibs`) sets `SHLIBS_SHELL` (`bash`, `zsh`, `dash`), `SHLIBS_SHELL_INT` (which implementation files to
+use: `bash` (every version), `zsh`, and `sh` for the POSIX target: bash in POSIX mode, detected from
+`$SHELLOPTS`, and dash, the `sh` target in test/shells.conf; see AGENTS.md), `SHLIBS_SHELL_VERSION`,
+`SHLIBS_SRC`, `SHLIBS_CALLER` and `SHLIBS_LIB`, defines `shlibs.import`, and imports this library. Run as a command it is the `shlibs` tool,
 `cmd.shlibs` in lib/cmd (`list`, `info`, `add`, `remove`, `help`, `clean`; no arguments prints the usage,
 the same as `--help`). Run
 through a link with another name, such as `ln -s shlibs curl`, it runs the lib/cmd function of that
 name (`cmd.curl`) with the arguments and exits with its status, when `lib/cmd/NAME` exists and NAME is
 a valid name not starting with `__`; any other name (and `shlibs`, `shlibs.sh`) gets `cmd.shlibs`.
 
-These functions are bash/zsh-style code (aliases, `local`, `[[ ]]`): the core does not load in dash or
-ksh yet. Making it POSIX is a separate job from the libraries.
+The core also loads in dash: the loader's here-string, `source`, `[[ ]]` and pattern substitutions were
+replaced with POSIX forms, and `hasfunc`/`getfunc` have dash branches. Dash cannot tell a sourced file from the script
+that sourced it, so a script may set `SHLIBS_SOURCED=1` before `. PATH/shlibs`. The loader otherwise
+treats a file called `shlibs`/`curl`/`wget` (or a link of any name to it) as the command and any other
+`$0` as sourced. ksh is still unsupported. `test/framework/harness.sh` now runs all the `shlibs`
+tests under `sh` except `bundled` and `export`: `shlibs.export` is disabled in every shell because it
+is too slow, and `bundled`'s outside-a-bundle half is tested by the other shells.
+`shlibs.aliases` works in dash through `lib/shlibs/_aliases` without a `.sh` variant; `shlibs.map`
+generates its target call with a quoted `"$@"`, so arguments containing spaces survive in bash,
+bash 3.2, zsh and dash. `lib/token` remains out of scope.
 
 | function | meaning |
 |---|---|
 | `shlibs.import LIB[.FUNC]` | find the implementation file (`FUNC.<SHLIBS_SHELL_INT>`, else `FUNC`), source it, and create the alias `lib.func` for `__lib_func`; a directory is imported through its `__init__`. A file may set `SHLIBS_ALIAS` to bind a different function. A module whose alias exists is skipped (see below) |
 | `shlibs.install LIB` | copy a library from `SHLIBS_SOURCES` (directories, or http with wget) into `SHLIBS_LIB` |
 | `shlibs.register NAME MODULE` / `shlibs.hasmodule NAME` | make a second alias for a module; test whether an alias exists |
-| `shlibs.map FN DEST` | create a function `FN` that calls `DEST` |
-| `shlibs.hasfunc FILE FN` / `shlibs.getfunc FILE` | whether a file defines a function; list its functions (a clean sub-shell sources the file) |
+| `shlibs.map FN DEST` | create a function `FN` that calls `DEST` with all its arguments, including ones containing spaces (`DEST "$@"`, quoted in every shell) |
+| `shlibs.hasfunc FILE FN` / `shlibs.getfunc FILE` | whether a file defines a function; list its functions. In bash/zsh a clean sub-shell sources the file; in dash `hasfunc` does the same with `command -v` and `getfunc` lists the POSIX function definitions in the file |
 | `shlibs.log MSG...` | a debug message: calls `log.debug` (lib/log/DESIGN.md), naming the code that called `shlibs.log`; silent unless `SHLIBS_LOG` enables debug for the caller (`SHLIBS_LOG="info net.tls=debug"`) or `SHLIBS_DEBUG` is set and not 0. Until `shlibs/__init__` imports it, the bootstrap's own `__shlibs_log` writes plain `DEBUG` lines on stderr under `SHLIBS_DEBUG` |
 | `shlibs.isvarname NAME...` | status 0 when every NAME is a valid variable name (not empty, a letter or `_` first, then letters, digits, `_`), else 1 (also for no NAME). The one name check: every function that takes an OUTVAR, array or map name uses it before the name reaches `eval`. POSIX, about 2.5-4 us a call for one name, and about as much again for each further name (they are checked in `__shlibs_isvarname_rest`, so a single name pays for no loop); `shlibs/__init__` imports it first |
 | `shlibs.retvar VAR VALUE [FLAG]` | assign VAR (validated name; status 2 if invalid), or print the value when VAR is empty; the helper every output-variable function uses. Default is POSIX; `.bash` uses `printf -v`, `.zsh` `typeset -g` |
@@ -38,7 +46,9 @@ ksh yet. Making it POSIX is a separate job from the libraries.
 typeset_silent` and then `"$@"`, so code written for bash (0-based arrays, `for x in $str`, a repeated
 `local`) runs unchanged in zsh, with the caller's options restored on return. Functions that such code
 calls (`data.map.*`, `data.array.*`, `str.*`) must also work under those options; the zsh implementations use
-`setopt localoptions noksharrays` wherever they expand arrays.
+`setopt localoptions noksharrays` wherever they expand arrays. Under `sh` (dash) the default is also a plain
+call: there are no native arrays to emulate, so the native-array tests in `compat.test.sh` are skipped
+there; the portable `data.array.*` calls work as in every other shell.
 
 ## `shlibs.printf`
 
@@ -242,7 +252,9 @@ have none.
 **Scripts.** The line that loads shlibs (`. PATH/shlibs`, `source shlibs`) is replaced by the bundle;
 the lines before it stay first, so a `# Usage:` block there is still the first one `docopt.read` finds.
 The `#!` line becomes the one for SHELL. A bundle refuses to run in another shell than the one it was
-made for (status 2): sh is bash in POSIX mode, as `/bin/sh` on macOS.
+made for (status 2). An sh bundle starts with `#!/bin/sh` and runs in either POSIX shell the loader
+calls sh: dash (the sh target the tests use; `SHLIBS_SHELL` is `dash` there, as with the loader) or bash
+in POSIX mode (`/bin/sh` on macOS).
 
 **Limits.** A file a library reads from disk under a computed name is not there (lib/log/_common tests
 `-d "$SHLIBS_LIB/<rule>"` to tell a library from a function in a `SHLIBS_LOG` rule, so in a bundle a
@@ -261,6 +273,5 @@ with `HOME=/nonexistent`, and compares a script with its bundle; two tests bundl
 - `dirname` adds `./` to a relative path (`a/b` gives `./a`).
 - `install` copies a dotted name to the wrong level (`outer.inner` lands in `lib/inner`).
 - `import` returns 0 for a library that does not exist.
-- `map` expands `$@` unquoted, so an argument with spaces is split.
 
 Tests: `test/unit/shlibs`.

@@ -4,25 +4,39 @@
 # import: data.bytes.tohex
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 
+# sh has no native arrays: md_pad.sh edits a data.array.* proxy in place, so native_a makes a proxy
+# and sync_proxy has nothing to copy.  The other shells keep the native array and its bridge.
 native_a() {
-    local __na_i __na_v=${3:-97}
+    local __na_i=0 __na_v=${3:-97}
+    if [ "$TEST_SHELL" = sh ]; then
+        data.array.fill "$1"
+        while [ $__na_i -lt $2 ]; do
+            data.array.push "$1" "$__na_v"
+            __na_i=$((__na_i + 1))
+        done
+        return 0
+    fi
     eval "$1=()"
-    for ((__na_i = 0; __na_i < $2; __na_i++)); do
+    while [ $__na_i -lt $2 ]; do
         eval "$1+=(\$__na_v)"
+        __na_i=$((__na_i + 1))
     done
 }
 
 sync_proxy() {
-    local __sp_n __sp_i __sp_v
+    local __sp_n __sp_i=0 __sp_v
+    [ "$TEST_SHELL" = sh ] && return 0
     eval "__sp_n=\${#$1[@]}"
     eval "$1"__a_n=$__sp_n
-    for ((__sp_i = 0; __sp_i < $__sp_n; __sp_i++)); do
+    while [ $__sp_i -lt $__sp_n ]; do
         eval "__sp_v=\${$1[$__sp_i]}"
         eval "$1"__a_$__sp_i=\$__sp_v
+        __sp_i=$((__sp_i + 1))
     done
 }
 
 test_sha256_padding() {
+    data.array.local M P
     native_a M 3
     crypto.hash.md_pad M 64 8
     sync_proxy M
@@ -53,6 +67,7 @@ test_sha256_padding() {
 }
 
 test_sha384_padding() {
+    data.array.local M P
     native_a M 0
     crypto.hash.md_pad M 128 16
     sync_proxy M
@@ -86,12 +101,13 @@ test_bad_arguments() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
+    data.array.global M
     native_a M 3
     case $TEST_SHELL in
         bash) _budget=1000 ;;            # direct call on a native array
         zsh) _budget=250 ;;              # one zero-fill expansion
         bash3) _budget=2500 ;;           # eval loop on the portable default
-        sh) _budget=2500 ;;              # eval loop on the portable default
+        sh) _budget=2500 ;;              # data.array.push proxies: one call, not one per zero byte
     esac
     assert_perf "$_budget" 200 'native_a M 3; crypto.hash.md_pad M 64 8'
 }

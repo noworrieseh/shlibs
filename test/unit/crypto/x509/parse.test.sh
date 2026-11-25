@@ -10,6 +10,7 @@ setup() { have_openssl && make_certs; }
 
 # __pt_load FILE MAP   the first certificate of FILE, parsed into a new map MAP
 __pt_load() {
+    data.array.isarray __PT_C || data.array.global __PT_C; data.array.isarray __PT_D || data.array.global __PT_D
     local __pt_hex
     crypto.x509.pem_read "$1" __PT_C || return
     data.array.get __PT_C 0 __pt_hex
@@ -79,9 +80,11 @@ test_perf() {
     only_pure || return 0
     have_openssl || return 0
     __pt_load leaf.pem M || return
-    # parsing alone, no signature: about 9 ms in bash 5 and zsh, 18 ms in bash 3.2, 25 ms in sh
+    # parsing alone, no signature: about 9 ms in bash 5 and zsh, 18 ms in bash 3.2, 109 ms in sh
+    # (dash has no native arrays or fast string slicing; every byte goes through data.array.*)
     case $TEST_SHELL in
         bash|zsh) assert_perf 50000 5 'crypto.x509.parse __PT_D M' ;;
+        sh) assert_perf 500000 5 'crypto.x509.parse __PT_D M' ;;
         *) assert_perf 100000 5 'crypto.x509.parse __PT_D M' ;;
     esac
 }

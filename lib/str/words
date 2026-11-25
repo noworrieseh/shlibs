@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 # str.words STRING ARRAYVAR
 #
@@ -9,6 +10,7 @@
 # make the native array directly, which is the same thing in those shells.
 shlibs.import data.array.clear data.array.push
 __str_words() {
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
     local __str_words_ifs __str_words_name __str_words_noglob
     shlibs.isvarname "$2" || return 2
     __str_words_name=$2

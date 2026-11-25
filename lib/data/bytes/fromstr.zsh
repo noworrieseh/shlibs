@@ -1,8 +1,10 @@
+shlibs.import data.array.isarray
 
 # See fromstr.  zsh: the string is split into its characters, and one printf turns them all into
 # byte values ("'c" is the code of c; "'" and a NUL give 0), in the C locale.
 
 __data_bytes_fromstr() {
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
     [[ $# -eq 2 ]] || return 2
     shlibs.isvarname "$2" || return 2
     setopt localoptions noksharrays

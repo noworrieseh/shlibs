@@ -1,9 +1,12 @@
 
-
 __shlibs_getfunc() {
 	local FILE=$1
 	if [ "${SHLIBS_SHELL}" = "bash" ]; then
 		bash --norc --noprofile -c "source $FILE; compgen -A function"
+	elif [ "${SHLIBS_SHELL}" = "dash" ]; then
+		# dash does not print its functions with `set`, and has no compgen/declare -F.  List the
+		# POSIX function definitions in the file instead; shlibs modules define one __lib_func.
+		sed -n 's/^[[:space:]]*\([A-Za-z_][A-Za-z0-9_]*\)[[:space:]]*()[[:space:]]*.*/\1/p' "$FILE" | sort -u
 	else
         zsh -f -c 'source "$1"; print -l ${(ok)functions}' zsh "$FILE"
 	fi

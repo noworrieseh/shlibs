@@ -1,4 +1,5 @@
 # import: math
+# import: data.array
 
 test_values() {
     math.max 3 1 2 r; assert_eq 3 "$r"

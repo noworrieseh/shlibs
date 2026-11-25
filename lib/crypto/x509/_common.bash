@@ -1,3 +1,4 @@
+shlibs.import data.array.local
 
 # See _common.  bash 4.3+: the certificate checks behind crypto.x509.* (internal; the public functions
 # are one default file each).  From bashcurl's bash_cert.sh, a bounded X.509 profile in pure bash: DER

@@ -3,7 +3,7 @@
 # import: data.array
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
-up() { want=$1; shift; data.bytes.unpack "$@"; rc=$?; assert_eq 0 "$rc" "unpack $*"; assert_eq "$want" "$(contents U)" "unpack $*"; }
+up() { data.array.isarray U || data.array.global U; want=$1; shift; data.bytes.unpack "$@"; rc=$?; assert_eq 0 "$rc" "unpack $*"; assert_eq "$want" "$(contents U)" "unpack $*"; }
 test_integers() {
     data.array.declare A 1 2 0 255 255 255 255 120 86 52 18
     up "1|2|-1|305419896|" '<BHiI' A U
@@ -20,6 +20,7 @@ test_offset_and_padding() { data.array.declare A 9 9 1 0 2; up "1|2|" '<BxB' A U
 test_strings_stop_at_nul() { data.array.declare A 104 105 0 120 65 0; up "hi|A||" '4scc' A U; }
 test_bools() { data.array.declare A 0 1 7; up "0|1|1|" '3?' A U; }
 test_round_trip_with_pack() {
+    data.array.global P
     data.bytes.pack '>bBhHiIqQ4s' P -5 200 -300 60000 -70000 4000000000 -9000000000 18000000000000000000 abc
     up "-5|200|-300|60000|-70000|4000000000|-9000000000|18000000000000000000|abc|" '>bBhHiIqQ4s' P U
 }
@@ -35,4 +36,4 @@ test_bad_arguments() {
 
 # ---- performance ------------------------------------------------------------
 
-test_perf() { data.array.declare A 1 0 2 0 0 0 3 0 0 0 0 0 0 0; assert_perf 2500 100 "data.bytes.unpack '<HIq' A U"; }
+test_perf() { data.array.global U; data.array.declare A 1 0 2 0 0 0 3 0 0 0 0 0 0 0; assert_perf 2500 100 "data.bytes.unpack '<HIq' A U"; }

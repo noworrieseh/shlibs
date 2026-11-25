@@ -7,6 +7,7 @@ test_declared_array() {
 }
 
 test_empty_array() {
+    data.array.global C
     data.array.declare E
     assert_ok 'data.array.isarray E'
     data.array.clear C
@@ -43,6 +44,7 @@ test_map_is_not_an_array() {
 }
 
 test_array_local_to_a_caller() {
+    data.array.global L
     _f() { data.array.clear L; data.array.isarray L; }
     case $TEST_SHELL in
         sh) ;;

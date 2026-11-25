@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 # See read.  zsh: the whole file in one read (zsh/mapfile, or one cat if the module is missing),
 # then data.bytes.fromstr's one printf for its bytes.
@@ -5,6 +6,7 @@ shlibs.import data.bytes.fromstr
 zmodload -F zsh/mapfile p:mapfile 2>/dev/null
 
 __data_bytes_read() {
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
     [[ $# -eq 2 ]] || return 2
     shlibs.isvarname "$2" || return 2
     [[ -r $1 && ! -d $1 ]] || return 1

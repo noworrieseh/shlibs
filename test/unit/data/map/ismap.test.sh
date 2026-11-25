@@ -56,10 +56,30 @@ test_map_functions_refuse_non_maps() {
     data.array.length A R; assert_eq 1 "$R"
 }
 
-# the case that used to go wrong: a local that is not a map
-test_local_scalar_is_refused() {
+# the case that used to go wrong: a local that is not a map.  A bare `local LM` is visible as an
+# empty variable in bash and zsh, but dash does not expose it to ${LM+x}, so the default emulation
+# cannot see that the name is taken.  Test an assigned empty local in every shell instead.
+if [ "$TEST_SHELL" = sh ]; then
+    test_local_scalar_is_refused() {
+        skip_on sh "dash cannot see a bare local declared without a value" && return 0
+    }
+else
+    test_local_scalar_is_refused() {
+        _f() {
+            local LM
+            data.map.declare LM && return 9
+            data.map.set LM a 1 && return 8
+            return 0
+        }
+        assert_ok '_f'
+        assert_rc 1 'data.map.ismap LM'
+        case $( (set -o posix 2>/dev/null; set) ) in *LM__*) fail "LM__ variables leaked" ;; esac
+    }
+fi
+
+test_local_empty_scalar_is_refused() {
     _f() {
-        local LM
+        local LM=
         data.map.declare LM && return 9
         data.map.set LM a 1 && return 8
         return 0

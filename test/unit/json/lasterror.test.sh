@@ -21,3 +21,9 @@ test_bad_arguments() {
     assert_rc 2 'json.lasterror "{x}"'
     assert_rc 2 'json.lasterror a b'
 }
+
+# ---- performance ------------------------------------------------------------
+
+test_perf() {
+    assert_perf 50 1000 'json.lasterror m'
+}

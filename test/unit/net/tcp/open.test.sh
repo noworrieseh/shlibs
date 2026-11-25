@@ -6,19 +6,22 @@
 # import: net.tcp.recv
 # import: net.tcp.capture
 # import: net.tcp.deadline
+# import: net.tcp.tool
 # import: data.array
 . "$TEST_ROOT/test/support/net.sh"
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
 teardown() { servers_stop; }
-no_sockets() { [ "$TEST_SHELL" = sh ]; }
 need() {
     net_have_python || { skip_on "$TEST_SHELL" "python3 is needed for the test server"; return 0; }
-    no_sockets && { skip_on sh "POSIX sh cannot open sockets (net.tcp.open fails there by design)"; return 0; }
     return 1
 }
 
-test_sh_cannot_open_sockets() { no_sockets || return 0; assert_rc 2 "net.tcp.open 127.0.0.1 1 fd 2>/dev/null"; }
+test_sh_has_a_connector() {
+    [ "$TEST_SHELL" = sh ] || return 0
+    net.tcp.tool 127.0.0.1 1 cmd || { skip_on sh "nc, ncat or socat is needed for sh sockets"; return 0; }
+    assert_nonempty "$cmd"
+}
 test_open_send_capture() {
     need && return 0
     net_fixture exchange
@@ -30,12 +33,32 @@ test_open_send_capture() {
     assert_ok "cmp -s want resp"
 }
 test_recv_exact_bytes() {
+    data.array.global B
     need && return 0
     net_fixture read_exact
     net.tcp.open 127.0.0.1 "$NET_PORT" fd
     net.tcp.recv "$fd" 3 B; assert_eq 0 $?
     net.tcp.close "$fd"
     assert_eq "0|65|255|" "$(contents B)"
+}
+# A record header, then its body, then the next record, all sent in one write: each recv takes only
+# what it asks for and leaves the rest in the stream (dash once read with od -N, which drops what it
+# read ahead, and the shell TLS engine hung).
+test_recv_does_not_read_ahead() {
+    data.array.local H B H2 B2
+    need && return 0
+    net_fixture records
+    net.tcp.open 127.0.0.1 "$NET_PORT" fd
+    sleep 1
+    net.tcp.recv "$fd" 5 H; assert_eq 0 $? "header"
+    net.tcp.recv "$fd" 2 B; assert_eq 0 $? "body"
+    net.tcp.recv "$fd" 5 H2; assert_eq 0 $? "second header"
+    net.tcp.recv "$fd" 3 B2; assert_eq 0 $? "second body"
+    net.tcp.close "$fd"
+    assert_eq "22|3|3|0|2|" "$(contents H)"
+    assert_eq "0|255|" "$(contents B)"
+    assert_eq "23|3|3|0|3|" "$(contents H2)"
+    assert_eq "97|98|99|" "$(contents B2)"
 }
 test_recv_more_than_sent_fails() {
     need && return 0
@@ -47,6 +70,7 @@ test_recv_more_than_sent_fails() {
     assert_eq "keep|" "$(contents B)"
 }
 test_recv_zero() {
+    data.array.global B
     need && return 0
     net_fixture read_exact
     net.tcp.open 127.0.0.1 "$NET_PORT" fd
@@ -79,7 +103,7 @@ test_capture_deadline() {
     assert_eq 'maximum time exceeded' "$err"
     net.tcp.close "$fd"
 }
-test_connection_refused() { no_sockets && return 0; assert_rc 1 "net.tcp.open 127.0.0.1 1 fd"; }
+test_connection_refused() { assert_rc 1 "net.tcp.open 127.0.0.1 1 fd"; }
 test_bad_arguments() {
     assert_rc 2 "net.tcp.open 127.0.0.1 1"
     assert_rc 2 "net.tcp.open 127.0.0.1 1 'bad name'"
@@ -93,10 +117,10 @@ test_bad_arguments() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    no_sockets && { skip_on sh "no sockets in POSIX sh" && return 0; }
     case $TEST_SHELL in
-        zsh) _budget=10000 ;;   # ztcp
-        *) _budget=1000 ;;
+        zsh) _budget=10000; _n=20 ;;   # ztcp
+        sh)  _budget=100000; _n=10 ;;  # nc, two FIFOs, a supervisor and the refusal probe
+        *)   _budget=1000;  _n=20 ;;
     esac
-    assert_perf "$_budget" 20 "net.tcp.open 127.0.0.1 1 fd"   # a refused connection
+    assert_perf "$_budget" "$_n" "net.tcp.open 127.0.0.1 1 fd"   # a refused connection
 }

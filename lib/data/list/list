@@ -1,9 +1,11 @@
+shlibs.import data.array.isarray
 
 shlibs.import data.array.clear
 shlibs.import data.array.push
 
-# data.list.list DST [VALUE...]   make DST (created, or replaced) hold VALUEs in order.
+# data.list.list DST [VALUE...]   make DST (must exist, replaced) hold VALUEs in order.
 __data_list_list() {
+    data.array.isarray "$1" || return 2   # a data.array made by data.array.global or data.array.local
     shlibs.isvarname "$1" || return 2
     __data_list_list_dst=$1
     shift

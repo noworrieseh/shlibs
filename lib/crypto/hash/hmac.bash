@@ -1,3 +1,5 @@
+shlibs.import data.array.local
+shlibs.import data.array.isarray
 
 # See hmac for the contract.  bash 4.3+: pure bash (no external tools), from bashcurl's
 # bash_crypto.sh; byte arrays are passed by name (namerefs).
@@ -15,6 +17,7 @@ __CRYPTO_HASH_HMAC_ZERO=(0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
                     0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)
 
 __crypto_hash_hmac() { # KEY MSG OUT
+  data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
   [[ $# -eq 3 ]] || return 2
   local -n _h_key=$1 _h_msg=$2 _h_out=$3
   local -a _h_k _h_ih=() _h_im=() _h_om=()

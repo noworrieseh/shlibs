@@ -204,8 +204,8 @@ __shlibs_export() {
     done
 
     # zsh: what each file imports before it is evaluated, with what the files it sources import.  zsh
-    # parses a whole eval string first; bash (and sh, bash in POSIX mode) reads it a command at a time,
-    # as `.` does, and needs none.
+    # parses a whole eval string first; bash and the sh shells (dash, bash in POSIX mode) read it a
+    # command at a time, as `.` does, and need none.
     if [ "$__sx_shell" = zsh ]; then
         while IFS= read -r __sx_l; do
             case $__sx_l in *'|'*'|'?*) ;; *) continue ;; esac

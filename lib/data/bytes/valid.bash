@@ -7,9 +7,10 @@
 # - an element holding a | would pass both as two numbers: a second join, with spaces, must have
 #   no |.
 # A 16 KB array takes about 6 ms (data.array.join's loop alone takes longer).
+shlibs.import data.array.isarray
 
 __data_bytes_valid() {
-    shlibs.isvarname "$1" || return 2
+    data.array.isarray "$1" || return 2
     local IFS='|' __dbv_l
     local -i __dbv_n
     eval "__dbv_n=\${#$1[@]} __dbv_l=\"\${$1[*]}\""

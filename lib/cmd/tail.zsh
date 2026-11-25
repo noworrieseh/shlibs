@@ -7,6 +7,7 @@ zmodload -F zsh/stat b:zstat 2>/dev/null
 
 __cmd_tail_one() {
     emulate -L zsh
+    setopt no_multibyte     # -c counts bytes: without this, ${#s} and s[i,j] count characters in a UTF-8 locale
     local __ctl_data __ctl_line
     local -i __ctl_size=0
     local -a __ctl_lines

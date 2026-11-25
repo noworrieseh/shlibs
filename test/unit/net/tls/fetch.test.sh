@@ -1,10 +1,9 @@
 # import: net.tls.fetch
 # import: net.http.fetch
 # import: cmd.cat
+# import: data.array
 . "$TEST_ROOT/test/support/certs.sh"
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
-
-pure_crypto() { case $TEST_SHELL in bash|bash3|zsh) return 0 ;; *) return 1 ;; esac; }
 
 setup() {
 pure_crypto && have_openssl || return 0
@@ -13,7 +12,7 @@ printf 'GET / HTTP/1.0\r\nHost: localhost\r\n\r\n' >req
 }
 teardown() { tls_server_stop; }
 
-test_other_shells_report_status_2() { pure_crypto && return 0; assert_rc 2 "net.tls.fetch localhost 1 localhost req resp"; }
+test_bad_arguments() { assert_rc 2 'net.tls.fetch localhost 1 localhost req'; }
 test_insecure_fetch() {
 only_pure || return 0
 have_openssl || { skip_on "$TEST_SHELL" "openssl is needed for the test server" && return 0; }
@@ -30,6 +29,8 @@ net.http.cleanup
 test_http_rules_for_the_shell_engine() {
 only_pure || return 0
 net.http.fetch -T shell -k -m 5 "https://localhost:1/"; assert_eq 1 $?; assert_contains "$HTTP_ERROR" 'time limits'
+# no_proxy would otherwise drop the explicit -x before the engine sees it
+no_proxy= NO_PROXY=
 net.http.fetch -T shell -k -x http://127.0.0.1:1 "https://localhost:1/"; assert_eq 1 $?; assert_contains "$HTTP_ERROR" 'proxies are not supported'
 }
 # no -C: the shell engine trusts net.tls.cabundle's bundle ($SSL_CERT_FILE here)

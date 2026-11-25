@@ -1,8 +1,17 @@
+shlibs.import data.array.isarray
 
 # Portable default: see declare.
-# data.array.clear NAME   remove every element, keeping the array (an absent NAME becomes an empty array)
+# data.array.clear NAME...   remove every element of each NAME, keeping the arrays (an absent NAME
+# becomes an empty array).  Every NAME is checked first: status 2 for no NAME or any bad one, and then
+# nothing is cleared.
 shlibs.import data.array.fill
 __data_array_clear() {
-    shlibs.isvarname "$1" || return 2
-    data.array.fill "$1"
+    [ $# -ge 1 ] || return 2
+    local __dac_n
+    # every NAME must be a data.array array (made by data.array.global or data.array.local),
+    # all of them checked before any is cleared
+    for __dac_n in "$@"; do data.array.isarray "$__dac_n" || return 2; done
+    for __dac_n in "$@"; do
+        data.array.fill "$__dac_n"
+    done
 }

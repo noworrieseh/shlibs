@@ -1,5 +1,6 @@
 # import: crypto.x509.hostmatch
 # import: data.map
+# import: data.array
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 
 setup() {

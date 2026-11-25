@@ -105,5 +105,6 @@ remain native arrays at the builtin boundary.
 Temporaries in the default files use a per-function prefix (`__frd_`, `__fwl_`, `__faw_`, `__flk_` ...)
 and are unset on return.
 
-Tests: `test/unit/file`. `fs.file.cleanup` is tested by running a small script in a new shell of the kind
-under test, since cleanup happens when that shell exits.
+Tests: `test/unit/fs/file`. The `sh` target runs `/bin/dash` against the defaults and all of them pass.
+`fs.file.cleanup` is tested by running a small script in a new shell of the kind under test, since
+cleanup happens when that shell exits.

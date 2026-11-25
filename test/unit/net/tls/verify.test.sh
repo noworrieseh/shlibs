@@ -5,7 +5,10 @@
 
 teardown() { net.tls.close; servers_stop; }
 
-test_other_shells_report_status_2() { pure_crypto && return 0; assert_rc 2 "net.tls.verify"; }
+test_without_a_session() {
+    net.tls.close
+    net.tls.verify; assert_eq 1 $?; assert_eq 'the shell TLS engine needs a CA bundle or insecure mode' "$TLS_ERROR"
+}
 test_verified_and_cached() {
 only_pure || return 0
 ka_ready || { skip_on "$TEST_SHELL" "openssl and python3 are needed for the test server" && return 0; }
@@ -63,5 +66,9 @@ ka_ready || return 0
 net.tls.open 127.0.0.1 "$HTTPS_PORT" localhost ca.pem 0 || { fail "$TLS_ERROR"; return; }
     # the CertificateVerify signature alone (-s: the chain was checked before) and parsing the leaf:
     # one P-256 signature, about 0.35 s (the 18 ms measured before was -s failing without the key)
-assert_perf 2500000 1 '__TLS_S_VERIFIED=0; net.tls.verify -s'
+_budget=2500000
+case $TEST_SHELL in
+    sh) _budget=10000000 ;;  # sh: portable signature checks and proxy arrays; about 3.9 s
+esac
+assert_perf "$_budget" 1 '__TLS_S_VERIFIED=0; net.tls.verify -s'
 }

@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 # Run the shlibs unit tests in every configured shell.
 #
-#   test/run.sh [-s "SHELLS"] [-j JOBS] [-p SCALE] [-P] [-v] [-x] [-l] [SELECTOR...]
-#   test/run.sh -b [-s "SHELLS"] [-j JOBS] [LIBRARY...]
+#   test/run.sh [-o] [-s "SHELLS"] [-j JOBS] [-p SCALE] [-P] [-v] [-x] [-l] [-X SELECTOR]... [SELECTOR...]
+#   test/run.sh -b [-o] [-s "SHELLS"] [-j JOBS] [-X LIBRARY]... [LIBRARY...]
 #
-#   SELECTOR   a module (map) or one function (data.map.get); default: everything
+#   SELECTOR   a library (cmd), a module (data.map) or one function (data.map.get); default:
+#              everything
+#   -X SELECTOR  leave out what SELECTOR matches (the same forms); may be repeated, e.g.
+#              test/run.sh -s bash -X shlibs.export -X cmd.  A SELECTOR that matches no test
+#              file is an error, as it is without -X
+#   Options may come before or after the selectors; after -- every word is a selector.
 #   -b         run the benchmarks in test/bench/<library>.bench.sh instead of the
 #              unit tests, and show their figures (implies -v)
 #   -s SHELLS  shells to use, e.g. "zsh bash" (default: all in test/shells.conf)
@@ -18,6 +23,10 @@
 #   -v         list every test, not just failures, with measured performance
 #   -x         also list expected failures (xfail) and skips with their reasons
 #   -l         list the test files that would run, then exit
+#   -o         first stop the test processes an earlier run left behind (test/orphans.sh -k), and
+#              do not run when one cannot be stopped.  Only when nothing else is testing: another
+#              agent's harness started without run.sh, or a run of yours still wanted, would be
+#              stopped too.  Without -o, run.sh touches no process but its own
 #
 # Tests live in test/unit/<module>/<function>.test.sh, benchmarks in test/bench;
 # see "Testing" in AGENTS.md.
@@ -27,11 +36,18 @@
 ROOT=$(cd "$(dirname "$0")/.." && pwd) || exit 1
 cd "$ROOT" || exit 1
 
-VERBOSE=0 SHOWX=0 LIST=0 BENCH=0 WANT_SHELLS=""
+VERBOSE=0 SHOWX=0 LIST=0 BENCH=0 ORPHANS=0 WANT_SHELLS="" EXCLUDE=()
 PERF_SCALE=${TEST_PERF_SCALE:-1} NO_PERF=0 JOBS=${TEST_JOBS:-}
-while getopts "s:j:p:Pbvxlh" opt; do
+# Options may come before or after the selectors (test/run.sh crypto -X crypto.x509): getopts stops at
+# the first selector, so each one is set aside and getopts starts again on what follows.  After `--`
+# everything is a selector.
+SELECTORS=()
+while [ $# -gt 0 ]; do
+  OPTIND=1
+  while getopts "s:j:p:PbvxloX:h" opt; do
     case $opt in
         s) WANT_SHELLS=$OPTARG ;;
+        X) EXCLUDE+=("$OPTARG") ;;
         j) JOBS=$OPTARG ;;
         p) PERF_SCALE=$OPTARG ;;
         P) NO_PERF=1 ;;
@@ -39,10 +55,18 @@ while getopts "s:j:p:Pbvxlh" opt; do
         v) VERBOSE=1 ;;
         x) SHOWX=1 ;;
         l) LIST=1 ;;
+        o) ORPHANS=1 ;;
         *) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
     esac
+  done
+  shift $((OPTIND - 1))
+  case ${1-} in
+    --) shift; SELECTORS+=("$@"); break ;;
+    '') [ $# -eq 0 ] && break; SELECTORS+=("$1"); shift ;;
+    *) SELECTORS+=("$1"); shift ;;
+  esac
 done
-shift $((OPTIND - 1))
+set -- ${SELECTORS[@]+"${SELECTORS[@]}"}
 case $PERF_SCALE in
     ''|*[!0-9.]*|*.*.*) echo "-p: SCALE must be a number, got '$PERF_SCALE'" >&2; exit 2 ;;
 esac
@@ -62,21 +86,14 @@ else
 fi
 
 # ---- which test files ------------------------------------------------------
-FILES=()
-if [ "$BENCH" -eq 1 ]; then
-    if [ $# -eq 0 ]; then set -- test/bench/*.bench.sh; else
-        for sel in "$@"; do
-            [ -f "test/bench/$sel.bench.sh" ] || { echo "no benchmark for '$sel' (test/bench/$sel.bench.sh)" >&2; exit 2; }
-        done
-    fi
-    for sel in "$@"; do
-        case $sel in */*) f=$sel ;; *) f=test/bench/$sel.bench.sh ;; esac
-        [ -f "$f" ] && FILES+=("$f")
-    done
-elif [ $# -eq 0 ]; then
-    for f in test/unit/*/*.test.sh test/unit/*/*/*.test.sh; do [ -f "$f" ] && FILES+=("$f"); done
-else
-    for sel in "$@"; do
+# select_files SELECTOR: the files it names, in MATCHED (status 1 when there are none)
+select_files() {
+    local sel=$1 mod rest sub func f
+    local -a matches
+    MATCHED=()
+    if [ "$BENCH" -eq 1 ]; then
+        case $sel in */*) matches=("$sel") ;; *) matches=("test/bench/$sel.bench.sh") ;; esac
+    else
         mod=${sel%%.*}
         if [ "$mod" = "$sel" ]; then
             matches=(test/unit/"$mod"/*.test.sh test/unit/"$mod"/*/*.test.sh)
@@ -91,10 +108,41 @@ else
                 esac
             fi
         fi
-        found=0
-        for f in "${matches[@]}"; do [ -f "$f" ] && { FILES+=("$f"); found=1; }; done
-        [ "$found" -eq 1 ] || { echo "no tests match '$sel'" >&2; exit 2; }
+    fi
+    for f in "${matches[@]}"; do [ -f "$f" ] && MATCHED+=("$f"); done
+    [ "${#MATCHED[@]}" -gt 0 ]
+}
+
+FILES=()
+if [ $# -eq 0 ]; then
+    if [ "$BENCH" -eq 1 ]; then
+        for f in test/bench/*.bench.sh; do [ -f "$f" ] && FILES+=("$f"); done
+    else
+        for f in test/unit/*/*.test.sh test/unit/*/*/*.test.sh; do [ -f "$f" ] && FILES+=("$f"); done
+    fi
+else
+    for sel in "$@"; do
+        if ! select_files "$sel"; then
+            if [ "$BENCH" -eq 1 ]; then echo "no benchmark for '$sel' (test/bench/$sel.bench.sh)" >&2
+            else echo "no tests match '$sel'" >&2; fi
+            exit 2
+        fi
+        FILES+=("${MATCHED[@]}")
     done
+fi
+
+# -X: drop what each excluded selector matches
+if [ "${#EXCLUDE[@]}" -gt 0 ]; then
+    DROP=" "
+    for sel in "${EXCLUDE[@]}"; do
+        select_files "$sel" || { echo "-X: no tests match '$sel'" >&2; exit 2; }
+        for f in "${MATCHED[@]}"; do DROP="$DROP$f "; done
+    done
+    KEEP=()
+    for f in "${FILES[@]}"; do
+        case $DROP in *" $f "*) ;; *) KEEP+=("$f") ;; esac
+    done
+    FILES=("${KEEP[@]}")
 fi
 
 if [ "$LIST" -eq 1 ]; then printf '%s\n' "${FILES[@]}"; exit 0; fi
@@ -114,6 +162,14 @@ while read -r name cmd _rest; do
     fi
 done < test/shells.conf
 [ "${#SHELL_NAMES[@]}" -gt 0 ] || { echo "no shells available" >&2; exit 2; }
+
+# ---- orphans of earlier runs (-o) ------------------------------------------
+# Servers, harnesses and connection helpers that an earlier run left behind (a test that exited or
+# crashed before its teardown, a run that was killed) hold ports and pile up.  Stopping them is a
+# deliberate step, never automatic: other runs (other agents) may be testing at the same time.
+if [ "$ORPHANS" -eq 1 ]; then
+    "$ROOT/test/orphans.sh" -k -q || { echo "test/run.sh: orphan test processes could not be stopped; not running" >&2; exit 2; }
+fi
 
 # ---- run -------------------------------------------------------------------
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/shlibs-run.XXXXXX") || exit 1

@@ -30,6 +30,7 @@ test_core() {
 }
 
 test_parts_array() {
+    data.array.global A
     version.parts v4.03-rc A
     data.array.join A ' ' R;  assert_eq '4 3 0' "$R"
     version.parts 1.2.3.4 A

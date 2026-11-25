@@ -98,9 +98,9 @@ range, is status 2. Results are decimal text.
 | `m.fix.sat TYPE X` | any integer limited to the range |
 | `m.fix.min TYPE`, `m.fix.max TYPE` | the range |
 | `m.fix.tohex TYPE X` | exactly BITS/4 lower-case digits, two's complement, no prefix |
-| `m.fix.toword TYPE X` | text that every shell's arithmetic reads back as the same 64 bits (`u64 18446744073709551615` is `-1`; -2^63 is the expression `(-9223372036854775807-1)`); replaces `math.int64` and `math.int64hex` |
+| `m.fix.toword TYPE X` | text that every shell's arithmetic reads back as the same 64 bits (`u64 18446744073709551615` is `-1`; -2^63 is the shell's word form below); replaces `math.int64` and `math.int64hex` |
 | `m.fix.fromword TYPE WORD` | the reverse; replaces `math.uint64` |
-| `m.fix.wordfix ARRAY` | rewrite -2^63 elements of a data.array as that expression; replaces `math.int64fix` |
+| `m.fix.wordfix ARRAY` | rewrite -2^63 elements of a data.array to that shell's word form; replaces `math.int64fix` |
 | `m.fix.isvalid TYPE X` | predicate |
 | `m.fix.expr OP TYPE A [B]` | the shell arithmetic expression for OP (`add_wrap sub_wrap mul_wrap neg_wrap and or xor not shl shr rotl rotr`) on the operand expressions A and B, to paste into your own `$(( ))` (see "Speed for crypto") |
 | `m.fix.add_fast TYPE A B OUT`, `sub_fast mul_fast neg_fast and_fast or_fast xor_fast not_fast shl_fast shr_fast rotl_fast rotr_fast` | wrapping, on shell words (as `m.fix.toword` gives them), with no checks at all: the shlibs `_fast` convention. OUTVAR is required |
@@ -156,9 +156,9 @@ lib/m/
                 fast path (m._dec)
   add sub ...   the decimal functions, one file each
   int/          _int (integer parsing) and the m.int functions
-  fix/          _fix (types, words, range), _arith (__m_fix_arith), _bits (__m_fix_bit),
-                _expr (the formula templates and their cache), _fast (__m_fix_fast1/2),
-                _conv (limits, any-size input); the public names
+  fix/          _fix (types, words, range; _fix.sh keeps dash's -2^63 form), _arith (__m_fix_arith),
+                _bits (__m_fix_bit), _expr (the formula templates and their cache),
+                _fast (__m_fix_fast1/2), _conv (limits, any-size input); the public names
   float/        _flt (formats, rounding, pack/unpack, decimal and hex-float input),
                 _out (shortest, exact, hex-float output), _arith (__m_flt_arith), _conv
                 (__m_flt_conv); the public names
@@ -166,7 +166,11 @@ lib/m/
                 m.i8 ... m.u64 and m.f16 ... m.f64 names (Names, below)
 ```
 
-There are no per-shell variants: every file is the portable default, measured in all four shells.
+There is one shell variant: `lib/m/fix/_fix.sh` sources the default and overrides `__m_fix_minword`
+for dash's arithmetic (below). Everything else is the portable default, measured in all four shells:
+515 `m` tests pass in each, including the performance tests, and dash's times stay inside the same
+budgets (for example `m.fix.add i8 100 27 r` 44 us, `m.fix.add_fast u32 4294967295 1 r` 6 us,
+`m.float.add f64 0x3fb999999999999a 0x3fc999999999999a r` 651 us, `m.int.powmod 4 13 497` 195 us).
 
 ## Names
 
@@ -175,7 +179,8 @@ alias for one function with some arguments filled in: `m.fix.add_wrap` is `__m_f
 `m.i32.add` is `__m_fix_arith add chk i32`, `m.f64.sqrt` is `__m_flt_arith sqrt f64`. An alias is
 text substitution, so `m.i32.add 5 7 r` runs `__m_fix_arith add chk i32 5 7 r`: no wrapper call and
 no run-time dispatch on the name. The TYPE or FMT is read with one `case` per call (about a
-microsecond).
+microsecond). Alias targets check their argument count before `shift`, because dash exits on a failed
+`shift`; a short call still gives status 2 with its OUTVAR emptied.
 
 These names have no files. They are rows of `lib/m/__aliases__`, read by the loader
 (lib/shlibs/_aliases, format there):
@@ -253,11 +258,15 @@ the sticky flag.
 ### m.fix: words
 
 Inside a call a value is a shell word: the integer itself, or for a u64 above 2^63 - 1 the negative
-number with the same bits. The text `-9223372036854775808` is never read back by arithmetic,
-because zsh refuses it. Every 64-bit intermediate that can be -2^63 goes through `__m_fix_word`,
-which stores it as `(-9223372036854775807-1)`. bash and zsh evaluate a variable holding an
-expression in place. Tests on 64-bit words are arithmetic (`$(( a < 0 ))`), never `[ "$a" -lt 0 ]`,
-for the same reason.
+number with the same bits. A literal `-9223372036854775808` cannot be the stored form: zsh refuses
+it and dash clamps it. bash and zsh instead store the expression `(-9223372036854775807-1)`, which
+they evaluate when the word is used in arithmetic; dash stores the number that
+`$(( -9223372036854775807 - 1 ))` produces, since it does not evaluate an expression held in a
+variable. Every 64-bit intermediate that can be -2^63 goes through `__m_fix_minword` (directly, or
+via `__m_fix_word`), so the choice is made once, in `lib/m/fix/_fix.sh`. The public forms come back
+through `m.fix.toword` and `m.fix.wordfix`; all of them read back as the same bits in their own
+shell. Tests compare the shell's form with `m_assert_minword_text`/`m_assert_minword_repr` and check
+values arithmetically (`$(( a < 0 ))`), never with `[ "$a" -lt 0 ]`.
 
 - **Up to 32 bits.** The exact result is computed in 64 bits and then fitted to the type (checked,
   wrapped or saturated). A u32 product can reach 2^64, so it is checked with a division first.
@@ -347,8 +356,8 @@ lib/m sources neither library and changes neither. The semantics that differ, al
 - **Bounded conversion cost.** `data.float.tobits f64 1e2000` took 43 s and `frombits` of the
   smallest subnormal 2.4 s. `m.float` takes microseconds and about 0.3 s for the same two (the
   subnormal's exact value has 751 digits).
-- **Portable syntax.** data.float uses `${s:0:9}` and `10#`, which are bash and zsh syntax; m uses
-  neither.
+- **Portable syntax.** m uses neither `${s:0:9}` nor `10#`; data.float's dash port removed those too,
+  so both libraries run unchanged in dash.
 
 The int64 family moves without a change of meaning: `math.int64` is `m.fix.toword i64`,
 `math.int64hex HEX` is `m.fix.toword i64 0xHEX`, `math.uint64` is `m.fix.fromword u64`, and
@@ -405,8 +414,9 @@ tried first, and anything else falls through to the general code unchanged:
   (each with a 1 in front) in arithmetic, instead of `m._nat` calls. `m.fix.toword` handles
   exactly 16 hex digits for i64 and u64 inline, and `m.fix.fromword` takes a plain word of up to 18
   characters straight through. Both check and empty the OUTVAR only on a failure.
-- **Floats.** `__m_flt_bitlen` is one arithmetic command (a binary search written with `&&`) instead
-  of a six-step loop; `__m_flt_round` calls it twice per result.
+- **Floats.** `__m_flt_bitlen` is one arithmetic command in bash and zsh (a binary search written with
+  `&&`) instead of a six-step loop; dash has no comma operator, so the same binary search is six `[ ]`
+  tests and `$(( ))` assignments. `__m_flt_round` calls it twice per result.
 
 The vectors (and the larger runs listed under Tests) pass in all four shells with the fast paths
 on. They cover operands on both sides of every limit.
@@ -502,7 +512,9 @@ mode, every status, an emptied OUTVAR and the vectors in `test/support/m/*.txt`,
 for the lib/math and data.float bugs above. The vectors come from independent Python models:
 `decimal.Decimal` and `fractions.Fraction` for decimals and integers, Python integers for m.fix,
 and an exact-rational IEEE 754 rounding model for m.float. They are regenerated with `python3
-test/support/m/gen_vectors.py`, and nothing in lib/ uses Python.
+test/support/m/gen_vectors.py`, and nothing in lib/ uses Python. The sh run reads the same vectors;
+`m_vectors` maps the bash/zsh -2^63 text to dash's number form, and the m.fix helpers check that each
+word still reads back as the right bits.
 
 Before the vectors were cut down to their present size, larger runs passed in all four shells:
 2468 m._nat cases, 4481 decimal, 19556 m.fix, 1500 m.int and 5126 m.float.

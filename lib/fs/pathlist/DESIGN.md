@@ -33,4 +33,4 @@ Status: 0 done or found; 1 nothing to do (`remove` matched nothing, `dedupe` fou
   costs one `case` test, not a loop. One file for every shell; temporaries (`__pl_`, `__plp_` ...) are unset
   on return.
 
-Tests: `test/unit/pathlist`.
+Tests: `test/unit/fs/pathlist`. The `sh` target runs `/bin/dash` against the defaults; all of them pass.

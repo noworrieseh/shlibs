@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 # AES-128 encryption (pure Bash)
 #
@@ -461,6 +462,7 @@ __crypto_cipher_aes_block1() { # IN16 RK176 OUT16
 # ---------------------------------------------------------------------------
 
 __crypto_cipher_aes() {
+    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
   [[ $# -eq 3 ]] || return 2
   __crypto_cipher_aes_ttable_init
 

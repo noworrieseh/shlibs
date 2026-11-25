@@ -15,5 +15,5 @@ test_errors() {
 }
 
 test_perf() {
-    assert_perf 15000 50 'data.float.compare 1.25 1.250 r'
+    assert_perf 10000 50 'data.float.compare 1.25 1.250 r'
 }

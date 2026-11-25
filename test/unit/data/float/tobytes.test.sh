@@ -1,7 +1,9 @@
 # import: data.float
 # import: data.array.get
+# import: data.array
 
 test_tobytes32() {
+    data.array.global B
     data.float.tobytes 1.5 32 B
     data.array.get B 0 b0; assert_eq 63 "$b0"
     data.array.get B 1 b1; assert_eq 192 "$b1"
@@ -10,6 +12,7 @@ test_tobytes32() {
 }
 
 test_little_endian() {
+    data.array.global B
     data.float.tobytes 1.5 32 B le
     data.array.get B 0 b0; assert_eq 0 "$b0"
     data.array.get B 1 b1; assert_eq 0 "$b1"
@@ -18,6 +21,7 @@ test_little_endian() {
 }
 
 test_tobytes64() {
+    data.array.global B
     data.float.tobytes 1.5 64 B
     data.array.get B 0 b0; assert_eq 63 "$b0"
     data.array.get B 1 b1; assert_eq 248 "$b1"
@@ -29,5 +33,6 @@ test_errors() {
 }
 
 test_perf() {
-    assert_perf 200000 5 'data.float.tobytes 1.5 32 B'
+    data.array.global B
+    assert_perf 100000 5 'data.float.tobytes 1.5 32 B'
 }

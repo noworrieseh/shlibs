@@ -5,21 +5,30 @@
 
 # Inside shlibs.compat the code runs with bash-style semantics in every shell.
 
-test_arrays_are_zero_based() {
+if [ "$TEST_SHELL" = sh ]; then
+    test_arrays_are_zero_based() { skip_on sh "dash has no native arrays inside shlibs.compat" && return 0; }
+else
+    # bash array syntax must stay in a string: dash parses function bodies when it reads them
+    eval 'test_arrays_are_zero_based() {
     f() { local -a a=(x y z); echo "${a[0]}${a[2]}"; }
-    assert_out "xz" 'shlibs.compat f'
-}
+    assert_out "xz" "shlibs.compat f"
+}'
+fi
 
 test_unquoted_expansion_is_split_into_words() {
     f() { local s="a b c" n=0 w; for w in $s; do n=$((n+1)); done; echo $n; }
     assert_out 3 'shlibs.compat f'
 }
 
-test_unquoted_array_name_is_the_first_element() {
+if [ "$TEST_SHELL" = sh ]; then
+    test_unquoted_array_name_is_the_first_element() { skip_on sh "dash has no native arrays inside shlibs.compat" && return 0; }
+else
+    eval 'test_unquoted_array_name_is_the_first_element() {
     # $a is element 0, as in bash; ${a[@]} is every element
     f() { local -a a=(x y z); echo "$a ${#a[@]}"; }
-    assert_out "x 3" 'shlibs.compat f'
-}
+    assert_out "x 3" "shlibs.compat f"
+}'
+fi
 
 test_declaring_a_local_twice_is_silent() {
     f() { local i; i=1; local i; local i; echo done; }
@@ -34,7 +43,7 @@ test_arguments_and_status_are_passed_through() {
 }
 
 test_caller_options_are_restored() {
-    skip_on "bash bash3" "only zsh changes options" && return 0
+    skip_on "bash bash3 sh" "only zsh changes options" && return 0
     f() { :; }
     setopt localoptions noksharrays nosh_word_split
     shlibs.compat f
@@ -44,12 +53,14 @@ test_caller_options_are_restored() {
 }
 
 test_array_functions_work_inside() {
+    data.array.local keys keys2
     f() {
         local n1 n2
         data.map.declare T; data.map.set T a 1; data.map.set T b 2
-        data.map.keys T K;  str.words "${K[*]}" keys
+        # The printed form is newline-separated in every shell; ${K[*]} needs K to be a native array.
+        str.words "$(data.map.keys T)" keys
         data.map.clear T
-        data.map.keys T K2; str.words "${K2[*]-}" keys2
+        str.words "$(data.map.keys T)" keys2
         # data.array.length, not ${#keys[@]}: str.words makes data.array.* arrays, native only in some shells
         data.array.length keys n1; data.array.length keys2 n2
         echo "$n1 $n2"

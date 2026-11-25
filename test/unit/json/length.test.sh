@@ -12,12 +12,8 @@ test_sizes() {
 }
 
 test_a_string_counts_characters() {
-    json.length D .s v
-    case $v in
-        5) ;;
-        6) skip_on "$TEST_SHELL" "the locale counts bytes" && return 0 ;;
-        *) fail "length of héllo: $v" ;;
-    esac
+    LC_ALL=en_US.UTF-8; json.length D .s v; unset LC_ALL
+    assert_eq 5 "$v" "length of héllo in a UTF-8 locale"
 }
 
 test_no_length() {

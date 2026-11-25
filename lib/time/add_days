@@ -1,3 +1,4 @@
+shlibs.import data.array.local
 shlibs.import time.parts
 shlibs.import time.partsutc
 shlibs.import time.epoch
@@ -9,6 +10,7 @@ shlibs.import str.isint
 # wall-clock time, in OUTVAR or printed.  DAYS may be negative.  Status 0; 1 when the result is
 # outside the supported calendar; 2 for a bad EPOCH, DAYS or OUTVAR name.
 __time_add_days() {
+    data.array.local __time_add_days_p __time_add_days_q
     [ $# -ge 2 ] || return 2
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
     str.isint "$2" __time_add_days_n || return 2

@@ -1,9 +1,11 @@
+shlibs.import data.array.isarray
 shlibs.import data.array.clear data.array.local
 shlibs.import data.array.push
 
 # fs.file.glob for zsh: see the default.  ${~1} makes the value a pattern, (N) is nullglob for this one
 # expansion; emulate -L zsh sets zsh's own glob rules (no dotglob) inside the function only.
 __fs_file_glob() {
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
     emulate -L zsh
     [[ -n "$1" ]] || return 2
     shlibs.isvarname "$2" || return 2

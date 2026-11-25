@@ -5,6 +5,7 @@
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 
 test_fips197() {
+    data.array.local O P
     only_pure || { assert_rc 2 "crypto.cipher.aes K P O 2>/dev/null"; return 0; }
     h 000102030405060708090a0b0c0d0e0f K; h 00112233445566778899aabbccddeeff P
     crypto.cipher.aes K P O; assert_eq 69c4e0d86a7b0430d8cdb78070b4c55a "$(hx O)"
@@ -22,6 +23,7 @@ test_xtime() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
+    data.array.global O
     only_pure || return 0
     h 000102030405060708090a0b0c0d0e0f K; h 00112233445566778899aabbccddeeff P
     assert_perf 5000 5 "crypto.cipher.aes K P O"   # key schedule + one block (~0.7 ms)

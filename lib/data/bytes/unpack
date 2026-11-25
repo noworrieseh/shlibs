@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 shlibs.import data.bytes._common data.bytes.calcsize data.bytes.valid data.array.clear data.array.push shlibs.printf math.uint64
 
@@ -20,6 +21,7 @@ __data_bytes_unpack_str() {
 }
 
 __data_bytes_unpack() {
+    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
     [ $# -ge 3 ] && [ $# -le 4 ] || return 2
     shlibs.isvarname "$3" || return 2
     case ${4:-0} in *[!0123456789]*) return 2 ;; esac

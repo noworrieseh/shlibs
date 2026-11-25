@@ -99,7 +99,7 @@ __net_requests_fail() {
 __net_requests_tlsopen() {
     local __nrq_to_ca= __nrq_to_k=0
     if ! net.tls.available; then
-        eval "$7=ConnectionError $8='the shell TLS engine needs bash or zsh'"
+        eval "$7=ConnectionError $8='the shell TLS engine is not available in this shell'"
         return 1
     fi
     shlibs.import net.tls 2>/dev/null

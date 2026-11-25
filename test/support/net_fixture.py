@@ -37,6 +37,10 @@ with conn:
             pass
     elif mode == "read_exact":
         conn.sendall(b"\x00A\xff")
+    elif mode == "records":
+        # two TLS-like records in one write: a reader that takes more than it asked for loses the rest
+        conn.sendall(b"\x16\x03\x03\x00\x02\x00\xff" + b"\x17\x03\x03\x00\x03abc")
+        time.sleep(0.3)
     elif mode == "stall":
         time.sleep(3)
     elif mode == "capture_request":

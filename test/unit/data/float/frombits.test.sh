@@ -26,5 +26,5 @@ test_errors() {
 }
 
 test_perf() {
-    assert_perf 100000 10 'data.float.frombits 3fc00000 32 r'
+    assert_perf 50000 10 'data.float.frombits 3fc00000 32 r'
 }

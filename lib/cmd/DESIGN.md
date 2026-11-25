@@ -129,17 +129,25 @@ name, the same on every system and with no process in zsh, use `fs.file.statfiel
   other letter is status 2. `--header` and `-e` are lists. An `-l` given with `-m` wins wherever it is
   (in wget the later one wins). New with docopt: attached values (`-Ofile`), bundles (`-qO file`),
   options after the URL, unique long-option prefixes.
-- **`--tls ENGINE`** in `curl` and `wget` is `net.http.fetch -T`: `shell` (lib/net/tls) or `openssl`. With no
-  `--tls`, net.http.fetch picks per request: the shell engine where it can do it, openssl otherwise
+- **`--tls ENGINE`** in `curl` and `wget` is `net.http.fetch -T`: `shell` (lib/net/tls, in bash 3.2
+  included, zsh and dash/sh) or `openssl`. With no `--tls`, net.http.fetch picks per request: the shell
+  engine where it can do it (including sh with a TCP connector), openssl otherwise
   (lib/net/http/DESIGN.md). Without `--cacert`, `curl` takes `$CURL_CA_BUNDLE` as the CA bundle with either engine, as curl does
   (an unreadable one is an error); the shell engine has no trust store, so without either the bundle
   comes from `net.tls.cabundle` (`$SSL_CERT_FILE`, then the usual places), and openssl uses its own. `wget --tls=shell` with no
   bundle anywhere is status 2; the old name `bash` is gone (status 2, unsupported TLS engine).
 - **`curl` and `wget` in /bin/sh** need external programs, as lib/net does there: `nc`, `ncat` or `socat`
-  (the setting `net.tcp.tool`) for http and `openssl` for https; lib/net/tcp/DESIGN.md, "What /bin/sh needs".
+  (the setting `net.tcp.tool`) for the TCP stream; `openssl` is only needed for `-T openssl` or the
+  test server, not for the shell TLS engine. lib/net/tcp/DESIGN.md, "What /bin/sh needs".
+- **dash details in the front ends.** `cmd.shlibs` uses `[ $# -gt 0 ]` rather than `(( $# ))`: dash has
+  no arithmetic command and would try to run the count as a command. Writes to a destination that may
+  not exist (`-o`, `-D`, `-c`, wget's `-O`) run in a subshell with `2>/dev/null` *before* `>FILE`, so
+  dash reports a status instead of ending the script. The loader compares a link with the real
+  `shlibs` script by file identity (`-ef`), so `ln -s shlibs wc` dispatches to `cmd.wc` in dash too.
 - **`curl` and `wget` are thin**: all HTTP work is lib/net/http's. `wget -r` and `-m` only map their options
   onto `net.http.crawl` (see lib/net/http/DESIGN.md); `-O` and `-S` are refused with them. A saved file gets
   the server's `Last-Modified` time, with or without `-N`, as wget does.
 
 Tests: `test/unit/cmd` (the links in `shlibs.test.sh`; `head`, `tail`, `grep` and `stat` share the fixtures
-in `_file_fixtures.sh`).
+in `_file_fixtures.sh`). All `cmd` tests run under `sh` (dash); the `curl` and `wget` network tests need
+python3 for the local server and a TCP connector in sh, and run both HTTPS engines there.

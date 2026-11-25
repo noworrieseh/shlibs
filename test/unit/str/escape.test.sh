@@ -8,7 +8,12 @@ test_escapes_glob_characters() {
     str.escape 'a*b?c[d]e\f' v
     assert_eq 'a\*b\?c\[d\]e\\f' "$v"
     str.escape '(x|y)<1-2>^#~!' v
-    assert_eq '\(x\|y\)\<1-2\>\^\#\~\!' "$v"
+    if [ "$TEST_SHELL" = sh ]; then
+        # dash keeps the backslash before ^ in a pattern from a variable, so escape.sh leaves ^ alone.
+        assert_eq '\(x\|y\)\<1-2\>^\#\~\!' "$v"
+    else
+        assert_eq '\(x\|y\)\<1-2\>\^\#\~\!' "$v"
+    fi
 }
 test_plain_text_unchanged() { assert_out "abc-def 1" "str.escape 'abc-def 1'"; assert_out "" "str.escape ''"; }
 test_the_result_matches_literally() {

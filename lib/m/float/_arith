@@ -19,6 +19,13 @@ __m_flt_arith() {
     local __mfa_ca __mfa_sa __mfa_ma __mfa_ea __mfa_fa __mfa_cb __mfa_sb=0 __mfa_mb=0 __mfa_eb=0 __mfa_fb
     local __mfa_c __mfa_s __mfa_m __mfa_e __mfa_d __mfa_t __mfa_q __mfa_r __mfa_k __mfa_st __mfa_i __mfa_h
     local __mfa_a0 __mfa_a1 __mfa_b0 __mfa_b1 __mfa_lo __mfa_hi
+    # The alias supplies OP, so a call with too few arguments leaves fewer than two words here.
+    # dash exits on a failing shift, so empty the OUTVAR and check first.
+    case $__mfa_op in
+        sqrt|neg|abs) __m_dec_clear "$4" ;;
+        *) __m_dec_clear "$5" ;;
+    esac
+    [ $# -ge 2 ] || return 2
     shift 2
     case $__mfa_op in
         sqrt|neg|abs) [ $# -ge 1 ] && [ $# -le 2 ] || return 2; __mfa_o=$2 ;;

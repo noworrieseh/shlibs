@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 shlibs.import rand.rand
 
 # Portable default: see declare.  POSIX has no $RANDOM, so the index comes from rand.rand (the
@@ -5,7 +6,8 @@ shlibs.import rand.rand
 # number, so the modulo bias is negligible for any array a shell can hold.  No process (rand.rand's
 # one date(1), to seed, aside).  Not for anything security related.
 __data_array_randelement() {
-    shlibs.isvarname "$1" || return 2
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    data.array.isarray "$1" || return 2
     local __arr_n __arr_r __arr_r2 __arr_v
     eval "__arr_n=\${${1}__a_n:-0}"
     if [ "$__arr_n" -eq 0 ]; then

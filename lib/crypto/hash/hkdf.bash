@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 # See hkdf for the contract.  bash 4.3+: pure-bash code from bashcurl's bash_crypto.sh (no external
 # tools); byte arrays are passed by name (namerefs).
@@ -22,10 +23,10 @@ __crypto_hash_hkdf_expand() { # PRK INFO OUT LEN
   while :; do
     data.array.length result _ex_n || return 2
     (( _ex_n < len )) || break
-    data.array.fill block "${t[@]}" "${_ex_info[@]}" "$counter"
+    data.array.fill block "${t[@]}" "${_ex_info[@]}" "$counter" || return 2
     crypto.hash.hmac _ex_prk block th || return 1
-    data.array.fill t "${th[@]}"
-    data.array.push result "${th[@]}"
+    data.array.fill t "${th[@]}" || return 2
+    data.array.push result "${th[@]}" || return 2   # a failure here would loop forever
     counter=$((counter + 1))
   done
   data.array.slice result 0 "$len" _ex_out
@@ -50,6 +51,7 @@ __crypto_hash_hkdf_label() { # SECRET LABEL CONTEXT OUT LEN
 
 # crypto.hash.hkdf SALT IKM INFO LENGTH OUT   HKDF-SHA256 (RFC 5869): extract, then expand to LENGTH bytes
 __crypto_hash_hkdf() {
+    data.array.isarray "$5" || return 2   # a data.array made by data.array.global or data.array.local
   [[ $# -eq 5 ]] || return 2
   data.array.local __crypto_hash_hkdf_prk
   __crypto_hash_hkdf_extract "$1" "$2" __crypto_hash_hkdf_prk

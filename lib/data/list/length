@@ -2,7 +2,7 @@
 shlibs.import data.array.length
 
 # data.list.length LIST [OUTVAR]   the number of elements, in OUTVAR or printed.
-# An absent LIST has length 0.
+# Status 2 when LIST is not a list (an absent one included).
 __data_list_length() {
     data.array.length "$1" "$2"
 }

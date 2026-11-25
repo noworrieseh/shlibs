@@ -32,6 +32,20 @@ test_wrong_number_of_arguments() {
     assert_rc 2 "str.iendswith a b c"
 }
 
+test_utf8_prefix() {
+    LC_ALL=en_US.UTF-8
+    str.istartswith 'Éa' 'é'; a=$?; str.istartswith 'éa' 'ÉA'; b=$?; str.istartswith 'é' 'éé'; c=$?
+    unset LC_ALL
+    assert_eq "0 0 1" "$a $b $c"
+}
+
+test_utf8_suffix() {
+    LC_ALL=en_US.UTF-8
+    str.iendswith 'aÉ' 'é'; a=$?; str.iendswith 'xÉü' 'éÜ'; b=$?; str.iendswith 'é' 'éé'; c=$?
+    unset LC_ALL
+    assert_eq "0 0 1" "$a $b $c"
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

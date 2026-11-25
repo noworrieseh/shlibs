@@ -30,11 +30,16 @@ __m_flt_format() {
 }
 
 __m_flt_bitlen() {
+    # dash has no comma in an arithmetic expression, so the six steps are plain tests.  N is
+    # non-negative and below 2^63, and 'test -ge' reads the whole word.
     local __mfbl_t=$1 __mfbl_n=1
-    : $(( ((__mfbl_t >> 32) != 0) && (__mfbl_n += 32, __mfbl_t >>= 32), ((__mfbl_t >> 16) != 0) && (__mfbl_n += 16, __mfbl_t >>= 16),
-          ((__mfbl_t >> 8) != 0) && (__mfbl_n += 8, __mfbl_t >>= 8), ((__mfbl_t >> 4) != 0) && (__mfbl_n += 4, __mfbl_t >>= 4),
-          ((__mfbl_t >> 2) != 0) && (__mfbl_n += 2, __mfbl_t >>= 2), ((__mfbl_t >> 1) != 0) && (__mfbl_n += 1),
-          (__mfbl_t == 0) && (__mfbl_n = 0) ))
+    if [ "$__mfbl_t" -ge 4294967296 ]; then __mfbl_n=$((__mfbl_n + 32)); __mfbl_t=$((__mfbl_t >> 32)); fi
+    if [ "$__mfbl_t" -ge 65536 ]; then __mfbl_n=$((__mfbl_n + 16)); __mfbl_t=$((__mfbl_t >> 16)); fi
+    if [ "$__mfbl_t" -ge 256 ]; then __mfbl_n=$((__mfbl_n + 8)); __mfbl_t=$((__mfbl_t >> 8)); fi
+    if [ "$__mfbl_t" -ge 16 ]; then __mfbl_n=$((__mfbl_n + 4)); __mfbl_t=$((__mfbl_t >> 4)); fi
+    if [ "$__mfbl_t" -ge 4 ]; then __mfbl_n=$((__mfbl_n + 2)); __mfbl_t=$((__mfbl_t >> 2)); fi
+    if [ "$__mfbl_t" -ge 2 ]; then __mfbl_n=$((__mfbl_n + 1)); __mfbl_t=$((__mfbl_t >> 1)); fi
+    [ "$__mfbl_t" -ne 0 ] || __mfbl_n=0
     eval "$2=\$__mfbl_n"
 }
 

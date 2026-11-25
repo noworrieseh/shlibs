@@ -60,6 +60,14 @@ test_any_variable_name_works() {
     done
 }
 
+test_utf8_question_mark_is_one_character() {
+    LC_ALL=en_US.UTF-8
+    v='héllo'; str.replace v 'é?' 'ÆØ'; a=$v
+    v='日本語'; str.replace v '?語' 'x'; b=$v
+    unset LC_ALL
+    assert_eq "hÆØlo 日x" "$a $b"
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

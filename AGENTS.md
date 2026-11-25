@@ -19,15 +19,16 @@ re-implementing them in a module; add a missing function to its library instead 
 |---|---|
 | `bash` | every bash, 3.2 to 5.x: the `.bash` files, each of which hands a bash too old for it the portable default (`shlibs.bashbefore`, below) |
 | `zsh` | zsh 5.9 |
-| `sh` | POSIX sh: today `/bin/sh` (on macOS bash 3.2 in POSIX mode, or any bash started with `--posix`); dash and ksh later. Only the default files load (and any `name.sh`) |
+| `sh` | the POSIX target: `/bin/dash` in `test/shells.conf`, and bash started with `--posix` (which sets `SHLIBS_SHELL=bash` but the same `SHLIBS_SHELL_INT=sh`). Only the default files load (and any `name.sh`); ksh later |
 
 There is no separate bash 3 file type any more. bash 3.2 and 4.0 to 4.2 (no namerefs, no associative
 arrays, no `${x,,}` before 4.0) still run in the test suite, as the `bash3` test shell (`/bin/bash` on
 macOS), and every `.bash` file must work there or step aside for the default.
 
-`SHLIBS_SHELL` is the shell's real name (`bash`, `zsh`): it stays `bash` in bash's POSIX mode, where
-`SHLIBS_SHELL_INT` is `sh`. The test framework labels its shells `bash`, `bash3` (bash 3.2), `zsh` and
-`sh` (see `test/shells.conf`), and every unit test runs under `sh` too.
+`SHLIBS_SHELL` is the shell's real name (`bash`, `zsh`, `dash`): it stays `bash` in bash's POSIX mode,
+where `SHLIBS_SHELL_INT` is `sh`. The test framework labels its shells `bash`, `bash3` (bash 3.2), `zsh`
+and `sh` (see `test/shells.conf`, where `sh` runs `/bin/dash`). Every library is ported to dash, and
+every test file runs in all four shells; a test that cannot apply to a shell says so with `skip_on`.
 
 **File naming rule.** A function's implementation is a file in `lib/<library>/`. The file with no
 extension is the default and must work in every shell, including POSIX sh (no arrays, `[[ ]]`,
@@ -67,7 +68,7 @@ curl wget           symbolic links to shlibs: run under those names it is cmd.cu
                     (`./curl --tls shell URL` is the shell TLS engine end to end)
 bash.init zsh.init  per-shell setup
 lib/<library>/      one directory per library (cmd, crypto, data, docopt, env, fs, html, json, log, net, rand,
-                     regex, shlibs, str, sys, time, token, validate, var, version; net has ip, tcp, tls and http; crypto has hash, aead,
+                     regex, shlibs, str, sys, time, token, validate, var, version; net has ip, tcp, tls, http and requests; crypto has hash, aead,
                     cipher, kx, sig, asn1 and x509 subdirectories), each with a DESIGN.md (see "Module design docs")
 test/               test framework, unit tests (test/unit), benchmarks (test/bench) and test fixtures
                     (test/support: TCP and HTTP servers, certificates, TLS server); see Testing
@@ -105,10 +106,11 @@ change, and update it in the same change. This file only holds what applies to e
 | cmd | pure shell versions of standard commands with the commands' own options (`cmd.cat`, `cmd.wc`, `cmd.head`, `cmd.tail`, `cmd.grep`, `cmd.touch`, `cmd.mktemp`, `cmd.which`, `cmd.curl`, `cmd.wget`; `cmd.stat`, `cmd.bsdstat`, `cmd.gnustat` translate stat syntaxes; `cmd.shlibs`: the `shlibs` tool). Not wrappers: an unsupported option gives status 2, a binary runs only where POSIX sh is the sole limitation; `--var VAR` first stores the output; internal helpers in `cmd._helpers` | `lib/cmd/DESIGN.md` |
 | regex | POSIX ERE matching in every shell (`regex.match`, `regex.escape`, `regex.frombre`): `[[ =~ ]]` in bash and zsh, awk in sh for now | `lib/regex/DESIGN.md` |
 | version | version numbers: validate (`version.isvalid`, `version.issemver`), compare (`version.compare`, `version.atleast`, `eq` `lt` `ge` ...), npm-style ranges (`version.satisfies`), parts, `normalize`, `bump`, `sort`, `max`, and `version.extract` from `--version` text | `lib/version/DESIGN.md` |
-| net.tcp | TCP connections and TCP/TLS exchanges (`/dev/tcp`, `ztcp`, `nc`; `net.tls.openssl`: `openssl s_client`) | `lib/net/tcp/DESIGN.md` |
+| net.tcp | TCP connections and TCP/TLS exchanges (`/dev/tcp`, `ztcp`, `nc`; sh uses a two-FIFO handle from `nc`/`ncat`/`socat`; `net.tls.openssl`: `openssl s_client`) | `lib/net/tcp/DESIGN.md` |
 | net.http | HTTP/1.1 client: `net.http.fetch`, redirects, cookies, proxies; `net.http.crawl` (wget `-r`), robots.txt, HTTP dates | `lib/net/http/DESIGN.md` |
+| net.requests | requests-shaped HTTP/1.1 client: a response map with a body file, kept-alive sessions, redirects, cookies, proxies and forms/JSON; helpers over FIFOs where the shell has no sockets | `lib/net/requests/DESIGN.md` |
 | html | what a crawler needs from HTML: `html.links` | `lib/html/DESIGN.md` |
-| crypto, net.tls | pure bash (4.3+) and pure zsh SHA-2, HMAC, HKDF, AES-GCM, X25519 (`crypto.hash`, `crypto.aead`, `crypto.cipher`, `crypto.kx`), signature checks (`crypto.sig`: ECDSA P-256/P-384, RSA PKCS#1 v1.5 and PSS), DER reading (`crypto.asn1`), certificates (`crypto.x509`: verify, verify_chain, parse, pem_read, hostmatch); zsh adapts the sig, asn1 and x509 bash files at load (crypto/util.zsh), TLS 1.3 (`net.tls`: bash, 3.2 included, and zsh; bash before 4.3 runs the crypto defaults); all `crypto` defaults are full portable pure-shell ports with no openssl calls | `lib/crypto/DESIGN.md`, `lib/crypto/sig/DESIGN.md`, `lib/crypto/asn1/DESIGN.md`, `lib/crypto/x509/DESIGN.md`, `lib/net/tls/DESIGN.md` |
+| crypto, net.tls | pure bash (4.3+) and pure zsh SHA-2, HMAC, HKDF, AES-GCM, X25519 (`crypto.hash`, `crypto.aead`, `crypto.cipher`, `crypto.kx`), signature checks (`crypto.sig`: ECDSA P-256/P-384, RSA PKCS#1 v1.5 and PSS), DER reading (`crypto.asn1`), certificates (`crypto.x509`: verify, verify_chain, parse, pem_read, hostmatch); zsh adapts the sig, asn1 and x509 bash files at load (crypto/util.zsh), TLS 1.3 (`net.tls`: bash, 3.2 included, zsh and dash/sh; bash before 4.3 runs the crypto defaults); all `crypto` defaults are full portable pure-shell ports with no openssl calls | `lib/crypto/DESIGN.md`, `lib/crypto/sig/DESIGN.md`, `lib/crypto/asn1/DESIGN.md`, `lib/crypto/x509/DESIGN.md`, `lib/net/tls/DESIGN.md` |
 | net.ip | IP addresses as data: `net.ip.tohex` (the canonical bytes of an IPv4 or IPv6 address, as hex) | `lib/net/ip/DESIGN.md` |
 | data.list | Lisp-style lists on top of `array.*` (`data.list.car`, `data.list.cdr`; `lisp.*` removed) | `lib/data/list/DESIGN.md` |
 | math | integer and decimal arithmetic without processes: `math.round`, `floor`, `ceil`, `trunc`, `abs`, `sign`, `isint`, `modulo`, `clamp`, `clamp01`, `inrange`, `lerp`, `percent`, `sum`, `average`, `median`, `min`, `max`, `gcd`, `lcm`, `pow`, `sqrt`; fixed-point helpers in `lib/math/_common` | `lib/math/DESIGN.md` |
@@ -218,6 +220,18 @@ shlibs.import array path str.trim     # a whole library, or one module
   namerefs (`local -n`) 4.3. `shopt -q` returns 1 for both an off option and an
   unknown one; `shopt -s` fails only for an unknown one.
 - bash 3.2 has no associative arrays and no namerefs; `lib/data/map` emulates them (see its DESIGN.md).
+- dash arithmetic has no comma operator and does not evaluate an expression held in a variable
+  (`$((1,2))` is a syntax error; `x='a=1,b=2,3'; $((x))` fails). Where bash and zsh use one comma
+  expression as a subroutine, a `.sh` file must generate semicolon-separated assignments and run
+  them with `eval`, split into chunks if needed (lib/crypto/hash/sha256.sh). A pasted
+  `-9223372036854775808` is clamped to `-9223372036854775807`; compute it as
+  `-9223372036854775807 - 1` and keep the resulting word in a variable (lib/m/fix/_fix.sh).
+- dash also ends the script on a redirection error in a compound command used as a condition, and its
+  `exec` accepts only descriptors 0 to 9 before `<` or `>`. Probe descriptors in a subshell, keep
+  dash-specific descriptor choices in a `.sh` file (`lib/net/requests/_fd.sh`), and redirect stderr
+  before a redirection that may fail (`lib/net/requests/save.sh`, `lib/cmd/curl`, `lib/cmd/wget`).
+  Standalone `(( ))` is not an arithmetic command in dash either: use `[ $# -gt 0 ]`, not `(( $# ))`
+  (`lib/cmd/shlibs`).
 - zsh arithmetic, found porting lib/crypto (details in lib/crypto/DESIGN.md, "zsh"): its default operator
   precedence is not C's (`<<` `>>` `&` `^` `|` bind tighter than `*` and `+`: `i * 7 & 255` is
   `i * (7 & 255)`; `setopt localoptions cprecedences` in a .zsh file); a bare expression variable that
@@ -261,17 +275,47 @@ shlibs.import array path str.trim     # a whole library, or one module
 test/run.sh                 # every test, every shell in test/shells.conf
 test/run.sh map             # one library
 test/run.sh data.map.get         # one function
-test/run.sh -s "zsh bash"   # choose shells (options go before the selector)
+test/run.sh -s "zsh bash"   # choose shells (options may go before or after the selectors)
+test/run.sh -X shlibs.export -X cmd   # leave out what a selector matches (repeatable; same forms as selectors)
 test/run.sh -v              # list each test with measured performance;  -x  list expected failures and skips
 test/run.sh -p 4            # multiply every performance budget by 4 (slow machine); -p 0 skips them
 test/run.sh -P              # do not run the performance tests at all (reported as skipped)
 test/run.sh -j 1            # one test file at a time (default: one per CPU; a perf test that fails in parallel is rerun alone)
 test/run.sh -b map          # benchmark lib/data/map against native associative arrays (test/bench)
+test/orphans.sh [-k]        # list (-k: stop) test processes an earlier run left behind
+test/run.sh -o net          # the same -k first, then the tests (only when nothing else is testing)
 ```
 
 Run it after any change, in every shell of `test/shells.conf` (`bash` is `/opt/homebrew/bin/bash`,
-5.x; `bash3` is `/bin/bash`, 3.2; `zsh`; `sh` is `/bin/sh`). It exits non-zero only on a real
+5.x; `bash3` is `/bin/bash`, 3.2; `zsh`; `sh` is `/bin/dash`). It exits non-zero only on a real
 failure.
+
+- **A full run leaves out the heavy tests:** `test/run.sh -X shlibs.export -X cmd.wget -X cmd.curl`.
+  These three build and run bundles or drive whole HTTP(S) clients and dominate a run (cmd.curl alone
+  takes about 10 minutes under `sh`, where it uses the pure-shell TLS engine). Run them only when the
+  change can affect them: lib/shlibs/export or lib/shlibs/_bundle and what a bundle carries, lib/cmd/wget
+  or lib/cmd/curl, or the networking they use (net.http, net.tls, net.tcp). Then run them on their own
+  (`test/run.sh shlibs.export cmd.wget cmd.curl`).
+
+- **No test process may outlive its run.** A test that exits or crashes before its `teardown`, or a run
+  that is killed, leaves its servers running (163 had piled up in an afternoon). Before you start tests,
+  check with `test/orphans.sh` (status 1 when it finds any): it lists every test server, fixture,
+  `openssl s_server`, harness and connection helper (`shlibs-tcp-helper`, `shlibs-requests-helper`)
+  whose `test/run.sh` is gone, and what they started. Stop them with `test/orphans.sh -k`, or run the
+  tests with `test/run.sh -o`, which does that first and does not run when one cannot be stopped.
+  Neither is automatic, because several runs may be testing at once (other agents, other terminals): a
+  run whose `run.sh` is still going is never touched, but a harness started without `run.sh`, or a run
+  someone killed and still wants to inspect, would be. Do it when you know nothing else is testing, and
+  after you have killed a run of your own. Keep any new kind of background test process recognisable
+  to `test/orphans.sh`.
+
+- **Teardown runs however a test ends.** The harness runs each test in a subshell with an EXIT trap,
+  so `teardown` still runs when the test (or `setup`) calls `exit`, fails with a shell error, or is
+  stopped: a signal to the harness (run.sh stopping, a timeout, ^C) is passed on to the running test
+  and its child processes. zsh is the exception: an expansion error such as `${x?}` ends its subshell
+  without running any trap. So a test that starts a background process also registers it with
+  `t_track PID` (the servers in test/support do): after every test the harness stops whatever it
+  registered that is still running, in every shell, even when the test's shell was killed outright.
 
 - **Output arrives per shell, at the end of that shell's run**, not test by test: an empty log means
   "still running", not "hung". A plain run prints only failures and the summary; `-v` lists every test.
@@ -280,8 +324,9 @@ failure.
   your tool has a time limit per command, start it detached and poll the log:
   `(nohup test/run.sh crypto net.tls >/tmp/t.log 2>&1 </dev/null &)`, then look for `== summary ==`.
   While iterating, run one shell and one function: `test/run.sh -v -s bash crypto.kx.x25519`.
-- The pure-shell crypto, x509 and tls tests run in `bash` and `zsh`; the other shells check the status-2
-  stub and skip the rest (`only_pure || return 0`, `pure_crypto`, in `test/unit/crypto/_helpers.sh`).
+- The pure-shell crypto and x509 tests run in `bash` and `zsh`; the tls tests also run in `sh` (dash,
+  with a TCP connector). The remaining shells check the status-2 stub and skip the rest
+  (`only_pure || return 0`, `pure_crypto`, in `test/unit/crypto/_helpers.sh`).
   Inside such a test bash arrays may be used directly (`U=("${S[@]}")`); note that `data.array.copy`
   refuses a destination that already exists. A test file lives at `test/unit/<library>/<function>.test.sh`:
 

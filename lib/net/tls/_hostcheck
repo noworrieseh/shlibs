@@ -1,3 +1,4 @@
+shlibs.import data.array.local
 shlibs.import data.bytes.b64dec data.array.slice data.map.ismap data.map.global crypto.asn1.der_read
 shlibs.import crypto.x509.parse crypto.x509.hostmatch
 
@@ -11,6 +12,7 @@ shlibs.import crypto.x509.parse crypto.x509.hostmatch
 # it is not, or there is no certificate to check, with the reason in X509_ERROR.  The chain itself was
 # checked by s_client (-verify_return_error); only the name is checked here.
 __net_tls_hostcheck() {
+    data.array.local __ntls_hc_b __ntls_hc_c
     __ntls_hc_t=
     while IFS= read -r __ntls_hc_l || [ -n "$__ntls_hc_l" ]; do
         case $__ntls_hc_l in

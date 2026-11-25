@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 shlibs.import data.array.clear
 shlibs.import data.array.push
 
@@ -16,7 +17,7 @@ __fs_file_find() {
             *)  break ;;
         esac
     done
-    shlibs.isvarname "$2" || return 2
+    data.array.isarray "$2" || return 2
     [[ -n "$1" && -d "$1" ]] || return 1
     local __ffd_v=$2
     set -- "$1" -mindepth 1

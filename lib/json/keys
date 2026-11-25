@@ -1,9 +1,10 @@
+shlibs.import data.array.isarray
 shlibs.import json._walk
 shlibs.import json.isdoc
 shlibs.import data.array.fill
 
 # json.keys NAME PATH [ARRAY]   the keys of the object at PATH in the document NAME, in their order,
-# or the indexes of an array (0 1 2 ...).  Into ARRAY, a data.array.* array (created or replaced), or
+# or the indexes of an array (0 1 2 ...).  Into ARRAY, a data.array.* array (must exist, replaced), or
 # printed one per line (nothing for an empty object).  Keys may hold any text, so ARRAY is the safe
 # form: a printed key that contains a newline cannot be told from two.
 # Status 0; 1 when PATH does not exist; 2 when the value there is not an object or array, or for a
@@ -11,6 +12,7 @@ shlibs.import data.array.fill
 #
 # One file for every shell.
 __json_keys() {
+    [ $# -lt 3 ] || data.array.isarray "$3" || return 2   # a data.array made by global or local
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
     local __jks_s __jks_p __jks_k __jks_e __jks_n __jks_i=0 __jks_t

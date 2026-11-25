@@ -1,8 +1,10 @@
+shlibs.import data.array.isarray
 
 # See random.
 shlibs.import data.array.global str.words
 
 __data_bytes_random() {
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
     [[ $# -eq 2 ]] || return 2
     case $1 in ''|*[!0123456789]*) return 2 ;; esac
     shlibs.isvarname "$2" || return 2

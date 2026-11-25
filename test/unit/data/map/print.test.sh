@@ -69,3 +69,14 @@ test_perf() {
     esac
     assert_perf "$_budget" 100 'data.map.print T R'
 }
+
+# continuation lines line up under the value: the key is measured in characters (UTF-8 too)
+test_multiline_value_utf8_key() {
+    data.map.global M
+    LC_ALL=en_US.UTF-8
+    data.map.set M 'clé€' 'one
+two'
+    data.map.print M R
+    unset LC_ALL
+    assert_eq "$(printf 'M = {\n    clé€ = one\n           two\n}')" "$R"
+}

@@ -1,11 +1,22 @@
 # import: cmd.wget
 # import: fs.file.mtime
+# import: net.tcp.tool
 . "$TEST_ROOT/test/support/net.sh"
 . "$TEST_ROOT/test/support/certs.sh"
 
 setup() { net_have_python && http_server; }
 teardown() { servers_stop; }
-need() { net_have_python && return 1; skip_on "$TEST_SHELL" "python3 is needed for the test server"; return 0; }
+# A returned 0 means "skip" here and in need(): dash has no sockets, so it needs a connector.
+need_tcp() {
+    [ "$TEST_SHELL" = sh ] || return 1
+    net.tcp.tool 127.0.0.1 1 cmd || { skip_on sh "nc, ncat or socat is needed for sh sockets"; return 0; }
+    return 1
+}
+need() {
+    net_have_python || { skip_on "$TEST_SHELL" "python3 is needed for the test server"; return 0; }
+    need_tcp && return 0
+    return 1
+}
 u() { printf 'http://127.0.0.1:%s%s' "$HTTP_PORT" "$1"; }
 
 test_help_and_version() { run "cmd.wget --help"; assert_eq 0 "$RC"; assert_contains "$OUT" 'Usage: cmd.wget'; run "cmd.wget --version"; assert_contains "$OUT" 'cmd.wget 1.0'; }
@@ -117,7 +128,13 @@ test_robots_on() {
     assert_contains "$(files out)" 'robots.txt'
 }
 # HTTPS with the openssl engine (secondary to the shell engine, below): --ca-certificate, a wrong CA, --no-check-certificate
-need_https() { have_openssl && net_have_python && make_certs && https_server leaf.pem leaf.key && return 1; skip_on "$TEST_SHELL" "openssl and python3 are needed"; return 0; }
+need_https() {
+    have_openssl || { skip_on "$TEST_SHELL" "openssl is needed for the test server"; return 0; }
+    net_have_python || { skip_on "$TEST_SHELL" "python3 is needed for the test server"; return 0; }
+    need_tcp && return 0
+    make_certs && https_server leaf.pem leaf.key && return 1
+    skip_on "$TEST_SHELL" "the https test server could not start"; return 0
+}
 s() { printf 'https://localhost:%s%s' "$HTTPS_PORT" "$1"; }
 # test/support/http_server.py closes without a TLS close_notify (OpenSSL 3's s_client called that an
 # error until net.tls.openssl passed -ignore_unexpected_eof)
@@ -128,13 +145,14 @@ test_https_openssl() {
     cmd.wget -q --tls=openssl --no-check-certificate -O c "$(s /final)"; assert_eq 0 $?; assert_eq final "$(cat c)"
     cmd.wget -q --tls=openssl -O d "$(s /final)"; assert_eq 5 $? "--tls=openssl, no CA bundle: the system's, which does not have the test CA"
 }
-# --tls=shell (lib/net/tls, TLS 1.3 in shell code): the main HTTPS engine, and the default where it runs.  It needs bash (3.2 included) or zsh;
-# the other shells say so.  One server and one set of certificates for each test (make_certs).
-shell_tls() { case $TEST_SHELL in bash|bash3|zsh) return 0 ;; *) return 1 ;; esac; }
+# --tls=shell (lib/net/tls, TLS 1.3 in shell code): the main HTTPS engine, and the default where it runs.
+# It runs in bash (3.2 included), zsh and dash/sh; the other shells say so.  One server and one set of
+# certificates for each test (make_certs).
+shell_tls() { case $TEST_SHELL in bash|bash3|zsh|sh) return 0 ;; *) return 1 ;; esac; }
 test_shell_tls_other_shells() {
     shell_tls && return 0
     run "cmd.wget --tls=shell --no-check-certificate https://localhost:1/"
-    assert_eq 1 "$RC"; assert_contains "$ERR" 'needs bash or zsh'
+    assert_eq 1 "$RC"; assert_contains "$ERR" 'the shell TLS engine is not available in this shell'
 }
 test_shell_tls_ca_certificate() {
     shell_tls || return 0
@@ -180,6 +198,7 @@ test_shell_tls_mirror() {
 # anything else that is not an HTTP error or a usage error; with -r, the lowest status other than 0
 # and 1 wins
 test_exit_statuses() {
+    need_tcp && return 0
     run "cmd.wget -q http://127.0.0.1:1/"; assert_eq 4 "$RC" "connection refused"
     run "cmd.wget -q nope"; assert_eq 1 "$RC" "an invalid URL"
     run "cmd.wget -q ftp://x/"; assert_eq 1 "$RC" "an unsupported scheme"

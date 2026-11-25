@@ -4,7 +4,8 @@
 #
 # __str_case lower|upper STRING   STRING converted, in __str_case_r.  Status 1 (nothing set) when
 # STRING holds a character outside printable ASCII, tab and newline: such text may have letters
-# that only the locale knows (É, ß), and the caller hands it to tr instead.
+# that only the locale knows (É, ß), and the caller hands it to tr instead, in the locale
+# __str_case_locale gives (below).
 #
 # Letters are found with explicit bracket lists, never ranges such as [A-Z], whose meaning depends
 # on the locale's collation.  Each pass copies the text before the next letter to convert in one
@@ -63,4 +64,15 @@ __str_case() {
         done
     fi
     __str_case_r=$__str_case_r$__sc_s
+}
+
+# __str_case_locale OUTVAR: the locale tr runs in for other text: the caller's (LC_ALL, else
+# LC_CTYPE, else LANG) when it names UTF-8, else C.UTF-8 (macOS, glibc 2.35 on, musl).  lib/str
+# treats text as UTF-8 in every shell; tr sees only exported variables, and a script often sets
+# LC_ALL without exporting it (bash and zsh convert in the shell, where the variable counts anyway).
+__str_case_locale() {
+    case ${LC_ALL:-${LC_CTYPE:-${LANG:-}}} in
+        *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*) eval "$1=\${LC_ALL:-\${LC_CTYPE:-\$LANG}}" ;;
+        *) eval "$1=C.UTF-8" ;;
+    esac
 }

@@ -1,4 +1,5 @@
 # import: data.array
+# import: data.map
 # import: shlibs.compat
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
@@ -75,6 +76,29 @@ test_works_under_shlibs_compat() {
     f() { data.array.declare a p r; data.array.insert_at a 1 q; data.array.join a , v; echo "$v"; }
     assert_out "p,q,r" 'shlibs.compat f'
 }
+
+# a name that is not an array (a scalar, a map, nothing) is refused with status 2 and left alone, as in
+# every shell; data.map.* refuses a non-map the same way
+test_not_an_array_is_status_2() {
+    data.array.isarray naa_src || data.array.global naa_src 1
+    naa_s=keep; data.map.ismap naa_m || data.map.global naa_m; data.map.set naa_m 0 zero
+    assert_rc 2 'data.array.insert_at naa_s 0 v' "scalar"
+    assert_eq keep "$naa_s" "scalar unchanged"
+    assert_rc 2 'data.array.insert_at naa_m 0 v' "map"
+    data.map.get naa_m 0 naa_v; assert_eq zero "$naa_v" "map unchanged"
+    assert_rc 2 'data.array.insert_at naa_unset 0 v' "unset"
+}
+
+ix_reset() { data.array.isarray ix_A || data.array.global ix_A; data.array.fill ix_A a b c d e f g h i j; }
+
+test_index_forms() {
+    ix_reset; data.array.insert_at ix_A 09 X; assert_eq "a|b|c|d|e|f|g|h|i|X|j|" "$(contents ix_A)" "09"
+    ix_reset; data.array.insert_at ix_A -0 X; assert_eq "X|a|b|c|d|e|f|g|h|i|j|" "$(contents ix_A)" "-0"
+    ix_reset; assert_rc 1 'data.array.insert_at ix_A 99999999999999999999 X' "huge"
+    assert_rc 1 'data.array.insert_at ix_A -99999999999999999999 X' "-huge"
+    assert_eq "a|b|c|d|e|f|g|h|i|j|" "$(contents ix_A)" "unchanged"
+}
+test_argument_count() { ix_reset; assert_rc 2 'data.array.insert_at ix_A'; assert_rc 2 'data.array.insert_at'; }
 
 # ---- performance ------------------------------------------------------------
 

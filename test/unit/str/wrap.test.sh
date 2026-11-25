@@ -20,6 +20,16 @@ test_glob_characters_are_kept() { str.wrap "* ? [a]" 3 v; assert_eq "* ?
 [a]" "$v"; }
 test_bad_arguments() { assert_rc 2 "str.wrap a"; assert_rc 2 "str.wrap a 0"; assert_rc 2 "str.wrap a x"; assert_rc 2 "str.wrap a 5 'bad name'"; }
 
+test_utf8_width_is_in_characters() {
+    LC_ALL=en_US.UTF-8
+    str.wrap 'aaé bbé ccé' 7 a; str.wrap '日本 語テ キスト ab' 5 b
+    str.wrap "é$(printf '\302\240')ü" 1 c
+    unset LC_ALL
+    assert_eq "aaé bbé|ccé" "$(printf '%s' "$a" | tr '\n' '|')"
+    assert_eq "日本 語テ|キスト|ab" "$(printf '%s' "$b" | tr '\n' '|')"
+    assert_eq "é|ü" "$(printf '%s' "$c" | tr '\n' '|')" "a no-break space separates words"
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

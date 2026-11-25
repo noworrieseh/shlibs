@@ -17,6 +17,13 @@ test_tab_and_quotes() { str.upper "Q	\"'\`" v; assert_eq "Q	\"'\`" "$v"; }
 # whatever the locale does with the others.
 test_non_ascii_text_still_converts_ascii() { str.upper 'é-ab' v; assert_contains "$v" '-AB'; }
 
+test_utf8_letters() {
+    LC_ALL=en_US.UTF-8
+    str.upper 'ñandú é' a; str.upper 'abc' b
+    unset LC_ALL
+    assert_eq "ÑANDÚ É ABC" "$a $b"
+}
+
 # ---- performance ------------------------------------------------------------
 
 # bash3 and sh have no ${x^^}: the portable default converts ASCII in shell code

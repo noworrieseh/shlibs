@@ -56,11 +56,18 @@ request failed. `error_type` is the name of the exception requests would raise (
 | `_readn`, `_readn.bash`, `_readn.zsh` | exact reads, `__net_requests_readn FD COUNT FILE`: `dd` (sh), `read -n` up to 4 KB and `dd` above (bash), `read -k` (zsh) |
 | `_cookies` | the session's cookie jar |
 | `_util` | header maps, `name=value` pairs from a map or text, proxies, map keys one per line |
-| `_fd`, `_fd.bash`, `_fd.zsh` | descriptors the shell picks (`exec {var}<FILE`), and "would a read block" (`read -t 0`, `zselect`) |
+| `_fd`, `_fd.bash`, `_fd.zsh`, `_fd.sh` | descriptors the shell picks, and "would a read block" (`read -t 0`, `zselect`); sh uses the first free descriptor in 3..9 |
+| `save`, `save.sh` | write a response body to a file; sh maps a failed redirection to status 1 |
 
 Internal files (`_name`) are imported like modules and their functions are called by their `__` names.
 The `zselect` result array in `_fd.zsh` is a `data.array` array; `zselect` still writes into it as a
-native builtin target.
+native builtin target. The default `_fd` probes descriptors 10..255; `_fd.sh` uses 3..9 because dash's
+`exec` does not accept a descriptor above 9, and runs each probe in a subshell because a failed
+redirection on a compound command would otherwise end the script. `save.sh` puts the `cmd.cat` copy in
+a subshell with stderr redirected first and returns the documented status 1 when the destination
+cannot be created; dash reports such a redirection failure as 2. Measured under dash with
+`test/run.sh -v -s sh net.requests.save net.requests.get`: `save.sh` 2.3 ms/call (budget 10 ms) and
+a GET on a kept connection 19.5 ms/call (budget 250 ms).
 
 ## Connections
 
@@ -70,8 +77,8 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
 
 | kind | for | how |
 |---|---|---|
-| `tcp` | http, no time limit, bash and zsh | `net.tcp.open`: `/dev/tcp` in bash (3.2 included), `ztcp` in zsh |
-| `nc` | http in sh (no sockets), and http with a time limit | `net.tcp.tool`'s program (`nc`, `ncat` or `socat`, the setting `net.tcp.tool`) between two FIFOs |
+| `tcp` | http, no time limit, every shell | `net.tcp.open`: `/dev/tcp` in bash (3.2 included), `ztcp` in zsh, a two-FIFO handle in sh |
+| `nc` | http with a time limit in every shell | `net.tcp.tool`'s program (`nc`, `ncat` or `socat`, the setting `net.tcp.tool`) between two FIFOs |
 | `openssl` | https with `-E openssl`, or by default when `tls` cannot do the request | `openssl s_client -quiet` between two FIFOs; the certificate is checked by openssl at connect |
 | `tls` | https with `-E shell`, and by default where it can (bash or zsh, no proxy, no time limit, a CA bundle given, found by `net.tls.cabundle` or not needed) | lib/net/tls, the shell TLS engine: one connection for the whole shell; its certificate is checked once, before the first request |
 
@@ -92,6 +99,12 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   (`__net_requests_conn_helper`, `$!` is its pid) that ends it on TERM (close, the watchdog), when it ends
   by itself, or when the script's pid is gone (checked every 2 s, a `sleep` each time): a script that
   exits without `net.requests.close` leaves nothing running for more than about 2 s.
+- **A sh `tcp` connection is a handle.** The sh `net.tcp.open` returns `RFD WFD PID PREFIX` instead of
+   one socket descriptor. `_conn` stores it as `tcp RFD WFD PID PREFIX`: the existing record already has
+   exactly those fields, so writes use WFD, reads use RFD, time limits and slot reuse use PREFIX, and
+   close passes the whole handle to `net.tcp.close` when PID is nonzero. To keep PREFIX as the session's
+   slot, `_conn` calls `__net_tcp_sh_open_at` (the sh opener's reusable core) where it exists; elsewhere
+   it calls the public `net.tcp.open`. The `nc` helper is still used when a time limit is requested.
 - **File names without cmd.mktemp.** The library's directory is made once per process with a random
   name and mode 700, so names inside it need not be random: a response's body is `body.RESPVAR`
   (reused, and emptied, by the next request into the same map), the shell TLS engine's files are
@@ -197,7 +210,9 @@ with keep-alive for plain HTTP too, and the paths these tests need), started by 
 The tests skip without python3; the https ones need openssl, and the shell engine ones bash or zsh. The
 accessor tests use a canned response map (`_canned.sh`), `net.requests.json`'s included; `-j` with a
 document and a reference is checked against `/echo` in `request.test.sh`. `/conns` (connections the server accepted)
-shows the reuse.
+shows the reuse. All the tests run under `sh` too: plain HTTP uses the `nc` helper (socket opens are
+status 2 there) and https uses openssl. The `sh` files above are covered by the same tests; their
+`test_perf` budgets have a `sh` branch where the portable map or `dd` is slower.
 
 ## Bugs found in other libraries (not changed here)
 

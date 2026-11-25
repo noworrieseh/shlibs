@@ -80,6 +80,13 @@ assert_match() {
     __t_fail "${3:+$3: }[$1] does not match /$2/"
 }
 
+# t_track PID...: a background process this test started (a server, a helper).  The harness stops
+# any that are still running when the test ends, however it ends: teardown can be skipped when a
+# shell error ends the test (zsh runs no EXIT trap then) or when the test's shell is killed.
+t_track() {
+    for __tt_p in "$@"; do printf '%s\n' "$__tt_p" >> "$TEST_DIR/.pids"; done
+}
+
 run() {
     __r_out="$TEST_DIR/.run.out"
     __r_err="$TEST_DIR/.run.err"

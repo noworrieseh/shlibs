@@ -6,6 +6,13 @@ test_tabs_and_newlines() { str.rtrim "x$(printf ' \t\n.')" v; assert_eq "x$(prin
 test_all_white_space() { assert_out "" "str.rtrim '   '"; }
 test_bad_output_variable_name() { assert_rc 2 "str.rtrim a 'bad name'"; }
 
+test_utf8_unicode_white_space() {
+    LC_ALL=en_US.UTF-8
+    str.rtrim "$(printf '\302\240é \302\240\343\200\200')" a
+    unset LC_ALL
+    assert_eq "$(printf '\302\240')é" "$a"
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

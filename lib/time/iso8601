@@ -1,8 +1,10 @@
+shlibs.import data.array.local
 shlibs.import time.partsutc
 shlibs.import data.array.get
 
 # time.iso8601 EPOCH [OUTVAR]   EPOCH as YYYY-MM-DDTHH:MM:SSZ in UTC, in OUTVAR or printed.
 __time_iso8601() {
+    data.array.local __time_iso8601_p
     [ $# -ge 1 ] || return 2
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
     time.partsutc "$1" __time_iso8601_p || return $?

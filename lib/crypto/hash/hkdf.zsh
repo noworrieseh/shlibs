@@ -22,7 +22,7 @@ __crypto_hash_hkdf_expand() { # PRK INFO OUT LEN
     (( _ex_n < _ex_len )) || break
     data.array.fill _ex_blk "${_ex_t[@]}" "${_ex_info[@]}" "$_ex_c"
     crypto.hash.hmac "$1" _ex_blk _ex_t || return 1
-    data.array.push _ex_r "${_ex_t[@]}"
+    data.array.push _ex_r "${_ex_t[@]}" || return 2   # a failure here would loop forever
     (( _ex_c++, 1 ))
   done
   data.array.slice _ex_r 0 "$_ex_len" "$3"

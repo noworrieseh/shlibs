@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 # See words.  ${=1} splits on $IFS and drops empty fields, so IFS is set to white space here
 # (the caller's value comes back on return).  The split words are put into the caller's array with
@@ -5,6 +6,7 @@
 shlibs.import data.array.local data.array.fill
 
 __str_words() {
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
     shlibs.isvarname "$2" || return 2
     local IFS=$' \t\n'
     data.array.local _sw_w=(${=1})

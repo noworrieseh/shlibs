@@ -2,7 +2,7 @@
 # import: data.array
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
-pk() { want=$1; shift; data.bytes.pack "$@"; rc=$?; assert_eq 0 "$rc" "pack $*"; assert_eq "$want" "$(contents P)" "pack $*"; }
+pk() { data.array.isarray P || data.array.global P; want=$1; shift; data.bytes.pack "$@"; rc=$?; assert_eq 0 "$rc" "pack $*"; assert_eq "$want" "$(contents P)" "pack $*"; }
 test_integers_little_endian() {
     pk "1|2|0|" '<BH' P 1 2
     pk "255|255|255|255|" '<i' P -1
@@ -34,4 +34,4 @@ test_bad_arguments() { assert_rc 2 "data.bytes.pack 'z' P 1"; assert_rc 2 "data.
 
 # ---- performance ------------------------------------------------------------
 
-test_perf() { assert_perf 2500 100 "data.bytes.pack '<HIq' P 1 2 -3"; }
+test_perf() { data.array.global P; assert_perf 2500 100 "data.bytes.pack '<HIq' P 1 2 -3"; }

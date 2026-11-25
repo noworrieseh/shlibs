@@ -18,6 +18,13 @@ test_empty_pattern_changes_nothing() { assert_out "abc" "str.strip abc ''"; }
 test_output_variable() { str.strip a-b-c - v; assert_eq ab-c "$v"; }
 test_bad_output_variable_name() { assert_rc 2 "str.strip a a 'bad name'"; }
 
+test_utf8_question_mark_is_one_character() {
+    LC_ALL=en_US.UTF-8
+    str.strip 'aé€b' '?€' a
+    unset LC_ALL
+    assert_eq "ab" "$a"
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

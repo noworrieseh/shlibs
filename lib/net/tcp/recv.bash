@@ -1,8 +1,10 @@
+shlibs.import data.array.isarray
 
 # See recv.
 shlibs.import data.array.global str.words
 
 __net_tcp_recv() {
+    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
     [[ $# -eq 3 ]] || return 2
     case $1 in ''|*[!0123456789]*) return 2 ;; esac
     case $2 in ''|*[!0123456789]*) return 2 ;; esac

@@ -6,7 +6,7 @@
 
 __data_array_map() {
     [[ $# -ge 2 ]] || return 2
-    shlibs.isvarname "$1" || return 2
+    data.array.isarray "$1" || return 2     # made by data.array.global or data.array.local
     __data_array_map_func "$2" || return 2
     local __data_array_map_n=$1 __data_array_map_g=$__data_array_map_f __data_array_map_v __data_array_map_e
     local -a __data_array_map_a

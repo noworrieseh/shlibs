@@ -1,5 +1,8 @@
 # import: crypto.sig.ecdsa
 # import: data.bytes.fromhex
+# import: data.array.get
+# import: data.array.set
+# import: data.array
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 
 # The fixed vectors (test/support/sig_vectors.txt, made with Python cryptography): P-256 and P-384,
@@ -22,14 +25,15 @@ test_vectors() {
 # in bash, so it runs once, on a valid one.
 test_fast_matches_array_code() {
     only_pure || return 0
-    local kind want a b c d e
-    local -a QX QY SIG DG
+    local kind want a b c d e sig10
+    data.array.local QX QY SIG DG
     while read -r kind want a b c d e; do
         [ "$kind" = ec ] || continue
-        xh "$a" QX; xh "$b" QY; xh "$c" SIG; xh "$d" DG
+        h "$a" QX; h "$b" QY; h "$c" SIG; h "$d" DG
         __crypto_sig_ecdsa_fast QX QY SIG DG; assert_eq 0 $? "fast, valid"
         __crypto_sig_ecdsa_verify_p256_sha256_slow QX QY SIG DG; assert_eq 0 $? "array code, valid"
-        SIG[10]=$(( SIG[10] ^ 1 ))
+        data.array.get SIG 10 sig10
+        data.array.set SIG 10 $((sig10 ^ 1))
         __crypto_sig_ecdsa_fast QX QY SIG DG; assert_eq 1 $? "fast, changed signature"
         break
     done <"$TEST_ROOT/test/support/sig_vectors.txt"

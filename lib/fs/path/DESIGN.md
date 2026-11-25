@@ -106,4 +106,5 @@ loop measured 119 µs/call in the same zsh), so the native fast path stays.
   `dirname` then ignored, so it measured printing. The undocumented `basename PATH SUFFIX` form is gone
   (the second argument is now OUTVAR; use `-s`).
 
-Tests: `test/unit/path` (one file per module, each with `test_perf`).
+Tests: `test/unit/fs/path` (one file per module, each with `test_perf`). The `sh` target runs
+`/bin/dash` against the defaults; all of them pass.

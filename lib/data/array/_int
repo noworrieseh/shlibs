@@ -1,0 +1,25 @@
+
+# (internal to lib/data/array) __data_array_int VALUE OUTVAR   VALUE read as a decimal integer, for an
+# index, a count or a slice position: an optional + or -, then ASCII digits (spelled out, so no locale
+# range can match another script's digits).  Leading zeros are dropped, so 08 is 8 rather than a bad
+# octal number in bash's arithmetic, and -0 is 0.  A number of more than 9 digits is clamped to
+# 999999999 (or -999999999), which is past either end of any array, so it never reaches shell
+# arithmetic: dash ends the whole script on an "Illegal number", and bash and zsh print errors and
+# return wrong statuses.  OUTVAR gets the value.  Status 0; 1 when the value was clamped (OUTVAR is
+# still set: an index past the end is then out of range as usual); 2 when VALUE is not an integer
+# (OUTVAR is left alone).
+#
+# One POSIX file for every shell, no process.  get, set, insert_at and remove_at call it only for an
+# index outside their inline fast path (0 to 99 without leading zeros, -1 to -9); slice for START and
+# LEN; repeat for COUNT, where a clamped value is refused.
+__data_array_int() {
+    local __dai_s=${1#[+-]}
+    case $__dai_s in ''|*[!0123456789]*) return 2 ;; esac
+    __dai_s=${__dai_s#"${__dai_s%%[!0]*}"}
+    if [ ${#__dai_s} -gt 9 ]; then
+        case $1 in -*) eval "$2=-999999999" ;; *) eval "$2=999999999" ;; esac
+        return 1
+    fi
+    case $1 in -*) [ -z "$__dai_s" ] || __dai_s=-$__dai_s ;; esac
+    eval "$2=\${__dai_s:-0}"
+}

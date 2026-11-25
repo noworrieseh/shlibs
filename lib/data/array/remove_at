@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray data.array._int
 
 # data.array.remove_at NAME INDEX [OUTVAR]   remove the element at INDEX (a negative INDEX counts from
 # the end: -1 is the last) and put it in OUTVAR (or print it); the elements after it move down one.
@@ -8,10 +9,16 @@
 # is unset, so the cost grows with the number of elements after INDEX.  remove_at.bash and
 # remove_at.zsh rebuild the array from two slices in one assignment.
 __data_array_remove_at() {
-    shlibs.isvarname "$1" || return 2
-    case ${2#-} in ''|*[!0-9]*) return 2 ;; esac
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    data.array.isarray "$1" || return 2
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
     local __arra_n __arra_i=$2 __arra_v
+    # the index: 0-99 and -1 to -9 as they are; anything else through __data_array_int (leading
+    # zeros, -0, a sign, a huge number), status 2 for one that is not an integer
+    case $__arra_i in
+        [0123456789]|[123456789][0123456789]|-[123456789]) ;;
+        *) __data_array_int "$__arra_i" __arra_i; [ $? -lt 2 ] || return 2 ;;
+    esac
     eval "__arra_n=\${${1}__a_n:-0}"
     [ "$__arra_i" -lt 0 ] && __arra_i=$((__arra_n + __arra_i))
     if [ "$__arra_i" -lt 0 ] || [ "$__arra_i" -ge "$__arra_n" ]; then

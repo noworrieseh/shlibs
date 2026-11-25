@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 # See sha256 for the contract.  bash 4.3+: pure bash (no external tools), first taken from bashcurl's
 # bash_crypto.sh and then rewritten for speed; byte arrays are passed by name (namerefs).
@@ -45,6 +46,7 @@ _h=_g,_g=_f,_f=_e,_e=_d+_t&$((0xffffffff)),_d=_c,_c=_b,_b=_a,_X=_b|_b<<32,\
 _a=_t+(_b&_c|_d&(_b|_c))+((_X>>2^_X>>13^_X>>22)&$((0xffffffff)))&$((0xffffffff)),1"
 
 __crypto_hash_sha256() { # IN OUT
+  data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
   [[ $# -eq 2 ]] || return 2
   local -n _s_in=$1 _s_out=$2
   # every local starts with "_" so that none can shadow the caller's IN or OUT array

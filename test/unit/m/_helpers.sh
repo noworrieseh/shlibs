@@ -8,6 +8,10 @@ m_vectors() {
     local __tv_f="$TEST_ROOT/test/support/m/$1" __tv_p=$2 __tv_op=$3 __tv_n=0 op a b c want cmd x got rc
     while read -r op a b c want; do
         [ "$op" = "$__tv_op" ] || continue
+        # dash keeps -2^63 as a number; the vectors were written for the portable expression text.
+        if [ "${TEST_SHELL:-}" = sh ] && [ "$want" = '(-9223372036854775807-1)' ]; then
+            want=-9223372036854775808
+        fi
         cmd="$__tv_p.$op"
         for x in "$a" "$b" "$c"; do [ "$x" = - ] || cmd="$cmd '$x'"; done
         if [ "$op" = isvalid ]; then
@@ -20,6 +24,26 @@ m_vectors() {
         __tv_n=$((__tv_n + 1))
     done < "$__tv_f"
     [ "$__tv_n" -gt 0 ] || fail "no vectors for $__tv_p.$__tv_op in $1"
+}
+
+# m_assert_minword_text WORD   the word m.fix.toword gives for -2^63 in this shell.
+m_assert_minword_text() {
+    case $TEST_SHELL in
+        sh) assert_eq -9223372036854775808 "$1" ;;
+        *) assert_eq '(-9223372036854775807-1)' "$1" ;;
+    esac
+}
+
+# m_assert_minword_repr WORD EXPECTED   -2^63 is an expression in bash and zsh, a number in dash/sh.
+m_assert_minword_repr() {
+    case $TEST_SHELL in
+        sh) assert_eq "$2" "$1" 'sh reads -2^63 back as a number' ;;
+        *) if [ "$2" = -9223372036854775808 ]; then
+               assert_ne -9223372036854775808 "$1" '-2^63 never comes back as plain text'
+           else
+               assert_eq "$2" "$1"
+           fi ;;
+    esac
 }
 
 # m_fix_wordvectors KIND OP [FASTNAME]   the fix.txt lines for OP (a wrapping or bitwise m.fix

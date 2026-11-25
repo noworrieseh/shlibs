@@ -4,8 +4,7 @@
 test_array_is_gone() {
     data.array.declare a 1 2 3
     data.array.undeclare a
-    data.array.length a n
-    assert_eq 0 "$n"
+    assert_rc 1 'data.array.isarray a'
 }
 
 test_no_variable_is_left() {
@@ -28,12 +27,21 @@ test_other_arrays_untouched() {
     assert_eq "2|" "$(contents b)"
 }
 
-test_undeclaring_something_that_does_not_exist_is_harmless() {
-    assert_ok 'data.array.undeclare neverdeclared'
+test_undeclaring_something_that_is_not_an_array_is_status_2() {
+    assert_rc 2 'data.array.undeclare neverdeclared'
+    _s=keep; assert_rc 2 'data.array.undeclare _s'; assert_eq keep "$_s" "a scalar is not unset"
 }
 
 test_bad_name_is_rejected() {
     assert_rc 2 "data.array.undeclare 'bad name'"
+}
+
+test_argument_count() {
+    data.array.global ac_A
+    data.array.fill ac_A a b
+    assert_rc 2 'data.array.undeclare' "too few"
+    assert_rc 2 'data.array.undeclare ac_A x' "too many"
+    assert_eq "a|b|" "$(contents ac_A)" "unchanged"
 }
 
 # ---- performance ------------------------------------------------------------

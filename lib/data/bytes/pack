@@ -1,10 +1,12 @@
+shlibs.import data.array.local
+shlibs.import data.array.isarray
 
 shlibs.import data.bytes._common data.bytes.calcsize data.bytes.valid data.bytes.fromstr str.isint data.array.global str.words math.int64 math.int64dle
 
 # data.bytes.pack FORMAT ARRAYVAR [VALUE...]
 #
-# Encode the VALUEs as FORMAT describes (see data.bytes.calcsize) into the byte array ARRAYVAR (created
-# or replaced), like Python's struct.pack.  Numbers are decimal integers in the type's range (Q up
+# Encode the VALUEs as FORMAT describes (see data.bytes.calcsize) into the byte array ARRAYVAR (must
+# exist, replaced), like Python's struct.pack.  Numbers are decimal integers in the type's range (Q up
 # to 18446744073709551615); ? stores 0 for 0 or the empty string and 1 for anything else; c takes
 # a one-byte string; s takes a string, cut or padded with 0 bytes to its length (the bytes of
 # UTF-8 text count, not its characters).  Status 2 for a bad FORMAT or name, a value that does not
@@ -35,6 +37,8 @@ __data_bytes_pack_int() {
 }
 
 __data_bytes_pack() {
+    data.array.local __data_bytes_pack_sa
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
     [ $# -ge 2 ] || return 2
     shlibs.isvarname "$2" || return 2
     data.bytes.calcsize "$1" __data_bytes_pack_size || return 2

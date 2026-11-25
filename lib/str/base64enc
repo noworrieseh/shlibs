@@ -1,9 +1,11 @@
+shlibs.import data.array.local
 shlibs.import data.bytes.fromstr data.bytes.b64enc
 
 # str.base64enc STRING [OUTVAR]   deprecated: encode STRING as Base64.  Prefer data.bytes.b64enc
 # on a byte array; this keeps the old string-taking API.
 __str_base64enc() {
-    local __str_b64e_b __str_b64e_v __str_b64e_rc
+    data.array.local __str_b64e_b
+    local __str_b64e_v __str_b64e_rc
     data.bytes.fromstr "${1-}" __str_b64e_b || return $?
     data.bytes.b64enc __str_b64e_b __str_b64e_v
     __str_b64e_rc=$?

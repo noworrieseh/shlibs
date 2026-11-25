@@ -1,10 +1,11 @@
+shlibs.import data.array.isarray
 shlibs.import data.array.clear
 shlibs.import data.array.push
 
 # fs.file.list [-a] [-t f|d|l] DIR ARRAY
 #
 # The names of the entries in the directory DIR (names only, not paths; `.` and `..` never) into the
-# data.array.* array ARRAY (created, or emptied first), sorted.  -a includes names that start with `.`
+# data.array.* array ARRAY (must exist, emptied first), sorted.  -a includes names that start with `.`
 # (listed first, as they sort first); -t keeps only regular files (f), directories (d) or symlinks
 # (l); a symlink counts only as l.  Names with spaces or newlines come through whole, which parsing
 # `ls` cannot promise.  No process.
@@ -26,7 +27,7 @@ __fs_file_list() {
             *)  break ;;
         esac
     done
-    shlibs.isvarname "$2" || { unset __fls_a __fls_t; return 2; }
+    data.array.isarray "$2" || { unset __fls_a __fls_t; return 2; }
     [ -n "$1" ] && [ -d "$1" ] || { unset __fls_a __fls_t; return 1; }
     __fls_d=${1%/}
     __fls_v=$2

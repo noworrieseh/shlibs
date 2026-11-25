@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 # See gcmseal for the contract.  bash 4.3+: pure bash (no external tools); byte arrays are passed by
 # name (namerefs).  First taken from bashcurl's bash_crypto.sh, then rewritten for speed.
@@ -171,6 +172,8 @@ __crypto_aead_gcm_decrypt() { # KEY IV AAD CT TAG OUT [OKVAR]   OKVAR: 1 when th
 
 # crypto.aead.gcmseal KEY IV AAD PLAINTEXT OUT TAG   AES-128-GCM encryption: ciphertext in OUT, 16-byte tag in TAG
 __crypto_aead_gcmseal() {
+    data.array.isarray "$5" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$6" || return 2   # a data.array made by data.array.global or data.array.local
   [[ $# -eq 6 ]] || return 2
   __crypto_aead_gcm_crypt "$@"
 }

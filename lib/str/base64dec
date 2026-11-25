@@ -1,9 +1,10 @@
-shlibs.import data.bytes.b64dec data.bytes.tostr
+shlibs.import data.bytes.b64dec data.bytes.tostr data.array.local
 
 # str.base64dec STRING [OUTVAR]   deprecated: decode Base64 STRING to text.  Prefer data.bytes.b64dec;
 # this keeps the old string-taking API (fails on a NUL byte, as before).
 __str_base64dec() {
-    local __str_b64d_b __str_b64d_v __str_b64d_rc
+    local __str_b64d_v __str_b64d_rc
+    data.array.local __str_b64d_b
     data.bytes.b64dec "${1-}" __str_b64d_b || return $?
     data.bytes.tostr __str_b64d_b __str_b64d_v
     __str_b64d_rc=$?

@@ -1,7 +1,9 @@
+shlibs.import data.array.isarray
 
 # See rmdups.  (u) drops repeats, keeping the first.
 __data_array_rmdups() {
+    [ $# -eq 1 ] || return 2
     emulate -L zsh
-    shlibs.isvarname "$1" || return 2
+    data.array.isarray "$1" || return 2
     eval "$1=(\"\${(@u)$1}\")"
 }

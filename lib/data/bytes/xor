@@ -1,10 +1,12 @@
+shlibs.import data.array.isarray
 
 shlibs.import data.bytes.valid data.array.global str.words
 
 # data.bytes.xor A B OUT   the byte arrays A and B combined with exclusive or, byte by byte, into OUT
-# (created or replaced; it may be A or B).  Status 1 when A and B differ in length (OUT is left
+# (must exist, replaced; it may be A or B).  Status 1 when A and B differ in length (OUT is left
 # alone), 2 for a bad name or an array that is not a byte array.
 __data_bytes_xor() {
+    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$3" || return 2
     data.bytes.valid "$1" __data_bytes_xor_a || return 2

@@ -1,3 +1,4 @@
+shlibs.import data.array.local
 
 shlibs.import time.partsutc data.array.get shlibs.printf
 
@@ -6,6 +7,7 @@ shlibs.import time.partsutc data.array.get shlibs.printf
 # bad EPOCH.  Shell code cannot set a file's times: this runs touch -t (POSIX) once, with TZ=UTC0 so
 # the parts it is given are UTC.
 __fs_file_setmtime() {
+    data.array.local __fs_file_smt_p
     [ $# -eq 2 ] || return 2
     [ -e "$1" ] || return 1
     time.partsutc "$2" __fs_file_smt_p || return 2

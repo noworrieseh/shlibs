@@ -9,6 +9,8 @@
 #
 # Imports happen before the file is read, because shlibs functions are aliases
 # and an alias only exists for code defined after the import.
+# teardown runs however the test ends (an EXIT trap; see __t_exec), and a background process the
+# test starts is registered with t_track PID (framework/assert.sh) so the harness can stop it.
 # A module's test file must define a test_perf* test (checked at the end).
 # Output is a line protocol for run.sh:  "@@ STATUS name", detail lines, "@@ END".
 
@@ -20,6 +22,7 @@ TEST_TMP=$(mktemp -d "${TMPDIR:-/tmp}/shlibs-test.XXXXXX")
 trap 'rm -rf "$TEST_TMP"' EXIT
 
 . ./test/framework/compat.sh
+
 . ./shlibs
 shlibs.import time.now      # the clock for perf / assert_perf (test/framework/assert.sh)
 
@@ -40,9 +43,26 @@ __t_exec() {
         cd "$__t_dir" || exit 1
         TEST_DIR=$__t_dir
         __T_FAILS=0 __T_MSGS='' __T_NOTES='' __T_SKIP='' __T_XFAIL=''
+        # teardown runs exactly once: after the test, or from the EXIT trap when the test (or its
+        # setup) exits early, crashes the shell with an error (bash, dash; zsh leaves on an
+        # expansion error without running any trap), or is stopped by a signal.  What t_track
+        # registered is stopped by the harness in every case (__t_sweep).  Servers
+        # and other processes a test starts are stopped in its teardown, so a test that ends any
+        # other way must not leak them.  dash runs an EXIT trap on a signal only when the signal is
+        # trapped too, so the signals become an exit.
+        __t_torn=0
+        __t_teardown() {
+            [ "$__t_torn" = 0 ] || return 0
+            __t_torn=1
+            if __t_is_function teardown; then teardown; fi
+        }
+        trap '__t_teardown' EXIT
+        trap 'exit 129' HUP
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
         if __t_is_function setup; then setup; fi
         "$1"
-        if __t_is_function teardown; then teardown; fi
+        __t_teardown
         if [ -n "$__T_SKIP" ]; then
             __st=SKIP; __why=$__T_SKIP
         elif [ "$__T_FAILS" -gt 0 ]; then
@@ -52,7 +72,14 @@ __t_exec() {
         fi
         printf '%s\n' "$__st" > "$__t_dir/.status"
         { [ -n "$__why" ] && printf '  %s\n' "$__why"; printf '%s%s' "$__T_MSGS" "$__T_NOTES"; } > "$__t_dir/.detail"
-    ) > "$__t_dir/.stdout" 2> "$__t_dir/.stderr"
+    ) > "$__t_dir/.stdout" 2> "$__t_dir/.stderr" < /dev/null &
+    # The test runs as a background job so that a signal to this harness (run.sh stopping, a
+    # timeout, ^C) can be passed on to it: its EXIT trap then runs teardown.  wait returns early
+    # when a trapped signal arrives, so wait again for the teardown to finish.
+    __t_pid=$!
+    wait "$__t_pid"
+    __t_pid=
+    __t_sweep "$__t_dir"
 
     if [ -f "$__t_dir/.status" ]; then
         __st=$(cat "$__t_dir/.status")
@@ -72,6 +99,40 @@ __t_exec() {
         head -n 8 "$__t_dir/.stderr" 2>/dev/null | sed 's/^/    /'
     fi
 }
+
+# __t_sweep DIR: stop the processes the test registered with t_track that are still running (its
+# teardown normally stopped them already): TERM, then KILL for any that ignore it.
+__t_sweep() {
+    [ -s "$1/.pids" ] || return 0
+    __t_left=
+    for __t_p in $(cat "$1/.pids"); do
+        kill -TERM "$__t_p" 2>/dev/null && __t_left="$__t_left $__t_p"
+    done
+    : > "$1/.pids"
+    [ -n "$__t_left" ] || return 0
+    sleep 0.2
+    for __t_p in $__t_left; do kill -KILL "$__t_p" 2>/dev/null; done
+    return 0
+}
+
+# A signal to the harness stops the running test (which tears itself down), then the harness.
+__t_pid=
+# A shell runs a trap only when its foreground command has finished, so the test's own children (a
+# sleep, a client waiting on a server) are stopped too; the test's teardown then stops the rest.
+__t_stop() {
+    if [ -n "$__t_pid" ]; then
+        kill -TERM "$__t_pid" 2>/dev/null
+        for __t_c in $(ps -A -o pid= -o ppid= 2>/dev/null | awk -v p="$__t_pid" '$2 == p { print $1 }'); do
+            kill -TERM "$__t_c" 2>/dev/null
+        done
+        wait "$__t_pid" 2>/dev/null
+        __t_sweep "$__t_dir"
+    fi
+    exit "$1"
+}
+trap '__t_stop 129' HUP
+trap '__t_stop 130' INT
+trap '__t_stop 143' TERM
 
 for __t_name in $(__t_functions test_); do
     # TEST_ONLY="test_a test_b": run just these tests (run.sh reruns a perf test this way)

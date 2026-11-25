@@ -9,6 +9,7 @@ zmodload -F zsh/system b:sysread 2>/dev/null
 
 __cmd_head_one() {
     emulate -L zsh
+    setopt no_multibyte     # -c counts bytes: without this, ${#s} and s[i,j] count characters in a UTF-8 locale
     local __chd_line __chd_data
     local -i __chd_i=0 __chd_size=0
     local -a __chd_lines

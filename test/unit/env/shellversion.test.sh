@@ -1,11 +1,17 @@
 # import: env.shellversion
 
 test_version() {
+    local _rc
     env.shellversion r
-    assert_eq 0 $?
+    _rc=$?
     case $TEST_SHELL in
-        zsh) assert_eq "$ZSH_VERSION" "$r" ;;
-        *)   assert_eq "$BASH_VERSION" "$r" ;;
+        sh)
+            # dash has no version variable, so the loader records an empty one
+            assert_eq 1 "$_rc"
+            assert_empty "$r"
+            ;;
+        zsh) assert_eq 0 "$_rc"; assert_eq "$ZSH_VERSION" "$r" ;;
+        *)   assert_eq 0 "$_rc"; assert_eq "$BASH_VERSION" "$r" ;;
     esac
 }
 

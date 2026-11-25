@@ -31,7 +31,9 @@ test_failures() {
 
 # ---- performance ------------------------------------------------------------
 
-# creating a file runs no process
+# creating a file runs no process.  A counter rather than $RANDOM: dash has no RANDOM, and the same
+# name on every call would turn the later calls into "already exists" (status 2).
 test_perf() {
-    assert_perf 1000 200 'cmd.touch "new$RANDOM"'
+    __t_touch_i=0
+    assert_perf 1000 200 'cmd.touch "new$__t_touch_i"; __t_touch_i=$((__t_touch_i + 1))'
 }

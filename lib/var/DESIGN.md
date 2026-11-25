@@ -41,5 +41,6 @@ process per call), so the default, used by bash 3.2 and `sh`, leaves it to the s
 
 `test/unit/var/get.test.sh` and `set.test.sh`, all shells: values with `$(...)`, backticks, spaces and
 newlines round-trip unevaluated; unset versus empty; a caller's local; bad names and argument counts;
-read-only (in a subshell for bash 3.2 and `sh`, where the shell's own error may exit). Measured on
-macOS: `var.get` about 20-23 us, `var.set` 7-14 us.
+read-only (in a subshell for bash 3.2 and `sh`, where the shell's own error may exit). The `sh` target
+runs `/bin/dash` against the default `get` and `set` files; all of them pass. Measured on macOS:
+`var.get` about 20-23 us, `var.set` 7-14 us.

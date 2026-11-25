@@ -1,7 +1,9 @@
+shlibs.import data.array.isarray
 
 # data.array.fill: same as the default, but on a native array.  Status 0; 2 for a bad NAME.
 __data_array_fill() {
-    shlibs.isvarname "$1" || return 2
+    [ $# -ge 1 ] || return 2
+    data.array.isarray "$1" || return 2     # made by data.array.global or data.array.local
     local __arf_name=$1
     shift
     eval "$__arf_name=()"

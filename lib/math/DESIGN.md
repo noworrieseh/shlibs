@@ -77,11 +77,12 @@ bits:
   ("number truncated"); dash saturates it to 2^63-1. So `int64` builds such a number as ten times all
   but its last digit plus that digit, and `int64hex` joins two halves of at most eight digits with a
   shift, which wrap the same everywhere.
-- **-2^63.** zsh cannot read the text `-9223372036854775808` back as a number, and dash reads it as
-  -(2^63-1). So that one value is given as the expression `(-9223372036854775807-1)`, and
-  `int64fix` rewrites it in an array that arithmetic has filled (zsh keeps array elements as text).
-  The expression is meant to be expanded inside arithmetic, `$(( $v + 1 ))`: bash and zsh read a
-  bare name holding an expression, dash reads a bare name only as a number.
+- **-2^63.** zsh cannot read the text `-9223372036854775808` back as a number, and dash reads a bare
+  literal as -(2^63-1) (a variable holding the same text reads back as -2^63 on this dash build).
+  So that one value is given as the expression `(-9223372036854775807-1)`, and `int64fix` rewrites
+  it in an array that arithmetic has filled (zsh keeps array elements as text). The expression is
+  meant to be expanded inside arithmetic, `$(( $v + 1 ))`: bash and zsh read a bare name holding an
+  expression, dash reads a bare name only as a number.
 - **Unsigned above 2^63-1.** No shell integer holds it, so `uint64` prints it in two parts: the value
   divided by ten, as (X >> 1 with the sign bit cleared) / 5, and the last digit.
 
@@ -102,8 +103,10 @@ carry), `__math_parse` (text to a scaled integer), `__math_format` (scaled integ
 `__math_mulscaled` and `__math_divscaled` (products and quotients without overflow), `__math_args`
 (argument splitting for aggregates), `__math_clear` (empty OUTVAR on status 1) and `__math_aggregate`
 (their shared implementation). One file per public function defines `__math_<name>`; the only
-per-shell variants are `int64fix.bash` and `int64fix.zsh` (one expansion instead of a loop). `__init__` imports the helpers and all 26
-functions.
+per-shell variants are `int64fix.bash` and `int64fix.zsh` (one expansion instead of a loop). The
+default `int64fix` walks a `data.array` with `data.array.length` / `get` / `set` and keeps its loop
+variables local, so it works in dash without leaking globals. `__init__` imports the helpers and all
+27 functions.
 
 ## Decisions
 
@@ -121,15 +124,17 @@ functions.
   integer with the last DIGITS digits zeroed (or bumped by one).
 - **No global state.** Helpers hand results back through caller-named variables and their status;
   the globals they set are the prefixed `__math_p_*`, `__math_last`, `__math_out`, `__math_n`,
-  `__math_ms_r` and `__math_ds_r`, all written and read within one call. Aggregates stream separate
-  numbers straight through positional parameters; only median and array input need a temporary
-  `data.array`, which is local and undeclared before returning, including on error paths.
+  `__math_ms_r`, `__math_ds_r` and the shared `__math_i_neg` / `__math_i_d`, all written and read
+  within one call. Function work variables are `local`, including `int64fix`'s loop counters.
+  Aggregates stream separate numbers straight through positional parameters; only median and array
+  input need a temporary `data.array`, which is local and undeclared before returning, including on
+  error paths.
 - **Validation before arithmetic.** Every function checks its argument count and OUTVAR name first,
   then empties OUTVAR, then parses numbers and computes. A bad OUTVAR never reaches `eval` (it is
   checked with `shlibs.isvarname`); a bad value returns 1 with OUTVAR empty.
-- **Leading zeros are stripped** before any number reaches `$(( ))`, because bash reads `010` as
-  octal while zsh reads it as decimal. `__math_isint_literal`, `__math_parse`, `gcd`, `lcm` and
-  `sqrt` all normalise first. The same applies to exponents and the exponent of `pow`.
+- **Leading zeros are stripped** before any number reaches `$(( ))`, because bash and dash read
+  `010` as octal while zsh reads it as decimal. `__math_isint_literal`, `__math_parse`, `gcd`, `lcm`
+  and `sqrt` all normalise first. The same applies to exponents and the exponent of `pow`.
 
 Gotchas:
 
@@ -145,4 +150,6 @@ Gotchas:
 
 Tests: `test/unit/math` has one test file per module, each with a `test_perf`. They check values,
 rounding boundaries (halves, negative digits, carries), negative divisors and bounds, exponents,
-leading zeros, array inputs, print mode, every status, and bad OUTVAR names under all four shells.
+leading zeros, array inputs, print mode, every status, and bad OUTVAR names under all four shells,
+including real dash (`sh`). The sh perf figures are well inside the existing budgets: the slowest
+are `math.median` 1238 us (budget 10000) and `math.sum` 434 us (budget 5000).

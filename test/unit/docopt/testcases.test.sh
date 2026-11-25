@@ -14,6 +14,7 @@
 
 # tc N EXPECTED DOC ARG...: one case; failures are collected in TC_FAILS
 tc() {
+    data.array.isarray _tc_lines || data.array.global _tc_lines
     _tc_n=$1 _tc_exp=$2 _tc_doc=$3
     shift 3
     DOCOPT_NO_HELP=1 docopt.parse "$_tc_doc" "$@" 2>/dev/null

@@ -1,13 +1,16 @@
 # import: data.list
+# import: data.array
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
 test_all_but_the_first_two_elements() {
+    data.array.local L D
     data.list.list L a b c d
     data.list.cddr L D
     assert_eq "c|d|" "$(contents D)"
 }
 
 test_short_list_gives_an_empty_list() {
+    data.array.local L D
     data.list.list L a b
     data.list.cddr L D
     data.array.length D n
@@ -15,12 +18,14 @@ test_short_list_gives_an_empty_list() {
 }
 
 test_destination_may_be_the_source() {
+    data.array.global L
     data.list.list L a b c
     data.list.cddr L L
     assert_eq "c|" "$(contents L)"
 }
 
 test_bad_arguments() {
+    data.array.global L
     data.list.list L a
     assert_rc 2 'data.list.cddr L'
     assert_rc 2 "data.list.cddr 'bad name' D"
@@ -30,6 +35,7 @@ test_bad_arguments() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
+    data.array.global D
     case $TEST_SHELL in
         sh) _budget=1000 ;;   # data.array.slice copies element by element in the default
         *)  _budget=500 ;;

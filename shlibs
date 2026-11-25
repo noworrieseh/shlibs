@@ -73,9 +73,33 @@ elif [ -n "${BASH_VERSION}" ]; then
 #    fi
 
 else
-    SHLIBS_SHELL='sh'
+    # dash, the sh target.  It has no BASH_SOURCE or version variable; the loader is run as a command
+    # when $0 names it or a link to it (checked by -ef below), and as a source when SHLIBS_SOURCED=1
+    # is set.  SHLIBS_SHELL_INT stays "sh": these are the portable implementation files.
+    SHLIBS_SHELL='dash'
+    SHLIBS_SHELL_VERSION=${DASH_VERSION-}
     SHLIBS_SHELL_INT='sh'
-
+    SHLIBS_SRC=$0
+    SHLIBS_CALLER=$0
+    # A script that sources this file sets SHLIBS_SOURCED=1 (the test harness does); otherwise $0
+    # still names the script that is running.  Its own name and the links to it are commands; a link
+    # may have any name (ln -s shlibs wc), so compare with the real script by file identity (-ef).
+    __shlibs_self=${SHLIBS_LIB%/lib}/shlibs
+    if [ "${SHLIBS_SOURCED:-0}" = 1 ]; then
+        is_sourced=true
+    else
+        case ${0##*/} in
+            shlibs|shlibs.sh|curl|wget|__*) is_sourced=false ;;
+            *)
+                if [ -f "$0" ] && [ "$0" -ef "$__shlibs_self" ]; then
+                    is_sourced=false
+                else
+                    is_sourced=true
+                fi
+                ;;
+        esac
+    fi
+    unset __shlibs_self
 fi
 #SHLIBS_LIB=${SHLIBS_DIR}/lib
 
@@ -105,7 +129,14 @@ fi
 # Bootstrap loader
 shlibs_install_bootstrap() {
     local _pkg=$1
-    local _pkgdir="${_pkg//.//}"
+    local _pkgdir= _rest=$_pkg
+    # POSIX: dots to slashes, without a subprocess
+    while :; do
+        case $_rest in
+            *.*) _pkgdir=${_pkgdir}${_rest%%.*}/; _rest=${_rest#*.} ;;
+            *) _pkgdir=$_pkgdir$_rest; break ;;
+        esac
+    done
 
     if [ ! -e "${SHLIBS_LIB}" ]; then
         mkdir -p "${SHLIBS_LIB}"
@@ -135,7 +166,9 @@ shlibs_install_bootstrap() {
                     fi
                     ;;
             esac
-        done <<< "$SHLIBS_SOURCES"
+        done <<SHLIBS_SOURCES_EOF
+$SHLIBS_SOURCES
+SHLIBS_SOURCES_EOF
     fi
 
     return 1
@@ -194,7 +227,7 @@ if [ -n "$1" ] && [ -f "$1" ] && [ "$(head -n 1 "$1" 2>/dev/null | cut -c1-2)" =
         unset is_sourced
 
         # Source the target script directly in the current shell
-        source "$target_script"
+        . "$target_script"
         exit $?
     fi
 fi

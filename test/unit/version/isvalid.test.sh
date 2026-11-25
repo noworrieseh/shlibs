@@ -24,6 +24,7 @@ test_wrong_arguments() {
 _names() { (set -o posix 2>/dev/null; set) | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | sort; }
 
 test_leaves_no_global_state() {
+    data.array.global A
     data.array.declare L 1.10 1.9 2.0.0-rc.1
     _before=$(_names)
     version.isvalid 1.2.3-rc.1+b; version.issemver 1.02.3; version.compare 1.0.0-rc.1 1.0.0 R

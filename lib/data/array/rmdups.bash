@@ -1,8 +1,10 @@
+shlibs.import data.array.isarray
 
 # data.array.rmdups NAME   remove duplicate elements in place, keeping the first of each (so the
 # order is kept).  Empty strings are ordinary elements.  Quadratic, so for short lists.
 __data_array_rmdups() {
-    shlibs.isvarname "$1" || return 2
+    [ $# -eq 1 ] || return 2
+    data.array.isarray "$1" || return 2
     local -a __data_array_rmdups_a __data_array_rmdups_b
     local __data_array_rmdups_i __data_array_rmdups_j __data_array_rmdups_seen
     eval "__data_array_rmdups_a=(\"\${$1[@]}\")"

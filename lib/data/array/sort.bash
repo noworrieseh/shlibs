@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 # data.array.sort ARRAYVAR
 #
@@ -6,7 +7,8 @@
 # including spaces and newlines.  Insertion sort, so it is meant for short lists such as
 # key lists.  Returns 2 for a bad ARRAYVAR name.
 __data_array_sort() {
-    shlibs.isvarname "$1" || return 2
+    [ $# -eq 1 ] || return 2
+    data.array.isarray "$1" || return 2
     # LC_ALL beats LC_COLLATE; the caller's value comes back when the function returns.
     local LC_ALL=C
     local -a __data_array_sort_a

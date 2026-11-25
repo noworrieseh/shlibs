@@ -102,7 +102,8 @@ read-only data.map. Each test runs in its own subshell.
 
 ## Tests
 
-`test/unit/sys/*.test.sh` and `test/unit/sys/arch/*.test.sh`, all shells. The normalisers are tested from
+`test/unit/sys/*.test.sh` and `test/unit/sys/arch/*.test.sh`, all shells; the `sh` target runs `/bin/dash`
+against the defaults. The normalisers are tested from
 tables of real strings; `arch/info.test.sh` checks whole rows through `__sys_arch_info_load RAW [OSRAW]`.
 Tests that plant a value use `data.map.set SYS_ARCHINFO KEY VALUE` (with the testing hook), and call `data.map.get
 MAP KEY`, not `MAP.get`. Each function has a cached `test_perf`; those that start a process also have

@@ -1,0 +1,36 @@
+
+# str.replaceallsub VAR SUB REP
+#
+# Replace every occurrence of the literal text SUB in the value of VAR with the literal REP and store
+# the result back in VAR: str.replaceall for text rather than a glob PATTERN, so `*`, `?`, `[`, `|`
+# and the like in SUB need no str.escape.  Occurrences are found left to right and do not overlap;
+# REP is not searched again.  Status 0 when something was replaced, 1 when SUB does not occur (VAR is
+# unchanged; an empty SUB never occurs), 2 for a bad VAR name or not exactly three arguments.
+# str.replaceallsub_fast is the same replacement without the checks.
+#
+# The default cuts at each occurrence with ${s%%"SUB"*} and ${s#*"SUB"}.  replaceallsub.bash (bash
+# 3.2 on; .zsh sources it) sources this file and redefines only __str_replaceallsub_do, with one
+# ${s//"SUB"/"REP"} expansion.
+__str_replaceallsub() {
+    [ $# -eq 3 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    __str_replaceallsub_do "$1" "$2" "$3"
+}
+
+# __str_replaceallsub_do VAR SUB REP   the replacement, with no checks (str.replaceallsub_fast)
+__str_replaceallsub_do() {
+    local __str_ras_s __str_ras_out=
+    case $2 in '') return 1 ;; esac
+    eval "__str_ras_s=\${$1}"
+    case $__str_ras_s in *"$2"*) ;; *) return 1 ;; esac
+    while :; do
+        case $__str_ras_s in
+            *"$2"*)
+                __str_ras_out=$__str_ras_out${__str_ras_s%%"$2"*}$3
+                __str_ras_s=${__str_ras_s#*"$2"}
+                ;;
+            *) break ;;
+        esac
+    done
+    eval "$1=\$__str_ras_out\$__str_ras_s"
+}

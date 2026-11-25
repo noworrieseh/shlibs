@@ -4,6 +4,12 @@ shlibs.import net.tls.available net.tls.cabundle
 shlibs.import cmd.cat cmd.wc cmd.mktemp shlibs.printf time.now str.upper str.trim
 shlibs.import net.http.parseurl net.http.parseparts net.http.resolve net.http.cleanup net.http.header
 
+# module state: data.array arrays made once, when the module is loaded (only data.array.global and
+# data.array.local make arrays)
+for __shlibs_arr in __net_http_ka_pids __net_http_ka_vfiles HTTP_HEADERS HTTP_ALLHEADERS __net_http_reqh; do
+    data.array.isarray "$__shlibs_arr" || data.array.global "$__shlibs_arr"
+done
+unset __shlibs_arr
 # net.http.fetch [OPTIONS] URL
 #
 # HTTP/1.1 client (from bashcurl's bash_http.sh).  Send one request to URL (http or https) and read
@@ -383,7 +389,7 @@ __HTTP_EOF__
             return 1
         }
     elif [ "$__net_http_engine" = shell ]; then
-        net.tls.available || { __net_http_fail 'the shell TLS engine needs bash or zsh'; return 1; }
+        net.tls.available || { __net_http_fail 'the shell TLS engine is not available in this shell'; return 1; }
         [ -z "$__net_http_opt_ct" ] && [ -z "$__net_http_opt_mt" ] || { __net_http_fail 'time limits are not supported by the shell TLS engine'; return 1; }
         [ "$__net_http_opt_insecure" = 1 ] || [ -n "$__net_http_opt_ca" ] || net.tls.cabundle __net_http_opt_ca ||
             { __net_http_fail 'the shell TLS engine found no CA bundle: give -C (a CA file) or -k'; return 1; }

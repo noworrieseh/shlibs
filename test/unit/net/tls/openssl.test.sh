@@ -13,6 +13,7 @@ setup() {
     port=$((20000 + $$ % 20000))
     openssl s_server -quiet -naccept 1 -accept "$port" -cert cert.pem -key key.pem <page >/dev/null 2>&1 &
     SPID=$!
+    t_track "$SPID"
     sleep 0.5
     printf 'GET / HTTP/1.0\r\n\r\n' >req
 }

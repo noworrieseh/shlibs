@@ -16,10 +16,11 @@
 shlibs.import data.map.common
 shlibs.import data.map.ismap
 shlibs.import data.map.get
+shlibs.import str.len str.repeat
 
 # __data_map_print_emit NAME OUTVAR KEY...   lay out the map NAME with these KEYs, in the order given
 __data_map_print_emit() {
-    local __mpe_m=$1 __mpe_o=$2 __mpe_k __mpe_v __mpe_ind __mpe_l __mpe_r __mpe_nl='
+    local __mpe_m=$1 __mpe_o=$2 __mpe_k __mpe_v __mpe_ind __mpe_l __mpe_r __mpe_n __mpe_nl='
 '
     shift 2
     if [ $# -eq 0 ]; then
@@ -29,9 +30,10 @@ __data_map_print_emit() {
         for __mpe_k in "$@"; do
             data.map.get "$__mpe_m" "$__mpe_k" __mpe_v
             __mpe_l="    $__mpe_k = "
-            # continuation lines of a multi-line value start under its first line
-            __mpe_ind=
-            while [ "${#__mpe_ind}" -lt "${#__mpe_l}" ]; do __mpe_ind="$__mpe_ind "; done
+            # continuation lines of a multi-line value start under its first line: as many spaces
+            # as the characters before the value (str.len: characters of UTF-8 keys in dash too)
+            str.len "$__mpe_l" __mpe_n
+            str.repeat ' ' "$__mpe_n" __mpe_ind
             while :; do
                 case $__mpe_v in
                     *"$__mpe_nl"*)

@@ -1,5 +1,6 @@
 # import: crypto.sig.rsa_pss
 # import: data.bytes.fromhex
+# import: data.array
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 
 # The fixed vectors (test/support/sig_vectors.txt): RSA-2048 and RSA-3072, MGF1-SHA-256, salt 32.
@@ -33,6 +34,9 @@ test_perf() {
         [ "$kind" = rsa ] && [ "$want" = 1 ] && [ "$a" = pss ] && break
     done <"$TEST_ROOT/test/support/sig_vectors.txt"
     h "$b" N; h "$c" E; h "$d" SIG; h "$e" DG
-    # RSA-2048: about 0.34 s in bash 5, 0.49 s portable
-    assert_perf 1000000 1 'crypto.sig.rsa_pss N E SIG DG'
+    # RSA-2048: about 0.34 s in bash 5, 0.49 s portable; ~2.3 s in real dash (data.array.* proxy limbs
+    # and a compiled expression), so sh gets its own budget.
+    local budget=1000000
+    [ "$TEST_SHELL" = sh ] && budget=10000000
+    assert_perf "$budget" 1 'crypto.sig.rsa_pss N E SIG DG'
 }

@@ -7,5 +7,9 @@ test_isroot() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    assert_perf 250 500 'env.isroot'
+    case $TEST_SHELL in
+        sh) _budget=5000 ;;   # dash has no EUID: env.uid runs id -u, about 1.4 ms
+        *)  _budget=250 ;;
+    esac
+    assert_perf "$_budget" 500 'env.isroot'
 }

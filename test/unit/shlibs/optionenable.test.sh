@@ -92,7 +92,8 @@ test_no_working_variable_is_left() {
 }
 
 test_an_option_without_a_letter() {
-    # pipefail has no one-letter form: the default reads it from $(set +o)
+    # pipefail has no one-letter form: the default reads it from $(set +o).  dash has no pipefail.
+    skip_on sh "dash has no pipefail option" && return 0
     case $TEST_SHELL in zsh) skip_on zsh "setopt names" && return 0 ;; esac
     set +o pipefail
     shlibs.optionenable pipefail

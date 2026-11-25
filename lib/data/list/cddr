@@ -1,8 +1,10 @@
+shlibs.import data.array.isarray
 
 shlibs.import data.array.slice
 
 # data.list.cddr LIST DST   all but the first two elements (cdr of cdr), in DST.
-# A shorter list, or an absent one, gives the empty list.  DST may be LIST.
+# A shorter list gives the empty list; status 2 when LIST is not a list.  DST may be LIST.
 __data_list_cddr() {
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
     data.array.slice "$1" 2 '' "$2"
 }

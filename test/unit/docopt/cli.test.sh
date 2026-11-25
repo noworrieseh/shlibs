@@ -1,4 +1,5 @@
 # import: docopt
+# import: data.array
 
 # Runs lib/docopt/cmd as a command with the shell under test (TEST_SHELL_CMD) and
 # evaluates the code it prints in that same shell.
@@ -23,6 +24,7 @@ test_prints_help_without_arguments() {
 }
 
 test_global_variables() {
+    data.array.global args
     cli "run -k abc ls a 'b c'"
     assert_eq 0 "$RC"
     eval "$OUT"
@@ -30,33 +32,40 @@ test_global_variables() {
     assert_eq ls "$cmd" "cmd"
     assert_eq true "$run" "run"
     assert_eq false "$dry_run" "dry_run"
-    assert_eq 2 "${#args[@]}" "number of <args>"
-    assert_eq "a|b c|" "$(printf '%s|' "${args[@]}")" "<args>"
+    data.array.length args n
+    assert_eq 2 "$n" "number of <args>"
+    data.array.get args 0 v; assert_eq a "$v" "<args>,0"
+    data.array.get args 1 v; assert_eq 'b c' "$v" "<args>,1"
 }
 
 test_option_default_is_used() {
+    data.array.global args
     cli "run ls"
     eval "$OUT"
     assert_eq none "$k"
+    data.array.length args n
+    assert_eq 0 "$n" "empty <args>"
 }
 
 test_prefix_for_variable_names() {
+    data.array.global opt_args
     run '"$TEST_SHELL_CMD" "$P" -G opt -h "$CLI_USAGE" : run -n ls x'
     eval "$OUT"
     assert_eq ls "$opt_cmd" "opt_cmd"
     assert_eq true "$opt_dry_run" "opt_dry_run"
-    assert_eq x "${opt_args[*]}" "opt_args"
+    data.array.length opt_args n
+    assert_eq 1 "$n" "number of opt_args"
+    data.array.get opt_args 0 v; assert_eq x "$v" "opt_args,0"
 }
 
 test_associative_array_output() {
-    skip_on "bash3 sh" "-A emits an associative array, which the consuming shell must support natively" && return 0
     run '"$TEST_SHELL_CMD" "$P" -A arr -h "$CLI_USAGE" : run -n ls "a b"'
     assert_eq 0 "$RC"
     eval "$OUT"
-    key='<cmd>';      assert_eq ls "${arr[$key]}" "<cmd>"
-    key='--dry-run';  assert_eq true "${arr[$key]}" "--dry-run"
-    key='<args>,#';   assert_eq 1 "${arr[$key]}" "<args> count"
-    key='<args>,0';   assert_eq "a b" "${arr[$key]}" "<args> first"
+    data.map.get arr '<cmd>' v;      assert_eq ls "$v" "<cmd>"
+    data.map.get arr '--dry-run' v;  assert_eq true "$v" "--dry-run"
+    data.map.get arr '<args>,#' v;   assert_eq 1 "$v" "<args> count"
+    data.map.get arr '<args>,0' v;   assert_eq "a b" "$v" "<args> first"
 }
 
 test_keys_are_not_mangled_with_no_mangle() {
@@ -97,14 +106,15 @@ test_output_order_is_the_same_in_every_shell() {
     # plain keys in byte order, then the repeat counts
     run '"$TEST_SHELL_CMD" "$P" -A arr -h "$CLI_USAGE" : run -n ls a b'
     assert_eq 0 "$RC"
-    _expect="declare -A arr
-arr+=(['--dry-run']=true)
-arr+=(['-k']='none')
-arr+=(['<args>,0']='a')
-arr+=(['<args>,1']='b')
-arr+=(['<cmd>']='ls')
-arr+=(['run']=true)
-arr+=(['<args>,#']=2)"
+    _expect="data.map.ismap arr || data.map.global arr
+data.map.clear arr
+data.map.set arr '--dry-run' true
+data.map.set arr '-k' 'none'
+data.map.set arr '<args>,0' 'a'
+data.map.set arr '<args>,1' 'b'
+data.map.set arr '<cmd>' 'ls'
+data.map.set arr 'run' true
+data.map.set arr '<args>,#' 2"
     assert_eq "$_expect" "$OUTL"
 }
 

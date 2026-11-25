@@ -1,9 +1,11 @@
+shlibs.import data.array.isarray
 
 # See hmac for the contract.  zsh: hmac.bash without namerefs.  Its zero block is shared by sourcing
 # it; the functions are written again, reading the arrays with ${(@P)NAME} and assigning with set -A.
 . "${SHLIBS_LIB}/crypto/hash/hmac.bash"
 
 __crypto_hash_hmac() { # KEY MSG OUT
+  data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
   [[ $# -eq 3 ]] || return 2
   setopt localoptions noksharrays
   local -a _h_k _h_ih _h_im _h_om

@@ -1,10 +1,21 @@
 # import: cmd.curl
+# import: net.tcp.tool
 . "$TEST_ROOT/test/support/net.sh"
 . "$TEST_ROOT/test/support/certs.sh"
 
 setup() { net_have_python && http_server; }
 teardown() { servers_stop; }
-need() { net_have_python && return 1; skip_on "$TEST_SHELL" "python3 is needed for the test server"; return 0; }
+# A returned 0 means "skip" here and in need(): dash has no sockets, so it needs a connector.
+need_tcp() {
+    [ "$TEST_SHELL" = sh ] || return 1
+    net.tcp.tool 127.0.0.1 1 cmd || { skip_on sh "nc, ncat or socat is needed for sh sockets"; return 0; }
+    return 1
+}
+need() {
+    net_have_python || { skip_on "$TEST_SHELL" "python3 is needed for the test server"; return 0; }
+    need_tcp && return 0
+    return 1
+}
 u() { printf 'http://127.0.0.1:%s%s' "$HTTP_PORT" "$1"; }
 
 test_get() { need && return 0; run "cmd.curl '$(u /)'"; assert_eq 0 "$RC"; assert_eq 'hello from bashcurl tests' "$OUTL"; }
@@ -36,8 +47,8 @@ test_shell_tls_finds_a_ca_bundle() {
     run "cmd.curl --tls shell https://127.0.0.1:1/"; unset CURL_CA_BUNDLE
     assert_eq 1 "$RC"
     case $TEST_SHELL in
-        bash|bash3|zsh) assert_contains "$ERR" 'failed to connect to 127.0.0.1:1' ;;   # the pure-shell engine runs
-        *)    assert_contains "$ERR" 'needs bash or zsh' ;;
+        bash|bash3|zsh|sh) assert_contains "$ERR" 'failed to connect to 127.0.0.1:1' ;;   # the pure-shell engine runs
+        *)    assert_contains "$ERR" 'the shell TLS engine is not available in this shell' ;;
     esac
 }
 test_invalid_url_and_scheme() { run "cmd.curl nope"; assert_eq 1 "$RC"; assert_contains "$ERR" 'invalid URL'; run "cmd.curl ftp://x/"; assert_contains "$ERR" 'unsupported scheme'; }
@@ -171,14 +182,20 @@ test_each_connect_program() {
 }
 
 # ---- https ------------------------------------------------------------------
-# Each test runs with every engine the shell has (engines): the shell TLS engine (lib/net/tls, bash with
-# 3.2 included, and zsh) and openssl (every shell; the only one, and the default, in /bin/sh), and once
-# with no --tls, the default.  The server is test/support/http_server.py over TLS 1.3, which closes
+# Each test runs with every engine the shell has (engines): the shell TLS engine (lib/net/tls, bash
+# with 3.2 included, zsh and dash/sh) and openssl (every shell), and once with no --tls, the default.
+# The server is test/support/http_server.py over TLS 1.3, which closes
 # without a TLS close_notify, with the test CA's leaf for localhost and 127.0.0.1 (make_certs); a
 # second server has a leaf for another name, other.test (other_server).
-shell_tls() { case $TEST_SHELL in bash|bash3|zsh) return 0 ;; *) return 1 ;; esac; }
+shell_tls() { case $TEST_SHELL in bash|bash3|zsh|sh) return 0 ;; *) return 1 ;; esac; }
 engines() { if shell_tls; then echo 'shell openssl'; else echo openssl; fi; }
-need_https() { have_openssl && net_have_python && make_certs && https_server leaf.pem leaf.key && return 1; skip_on "$TEST_SHELL" "openssl and python3 are needed"; return 0; }
+need_https() {
+    have_openssl || { skip_on "$TEST_SHELL" "openssl is needed for the test server"; return 0; }
+    net_have_python || { skip_on "$TEST_SHELL" "python3 is needed for the test server"; return 0; }
+    need_tcp && return 0
+    make_certs && https_server leaf.pem leaf.key && return 1
+    skip_on "$TEST_SHELL" "the https test server could not start"; return 0
+}
 s() { printf 'https://localhost:%s%s' "$HTTPS_PORT" "$1"; }
 other_server() {
     openssl ecparam -name prime256v1 -genkey -noout -out o.key 2>/dev/null &&
@@ -312,7 +329,7 @@ test_https_without_openssl() {
 }
 test_https_shell_engine_elsewhere() {
     shell_tls && { skip_on "$TEST_SHELL" "the shell TLS engine runs in this shell (the other https tests use it)"; return 0; }
-    run "cmd.curl --tls shell -k https://localhost:1/"; assert_eq 1 "$RC"; assert_contains "$ERR" 'needs bash or zsh'
+    run "cmd.curl --tls shell -k https://localhost:1/"; assert_eq 1 "$RC"; assert_contains "$ERR" 'the shell TLS engine is not available in this shell'
 }
 
 # ---- performance ------------------------------------------------------------

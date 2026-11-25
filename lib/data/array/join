@@ -1,7 +1,9 @@
+shlibs.import data.array.isarray
 
 # Portable default: see declare.
 __data_array_join() {
-    shlibs.isvarname "$1" || return 2
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    data.array.isarray "$1" || return 2
     local __arj_n __arj_i=0 __arj_v __arj_r=
     eval "__arj_n=\${${1}__a_n:-0}"
     while [ "$__arj_i" -lt "$__arj_n" ]; do

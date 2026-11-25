@@ -1,7 +1,8 @@
 # lib/data/list: Lisp-style lists
 
 Lisp-style list functions on top of `data.array.*` (lib/data/array). A list is an ordered sequence of text
-elements; the empty list is an empty array, and an absent array counts as the empty list. There are
+elements; the empty list is an empty array (`data.list.list NAME`). A name that is not an array, an
+absent one included, is status 2, as in `data.array.*` (it used to count as the empty list). There are
 no dotted pairs and no nested lists: an array element is a string, so a list cannot hold another
 list. That rules out `caar`/`cdar`, `assoc`, `mapcar` and `filter`; use `data.list.nth`, `data.list.member`,
 `data.list.position` and `data.list.remove` for the flat-list operations.
@@ -9,7 +10,7 @@ list. That rules out `caar`/`cdar`, `assoc`, `mapcar` and `filter`; use `data.li
 ## API
 
 A list is passed by name, as with `data.array.*`. A result list is written into a destination array,
-which is created or replaced (never printed, since a shell cannot print an array). A scalar result
+which must already be a data.array (declare it with `data.array.local`; status 2 otherwise) and is replaced (never printed, since a shell cannot print an array). A scalar result
 goes into the optional last OUTVAR or is printed. The destination is the last argument everywhere
 except `data.list.list`, which takes its values after the destination.
 
@@ -23,14 +24,14 @@ except `data.list.list`, which takes its values after the destination.
 | `data.list.rest LIST DST` | another name for `data.list.cdr` |
 | `data.list.cadr LIST [OUTVAR]` | second element (status 1 when there is no second) |
 | `data.list.cddr LIST DST` | all but the first two elements; DST may be LIST |
-| `data.list.length LIST [OUTVAR]` | number of elements (0 for an absent list) |
+| `data.list.length LIST [OUTVAR]` | number of elements |
 | `data.list.nth LIST INDEX [OUTVAR]` | 0-based element; a negative INDEX counts from the end |
 | `data.list.nthcdr LIST INDEX DST` | LIST from INDEX on; a negative INDEX counts from the end; DST may be LIST |
 | `data.list.last LIST [OUTVAR]` | last element (status 1 for the empty list) |
 | `data.list.butlast LIST DST` | all but the last element; DST may be LIST |
 | `data.list.append LIST... DST` | concatenate the lists in order; at least one LIST; DST may not be a source |
 | `data.list.reverse LIST DST` | elements in reverse order; DST may be LIST, which reverses in place |
-| `data.list.null LIST` | status 0 when the list is empty (an absent list is empty), 1 otherwise |
+| `data.list.null LIST` | status 0 when the list is empty, 1 otherwise |
 | `data.list.member VALUE LIST DST` | the tail from the first element equal to VALUE (status 1 when absent, DST empty) |
 | `data.list.position VALUE LIST [OUTVAR]` | 0-based index of the first element equal to VALUE (status 1 when absent) |
 | `data.list.remove VALUE LIST DST` | a copy without every element equal to VALUE; DST may be LIST |
@@ -56,7 +57,7 @@ A list is an `data.array.*` array, so a native bash/zsh array can be handed to t
 that may run under `sh` must create lists with `data.list.list` or `data.array.declare`. Every function goes
 through `data.array.*`; none of them touches `${a[i]}`, `a=(...)` or `${#a[@]}`.
 
-Destinations are created or replaced: `data.array.clear` empties a destination before it is filled, and
+Destinations must exist and are replaced: `data.array.clear` empties a destination before it is filled, and
 `data.array.slice`/`data.array.reverse` replace it directly. `data.list.list` uses `data.array.clear` plus one
 `data.array.push`; `data.list.cdr`, `cddr`, `nthcdr` and `butlast` are `data.array.slice`; `data.list.car`, `cadr`,
 `nth`, `last` and `length` are one `data.array.get`/`data.array.length`; `data.list.null` is `data.array.length` plus a
@@ -90,4 +91,5 @@ status. `append`, `member`, `position` and `remove` scan with `data.array.get` a
 `test/unit/data/list/*.test.sh`, one file per function, all shells. They use
 `test/unit/data/array/_helpers.sh` for `contents` and cover the empty/absent list, destination
 replacement and aliasing with the source, text that needs quoting, bad names/indices, the `sh`
-default, and `shlibs.compat` where useful. Every file has a `test_perf`.
+default, and `shlibs.compat` where useful. Every file has a `test_perf`; the `sh` target runs
+`/bin/dash` against the default files and all of them pass.

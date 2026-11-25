@@ -1,3 +1,4 @@
+shlibs.import data.array.local
 
 shlibs.import str.rematch str.lower data.array.get shlibs.retvar
 
@@ -10,9 +11,10 @@ shlibs.import str.rematch str.lower data.array.get shlibs.retvar
 # Status 1 for a URL that cannot be parsed or another scheme (HTTP_ERROR says which); 2 for bad
 # arguments or a bad OUTVAR name.  On status 1 the output variables are emptied.
 __net_http_parseparts() {
+    data.array.local __net_http_parseparts_m
     [ $# -eq 6 ] || return 2
     shlibs.isvarname "$2" "$3" "$4" "$5" "$6" || return 2
-    local __net_http_parseparts_m __net_http_parseparts_scheme __net_http_parseparts_host
+    local __net_http_parseparts_scheme __net_http_parseparts_host
     local __net_http_parseparts_port __net_http_parseparts_path __net_http_parseparts_hosthdr
     local __net_http_parseparts_def
     eval "$2= $3= $4= $5= $6="

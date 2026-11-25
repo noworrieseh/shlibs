@@ -17,13 +17,13 @@ __shlibs_import_register() {
     unset SHLIBS_ALIAS
 
     # tested with `if`, not `$?` afterwards: a .bash file hands an older bash the default with
-    # `return 1`, and under set -e a failing `source` on its own line would end the script there
+    # `return 1`, and under set -e a failing `.` on its own line would end the script there
     # (every script with set -e stopped at its first import in bash 3.2)
-    if ! source "${FILE}"; then
+    if ! . "${FILE}"; then
         #echo "LOAD FAILED $LIBN"
         return 1
     fi
-    if [[ -n "$SHLIBS_ALIAS" ]]; then
+    if [ -n "$SHLIBS_ALIAS" ]; then
         FN="$SHLIBS_ALIAS"
     fi
     if [ -n "$__sir_had" ]; then
@@ -67,6 +67,7 @@ __shlibs_import_load() {
 
 __shlibs_import() {
     shlibs.log "Arg $*"
+    local __sib_pre __sib_post __sib_chars __sib_rest
 	while [ $# -gt 0 ]; do
 	    #echo "LIB=$LIB"
 		local LIB=$1
@@ -79,7 +80,10 @@ __shlibs_import() {
 		    case $__shlibs_bootstrapped in
 		        *" ${LIB} "*)
 		            shlibs.log "Replacing bootstrapped ${LIB}"
-		            __shlibs_bootstrapped=${__shlibs_bootstrapped/ ${LIB} / }
+		            # POSIX: remove the one " ${LIB} " entry, without the bash / pattern form
+		            __sib_pre=${__shlibs_bootstrapped%%" ${LIB} "*}
+		            __sib_post=${__shlibs_bootstrapped#*" ${LIB} "}
+		            __shlibs_bootstrapped="$__sib_pre $__sib_post"
 		            ;;
 		        *)
 		            shlibs.log "Already imported: ${LIB}"
@@ -89,8 +93,22 @@ __shlibs_import() {
 		    esac
 		fi
 		shlibs.install "${LIB}"
-		local LIBCHK="${LIB//.//}"
-        local LIBFN="${LIB//./_}"
+		local LIBCHK= LIBFN=
+        # POSIX: dots to slashes and underscores, without a subprocess
+        __sib_chars= __sib_rest=$LIB
+        while :; do
+            case $__sib_rest in
+                *.*) __sib_chars=${__sib_chars}${__sib_rest%%.*}/; __sib_rest=${__sib_rest#*.} ;;
+                *) LIBCHK=$__sib_chars$__sib_rest; break ;;
+            esac
+        done
+        __sib_chars= __sib_rest=$LIB
+        while :; do
+            case $__sib_rest in
+                *.*) __sib_chars=${__sib_chars}${__sib_rest%%.*}_; __sib_rest=${__sib_rest#*.} ;;
+                *) LIBFN=$__sib_chars$__sib_rest; break ;;
+            esac
+        done
 		local LIBPATH="$SHLIBS_LIB/${LIBCHK}"
 		#if shlibs.hasmodule $LIB; then
 		#    shlibs.log "Already imported $LIB"

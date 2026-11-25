@@ -1,7 +1,9 @@
+shlibs.import data.array.isarray
 
 # Portable default: see declare.
 __data_array_push() {
-    shlibs.isvarname "$1" || return 2
+    [ $# -ge 1 ] || return 2
+    data.array.isarray "$1" || return 2
     local __aru_name=$1 __aru_n
     shift
     eval "__aru_n=\${${__aru_name}__a_n:-0}"

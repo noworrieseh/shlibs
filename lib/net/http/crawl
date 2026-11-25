@@ -1,3 +1,4 @@
+shlibs.import data.array.local data.array.isarray data.array.global
 
 shlibs.import net.http.parseurl net.http.parseparts net.http.resolve net.http.fetch net.http.header net.http.cleanup net.http.date net.http.parsedate
 shlibs.import net.http.verify net.http.close
@@ -5,6 +6,12 @@ shlibs.import net.http.robots net.http.robotsallow html.links
 shlibs.import data.array.clear data.array.push data.array.get data.array.length data.map.global data.map.clear data.map.has data.map.set
 shlibs.import fs.file.mtime fs.file.setmtime cmd.cat str.lower
 
+# module state: data.array arrays made once, when the module is loaded (only data.array.global and
+# data.array.local make arrays)
+for __shlibs_arr in HTTP_CRAWL_FAILURES __net_http_crawl_fo __net_http_crawl_sf __net_http_crawl_sd __net_http_crawl_rules __net_http_crawl_q __net_http_crawl_qd; do
+    data.array.isarray "$__shlibs_arr" || data.array.global "$__shlibs_arr"
+done
+unset __shlibs_arr
 data.array.clear HTTP_CRAWL_FAILURES
 
 # net.http.crawl [OPTIONS] URL [-- FETCH_OPTION...]   fetch URL and, recursively, the pages and files it
@@ -169,6 +176,7 @@ __net_http_crawl_local() {
 # __net_http_crawl_get URL DEPTH   fetch URL (DEPTH is robots for robots.txt) and save it; queue its links.
 # __net_http_crawl_saved is the saved file, or empty.
 __net_http_crawl_get() {
+    data.array.local __net_http_crawl_links
     __net_http_crawl_saved=
     __net_http_crawl_gu=$1 __net_http_crawl_gd=$2
     net.http.parseparts "$__net_http_crawl_gu" __net_http_u_scheme __net_http_u_host __net_http_u_port __net_http_u_path __net_http_u_hosthdr || return 0

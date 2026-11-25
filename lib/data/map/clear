@@ -1,18 +1,26 @@
 
+# data.map.clear NAME...   remove every key of each map NAME, keeping the maps.  Every NAME is checked
+# before anything is cleared: status 2 for no NAME or one that is not a map, 1 for a read-only map
+# (data.map.readonly), and then nothing is cleared.
+#
 # Portable default: remove every item (its value variable), the key table and the counter.
 shlibs.import data.map.common
 shlibs.import data.map.ismap
 __data_map_clear() {
-    data.map.ismap "$1" || return 2
-    eval "[ -z \"\${${1}__ro+x}\" ]" || return 1   # data.map.readonly
-    local __amc_l __amc_b __amc_n __amc_i=0
-    eval "__amc_l=\$${1}__tab __amc_n=\${${1}__n:-0}"
-    while __data_map_nextbucket __amc_l __amc_b; do
-        eval "unset ${1}__t$__amc_b"
+    [ $# -gt 0 ] || return 2
+    local __amc_m __amc_l __amc_b __amc_n __amc_i
+    for __amc_m in "$@"; do data.map.ismap "$__amc_m" || return 2; done
+    for __amc_m in "$@"; do eval "[ -z \"\${${__amc_m}__ro+x}\" ]" || return 1; done
+    for __amc_m in "$@"; do
+        __amc_i=0
+        eval "__amc_l=\$${__amc_m}__tab __amc_n=\${${__amc_m}__n:-0}"
+        while __data_map_nextbucket __amc_l __amc_b; do
+            eval "unset ${__amc_m}__t$__amc_b"
+        done
+        while [ "$__amc_i" -lt "$__amc_n" ]; do
+            eval "unset ${__amc_m}__item${__amc_i}_k ${__amc_m}__item${__amc_i}_v"
+            __amc_i=$((__amc_i + 1))
+        done
+        eval "${__amc_m}__tab= ${__amc_m}__n=0"
     done
-    while [ "$__amc_i" -lt "$__amc_n" ]; do
-        eval "unset ${1}__item${__amc_i}_k ${1}__item${__amc_i}_v"
-        __amc_i=$((__amc_i + 1))
-    done
-    eval "${1}__tab= ${1}__n=0"
 }

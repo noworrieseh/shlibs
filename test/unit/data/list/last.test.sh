@@ -1,19 +1,23 @@
 # import: data.list
+# import: data.array
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
 test_last_element() {
+    data.array.global L
     data.list.list L a b c
     data.list.last L v
     assert_eq c "$v"
 }
 
 test_a_one_element_list() {
+    data.array.global L
     data.list.list L only
     data.list.last L v
     assert_eq only "$v"
 }
 
 test_empty_list_fails_and_clears_the_variable() {
+    data.array.global L
     data.list.list L
     v=STALE
     data.list.last L v
@@ -22,11 +26,13 @@ test_empty_list_fails_and_clears_the_variable() {
 }
 
 test_prints_without_an_output_variable() {
+    data.array.global L
     data.list.list L a b
     assert_out b 'data.list.last L'
 }
 
 test_bad_arguments() {
+    data.array.global L
     data.list.list L a
     assert_rc 2 "data.list.last 'bad name'"
     assert_rc 2 "data.list.last L 'bad name'"

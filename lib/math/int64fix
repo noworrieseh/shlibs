@@ -4,8 +4,9 @@ shlibs.import data.array.length data.array.get data.array.set
 # math.int64fix ARRAYVAR   make every element of the data.array ARRAYVAR readable as a number again
 # in every shell: an element that holds -9223372036854775808 (the lowest 64-bit value, which shell
 # arithmetic can produce and store as text) becomes the expression (-9223372036854775807-1), which
-# zsh and dash read back correctly (zsh refuses the text, dash reads it as -(2^63-1)).  For tables
-# built by arithmetic, after they are built.  Status 0; 2 for a bad name or not one argument.
+# zsh reads back correctly (zsh refuses the text; dash reads a variable holding it as -2^63 but a
+# bare literal as -(2^63-1)).  For tables built by arithmetic, after they are built.  Status 0;
+# 2 for a bad name or not one argument.
 #
 # Portable default: element by element through data.array.  int64fix.bash and int64fix.zsh: one
 # expansion over the whole array.
@@ -13,6 +14,7 @@ shlibs.import data.array.length data.array.get data.array.set
 __math_int64fix() {
     [ $# -eq 1 ] || return 2
     shlibs.isvarname "$1" || return 2
+    local __mf_n __mf_i __mf_e
     data.array.length "$1" __mf_n || return 2
     __mf_i=0
     while [ "$__mf_i" -lt "$__mf_n" ]; do

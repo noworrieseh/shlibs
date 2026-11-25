@@ -1,3 +1,5 @@
+shlibs.import data.array.isarray data.array.global
+shlibs.import data.array.isarray
 
 # See sha384 for the contract.  bash 4.3+: pure bash (no external tools), first taken from bashcurl's
 # bash_crypto.sh and then rewritten for speed; byte arrays are passed by name (namerefs).
@@ -21,6 +23,7 @@ shlibs.import crypto.util crypto.hash.md_pad math.int64hex data.array.map data.a
 # Round constants K[0..79] as integers (those above 2^63 wrap to negative, which is the same bits),
 # converted once, when this file is sourced, by data.array.map with math.int64hex: zsh, which shares
 # this table (sha384.zsh), refuses a literal above 2^63 where bash wraps it.
+data.array.isarray __CRYPTO_HASH_SHA384_K || data.array.global __CRYPTO_HASH_SHA384_K
 data.array.map __CRYPTO_HASH_SHA384_K math.int64hex \
   428a2f98d728ae22 7137449123ef65cd b5c0fbcfec4d3b2f e9b5dba58189dbbc \
   3956c25bf348b538 59f111f1b605d019 923f82a4af194f9b ab1c5ed5da6d8118 \
@@ -43,6 +46,7 @@ data.array.map __CRYPTO_HASH_SHA384_K math.int64hex \
   28db77f523047d84 32caab7b40c72493 3c9ebe0a15c9bebc 431d67c49c100d4c \
   4cc5d4becb3e42b6 597f299cfc657e2a 5fcb6fab3ad6faec 6c44198c4a475817
 # The initial hash value H0..H7, the same way (shared with sha384.zsh).
+data.array.isarray __CRYPTO_HASH_SHA384_IV || data.array.global __CRYPTO_HASH_SHA384_IV
 data.array.map __CRYPTO_HASH_SHA384_IV math.int64hex cbbb9d5dc1059ed8 629a292a367cd507 9159015a3070dd17 \
   152fecd8f70e5939 67332667ffc00b31 8eb44a8768581511 db0c2e0d64f98fa7 47b5481dbefa4fa4
 
@@ -66,6 +70,7 @@ _a=_t+(_b&_c|_d&(_b|_c))\
 +((_b>>28&$(((1<<36)-1))|_b<<36)^(_b>>34&$(((1<<30)-1))|_b<<30)^(_b>>39&$(((1<<25)-1))|_b<<25)),1"
 
 __crypto_hash_sha384() { # IN OUT
+  data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
   [[ $# -eq 2 ]] || return 2
   local -n _s384_in=$1 _s384_out=$2
   # every local starts with "_" so that none can shadow the caller's IN or OUT array

@@ -65,20 +65,20 @@ test_key_is_never_executed() {
 }
 
 # Every key below must be stored, found, read back and removed exactly as given, in every
-# shell, and none of them may be executed.
-HOSTILE_KEYS=( '$HOME' '$(touch cmdsub)' '`touch backtick`' 'a b' "it's" 'say "hi"' 'back\slash'
-               'x]y' 'x[y' '-' '--' '<c>,0' '${PATH}' '~' '!' '#' '*' '@' 'a;touch semi' '(i)x' )
-
+# shell, and none of them may be executed.  Use positional parameters, not a native array: dash
+# cannot parse `HOSTILE_KEYS=(...)`.
 test_hostile_keys_round_trip() {
     data.map.declare T
     local k got
-    for k in "${HOSTILE_KEYS[@]}"; do
+    set -- '$HOME' '$(touch cmdsub)' '`touch backtick`' 'a b' "it's" 'say "hi"' 'back\slash' \
+           'x]y' 'x[y' '-' '--' '<c>,0' '${PATH}' '~' '!' '#' '*' '@' 'a;touch semi' '(i)x'
+    for k in "$@"; do
         data.map.set T "$k" "v:$k"
         data.map.get T "$k" got
         assert_eq "v:$k" "$got" "get [$k]"
         data.map.has T "$k" || fail "has [$k]"
     done
-    for k in "${HOSTILE_KEYS[@]}"; do
+    for k in "$@"; do
         data.map.delete T "$k"
         data.map.has T "$k" && fail "[$k] is still there after delete"
     done

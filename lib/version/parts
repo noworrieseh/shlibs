@@ -1,13 +1,15 @@
+shlibs.import data.array.isarray
 shlibs.import version._common
 shlibs.import data.array.clear
 shlibs.import data.array.push
 
-# version.parts VERSION ARRAY   the numbers of VERSION into the data.array.* array ARRAY (created or
+# version.parts VERSION ARRAY   the numbers of VERSION into the data.array.* array ARRAY (must exist,
 # replaced), without leading zeros and padded to at least three: 4.3 -> (4 3 0), 1.2.3.4-rc ->
 # (1 2 3 4).  The prerelease and build are version.prerelease and version.build; version.parse
 # gives every part in a data.map.
 # Status 0; 2 when VERSION is not a version (ARRAY is left alone), for a bad name or wrong arguments.
 __version_parts() {
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
     [ $# -eq 2 ] || return 2
     shlibs.isvarname "$2" || return 2
     local __vpa_c __vpa_p

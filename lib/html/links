@@ -1,8 +1,9 @@
+shlibs.import data.array.isarray
 
 shlibs.import data.array.clear data.array.push str.trim str.ltrim
 
 # html.links FILE ARRAY [BASEVAR]   the links in the HTML file FILE: the value of every href and src
-# attribute, in document order, into ARRAY (created or replaced), with the entities &amp; &lt; &gt;
+# attribute, in document order, into ARRAY (must exist, replaced), with the entities &amp; &lt; &gt;
 # &quot; &#39; &apos; decoded and the spaces around them removed.  Comments and the contents of
 # <script> and <style> are skipped (a <script src> still counts).  BASEVAR gets the href of the first
 # <base> element (empty when there is none), which is not in ARRAY: resolve the links against it.
@@ -13,6 +14,7 @@ shlibs.import data.array.clear data.array.push str.trim str.ltrim
 # linear in the size of the file.  Values are not checked: the caller resolves them (net.http.resolve)
 # and drops the schemes it does not follow (mailto:, javascript:, data:).
 __html_links() {
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
     [ $# -ge 2 ] || return 2
     shlibs.isvarname "$2" || return 2
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2

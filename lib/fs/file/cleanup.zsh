@@ -1,4 +1,15 @@
+shlibs.import data.array.isarray data.array.global
 shlibs.import data.array.push data.array.length data.array.get
+shlibs.import data.array.clear
+# module state: data.array arrays made once, when the module is loaded (only data.array.global and
+# data.array.local make arrays)
+for __shlibs_arr in __fs_file_cleanup_paths; do
+    data.array.isarray "$__shlibs_arr" || data.array.global "$__shlibs_arr"
+done
+unset __shlibs_arr
+# The paths to remove: one array for the shell, made when the module is first loaded (data.array.push
+# needs an existing array).
+data.array.clear __fs_file_cleanup_paths
 
 # fs.file.cleanup for zsh: see the default (same rules).  An EXIT trap set inside a zsh function runs
 # when that function returns, not when the script exits, so the paths are removed by a zshexit hook

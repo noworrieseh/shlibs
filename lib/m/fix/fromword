@@ -30,7 +30,7 @@ __m_fix_fromword() {
     # the OUTVAR is checked and emptied only on a failure; on success shlibs.retvar checks it
     if __m_fix_type "$1" __mfr2_b __mfr2_s; then
         case $2 in
-            '(-9223372036854775807-1)'|'(-9223372036854775807 - 1)') __mfr2_w='(-9223372036854775807-1)' ;;
+            '(-9223372036854775807-1)'|'(-9223372036854775807 - 1)') __m_fix_minword __mfr2_w ;;
             *) __m_fix_in 64 1 "$2" __mfr2_w || __mfr2_w= ;;
         esac
         if [ -n "$__mfr2_w" ] && [ "$__mfr2_b" -lt 64 ]; then

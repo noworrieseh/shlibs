@@ -63,9 +63,9 @@ call `env.with` itself. Status is COMMAND's.
 | `env.isbash3` | bash older than 4.3, the versions whose `.bash` files hand over to the default (also /bin/sh on macOS: bash 3.2) |
 | `env.issh` | the POSIX target (`SHLIBS_SHELL_INT` is sh) |
 | `env.shell [OUTVAR]` | `bash` (any version), `zsh` or `sh`: the loader's name for the shell |
-| `env.shellversion [OUTVAR]` | `$BASH_VERSION` or `$ZSH_VERSION`, as the shlibs script recorded it |
+| `env.shellversion [OUTVAR]` | `$BASH_VERSION` or `$ZSH_VERSION`, as the shlibs script recorded it; dash has no version variable, so it stores an empty string and returns 1 |
 | `env.isinteractive` | `i` in `$-` |
-| `env.islogin` | a login shell: bash's `login_shell`, zsh's `[[ -o login ]]` (islogin.zsh), or `$0` starting with `-` |
+| `env.islogin` | a login shell: bash's `login_shell` when `shopt` exists, zsh's `[[ -o login ]]` (islogin.zsh), or `$0` starting with `-`; dash has no `shopt`, so it uses only `$0` |
 | `env.istty [FD]` | FD (default 1) is a terminal |
 | `env.usecolor [FD]` | colour output: no if `NO_COLOR` is set; yes if `CLICOLOR_FORCE` is set and not 0; no if `TERM` is dumb or unset; else whether FD is a terminal |
 | `env.isci` | `CI` set and not `false`/`0`, or `JENKINS_URL`, `TEAMCITY_VERSION`, `TF_BUILD`, `CODEBUILD_BUILD_ID`, or `BUILD_ID` with `BUILD_NUMBER` |
@@ -82,7 +82,7 @@ default file has no array syntax.
 
 | function | result |
 |---|---|
-| `env.uid [OUTVAR]` | the effective uid: `$EUID` (bash, zsh; no process), else `id -u` |
+| `env.uid [OUTVAR]` | the effective uid: `$EUID` (bash, zsh; no process), else `id -u` (dash has no `$EUID`, so one process) |
 | `env.isroot` | status 0 when the uid is 0 |
 | `env.user [OUTVAR]` | `$USER`, else `$LOGNAME`, else `id -un` |
 | `env.home [OUTVAR]` | `$HOME`, else the user's home from the user database (`fs.path.expanduser "~user"`) |
@@ -94,7 +94,7 @@ default file has no array syntax.
 |---|---|---|
 | `isexported` | a child `/bin/sh` is asked for `${NAME+x}` (exact: a child sees only exported variables; one process) | `.bash` (4.4+): `${NAME@a}`, falling back to the default on 4.3; `.zsh`: `${(Pt)NAME}`; no process |
 | `names` | `export -p`, one subshell; a value holding a newline and `export X=` text can add a name | `.zsh`: `$parameters`, no process |
-| `islogin` | `$0`, then `shopt -q login_shell` | `.zsh`: `[[ -o login ]]` |
+| `islogin` | `$0`, then `shopt -q login_shell` when `shopt` exists (dash uses `$0` only) | `.zsh`: `[[ -o login ]]` |
 | `rand`, `random` | aliases of lib/rand (`SHLIBS_ALIAS`) | — |
 | all others | one file for every shell | — |
 
@@ -107,5 +107,7 @@ one `printf` when `set` is sourced) live in `set`; `unset`, `export`, `default`,
 import it. Temporaries in the default files use a per-function prefix (`__eg_`, `__eld_`, `__ewt_` ...) and
 are unset before the result is stored.
 
-Tests: `test/unit/env` (one file per module, each with `test_perf`). `env.islogin` starts a login shell of
-the kind under test (not for sh, which has no `-l`).
+Tests: `test/unit/env` (one file per module, each with `test_perf`). The `sh` target runs `/bin/dash`
+against the defaults. `env.islogin` starts a login shell of the kind under test, except under `sh`,
+where dash cannot report one; `env.shellversion` expects status 1 there, and the `env.uid` / `env.isroot`
+perf budgets allow the one `id -u` process dash needs.

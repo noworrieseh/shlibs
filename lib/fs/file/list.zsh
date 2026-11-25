@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 shlibs.import data.array.clear data.array.local
 shlibs.import data.array.push
 
@@ -16,7 +17,7 @@ __fs_file_list() {
             *)  break ;;
         esac
     done
-    shlibs.isvarname "$2" || return 2
+    data.array.isarray "$2" || return 2
     [[ -n "$1" && -d "$1" ]] || return 1
     local __fls_d=${1%/}
     data.array.local __fls_m

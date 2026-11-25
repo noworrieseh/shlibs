@@ -12,6 +12,13 @@ test_bad_arguments() {
     assert_rc 2 "str.truncate abcdef 2 '' 'bad name'"
 }
 
+test_utf8_width_is_in_characters() {
+    LC_ALL=en_US.UTF-8
+    str.truncate 'héllo wörld €' 7 '…' a; str.truncate '日本語テキスト' 5 '…' b
+    unset LC_ALL
+    assert_eq "héllo …|日本語テ…" "$a|$b"
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

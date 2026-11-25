@@ -1,7 +1,9 @@
+shlibs.import data.array.isarray
 
 # data.array.reverse NAME   reverse the array in place
 __data_array_reverse() {
-    shlibs.isvarname "$1" || return 2
+    [ $# -eq 1 ] || return 2
+    data.array.isarray "$1" || return 2
     local -a __data_array_reverse_a __data_array_reverse_b
     local __data_array_reverse_i
     eval "__data_array_reverse_a=(\"\${$1[@]}\")"

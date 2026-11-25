@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 shlibs.import data.array.clear data.array.push data.array.local data.array.length data.array.get_fast
 shlibs.import shlibs.optionenable shlibs.optiondone
@@ -28,6 +29,7 @@ shlibs.import shlibs.optionenable shlibs.optiondone
 #
 # The merge's state is in locals of __str_split (__ssm_*), which the helpers it calls see.
 __str_split() {
+    [ $# -lt 3 ] || data.array.isarray "$3" || return 2   # a data.array made by global or local
     local __sps_d=$2 __sps_p __sps_rest __sps_f __sps_n __sps_i=0 \
           __ssm_a=$3 __ssm_c= __ssm_pre= __ssm_t= __ssm_cur= __ssm_pend= __ssm_first=1
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2

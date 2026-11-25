@@ -5,17 +5,20 @@
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 
 test_empty() {
+    data.array.local A P C T
     only_pure || { assert_rc 2 "crypto.aead.gcmseal K I A P C T 2>/dev/null"; return 0; }
     h 00000000000000000000000000000000 K; h 000000000000000000000000 IV; data.array.clear A; data.array.clear P
     crypto.aead.gcmseal K IV A P C T; assert_eq 58e2fccefa7e3061367f1d57a4e7455a "$(hx T)"
 }
 test_one_block() {
+    data.array.local A C T
     only_pure || return 0
     h 00000000000000000000000000000000 K; h 000000000000000000000000 IV; data.array.clear A; h 00000000000000000000000000000000 P
     crypto.aead.gcmseal K IV A P C T
     assert_eq 0388dace60b6a392f328c2b971b2fe78 "$(hx C)"; assert_eq ab6e47d42cec13bdf53a67b21257bddf "$(hx T)"
 }
 test_aad_and_several_blocks() {
+    data.array.local C T
     only_pure || return 0
     h feffe9928665731c6d6a8f9467308308 K; h cafebabefacedbaddecaf888 IV; h feedfacedeadbeeffeedfacedeadbeefabaddad2 A
     h d9313225f88406e5a55909c5aff5269a86a7a9531534f7da2e4c303d8a318a721c3c0c95956809532fcf0e2449a6b525b16aedf5aa0de657ba637b39 P
@@ -24,6 +27,7 @@ test_aad_and_several_blocks() {
     assert_eq 5bc94fbc3221a5db94fae95ae7121a47 "$(hx T)"
 }
 test_short_last_block() {
+    data.array.local C T P
     only_pure || return 0
     # 13 bytes of data (a short block) with 20 bytes of additional data, and data-less with AAD only;
     # expected values from an independent AES-GCM implementation
@@ -36,6 +40,7 @@ test_short_last_block() {
     assert_eq "" "$(hx C)"; assert_eq 833122834979f07877f92b58628f60df "$(hx T)"
 }
 test_in_place() {
+    data.array.local A P T
     only_pure || return 0
     h 00000000000000000000000000000000 K; h 000000000000000000000000 IV; data.array.clear A; h 00000000000000000000000000000000 P
     crypto.aead.gcmseal K IV A P P T
@@ -46,7 +51,13 @@ test_bad_arguments() { only_pure || return 0; assert_rc 2 "crypto.aead.gcmseal K
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
+    data.array.local A C T
     only_pure || return 0
     h 00000000000000000000000000000000 K; h 000000000000000000000000 IV; data.array.clear A; h 00000000000000000000000000000000 P
-    assert_perf 15000 2 "crypto.aead.gcmseal K IV A P C T"   # one block (~2 ms)
+    # dash has no 64-bit words or comma expressions: GHASH is 128 eval'd bit steps per block, about
+    # 24 ms for this one-block call (measured here) against ~2 ms in the .bash/.zsh files.
+    case $TEST_SHELL in
+        sh) assert_perf 100000 2 "crypto.aead.gcmseal K IV A P C T" ;;
+        *)  assert_perf 15000 2 "crypto.aead.gcmseal K IV A P C T" ;;
+    esac
 }

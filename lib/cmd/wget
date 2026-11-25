@@ -3,6 +3,12 @@ shlibs.import net.http net.http.parseparts data.array cmd.cat cmd._helpers fs.fi
 shlibs.import net.tls.available net.tls.cabundle
 shlibs.import data.map.get data.map.equals data.map.istrue str.lower
 
+# module state: data.array arrays made once, when the module is loaded (only data.array.global and
+# data.array.local make arrays)
+for __shlibs_arr in __cmd_wget_hdrs; do
+    data.array.isarray "$__shlibs_arr" || data.array.global "$__shlibs_arr"
+done
+unset __shlibs_arr
 # cmd.wget [OPTIONS] URL   a small wget, on net.http.fetch (from bashcurl's bashwget).  Redirects are
 # followed; the body is saved under the final URL's last path part (index.html for none) in the
 # current directory, or where -O and -P say, with the server's Last-Modified time.  With -r or -m it
@@ -285,7 +291,8 @@ __cmd_wget() {
         if [ -n "$__cmd_wget_dir" ] && [ ! -d "$__cmd_wget_dir" ]; then
             mkdir -p "$__cmd_wget_dir" || { __cmd_wget_msg "cannot create directory $__cmd_wget_dir"; net.http.cleanup; return 3; }
         fi
-        cmd.cat "$HTTP_BODY" >"$__cmd_wget_dest" 2>/dev/null || { __cmd_wget_msg "cannot write $__cmd_wget_dest"; net.http.cleanup; return 3; }
+        # stderr first, in a subshell: dash ends on a failed output redirection in the main shell.
+        ( cmd.cat "$HTTP_BODY" ) 2>/dev/null >"$__cmd_wget_dest" || { __cmd_wget_msg "cannot write $__cmd_wget_dest"; net.http.cleanup; return 3; }
         if net.http.header last-modified __cmd_wget_t && net.http.parsedate "$__cmd_wget_t" __cmd_wget_t; then
             fs.file.setmtime "$__cmd_wget_dest" "$__cmd_wget_t"
         fi

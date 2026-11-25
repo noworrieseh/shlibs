@@ -1,13 +1,15 @@
 
 shlibs.import data.array.clear
+shlibs.import data.array.isarray
 shlibs.import data.array.length
 shlibs.import data.array.get
 shlibs.import data.array.push
 
-# data.list.append LIST... DST   concatenate the lists, in order, into DST (created, or replaced).
+# data.list.append LIST... DST   concatenate the lists, in order, into DST (must exist, replaced).
 # There must be at least one LIST.  Every argument but the last is a source list and the last
 # is the destination; a source may not also be the destination, because DST is cleared first
-# (status 2).  Absent sources count as empty lists.
+# (status 2).  Every source must be a list (an array, data.array rules): an absent one is status 2, and
+# the sources are checked before DST is cleared.
 __data_list_append() {
     [ $# -ge 2 ] || return 2
     __data_list_append_dst=
@@ -16,9 +18,11 @@ __data_list_append() {
     done
     __data_list_append_seen=0
     for __data_list_append_a in "$@"; do
-        shlibs.isvarname "$__data_list_append_a" || return 2
         if [ "$__data_list_append_a" = "$__data_list_append_dst" ]; then
+            shlibs.isvarname "$__data_list_append_a" || return 2
             __data_list_append_seen=$((__data_list_append_seen + 1))
+        else
+            data.array.isarray "$__data_list_append_a" || return 2
         fi
     done
     [ "$__data_list_append_seen" -eq 1 ] || return 2

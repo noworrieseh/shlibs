@@ -20,6 +20,13 @@ test_tab_and_quotes() { str.lower "Q	\"'\`" v; assert_eq "q	\"'\`" "$v"; }
 # whatever the locale does with the others.
 test_non_ascii_text_still_converts_ascii() { str.lower 'É-AB' v; assert_contains "$v" '-ab'; }
 
+test_utf8_letters() {
+    LC_ALL=en_US.UTF-8
+    str.lower 'ÑANDÚ É' a; str.lower 'ABC' b
+    unset LC_ALL
+    assert_eq "ñandú é abc" "$a $b"
+}
+
 # ---- performance ------------------------------------------------------------
 
 # bash3 and sh have no ${x,,}: the portable default converts ASCII in shell code

@@ -1,3 +1,5 @@
+shlibs.import data.array.local
+shlibs.import data.array.isarray
 
 shlibs.import crypto.hash.hmac data.bytes.fromstr data.bytes.valid data.array.clear data.array.push
 
@@ -10,6 +12,7 @@ __crypto_hash_hkdf_extract() { # SALT IKM OUT
 }
 
 __crypto_hash_hkdf_expand() { # PRK INFO OUT LEN
+    data.array.local __hkdf_block __hkdf_th
     local _prk=$1 _info=$2 _out=$3 _len=$4
     local _info_bytes _prk_bytes
     data.bytes.valid "$_info" _info_bytes || return 2
@@ -57,6 +60,7 @@ __crypto_hash_hkdf_expand() { # PRK INFO OUT LEN
 }
 
 __crypto_hash_hkdf_label() { # SECRET LABEL CONTEXT OUT LEN
+    data.array.local __hkdf_lfull __hkdf_info
     local _secret=$1 _label=$2 _ctx=$3 _out=$4 _len=$5
     local _full="tls13 $_label"
     local _ctx_bytes=""
@@ -82,7 +86,9 @@ __crypto_hash_hkdf_label() { # SECRET LABEL CONTEXT OUT LEN
 }
 
 __crypto_hash_hkdf() {
+    data.array.isarray "$5" || return 2   # a data.array made by data.array.global or data.array.local
     [ $# -eq 5 ] || return 2
+    data.array.local __hkdf_prk
     __crypto_hash_hkdf_extract "$1" "$2" __hkdf_prk || return $?
     __crypto_hash_hkdf_expand __hkdf_prk "$3" "$5" "$4"
 }

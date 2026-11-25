@@ -5,9 +5,9 @@
 # response in RESPONSE_FILE, then check the server certificate for SNI against CA_BUNDLE (PEM)
 # unless INSECURE is 1.  Status 0 ok, 1 failure (TLS_ERROR says why).  net.http.fetch -T shell uses it.
 #
-# Shell code for bash and zsh: see fetch.bash.  This default file is used by the other
-# shells, and only fails (status 2): use net.tls.openssl (openssl) there.
+# Shell code for bash and zsh: see fetch.bash; for dash/sh: see fetch.sh.  This default
+# file is used by the other shells, and only fails (status 2): use net.tls.openssl there.
 __net_tls_fetch() {
-    TLS_ERROR='the shell TLS engine needs bash or zsh'
+    TLS_ERROR='the shell TLS engine is not available in this shell'
     return 2
 }

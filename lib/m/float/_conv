@@ -6,6 +6,8 @@ shlibs.import m.float._out
 # normal, inf or nan).  Public names are aliases with KIND filled in.
 __m_flt_conv() {
     local __mfv_k=$1 __mfv_f=$2 __mfv_c __mfv_s __mfv_m __mfv_e __mfv_fo __mfv_r __mfv_p __mfv_n __mfv_x __mfv_w __mfv_b
+    __m_dec_clear "$4"     # the alias supplies KIND; dash exits on a failing shift
+    [ $# -ge 2 ] || return 2
     shift 2
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2

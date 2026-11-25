@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 # See x25519 for the contract.  bash 4.3+: pure bash (no external tools); byte arrays are passed by
 # name (namerefs).  First taken from bashcurl's bash_crypto.sh, then rewritten for speed.
@@ -177,6 +178,7 @@ CHAIN
 }
 
 __crypto_kx_x25519() { # SCALAR U OUT
+  data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
   [[ $# -eq 3 ]] || return 2
   [[ -n ${__CRYPTO_KX_X25519_STEP[0]:-} ]] || __crypto_kx_x25519_init
   local -n _x_k=$1 _x_u=$2 _x_out=$3

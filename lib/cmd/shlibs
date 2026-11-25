@@ -39,7 +39,8 @@ __cmd_shlibs() {
     # The usage text is in the shlibs script itself.  $0 is the function name in zsh.
     docopt.read "${SHLIBS_SRC:-$0}" USAGE
     # No arguments matches none of the usage patterns: show the usage, as --help does.
-    (( $# )) || set -- --help
+    # [ ] rather than (( )): dash has no arithmetic command and would run the count as a command.
+    [ $# -gt 0 ] || set -- --help
     docopt.parse "$USAGE" "$@" || return $?
 
     #data.map.print DOCOPT

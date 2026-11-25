@@ -1,3 +1,4 @@
+shlibs.import data.array.isarray
 
 # See fromhex.  bash (3.2 to 5.x): sixteen digits (eight bytes) per step, as one 64-bit number that
 # one command splits into its bytes; bash wraps a number above 2^63, which keeps the bits.  The text
@@ -6,6 +7,7 @@
 # built in a local array and assigned once, by the validated name.
 
 __data_bytes_fromhex() {
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
     [[ $# -eq 2 ]] || return 2
     shlibs.isvarname "$2" || return 2
     local __dbfh_h=${1//[[:space:]]/} __dbfh_c

@@ -5,18 +5,18 @@
 
 __data_array_slice() {
     [[ $# -eq 4 ]] || return 2
-    shlibs.isvarname "$1" || return 2
-    shlibs.isvarname "$4" || return 2
+    data.array.isarray "$1" || return 2
+    data.array.isarray "$4" || return 2     # DST: made by data.array.global or data.array.local
     local __arsl_n __arsl_s __arsl_l
     eval "__arsl_n=\${#$1[@]}"
-    __data_array_slice_int "$2" __arsl_s || return 2
+    __data_array_int "$2" __arsl_s; [ $? -lt 2 ] || return 2
     (( __arsl_s = (__arsl_s < 0 ? __arsl_n + __arsl_s : __arsl_s),
        __arsl_s = (__arsl_s < 0 ? 0 : __arsl_s),
        __arsl_s = (__arsl_s > __arsl_n ? __arsl_n : __arsl_s), 1 ))
     if [[ -z $3 ]]; then
         (( __arsl_l = __arsl_n - __arsl_s, 1 ))
     else
-        __data_array_slice_int "$3" __arsl_l || return 2
+        __data_array_int "$3" __arsl_l; [ $? -lt 2 ] || return 2
         (( __arsl_l = (__arsl_l < 0 ? __arsl_n + __arsl_l - __arsl_s : __arsl_l),
            __arsl_l = (__arsl_l < 0 ? 0 : __arsl_l),
            __arsl_l = (__arsl_s + __arsl_l > __arsl_n ? __arsl_n - __arsl_s : __arsl_l), 1 ))

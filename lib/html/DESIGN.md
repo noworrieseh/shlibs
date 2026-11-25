@@ -22,3 +22,8 @@ One file per function, for every shell.
   `srcset`, CSS `url()`, `<object data>`, `<meta http-equiv=refresh>`.
 - **Values are not checked or resolved**: the caller resolves them with `net.http.resolve` against the
   page's URL (or BASEVAR) and drops the schemes it does not follow.
+
+## Tests
+
+`test/unit/html/links.test.sh`, all shells. The `sh` target runs `/bin/dash` against the one default
+file; all cases pass.

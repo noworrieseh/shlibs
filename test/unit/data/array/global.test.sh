@@ -1,4 +1,5 @@
 # import: data.array
+. "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
 test_creates_with_values() {
     data.array.global G a 'b c' ''
@@ -40,4 +41,11 @@ test_perf() {
         *) _budget=250 ;;
     esac
     assert_perf "$_budget" 200 'data.array.global PG 1 2 3; data.array.undeclare PG' 'global + undeclare'
+}
+
+test_argument_count() {
+    data.array.global ac_A
+    data.array.fill ac_A a b
+    assert_rc 2 'data.array.global' "too few"
+    assert_eq "a|b|" "$(contents ac_A)" "unchanged"
 }

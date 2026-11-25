@@ -1,6 +1,7 @@
 # import: net.requests
 # import: data.map
 # import: json
+# import: data.array
 . "$TEST_ROOT/test/support/requests.sh"
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 
@@ -77,7 +78,6 @@ test_https_certificate_errors() {
     net.requests.get -k "$(rq_s /)" r; assert_eq 0 $?
 }
 test_https_shell_engine_keeps_the_connection() {
-    case $TEST_SHELL in bash|bash3|zsh) ;; *) skip_on "$TEST_SHELL" "the shell TLS engine needs bash or zsh" && return 0 ;; esac
     need_https && return 0
     net.requests.session S -E shell -C ca.pem
     net.requests.get -s S "$(rq_s /)" r; assert_eq 0 $?; body; assert_eq 'hello from bashcurl tests' "$v"

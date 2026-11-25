@@ -113,7 +113,14 @@ has the same name as yours, will meet.
 - Arrays: **`array.local A`** gives an array that belongs to the function (then fill it with
   `array.push`). It is a real local in bash (3.2 on) and zsh. POSIX sh has no arrays, so there it is a
   global array, emptied on each call. **`array.global A [VALUE...]`** gives one that outlives the
-  function.
+  function. These two are the only functions that create an array.
+  - Every other function that takes an array, in any module, refuses a name that isn't one (status 2):
+    `data.array.fill`, `data.array.clear`, and output arrays such as `str.split "$s" , parts` or
+    `fs.file.glob '*.txt' files`. Declare the output array first, in the function that uses it:
+    `data.array.local parts; str.split "$s" , parts`. This keeps results out of the global namespace
+    (a function cannot make a local for its caller) and turns a typo into an error.
+  - Module state that must outlive a call is created once, when the module loads, with
+    `data.array.isarray A || data.array.global A`, then emptied with `data.array.clear` on each use.
 - Constants set once when a module loads (`__as_RS`) are fine. Variables that change between calls are
   not.
 
@@ -300,6 +307,7 @@ A module is one public function, `lib.func`, in `lib/<lib>/<func>`.
 - [ ] every `shlibs.import` at the top, before the functions that use it
 - [ ] public names everywhere; `__` only where there is no alias
 - [ ] no shell-only syntax outside `.bash`/`.zsh` files; `array.*` and `data.map.*` for arrays and maps
+- [ ] output arrays declared by the caller (`data.array.local`); only `global`/`local` create arrays
 - [ ] `local` for working values, prefixed in functions that take variable names; no shared globals
 - [ ] output variable last and optional; names checked; status 0/1/2; output variable emptied on 1
 - [ ] no `eval` of caller text; expansions quoted

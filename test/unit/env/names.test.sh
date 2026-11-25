@@ -1,8 +1,10 @@
 # import: env.names
 # import: data.array.join
 # import: data.array.length
+# import: data.array
 
 test_exported_only() {
+    data.array.global N
     export SHLIBS_TEST_EXPORTED=1
     SHLIBS_TEST_PLAIN=1
     env.names N
@@ -19,6 +21,7 @@ test_bad_name() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
+    data.array.global N
     case $TEST_SHELL in zsh) _b=500 ;; *) _b=10000 ;; esac
     assert_perf "$_b" 20 'env.names N'
 }

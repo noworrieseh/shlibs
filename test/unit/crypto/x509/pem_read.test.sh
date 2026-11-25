@@ -8,6 +8,7 @@ small_pem() {
 }
 
 test_blocks() {
+    data.array.global X
     only_pure || return 0
     small_pem
     crypto.x509.pem_read small.pem X; assert_eq 0 $? "$X509_ERROR"
@@ -16,6 +17,7 @@ test_blocks() {
     assert_eq "414243 41424344 4142434445464748494a4b4c4d4e4f5051" "$s"
 }
 test_invalid() {
+    data.array.global X
     only_pure || return 0
     printf -- '-----BEGIN CERTIFICATE-----\nQU=DQUJD\n-----END CERTIFICATE-----\n' >bad.pem
     crypto.x509.pem_read bad.pem X; assert_eq 1 $?
@@ -34,12 +36,10 @@ test_bad_arguments() {
 # containing it (how a CA bundle is searched without decoding it)
 test_needles() {
     only_pure || return 0
-    local -a B N
+    data.array.local B N
     local n0 n1 n2
-    xh 4445464748494a B
+    h 4445464748494a B
     __crypto_x509_b64_needles B N
-    # an internal function: in sh it writes a native array, which data.array.* there reads as a proxy
-    [ "$TEST_SHELL" != sh ] || __crypto_na_out N N
     data.array.get N 0 n0; data.array.get N 1 n1; data.array.get N 2 n2
     assert_nonempty "$n0$n1$n2"
     case QUJDREVGR0hJSktMTU5PUFE= in *"$n0"*|*"$n1"*|*"$n2"*) : ;; *) fail "no needle found" ;; esac
@@ -48,6 +48,7 @@ test_needles() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
+    data.array.global X
     only_pure || return 0
     have_openssl || return 0
     make_certs

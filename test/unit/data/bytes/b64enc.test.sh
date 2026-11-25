@@ -3,10 +3,10 @@
 # import: data.bytes.read
 # import: data.array
 
-enc() { data.bytes.fromstr "$1" A; data.bytes.b64enc A v; assert_eq "$2" "$v" "[$1]"; }
+enc() { data.array.isarray A || data.array.global A; data.bytes.fromstr "$1" A; data.bytes.b64enc A v; assert_eq "$2" "$v" "[$1]"; }
 test_rfc4648_vectors() { enc '' ''; enc f Zg==; enc fo Zm8=; enc foo Zm9v; enc foob Zm9vYg==; enc fooba Zm9vYmE=; enc foobar Zm9vYmFy; }
 test_binary() { data.array.declare A 0 255 254 0; data.bytes.b64enc A v; assert_eq AP/+AA== "$v"; }
-test_matches_base64() { head -c 100 /dev/urandom >rnd; want=$(base64 <rnd | tr -d '\n'); data.bytes.read rnd A; data.bytes.b64enc A v; assert_eq "$want" "$v"; }
+test_matches_base64() { data.array.global A; head -c 100 /dev/urandom >rnd; want=$(base64 <rnd | tr -d '\n'); data.bytes.read rnd A; data.bytes.b64enc A v; assert_eq "$want" "$v"; }
 test_bad_arguments() { data.array.declare B 300; assert_rc 2 "data.bytes.b64enc B"; }
 
 # ---- performance ------------------------------------------------------------

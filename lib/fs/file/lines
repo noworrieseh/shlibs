@@ -1,15 +1,17 @@
+shlibs.import data.array.isarray
 shlibs.import data.array.clear
 shlibs.import data.array.push
 
 # fs.file.lines FILE ARRAY
 #
-# The lines of FILE (`-` for stdin) into the data.array.* array ARRAY (created, or emptied first), without
+# The lines of FILE (`-` for stdin) into the data.array.* array ARRAY (must exist, emptied first), without
 # their newlines; a last line with no newline is kept, an empty file gives an empty data.array.
 # Status 0; 1 for an empty FILE name, a missing or unreadable file, or a directory; 2 for a bad ARRAY.
 #
 # Portable default (bash 3, zsh, sh): a read loop with one data.array.push per line.  bash 4 uses mapfile
 # (lines.bash).
 __fs_file_lines() {
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
     [ -n "$1" ] || return 1
     shlibs.isvarname "$2" || return 2
     if [ "$1" != - ]; then

@@ -1,8 +1,10 @@
+shlibs.import data.array.isarray
 
 shlibs.import data.array.fill
+shlibs.import data.array.global
 
-# data.array.map NAME FUNC [VALUE...]   make NAME hold FUNC applied to each VALUE, in order (created,
-# or replaced if it exists), e.g. data.array.map K math.int64hex 428a2f98d728ae22 7137449123ef65cd.
+# data.array.map NAME FUNC [VALUE...]   make NAME hold FUNC applied to each VALUE, in order (an
+# existing data.array, replaced), e.g. data.array.map K math.int64hex 428a2f98d728ae22 7137449123ef65cd.
 # FUNC is called as FUNC VALUE OUTVAR, the OUTVAR convention of the library's value functions; it
 # may be a public name (math.int64hex: aliases are not expanded when a name is called from a
 # variable, so a dotted name is called as its function, __math_int64hex) or any function name.  To
@@ -31,11 +33,13 @@ __data_array_map_func() {
 
 __data_array_map() {
     [ $# -ge 2 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    data.array.isarray "$1" || return 2     # made by data.array.global or data.array.local
     __data_array_map_func "$2" || return 2
     # the working array is named after NAME, so a FUNC that itself maps into another array is safe
     local __arm_name=$1 __arm_f=$__data_array_map_f __arm_t=__data_array_map_t_$1 __arm_v __arm_n=0 __arm_i=0
     shift 2
+    # the working array: made once per NAME, then emptied on each call
+    data.array.isarray "$__arm_t" || data.array.global "$__arm_t"
     data.array.fill "$__arm_t"
     while [ $# -gt 0 ]; do
         __arm_v=

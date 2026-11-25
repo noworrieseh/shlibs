@@ -1,4 +1,5 @@
 # import: data.array
+# import: data.map
 # import: shlibs.compat
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
@@ -55,6 +56,36 @@ test_bad_arguments_are_rejected() {
 test_works_under_shlibs_compat() {
     f() { data.array.declare a p q; data.array.set a 1 Q; data.array.set a 2 r; contents a; }
     assert_out "p|Q|r|" 'shlibs.compat f'
+}
+
+# a name that is not an array (a scalar, a map, nothing) is refused with status 2 and left alone, as in
+# every shell; data.map.* refuses a non-map the same way
+test_not_an_array_is_status_2() {
+    data.array.isarray naa_src || data.array.global naa_src 1
+    naa_s=keep; data.map.ismap naa_m || data.map.global naa_m; data.map.set naa_m 0 zero
+    assert_rc 2 'data.array.set naa_s 0 v' "scalar"
+    assert_eq keep "$naa_s" "scalar unchanged"
+    assert_rc 2 'data.array.set naa_m 0 v' "map"
+    data.map.get naa_m 0 naa_v; assert_eq zero "$naa_v" "map unchanged"
+    assert_rc 2 'data.array.set naa_unset 0 v' "unset"
+}
+
+ix_reset() { data.array.isarray ix_A || data.array.global ix_A; data.array.fill ix_A a b c d e f g h i j; }
+
+test_index_forms() {
+    ix_reset; data.array.set ix_A 08 X;  assert_eq "a|b|c|d|e|f|g|h|X|j|" "$(contents ix_A)" "08"
+    ix_reset; data.array.set ix_A -0 X;  assert_eq "X|b|c|d|e|f|g|h|i|j|" "$(contents ix_A)" "-0"
+    ix_reset; data.array.set ix_A 010 X; assert_eq "a|b|c|d|e|f|g|h|i|j|X|" "$(contents ix_A)" "010 is 10: appends"
+    ix_reset; assert_rc 1 'data.array.set ix_A 99999999999999999999 X' "huge"
+    assert_rc 1 'data.array.set ix_A -99999999999999999999 X' "-huge"
+    assert_eq "a|b|c|d|e|f|g|h|i|j|" "$(contents ix_A)" "unchanged"
+    assert_rc 2 "data.array.set ix_A 0x1 X"
+}
+test_argument_count() {
+    ix_reset
+    assert_rc 2 'data.array.set ix_A 0' "no VALUE"
+    assert_rc 2 'data.array.set ix_A 0 x y' "extra"
+    assert_eq "a|b|c|d|e|f|g|h|i|j|" "$(contents ix_A)" "unchanged"
 }
 
 # ---- performance ------------------------------------------------------------

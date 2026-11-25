@@ -4,6 +4,12 @@ shlibs.import cmd._helpers net.tls.available net.tls.cabundle
 shlibs.import str.lower str.words
 shlibs.import data.map.get data.map.equals data.map.istrue
 
+# module state: data.array arrays made once, when the module is loaded (only data.array.global and
+# data.array.local make arrays)
+for __shlibs_arr in __cmd_curl_hdrs; do
+    data.array.isarray "$__shlibs_arr" || data.array.global "$__shlibs_arr"
+done
+unset __shlibs_arr
 # cmd.curl [OPTIONS] URL   a small curl, on net.http.fetch (from bashcurl).  Messages go to stderr as
 # "cmd.curl: ..." (a usage error is docopt's message: "docopt: ...").
 #
@@ -98,6 +104,7 @@ __cmd_curl_urlencode_bytes() {
 
 # __cmd_curl_body MODE VALUE   add one -d style part to the body file
 __cmd_curl_body() {
+    data.array.local __cmd_curl_bytes
     if [ -z "$__cmd_curl_data" ]; then
         cmd.mktemp --var __cmd_curl_data -p "" cmd-curl.XXXXXXXXXX || { __cmd_curl_err 'could not create request body file'; return 1; }
     fi
@@ -366,13 +373,14 @@ __cmd_curl() {
             return ;;
     esac
     if [ -n "$__cmd_curl_jar" ] && [ ! -e "$__cmd_curl_jar" ]; then
-        printf '# Netscape HTTP Cookie File\n' >"$__cmd_curl_jar" 2>/dev/null || { __cmd_curl_err "cannot write cookie jar $__cmd_curl_jar"; __cmd_curl_finish 1; return; }
+        # stderr first, in a subshell: dash ends on a failed output redirection in the main shell.
+        ( printf '# Netscape HTTP Cookie File\n' ) 2>/dev/null >"$__cmd_curl_jar" || { __cmd_curl_err "cannot write cookie jar $__cmd_curl_jar"; __cmd_curl_finish 1; return; }
     fi
     __cmd_curl_dumptarget=
     [ "$__cmd_curl_dumpf" = - ] || __cmd_curl_dumptarget=$__cmd_curl_dumpf
     if [ "$__cmd_curl_fail" = 1 ] && [ "$HTTP_STATUS" -ge 400 ]; then
         __cmd_curl_err "HTTP response code $HTTP_STATUS"
-        __cmd_curl_dump || { __cmd_curl_err "cannot write $__cmd_curl_dumpf"; __cmd_curl_finish 1; return; }
+        ( __cmd_curl_dump ) 2>/dev/null || { __cmd_curl_err "cannot write $__cmd_curl_dumpf"; __cmd_curl_finish 1; return; }
         __cmd_curl_writeout
         __cmd_curl_finish 22
         return
@@ -390,16 +398,17 @@ __cmd_curl() {
         esac
         __cmd_curl_target=$__cmd_curl_rn
     fi
-    __cmd_curl_dump || { __cmd_curl_err "cannot write $__cmd_curl_dumpf"; __cmd_curl_finish 1; return; }
+    ( __cmd_curl_dump ) 2>/dev/null || { __cmd_curl_err "cannot write $__cmd_curl_dumpf"; __cmd_curl_finish 1; return; }
     if [ "$__cmd_curl_target" != /dev/stdout ]; then
-        : >"$__cmd_curl_target" 2>/dev/null || { __cmd_curl_err "cannot write $__cmd_curl_target"; __cmd_curl_finish 1; return; }
+        ( : ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_err "cannot write $__cmd_curl_target"; __cmd_curl_finish 1; return; }
     fi
+    # The output commands run in a subshell with stderr first for the same dash redirection rule.
     if [ "$__cmd_curl_head" = 1 ]; then
-        __cmd_curl_headers_out >"$__cmd_curl_target"
+        ( __cmd_curl_headers_out ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_err 'failed writing response output'; __cmd_curl_finish 1; return; }
     elif [ "$__cmd_curl_include" = 1 ]; then
-        { __cmd_curl_headers_out; cmd.cat "$HTTP_BODY"; } >"$__cmd_curl_target" || { __cmd_curl_err 'failed writing response output'; __cmd_curl_finish 1; return; }
+        ( __cmd_curl_headers_out; cmd.cat "$HTTP_BODY" ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_err 'failed writing response output'; __cmd_curl_finish 1; return; }
     else
-        cmd.cat "$HTTP_BODY" >"$__cmd_curl_target" || { __cmd_curl_err 'failed writing response output'; __cmd_curl_finish 1; return; }
+        ( cmd.cat "$HTTP_BODY" ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_err 'failed writing response output'; __cmd_curl_finish 1; return; }
     fi
     __cmd_curl_writeout
     __cmd_curl_finish 0

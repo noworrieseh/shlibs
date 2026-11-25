@@ -22,7 +22,15 @@ __shlibs_cfgname() {
         *.*) ;;
         *) return 2 ;;
     esac
-    __shlibs_cfg_n=${1//./_}
+    local __shlibs_cfg_rest=$1
+    __shlibs_cfg_n=
+    # POSIX: dots to underscores, without a subprocess
+    while :; do
+        case $__shlibs_cfg_rest in
+            *.*) __shlibs_cfg_n=${__shlibs_cfg_n}${__shlibs_cfg_rest%%.*}_; __shlibs_cfg_rest=${__shlibs_cfg_rest#*.} ;;
+            *) __shlibs_cfg_n=${__shlibs_cfg_n}${__shlibs_cfg_rest}; break ;;
+        esac
+    done
 }
 
 # __shlibs_cfgknown KEY: status 0 if KEY was declared

@@ -3,8 +3,10 @@
 # import: fs.file.read
 # import: data.array.declare
 # import: data.array.join
+# import: data.array
 
 test_roundtrip() {
+    data.array.global B
     data.array.declare A one '' '  three '
     fs.file.writelines f A
     fs.file.read f s
