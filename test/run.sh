@@ -28,7 +28,7 @@
 #              agent's harness started without run.sh, or a run of yours still wanted, would be
 #              stopped too.  Without -o, run.sh touches no process but its own
 #
-# Tests live in test/unit/<module>/<function>.test.sh, benchmarks in test/bench;
+# Tests live in test/unit/<library>/[<package>/...]<function>.test.sh, benchmarks in test/bench;
 # see "Testing" in AGENTS.md.
 # Exit status: 0 when nothing failed (expected failures do not count), 1 otherwise.
 # Written for bash 3.2+ so it runs under the system bash.
@@ -86,27 +86,28 @@ else
 fi
 
 # ---- which test files ------------------------------------------------------
+# unit_files DIR: every test file under DIR, at any depth, sorted, in UNIT_FILES
+unit_files() {
+    local f
+    UNIT_FILES=()
+    while IFS= read -r f; do UNIT_FILES+=("$f"); done < <(find "$1" -name '*.test.sh' -type f | LC_ALL=C sort)
+}
+
 # select_files SELECTOR: the files it names, in MATCHED (status 1 when there are none)
 select_files() {
-    local sel=$1 mod rest sub func f
+    local sel=$1 path f
     local -a matches
     MATCHED=()
     if [ "$BENCH" -eq 1 ]; then
         case $sel in */*) matches=("$sel") ;; *) matches=("test/bench/$sel.bench.sh") ;; esac
     else
-        mod=${sel%%.*}
-        if [ "$mod" = "$sel" ]; then
-            matches=(test/unit/"$mod"/*.test.sh test/unit/"$mod"/*/*.test.sh)
+        # dots are directories, as in lib/: net.http.url.parse is test/unit/net/http/url/parse.test.sh,
+        # and a directory (net.http) selects every test file under it, at any depth
+        path=test/unit/${sel//.//}
+        if [ -d "$path" ]; then
+            unit_files "$path"; matches=("${UNIT_FILES[@]}")
         else
-            rest=${sel#*.}
-            if [ -d "test/unit/$mod/$rest" ]; then
-                matches=(test/unit/"$mod"/"$rest"/*.test.sh)
-            else
-                case $rest in
-                    *.*) sub=${rest%.*}; func=${rest##*.}; matches=(test/unit/"$mod"/"$sub"/"$func".test.sh) ;;
-                    *)   matches=(test/unit/"$mod"/"$rest".test.sh) ;;
-                esac
-            fi
+            matches=("$path.test.sh")
         fi
     fi
     for f in "${matches[@]}"; do [ -f "$f" ] && MATCHED+=("$f"); done
@@ -118,7 +119,7 @@ if [ $# -eq 0 ]; then
     if [ "$BENCH" -eq 1 ]; then
         for f in test/bench/*.bench.sh; do [ -f "$f" ] && FILES+=("$f"); done
     else
-        for f in test/unit/*/*.test.sh test/unit/*/*/*.test.sh; do [ -f "$f" ] && FILES+=("$f"); done
+        unit_files test/unit; FILES=("${UNIT_FILES[@]}")
     fi
 else
     for sel in "$@"; do

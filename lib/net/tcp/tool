@@ -9,7 +9,7 @@ shlibs.setting net.tcp.tool auto 'the program that makes TCP connections where t
 # is installed), or one of them.  Status 1 when it is not installed, with the reason in TCP_ERROR ("nc,
 # ncat or socat is required", "ncat is required"); 2 for a bad option, setting or argument.
 #
-# POSIX sh has no sockets, so this is what lib/net connects with there (net.tcp.exchange, net.requests),
+# POSIX sh has no sockets, so this is what lib/net connects with there (net.tcp.exchange, net.http.requests),
 # and in every shell where a time limit needs a process.  What each needs:
 #   nc HOST PORT, ncat HOST PORT   -c becomes -w with whole seconds, rounded up (nc applies it to reads
 #                                  after the request as well).  BSD and GNU nc and Nmap's ncat read the

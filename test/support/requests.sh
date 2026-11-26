@@ -1,4 +1,4 @@
-# (not a test) helpers for the lib/net/requests tests; they use python3 (and openssl for https), and
+# (not a test) helpers for the lib/net/http/requests tests; they use python3 (and openssl for https), and
 # the tests skip without them.
 #
 #   rq_server             start test/support/requests_server.py (keep-alive), port in RQ_PORT

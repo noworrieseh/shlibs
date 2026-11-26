@@ -1,0 +1,26 @@
+shlibs.import net.tcp.sleepsecs
+
+# net.tcp.watchdog.start PID SECONDS FLAGFILE VAR   a watchdog for a time limit: a background process
+# that, after SECONDS (a decimal), creates FLAGFILE and kills PID (a helper's supervisor: the reads
+# from its connection end).  VAR gets its handle, "WATCHPID SLEEPPIDFILE"; net.tcp.watchdog.stop
+# HANDLE ends it early, its sleep too.  The caller tells a time-out from another failure by FLAGFILE.
+# Status 0; 2 for bad arguments.  The same idea as __net_tcp_limited in deadline, for a process that
+# outlives one exchange.  The subshell execs sh: a zsh subshell that ends with `exit` runs the
+# script's zshexit hooks, and fs.file.cleanup's would remove the caller's temporary directory.
+#
+# No trap: a caller that traps TERM (a test harness does) passes its handler to the forked child until
+# it execs, and a TERM that lands in that moment is caught there and lost with the exec.  So stop
+# uses SIGKILL, which nothing catches, and kills the sleep by the pid it wrote to SLEEPPIDFILE.
+__net_tcp_watchdog_start() {
+    [ $# -eq 4 ] || return 2
+    shlibs.isvarname "$4" || return 2
+    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    local __ntwS_s
+    net.tcp.sleepsecs "$2" __ntwS_s || __ntwS_s=$2      # whole seconds where sleep takes no fractions
+    rm -f "$3.sleep"
+    (
+        exec sh -c 'sleep "$1" & echo "$!" >"$2.sleep"; wait "$!"; rm -f "$2.sleep"; : >"$2"; kill "$3" 2>/dev/null' \
+            shlibs-tcp-watchdog "$__ntwS_s" "$3" "$1"
+    ) >/dev/null 2>&1 &
+    eval "$4=\"\$! \$3.sleep\""
+}

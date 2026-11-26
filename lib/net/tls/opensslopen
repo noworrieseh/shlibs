@@ -1,0 +1,48 @@
+shlibs.import net.tcp.helper.open
+
+# net.tls.opensslopen [-k] [-C CAFILE] [-x PROXY_HOST:PORT] HOST PORT PREFIX HANDLEVAR   a kept TLS
+# connection to HOST:PORT through openssl s_client -quiet, run as a helper (net.tcp.helper.open:
+# HANDLEVAR gets "RFD WFD PID PREFIX"; write requests on WFD, read responses on RFD, end it with
+# net.tcp.helper.close).  The server name is sent (not for an IPv4 address); the certificate is
+# checked by openssl (-verify_return_error, and -verify_hostname or -verify_ip) against its trust
+# store or CAFILE, unless -k; -x connects through an HTTP proxy (CONNECT).  The handshake happens
+# when the first request is written: a failed connect or check shows as no response, with openssl's
+# reasons in PREFIX.err.  s_client has no connect time limit: net.tls.handshakewatch is one.  Status
+# 1 when openssl is not installed or the helper cannot start, 2 for bad arguments.
+# net.tls.openssl is the one-request form, with the checks for LibreSSL's s_client.
+__net_tls_opensslopen() {
+    local __ntoo_oi=$OPTIND __ntoo_o __ntoo_k=0 __ntoo_ca= __ntoo_x= __ntoo_ip=0
+    OPTIND=1
+    while getopts ":kC:x:" __ntoo_o; do
+        case $__ntoo_o in
+            k) __ntoo_k=1 ;;
+            C) __ntoo_ca=$OPTARG ;;
+            x) __ntoo_x=$OPTARG ;;
+            *) OPTIND=$__ntoo_oi; return 2 ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+    OPTIND=$__ntoo_oi
+    [ $# -eq 4 ] || return 2
+    shlibs.isvarname "$4" || return 2
+    command -v openssl >/dev/null 2>&1 || return 1
+    local __ntoo_h=$1 __ntoo_p=$2 __ntoo_d=$3 __ntoo_v=$4
+    case $__ntoo_h in
+        *[!0123456789.]*|.*|*.|*..*) ;;
+        *.*.*.*) __ntoo_ip=1 ;;
+    esac
+    # the arguments go in the positional parameters, the one list every shell has
+    set -- s_client -quiet -connect "$__ntoo_h:$__ntoo_p"
+    [ "$__ntoo_ip" = 1 ] || set -- "$@" -servername "$__ntoo_h"
+    if [ "$__ntoo_k" = 0 ]; then
+        set -- "$@" -verify_return_error
+        if [ "$__ntoo_ip" = 1 ]; then
+            set -- "$@" -verify_ip "$__ntoo_h"
+        else
+            set -- "$@" -verify_hostname "$__ntoo_h"
+        fi
+        [ -z "$__ntoo_ca" ] || set -- "$@" -CAfile "$__ntoo_ca"
+    fi
+    [ -z "$__ntoo_x" ] || set -- "$@" -proxy "$__ntoo_x"
+    net.tcp.helper.open "$__ntoo_d" "$__ntoo_v" openssl "$@"
+}

@@ -1,0 +1,23 @@
+shlibs.import data.map.ismap data.map.get data.map.set
+
+# net.tls.check.kill CHECKS   end the background checks of CHECKS that are still running, without a
+# result (a client that closes does not wait for them).  The chains stay remembered only when no
+# check was pending.  Status 0; 2 for a bad CHECKS.
+__net_tls_check_kill() {
+    local __ntck_jobs __ntck_l
+    [ $# -eq 1 ] || return 2
+    shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
+    data.map.get "$1" jobs __ntck_jobs
+    [ -n "$__ntck_jobs" ] || return 0
+    while IFS= read -r __ntck_l; do
+        [ -n "$__ntck_l" ] || continue
+        kill "${__ntck_l%% *}" 2>/dev/null
+        wait "${__ntck_l%% *}" 2>/dev/null
+        rm -f "${__ntck_l#* }"
+    done <<__NTCK_EOF__
+$__ntck_jobs
+__NTCK_EOF__
+    data.map.set "$1" jobs ''
+    data.map.set "$1" chains ''
+    return 0
+}

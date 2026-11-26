@@ -1,0 +1,29 @@
+# An HTTP/1.1 client designed after Python's requests (see DESIGN.md): sessions that keep their
+# connections open between requests, responses as maps.  net.http.client is the curl-style client.
+
+shlibs.log "Entered"
+
+shlibs.import net.http.requests.session
+shlibs.import net.http.requests.close
+shlibs.import net.http.requests.request
+shlibs.import net.http.requests.get
+shlibs.import net.http.requests.post
+shlibs.import net.http.requests.put
+shlibs.import net.http.requests.patch
+shlibs.import net.http.requests.delete
+shlibs.import net.http.requests.head
+shlibs.import net.http.requests.options
+shlibs.import net.http.requests.text
+shlibs.import net.http.requests.json
+shlibs.import net.http.requests.header
+shlibs.import net.http.requests.ok
+shlibs.import net.http.requests.raiseforstatus
+shlibs.import net.http.requests.save
+shlibs.import net.http.requests.release
+shlibs.import net.http.requests.cookie
+shlibs.import net.http.requests.loadcookies
+shlibs.import net.http.requests.savecookies
+shlibs.import net.http.requests.verify
+shlibs.import net.http.requests.crawl
+
+shlibs.log "Done"

@@ -32,7 +32,7 @@ __net_tls_sendbytes() {
   local __nls_r __nls_w __nls_p __nls_x
   __net_tcp_sh_parse "$1" __nls_r __nls_w __nls_p __nls_x || return 2
   # A close_notify (or a final request) can land after the peer has closed its socket.  Ignore SIGPIPE
-  # in the writing process, as lib/net/requests does, so that does not terminate the caller's shell.
+  # in the writing process, as lib/net/http/requests does, so that does not terminate the caller's shell.
   ( trap '' PIPE; data.bytes.write "$2" ) >&"$__nls_w" 2>/dev/null
 }
 
@@ -151,7 +151,7 @@ __net_tls_record_decrypt() { # KEY IV SEQ HEADER CT TAG OUT_CONTENT OUT_TYPE OK
   return 0
 }
 
-# __net_tls_sh_remap HANDLE OUTVAR   move the connection's descriptors off 4 and 5: net.http's
+# __net_tls_sh_remap HANDLE OUTVAR   move the connection's descriptors off 4 and 5: net.http.client's
 # response parser opens files on those two descriptors and closes them, which would otherwise close
 # the kept connection in the middle of a request.  The connector helper and its FIFOs are unchanged;
 # only TLS's copies move, to descriptors from 3, 6, 7, 8 and 9 that are not already open.
@@ -401,7 +401,7 @@ __net_tls_open_impl() {
     TLS_ERROR="failed to connect to $host:$port"
     return 1
   fi
-  # net.tcp.open may hand back descriptors 4 or 5, which net.http's response parser uses and closes.
+  # net.tcp.open may hand back descriptors 4 or 5, which net.http.client's response parser uses and closes.
   __net_tls_sh_remap "$_to_fd" _to_fd || {
     net.tcp.close "$_to_fd"
     TLS_ERROR="failed to connect to $host:$port"

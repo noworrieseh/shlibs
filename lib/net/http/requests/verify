@@ -1,0 +1,27 @@
+
+shlibs.import data.map.get data.map.set net.tls.check.wait net.http.requests._core
+
+# net.http.requests.verify SESSION   wait for the certificate checks that SESSION's -B started in the
+# background (the shell TLS engine), and say whether they passed: status 0 when all did (or none
+# was pending), 1 when one failed, with "certificate check failed: REASON" in the session's error
+# (data.map.get SESSION error).  After a failure the session's TLS connection is closed and the
+# chains it had counted as checked are forgotten (net.tls.check.wait), so the next request checks
+# again; responses that came over that connection must not be trusted.  Responses made while a
+# check was pending have unverified=1.  2 when SESSION is not a session.
+__net_http_requests_verify() {
+    local __nrq_vf_c __nrq_vf_keys __nrq_vf_k __nrq_vf_e
+    [ $# -eq 1 ] || return 2
+    __net_http_requests_istype "$1" session || return 2
+    data.map.set "$1" error ''
+    net.tls.check.wait "${1}__tls" __nrq_vf_e && return 0
+    data.map.set "$1" error "$__nrq_vf_e"
+    data.map.get "$1" conns __nrq_vf_keys
+    while IFS= read -r __nrq_vf_k; do
+        case $__nrq_vf_k in tls\|*) ;; *) continue ;; esac
+        data.map.get "$1" "conn:$__nrq_vf_k" __nrq_vf_c
+        [ -z "$__nrq_vf_c" ] || __net_http_requests_dropconn "$1" "$__nrq_vf_k" "$__nrq_vf_c"
+    done <<__NRQ_EOF__
+$__nrq_vf_keys
+__NRQ_EOF__
+    return 1
+}

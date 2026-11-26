@@ -1,0 +1,9 @@
+
+shlibs.import net.http.requests._core
+
+# net.http.requests.patch [OPTIONS] URL RESPVAR   requests.patch(url, ...): net.http.requests.request PATCH, with the
+# same options and response map.  The body comes from -d, -j or -f.
+__net_http_requests_patch() {
+    [ $# -ge 2 ] || return 2
+    __net_http_requests_main PATCH "$@"
+}

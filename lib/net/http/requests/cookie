@@ -1,0 +1,11 @@
+
+shlibs.import net.http.cookie.get net.http.requests._util
+
+# net.http.requests.cookie SESSION NAME [OUTVAR]   session.cookies.get(NAME): the value of the cookie NAME
+# in SESSION's jar (for any domain and path; the first found), in OUTVAR or printed.  Status 1
+# when there is none (OUTVAR is emptied), 2 when SESSION is not a session or for a bad OUTVAR.
+__net_http_requests_cookie() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    __net_http_requests_istype "$1" session || return 2
+    net.http.cookie.get "${1}__ck" "$2" ${3:+"$3"}
+}

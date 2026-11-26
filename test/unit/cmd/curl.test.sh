@@ -41,7 +41,7 @@ test_docopt_command_line() {
     assert_contains "$OUT" 'cmd.curl 1.0' "a caller's docopt.var does not matter"
 }
 # --tls shell without --cacert or -k finds a CA bundle (here $CURL_CA_BUNDLE), so the request reaches
-# the engine instead of stopping at net.http.fetch's "found no CA bundle"
+# the engine instead of stopping at net.http.client.fetch's "found no CA bundle"
 test_shell_tls_finds_a_ca_bundle() {
     : >ca.pem; CURL_CA_BUNDLE=$PWD/ca.pem
     run "cmd.curl --tls shell https://127.0.0.1:1/"; unset CURL_CA_BUNDLE

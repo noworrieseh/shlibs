@@ -62,7 +62,7 @@ expected a value at: ,3]` on stderr by default, routed or silenced by `SHLIBS_LO
 `json=off`). The caller named is the function that found the problem, often an internal one
 (`__json_walk`, `__json_decode`); under the sh target there is no caller. Each message is also kept,
 without the level and caller, in `__json_err`, which `json.lasterror [OUTVAR]` gives: code that
-handles a failure itself reads it there (net.requests.json makes it the response's `error`). It is
+handles a failure itself reads it there (net.http.requests.json makes it the response's `error`). It is
 the last failure's, and a success does not clear it.
 
 ### Paths

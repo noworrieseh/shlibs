@@ -25,6 +25,7 @@ for text.
 | `fs.file.backup FILE [OUTVAR]` | copy to `FILE.YYYYmmdd-HHMMSS.bak` (`.N.bak` if taken), mode and times kept | cp (+ the clock in sh) |
 | `fs.file.lock LOCKDIR [TIMEOUT]` | take a mkdir lock holding `$$`; retry every 0.1 s for TIMEOUT seconds; break a stale lock | mkdir (+ sleep) |
 | `fs.file.unlock LOCKDIR` | release it, only if `$$` holds it | rm, rmdir |
+| `fs.file.tmpdir NAME VAR` | a private directory for this process (NAME.random in `$TMPDIR`, mode 700), made once and removed at exit; names inside it need not be random | `cmd.mktemp -u` and `mkdir` on the first call for NAME |
 | `fs.file.cleanup PATH...` | `rm -rf` the paths when the script exits; an earlier EXIT trap still runs | one subshell on the first call (bash, sh) |
 | `fs.file.glob PATTERN ARRAY` | glob matches into ARRAY; no match is an empty array (nullglob in every shell) | none |
 | `fs.file.list [-a] [-t f\|d\|l] DIR ARRAY` | entry names of DIR, sorted; `-a` dot names (first); `-t` regular files, directories or symlinks | none |

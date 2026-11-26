@@ -7,6 +7,10 @@
 | `net.tls.verify [-s]` | check the chain for SNI against CA_BUNDLE (`crypto.x509.verify_chain`) and the CertificateVerify signature; `-s` the signature only (a chain already checked) |
 | `net.tls.close` | close_notify and close |
 | `net.tls.isopen` | status 0 while a connection is open |
+| `net.tls.engine [-k] [-C CAFILE] [-x] [-t] ENGINEVAR [CAVAR]` | the default engine for an https request: shell when it can do it (no proxy, no time limit, a CA bundle given, found or not needed), else openssl; CAVAR the bundle the shell engine trusts |
+| `net.tls.check.start [-b] CHECKS CAFILE` / `.wait CHECKS [ERRVAR]` / `.pending CHECKS` / `.kill CHECKS` | check the open connection's certificate, in the background with `-b`, remembering the chains checked in CHECKS (a map the caller made): a known chain costs only `net.tls.verify -s` |
+| `net.tls.opensslopen [-k] [-C CAFILE] [-x PROXY] HOST PORT PREFIX HANDLEVAR` | a kept connection through `openssl s_client -quiet`, as a `net.tcp.helper` connection |
+| `net.tls.handshakewatch HANDLE SECONDS FLAGFILE VAR` | the connect time limit of such a connection: kill it when, at the limit, s_client has shown no sign of a handshake |
 | `net.tls.fetch HOST PORT SNI REQUEST_FILE RESPONSE_FILE [CA_BUNDLE] [INSECURE]` | one connection: open, the request, everything until the server closes, close, verify; RESPONSE_FILE only when the check passes |
 
 Status 0 ok, 1 failure (`TLS_ERROR`), 2 usage, or a shell with no port (the default `session` file has
@@ -21,7 +25,7 @@ shells' own syntax.
 
 It is bashcurl's `tls_bash.sh` (`tb_` became `__net_tls_`, `TB_ERR` `TLS_ERROR`), on lib/net
 (`net.tcp.open`, `net.tcp.recv`, `net.tcp.close`) and lib/crypto. It is "the shell TLS engine": the
-default https engine of `net.http.fetch` (`-T shell`), `net.requests` (`-E shell`), `cmd.curl` and
+default https engine of `net.http.client.fetch` (`-T shell`), `net.http.requests` (`-E shell`), `cmd.curl` and
 `cmd.wget` (`--tls=shell`) wherever it can do the request; everywhere else https goes through openssl
 (`net.tls.openssl`). Two small functions, which load nothing else, serve that choice:
 `net.tls.available` (status 0 in bash and zsh, and in sh with a TCP connector;
@@ -46,10 +50,10 @@ P-256 and P-384, RSA-PSS and RSA PKCS#1 with SHA-256.
   the CertificateVerify transcript are kept and checked at the end; RESPONSE_FILE is written only when
   the check passes.
 - **A kept connection is checked while it works.** `net.tls.open` leaves the certificate unchecked and
-  keeps what the check needs; `net.http.fetch -K` runs `net.tls.verify` in a background subshell (on another
-  core: it is CPU work) while requests go on, and `net.http.verify` waits for it. A subshell gets a copy
+  keeps what the check needs; `net.http.client.fetch -K` runs `net.tls.verify` in a background subshell (on another
+  core: it is CPU work) while requests go on, and `net.http.client.verify` waits for it. A subshell gets a copy
   of the session; `__net_tls_detach` closes its copy of the socket first, so the parent's close is the
-  only one. Nothing from the connection is to be trusted before the check passes: `net.http.crawl`
+  only one. Nothing from the connection is to be trusted before the check passes: `net.http.client.crawl`
   stages the files and moves them into place after it.
 - **CertificateVerify is signed over the SHA-256 transcript hash for every scheme.** RFC 8446 4.4.3:
   the signed content holds Transcript-Hash, the cipher suite's hash (SHA-256: the client offers only
@@ -69,17 +73,36 @@ P-256 and P-384, RSA-PSS and RSA PKCS#1 with SHA-256.
 - **One connection at a time**: the session is globals; a second `net.tls.open` closes the first.
   They are set up only the first time the session file is sourced, so sourcing it again (an import
   that does not see the module as loaded) keeps an open connection: when the loader's
-  "already imported" check was off, every `net.http.fetch -K` re-sourced it, forgot its connection
+  "already imported" check was off, every `net.http.client.fetch -K` re-sourced it, forgot its connection
   (leaking the descriptor) and connected again.
 - **`net.tls.verify -s` parses the leaf itself.** It skips the chain because the same chain is being
   checked elsewhere, often in another background subshell, so it cannot count on that check's
   parsed key: it parses the leaf certificate (no signatures) for the CertificateVerify key. Before,
   a second connection to the same server failed with "CertificateVerify signature failed".
 - **No time limits**: the handshake cannot be made to stop at a deadline without a watchdog process per
-  record, so lib/net/http refuses `-c`, `-m` and `-x` with this engine.
+  record, so lib/net/http/client refuses `-c`, `-m` and `-x` with this engine.
 - **Errors are returned, not printed**: the original printed `TB_ERR` on stderr; callers print
   `TLS_ERROR` if they want to.
 
+
+## Shared by the clients
+
+net.http.client and net.http.requests used to have their own copies of these:
+
+- **`engine`** is the default both follow. An engine a caller was told to use (`-T shell`, `-E shell`) is
+  the caller's to refuse with a reason.
+- **`check`**: a full check takes about 0.7 s for a P-256 test chain and 4 s for example.com's, so a
+  client checks each new connection once, and remembers its chain per CA bundle (CHECKS's `chains`,
+  "|CAFILE|CHAIN|" each): a reconnect to the same server only checks the CertificateVerify signature. The
+  chain is remembered when the check starts, so a reconnect during a background check does not start a
+  second full one; a failed check forgets them all. A background check runs in a subshell after
+  `__net_tls_detach`, writes "STATUS\nMESSAGE" to a file in `fs.file.tmpdir shlibs-tls`, and is listed
+  in CHECKS's `jobs` ("PID FILE" per line) until `wait`. The engine is imported on the first `start`, not
+  when the file loads (it is large).
+- **`opensslopen`** passes `-verify_hostname`/`-verify_ip`, which LibreSSL's s_client lacks; net.tls.openssl
+  (one request) has the LibreSSL checks, this kept form needs OpenSSL's s_client first in PATH.
+- **`handshakewatch`** looks for `depth=`, `verify return:` or `verify error:` on s_client's stderr, the
+  signs net.tls.openssl's `-c` watches for; its process is ended with `net.tcp.watchdog.stop`.
 
 ## bash 3.2
 
@@ -109,7 +132,7 @@ FIFO; see lib/net/tcp/DESIGN.md. The helpers that pull the read/write fd out of 
 (`__net_tcp_sh_rfd`, `__net_tcp_sh_wfd`) once passed output names that were locals of
 `__net_tcp_sh_parse` under dash, so they set nothing, and TLS parsed the handle itself; the parser's
 locals are now `__ntq_*`, both helpers work (checked under dash), and `recv.sh` uses them.
-`__net_tls_sendbytes` still parses the handle with its own prefixed locals. `net.tcp.open.sh` can choose descriptors 4 and 5, but `net.http.fetch`'s
+`__net_tls_sendbytes` still parses the handle with its own prefixed locals. `net.tcp.open.sh` can choose descriptors 4 and 5, but `net.http.client.fetch`'s
 response parser opens its raw response on 4 and its chunked file on 5 and closes them: after the first
 kept request the socket would be gone and every later request would reconnect (two or three
 connections where one was expected). `__net_tls_sh_remap` moves either descriptor to a free one from
@@ -179,5 +202,5 @@ also runs a P-384 leaf (scheme 1283) and an RSA chain (2052, PKCS#1 chain signat
 `make_more_certs`; bash, bash3, zsh and sh (`pure_crypto`, which needs a connector for sh); several
 minutes). The earlier status-2 checks for sh were replaced by the real API tests: a bad-argument
 check, starting closed, `no open TLS connection`, and a verify without a session give the same
-status and `TLS_ERROR` in every shell. `test/unit/net/http/verify.test.sh` and
-`test/unit/net/requests/request.test.sh` run their shell-engine cases under sh as well.
+status and `TLS_ERROR` in every shell. `test/unit/net/http/client/verify.test.sh` and
+`test/unit/net/http/requests/request.test.sh` run their shell-engine cases under sh as well.

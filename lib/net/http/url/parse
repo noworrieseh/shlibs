@@ -1,0 +1,25 @@
+
+shlibs.import data.map str.rematch str.lower data.array.get net.http.url.parts
+
+# net.http.url.parse URL MAPVAR
+#
+# Split an http or https URL into the map MAPVAR (data.map; created, or emptied if it exists) with
+# the keys scheme (lower case), host, port (the default 80 or 443 when the URL has none), path (with
+# the query, without the fragment; / when empty) and hosthdr (host, plus :port when it is not the
+# default: the Host header).  Status 1 for a URL that cannot be parsed or another scheme (HTTP_ERROR
+# says which), 2 for a bad name or not exactly two arguments.
+#
+# net.http.url.parts is the same parsing into five caller-named variables, used by the callers that
+# do not want a map.
+__net_http_url_parse() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    net.http.url.parts "$1" __net_http_url_parse_scheme __net_http_url_parse_host __net_http_url_parse_port \
+        __net_http_url_parse_path __net_http_url_parse_hosthdr || return 1
+    data.map.global "$2" 2>/dev/null || data.map.clear "$2"
+    data.map.set "$2" scheme "$__net_http_url_parse_scheme"
+    data.map.set "$2" host "$__net_http_url_parse_host"
+    data.map.set "$2" port "$__net_http_url_parse_port"
+    data.map.set "$2" path "$__net_http_url_parse_path"
+    data.map.set "$2" hosthdr "$__net_http_url_parse_hosthdr"
+}

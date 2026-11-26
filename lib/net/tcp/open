@@ -1,6 +1,8 @@
 
-# net.tcp.open HOST PORT FDVAR   open a TCP connection to HOST:PORT and put its file descriptor, open
-# for reading and writing, in FDVAR.  It stays open until net.tcp.close.  Status 1 when the connection
+# net.tcp.open [-p PREFIX] HOST PORT FDVAR   open a TCP connection to HOST:PORT and put its file
+# descriptor, open for reading and writing, in FDVAR.  In sh, where FDVAR gets a handle (open.sh), -p
+# names the files of its helper (PREFIX.in, .out ...: a slot in a directory the caller owns, as
+# net.http.requests' sessions do) instead of a new temporary directory; the other shells ignore it.  It stays open until net.tcp.close.  Status 1 when the connection
 # fails (quietly), 2 for a bad FDVAR or not exactly three arguments, or when the shell cannot open
 # sockets.
 #
@@ -8,6 +10,7 @@
 # /dev/tcp but not {fd}, the first free descriptor from 10 up), open.zsh (the zsh/net/tcp module's ztcp).  POSIX
 # sh has no sockets, so the default only fails: use net.tcp.exchange, which runs nc there.
 __net_tcp_open() {
+    [ "${1-}" != -p ] || { [ $# -ge 2 ] || return 2; shift 2; }   # (PREFIX: the sh helper's files)
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$3" || return 2
     printf 'net.tcp.open: this shell cannot open sockets (use bash or zsh, or net.tcp.exchange)\n' >&2

@@ -1,0 +1,14 @@
+# The curl-style HTTP/1.1 client (see DESIGN.md): net.http.client.fetch does the work, the others help
+# with it.  cmd.curl and cmd.wget are built on it.
+
+shlibs.log "Entered"
+
+shlibs.import net.http.client.header
+shlibs.import net.http.client.cleanup
+shlibs.import net.http.client.fetch
+shlibs.import net.http.client.get
+shlibs.import net.http.client.verify
+shlibs.import net.http.client.close
+shlibs.import net.http.client.crawl
+
+shlibs.log "Done"

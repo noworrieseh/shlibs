@@ -1,0 +1,27 @@
+shlibs.import data.map.ismap data.map.get data.map.keylines net.http.header.set
+
+# net.http.header.load MAP SOURCE   add the headers of SOURCE to the header map MAP (see
+# net.http.header.set): SOURCE is the name of a map (name => value) or text with one "Name: value"
+# per line.  An empty SOURCE adds nothing.  Status 2 for a bad line.
+__net_http_header_load() {
+    local __nhhl_keys __nhhl_k __nhhl_v
+    [ $# -eq 2 ] || return 2
+    [ -n "$2" ] || return 0
+    if shlibs.isvarname "$2" && data.map.ismap "$2"; then
+        data.map.keylines "$2" __nhhl_keys
+        while IFS= read -r __nhhl_k; do
+            [ -n "$__nhhl_k" ] || continue
+            data.map.get "$2" "$__nhhl_k" __nhhl_v
+            net.http.header.set "$1" "$__nhhl_k: $__nhhl_v" || return 2
+        done <<__NHHL_EOF__
+$__nhhl_keys
+__NHHL_EOF__
+        return 0
+    fi
+    while IFS= read -r __nhhl_k; do
+        [ -n "$__nhhl_k" ] || continue
+        net.http.header.set "$1" "$__nhhl_k" || return 2
+    done <<__NHHL_EOF__
+$2
+__NHHL_EOF__
+}

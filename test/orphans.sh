@@ -15,7 +15,7 @@
 #   - openssl s_server as test/support/certs.sh starts it (-cert leaf.pem -key leaf.key -www), when
 #     its working directory is a test directory (shlibs-test.*), checked with lsof where it exists;
 #   - the test harness, test/framework/harness.sh;
-#   - the supervisors of lib/net/tcp and lib/net/requests (shlibs-tcp-helper, shlibs-requests-helper).
+#   - the supervisors of lib/net/tcp's connections (net.tcp.open in sh, net.tcp.helper: shlibs-tcp-helper).
 # It is an orphan when no test/run.sh is among its ancestors any more: its run ended or was killed
 # before the test's teardown stopped it (a test that exits or crashes skips teardown).  Everything
 # an orphan started (ncat, od, sleep ...) is an orphan too.  A test run that is still going, in this

@@ -1,0 +1,46 @@
+shlibs.import data.array.local
+
+shlibs.import str.rematch str.lower data.array.get shlibs.retvar
+
+# net.http.url.parts URL SCHEME HOST PORT PATH HOSTHDR
+#
+# Split an http or https URL into five caller-named variables: scheme (lower case), host, port (the
+# default 80 or 443 when the URL has none), path (with the query, without the fragment; / when
+# empty) and hosthdr (host, plus :port when it is not the default: the Host header).  This is the
+# parts-only form of net.http.url.parse, for callers that need the values in variables, not a map.
+# Status 1 for a URL that cannot be parsed or another scheme (HTTP_ERROR says which); 2 for bad
+# arguments or a bad OUTVAR name.  On status 1 the output variables are emptied.
+__net_http_url_parts() {
+    data.array.local __net_http_url_parts_m
+    [ $# -eq 6 ] || return 2
+    shlibs.isvarname "$2" "$3" "$4" "$5" "$6" || return 2
+    local __net_http_url_parts_scheme __net_http_url_parts_host
+    local __net_http_url_parts_port __net_http_url_parts_path __net_http_url_parts_hosthdr
+    local __net_http_url_parts_def
+    eval "$2= $3= $4= $5= $6="
+    str.rematch "$1" '^([A-Za-z][A-Za-z0-9+.-]*)://([^/:?#]+)(:([0-9]+))?([^#]*)(#.*)?$' \
+        __net_http_url_parts_m 2>/dev/null || {
+        HTTP_ERROR="invalid URL: $1"
+        return 1
+    }
+    data.array.get __net_http_url_parts_m 1 __net_http_url_parts_scheme
+    str.lower "$__net_http_url_parts_scheme" __net_http_url_parts_scheme
+    data.array.get __net_http_url_parts_m 2 __net_http_url_parts_host
+    data.array.get __net_http_url_parts_m 4 __net_http_url_parts_port
+    data.array.get __net_http_url_parts_m 5 __net_http_url_parts_path
+    [ -n "$__net_http_url_parts_path" ] || __net_http_url_parts_path=/
+    case $__net_http_url_parts_scheme in
+        http) __net_http_url_parts_def=80 ;;
+        https) __net_http_url_parts_def=443 ;;
+        *) HTTP_ERROR="unsupported scheme: $__net_http_url_parts_scheme"; return 1 ;;
+    esac
+    [ -n "$__net_http_url_parts_port" ] || __net_http_url_parts_port=$__net_http_url_parts_def
+    __net_http_url_parts_hosthdr=$__net_http_url_parts_host
+    [ "$__net_http_url_parts_port" = "$__net_http_url_parts_def" ] || \
+        __net_http_url_parts_hosthdr=$__net_http_url_parts_host:$__net_http_url_parts_port
+    shlibs.retvar "$2" "$__net_http_url_parts_scheme"
+    shlibs.retvar "$3" "$__net_http_url_parts_host"
+    shlibs.retvar "$4" "$__net_http_url_parts_port"
+    shlibs.retvar "$5" "$__net_http_url_parts_path"
+    shlibs.retvar "$6" "$__net_http_url_parts_hosthdr"
+}

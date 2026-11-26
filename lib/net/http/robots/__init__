@@ -1,0 +1,8 @@
+# robots.txt (see DESIGN.md): the rules for a user agent, and whether they allow a path.
+
+shlibs.log "Entered"
+
+shlibs.import net.http.robots.parse
+shlibs.import net.http.robots.allow
+
+shlibs.log "Done"

@@ -1,0 +1,82 @@
+shlibs.import fs.fd.open fs.fd.close net.tcp.sleepsecs
+
+# net.tcp.helper.open [-c] PREFIX HANDLEVAR COMMAND...   run COMMAND as a connection: in the background,
+# its stdin read from the FIFO PREFIX.in, its stdout written to the FIFO PREFIX.out, its stderr to
+# PREFIX.err, so the shell writes requests and reads responses on two descriptors as it would on a
+# socket.  For a program that connects (nc, ncat, socat from net.tcp.tool; openssl s_client from
+# net.tls.opensslopen) where the shell has no sockets (net.tcp.open in sh is this), or where a time
+# limit needs a process to kill.  HANDLEVAR gets "RFD WFD PID PREFIX": read the connection on RFD,
+# write it on WFD (net.tcp.write); PID is the supervisor's (net.tcp.helper.alive, net.tcp.watchdog.start);
+# net.tcp.helper.close ends it.  PREFIX is the last field, so it may hold spaces; its directory must
+# be private (fs.file.tmpdir, or a directory of the caller's).
+#   -c   check that COMMAND connected: after 30 ms, a COMMAND that has exited with a nonzero status
+#        (a refused port) is a failure; one still running, or one that exited 0 (the peer closed at
+#        once: its data is still in the FIFO), is a connection.  Without -c a failed connect shows as
+#        a connection that gives nothing back.
+# The FIFOs are made when they do not exist and kept (net.tcp.helper.close without -d), so a caller
+# that hands out PREFIXes again (a slot of a connection that was closed) pays for mkfifo once.
+# Status 1 when the FIFOs cannot be made or opened, or (-c) COMMAND did not connect; 2 for bad
+# arguments.
+#
+# The supervisor is a small sh that execs nothing of the shell's (a zsh subshell that exits would run
+# the script's zshexit hooks).  It writes COMMAND's pid to PREFIX.child, waits for COMMAND (so one that
+# fails is reaped at once, not left a zombie that kill -0 reports alive) and writes its exit status to
+# PREFIX.status; a second shell beside it ends COMMAND when the script's pid is gone (checked every
+# 2 s: nc and s_client keep a kept-alive connection open after their input ends, and a script may exit
+# without closing).  On TERM it ends COMMAND and waits for it, so once net.tcp.helper.close has waited
+# for the supervisor no one holds the FIFOs.  COMMAND opens "in" to read, then "out" to write; each
+# open waits for the other side, so the descriptors are opened in the same order.
+__net_tcp_helper_open() {
+    local __nthO_c=0 __nthO_p __nthO_v __nthO_pid __nthO_r= __nthO_w= __nthO_s __nthO_ok=0 __nthO_x=
+    [ "${1-}" != -c ] || { __nthO_c=1; shift; }
+    [ $# -ge 3 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    __nthO_p=$1 __nthO_v=$2
+    shift 2
+    if [ ! -p "$__nthO_p.in" ] || [ ! -p "$__nthO_p.out" ]; then
+        rm -f "$__nthO_p.in" "$__nthO_p.out"
+        mkfifo "$__nthO_p.in" "$__nthO_p.out" 2>/dev/null || return 1
+    fi
+    rm -f "$__nthO_p.child" "$__nthO_p.status" "$__nthO_p.timedout" "$__nthO_p.connto"
+    (
+        exec sh -c 'd=$1 p=$2; shift 2
+            "$@" <"$d.in" >"$d.out" 2>"$d.err" &
+            n=$!
+            printf "%s\n" "$n" >"$d.child"
+            ( while kill -0 "$p" 2>/dev/null; do sleep 2 & wait $!; done; kill "$n" 2>/dev/null ) &
+            w=$!
+            trap "kill \$n \$w 2>/dev/null; wait \$n; exit 0" TERM
+            wait "$n"
+            rc=$?
+            printf "%s\n" "$rc" >"$d.status"
+            kill "$w" 2>/dev/null
+            exit $rc' shlibs-tcp-helper "$__nthO_p" "$$" "$@"
+    ) </dev/null >/dev/null 2>&1 &
+    __nthO_pid=$!
+    if ! fs.fd.open __nthO_w w "$__nthO_p.in" || ! fs.fd.open __nthO_r r "$__nthO_p.out"; then
+        kill "$__nthO_pid" 2>/dev/null
+        wait "$__nthO_pid" 2>/dev/null
+        [ -z "$__nthO_w" ] || fs.fd.close "$__nthO_w"
+        return 1
+    fi
+    if [ "$__nthO_c" = 1 ]; then
+        # a COMMAND about to fail is still alive when probed at once: wait a short, fixed time first
+        net.tcp.sleepsecs 0.03 __nthO_s
+        sleep "$__nthO_s" 2>/dev/null
+        if [ -f "$__nthO_p.status" ]; then
+            IFS= read -r __nthO_x <"$__nthO_p.status" 2>/dev/null
+            [ "$__nthO_x" != 0 ] || __nthO_ok=1
+        else
+            IFS= read -r __nthO_x <"$__nthO_p.child" 2>/dev/null || __nthO_x=
+            [ -z "$__nthO_x" ] || ! kill -0 "$__nthO_x" 2>/dev/null || __nthO_ok=1
+        fi
+        if [ "$__nthO_ok" = 0 ]; then
+            fs.fd.close "$__nthO_r"
+            fs.fd.close "$__nthO_w"
+            kill "$__nthO_pid" 2>/dev/null
+            wait "$__nthO_pid" 2>/dev/null
+            return 1
+        fi
+    fi
+    eval "$__nthO_v=\"\$__nthO_r \$__nthO_w \$__nthO_pid \$__nthO_p\""
+}

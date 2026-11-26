@@ -1,0 +1,27 @@
+shlibs.import str.lower str.trim data.map.set data.map.delete shlibs.printf
+shlibs.printf __net_http_header_cr '\r'
+
+# net.http.header.set MAP LINE   put the header LINE ("Name: value") in the header map MAP (a data.map map
+# the caller made), whose keys are the names in lower case and whose values are whole lines, so a later
+# line replaces an earlier one whatever its case.  A line with an empty value ("Name:") removes the
+# header, as None does in requests.  Status 2 for a LINE that is not a header field or has a line
+# break in it.
+__net_http_header_set() {
+    local __nhhs_k __nhhs_n __nhhs_v
+    [ $# -eq 2 ] || return 2
+    case $2 in
+        *"$__net_http_header_cr"*|*'
+'*) return 2 ;;
+        *:*) ;;
+        *) return 2 ;;
+    esac
+    str.trim "${2%%:*}" __nhhs_n
+    str.trim "${2#*:}" __nhhs_v
+    case $__nhhs_n in ''|*[[:space:]]*) return 2 ;; esac
+    str.lower "$__nhhs_n" __nhhs_k
+    if [ -z "$__nhhs_v" ]; then
+        data.map.delete "$1" "$__nhhs_k"
+        return 0
+    fi
+    data.map.set "$1" "$__nhhs_k" "$__nhhs_n: $__nhhs_v"
+}

@@ -103,6 +103,22 @@ test_capture_deadline() {
     assert_eq 'maximum time exceeded' "$err"
     net.tcp.close "$fd"
 }
+# -p: the files of the sh helper go where the caller says (other shells ignore it); close removes them
+test_prefix() {
+    need && return 0
+    net_fixture exchange
+    mkdir -m 700 slots
+    net.tcp.open -p "$TEST_DIR/slots/c.0" 127.0.0.1 "$NET_PORT" fd; assert_eq 0 $? "open"
+    if [ "$TEST_SHELL" = sh ]; then
+        case $fd in *" $TEST_DIR/slots/c.0") ;; *) fail "the handle's PREFIX: $fd" ;; esac
+        assert_ok "[ -p '$TEST_DIR/slots/c.0.in' ]"
+    fi
+    net.tcp.send "$fd" 'request-end'
+    net.tcp.capture "$fd" resp
+    net.tcp.close "$fd"
+    assert_eq '' "$(ls slots)" "close removed the helper's files"
+    assert_rc 2 'net.tcp.open -p'
+}
 test_connection_refused() { assert_rc 1 "net.tcp.open 127.0.0.1 1 fd"; }
 test_bad_arguments() {
     assert_rc 2 "net.tcp.open 127.0.0.1 1"

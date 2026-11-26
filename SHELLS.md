@@ -170,10 +170,10 @@ branches; `shlibs.optionenable` handles `set -o` options (there is no `shopt`).
 
 Two redirection rules matter in network code. A failed redirection on a compound command inside
 `if ! { ...; }` ends dash, so probes run in a subshell and the caller checks its status. Dash's
-`exec` accepts only descriptors 0 to 9 before `<` or `>`; `lib/net/requests/_fd.sh` therefore chooses
+`exec` accepts only descriptors 0 to 9 before `<` or `>`; `lib/net/http/requests/_fd.sh` therefore chooses
 from 3 to 9 instead of the default's 10 to 255. When a write's destination may not exist, redirect
 stderr *before* stdout (a failing stdout redirection is reported before a later `2>/dev/null` is
-applied), as in `lib/net/requests/save.sh`.
+applied), as in `lib/net/http/requests/save.sh`.
 
 External commands read ahead. Most of them (`od`, `head`, `cut`, `sed`, `awk`, `cat`, `tr`) read their
 input through stdio, which fills a buffer with everything already available, so given a descriptor
@@ -259,7 +259,7 @@ arrays and other syntax dash cannot parse. The sh-specific fixes are in the shar
   real script using `-ef`, so link dispatch works in dash too.
 - `cmd.curl` and `cmd.wget` write to `-o`, `-D`, `-c` and `-O` destinations inside a subshell with
   stderr redirected first. A failed redirection then gives the documented status instead of ending
-  the script (the same rule as `lib/net/requests/save.sh`).
+  the script (the same rule as `lib/net/http/requests/save.sh`).
 - `curl` and `wget` run both HTTPS engines in sh: the shell TLS engine uses the portable crypto and
   the TCP FIFO handle, and `openssl s_client` remains the other transport. Plain HTTP needs `nc`,
   `ncat` or `socat`.
@@ -290,14 +290,14 @@ Most `lib/net` defaults were already POSIX: they use `data.array.*`, `data.map.*
   `open.sh` prefers `ncat`/`socat` with `auto`, because GNU `nc` resets instead of half-closing.
 - `net.tls` is a real shell TLS 1.3 engine in dash too: `session.sh`, `fetch.sh` and `available.sh`
   use the TCP handle and the portable crypto defaults; no openssl call is in the engine. `available.sh`
-  says yes when a TCP connector is installed. Plain HTTP, https with `-T shell`, `net.requests` and
+  says yes when a TCP connector is installed. Plain HTTP, https with `-T shell`, `net.http.requests` and
   `cmd.curl`/`cmd.wget --tls=shell` all work under sh; `openssl s_client` remains the other https
   transport.
-- `net.requests` uses `net.tcp.open`'s sh handle directly for `tcp` connections (`__net_tcp_sh_open_at`
+- `net.http.requests` uses `net.tcp.open`'s sh handle directly for `tcp` connections (`__net_tcp_sh_open_at`
   with the session's FIFO slot), and still uses its `nc`/`ncat`/`socat` helper for time limits.
-  `__net_requests_fdready` returns 1 in dash (it cannot tell), so a dropped kept connection is retried
+  `__net_http_requests_fdready` returns 1 in dash (it cannot tell), so a dropped kept connection is retried
   for idempotent methods.
-- `net.requests/_fd.sh` narrows descriptors to 3..9 and probes them in subshells; `save.sh` maps a
+- `net.http.requests/_fd.sh` narrows descriptors to 3..9 and probes them in subshells; `save.sh` maps a
   failed output redirection to status 1 without ending the script. The sh net `.sh` files are those
   plus `net/tcp/{open,close,send,sendfile,sendbytes,recv,capture}.sh` and
   `net/tls/{session,fetch,available}.sh`; the other net modules use their extensionless defaults.
@@ -352,8 +352,8 @@ named `sh`, `bash` or `zsh` first. Each connection also pays for starting bash w
 | where | what it starts | for |
 |---|---|---|
 | `lib/net/tcp/open.sh` (`__net_tcp_sh_helper`) | `exec sh -c '...' shlibs-tcp-helper PREFIX PID CONNECTOR...` | the supervisor of every dash TCP connection: runs the connector (`nc`/`ncat`/`socat`) between the FIFOs, watches the parent, records the exit status; `net.tcp.close` sends it TERM |
-| `lib/net/requests/_conn` (line 72) | `exec sh -c '...'` | net.requests' own connector helper |
-| `lib/net/requests/_conn` (line 362) | `exec sh -c 'sleep ...'` | the timer for a request time limit |
+| `lib/net/http/requests/_conn` (line 72) | `exec sh -c '...'` | net.http.requests' own connector helper |
+| `lib/net/http/requests/_conn` (line 362) | `exec sh -c 'sleep ...'` | the timer for a request time limit |
 | `lib/env/isexported` | `command /bin/sh -c '[ -n "${NAME+x}" ]'` | asks a child whether NAME is exported (bash 3, bash 4.3, sh) |
 | `lib/shlibs/getfunc`, `lib/shlibs/hasfunc` | `bash --norc --noprofile -c`, `zsh -f -c` by `PATH` name | list the functions a file defines; the `bash` found first may not be the running bash (Homebrew bash 5 when the script runs under `/bin/bash` 3.2). The dash branch of `hasfunc` runs `${SHLIBS_SHELL_CMD:-/bin/dash}`, and nothing sets `SHLIBS_SHELL_CMD`. Both also put `$FILE` unquoted in the `-c` text |
 
@@ -420,7 +420,7 @@ full run leaves them out; AGENTS.md, "Testing"). Fine for an occasional handshak
 ### dash needs an external program for TCP
 
 dash has no `/dev/tcp` and cannot open a bidirectional socket descriptor, so `lib/net/tcp` (and TLS,
-HTTP and `net.requests` on top of it) needs `nc`, `ncat` or `socat` under `sh`. Without one, those tests
+HTTP and `net.http.requests` on top of it) needs `nc`, `ncat` or `socat` under `sh`. Without one, those tests
 skip ("nc, ncat or socat is needed for sh sockets") and the functions report that no connector is
 available.
 

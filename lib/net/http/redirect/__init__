@@ -1,0 +1,9 @@
+# Redirects (see DESIGN.md): the method a redirect is followed with, and whether credentials go along.
+# Two rule sets: requests' (the default) and curl's (-c), which net.http.client and cmd.curl follow.
+
+shlibs.log "Entered"
+
+shlibs.import net.http.redirect.method
+shlibs.import net.http.redirect.credentials
+
+shlibs.log "Done"

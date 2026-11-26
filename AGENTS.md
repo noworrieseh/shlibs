@@ -95,6 +95,7 @@ change, and update it in the same change. This file only holds what applies to e
 | str | string functions | `lib/str/DESIGN.md` |
 | time | date and time (`time.stamp FORMAT`: now, with `%f`, no process) | `lib/time/DESIGN.md` |
 | file, path | file operations for scripts (read, write, atomic changes, locks, cleanup, listing), path strings | `lib/fs/file/DESIGN.md`, `lib/fs/path/DESIGN.md` |
+| fs.fd | descriptors the shell picks: `fs.fd.open VAR r\|w FILE`, `close`, `ready` (would a read block) | `lib/fs/fd/DESIGN.md` |
 | pathlist | colon-separated directory lists in a variable (`PATH`, `MANPATH`) | `lib/fs/pathlist/DESIGN.md` |
 | docopt | docopt argument parsing and the `cmd` command | `lib/docopt/DESIGN.md` |
 | shlibs | loader, import, `retvar`, `compat` and other core functions; `shlibs.export` (`shlibs export SOURCE SHELL FILE`): a module or script with every file it needs in one standalone script, loaded by lib/shlibs/_bundle | `lib/shlibs/DESIGN.md` |
@@ -107,8 +108,9 @@ change, and update it in the same change. This file only holds what applies to e
 | regex | POSIX ERE matching in every shell (`regex.match`, `regex.escape`, `regex.frombre`): `[[ =~ ]]` in bash and zsh, awk in sh for now | `lib/regex/DESIGN.md` |
 | version | version numbers: validate (`version.isvalid`, `version.issemver`), compare (`version.compare`, `version.atleast`, `eq` `lt` `ge` ...), npm-style ranges (`version.satisfies`), parts, `normalize`, `bump`, `sort`, `max`, and `version.extract` from `--version` text | `lib/version/DESIGN.md` |
 | net.tcp | TCP connections and TCP/TLS exchanges (`/dev/tcp`, `ztcp`, `nc`; sh uses a two-FIFO handle from `nc`/`ncat`/`socat`; `net.tls.openssl`: `openssl s_client`) | `lib/net/tcp/DESIGN.md` |
-| net.http | HTTP/1.1 client: `net.http.fetch`, redirects, cookies, proxies; `net.http.crawl` (wget `-r`), robots.txt, HTTP dates | `lib/net/http/DESIGN.md` |
-| net.requests | requests-shaped HTTP/1.1 client: a response map with a body file, kept-alive sessions, redirects, cookies, proxies and forms/JSON; helpers over FIFOs where the shell has no sockets | `lib/net/requests/DESIGN.md` |
+| net.http | HTTP, the parts both clients share: `net.http.url` (parse, parts, resolve, pairs), `net.http.header`, `net.http.message` (read a response, write a request head), `net.http.cookie` (jar, RFC 6265, Netscape files), `net.http.redirect`, `net.http.proxy`, `net.http.date`, `net.http.robots`, `net.http.crawl` (wget `-r` with a fetcher function); the two clients below | `lib/net/http/DESIGN.md` |
+| net.http.client | curl-style HTTP/1.1 client: `net.http.client.fetch`, redirects, cookies, proxies; `net.http.client.crawl` (wget `-r`); being replaced by net.http.requests | `lib/net/http/client/DESIGN.md` |
+| net.http.requests | requests-shaped HTTP/1.1 client: a response map with a body file, kept-alive sessions, redirects, cookies, proxies and forms/JSON; helpers over FIFOs where the shell has no sockets | `lib/net/http/requests/DESIGN.md` |
 | html | what a crawler needs from HTML: `html.links` | `lib/html/DESIGN.md` |
 | crypto, net.tls | pure bash (4.3+) and pure zsh SHA-2, HMAC, HKDF, AES-GCM, X25519 (`crypto.hash`, `crypto.aead`, `crypto.cipher`, `crypto.kx`), signature checks (`crypto.sig`: ECDSA P-256/P-384, RSA PKCS#1 v1.5 and PSS), DER reading (`crypto.asn1`), certificates (`crypto.x509`: verify, verify_chain, parse, pem_read, hostmatch); zsh adapts the sig, asn1 and x509 bash files at load (crypto/util.zsh), TLS 1.3 (`net.tls`: bash, 3.2 included, zsh and dash/sh; bash before 4.3 runs the crypto defaults); all `crypto` defaults are full portable pure-shell ports with no openssl calls | `lib/crypto/DESIGN.md`, `lib/crypto/sig/DESIGN.md`, `lib/crypto/asn1/DESIGN.md`, `lib/crypto/x509/DESIGN.md`, `lib/net/tls/DESIGN.md` |
 | net.ip | IP addresses as data: `net.ip.tohex` (the canonical bytes of an IPv4 or IPv6 address, as hex) | `lib/net/ip/DESIGN.md` |
@@ -116,7 +118,7 @@ change, and update it in the same change. This file only holds what applies to e
 | math | integer and decimal arithmetic without processes: `math.round`, `floor`, `ceil`, `trunc`, `abs`, `sign`, `isint`, `modulo`, `clamp`, `clamp01`, `inrange`, `lerp`, `percent`, `sum`, `average`, `median`, `min`, `max`, `gcd`, `lcm`, `pow`, `sqrt`; fixed-point helpers in `lib/math/_common` | `lib/math/DESIGN.md` |
 | m | one math library, pure shell: exact decimals (`m.add`, `div` to `m.digits` significant digits, `round`, `quantize`, `pow`, `sqrt` ...), integers of any size (`m.int.div`, `mod`, `gcd`, `powmod`, `isqrt`), fixed-width i8..u64 with checked, `_wrap` and `_sat` arithmetic, bit operations and 64-bit shell words (`m.fix.add_wrap i8 127 1`, `m.fix.toword u64 ...`), unchecked word `_fast` variants and `m.fix.expr` (the formulas as arithmetic text, for crypto-style inline `$(( ))`), IEEE 754 f16/bf16/f32/f64 (`m.float.add f64 0.1 0.2`, `tobits`, shortest `todec`); typed names from `lib/m/__aliases__` (`m.i32.add`, `m.u64.rotl_fast`, `m.f64.sqrt`), made only when imported; kernels in `lib/m/_nat` and `_dec`; independent of `lib/math` and `lib/data/float` | `lib/m/DESIGN.md` |
 | validate | portable predicates for text values: IP addresses and CIDRs, netmasks, MAC/EUI-64, DNS names, email, URI/URL, UUID, ports, numbers, hex, Base64/Base64url, booleans, Luhn and credit cards; status-only, no processes, helpers in `lib/validate/_common` | `lib/validate/DESIGN.md` |
-| json | JSON documents: `json.parse` / `json.read` text into a named document, `json.get` `set` `delete` `has` `type` `keys` `length` by a jq-like path (`.a[0]["b.c"]`, `[-1]`, `[]` to append), `json.get` always gives a json var (a reference to the slot, sharing the storage), `json.value` a scalar's text, `json.copy` a deep copy, `json.dump` / `json.write` compact or pretty (`-p`, `-i N`, `--tab`), `json.new`, `json.free`, `json.isdoc` (status 0 for a document or valid reference; `net.requests -j` uses it), `json.lasterror` (failures are logged with `log.error`; this gives the last message); containers kept by `lib/json/_store` (one `data.map`/`data.array` per container, in zsh one map per document) | `lib/json/DESIGN.md` |
+| json | JSON documents: `json.parse` / `json.read` text into a named document, `json.get` `set` `delete` `has` `type` `keys` `length` by a jq-like path (`.a[0]["b.c"]`, `[-1]`, `[]` to append), `json.get` always gives a json var (a reference to the slot, sharing the storage), `json.value` a scalar's text, `json.copy` a deep copy, `json.dump` / `json.write` compact or pretty (`-p`, `-i N`, `--tab`), `json.new`, `json.free`, `json.isdoc` (status 0 for a document or valid reference; `net.http.requests -j` uses it), `json.lasterror` (failures are logged with `log.error`; this gives the last message); containers kept by `lib/json/_store` (one `data.map`/`data.array` per container, in zsh one map per document) | `lib/json/DESIGN.md` |
 
 Portable code uses `array.*` for indexed arrays and `data.map.*` for associative arrays, never the shell's own
 syntax, so it runs in every shell. A new library gets a `DESIGN.md` too.
@@ -178,7 +180,7 @@ shlibs.import array path str.trim     # a whole library, or one module
   that have no public name (`__version_split`, `__data_map_find`), a function of the same module (its
   alias is made only after its file is read; a per-shell file that sources the default counts as
   the same module), the shlibs bootstrap in lib/shlibs, a module imported lazily inside a function
-  body (its alias is made after the function was read: `net.http.fetch` imports `net.tls.fetch` only for
+  body (its alias is made after the function was read: `net.http.client.fetch` imports `net.tls.fetch` only for
   the shell engine and calls `__net_tls_fetch`), and places that need a function's name rather than a call
   (`SHLIBS_ALIAS=__data_map_global`, `command -v __net_tls_fetch`).
 - Validate output-variable names before assigning (letters, digits, underscore, not
@@ -228,8 +230,8 @@ shlibs.import array path str.trim     # a whole library, or one module
   `-9223372036854775807 - 1` and keep the resulting word in a variable (lib/m/fix/_fix.sh).
 - dash also ends the script on a redirection error in a compound command used as a condition, and its
   `exec` accepts only descriptors 0 to 9 before `<` or `>`. Probe descriptors in a subshell, keep
-  dash-specific descriptor choices in a `.sh` file (`lib/net/requests/_fd.sh`), and redirect stderr
-  before a redirection that may fail (`lib/net/requests/save.sh`, `lib/cmd/curl`, `lib/cmd/wget`).
+  dash-specific descriptor choices in a `.sh` file (`lib/net/http/requests/_fd.sh`), and redirect stderr
+  before a redirection that may fail (`lib/net/http/requests/save.sh`, `lib/cmd/curl`, `lib/cmd/wget`).
   Standalone `(( ))` is not an arithmetic command in dash either: use `[ $# -gt 0 ]`, not `(( $# ))`
   (`lib/cmd/shlibs`).
 - zsh arithmetic, found porting lib/crypto (details in lib/crypto/DESIGN.md, "zsh"): its default operator

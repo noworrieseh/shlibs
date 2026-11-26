@@ -1,0 +1,13 @@
+# HTTP cookies (see DESIGN.md): a jar, a data.map map the caller made, and the rules of RFC 6265 for
+# what a response stores and what a request sends; Netscape cookie files.
+
+shlibs.log "Entered"
+
+shlibs.import net.http.cookie.store
+shlibs.import net.http.cookie.header
+shlibs.import net.http.cookie.set
+shlibs.import net.http.cookie.get
+shlibs.import net.http.cookie.load
+shlibs.import net.http.cookie.save
+
+shlibs.log "Done"

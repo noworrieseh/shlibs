@@ -1,0 +1,56 @@
+
+shlibs.import data.map.ismap data.map.get data.map.set shlibs.printf
+
+# (internal to lib/net/http/requests) helpers the modules share.  Results go to variables the caller
+# names; nothing is kept between calls except the constants set here when the file is read.
+
+shlibs.printf __net_http_requests_cr '\r'
+shlibs.printf __net_http_requests_tab '\t'
+__net_http_requests_nl='
+'
+
+# __net_http_requests_trace PREFIX TEXT   each line of TEXT on stderr after PREFIX, carriage returns
+# dropped (-v: "> " for the request, "< " for the response)
+__net_http_requests_trace() {
+    local __nrq_tr_l
+    while IFS= read -r __nrq_tr_l; do
+        __nrq_tr_l=${__nrq_tr_l%"$__net_http_requests_cr"}
+        [ -n "$__nrq_tr_l" ] || continue
+        printf '%s%s\n' "$1" "$__nrq_tr_l" >&2
+    done <<__NRQ_EOF__
+$2
+__NRQ_EOF__
+}
+
+# __net_http_requests_istype NAME TYPE   status 0 when NAME is a map made by this library as TYPE
+# (session or response), 1 when it is not.
+__net_http_requests_istype() {
+    local __nrq_it_t
+    data.map.get "$1" _type __nrq_it_t 2>/dev/null || return 1   # status 2: not a map (or a bad name)
+    [ "$__nrq_it_t" = "$2" ]
+}
+
+# __net_http_requests_bytelen STRING VAR   the length of STRING in bytes (the C locale's characters), for
+# Content-Length; LC_ALL is put back.
+__net_http_requests_bytelen() {
+    local __nrq_bl_had=${LC_ALL+x} __nrq_bl_old=${LC_ALL-}
+    LC_ALL=C
+    eval "$2=\${#1}"
+    if [ -n "$__nrq_bl_had" ]; then LC_ALL=$__nrq_bl_old; else unset LC_ALL; fi
+}
+
+# __net_http_requests_proxyset TARGETMAP SOURCE   store the proxies of SOURCE in TARGETMAP as proxy_http and
+# proxy_https: SOURCE is one proxy URL for both, or the name of a map with the keys http and https.
+__net_http_requests_proxyset() {
+    local __nrq_ps_v
+    if shlibs.isvarname "$2" && data.map.ismap "$2"; then
+        data.map.get "$2" http __nrq_ps_v
+        data.map.set "$1" proxy_http "$__nrq_ps_v"
+        data.map.get "$2" https __nrq_ps_v
+        data.map.set "$1" proxy_https "$__nrq_ps_v"
+    else
+        data.map.set "$1" proxy_http "$2"
+        data.map.set "$1" proxy_https "$2"
+    fi
+}
+

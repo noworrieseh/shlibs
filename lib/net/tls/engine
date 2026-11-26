@@ -1,0 +1,40 @@
+shlibs.import net.tls.available net.tls.cabundle
+
+# net.tls.engine [-k] [-C CAFILE] [-x] [-t] ENGINEVAR [CAVAR]   the TLS engine an https request should
+# use, "shell" (lib/net/tls) or "openssl" (s_client), in ENGINEVAR: shell when this shell can run it
+# (net.tls.available) and it can do the request: no proxy (-x says there is one), no time limit (-t),
+# and a CA bundle to check against: CAFILE (-C), one net.tls.cabundle finds, or none needed (-k).
+# CAVAR gets the bundle the shell engine is to trust (CAFILE or the one found; empty with -k or for
+# openssl, which has the system's trust store).  The rule net.http.client and net.http.requests share
+# for their default; an engine the caller was told to use is the caller's to check.  Status 0; 2 for
+# a bad option or name.
+__net_tls_engine() {
+    local __ntle_oi=$OPTIND __ntle_o __ntle_k=0 __ntle_ca= __ntle_x=0 __ntle_t=0 __ntle_e=openssl __ntle_f=
+    OPTIND=1
+    while getopts ":kC:xt" __ntle_o; do
+        case $__ntle_o in
+            k) __ntle_k=1 ;;
+            C) __ntle_ca=$OPTARG ;;
+            x) __ntle_x=1 ;;
+            t) __ntle_t=1 ;;
+            *) OPTIND=$__ntle_oi; return 2 ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+    OPTIND=$__ntle_oi
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    [ -z "${2-}" ] || shlibs.isvarname "$2" || return 2
+    if [ "$__ntle_x$__ntle_t" = 00 ] && net.tls.available; then
+        if [ "$__ntle_k" = 1 ]; then
+            __ntle_e=shell
+        elif [ -n "$__ntle_ca" ]; then
+            __ntle_e=shell __ntle_f=$__ntle_ca
+        elif net.tls.cabundle __ntle_f; then
+            __ntle_e=shell
+        fi
+    fi
+    [ "$__ntle_e" = shell ] || __ntle_f=
+    eval "$1=\$__ntle_e"
+    [ -z "${2-}" ] || eval "$2=\$__ntle_f"
+}

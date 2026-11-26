@@ -1,0 +1,8 @@
+# HTTP dates (see DESIGN.md): epoch seconds to an HTTP date and back.
+
+shlibs.log "Entered"
+
+shlibs.import net.http.date.format
+shlibs.import net.http.date.parse
+
+shlibs.log "Done"

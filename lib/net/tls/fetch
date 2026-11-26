@@ -3,7 +3,7 @@
 #
 # One TLS 1.3 exchange in shell code: connect to HOST:PORT, send REQUEST_FILE, save the decrypted
 # response in RESPONSE_FILE, then check the server certificate for SNI against CA_BUNDLE (PEM)
-# unless INSECURE is 1.  Status 0 ok, 1 failure (TLS_ERROR says why).  net.http.fetch -T shell uses it.
+# unless INSECURE is 1.  Status 0 ok, 1 failure (TLS_ERROR says why).  net.http.client.fetch -T shell uses it.
 #
 # Shell code for bash and zsh: see fetch.bash; for dash/sh: see fetch.sh.  This default
 # file is used by the other shells, and only fails (status 2): use net.tls.openssl there.

@@ -1,0 +1,37 @@
+shlibs.import data.map.ismap data.map.get data.map.set data.map.delete data.map.keylines shlibs.printf
+shlibs.printf __net_http_cookie_tab '\t'
+shlibs.printf __net_http_cookie_cr '\r'
+__net_http_cookie_nl='
+'
+shlibs.import str.lower time.seconds
+
+# net.http.cookie.load JAR FILE   add the cookies of the Netscape cookie file FILE (curl -b FILE, wget
+# --load-cookies, MozillaCookieJar.load) to JAR; a cookie already there with the same domain, path and
+# name is replaced; expired ones, and lines that cannot be keys, are left out.  Status 0; 1 when FILE
+# cannot be read; 2 for bad arguments.
+__net_http_cookie_load() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
+    local __nhcl_l __nhcl_d __nhcl_i __nhcl_p __nhcl_s __nhcl_e __nhcl_n __nhcl_v __nhcl_now
+    [ -f "$2" ] && [ -r "$2" ] || return 1
+    time.seconds __nhcl_now
+    while IFS= read -r __nhcl_l || [ -n "$__nhcl_l" ]; do
+        __nhcl_l=${__nhcl_l%"$__net_http_cookie_cr"}
+        case $__nhcl_l in '#HttpOnly_'*) __nhcl_l=${__nhcl_l#\#HttpOnly_} ;; esac
+        case $__nhcl_l in ''|'#'*) continue ;; esac
+        IFS=$__net_http_cookie_tab read -r __nhcl_d __nhcl_i __nhcl_p __nhcl_s __nhcl_e __nhcl_n __nhcl_v <<__NRQ_EOF__
+$__nhcl_l
+__NRQ_EOF__
+        [ -n "$__nhcl_d" ] && [ -n "$__nhcl_n" ] || continue
+        str.lower "${__nhcl_d#.}" __nhcl_d
+        case $__nhcl_p in /*) ;; *) __nhcl_p=/ ;; esac
+        case $__nhcl_d$__nhcl_p$__nhcl_n in *[[:space:]\;]*) continue ;; esac   # not storable as a key
+        case $__nhcl_e in ''|*[!0123456789]*) __nhcl_e=0 ;; esac
+        [ "$__nhcl_e" = 0 ] || [ "$__nhcl_e" -gt "$__nhcl_now" ] || continue      # expired
+        case $__nhcl_i in TRUE|true) __nhcl_i=0 ;; *) __nhcl_i=1 ;; esac
+        case $__nhcl_s in TRUE|true) __nhcl_s=1 ;; *) __nhcl_s=0 ;; esac
+        data.map.set "$1" "$__nhcl_d;$__nhcl_p;$__nhcl_n" \
+            "$__nhcl_v$__net_http_cookie_tab$__nhcl_s$__net_http_cookie_tab$__nhcl_e$__net_http_cookie_tab$__nhcl_i"
+    done <"$2"
+    return 0
+}

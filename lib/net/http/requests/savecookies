@@ -1,0 +1,12 @@
+
+shlibs.import net.http.requests._util net.http.cookie.load net.http.cookie.save
+
+# net.http.requests.savecookies SESSION FILE   write SESSION's jar to FILE as a Netscape cookie file
+# (curl -c, wget --save-cookies, MozillaCookieJar.save with session cookies kept, expiry 0), replacing
+# it.  Cookies set for every host (session -b) have no domain and are not written.  Status 0; 1 when
+# FILE cannot be written; 2 for bad arguments or a SESSION that is not a session.
+__net_http_requests_savecookies() {
+    [ $# -eq 2 ] && [ -n "$2" ] || return 2
+    __net_http_requests_istype "$1" session || return 2
+    net.http.cookie.save "${1}__ck" "$2"
+}

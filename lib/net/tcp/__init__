@@ -1,5 +1,5 @@
 
-# TCP connections and request/response exchanges over TCP (see DESIGN.md).  lib/net/http builds on
+# TCP connections and request/response exchanges over TCP (see DESIGN.md).  lib/net/http/client builds on
 # these; net.tls.openssl is the same exchange over openssl.
 
 shlibs.log "Entered"
@@ -12,8 +12,12 @@ shlibs.import net.tcp.send
 shlibs.import net.tcp.sendfile
 shlibs.import net.tcp.sendbytes
 shlibs.import net.tcp.recv
+shlibs.import net.tcp.recvfile
+shlibs.import net.tcp.write
 shlibs.import net.tcp.capture
 shlibs.import net.tcp.tool
 shlibs.import net.tcp.exchange
+shlibs.import net.tcp.helper
+shlibs.import net.tcp.watchdog
 
 shlibs.log "Done"

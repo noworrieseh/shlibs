@@ -184,7 +184,7 @@ test_shell_tls_single_document() {
     assert_eq 0 "$RC"; assert_contains "$ERR" 'not modified on server'
     run "cmd.wget -q --tls=shell --ca-certificate=ca.pem '$(s /status/404)'"; assert_eq 8 "$RC"
 }
-# -m over HTTPS: wget passes the engine and the CA bundle on to net.http.crawl
+# -m over HTTPS: wget passes the engine and the CA bundle on to net.http.client.crawl
 test_shell_tls_mirror() {
     shell_tls || return 0
     need_https && return 0

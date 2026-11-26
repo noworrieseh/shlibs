@@ -1,0 +1,11 @@
+
+# fs.fd.ready FD   status 0 when a read from the descriptor FD would not block: data is waiting, or
+# the other end has closed (on an idle kept connection that means it cannot carry another request);
+# 1 when it would block, or when this shell cannot tell; 2 when FD is not a number.
+#
+# Portable default (bash before 4.1, sh): cannot tell, 1.  ready.bash uses read -t 0, ready.zsh
+# zselect (the zsh/zselect module).
+__fs_fd_ready() {
+    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    return 1
+}

@@ -32,7 +32,7 @@ case $SHLIBS_SHELL_INT in
     *) shlibs.import data.map.common ;;
 esac
 
-for __data_map_init_i in ismap get set get_fast set_fast delete keys values has equals istrue isfalse print global declare local undeclare clear readonly copy; do
+for __data_map_init_i in ismap get set get_fast set_fast delete keys values has equals istrue isfalse print global declare local undeclare clear readonly copy keylines; do
     shlibs.import data.map.${__data_map_init_i}
 done
 unset __data_map_init_i   # a top-level loop variable would leak into the caller (and take the name "item")

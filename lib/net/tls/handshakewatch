@@ -1,0 +1,27 @@
+shlibs.import net.tcp.sleepsecs
+
+# net.tls.handshakewatch HANDLE SECONDS FLAGFILE VAR   the connect time limit of an s_client connection
+# (net.tls.opensslopen), which has none of its own: a background process looks at its stderr
+# (PREFIX.err) after SECONDS, and when it shows no sign of a handshake (a "depth=", "verify return:"
+# or "verify error:" line, what net.tls.openssl -c watches for) it creates FLAGFILE and kills the
+# helper.  VAR gets its handle (as net.tcp.watchdog.start's); net.tcp.watchdog.stop ends it once the
+# response is in.  Status 0; 2
+# for bad arguments.
+__net_tls_handshakewatch() {
+    [ $# -eq 4 ] || return 2
+    shlibs.isvarname "$4" || return 2
+    local __nths_r __nths_w __nths_p __nths_x __nths_s
+    read -r __nths_r __nths_w __nths_p __nths_x <<__NTHS_EOF__
+$1
+__NTHS_EOF__
+    case $__nths_p in ''|*[!0123456789]*) return 2 ;; esac
+    net.tcp.sleepsecs "$2" __nths_s || __nths_s=$2
+    rm -f "$3.sleep"
+    (
+        exec sh -c 'sleep "$1" & echo "$!" >"$3.sleep"; wait "$!"; rm -f "$3.sleep"
+            grep -q -e "^depth=" -e "^verify return:" -e "^verify error:" "$2.err" 2>/dev/null && exit 0
+            : >"$3"; kill "$4" 2>/dev/null' \
+            shlibs-tls-handshakewatch "$__nths_s" "$__nths_x" "$3" "$__nths_p"
+    ) >/dev/null 2>&1 &
+    eval "$4=\"\$! \$3.sleep\""
+}

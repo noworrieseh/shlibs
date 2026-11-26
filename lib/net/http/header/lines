@@ -1,0 +1,26 @@
+shlibs.import data.map.get data.map.keylines shlibs.retvar
+
+# net.http.header.lines [-x NAME]... MAP OUTVAR   the header map MAP's lines (see net.http.header.set),
+# one per line, in OUTVAR, for net.http.message.head; -x leaves the header NAME out (lower case: the
+# map's key, e.g. -x host when Host goes first).  Status 2 for a bad MAP or OUTVAR.
+__net_http_header_lines() {
+    local __nhhn_x=' ' __nhhn_keys __nhhn_k __nhhn_v __nhhn_out=
+    while [ "${1-}" = -x ]; do
+        [ $# -ge 2 ] || return 2
+        __nhhn_x="$__nhhn_x$2 "
+        shift 2
+    done
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    data.map.keylines "$1" __nhhn_keys 2>/dev/null || return 2
+    while IFS= read -r __nhhn_k; do
+        [ -n "$__nhhn_k" ] || continue
+        case $__nhhn_x in *" $__nhhn_k "*) continue ;; esac
+        data.map.get "$1" "$__nhhn_k" __nhhn_v
+        __nhhn_out="$__nhhn_out$__nhhn_v
+"
+    done <<__NHHN_EOF__
+$__nhhn_keys
+__NHHN_EOF__
+    shlibs.retvar "$2" "$__nhhn_out"
+}

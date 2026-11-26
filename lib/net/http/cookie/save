@@ -1,0 +1,44 @@
+shlibs.import data.map.ismap data.map.get data.map.set data.map.delete data.map.keylines shlibs.printf
+shlibs.printf __net_http_cookie_tab '\t'
+shlibs.printf __net_http_cookie_cr '\r'
+__net_http_cookie_nl='
+'
+shlibs.import time.seconds
+
+# net.http.cookie.save JAR FILE   write JAR to FILE as a Netscape cookie file (curl -c, wget
+# --save-cookies, MozillaCookieJar.save with session cookies kept, expiry 0), replacing it: written
+# beside it and renamed over it, so a reader never sees half of it.  A cookie that matches subdomains
+# is written with a leading dot, as curl does.  Cookies with no domain (net.http.cookie.set) and
+# expired ones are left out.  Status 0; 1 when FILE cannot be written; 2 for bad arguments.
+__net_http_cookie_save() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
+    local __nhcv_keys __nhcv_k __nhcv_v __nhcv_d __nhcv_p __nhcv_n __nhcv_r __nhcv_val
+    local __nhcv_sec __nhcv_exp __nhcv_ho __nhcv_now __nhcv_t=$2.tmp$$ __nhcv_out
+    data.map.keylines "$1" __nhcv_keys
+    time.seconds __nhcv_now
+    __nhcv_out="# Netscape HTTP Cookie File$__net_http_cookie_nl# written by shlibs$__net_http_cookie_nl$__net_http_cookie_nl"
+    while IFS= read -r __nhcv_k; do
+        [ -n "$__nhcv_k" ] || continue
+        __nhcv_d=${__nhcv_k%%;*}
+        [ -n "$__nhcv_d" ] || continue
+        __nhcv_r=${__nhcv_k#*;}
+        __nhcv_p=${__nhcv_r%%;*}
+        __nhcv_n=${__nhcv_r#*;}
+        data.map.get "$1" "$__nhcv_k" __nhcv_v
+        __nhcv_val=${__nhcv_v%%"$__net_http_cookie_tab"*}
+        __nhcv_r=${__nhcv_v#*"$__net_http_cookie_tab"}
+        __nhcv_sec=${__nhcv_r%%"$__net_http_cookie_tab"*}
+        __nhcv_r=${__nhcv_r#*"$__net_http_cookie_tab"}
+        __nhcv_exp=${__nhcv_r%%"$__net_http_cookie_tab"*}
+        __nhcv_ho=${__nhcv_r#*"$__net_http_cookie_tab"}
+        [ "$__nhcv_exp" = 0 ] || [ "$__nhcv_exp" -gt "$__nhcv_now" ] || continue
+        if [ "$__nhcv_ho" = 1 ]; then __nhcv_r=$__nhcv_d${__net_http_cookie_tab}FALSE; else __nhcv_r=.$__nhcv_d${__net_http_cookie_tab}TRUE; fi
+        if [ "$__nhcv_sec" = 1 ]; then __nhcv_sec=TRUE; else __nhcv_sec=FALSE; fi
+        __nhcv_out="$__nhcv_out$__nhcv_r$__net_http_cookie_tab$__nhcv_p$__net_http_cookie_tab$__nhcv_sec$__net_http_cookie_tab$__nhcv_exp$__net_http_cookie_tab$__nhcv_n$__net_http_cookie_tab$__nhcv_val$__net_http_cookie_nl"
+    done <<__NRQ_EOF__
+$__nhcv_keys
+__NRQ_EOF__
+    { printf '%s' "$__nhcv_out" >"$__nhcv_t"; } 2>/dev/null || { rm -f "$__nhcv_t"; return 1; }
+    mv -f "$__nhcv_t" "$2" 2>/dev/null || { rm -f "$__nhcv_t"; return 1; }
+}

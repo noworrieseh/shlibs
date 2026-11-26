@@ -1,6 +1,6 @@
 # lib/net/tcp: network transport
 
-TCP connections and whole request/response exchanges over TCP or TLS, for lib/net/http and anything else
+TCP connections and whole request/response exchanges over TCP or TLS, for lib/net/http/client and anything else
 that talks to a server. Adapted from bashcurl's `bash_net.sh`, which was bash-only and used `/dev/tcp`.
 
 | function | meaning | files |
@@ -12,6 +12,10 @@ that talks to a server. Adapted from bashcurl's `bash_net.sh`, which was bash-on
 | `net.tcp.recv FD COUNT ARRAY` | exactly COUNT bytes, NULs included, into a byte array; status 1 at end of stream | default `dd bs=1` and `od`; `.bash` `read -r -d '' -n`; `.zsh` `read -k`, then one printf for all the bytes (a loop appending to a string took 1.7 s for 16 KB, the printf 10 ms); `.sh` reads the handle's RFD with `od -N` (one process rather than `dd|od`) |
 | `net.tcp.capture [-d DL] [-e ERRVAR] FD FILE` | copy everything until the peer closes to FILE | default `cmd.cat` (under the watchdog with `-d`); `.bash` a `read -t` loop; `.sh` reads the handle's RFD |
 | `net.tcp.exchange [-c CT] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | connect, send the file REQ, save the whole reply in RESP | default `net.tcp.tool`'s program; `.bash` `/dev/tcp` (a coproc worker when there are limits); `.zsh` `ztcp`, or `net.tcp.tool`'s program when there are limits |
+| `net.tcp.recvfile FD COUNT FILE` | append exactly COUNT bytes from FD to FILE, nothing past them (HTTP bodies) | default `dd bs=N count=1` until all came (3 to 5 ms a read); `.bash` `read -r -d '' -n` up to 4 KB (1.3 us a byte, no process), `dd` above; `.zsh` `read -k`, 64 KB at a time |
+| `net.tcp.write FD TEXT [FILE]` | TEXT, then FILE's bytes, to FD in one subshell that ignores SIGPIPE: a closed peer is status 1, not the end of the script | every shell |
+| `net.tcp.helper.open [-c] PREFIX HANDLEVAR COMMAND...` / `.alive HANDLE` / `.close [-d] HANDLE` | a connection through a helper program (nc, ncat, socat, openssl s_client) between the FIFOs PREFIX.in and PREFIX.out: "RFD WFD PID PREFIX"; `-c` checks that it connected, `close -d` drains and removes the files. net.tcp.open in sh is this | every shell (`fs.fd`) |
+| `net.tcp.watchdog.start PID SECONDS FLAGFILE VAR` / `.stop HANDLE` | after SECONDS, create FLAGFILE and kill PID (a helper's supervisor); VAR gets a handle, "WATCHPID SLEEPPIDFILE" | every shell |
 | `net.tcp.tool [-c SECS] HOST PORT OUTVAR` | the command that connects (stdin to the connection, the connection to stdout), as quoted words for `eval "set -- $OUTVAR"`; `TCP_ERROR` when none is installed | default only: `nc`, `ncat` or `socat`, by the setting `net.tcp.tool` (below) |
 | `net.tcp.sleepsecs SECONDS [OUTVAR]` | SECONDS as an operand this system's `sleep` takes: unchanged, or rounded up to whole seconds where `sleep` takes no fractions | default only (one `sleep 0.01`, once per shell) |
 | `net.tls.openssl [-k] [-C CA] [-x PROXY] [-c SECS] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | the same over TLS | default only: `openssl s_client` |
@@ -27,7 +31,7 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
 
 ## Decisions
 
-- **Deadlines are absolute** (`net.tcp.deadline`), so one `-m` time limit in lib/net/http covers the request and
+- **Deadlines are absolute** (`net.tcp.deadline`), so one `-m` time limit in lib/net/http/client covers the request and
   every redirect. `-c` (connect timeout) is relative and per connection.
 - **Which shells have sockets.** bash has `/dev/tcp`, zsh the `zsh/net/tcp` module (`ztcp`); POSIX sh
   has neither. `exchange` uses a program in sh, as bash 3.2 does when there are time limits it cannot
@@ -38,11 +42,11 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   `net.tcp.tool`: `auto` (the default: the first of `nc`, `ncat`, `socat` installed) or one of them
   (`shlibs.set net.tcp.tool socat`, or `SHLIBS_CFG_net_tcp_tool=socat`). Tested with GNU netcat 0.7.1, the
   BSD `nc` of macOS, Nmap's `ncat` 7.99 and `socat` 1.8.1 (test/unit/net/tcp/tool.test.sh runs each one
-  installed; cmd.curl's and net.requests' tests too). Each reads the reply after its input ends, until
+  installed; cmd.curl's and net.http.requests' tests too). Each reads the reply after its input ends, until
   the server closes, except `socat`, which closes 0.5 s after its input ends and loses a slower reply
   with status 0: it gets `-t 86400`. Its `connect-timeout=` keeps decimals; `nc` and `ncat` get `-w`,
   rounded up. Callers run the command with `eval "set -- $CMD"` and `"$@"`, so one rule serves
-  `net.tcp.exchange` and net.requests' helpers.
+  `net.tcp.exchange` and net.http.requests' helpers.
 - **What /bin/sh needs**, all outside the shell: one of `nc`, `ncat`, `socat` for plain http and for the
   shell TLS engine's byte stream (`openssl s_client` remains the other https transport); `cat`, `wc`,
   `dd`, `rm`, `mv`, `mkdir` and `sed` (cmd.cat, cmd.wc, chunked bodies, temporary files, str.rematch),
@@ -60,9 +64,9 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
 - **Shared internal helpers (an allowed exception to calling `__` functions).** `deadline` also
   defines `__net_tcp_now_ms`, `__net_tcp_secs_to_ms`, `__net_tcp_ms_to_secs` and `__net_tcp_limited`,
   and the other network modules call them directly: `net.tls.openssl` (the watchdog for `-d`),
-  `net.http.fetch`, `cmd.curl` and `cmd.wget` (seconds to milliseconds). They pass results in fixed
+  `net.http.client.fetch`, `cmd.curl` and `cmd.wget` (seconds to milliseconds). They pass results in fixed
   variables and take function names as commands, so they are not public API. A module that uses them
-  imports `net.tcp.deadline` (directly, or through `net.http`). Rename them only together with those callers.
+  imports `net.tcp.deadline` (directly, or through `net.http.client`). Rename them only together with those callers.
 - **`recv` reads exactly COUNT bytes**, so a TLS record reader can take a header and then its body
   from the same socket. The portable default uses `dd bs=1` because it is the only way not to read
   ahead into the next record. `recv.sh` (the dash FIFO handle) reads with `dd bs=K count=1`, one
@@ -81,7 +85,7 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   follows it; tested with OpenSSL 3.3, 3.5, 3.6 and LibreSSL 3.3 (macOS's /usr/bin/openssl):
   - OpenSSL 3 calls a server that closes without close_notify (common, and what test/support/http_server.py
     does) an error after the whole response: `-ignore_unexpected_eof` where it exists. A cut-off body is
-    still caught by lib/net/http, which checks the response's framing. LibreSSL and OpenSSL 1.1 do not
+    still caught by lib/net/http/client, which checks the response's framing. LibreSSL and OpenSSL 1.1 do not
     treat it as an error.
   - LibreSSL checks no certificate without `-verify DEPTH` (`-verify_return_error` alone accepts any), and
     has no `-verify_hostname` or `-verify_ip`. There the chain is s_client's to check and the name is
@@ -96,35 +100,56 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
     shown no sign of a handshake (a `depth=`, `verify return:` or `verify error:` line, or data);
     `connection timed out`. `-d` covers the whole exchange, as before.
 
+## Helper connections (`net.tcp.helper`)
+
+The one implementation of a connection through a program between two FIFOs: net.tcp.open in sh, and
+net.http.requests' `nc` and `openssl` connections (net.tls.opensslopen) are all `net.tcp.helper.open`.
+
+- **The supervisor** is a small `sh` (`$0` `shlibs-tcp-helper`, so test/orphans.sh knows it) that runs
+  COMMAND with its stdin and stdout on the FIFOs and its stderr in PREFIX.err, writes COMMAND's pid to
+  PREFIX.child, waits for it (so one that fails, a refused port, is reaped at once instead of left a
+  zombie that `kill -0` reports alive) and writes its exit status to PREFIX.status. A second shell beside
+  it ends COMMAND when the script's pid is gone (checked every 2 s: nc and s_client keep a kept-alive
+  connection open after their input ends, and the flags that would end them differ between netcats).
+  On TERM it ends COMMAND and waits for it, so after `close` has waited for the supervisor no one holds
+  the FIFOs. It execs `sh`: a zsh subshell that ends with `exit` would run the script's zshexit hooks.
+- **The open order**: COMMAND opens `in` to read, then `out` to write, and each open waits for the other
+  side, so `open` opens WFD on `in`, then RFD on `out` (`fs.fd.open`: 3..9 in dash).
+- **`-c`, the connect check** (net.tcp.open in sh): after a fixed 30 ms (a program about to fail is still
+  alive if probed at once), a nonzero PREFIX.status is a refusal and the open fails; a running program,
+  or one that exited 0 (a connection the peer closed at once, whose data is still in the FIFO), is a
+  connection. Without `-c` a failed connect is a connection that gives nothing back, which a client
+  sees when it reads (net.http.requests' `got=0`), and opening costs no wait.
+- **Closing.** COMMAND is killed by its pid (PREFIX.child) and the supervisor with TERM; if the TERM is
+  lost (a caller that traps TERM passes its handler to the forked shell until it execs: the watchdogs'
+  problem, below) the supervisor still ends, because its COMMAND has. Without `-d` the FIFOs are kept:
+  a caller that hands out PREFIXes again (net.http.requests' slots) runs `mkfifo` once per slot.
+  `-d` (net.tcp.close in sh) closes the write side first and gives COMMAND up to 0.2 s to finish by
+  itself, so a server waiting for EOF writes its reply and a TLS close_notify gets through; then it ends
+  it and removes PREFIX's files, and PREFIX itself when it is a directory (net.tcp.open's own, one per
+  connection).
+- **`alive`** is the supervisor's pid and "a read would block" (`fs.fd.ready`): a peer that closed an idle
+  connection, or sent what nobody asked for, makes it unusable. bash 3.2 and sh cannot tell the second.
+- **Watchdogs are stopped with SIGKILL**, not TERM and a trap: a caller that traps TERM (the test harness
+  does) hands its handler to the forked child until it execs `sh`, and a TERM that arrives in that moment
+  is caught there and lost with the exec, so the watchdog would fire anyway and `stop`'s `wait` would
+  block until it did (seen in dash and bash 3.2 under load). The watchdog writes its `sleep`'s pid to
+  FLAGFILE.sleep, and `stop` kills that too. net.tls.handshakewatch works the same way.
+
 ## The sh connection handle
 
-A dash descriptor cannot be both ends of a socket, so `open.sh` puts
+A dash descriptor cannot be both ends of a socket, so `open.sh` puts the `net.tcp.helper` handle
 `RFD WFD HELPERPID PREFIX` in FDVAR: `RFD` reads the helper's stdout FIFO, `WFD` writes its stdin FIFO,
 `HELPERPID` is the supervisor, and `PREFIX` is the last field (so it may contain spaces). The first
 three fields are validated as numbers and the rest is the prefix; a plain numeric fd is also accepted,
-so callers shared with other shells keep working. FDs are probed in subshells and chosen from 3..9:
-dash exits on a failed redirection in a compound condition, and its `exec` refuses descriptors above 9.
-`__net_tcp_sh_rfd`, `__net_tcp_sh_wfd` and `__net_tcp_sh_closefds` are the internal helpers used by the
-`.sh` variants and by lib/net/tls's background verifier. `__net_tcp_sh_open_at HOST PORT PREFIX FDVAR`
-does the same open in a caller's existing directory; lib/net/requests uses it with one of its session
-slots, so the PREFIX in the handle is the prefix its connection record already uses.
+so callers shared with other shells keep working. `__net_tcp_sh_parse`, `__net_tcp_sh_rfd` and
+`__net_tcp_sh_wfd` are the internal helpers the `.sh` variants (send, sendfile, sendbytes, recv, capture,
+close) and lib/net/tls's session.sh use to read it.
 
-The supervisor records the connector's pid and exit status in `PREFIX.child` and `PREFIX.status`. After
-a short 30 ms grace, `open` treats a zero status (the server closed at once) and a still-live connector
-as success, and a nonzero status as a refused connection. This keeps the exact `failed to connect to
-H:P` message in callers. `close.sh` closes `WFD` first and waits up to 200 ms for the connector to exit
-so a final reply or capture file is not lost, then stops the supervisor and removes `PREFIX` and all
-its sibling files. `net.requests` keeps its own helper transport and is unaffected.
+`open.sh` is net.tcp.tool's program run by `net.tcp.helper.open -c`, in a new private directory
+(`shlibs-tcp.XXXXXXXXXX`, mode 700, removed at exit), or in PREFIX with `-p PREFIX` (net.http.requests
+passes a session's slot, so the PREFIX in the handle is the one its slot reuse reads; the other shells
+accept `-p` and ignore it). With the setting `auto` it prefers ncat, then socat, because GNU nc resets
+the connection on stdin EOF and loses a server's last reply when net.tcp.close half-closes. `close.sh`
+is `net.tcp.helper.close -d`.
 
-With `auto`, `open.sh` prefers `ncat`, then `socat`, then `nc`: GNU `nc` resets the connection on stdin
-EOF rather than shutting down its write side, so a server waiting for EOF loses its reply (the
-`sendfile`/`sendbytes` test caught this). An explicit `net.tcp.tool` setting is still honoured.
-Measured with the sh test suite: `open` to a refused port about 50 ms (budget 100 ms), `exchange`
-about 5.5 ms (budget 30 ms), `tool` about 60 us, `sleepsecs` about 9 us. The extra cost of `open` is
-the helper, two FIFOs, the supervisor and the refusal probe; no shell loop is involved in the byte path.
-
-`recv.zsh` keeps its working array in `data.array` form, as required for arrays in `lib`.
-
-Tests: `test/unit/net` (fixtures from `test/support/net.sh`: a Python TCP server; tests skip without
-python3). All the TCP tests run in sh as well as the other shells: the `open` tests use the two-FIFO
-handle and check real byte transfers, and the exchange/tool tests still use `net.tcp.tool`'s program.

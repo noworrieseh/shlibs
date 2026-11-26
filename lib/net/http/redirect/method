@@ -1,0 +1,26 @@
+shlibs.import shlibs.retvar
+
+# net.http.redirect.method [-c] CODE METHOD OUTVAR   when CODE is a redirect (301, 302, 303, 307, 308),
+# the method to follow it with, in OUTVAR, and status 0; status 1 (OUTVAR emptied) for any other
+# status.  The default is requests' rebuild_method (and what browsers do): 303 becomes GET (HEAD
+# stays HEAD), and so do 301 and 302 after a POST; 307 and 308 keep the method.  With -c, curl's rule
+# without --post301/302/303 off: every redirect keeps the method (net.http.client's, from bashcurl).
+# A caller drops the body when the method changes.  Status 2 for bad arguments.
+__net_http_redirect_method() {
+    local __nhrm_c=0 __nhrm_m
+    [ "${1-}" != -c ] || { __nhrm_c=1; shift; }
+    [ $# -eq 3 ] || return 2
+    shlibs.isvarname "$3" || return 2
+    __nhrm_m=$2
+    case $1 in
+        301|302|303|307|308) ;;
+        *) eval "$3="; return 1 ;;
+    esac
+    if [ "$__nhrm_c" = 0 ]; then
+        case $1:$2 in
+            303:HEAD) ;;
+            303:*|30[12]:POST) __nhrm_m=GET ;;
+        esac
+    fi
+    shlibs.retvar "$3" "$__nhrm_m"
+}

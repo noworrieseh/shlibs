@@ -1,0 +1,136 @@
+shlibs.import data.map.set str.lower str.trim cmd.cat fs.file.size net.tcp.recvfile shlibs.printf
+shlibs.printf __net_http_message_cr '\r'
+__net_http_message_nl='
+'
+
+# net.http.message.read FD METHOD RESPMAP BODYFILE [ERRVAR]   read one HTTP/1.x response from the
+# descriptor FD (a connection, or a file that holds a response) without reading past it, so the next
+# response on a kept connection stays for the next read: the status line and header fields (1xx
+# interim responses are skipped), and the body, decoded from chunked, into BODYFILE (emptied first).
+# The body ends where Content-Length or the chunked encoding says, or at once for HEAD (METHOD) and
+# the 204, 205 and 304 statuses; with neither it runs until the peer closes.  RESPMAP, a data.map map
+# the caller made, gets:
+#   status_code "200"   reason "OK"   version "HTTP/1.1"   status_line the line as it came
+#   headers  the header lines, one per line          size  the body's bytes
+#   keep     1 when the connection can carry another request (no "Connection: close", HTTP/1.1 or
+#            1.0 with keep-alive, a body that did not end with the connection)
+#   got      0 when the stream ended before any byte of a response: an idle connection the peer had
+#            closed, where an idempotent request can be sent again on a new one
+# Status 0; 1 for no response or a malformed one, with the reason in ERRVAR ("malformed response:
+# LINE", "malformed chunked response", "response body length mismatch (expected N bytes)", "HTTP
+# protocol upgrades are not supported" ...).  RFC 9112's framing rules: conflicting Content-Length
+# fields, several Transfer-Encoding fields, one other than chunked, or both Transfer-Encoding and
+# Content-Length are errors.  Exact reads are net.tcp.recvfile's.
+__net_http_message_read() {
+    [ $# -ge 4 ] && [ $# -le 5 ] || return 2
+    [ -z "${5-}" ] || shlibs.isvarname "$5" || return 2
+    local __nhmr_err
+    local __nhmr_l __nhmr_code __nhmr_reason __nhmr_ver __nhmr_h __nhmr_name __nhmr_v __nhmr_sl
+    local __nhmr_cl __nhmr_te __nhmr_conn __nhmr_n __nhmr_size=0 __nhmr_reuse=1
+    data.map.set "$3" got 0
+    data.map.set "$3" keep 0
+    : >"$4" || { eval "${5:-__nhmr_err}='could not write the body file'"; return 1; }
+    while :; do
+        __nhmr_l=
+        IFS= read -r __nhmr_l <&"$1"
+        if [ -z "$__nhmr_l" ]; then
+            eval "${5:-__nhmr_err}='the connection closed before a response arrived'"
+            return 1
+        fi
+        data.map.set "$3" got 1
+        __nhmr_l=${__nhmr_l%"$__net_http_message_cr"}
+        __nhmr_sl=$__nhmr_l
+        __nhmr_ver=${__nhmr_l%% *}
+        __nhmr_reason=${__nhmr_l#* }
+        __nhmr_code=${__nhmr_reason%% *}
+        __nhmr_reason=${__nhmr_reason#"$__nhmr_code"}
+        __nhmr_reason=${__nhmr_reason# }
+        case $__nhmr_ver:$__nhmr_code in
+            HTTP/1.[01]:[0123456789][0123456789][0123456789]) ;;
+            *) eval "${5:-__nhmr_err}=\"malformed response: \$__nhmr_l\""; return 1 ;;
+        esac
+        __nhmr_h= __nhmr_cl= __nhmr_te= __nhmr_conn=
+        while :; do
+            IFS= read -r __nhmr_l <&"$1" || { eval "${5:-__nhmr_err}='the connection closed inside the response headers'"; return 1; }
+            __nhmr_l=${__nhmr_l%"$__net_http_message_cr"}
+            [ -n "$__nhmr_l" ] || break
+            __nhmr_h="$__nhmr_h$__nhmr_l$__net_http_message_nl"
+            case $__nhmr_l in [CcTt]*:*) ;; *) continue ;; esac
+            str.lower "${__nhmr_l%%:*}" __nhmr_name
+            case $__nhmr_name in
+                content-length)
+                    str.trim "${__nhmr_l#*:}" __nhmr_v
+                    case $__nhmr_v in ''|*[!0123456789]*) eval "${5:-__nhmr_err}='invalid Content-Length header'"; return 1 ;; esac
+                    __nhmr_v=${__nhmr_v#"${__nhmr_v%%[!0]*}"}
+                    __nhmr_v=${__nhmr_v:-0}
+                    [ -z "$__nhmr_cl" ] || [ "$__nhmr_cl" = "$__nhmr_v" ] || { eval "${5:-__nhmr_err}='conflicting Content-Length headers'"; return 1; }
+                    __nhmr_cl=$__nhmr_v
+                    ;;
+                transfer-encoding)
+                    [ -z "$__nhmr_te" ] || { eval "${5:-__nhmr_err}='several Transfer-Encoding headers'"; return 1; }
+                    str.trim "${__nhmr_l#*:}" __nhmr_v
+                    str.lower "$__nhmr_v" __nhmr_te
+                    ;;
+                connection)
+                    str.lower "${__nhmr_l#*:}" __nhmr_conn
+                    ;;
+            esac
+        done
+        case $__nhmr_code in
+            101) eval "${5:-__nhmr_err}='HTTP protocol upgrades are not supported'"; return 1 ;;
+            1??) continue ;;
+        esac
+        break
+    done
+    if [ -n "$__nhmr_te" ]; then
+        [ "$__nhmr_te" = chunked ] || { eval "${5:-__nhmr_err}=\"unsupported Transfer-Encoding: \$__nhmr_te\""; return 1; }
+        [ -z "$__nhmr_cl" ] || { eval "${5:-__nhmr_err}='the response has both Transfer-Encoding and Content-Length'"; return 1; }
+    fi
+    case $__nhmr_ver:$__nhmr_conn in
+        *close*) __nhmr_reuse=0 ;;
+        HTTP/1.0:*keep-alive*) ;;
+        HTTP/1.0:*) __nhmr_reuse=0 ;;
+    esac
+    case $2:$__nhmr_code in
+        HEAD:*|*:204|*:205|*:304) ;;
+        *)
+            if [ "$__nhmr_te" = chunked ]; then
+                while :; do
+                    IFS= read -r __nhmr_l <&"$1" || { eval "${5:-__nhmr_err}='malformed chunked response'"; return 1; }
+                    __nhmr_l=${__nhmr_l%"$__net_http_message_cr"}
+                    str.trim "${__nhmr_l%%;*}" __nhmr_l
+                    case $__nhmr_l in
+                        ''|*[!0123456789abcdefABCDEF]*|????????????????*) eval "${5:-__nhmr_err}='malformed chunked response'"; return 1 ;;
+                    esac
+                    __nhmr_n=$((0x$__nhmr_l))
+                    if [ "$__nhmr_n" -eq 0 ]; then
+                        while :; do     # trailer fields, then the empty line
+                            IFS= read -r __nhmr_l <&"$1" || { eval "${5:-__nhmr_err}='malformed chunked response'"; return 1; }
+                            [ -n "${__nhmr_l%"$__net_http_message_cr"}" ] || break
+                        done
+                        break
+                    fi
+                    net.tcp.recvfile "$1" "$__nhmr_n" "$4" || { eval "${5:-__nhmr_err}='the chunked response was cut short'"; return 1; }
+                    __nhmr_size=$((__nhmr_size + __nhmr_n))
+                    IFS= read -r __nhmr_l <&"$1" || { eval "${5:-__nhmr_err}='malformed chunked response'"; return 1; }
+                    [ -z "${__nhmr_l%"$__net_http_message_cr"}" ] || { eval "${5:-__nhmr_err}='malformed chunked response'"; return 1; }
+                done
+            elif [ -n "$__nhmr_cl" ]; then
+                net.tcp.recvfile "$1" "$__nhmr_cl" "$4" || { eval "${5:-__nhmr_err}=\"response body length mismatch (expected \$__nhmr_cl bytes)\""; return 1; }
+                __nhmr_size=$__nhmr_cl
+            else
+                cmd.cat <&"$1" >>"$4" || { eval "${5:-__nhmr_err}='failed reading the response body'"; return 1; }
+                fs.file.size "$4" __nhmr_size || __nhmr_size=0
+                __nhmr_reuse=0
+            fi
+            ;;
+    esac
+    data.map.set "$3" status_code "$__nhmr_code"
+    data.map.set "$3" reason "$__nhmr_reason"
+    data.map.set "$3" version "$__nhmr_ver"
+    data.map.set "$3" headers "$__nhmr_h"
+    data.map.set "$3" status_line "$__nhmr_sl"
+    data.map.set "$3" size "$__nhmr_size"
+    data.map.set "$3" keep "$__nhmr_reuse"
+    return 0
+}

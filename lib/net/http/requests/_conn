@@ -1,0 +1,117 @@
+shlibs.import net.tcp.open net.tcp.close net.tcp.tool net.tcp.write fs.fd.ready
+shlibs.import net.tcp.helper.open net.tcp.helper.alive net.tcp.helper.close net.tls.opensslopen
+shlibs.import net.http.requests._util
+
+# (internal to lib/net/http/requests) a session's connections, in four kinds, each kept as one record:
+#
+#   tcp RFD WFD PID PREFIX      net.tcp.open: /dev/tcp (bash), ztcp (zsh), a net.tcp.helper handle
+#                               (sh, checked to have connected); RFD = WFD and PID 0 where the shell
+#                               has sockets
+#   nc RFD WFD PID PREFIX       net.tcp.tool's program as a net.tcp.helper connection (a time limit,
+#                               or a shell without sockets)
+#   openssl RFD WFD PID PREFIX  net.tls.opensslopen: openssl s_client as a net.tcp.helper connection
+#   tls 0 0 0 -                 the shell TLS engine's one connection (lib/net/tls), opened in _core
+#
+#   __net_http_requests_conn_open KIND HOST PORT VERIFY TLSPROXY PREFIX CONNVAR ERRVAR [CONNECT_TIMEOUT]
+#   __net_http_requests_conn_alive CONN            status 1 when CONN is known to be unusable
+#   __net_http_requests_conn_send CONN HEAD BODY BODYFILE
+#   __net_http_requests_conn_close CONN
+#
+# VERIFY is 1 (check the certificate against the system's trust store), 0 (do not check), or the
+# path of a CA file.  TLSPROXY is host:port of an HTTP proxy for openssl's CONNECT, or empty.
+# PREFIX is the connection's slot in the session's directory (fs.file.tmpdir): its FIFOs.
+
+__net_http_requests_conn_open() {
+    local __nrq_co_fd __nrq_co_kind=$1 __nrq_co_host=$2 __nrq_co_port=$3 __nrq_co_ver=$4 __nrq_co_tp=$5
+    local __nrq_co_p=$6 __nrq_co_cv=$7 __nrq_co_ev=$8 __nrq_co_ct=${9-} __nrq_co_rc __nrq_co_cmd= __nrq_co_h
+    if [ "$__nrq_co_kind" = tcp ]; then
+        # In sh, net.tcp.open returns a net.tcp.helper handle, "RFD WFD PID PREFIX", made in this
+        # session's slot (-p), so the PREFIX in the record is the one slot reuse reads.  Other shells
+        # give one numeric descriptor and ignore -p.
+        net.tcp.open -p "$__nrq_co_p" "$__nrq_co_host" "$__nrq_co_port" __nrq_co_fd 2>/dev/null
+        __nrq_co_rc=$?
+        if [ "$__nrq_co_rc" = 0 ]; then
+            case $__nrq_co_fd in
+                *' '*) eval "$__nrq_co_cv=\"tcp \$__nrq_co_fd\"" ;;
+                *) eval "$__nrq_co_cv=\"tcp \$__nrq_co_fd \$__nrq_co_fd 0 \$__nrq_co_p\"" ;;
+            esac
+            return 0
+        fi
+        if [ "$__nrq_co_rc" != 2 ]; then
+            eval "$__nrq_co_ev=\"failed to connect to \$__nrq_co_host:\$__nrq_co_port\""
+            return 1
+        fi
+        __nrq_co_kind=nc          # a shell without sockets: nc does it
+    fi
+    case $__nrq_co_kind in
+        nc)
+            if [ -n "$__nrq_co_ct" ]; then
+                net.tcp.tool -c "$__nrq_co_ct" "$__nrq_co_host" "$__nrq_co_port" __nrq_co_cmd
+            else
+                net.tcp.tool "$__nrq_co_host" "$__nrq_co_port" __nrq_co_cmd
+            fi || {
+                eval "$__nrq_co_ev=\"\${TCP_ERROR:-no program to connect with} (this shell has no sockets, or a timeout was asked for)\""
+                return 1
+            }
+            eval "set -- $__nrq_co_cmd"
+            net.tcp.helper.open "$__nrq_co_p" __nrq_co_h "$@" ||
+                { eval "$__nrq_co_ev=\"failed to connect to \$__nrq_co_host:\$__nrq_co_port\""; return 1; }
+            ;;
+        openssl)
+            command -v openssl >/dev/null 2>&1 || { eval "$__nrq_co_ev='openssl is required for https'"; return 1; }
+            set -- "$__nrq_co_host" "$__nrq_co_port" "$__nrq_co_p" __nrq_co_h
+            [ -z "$__nrq_co_tp" ] || set -- -x "$__nrq_co_tp" "$@"
+            case $__nrq_co_ver in
+                0) set -- -k "$@" ;;
+                1) ;;
+                *) set -- -C "$__nrq_co_ver" "$@" ;;
+            esac
+            net.tls.opensslopen "$@" ||
+                { eval "$__nrq_co_ev=\"failed to connect to \$__nrq_co_host:\$__nrq_co_port\""; return 1; }
+            ;;
+        *) eval "$__nrq_co_ev=\"unknown transport: \$__nrq_co_kind\""; return 1 ;;
+    esac
+    eval "$__nrq_co_cv=\"\$__nrq_co_kind \$__nrq_co_h\""
+}
+
+# __net_http_requests_conn_alive CONN   status 1 when CONN cannot carry another request: its helper has
+# gone, or its read side is ready while idle (the peer closed it, or sent what nobody asked for).
+# A shell that cannot tell (bash 3.2, sh on a tcp connection) says 0, and the request finds out.
+__net_http_requests_conn_alive() {
+    local __nrq_ca_r=${1#* }
+    case $1 in
+        tls\ *) return 0 ;;
+        nc\ *|openssl\ *) net.tcp.helper.alive "$__nrq_ca_r" ;;
+        tcp\ *\ *\ 0\ *) ! fs.fd.ready "${__nrq_ca_r%% *}" ;;      # a socket of the shell's
+        *) net.tcp.helper.alive "$__nrq_ca_r" ;;                       # sh: a helper handle
+    esac
+}
+
+# __net_http_requests_conn_send CONN HEAD BODY BODYFILE   write the request (net.tcp.write: a peer that
+# has closed is a failed write, not the end of the script).  Status 1 when the write fails.
+__net_http_requests_conn_send() {
+    local __nrq_cs_w=${1#* }
+    __nrq_cs_w=${__nrq_cs_w#* }
+    __nrq_cs_w=${__nrq_cs_w%% *}
+    net.tcp.write "$__nrq_cs_w" "$2$3" "$4"
+}
+
+__net_http_requests_conn_close() {
+    local __nrq_cc_p=${1#* * * }
+    __nrq_cc_p=${__nrq_cc_p%% *}
+    case $1 in
+        tcp\ *)
+            # A sh handle has a nonzero supervisor pid and two different descriptors; hand the whole
+            # handle to net.tcp.close.  bash and zsh keep one numeric fd (pid 0).
+            if [ "$__nrq_cc_p" = 0 ]; then
+                local __nrq_cc_r=${1#* }
+                net.tcp.close "${__nrq_cc_r%% *}" 2>/dev/null
+            else
+                net.tcp.close "${1#* }" 2>/dev/null
+            fi
+            ;;
+        tls\ *) ! command -v __net_tls_close >/dev/null 2>&1 || __net_tls_close ;;
+        nc\ *|openssl\ *) net.tcp.helper.close "${1#* }" ;;
+    esac
+    return 0
+}

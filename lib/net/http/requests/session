@@ -1,0 +1,126 @@
+
+shlibs.import data.map.get data.map.set data.map.keys data.map.ismap str.trim net.tcp.deadline net.http.requests._core
+shlibs.import net.http.cookie.load net.http.cookie.set net.http.header.load data.map.keylines
+
+# net.http.requests.session NAME [OPTIONS]   requests.Session(): make NAME a session, whose connections
+# stay open between requests (HTTP/1.1 keep-alive), so that many requests to a host cost one
+# connect (and one TLS handshake).  Its headers, authentication, certificate settings, proxies and
+# time limit apply to every request made with -s NAME, and the cookies servers set are kept and
+# sent back.  When NAME is a session already, the options change it (its connections and cookies
+# stay), as setting s.headers, s.verify ... does in Python.  net.http.requests.close NAME ends it.
+#
+#   -H HEADER     a header, "Name: value", or the name of a map of them (repeatable); "Name:" removes one
+#   -a USER:PASS  Basic authentication (auth=)
+#   -k            do not check certificates (verify=False);  -K  check them (verify=True, the default)
+#   -C CAFILE     check them against CAFILE (verify=path)
+#   -x PROXY      an http:// proxy for both schemes, or the name of a map with keys http and https (proxies=)
+#   -t SECONDS    time limit for each request (timeout=; 0 or empty for none)
+#   -c SECONDS    time limit for connecting (the connect part of timeout=(connect, read); 0 or empty for
+#                 none): ConnectTimeout when it runs out.  Like -t, it rules out the shell TLS engine and
+#                 the shell's own sockets (see request)
+#   -M N          follow at most N redirects (max_redirects=, default 30)
+#   -E ENGINE     TLS engine: shell (lib/net/tls, TLS 1.3 in shell code, bash and zsh: no proxies or
+#                 time limits; without -C or -k it trusts net.tls.cabundle's bundle; its certificate check
+#                 is paid once per connection) or openssl (openssl s_client).  Default: shell where it can
+#                 do the request, openssl otherwise
+#   -n            ignore $http_proxy, $https_proxy, $no_proxy ... (trust_env=False);  -N  use them (default)
+#   -b COOKIES    cookies sent to every host: "name=value; ..." or the name of a map (cookies=); or a
+#                 Netscape cookie file (curl -b FILE: a readable file, and no "=" in the name), loaded
+#                 into the jar as net.http.requests.loadcookies does
+#   -j FILE       keep the jar in the Netscape cookie file FILE (curl -c, MozillaCookieJar): loaded now
+#                 when it exists, and saved after every response that sets a cookie
+#   -B            check the shell TLS engine's certificates in the Background: a new connection's
+#                 first response comes before its check ends (the response's unverified is 1); call
+#                 net.http.requests.verify SESSION before trusting them.  Without -B the check is done
+#                 before the first request.  Either way a chain this session has checked already
+#                 (a reconnect to the same server) costs only its signature check
+#   -v            trace every request on stderr (see request);  -V  stop
+#
+# The session is three global maps: NAME, NAME__hdr (headers) and NAME__ck (cookies).
+# Status 0; 1 when NAME is taken by something that is not a session; 2 for a bad name or option, or a
+# cookie file (-b, -j) that cannot be read.
+__net_http_requests_session() {
+    [ $# -ge 1 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    local __nrq_se_name=$1 __nrq_se_oi=$OPTIND __nrq_se_opt __nrq_se_new=0 __nrq_se_bad=0 __nrq_se_l __nrq_se_keys __nrq_se_k __nrq_se_v
+    shift
+    case $__nrq_se_name in __nrq_*) return 2 ;; esac
+    if ! __net_http_requests_istype "$__nrq_se_name" session; then
+        __net_http_requests_newsession "$__nrq_se_name" || return 1
+        __nrq_se_new=1
+    fi
+    OPTIND=1
+    while getopts ":H:a:kKC:x:t:c:M:E:nNb:j:BvV" __nrq_se_opt; do
+        case $__nrq_se_opt in
+            H)
+                net.http.header.load "${__nrq_se_name}__hdr" "$OPTARG" || { __nrq_se_bad=1; break; }
+                ;;
+            a) data.map.set "$__nrq_se_name" auth "$OPTARG" ;;
+            k) data.map.set "$__nrq_se_name" verify 0 ;;
+            K) data.map.set "$__nrq_se_name" verify 1 ;;
+            C) data.map.set "$__nrq_se_name" verify "$OPTARG" ;;
+            x) __net_http_requests_proxyset "$__nrq_se_name" "$OPTARG" ;;
+            t)
+                if [ -n "$OPTARG" ]; then
+                    __net_tcp_secs_to_ms "$OPTARG" || { __nrq_se_bad=1; break; }
+                    if [ "$__net_tcp_ms" -gt 0 ]; then data.map.set "$__nrq_se_name" timeout "$OPTARG"; else data.map.set "$__nrq_se_name" timeout ''; fi
+                else
+                    data.map.set "$__nrq_se_name" timeout ''
+                fi
+                ;;
+            c)
+                if [ -n "$OPTARG" ]; then
+                    __net_tcp_secs_to_ms "$OPTARG" || { __nrq_se_bad=1; break; }
+                    if [ "$__net_tcp_ms" -gt 0 ]; then data.map.set "$__nrq_se_name" connect_timeout "$OPTARG"; else data.map.set "$__nrq_se_name" connect_timeout ''; fi
+                else
+                    data.map.set "$__nrq_se_name" connect_timeout ''
+                fi
+                ;;
+            j)
+                [ -n "$OPTARG" ] || { __nrq_se_bad=1; break; }
+                data.map.set "$__nrq_se_name" jar "$OPTARG"
+                if [ -f "$OPTARG" ]; then
+                    net.http.cookie.load "${__nrq_se_name}__ck" "$OPTARG" || { __nrq_se_bad=1; break; }
+                fi
+                ;;
+            B) data.map.set "$__nrq_se_name" background 1 ;;
+            v) data.map.set "$__nrq_se_name" verbose 1 ;;
+            V) data.map.set "$__nrq_se_name" verbose 0 ;;
+            M) case $OPTARG in ''|*[!0123456789]*) __nrq_se_bad=1; break ;; esac; data.map.set "$__nrq_se_name" max_redirects "$OPTARG" ;;
+            E) case $OPTARG in openssl|shell) data.map.set "$__nrq_se_name" engine "$OPTARG" ;; *) __nrq_se_bad=1; break ;; esac ;;
+            n) data.map.set "$__nrq_se_name" trust_env 0 ;;
+            N) data.map.set "$__nrq_se_name" trust_env 1 ;;
+            b)
+                if ! { shlibs.isvarname "$OPTARG" && data.map.ismap "$OPTARG"; } && [ -f "$OPTARG" ] &&
+                    case $OPTARG in *=*) false ;; *) true ;; esac; then
+                    net.http.cookie.load "${__nrq_se_name}__ck" "$OPTARG" || { __nrq_se_bad=1; break; }
+                elif shlibs.isvarname "$OPTARG" && data.map.ismap "$OPTARG"; then
+                    data.map.keylines "$OPTARG" __nrq_se_keys
+                    while IFS= read -r __nrq_se_k; do
+                        [ -n "$__nrq_se_k" ] || continue
+                        data.map.get "$OPTARG" "$__nrq_se_k" __nrq_se_v
+                        net.http.cookie.set "${__nrq_se_name}__ck" "$__nrq_se_k" "$__nrq_se_v"
+                    done <<__NRQ_EOF__
+$__nrq_se_keys
+__NRQ_EOF__
+                else
+                    __nrq_se_l="$OPTARG;"
+                    while [ -n "$__nrq_se_l" ]; do
+                        str.trim "${__nrq_se_l%%;*}" __nrq_se_v
+                        __nrq_se_l=${__nrq_se_l#*;}
+                        case $__nrq_se_v in ?*=*) net.http.cookie.set "${__nrq_se_name}__ck" "${__nrq_se_v%%=*}" "${__nrq_se_v#*=}" ;; esac
+                    done
+                fi
+                ;;
+            *) __nrq_se_bad=1; break ;;
+        esac
+    done
+    [ $((OPTIND - 1)) -eq $# ] || __nrq_se_bad=1
+    if [ "$__nrq_se_bad" = 1 ]; then
+        OPTIND=$__nrq_se_oi
+        [ "$__nrq_se_new" = 0 ] || __net_http_requests_closesession "$__nrq_se_name"
+        return 2
+    fi
+    OPTIND=$__nrq_se_oi
+    return 0
+}

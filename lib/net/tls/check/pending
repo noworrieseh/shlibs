@@ -1,0 +1,11 @@
+shlibs.import data.map.ismap data.map.get
+
+# net.tls.check.pending CHECKS   status 0 when a background check of CHECKS (net.tls.check.start -b)
+# has not been waited for, 1 when none; 2 for a bad CHECKS.
+__net_tls_check_pending() {
+    local __ntcp_j
+    [ $# -eq 1 ] || return 2
+    shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
+    data.map.get "$1" jobs __ntcp_j
+    [ -n "$__ntcp_j" ]
+}

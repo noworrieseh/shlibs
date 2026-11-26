@@ -1,0 +1,8 @@
+# HTTP/1.1 messages (see DESIGN.md): read a response without reading past it, write a request's head.
+
+shlibs.log "Entered"
+
+shlibs.import net.http.message.read
+shlibs.import net.http.message.head
+
+shlibs.log "Done"

@@ -17,6 +17,7 @@ shlibs.import fs.file.backup
 shlibs.import fs.file.lock
 shlibs.import fs.file.unlock
 shlibs.import fs.file.cleanup
+shlibs.import fs.file.tmpdir
 shlibs.import fs.file.glob
 shlibs.import fs.file.list
 shlibs.import fs.file.find

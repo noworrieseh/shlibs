@@ -1,0 +1,10 @@
+# http and https URLs (see DESIGN.md): split one, resolve a reference against one.
+
+shlibs.log "Entered"
+
+shlibs.import net.http.url.parts
+shlibs.import net.http.url.parse
+shlibs.import net.http.url.resolve
+shlibs.import net.http.url.pairs
+
+shlibs.log "Done"

@@ -1,9 +1,0 @@
-
-shlibs.import net.requests._core
-
-# net.requests.post [OPTIONS] URL RESPVAR   requests.post(url, ...): net.requests.request POST, with the
-# same options and response map.  The body comes from -d, -j or -f.
-__net_requests_post() {
-    [ $# -ge 2 ] || return 2
-    __net_requests_main POST "$@"
-}

@@ -1,0 +1,480 @@
+
+shlibs.import data.array data.map str.lower str.base64enc net.tcp.deadline net.tcp.exchange net.tls.openssl
+shlibs.import net.tls.available net.tls.cabundle
+shlibs.import cmd.cat cmd.wc cmd.mktemp shlibs.printf time.now str.upper str.trim
+shlibs.import net.http.url.parse net.http.url.parts net.http.url.resolve net.http.client.cleanup net.http.client.header
+shlibs.import net.http.message.read net.http.message.head net.http.cookie net.http.redirect net.http.proxy.pick
+shlibs.import net.tls.engine net.tls.check.start net.tls.check.wait net.tls.check.pending fs.fd.open fs.fd.close
+shlibs.import data.map.global data.map.ismap data.map.clear data.map.get
+
+# module state: data.array arrays and data.map maps made once, when the module is loaded (only
+# data.array.global and data.array.local make arrays): the results, the request's -H headers, the
+# cookie jar of one fetch (its -b file and -j jar, net.http.cookie), the response being read
+# (net.http.message.read) and the certificate checks of the kept connections (net.tls.check)
+for __shlibs_arr in HTTP_HEADERS HTTP_ALLHEADERS __net_http_client_reqh; do
+    data.array.isarray "$__shlibs_arr" || data.array.global "$__shlibs_arr"
+done
+for __shlibs_arr in __net_http_client_jar __net_http_client_resp __net_http_client_checks; do
+    data.map.ismap "$__shlibs_arr" || data.map.global "$__shlibs_arr"
+done
+unset __shlibs_arr
+# net.http.client.fetch [OPTIONS] URL
+#
+# HTTP/1.1 client (from bashcurl's bash_http.sh).  Send one request to URL (http or https) and read
+# the whole response; with -L, follow redirects.  Results, kept until the next call:
+#   HTTP_STATUS      the status code of the final response ("200")
+#   HTTP_URL         the final URL (after redirects)
+#   HTTP_HEADERS     data.array.* array: the final response's status line, then its header lines
+#   HTTP_ALLHEADERS  data.array.* array: every response's status and header lines, each followed by an
+#                    empty element (what curl -D writes)
+#   HTTP_BODY        the path of a file with the decoded body; remove it with net.http.client.cleanup
+#   HTTP_SIZE        the body's size in bytes
+#   HTTP_ERROR       why the call failed
+# Status 0 when a response arrived (whatever its HTTP status), 1 when it did not (HTTP_ERROR), 2
+# for a bad option.
+#
+# Options:
+#   -X METHOD     the method (default GET, or POST when there is a body)
+#   -H HEADER     a request header, "Name: value" (repeatable)
+#   -d DATA       the request body, as given;  -f FILE  the request body, read from FILE
+#                 (either way Content-Type defaults to application/x-www-form-urlencoded)
+#   -u USER:PASS  Basic authentication (sent only to the URL's own scheme, host and port)
+#   -A AGENT      the User-Agent (default shlibs-http/1.0)
+#   -L            follow redirects (301, 302, 303, 307, 308);  -M N  at most N of them (default 10)
+#   -k            do not check the server's TLS certificate;  -C FILE  trust the CAs in FILE (PEM)
+#   -x PROXY      an HTTP proxy, http://host:port (default: $http_proxy, $https_proxy, $all_proxy,
+#                 with $no_proxy for exceptions)
+#   -c SECONDS    the time limit for connecting;  -m SECONDS  the time limit for everything
+#   -b COOKIES    cookies to send: "name=value; ..." or a Netscape cookie file
+#   -j FILE       a Netscape cookie jar: cookies the server sets are saved there
+#   -T ENGINE     the TLS engine: shell (lib/net/tls, TLS 1.3 in shell code, bash and zsh: no -x,
+#                 -c or -m; without -C or -k it trusts net.tls.cabundle's bundle) or openssl (openssl
+#                 s_client).  Default: shell where it can do the request (this shell runs it, no proxy,
+#                 no -c or -m, a CA bundle given, found or not needed), openssl otherwise
+#   -K            keep the connection for the next net.http.client.fetch -K (with the shell engine, over https; the
+#                 other transports close it): each new connection's certificate is checked in a
+#                 background subshell, so a response may arrive before its check ends.
+#                 HTTP_UNVERIFIED is 1 while a check is pending: call net.http.client.verify before trusting
+#                 the responses, and net.http.client.close when done
+#   -v            show the request and the response status on stderr
+#
+# One file for every shell: the transport is net.tcp.exchange or net.tls.openssl, which save the whole
+# response in a file; net.http.message.read reads it (the framing rules net.http.requests uses too).
+# Cookies are a net.http.cookie jar, loaded from -b FILE or -j JAR and saved to JAR; proxies come from
+# net.http.proxy.pick -a (curl's NO_PROXY), the default engine from net.tls.engine, redirects follow
+# net.http.redirect's curl rules (-c: the method is kept; -o: credentials for the same origin only).
+
+shlibs.printf __net_http_client_cr '\r'
+shlibs.printf __net_http_client_tab '\t'
+HTTP_STATUS= HTTP_URL= HTTP_ERROR= HTTP_BODY= HTTP_SIZE=0 HTTP_UNVERIFIED=0
+__net_http_client_ka_key=
+data.array.clear HTTP_HEADERS
+data.array.clear HTTP_ALLHEADERS
+data.array.clear __net_http_client_reqh
+
+__net_http_client_tmp() { # VAR
+    cmd.mktemp --var "$1" -p "" shlibs-http.XXXXXXXXXX || { HTTP_ERROR='could not create a temporary file'; return 1; }
+}
+
+# __net_http_client_fail MESSAGE   set HTTP_ERROR, remove this request's temporary files, return 1
+__net_http_client_fail() {
+    HTTP_ERROR=$1
+    [ -z "${__net_http_client_raw:-}" ] || rm -f "$__net_http_client_raw"
+    [ -z "${__net_http_client_bodyf:-}" ] || rm -f "$__net_http_client_bodyf"
+    [ -z "${__net_http_client_reqf:-}" ] || rm -f "$__net_http_client_reqf"
+    __net_http_client_raw= __net_http_client_bodyf= __net_http_client_reqf=
+    return 1
+}
+
+# __net_http_client_lc VALUE   VALUE in lower case, in __net_http_client_l
+__net_http_client_lc() { str.lower "$1" __net_http_client_l; }
+
+# ---- the response -----------------------------------------------------------
+
+# __net_http_client_readresp RAW BODY   read the response saved in RAW (net.http.message.read: 1xx
+# interim responses skipped, the body decoded into BODY) into HTTP_HEADERS (the status line, then the
+# header lines) and HTTP_STATUS; status 1 with HTTP_ERROR
+__net_http_client_readresp() {
+    fs.fd.open __net_http_client_fd r "$1" || { HTTP_ERROR='could not read the response'; return 1; }
+    data.map.clear __net_http_client_resp
+    net.http.message.read "$__net_http_client_fd" "$__net_http_client_opt_method" __net_http_client_resp "$2" HTTP_ERROR
+    __net_http_client_rc=$?
+    fs.fd.close "$__net_http_client_fd"
+    [ "$__net_http_client_rc" = 0 ] || return 1
+    data.array.clear HTTP_HEADERS
+    data.map.get __net_http_client_resp status_line __net_http_client_status_line
+    data.array.push HTTP_HEADERS "$__net_http_client_status_line"
+    data.map.get __net_http_client_resp headers __net_http_client_h
+    while IFS= read -r __net_http_client_line; do
+        [ -z "$__net_http_client_line" ] || data.array.push HTTP_HEADERS "$__net_http_client_line"
+    done <<__HTTP_EOF__
+$__net_http_client_h
+__HTTP_EOF__
+    data.map.get __net_http_client_resp status_code HTTP_STATUS
+}
+
+# ---- cookies ----------------------------------------------------------------
+
+# __net_http_client_cookies HOST PATH SCHEME   the Cookie header value for a request, in __net_http_client_ck: -b
+# name=value cookies (for the first host only), then the jar's (net.http.cookie.header)
+__net_http_client_cookies() {
+    __net_http_client_ck=
+    case $__net_http_client_opt_cookie in
+        *=*)
+            if [ -z "$__net_http_client_cookie_host" ] || [ "$1" = "$__net_http_client_cookie_host" ]; then
+                __net_http_client_ck=$__net_http_client_opt_cookie
+            fi
+            ;;
+    esac
+    net.http.cookie.header __net_http_client_jar "$1" "$2" "$3" __net_http_client_t
+    [ -z "$__net_http_client_t" ] || __net_http_client_ck="$__net_http_client_ck${__net_http_client_ck:+; }$__net_http_client_t"
+}
+
+# ---- one request ------------------------------------------------------------
+
+# __net_http_client_once URL   one request to the parsed URL (__net_http_client_u_*), through __net_http_client_proxy
+__net_http_client_once() {
+    __net_http_client_once_url=$1
+    # the TLS engine: -T, or the default (see the header): shell when it can do this request
+    __net_http_client_engine=$__net_http_client_opt_engine
+    if [ -z "$__net_http_client_engine" ] && [ "$__net_http_client_u_scheme" = https ]; then
+        set --
+        [ -z "$__net_http_client_opt_ct$__net_http_client_opt_mt" ] || set -- -t
+        [ -z "$__net_http_client_proxy" ] || set -- "$@" -x
+        [ "$__net_http_client_opt_insecure" = 0 ] || set -- "$@" -k
+        [ -z "$__net_http_client_opt_ca" ] || set -- "$@" -C "$__net_http_client_opt_ca"
+        net.tls.engine "$@" __net_http_client_engine __net_http_client_t
+        # the shell engine trusts the bundle net.tls.engine found when no -C was given
+        [ "$__net_http_client_engine" != shell ] || [ -n "$__net_http_client_opt_ca" ] || __net_http_client_opt_ca=$__net_http_client_t
+    fi
+    __net_http_client_raw= __net_http_client_bodyf= __net_http_client_reqf=
+    __net_http_client_same=1
+    [ "$__net_http_client_redirects" = 0 ] || net.http.redirect.credentials -o "$__net_http_client_first" "$1" || __net_http_client_same=0
+    __net_http_client_target=$__net_http_client_u_path
+    if [ "$__net_http_client_u_scheme" = http ] && [ -n "$__net_http_client_proxy" ]; then
+        __net_http_client_target=http://$__net_http_client_u_hosthdr$__net_http_client_u_path
+    fi
+    __net_http_client_tmp __net_http_client_raw || return 1
+    __net_http_client_tmp __net_http_client_bodyf || { __net_http_client_fail "$HTTP_ERROR"; return 1; }
+    __net_http_client_tmp __net_http_client_reqf || { __net_http_client_fail "$HTTP_ERROR"; return 1; }
+    __net_http_client_connhdr=close
+    if [ "$__net_http_client_opt_keep" = 1 ] && [ "$__net_http_client_engine" = shell ] && [ "$__net_http_client_u_scheme" = https ]; then
+        __net_http_client_connhdr=keep-alive
+    fi
+
+    __net_http_client_req="User-Agent: $__net_http_client_opt_agent
+Accept: */*
+Connection: $__net_http_client_connhdr
+"
+    __net_http_client_cookies "$__net_http_client_u_host" "${__net_http_client_u_path%%\?*}" "$__net_http_client_u_scheme"
+    __net_http_client_has_ck=0 __net_http_client_has_ct=0 __net_http_client_has_cl=0
+    data.array.length __net_http_client_reqh __net_http_client_n
+    __net_http_client_i=0
+    while [ "$__net_http_client_i" -lt "$__net_http_client_n" ]; do
+        data.array.get __net_http_client_reqh "$__net_http_client_i" __net_http_client_h
+        __net_http_client_i=$((__net_http_client_i + 1))
+        __net_http_client_lc "$__net_http_client_h"
+        case $__net_http_client_l in
+            authorization:*|proxy-authorization:*|cookie:*) [ "$__net_http_client_same" = 1 ] || continue ;;
+        esac
+        case $__net_http_client_l in
+            content-type:*) __net_http_client_has_ct=1 ;;
+            content-length:*) __net_http_client_has_cl=1 ;;
+            cookie:*) __net_http_client_has_ck=1 ;;
+        esac
+        __net_http_client_req="$__net_http_client_req$__net_http_client_h
+"
+    done
+    if [ -n "$__net_http_client_ck" ] && [ "$__net_http_client_has_ck" = 0 ]; then
+        __net_http_client_req="${__net_http_client_req}Cookie: $__net_http_client_ck
+"
+    fi
+    if [ -n "$__net_http_client_opt_auth" ] && [ "$__net_http_client_same" = 1 ]; then
+        str.base64enc "$__net_http_client_opt_auth" __net_http_client_auth64
+        __net_http_client_req="${__net_http_client_req}Authorization: Basic $__net_http_client_auth64
+"
+    fi
+    if [ -n "$__net_http_client_dataf" ]; then
+        [ "$__net_http_client_has_ct" = 1 ] || __net_http_client_req="${__net_http_client_req}Content-Type: application/x-www-form-urlencoded
+"
+        cmd.wc --var __net_http_client_blen -c "$__net_http_client_dataf" || { __net_http_client_fail 'could not count request body bytes'; return 1; }
+        [ "$__net_http_client_has_cl" = 1 ] || __net_http_client_req="${__net_http_client_req}Content-Length: $__net_http_client_blen
+"
+    fi
+    net.http.message.head "$__net_http_client_opt_method" "$__net_http_client_target" "$__net_http_client_u_hosthdr" \
+        "$__net_http_client_req" __net_http_client_req || { __net_http_client_fail 'invalid request'; return 1; }
+    printf '%s' "$__net_http_client_req" >"$__net_http_client_reqf" || { __net_http_client_fail 'could not write the request'; return 1; }
+    if [ -n "$__net_http_client_dataf" ]; then
+        cmd.cat "$__net_http_client_dataf" >>"$__net_http_client_reqf" || { __net_http_client_fail 'could not append the request body'; return 1; }
+    fi
+    if [ "$__net_http_client_opt_verbose" = 1 ]; then
+        printf '> %s %s\n' "$__net_http_client_opt_method" "$__net_http_client_once_url" >&2
+        while IFS= read -r __net_http_client_line; do
+            printf '> %s\n' "$__net_http_client_line" >&2
+        done <<__HTTP_EOF__
+$__net_http_client_req
+__HTTP_EOF__
+    fi
+
+    __net_http_client_neterr=
+    if [ "$__net_http_client_u_scheme" = http ]; then
+        __net_http_client_chost=$__net_http_client_u_host
+        __net_http_client_cport=$__net_http_client_u_port
+        if [ -n "$__net_http_client_proxy" ]; then
+            __net_http_client_chost=${__net_http_client_proxy%:*}
+            __net_http_client_cport=${__net_http_client_proxy##*:}
+        fi
+        set -- -d "$__net_http_client_deadline" -e __net_http_client_neterr
+        [ -z "$__net_http_client_opt_ct" ] || set -- "$@" -c "$__net_http_client_opt_ct"
+        net.tcp.exchange "$@" "$__net_http_client_chost" "$__net_http_client_cport" "$__net_http_client_reqf" "$__net_http_client_raw" || {
+            __net_http_client_fail "${__net_http_client_neterr:-failed HTTP exchange}"
+            return 1
+        }
+    elif [ "$__net_http_client_engine" = shell ]; then
+        net.tls.available || { __net_http_client_fail 'the shell TLS engine is not available in this shell'; return 1; }
+        [ -z "$__net_http_client_opt_ct" ] && [ -z "$__net_http_client_opt_mt" ] || { __net_http_client_fail 'time limits are not supported by the shell TLS engine'; return 1; }
+        [ "$__net_http_client_opt_insecure" = 1 ] || [ -n "$__net_http_client_opt_ca" ] || net.tls.cabundle __net_http_client_opt_ca ||
+            { __net_http_client_fail 'the shell TLS engine found no CA bundle: give -C (a CA file) or -k'; return 1; }
+        [ -z "$__net_http_client_proxy" ] || { __net_http_client_fail 'HTTP proxies are not supported with the shell TLS engine'; return 1; }
+        shlibs.import net.tls 2>/dev/null
+        if [ "$__net_http_client_opt_keep" = 1 ]; then
+            if ! __net_http_client_ka_exchange; then
+                __net_http_client_fail "${TLS_ERROR:-TLS connection to $__net_http_client_u_host:$__net_http_client_u_port failed}"
+                return 1
+            fi
+        elif ! __net_tls_fetch "$__net_http_client_u_host" "$__net_http_client_u_port" "$__net_http_client_u_host" "$__net_http_client_reqf" "$__net_http_client_raw" "$__net_http_client_opt_ca" "$__net_http_client_opt_insecure"; then
+            __net_http_client_fail "${TLS_ERROR:-TLS connection to $__net_http_client_u_host:$__net_http_client_u_port failed}"
+            return 1
+        fi
+    else
+        set -- -d "$__net_http_client_deadline" -e __net_http_client_neterr
+        [ -z "$__net_http_client_opt_ct" ] || set -- "$@" -c "$__net_http_client_opt_ct"
+        [ "$__net_http_client_opt_insecure" = 0 ] || set -- "$@" -k
+        [ -z "$__net_http_client_opt_ca" ] || set -- "$@" -C "$__net_http_client_opt_ca"
+        [ -z "$__net_http_client_proxy" ] || set -- "$@" -x "$__net_http_client_proxy"
+        net.tls.openssl "$@" "$__net_http_client_u_host" "$__net_http_client_u_port" "$__net_http_client_reqf" "$__net_http_client_raw" || {
+            __net_http_client_fail "${__net_http_client_neterr:-TLS connection to $__net_http_client_u_host:$__net_http_client_u_port failed}"
+            return 1
+        }
+    fi
+
+    [ -s "$__net_http_client_raw" ] || { __net_http_client_fail "empty response from $__net_http_client_u_host:$__net_http_client_u_port"; return 1; }
+    HTTP_ERROR=
+    __net_http_client_readresp "$__net_http_client_raw" "$__net_http_client_bodyf" || { __net_http_client_fail "${HTTP_ERROR:-could not parse the response}"; return 1; }
+    data.map.get __net_http_client_resp headers __net_http_client_h
+    net.http.cookie.store __net_http_client_jar "$__net_http_client_u_host" "${__net_http_client_u_path%%\?*}" "$__net_http_client_h"
+    if [ -n "$__net_http_client_opt_jar" ]; then
+        case $__net_http_client_h in
+            *[Ss][Ee][Tt]-[Cc][Oo][Oo][Kk][Ii][Ee]:*)
+                net.http.cookie.save __net_http_client_jar "$__net_http_client_opt_jar" || { __net_http_client_fail 'could not write the cookie jar'; return 1; }
+                ;;
+        esac
+    fi
+    HTTP_BODY=$__net_http_client_bodyf
+    cmd.wc --var HTTP_SIZE -c "$HTTP_BODY" || HTTP_SIZE=0
+    rm -f "$__net_http_client_raw" "$__net_http_client_reqf"
+    __net_http_client_raw= __net_http_client_reqf= __net_http_client_bodyf=
+    return 0
+}
+
+# ---- the request loop -------------------------------------------------------
+
+# __net_http_client_pick_proxy   the proxy for the parsed URL, as host:port: -x, else the environment, minus
+# $no_proxy for both (net.http.proxy.pick -a, as curl); status 1 for one that is not an http:// proxy
+__net_http_client_pick_proxy() {
+    net.http.proxy.pick -a "$__net_http_client_u_scheme" "$__net_http_client_u_host" "$__net_http_client_opt_proxy" 1 __net_http_client_proxy
+}
+
+# ---- keep-alive (-K with the shell engine): one lib/net/tls connection kept between calls ------------------
+# lib/net/tls is imported inside __net_http_client_once, after this file was read, so its functions are called by
+# their __net_tls_ names here (their aliases do not exist for this code).
+
+# __net_http_client_ka_exchange   the request in __net_http_client_reqf on the kept connection (a new one when there is
+# none for this host, port and CA), the response in __net_http_client_raw.  A kept connection that the server
+# closed before answering is replaced once, except for POST and PATCH.
+__net_http_client_ka_exchange() {
+    __net_http_client_ka_want="$__net_http_client_u_host|$__net_http_client_u_port|$__net_http_client_opt_ca|$__net_http_client_opt_insecure"
+    __net_http_client_ka_try=0
+    __net_http_client_ka_head=0
+    [ "$__net_http_client_opt_method" != HEAD ] || __net_http_client_ka_head=1
+    while :; do
+        if [ "$__net_http_client_ka_key" != "$__net_http_client_ka_want" ] || ! __net_tls_isopen; then
+            __net_tls_close
+            __net_http_client_ka_key=
+            __net_tls_open "$__net_http_client_u_host" "$__net_http_client_u_port" "$__net_http_client_u_host" "$__net_http_client_opt_ca" "$__net_http_client_opt_insecure" || return 1
+            __net_http_client_ka_key=$__net_http_client_ka_want
+            __net_http_client_ka_fresh=1
+            __net_http_client_ka_startverify
+        else
+            __net_http_client_ka_fresh=0
+        fi
+        if __net_tls_exchange "$__net_http_client_reqf" "$__net_http_client_raw" "$__net_http_client_ka_head"; then
+            if [ "$TLS_REUSABLE" != 1 ]; then
+                __net_tls_close
+                __net_http_client_ka_key=
+            fi
+            return 0
+        fi
+        __net_tls_close
+        __net_http_client_ka_key=
+        [ "$__net_http_client_ka_fresh" = 0 ] && [ "$TLS_GOT" = 0 ] && [ "$__net_http_client_ka_try" = 0 ] || return 1
+        case $__net_http_client_opt_method in POST|PATCH) return 1 ;; esac
+        [ "$__net_http_client_opt_verbose" = 0 ] || printf '* the kept connection was closed: reconnecting\n' >&2
+        __net_http_client_ka_try=1
+    done
+}
+
+# __net_http_client_ka_startverify   check the new connection's certificate in the background (net.tls.check:
+# its chain only when it is not one already checked against the same CA bundle)
+__net_http_client_ka_startverify() {
+    [ "$__net_http_client_opt_insecure" = 1 ] && return 0
+    net.tls.check.start -b __net_http_client_checks "$__net_http_client_opt_ca" || return 1
+    HTTP_UNVERIFIED=1
+}
+
+# __net_http_client_verify   see verify
+__net_http_client_verify() {
+    HTTP_ERROR=
+    [ "$HTTP_UNVERIFIED" = 1 ] || return 0      # no check was started since the last verify
+    HTTP_UNVERIFIED=0
+    net.tls.check.wait __net_http_client_checks HTTP_ERROR && return 0
+    __net_http_client_close
+    return 1
+}
+
+# __net_http_client_close   see close
+__net_http_client_close() {
+    ! command -v __net_tls_close >/dev/null 2>&1 || __net_tls_close
+    __net_http_client_ka_key=
+    return 0
+}
+
+__net_http_client_done() { # STATUS: remove the -d body file this call made
+    if [ "$__net_http_client_own_data" = 1 ]; then
+        rm -f "$__net_http_client_dataf"
+        __net_http_client_dataf=
+    fi
+    return "$1"
+}
+
+__net_http_client_fetch() {
+    __net_http_client_oi=$OPTIND
+    __net_http_client_opt_method= __net_http_client_opt_data= __net_http_client_opt_dataset=0 __net_http_client_opt_file= __net_http_client_opt_auth=
+    __net_http_client_opt_agent=shlibs-http/1.0 __net_http_client_opt_follow=0 __net_http_client_opt_max=10 __net_http_client_opt_insecure=0
+    __net_http_client_opt_ca= __net_http_client_opt_proxy= __net_http_client_opt_ct= __net_http_client_opt_mt= __net_http_client_opt_cookie= __net_http_client_opt_jar=
+    __net_http_client_opt_engine= __net_http_client_opt_verbose=0 __net_http_client_opt_keep=0
+    data.array.clear __net_http_client_reqh
+    OPTIND=1
+    while getopts ":X:H:d:f:u:A:LM:kC:x:c:m:b:j:T:vK" __net_http_client_opt; do
+        case $__net_http_client_opt in
+            X) __net_http_client_opt_method=$OPTARG ;;
+            H) data.array.push __net_http_client_reqh "$OPTARG" ;;
+            d) __net_http_client_opt_data=$OPTARG; __net_http_client_opt_dataset=1 ;;
+            f) __net_http_client_opt_file=$OPTARG ;;
+            u) __net_http_client_opt_auth=$OPTARG ;;
+            A) __net_http_client_opt_agent=$OPTARG ;;
+            L) __net_http_client_opt_follow=1 ;;
+            M) __net_http_client_opt_max=$OPTARG ;;
+            k) __net_http_client_opt_insecure=1 ;;
+            C) __net_http_client_opt_ca=$OPTARG ;;
+            x) __net_http_client_opt_proxy=$OPTARG ;;
+            c) __net_http_client_opt_ct=$OPTARG ;;
+            m) __net_http_client_opt_mt=$OPTARG ;;
+            b) __net_http_client_opt_cookie=$OPTARG ;;
+            j) __net_http_client_opt_jar=$OPTARG ;;
+            T) __net_http_client_opt_engine=$OPTARG ;;
+            v) __net_http_client_opt_verbose=1 ;;
+            K) __net_http_client_opt_keep=1 ;;
+            *) OPTIND=$__net_http_client_oi; return 2 ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+    OPTIND=$__net_http_client_oi
+    [ $# -eq 1 ] || return 2
+    case $__net_http_client_opt_engine in ''|openssl|shell) ;; *) return 2 ;; esac
+    case $__net_http_client_opt_max in ''|*[!0123456789]*) return 2 ;; esac
+    for __net_http_client_v in "$__net_http_client_opt_ct" "$__net_http_client_opt_mt"; do
+        [ -z "$__net_http_client_v" ] || __net_tcp_secs_to_ms "$__net_http_client_v" || return 2
+    done
+    [ -z "$__net_http_client_opt_ct" ] || { __net_tcp_secs_to_ms "$__net_http_client_opt_ct"; [ "$__net_tcp_ms" -gt 0 ] || __net_http_client_opt_ct=; }
+    [ -z "$__net_http_client_opt_mt" ] || { __net_tcp_secs_to_ms "$__net_http_client_opt_mt"; [ "$__net_tcp_ms" -gt 0 ] || __net_http_client_opt_mt=; }
+    case $__net_http_client_opt_method in *[[:space:]]*) return 2 ;; esac
+    data.array.length __net_http_client_reqh __net_http_client_n
+    __net_http_client_i=0
+    while [ "$__net_http_client_i" -lt "$__net_http_client_n" ]; do
+        data.array.get __net_http_client_reqh "$__net_http_client_i" __net_http_client_h
+        case $__net_http_client_h in *"$__net_http_client_cr"*|*'
+'*) return 2 ;; esac
+        __net_http_client_i=$((__net_http_client_i + 1))
+    done
+    case $__net_http_client_opt_agent in *"$__net_http_client_cr"*|*'
+'*) return 2 ;; esac
+    __net_http_client_url=$1
+    net.http.client.cleanup
+    HTTP_STATUS= HTTP_URL= HTTP_ERROR= HTTP_SIZE=0
+    data.array.clear HTTP_HEADERS
+    data.array.clear HTTP_ALLHEADERS
+    __net_http_client_own_data=0
+    __net_http_client_dataf=
+    if [ -n "$__net_http_client_opt_file" ]; then
+        [ -r "$__net_http_client_opt_file" ] || { HTTP_ERROR="cannot read $__net_http_client_opt_file"; return 1; }
+        __net_http_client_dataf=$__net_http_client_opt_file
+    elif [ "$__net_http_client_opt_dataset" = 1 ]; then
+        __net_http_client_tmp __net_http_client_dataf || return 1
+        __net_http_client_own_data=1
+        printf '%s' "$__net_http_client_opt_data" >"$__net_http_client_dataf" || { rm -f "$__net_http_client_dataf"; HTTP_ERROR='could not write the request body'; return 1; }
+    fi
+    if [ -z "$__net_http_client_opt_method" ]; then
+        if [ -n "$__net_http_client_dataf" ]; then __net_http_client_opt_method=POST; else __net_http_client_opt_method=GET; fi
+    fi
+    str.upper "$__net_http_client_opt_method" __net_http_client_opt_method 2>/dev/null || :
+    net.tcp.deadline "$__net_http_client_opt_mt" __net_http_client_deadline
+    __net_http_client_cookie_host=
+    __net_http_client_first=$__net_http_client_url
+    __net_http_client_redirects=0
+    data.map.clear __net_http_client_jar
+    case $__net_http_client_opt_cookie in
+        *=*|'') ;;
+        *) [ ! -r "$__net_http_client_opt_cookie" ] || net.http.cookie.load __net_http_client_jar "$__net_http_client_opt_cookie" ;;
+    esac
+    [ -z "$__net_http_client_opt_jar" ] || [ ! -r "$__net_http_client_opt_jar" ] || net.http.cookie.load __net_http_client_jar "$__net_http_client_opt_jar"
+    while :; do
+        net.http.url.parts "$__net_http_client_url" __net_http_client_u_scheme __net_http_client_u_host __net_http_client_u_port __net_http_client_u_path __net_http_client_u_hosthdr || __net_http_client_done 1 || return 1
+        [ -n "$__net_http_client_cookie_host" ] || [ "$__net_http_client_redirects" -gt 0 ] || __net_http_client_cookie_host=$__net_http_client_u_host
+        __net_http_client_pick_proxy || { HTTP_ERROR='only HTTP proxies are supported'; __net_http_client_done 1; return; }
+        __net_http_client_once "$__net_http_client_url" || __net_http_client_done 1 || return 1
+        data.array.length HTTP_HEADERS __net_http_client_n
+        __net_http_client_i=0
+        while [ "$__net_http_client_i" -lt "$__net_http_client_n" ]; do
+            data.array.get HTTP_HEADERS "$__net_http_client_i" __net_http_client_h
+            data.array.push HTTP_ALLHEADERS "$__net_http_client_h"
+            __net_http_client_i=$((__net_http_client_i + 1))
+        done
+        data.array.push HTTP_ALLHEADERS ''
+        [ "$__net_http_client_opt_verbose" = 0 ] || printf '< %s\n' "$__net_http_client_status_line" >&2
+        if [ "$__net_http_client_opt_follow" = 1 ]; then
+            case $HTTP_STATUS in
+                301|302|303|307|308)
+                    # curl's rule (net.http.redirect -c): the method and the body stay
+                    net.http.redirect.method -c "$HTTP_STATUS" "$__net_http_client_opt_method" __net_http_client_opt_method
+                    if net.http.client.header Location __net_http_client_loc; then
+                        if [ "$__net_http_client_redirects" -ge "$__net_http_client_opt_max" ]; then
+                            HTTP_ERROR='too many redirects'
+                            net.http.client.cleanup
+                            __net_http_client_done 1
+                            return
+                        fi
+                        net.http.url.resolve "$__net_http_client_loc" "$__net_http_client_url" __net_http_client_url || { net.http.client.cleanup; __net_http_client_done 1; return; }
+                        net.http.client.cleanup
+                        __net_http_client_redirects=$((__net_http_client_redirects + 1))
+                        [ "$__net_http_client_opt_verbose" = 0 ] || printf 'redirect -> %s\n' "$__net_http_client_url" >&2
+                        continue
+                    fi
+                    ;;
+            esac
+        fi
+        HTTP_URL=$__net_http_client_url
+        __net_http_client_done 0
+        return
+    done
+}

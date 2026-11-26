@@ -1,5 +1,5 @@
 
-shlibs.import net.http data.array data.bytes.read data.bytes.write data.bytes.valid data.bytes.fromstr cmd.cat cmd.mktemp shlibs.printf
+shlibs.import net.http.client data.array data.bytes.read data.bytes.write data.bytes.valid data.bytes.fromstr cmd.cat cmd.mktemp shlibs.printf
 shlibs.import cmd._helpers net.tls.available net.tls.cabundle
 shlibs.import str.lower str.words
 shlibs.import data.map.get data.map.equals data.map.istrue
@@ -10,7 +10,7 @@ for __shlibs_arr in __cmd_curl_hdrs; do
     data.array.isarray "$__shlibs_arr" || data.array.global "$__shlibs_arr"
 done
 unset __shlibs_arr
-# cmd.curl [OPTIONS] URL   a small curl, on net.http.fetch (from bashcurl).  Messages go to stderr as
+# cmd.curl [OPTIONS] URL   a small curl, on net.http.client.fetch (from bashcurl).  Messages go to stderr as
 # "cmd.curl: ..." (a usage error is docopt's message: "docopt: ...").
 #
 # The options are parsed by docopt from the usage text below, which is also what --help prints
@@ -30,7 +30,7 @@ unset __shlibs_arr
 # Usage: cmd.curl [options] [-H HEADER]... [-d DATA]... [--data-raw DATA]...
 #                 [--data-binary DATA]... [--data-urlencode DATA]... [--] [<url>...]
 #
-# A basic curl implemented in shell code (shlibs: lib/net/http).  Its status is what curl's
+# A basic curl implemented in shell code (shlibs: lib/net/http/client).  Its status is what curl's
 # would be: 0 ok, 1 failure, 2 usage error, 22 an HTTP status of 400 or more with -f,
 # 28 a time limit ran out.
 #
@@ -161,7 +161,7 @@ __cmd_curl_body() {
 __cmd_curl_finish() { # STATUS
     [ -z "$__cmd_curl_data" ] || rm -f "$__cmd_curl_data"
     __cmd_curl_data=
-    net.http.cleanup
+    net.http.client.cleanup
     return "$1"
 }
 
@@ -235,7 +235,7 @@ __cmd_curl_each() {
 }
 
 __cmd_curl_header() {
-    case $1 in *"$__net_http_cr"*|*'
+    case $1 in *"$__net_http_client_cr"*|*'
 '*) __cmd_curl_err 'header values cannot contain line breaks'; return 2 ;; esac
     data.array.push __cmd_curl_hdrs "$1"
 }
@@ -294,7 +294,7 @@ __cmd_curl() {
     if [ -n "$__cmd_curl_ca" ] && [ ! -r "$__cmd_curl_ca" ]; then
         __cmd_curl_err "cannot read CA bundle: $__cmd_curl_ca"; __cmd_curl_finish 1; return
     fi
-    case $__cmd_curl_agent in *"$__net_http_cr"*|*'
+    case $__cmd_curl_agent in *"$__net_http_client_cr"*|*'
 '*) __cmd_curl_err 'user agent cannot contain line breaks'; __cmd_curl_finish 2; return ;; esac
     str.lower "$__cmd_curl_engine" __cmd_curl_engine
     case $__cmd_curl_engine in
@@ -331,12 +331,12 @@ __cmd_curl() {
     fi
     [ "$__cmd_curl_head" = 0 ] || __cmd_curl_method=HEAD
     # the shell TLS engine has no trust store: a bundle from $SSL_CERT_FILE or the usual places (none
-    # found: net.http.fetch says so, or uses openssl by default); openssl has its own
+    # found: net.http.client.fetch says so, or uses openssl by default); openssl has its own
     if [ "$__cmd_curl_engine" != openssl ] && [ "$__cmd_curl_insecure" = 0 ] && [ -z "$__cmd_curl_ca" ] && net.tls.available; then
         net.tls.cabundle __cmd_curl_ca || :
     fi
 
-    # the net.http.fetch call
+    # the net.http.client.fetch call
     set -- -A "$__cmd_curl_agent"
     [ -z "$__cmd_curl_engine" ] || set -- "$@" -T "$__cmd_curl_engine"
     [ -z "$__cmd_curl_method" ] || set -- "$@" -X "$__cmd_curl_method"
@@ -358,7 +358,7 @@ __cmd_curl() {
         set -- "$@" -H "$__cmd_curl_h"
         __cmd_curl_i=$((__cmd_curl_i + 1))
     done
-    net.http.fetch "$@" "$__cmd_curl_url"
+    net.http.client.fetch "$@" "$__cmd_curl_url"
     case $? in
         0) ;;
         2) __cmd_curl_err 'invalid arguments'; __cmd_curl_finish 2; return ;;

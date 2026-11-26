@@ -1,0 +1,10 @@
+# Connections through a helper program between two FIFOs (see DESIGN.md): net.tcp.helper.open, alive,
+# close.
+
+shlibs.log "Entered"
+
+shlibs.import net.tcp.helper.open
+shlibs.import net.tcp.helper.alive
+shlibs.import net.tcp.helper.close
+
+shlibs.log "Done"

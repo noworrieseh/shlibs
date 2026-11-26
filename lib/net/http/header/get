@@ -1,0 +1,40 @@
+shlibs.import str.lower str.trim shlibs.retvar shlibs.printf
+shlibs.printf __net_http_header_cr '\r'
+
+# net.http.header.get [-f] HEADERS NAME [OUTVAR]   the value of the header field NAME (any case) in
+# HEADERS, header lines one per line ("Name: value"; carriage returns are dropped), without the spaces
+# around it, in OUTVAR or printed.  Several fields of that name are joined with ", " (RFC 9110's
+# combined value, what requests' headers mapping gives), Set-Cookie lines with a newline, since their
+# values hold commas; -f gives the first one only.  Status 1 when there is none (OUTVAR is emptied),
+# 2 for bad arguments.
+__net_http_header_get() {
+    local __nhhg_first=0 __nhhg_want __nhhg_l __nhhg_n __nhhg_v __nhhg_out= __nhhg_found=1 __nhhg_sep=', '
+    [ "${1-}" != -f ] || { __nhhg_first=1; shift; }
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "${3-}" ] || shlibs.isvarname "$3" || return 2
+    str.lower "$2" __nhhg_want
+    [ "$__nhhg_want" != set-cookie ] || __nhhg_sep='
+'
+    while IFS= read -r __nhhg_l; do
+        case $__nhhg_l in *:*) ;; *) continue ;; esac
+        str.lower "${__nhhg_l%%:*}" __nhhg_n
+        [ "$__nhhg_n" = "$__nhhg_want" ] || continue
+        __nhhg_l=${__nhhg_l%"$__net_http_header_cr"}
+        str.trim "${__nhhg_l#*:}" __nhhg_v
+        if [ "$__nhhg_found" = 0 ]; then
+            __nhhg_out=$__nhhg_out$__nhhg_sep$__nhhg_v
+        else
+            __nhhg_out=$__nhhg_v
+        fi
+        __nhhg_found=0
+        [ "$__nhhg_first" = 0 ] || break
+    done <<__NHHG_EOF__
+$1
+__NHHG_EOF__
+    if [ -n "${3-}" ]; then
+        shlibs.retvar "$3" "$__nhhg_out"
+    elif [ "$__nhhg_found" = 0 ]; then
+        printf '%s\n' "$__nhhg_out"
+    fi
+    return "$__nhhg_found"
+}

@@ -1,0 +1,7 @@
+# HTTP proxies (see DESIGN.md): which one a request goes through.
+
+shlibs.log "Entered"
+
+shlibs.import net.http.proxy.pick
+
+shlibs.log "Done"

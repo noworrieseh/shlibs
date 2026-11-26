@@ -1,28 +1,27 @@
-shlibs.import data.array.local data.array.isarray data.array.global
+shlibs.import data.array.local data.array.push data.array.get data.array.length data.array.clear
+shlibs.import data.map.local data.map.ismap data.map.get data.map.set data.map.has data.map.clear
+shlibs.import net.http.url.parts net.http.url.resolve net.http.date.format net.http.date.parse net.http.header.get
+shlibs.import net.http.robots.parse net.http.robots.allow html.links fs.file.mtime fs.file.setmtime str.lower cmd.cat
+__net_http_crawl_nl='
+'
 
-shlibs.import net.http.parseurl net.http.parseparts net.http.resolve net.http.fetch net.http.header net.http.cleanup net.http.date net.http.parsedate
-shlibs.import net.http.verify net.http.close
-shlibs.import net.http.robots net.http.robotsallow html.links
-shlibs.import data.array.clear data.array.push data.array.get data.array.length data.map.global data.map.clear data.map.has data.map.set
-shlibs.import fs.file.mtime fs.file.setmtime cmd.cat str.lower
-
-# module state: data.array arrays made once, when the module is loaded (only data.array.global and
-# data.array.local make arrays)
-for __shlibs_arr in HTTP_CRAWL_FAILURES __net_http_crawl_fo __net_http_crawl_sf __net_http_crawl_sd __net_http_crawl_rules __net_http_crawl_q __net_http_crawl_qd; do
-    data.array.isarray "$__shlibs_arr" || data.array.global "$__shlibs_arr"
-done
-unset __shlibs_arr
-data.array.clear HTTP_CRAWL_FAILURES
-
-# net.http.crawl [OPTIONS] URL [-- FETCH_OPTION...]   fetch URL and, recursively, the pages and files it
-# links to on the same scheme, host and port, saving each one under a directory named after the URL
-# (as wget -r does: DIR/host[:port]/path, index.html for a path that ends in /, the query kept in the
-# name).  Breadth first; each URL once.  Redirects are followed as links at the same depth (on the same
-# host only).  FETCH_OPTIONs go to every net.http.fetch (-T, -k, -C, -H, -x, -c, -m, -b ...; not -L).
-# The fetches use net.http.fetch -K: with the shell engine, one connection carries every request (a new one only
-# when the server closes it), and its certificate is checked in the background while the crawl goes
-# on; the files that arrive meanwhile wait in DIR/.shlibs-crawl.PID and are moved into place only
-# when net.http.verify says the check passed (none are kept when it fails).
+# net.http.crawl [OPTIONS] FETCHER CONTEXT URL RESULT   fetch URL and, recursively, the pages and files it
+# links to on the same scheme, host and port, saving each under a directory named after the URL, as
+# wget -r does: DIR/host[:port]/path, index.html for a path that ends in /, the query kept in the
+# name.  Breadth first, each URL once; a redirect is followed as a link at the same depth (to the same
+# host only).  Links come from html.links, read from pages served as text/html (and from kept HTML
+# files with -N).  The walk is the same for every client: FETCHER, a function, makes the requests,
+# called as
+#   FETCHER get CONTEXT URL HEADERS RESP   one GET of URL that does not follow redirects, with HEADERS
+#                 (header lines, one per line: User-Agent, If-Modified-Since); the response goes in
+#                 RESP, a map the crawler made: status_code, headers (the header lines), body (a file,
+#                 read before the next call), size, and unverified (1 while the certificate check of
+#                 its connection is pending), or error.  Status 0 when a response came, 1 when none.
+#   FETCHER verify CONTEXT ERRVAR   wait for the certificate checks still pending (status 0 when they
+#                 passed or there were none; 1 with the reason in ERRVAR)
+# CONTEXT is passed as it is (a session's name, an array of options).  A 2xx response with unverified
+# 1 is written to DIR/.shlibs-crawl.PID and moved into place once FETCHER verify passes; none are kept
+# when it fails.  net.http.requests.crawl and net.http.client.crawl are this with their fetchers.
 #
 #   -l DEPTH   follow links DEPTH levels deep (default 5; 0 means no limit)
 #   -N         timestamping: send If-Modified-Since with the local file's time, and keep the file on
@@ -33,268 +32,264 @@ data.array.clear HTTP_CRAWL_FAILURES
 #   -c N       cut N leading directory names from the path
 #   -P DIR     save under DIR (default .)
 #   -R         do not read robots.txt (by default it is fetched first, saved, and obeyed)
-#   -A AGENT   the User-Agent, also the agent robots.txt is read for (default the fetch default)
+#   -A AGENT   the User-Agent header of every request, and the agent robots.txt is read for
+#   -r TOKEN   the agent robots.txt is read for, when it is not -A's (default: shlibs)
 #   -v LABEL   report each file on stderr as "LABEL: ..."
 #
-# Results: HTTP_CRAWL_SAVED, HTTP_CRAWL_KEPT (not modified), HTTP_CRAWL_ERRORS (HTTP 400 or more, not
-# saved) and HTTP_CRAWL_FAILED (no response, or not saved) count the URLs; HTTP_CRAWL_FAILURES
-# (data.array.* array) holds why, one reason per failure as HTTP_ERROR gave it ("failed to connect to
-# h:1", "cannot write F", a failed certificate check once for all it dropped).  Status 0 when every URL was saved or
-# kept, 1 when any had an error or failed, 2 for a bad option or URL.
+# RESULT is a data.map map the caller made; it is emptied, then gets saved, kept (not modified),
+# errors (HTTP 400 or more, not saved) and failed (no response, or not saved), each a count of URLs,
+# and failures: why each failure happened, one per line (the response's error, "cannot write F", a
+# failed certificate check once for all the files it dropped).  Status 0 when every URL was saved or
+# kept, 1 when any had an error or failed, 2 for a bad option, URL or RESULT.
 __net_http_crawl() {
-    __net_http_crawl_depth=5 __net_http_crawl_ts=0 __net_http_crawl_np=0 __net_http_crawl_nh=0 __net_http_crawl_cut=0
-    __net_http_crawl_dir=. __net_http_crawl_robots=1 __net_http_crawl_agent= __net_http_crawl_label=
+    local __nhcw_depth=5 __nhcw_ts=0 __nhcw_np=0 __nhcw_nh=0 __nhcw_cut=0 __nhcw_dir=.
+    local __nhcw_robots=1 __nhcw_agent= __nhcw_label= __nhcw_res __nhcw_start __nhcw_rtoken=
+    local __nhcw_scheme __nhcw_host __nhcw_top __nhcw_stage __nhcw_sn=0 __nhcw_saved __nhcw_i __nhcw_n
+    local __nhcw_url __nhcw_d __nhcw_us __nhcw_uh __nhcw_up __nhcw_upath __nhcw_uhh __nhcw_fetch __nhcw_ctx
+    local __nhcw_nsaved=0 __nhcw_nkept=0 __nhcw_nerr=0 __nhcw_nfail=0 __nhcw_fails=
+    data.array.local __nhcw_q __nhcw_qd __nhcw_sf __nhcw_sd __nhcw_rules
+    data.map.local __nhcw_seen
     while [ $# -gt 0 ]; do
         case $1 in
-            -l|-c|-P|-A|-v)
-                [ $# -ge 2 ] || { printf 'net.http.crawl: %s needs an argument\n' "$1" >&2; return 2; }
+            -l|-c|-P|-A|-r|-v)
+                [ $# -ge 2 ] || return 2
                 case $1 in
-                    -l) __net_http_crawl_depth=$2 ;; -c) __net_http_crawl_cut=$2 ;; -P) __net_http_crawl_dir=$2 ;;
-                    -A) __net_http_crawl_agent=$2 ;; -v) __net_http_crawl_label=$2 ;;
+                    -l) __nhcw_depth=$2 ;; -c) __nhcw_cut=$2 ;; -P) __nhcw_dir=$2 ;;
+                    -A) __nhcw_agent=$2 ;; -r) __nhcw_rtoken=$2 ;; -v) __nhcw_label=$2 ;;
                 esac
                 shift 2 ;;
-            -N) __net_http_crawl_ts=1; shift ;;
-            -p) __net_http_crawl_np=1; shift ;;
-            -n) __net_http_crawl_nh=1; shift ;;
-            -R) __net_http_crawl_robots=0; shift ;;
+            -N) __nhcw_ts=1; shift ;;
+            -p) __nhcw_np=1; shift ;;
+            -n) __nhcw_nh=1; shift ;;
+            -R) __nhcw_robots=0; shift ;;
             --) shift; break ;;
-            -*) printf 'net.http.crawl: unknown option: %s\n' "$1" >&2; return 2 ;;
+            -*) return 2 ;;
             *) break ;;
         esac
     done
-    case $__net_http_crawl_depth$__net_http_crawl_cut in
-        *[!0-9]*|'') printf 'net.http.crawl: -l and -c take a number\n' >&2; return 2 ;;
-    esac
-    [ $# -ge 1 ] || { printf 'net.http.crawl: no URL\n' >&2; return 2; }
-    __net_http_crawl_start=${1%%#*}
-    shift
-    [ "${1-}" != -- ] || shift
-    data.array.clear __net_http_crawl_fo
-    data.array.push __net_http_crawl_fo -K
-    [ -z "$__net_http_crawl_agent" ] || data.array.push __net_http_crawl_fo -A "$__net_http_crawl_agent"
-    [ $# -eq 0 ] || data.array.push __net_http_crawl_fo "$@"
+    case $__nhcw_depth$__nhcw_cut in *[!0123456789]*|'') return 2 ;; esac
+    [ $# -eq 4 ] || return 2
+    __nhcw_fetch=$1 __nhcw_ctx=$2 __nhcw_start=${3%%#*} __nhcw_res=$4
+    shlibs.isvarname "$__nhcw_fetch" || return 2
+    shlibs.isvarname "$__nhcw_res" && data.map.ismap "$__nhcw_res" || return 2
+    case $__nhcw_agent in *[[:cntrl:]]*) return 2 ;; esac
+    net.http.url.parts "$__nhcw_start" __nhcw_us __nhcw_uh __nhcw_up __nhcw_upath __nhcw_uhh 2>/dev/null || return 2
+    [ -n "$__nhcw_rtoken" ] || __nhcw_rtoken=${__nhcw_agent:-shlibs}
 
-    net.http.parseparts "$__net_http_crawl_start" __net_http_u_scheme __net_http_u_host __net_http_u_port __net_http_u_path __net_http_u_hosthdr || { printf 'net.http.crawl: %s\n' "$HTTP_ERROR" >&2; return 2; }
-    __net_http_crawl_scheme=$__net_http_u_scheme __net_http_crawl_host=$__net_http_u_hosthdr
-    __net_http_crawl_start=$__net_http_u_scheme://$__net_http_u_hosthdr$__net_http_u_path
-    __net_http_crawl_top=${__net_http_u_path%%\?*}
-    case $__net_http_crawl_top in */) ;; *) __net_http_crawl_top=${__net_http_crawl_top%/*}/ ;; esac
-    HTTP_CRAWL_SAVED=0 HTTP_CRAWL_KEPT=0 HTTP_CRAWL_ERRORS=0 HTTP_CRAWL_FAILED=0
-    data.array.clear HTTP_CRAWL_FAILURES
-    __net_http_crawl_stage=${__net_http_crawl_dir%/}/.shlibs-crawl.$$ __net_http_crawl_sn=0
-    data.array.clear __net_http_crawl_sf
-    data.array.clear __net_http_crawl_sd
+    __nhcw_scheme=$__nhcw_us __nhcw_host=$__nhcw_uhh
+    __nhcw_start=$__nhcw_us://$__nhcw_uhh$__nhcw_upath
+    __nhcw_top=${__nhcw_upath%%\?*}
+    case $__nhcw_top in */) ;; *) __nhcw_top=${__nhcw_top%/*}/ ;; esac
+    __nhcw_stage=${__nhcw_dir%/}/.shlibs-crawl.$$
 
-    data.array.clear __net_http_crawl_rules
-    if [ "$__net_http_crawl_robots" = 1 ]; then
-        __net_http_crawl_get "$__net_http_crawl_scheme://$__net_http_crawl_host/robots.txt" robots
-        [ -z "$__net_http_crawl_saved" ] || net.http.robots "$__net_http_crawl_saved" "${__net_http_crawl_agent:-Wget}" __net_http_crawl_rules
+    if [ "$__nhcw_robots" = 1 ]; then
+        __net_http_crawl_get "$__nhcw_scheme://$__nhcw_host/robots.txt" robots
+        [ -z "$__nhcw_saved" ] || net.http.robots.parse "$__nhcw_saved" "$__nhcw_rtoken" __nhcw_rules
     fi
 
-    data.array.clear __net_http_crawl_q
-    data.array.clear __net_http_crawl_qd
-    data.map.global __net_http_crawl_seen 2>/dev/null || data.map.clear __net_http_crawl_seen
-    data.map.set __net_http_crawl_seen "$__net_http_crawl_start" 1
-    data.array.push __net_http_crawl_q "$__net_http_crawl_start"
-    data.array.push __net_http_crawl_qd 0
-    __net_http_crawl_i=0
+    data.map.set __nhcw_seen "$__nhcw_start" 1
+    data.array.push __nhcw_q "$__nhcw_start"
+    data.array.push __nhcw_qd 0
+    __nhcw_i=0
     while :; do
-        data.array.length __net_http_crawl_q __net_http_crawl_n
-        [ "$__net_http_crawl_i" -lt "$__net_http_crawl_n" ] || break
-        data.array.get __net_http_crawl_q "$__net_http_crawl_i" __net_http_crawl_url
-        data.array.get __net_http_crawl_qd "$__net_http_crawl_i" __net_http_crawl_d
-        __net_http_crawl_i=$((__net_http_crawl_i + 1))
-        __net_http_crawl_get "$__net_http_crawl_url" "$__net_http_crawl_d"
+        data.array.length __nhcw_q __nhcw_n
+        [ "$__nhcw_i" -lt "$__nhcw_n" ] || break
+        data.array.get __nhcw_q "$__nhcw_i" __nhcw_url
+        data.array.get __nhcw_qd "$__nhcw_i" __nhcw_d
+        __nhcw_i=$((__nhcw_i + 1))
+        __net_http_crawl_get "$__nhcw_url" "$__nhcw_d"
     done
-    data.map.clear __net_http_crawl_seen
-    net.http.close
+    data.map.clear __nhcw_seen
+    data.array.clear __nhcw_q __nhcw_qd __nhcw_rules
     __net_http_crawl_finish
-    [ "$HTTP_CRAWL_ERRORS" = 0 ] && [ "$HTTP_CRAWL_FAILED" = 0 ]
+    data.array.clear __nhcw_sf __nhcw_sd
+    data.map.clear "$__nhcw_res"
+    data.map.set "$__nhcw_res" saved "$__nhcw_nsaved"
+    data.map.set "$__nhcw_res" kept "$__nhcw_nkept"
+    data.map.set "$__nhcw_res" errors "$__nhcw_nerr"
+    data.map.set "$__nhcw_res" failed "$__nhcw_nfail"
+    data.map.set "$__nhcw_res" failures "$__nhcw_fails"
+    [ "$__nhcw_nerr" = 0 ] && [ "$__nhcw_nfail" = 0 ]
 }
 
-# __net_http_crawl_finish   wait for the certificate checks, then move the staged files into place (or
-# drop them all when a check failed)
+# __net_http_crawl_finish   wait for the certificate checks, then move the staged files into place
+# (or drop them all when a check failed)
 __net_http_crawl_finish() {
-    if ! net.http.verify; then
-        __net_http_crawl_msg "$HTTP_ERROR: nothing from the connection is saved"
-        data.array.push HTTP_CRAWL_FAILURES "$HTTP_ERROR"
-        HTTP_CRAWL_FAILED=$((HTTP_CRAWL_FAILED + HTTP_CRAWL_SAVED)) HTTP_CRAWL_SAVED=0
-        [ ! -d "$__net_http_crawl_stage" ] || rm -rf "$__net_http_crawl_stage"
-        [ "$HTTP_CRAWL_FAILED" -gt 0 ] || HTTP_CRAWL_FAILED=1
+    local __nhcf_n __nhcf_i=0 __nhcf_f __nhcf_t __nhcf_e
+    if ! "$__nhcw_fetch" verify "$__nhcw_ctx" __nhcf_e; then
+        __net_http_crawl_msg "$__nhcf_e: nothing from the connection is saved"
+        __nhcw_fails="$__nhcw_fails$__nhcf_e$__net_http_crawl_nl"
+        data.array.length __nhcw_sf __nhcf_n
+        __nhcw_nfail=$((__nhcw_nfail + __nhcf_n)) __nhcw_nsaved=$((__nhcw_nsaved - __nhcf_n))
+        [ "$__nhcw_nfail" -gt 0 ] || __nhcw_nfail=1
+        [ ! -d "$__nhcw_stage" ] || rm -rf "$__nhcw_stage"
         return 0
     fi
-    data.array.length __net_http_crawl_sf __net_http_crawl_n
-    __net_http_crawl_i=0
-    while [ "$__net_http_crawl_i" -lt "$__net_http_crawl_n" ]; do
-        data.array.get __net_http_crawl_sf "$__net_http_crawl_i" __net_http_crawl_f
-        data.array.get __net_http_crawl_sd "$__net_http_crawl_i" __net_http_crawl_t
-        __net_http_crawl_i=$((__net_http_crawl_i + 1))
-        __net_http_crawl_m=${__net_http_crawl_t%/*}
-        if { [ -d "$__net_http_crawl_m" ] || mkdir -p "$__net_http_crawl_m" 2>/dev/null; } && mv -f "$__net_http_crawl_f" "$__net_http_crawl_t" 2>/dev/null; then
+    data.array.length __nhcw_sf __nhcf_n
+    while [ "$__nhcf_i" -lt "$__nhcf_n" ]; do
+        data.array.get __nhcw_sf "$__nhcf_i" __nhcf_f
+        data.array.get __nhcw_sd "$__nhcf_i" __nhcf_t
+        __nhcf_i=$((__nhcf_i + 1))
+        if { [ -d "${__nhcf_t%/*}" ] || mkdir -p "${__nhcf_t%/*}" 2>/dev/null; } && mv -f "$__nhcf_f" "$__nhcf_t" 2>/dev/null; then
             :
         else
-            HTTP_CRAWL_SAVED=$((HTTP_CRAWL_SAVED - 1))
-            __net_http_crawl_failed "cannot write $__net_http_crawl_t"
+            __nhcw_nsaved=$((__nhcw_nsaved - 1))
+            __net_http_crawl_failed "cannot write $__nhcf_t"
         fi
     done
-    [ ! -d "$__net_http_crawl_stage" ] || rm -rf "$__net_http_crawl_stage"
+    [ ! -d "$__nhcw_stage" ] || rm -rf "$__nhcw_stage"
     return 0
 }
 
-# __net_http_crawl_failed REASON [PREFIX]   one more failed URL: counted, REASON kept in
-# HTTP_CRAWL_FAILURES, and reported (PREFIX, the URL, before it) with -v
+# __net_http_crawl_failed REASON [PREFIX]   one more failed URL: counted, REASON kept, and
+# reported (PREFIX, the URL, before it) with -v
 __net_http_crawl_failed() {
-    HTTP_CRAWL_FAILED=$((HTTP_CRAWL_FAILED + 1))
-    data.array.push HTTP_CRAWL_FAILURES "$1"
+    __nhcw_nfail=$((__nhcw_nfail + 1))
+    __nhcw_fails="$__nhcw_fails$1$__net_http_crawl_nl"
     __net_http_crawl_msg "${2:-}$1"
 }
 
-# __net_http_crawl_msg TEXT   a report line, with -v
-__net_http_crawl_msg() { [ -z "$__net_http_crawl_label" ] || printf '%s: %s\n' "$__net_http_crawl_label" "$1" >&2; }
+__net_http_crawl_msg() { [ -z "$__nhcw_label" ] || printf '%s: %s\n' "$__nhcw_label" "$1" >&2; }
 
-# __net_http_crawl_local PATH   where the URL path PATH (with its query) is saved, in __net_http_crawl_dest
+# __net_http_crawl_local PATH VAR   where the URL path PATH (with its query) is saved
 __net_http_crawl_local() {
-    __net_http_crawl_lp=${1#/}
-    __net_http_crawl_lq=
-    case $__net_http_crawl_lp in *\?*) __net_http_crawl_lq=?${__net_http_crawl_lp#*\?}; __net_http_crawl_lp=${__net_http_crawl_lp%%\?*} ;; esac
-    case $__net_http_crawl_lp in
-        */*) __net_http_crawl_ld=${__net_http_crawl_lp%/*} __net_http_crawl_lf=${__net_http_crawl_lp##*/} ;;
-        *) __net_http_crawl_ld= __net_http_crawl_lf=$__net_http_crawl_lp ;;
+    local __nhcL_p=${1#/} __nhcL_q= __nhcL_d __nhcL_f __nhcL_c=$__nhcw_cut __nhcL_o
+    case $__nhcL_p in *\?*) __nhcL_q=?${__nhcL_p#*\?}; __nhcL_p=${__nhcL_p%%\?*} ;; esac
+    case $__nhcL_p in
+        */*) __nhcL_d=${__nhcL_p%/*} __nhcL_f=${__nhcL_p##*/} ;;
+        *) __nhcL_d= __nhcL_f=$__nhcL_p ;;
     esac
-    [ -n "$__net_http_crawl_lf" ] || __net_http_crawl_lf=index.html
-    __net_http_crawl_lc=$__net_http_crawl_cut
-    while [ "$__net_http_crawl_lc" -gt 0 ] && [ -n "$__net_http_crawl_ld" ]; do
-        case $__net_http_crawl_ld in */*) __net_http_crawl_ld=${__net_http_crawl_ld#*/} ;; *) __net_http_crawl_ld= ;; esac
-        __net_http_crawl_lc=$((__net_http_crawl_lc - 1))
+    [ -n "$__nhcL_f" ] || __nhcL_f=index.html
+    while [ "$__nhcL_c" -gt 0 ] && [ -n "$__nhcL_d" ]; do
+        case $__nhcL_d in */*) __nhcL_d=${__nhcL_d#*/} ;; *) __nhcL_d= ;; esac
+        __nhcL_c=$((__nhcL_c - 1))
     done
-    __net_http_crawl_dest=${__net_http_crawl_dir%/}
-    [ "$__net_http_crawl_nh" = 1 ] || __net_http_crawl_dest=$__net_http_crawl_dest/$__net_http_crawl_host
-    [ -z "$__net_http_crawl_ld" ] || __net_http_crawl_dest=$__net_http_crawl_dest/$__net_http_crawl_ld
-    __net_http_crawl_dest=$__net_http_crawl_dest/$__net_http_crawl_lf$__net_http_crawl_lq
+    __nhcL_o=${__nhcw_dir%/}
+    [ "$__nhcw_nh" = 1 ] || __nhcL_o=$__nhcL_o/$__nhcw_host
+    [ -z "$__nhcL_d" ] || __nhcL_o=$__nhcL_o/$__nhcL_d
+    eval "$2=\$__nhcL_o/\$__nhcL_f\$__nhcL_q"
 }
 
-# __net_http_crawl_get URL DEPTH   fetch URL (DEPTH is robots for robots.txt) and save it; queue its links.
-# __net_http_crawl_saved is the saved file, or empty.
+# __net_http_crawl_get URL DEPTH   fetch URL (DEPTH is robots for robots.txt) and save it; queue
+# its links.  __nhcw_saved is the saved file, or empty.
 __net_http_crawl_get() {
-    data.array.local __net_http_crawl_links
-    __net_http_crawl_saved=
-    __net_http_crawl_gu=$1 __net_http_crawl_gd=$2
-    net.http.parseparts "$__net_http_crawl_gu" __net_http_u_scheme __net_http_u_host __net_http_u_port __net_http_u_path __net_http_u_hosthdr || return 0
-    __net_http_crawl_gp=$__net_http_u_path
-    if [ "$__net_http_crawl_gd" != robots ] && ! net.http.robotsallow __net_http_crawl_rules "$__net_http_crawl_gp"; then
-        __net_http_crawl_msg "$__net_http_crawl_gu: excluded by robots.txt"
+    local __nhcg_u=$1 __nhcg_d=$2 __nhcg_s __nhcg_h __nhcg_p __nhcg_path __nhcg_hh __nhcg_f __nhcg_w
+    local __nhcg_m __nhcg_code __nhcg_html=0 __nhcg_e __nhcg_size __nhcg_unv __nhcg_base __nhcg_pu
+    local __nhcg_n __nhcg_i=0 __nhcg_l __nhcg_nd __nhcg_b __nhcg_hd
+    data.array.local __nhcg_links
+    local __nhcg_hdrs=
+    data.map.local __nhcw_r
+    __nhcw_saved=
+    net.http.url.parts "$__nhcg_u" __nhcg_s __nhcg_h __nhcg_p __nhcg_path __nhcg_hh 2>/dev/null || return 0
+    if [ "$__nhcg_d" != robots ] && ! net.http.robots.allow __nhcw_rules "$__nhcg_path"; then
+        __net_http_crawl_msg "$__nhcg_u: excluded by robots.txt"
         return 0
     fi
-    __net_http_crawl_local "$__net_http_crawl_gp"
-    __net_http_crawl_gf=$__net_http_crawl_dest
-    # the fetch: the options, If-Modified-Since with -N, the URL
-    set --
-    data.array.length __net_http_crawl_fo __net_http_crawl_fn
-    __net_http_crawl_fi=0
-    while [ "$__net_http_crawl_fi" -lt "$__net_http_crawl_fn" ]; do
-        data.array.get __net_http_crawl_fo "$__net_http_crawl_fi" __net_http_crawl_fv
-        set -- "$@" "$__net_http_crawl_fv"
-        __net_http_crawl_fi=$((__net_http_crawl_fi + 1))
-    done
-    if [ "$__net_http_crawl_ts" = 1 ] && [ -f "$__net_http_crawl_gf" ] && fs.file.mtime "$__net_http_crawl_gf" __net_http_crawl_gm; then
-        net.http.date "$__net_http_crawl_gm" __net_http_crawl_gm
-        set -- "$@" -H "If-Modified-Since: $__net_http_crawl_gm"
+    __net_http_crawl_local "$__nhcg_path" __nhcg_f
+    [ -z "$__nhcw_agent" ] || __nhcg_hdrs="User-Agent: $__nhcw_agent$__net_http_crawl_nl"
+    if [ "$__nhcw_ts" = 1 ] && [ -f "$__nhcg_f" ] && fs.file.mtime "$__nhcg_f" __nhcg_m; then
+        net.http.date.format "$__nhcg_m" __nhcg_m
+        __nhcg_hdrs="${__nhcg_hdrs}If-Modified-Since: $__nhcg_m$__net_http_crawl_nl"
     fi
-    if ! net.http.fetch "$@" "$__net_http_crawl_gu"; then
-        [ "$__net_http_crawl_gd" = robots ] && return 0
-        __net_http_crawl_failed "$HTTP_ERROR" "$__net_http_crawl_gu: "
+    data.map.clear __nhcw_r
+    if ! "$__nhcw_fetch" get "$__nhcw_ctx" "$__nhcg_u" "$__nhcg_hdrs" __nhcw_r; then
+        __nhcg_e=
+        data.map.get __nhcw_r error __nhcg_e 2>/dev/null
+        [ "$__nhcg_d" = robots ] && return 0
+        __net_http_crawl_failed "${__nhcg_e:-no response}" "$__nhcg_u: "
         return 0
     fi
-    __net_http_crawl_html=0
-    case $HTTP_STATUS in
+    data.map.get __nhcw_r status_code __nhcg_code
+    case $__nhcg_code in
         2??)
-            __net_http_crawl_gw=$__net_http_crawl_gf
-            if [ "$HTTP_UNVERIFIED" = 1 ]; then   # the certificate check is pending: stage it
-                __net_http_crawl_sn=$((__net_http_crawl_sn + 1))
-                __net_http_crawl_gw=$__net_http_crawl_stage/$__net_http_crawl_sn
-                data.array.push __net_http_crawl_sf "$__net_http_crawl_gw"
-                data.array.push __net_http_crawl_sd "$__net_http_crawl_gf"
+            __nhcg_w=$__nhcg_f
+            data.map.get __nhcw_r unverified __nhcg_unv
+            if [ "$__nhcg_unv" = 1 ]; then      # the certificate check is pending: stage it
+                __nhcw_sn=$((__nhcw_sn + 1))
+                __nhcg_w=$__nhcw_stage/$__nhcw_sn
+                data.array.push __nhcw_sf "$__nhcg_w"
+                data.array.push __nhcw_sd "$__nhcg_f"
             fi
-            __net_http_crawl_gm=${__net_http_crawl_gw%/*}
-            if [ ! -d "$__net_http_crawl_gm" ] && ! mkdir -p "$__net_http_crawl_gm" 2>/dev/null; then
-                __net_http_crawl_failed "cannot create directory $__net_http_crawl_gm"
-                net.http.cleanup
+            if [ ! -d "${__nhcg_w%/*}" ] && ! mkdir -p "${__nhcg_w%/*}" 2>/dev/null; then
+                __net_http_crawl_failed "cannot create directory ${__nhcg_w%/*}"
                 return 0
             fi
-            if ! cmd.cat "$HTTP_BODY" >"$__net_http_crawl_gw" 2>/dev/null; then
-                __net_http_crawl_failed "cannot write $__net_http_crawl_gf"
-                net.http.cleanup
+            data.map.get __nhcw_r body __nhcg_b
+            if [ -z "$__nhcg_b" ] || ! { cmd.cat "$__nhcg_b" >"$__nhcg_w"; } 2>/dev/null; then
+                __net_http_crawl_failed "cannot write $__nhcg_f"
                 return 0
             fi
-            if net.http.header last-modified __net_http_crawl_gm && net.http.parsedate "$__net_http_crawl_gm" __net_http_crawl_gm; then
-                fs.file.setmtime "$__net_http_crawl_gw" "$__net_http_crawl_gm"
+            data.map.get __nhcw_r headers __nhcg_hd
+            if net.http.header.get -f "$__nhcg_hd" last-modified __nhcg_m && net.http.date.parse "$__nhcg_m" __nhcg_m; then
+                fs.file.setmtime "$__nhcg_w" "$__nhcg_m"
             fi
-            __net_http_crawl_saved=$__net_http_crawl_gw
-            [ "$__net_http_crawl_gd" = robots ] || HTTP_CRAWL_SAVED=$((HTTP_CRAWL_SAVED + 1))
-            __net_http_crawl_msg "'$__net_http_crawl_gf' saved [$HTTP_SIZE]"
-            net.http.header content-type __net_http_crawl_gm
-            str.lower "${__net_http_crawl_gm%%;*}" __net_http_crawl_gm
-            case $__net_http_crawl_gm in text/html*|application/xhtml+xml*) __net_http_crawl_html=1 ;; esac
+            __nhcw_saved=$__nhcg_w
+            [ "$__nhcg_d" = robots ] || __nhcw_nsaved=$((__nhcw_nsaved + 1))
+            data.map.get __nhcw_r size __nhcg_size
+            __net_http_crawl_msg "'$__nhcg_f' saved [$__nhcg_size]"
+            __nhcg_m=
+            net.http.header.get -f "$__nhcg_hd" content-type __nhcg_m
+            str.lower "${__nhcg_m%%;*}" __nhcg_m
+            case $__nhcg_m in text/html*|application/xhtml+xml*) __nhcg_html=1 ;; esac
             ;;
         304)
-            __net_http_crawl_gw=$__net_http_crawl_gf
-            __net_http_crawl_saved=$__net_http_crawl_gf
-            [ "$__net_http_crawl_gd" = robots ] || HTTP_CRAWL_KEPT=$((HTTP_CRAWL_KEPT + 1))
-            __net_http_crawl_msg "'$__net_http_crawl_gf' not modified"
-            __net_http_crawl_gm=${__net_http_crawl_gf##*/}
-            case ${__net_http_crawl_gm%%\?*} in *.[Hh][Tt][Mm]|*.[Hh][Tt][Mm][Ll]|*.[Xx][Hh][Tt][Mm][Ll]) __net_http_crawl_html=1 ;; esac
+            __nhcg_w=$__nhcg_f
+            __nhcw_saved=$__nhcg_f
+            [ "$__nhcg_d" = robots ] || __nhcw_nkept=$((__nhcw_nkept + 1))
+            __net_http_crawl_msg "'$__nhcg_f' not modified"
+            __nhcg_m=${__nhcg_f##*/}
+            case ${__nhcg_m%%\?*} in *.[Hh][Tt][Mm]|*.[Hh][Tt][Mm][Ll]|*.[Xx][Hh][Tt][Mm][Ll]) __nhcg_html=1 ;; esac
             ;;
         3??)
-            net.http.header location __net_http_crawl_gm
-            net.http.cleanup
-            [ "$__net_http_crawl_gd" != robots ] && [ -n "$__net_http_crawl_gm" ] || return 0
-            __net_http_crawl_msg "$__net_http_crawl_gu: $HTTP_STATUS redirect"
-            __net_http_crawl_queue "$__net_http_crawl_gm" "$__net_http_crawl_gu" "$__net_http_crawl_gd"
+            data.map.get __nhcw_r headers __nhcg_hd
+            __nhcg_m=
+            net.http.header.get -f "$__nhcg_hd" location __nhcg_m
+            [ "$__nhcg_d" != robots ] && [ -n "$__nhcg_m" ] || return 0
+            __net_http_crawl_msg "$__nhcg_u: $__nhcg_code redirect"
+            __net_http_crawl_queue "$__nhcg_m" "$__nhcg_u" "$__nhcg_d"
             return 0
             ;;
         *)
-            net.http.cleanup
-            [ "$__net_http_crawl_gd" != robots ] || return 0
-            case $HTTP_STATUS in
-                [45]??) HTTP_CRAWL_ERRORS=$((HTTP_CRAWL_ERRORS + 1)); __net_http_crawl_msg "$__net_http_crawl_gu: ERROR $HTTP_STATUS" ;;
+            [ "$__nhcg_d" != robots ] || return 0
+            case $__nhcg_code in
+                [45]??) __nhcw_nerr=$((__nhcw_nerr + 1)); __net_http_crawl_msg "$__nhcg_u: ERROR $__nhcg_code" ;;
             esac
             return 0
             ;;
     esac
-    net.http.cleanup
-    [ "$__net_http_crawl_html" = 1 ] && [ "$__net_http_crawl_gd" != robots ] || return 0
-    [ "$__net_http_crawl_depth" = 0 ] || [ "$__net_http_crawl_gd" -lt "$__net_http_crawl_depth" ] || return 0
+    [ "$__nhcg_html" = 1 ] && [ "$__nhcg_d" != robots ] || return 0
+    [ "$__nhcw_depth" = 0 ] || [ "$__nhcg_d" -lt "$__nhcw_depth" ] || return 0
     # the links, one level deeper
-    html.links "$__net_http_crawl_gw" __net_http_crawl_links __net_http_crawl_base || return 0
-    __net_http_crawl_pu=$__net_http_crawl_gu
-    [ -z "$__net_http_crawl_base" ] || net.http.resolve "$__net_http_crawl_base" "$__net_http_crawl_gu" __net_http_crawl_pu || __net_http_crawl_pu=$__net_http_crawl_gu
-    __net_http_crawl_nd=$((__net_http_crawl_gd + 1))
-    data.array.length __net_http_crawl_links __net_http_crawl_ln
-    __net_http_crawl_li=0
-    while [ "$__net_http_crawl_li" -lt "$__net_http_crawl_ln" ]; do
-        data.array.get __net_http_crawl_links "$__net_http_crawl_li" __net_http_crawl_lv
-        __net_http_crawl_li=$((__net_http_crawl_li + 1))
-        __net_http_crawl_queue "$__net_http_crawl_lv" "$__net_http_crawl_pu" "$__net_http_crawl_nd"
+    html.links "$__nhcg_w" __nhcg_links __nhcg_base || return 0
+    __nhcg_pu=$__nhcg_u
+    [ -z "$__nhcg_base" ] || net.http.url.resolve "$__nhcg_base" "$__nhcg_u" __nhcg_pu 2>/dev/null || __nhcg_pu=$__nhcg_u
+    __nhcg_nd=$((__nhcg_d + 1))
+    data.array.length __nhcg_links __nhcg_n
+    while [ "$__nhcg_i" -lt "$__nhcg_n" ]; do
+        data.array.get __nhcg_links "$__nhcg_i" __nhcg_l
+        __nhcg_i=$((__nhcg_i + 1))
+        __net_http_crawl_queue "$__nhcg_l" "$__nhcg_pu" "$__nhcg_nd"
     done
     return 0
 }
 
-# __net_http_crawl_queue LINK BASEURL DEPTH   queue LINK, resolved against BASEURL, unless it is on another
-# scheme, host or port, above the start directory with -p, or queued already
+# __net_http_crawl_queue LINK BASEURL DEPTH   queue LINK, resolved against BASEURL, unless it is on
+# another scheme, host or port, above the start directory with -p, or queued already
 __net_http_crawl_queue() {
+    local __nhcq_u __nhcq_s __nhcq_h __nhcq_p __nhcq_path __nhcq_hh
     case $1 in
         [Mm][Aa][Ii][Ll][Tt][Oo]:*|[Jj][Aa][Vv][Aa][Ss][Cc][Rr][Ii][Pp][Tt]:*|[Dd][Aa][Tt][Aa]:*|'#'*) return 0 ;;
     esac
-    net.http.resolve "$1" "$2" __net_http_crawl_qu || return 0
-    __net_http_crawl_qu=${__net_http_crawl_qu%%#*}
-    net.http.parseparts "$__net_http_crawl_qu" __net_http_u_scheme __net_http_u_host __net_http_u_port __net_http_u_path __net_http_u_hosthdr 2>/dev/null || return 0
-    [ "$__net_http_u_scheme" = "$__net_http_crawl_scheme" ] && [ "$__net_http_u_hosthdr" = "$__net_http_crawl_host" ] || return 0
-    if [ "$__net_http_crawl_np" = 1 ]; then
-        case ${__net_http_u_path%%\?*} in "$__net_http_crawl_top"*) ;; *) return 0 ;; esac
+    net.http.url.resolve "$1" "$2" __nhcq_u 2>/dev/null || return 0
+    __nhcq_u=${__nhcq_u%%#*}
+    net.http.url.parts "$__nhcq_u" __nhcq_s __nhcq_h __nhcq_p __nhcq_path __nhcq_hh 2>/dev/null || return 0
+    [ "$__nhcq_s" = "$__nhcw_scheme" ] && [ "$__nhcq_hh" = "$__nhcw_host" ] || return 0
+    if [ "$__nhcw_np" = 1 ]; then
+        case ${__nhcq_path%%\?*} in "$__nhcw_top"*) ;; *) return 0 ;; esac
     fi
-    __net_http_crawl_qu=$__net_http_u_scheme://$__net_http_u_hosthdr$__net_http_u_path
-    ! data.map.has __net_http_crawl_seen "$__net_http_crawl_qu" || return 0
-    data.map.set __net_http_crawl_seen "$__net_http_crawl_qu" 1
-    data.array.push __net_http_crawl_q "$__net_http_crawl_qu"
-    data.array.push __net_http_crawl_qd "$3"
+    __nhcq_u=$__nhcq_s://$__nhcq_hh$__nhcq_path
+    ! data.map.has __nhcw_seen "$__nhcq_u" || return 0
+    data.map.set __nhcw_seen "$__nhcq_u" 1
+    data.array.push __nhcw_q "$__nhcq_u"
+    data.array.push __nhcw_qd "$3"
 }

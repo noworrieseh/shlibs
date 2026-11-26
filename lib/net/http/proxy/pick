@@ -1,0 +1,46 @@
+shlibs.import str.trim shlibs.retvar
+
+# net.http.proxy.pick [-a] SCHEME HOST PROXY TRUSTENV OUTVAR   the proxy a request to SCHEME (http or
+# https) and HOST goes through, as host:port in OUTVAR (empty for none): PROXY when it is set, else,
+# with TRUSTENV 1, $http_proxy or $https_proxy, then $all_proxy (and their upper-case names), unless
+# $no_proxy lists HOST (a name, ".name" or "*.name" for it and its subdomains, "*" for every host;
+# ports are ignored).  By default $no_proxy applies to the environment's proxies only, as in
+# requests; with -a it applies to PROXY too, as curl's NO_PROXY does (net.http.client).  A proxy
+# without a scheme is http://; its port defaults to 80.  Status 1 (OUTVAR emptied) for a proxy that
+# is not http://, or one with credentials; 2 for bad arguments.
+__net_http_proxy_pick() {
+    local __nhpp_a=0 __nhpp_p __nhpp_np __nhpp_e __nhpp_env=0
+    [ "${1-}" != -a ] || { __nhpp_a=1; shift; }
+    [ $# -eq 5 ] || return 2
+    shlibs.isvarname "$5" || return 2
+    __nhpp_p=$3
+    if [ -z "$__nhpp_p" ] && [ "$4" = 1 ]; then
+        __nhpp_env=1
+        if [ "$1" = https ]; then
+            __nhpp_p=${https_proxy:-${HTTPS_PROXY:-${all_proxy:-${ALL_PROXY:-}}}}
+        else
+            __nhpp_p=${http_proxy:-${HTTP_PROXY:-${all_proxy:-${ALL_PROXY:-}}}}
+        fi
+    fi
+    if [ -n "$__nhpp_p" ] && { [ "$__nhpp_env" = 1 ] || [ "$__nhpp_a" = 1 ]; }; then
+        __nhpp_np=${no_proxy:-${NO_PROXY:-}},
+        while [ -n "$__nhpp_np" ] && [ -n "$__nhpp_p" ]; do
+            str.trim "${__nhpp_np%%,*}" __nhpp_e
+            __nhpp_np=${__nhpp_np#*,}
+            __nhpp_e=${__nhpp_e%%:*}
+            __nhpp_e=${__nhpp_e#\*.}
+            __nhpp_e=${__nhpp_e#.}
+            [ -n "$__nhpp_e" ] || continue
+            case $2 in "$__nhpp_e"|*".$__nhpp_e") __nhpp_p= ;; esac
+            [ "$__nhpp_e" != '*' ] || __nhpp_p=
+        done
+    fi
+    case $__nhpp_p in
+        '') eval "$5="; return 0 ;;
+        http://*) __nhpp_p=${__nhpp_p#http://} ;;
+        *://*) eval "$5="; return 1 ;;
+    esac
+    __nhpp_p=${__nhpp_p%%/*}
+    case $__nhpp_p in *@*) eval "$5="; return 1 ;; *:*) ;; *) __nhpp_p=$__nhpp_p:80 ;; esac
+    shlibs.retvar "$5" "$__nhpp_p"
+}

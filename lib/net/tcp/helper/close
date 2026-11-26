@@ -1,0 +1,44 @@
+shlibs.import fs.fd.close net.tcp.sleepsecs
+
+# net.tcp.helper.close [-d] HANDLE   end the connection HANDLE (net.tcp.helper.open): close its
+# descriptors, end COMMAND and the supervisor and wait for it, so the FIFOs are free for the next
+# net.tcp.helper.open with the same PREFIX.  The FIFOs are kept.
+#   -d   drain, then remove: close the write side first and give COMMAND up to 0.2 s to finish by
+#        itself (a server waiting for EOF writes its reply, a TLS close_notify reaches it), then end it,
+#        and remove PREFIX's files (.in .out .err .child .status) and PREFIX itself when it is a
+#        directory: net.tcp.close in sh, whose PREFIX is a directory of its own for each connection
+# Status 0; 2 for a bad HANDLE.
+#
+# COMMAND is killed by the pid it wrote to PREFIX.child, the supervisor with TERM: a caller that traps
+# TERM hands its handler to the supervisor's shell until it execs, and a TERM that lands then is lost,
+# but the supervisor ends anyway when its COMMAND does (it waits for it).  When PREFIX.child is not
+# there yet, the supervisor gets SIGKILL.
+__net_tcp_helper_close() {
+    local __nthC_d=0 __nthC_r __nthC_w __nthC_p __nthC_x __nthC_n= __nthC_s __nthC_i=0
+    [ "${1-}" != -d ] || { __nthC_d=1; shift; }
+    [ $# -eq 1 ] || return 2
+    read -r __nthC_r __nthC_w __nthC_p __nthC_x <<__NTHC_EOF__
+$1
+__NTHC_EOF__
+    case $__nthC_r:$__nthC_w:$__nthC_p in *[!0123456789:]*|:*|*::*|*:) return 2 ;; esac
+    fs.fd.close "$__nthC_w" 2>/dev/null
+    if [ "$__nthC_d" = 1 ]; then
+        net.tcp.sleepsecs 0.01 __nthC_s
+        while [ "$__nthC_i" -lt 20 ] && [ ! -f "$__nthC_x.status" ]; do
+            sleep "$__nthC_s" 2>/dev/null
+            __nthC_i=$((__nthC_i + 1))
+        done
+    fi
+    fs.fd.close "$__nthC_r" 2>/dev/null
+    IFS= read -r __nthC_n <"$__nthC_x.child" 2>/dev/null || __nthC_n=
+    case $__nthC_n in
+        ''|*[!0123456789]*) kill -9 "$__nthC_p" 2>/dev/null ;;
+        *) kill "$__nthC_n" 2>/dev/null; kill "$__nthC_p" 2>/dev/null ;;
+    esac
+    wait "$__nthC_p" 2>/dev/null
+    if [ "$__nthC_d" = 1 ]; then
+        rm -f "$__nthC_x.in" "$__nthC_x.out" "$__nthC_x.err" "$__nthC_x.child" "$__nthC_x.status" 2>/dev/null
+        [ ! -d "$__nthC_x" ] || rm -rf "$__nthC_x" 2>/dev/null
+    fi
+    return 0
+}

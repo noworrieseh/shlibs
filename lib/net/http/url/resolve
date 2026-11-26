@@ -1,0 +1,74 @@
+
+shlibs.import net.http.url.parse net.http.url.parts
+
+# net.http.url.resolve LOCATION BASEURL [OUTVAR]   the URL that LOCATION (a Location header or a link: absolute,
+# scheme-relative //host/path, absolute-path /path, ?query, #fragment, empty, or relative to BASEURL's
+# directory) points to, as RFC 3986 section 5 resolves it: "." and ".." segments are removed from the
+# path, and BASEURL's fragment is dropped.  In OUTVAR or printed.  Status 1 when BASEURL cannot be
+# parsed, 2 for a bad OUTVAR name or fewer than two arguments.
+__net_http_url_resolve() {
+    [ $# -ge 2 ] || return 2
+    if [ -n "$3" ]; then
+        shlibs.isvarname "$3" || return 2
+    fi
+    __net_http_url_resolve_loc=$1
+    __net_http_url_resolve_out=$3
+    net.http.url.parts "$2" __net_http_url_resolve_u_scheme __net_http_url_resolve_u_host __net_http_url_resolve_u_port __net_http_url_resolve_u_path __net_http_url_resolve_u_hosthdr || return 1
+    __net_http_url_resolve_p=${__net_http_url_resolve_u_path%%\?*}
+    case $__net_http_url_resolve_loc in
+        *://*) __net_http_url_resolve_r=$__net_http_url_resolve_loc ;;
+        //*) __net_http_url_resolve_r=$__net_http_url_resolve_u_scheme:$__net_http_url_resolve_loc ;;
+        /*) __net_http_url_resolve_r=$__net_http_url_resolve_u_scheme://$__net_http_url_resolve_u_hosthdr$__net_http_url_resolve_loc ;;
+        ''|'#'*) __net_http_url_resolve_r=$__net_http_url_resolve_u_scheme://$__net_http_url_resolve_u_hosthdr$__net_http_url_resolve_u_path$__net_http_url_resolve_loc ;;
+        '?'*) __net_http_url_resolve_r=$__net_http_url_resolve_u_scheme://$__net_http_url_resolve_u_hosthdr$__net_http_url_resolve_p$__net_http_url_resolve_loc ;;
+        *)
+            __net_http_url_resolve_d=${__net_http_url_resolve_p%/*}
+            [ "$__net_http_url_resolve_d" != "$__net_http_url_resolve_p" ] || __net_http_url_resolve_d=
+            __net_http_url_resolve_r=$__net_http_url_resolve_u_scheme://$__net_http_url_resolve_u_hosthdr$__net_http_url_resolve_d/$__net_http_url_resolve_loc
+            ;;
+    esac
+    # remove the dot segments from the path part (between the authority and ? or #)
+    case $__net_http_url_resolve_r in
+        *://*)
+            __net_http_url_resolve_a=${__net_http_url_resolve_r#*://}
+            __net_http_url_resolve_pre=${__net_http_url_resolve_r%%://*}://${__net_http_url_resolve_a%%[/?#]*}
+            __net_http_url_resolve_a=${__net_http_url_resolve_r#"$__net_http_url_resolve_pre"}
+            __net_http_url_resolve_p=${__net_http_url_resolve_a%%[?#]*}
+            case $__net_http_url_resolve_p in
+                *.*)
+                    __net_http_url_resolve_rmdots "$__net_http_url_resolve_p"
+                    __net_http_url_resolve_r=$__net_http_url_resolve_pre$__net_http_url_resolve_rmdots_r${__net_http_url_resolve_a#"$__net_http_url_resolve_p"}
+                    ;;
+            esac
+            ;;
+    esac
+    shlibs.retvar "$__net_http_url_resolve_out" "$__net_http_url_resolve_r"
+}
+
+# __net_http_url_resolve_rmdots PATH   PATH without its "." and ".." segments (RFC 3986 5.2.4), in __net_http_url_resolve_rmdots_r
+__net_http_url_resolve_rmdots() {
+    __net_http_url_resolve_rmdots_in=$1
+    __net_http_url_resolve_rmdots_r=
+    while [ -n "$__net_http_url_resolve_rmdots_in" ]; do
+        case $__net_http_url_resolve_rmdots_in in
+            ../*) __net_http_url_resolve_rmdots_in=${__net_http_url_resolve_rmdots_in#../} ;;
+            ./*) __net_http_url_resolve_rmdots_in=${__net_http_url_resolve_rmdots_in#./} ;;
+            /./*) __net_http_url_resolve_rmdots_in=/${__net_http_url_resolve_rmdots_in#/./} ;;
+            /.) __net_http_url_resolve_rmdots_in=/ ;;
+            /../*) __net_http_url_resolve_rmdots_in=/${__net_http_url_resolve_rmdots_in#/../}; __net_http_url_resolve_rmdots_r=${__net_http_url_resolve_rmdots_r%/*} ;;
+            /..) __net_http_url_resolve_rmdots_in=/; __net_http_url_resolve_rmdots_r=${__net_http_url_resolve_rmdots_r%/*} ;;
+            .|..) __net_http_url_resolve_rmdots_in= ;;
+            /*)
+                __net_http_url_resolve_rmdots_s=${__net_http_url_resolve_rmdots_in#/}
+                __net_http_url_resolve_rmdots_s=/${__net_http_url_resolve_rmdots_s%%/*}
+                __net_http_url_resolve_rmdots_r=$__net_http_url_resolve_rmdots_r$__net_http_url_resolve_rmdots_s
+                __net_http_url_resolve_rmdots_in=${__net_http_url_resolve_rmdots_in#"$__net_http_url_resolve_rmdots_s"}
+                ;;
+            *)
+                __net_http_url_resolve_rmdots_s=${__net_http_url_resolve_rmdots_in%%/*}
+                __net_http_url_resolve_rmdots_r=$__net_http_url_resolve_rmdots_r$__net_http_url_resolve_rmdots_s
+                __net_http_url_resolve_rmdots_in=${__net_http_url_resolve_rmdots_in#"$__net_http_url_resolve_rmdots_s"}
+                ;;
+        esac
+    done
+}

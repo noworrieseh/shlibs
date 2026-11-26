@@ -1,0 +1,9 @@
+
+# net.http.client.cleanup   remove the body file of the last net.http.client.fetch (HTTP_BODY) and empty HTTP_BODY.  Call it
+# when the body is no longer needed; net.http.client.fetch also calls it before it starts.
+__net_http_client_cleanup() {
+    if [ -n "${HTTP_BODY:-}" ] && [ -f "$HTTP_BODY" ]; then
+        rm -f "$HTTP_BODY"
+    fi
+    HTTP_BODY=
+}

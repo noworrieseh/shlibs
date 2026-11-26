@@ -1,0 +1,12 @@
+
+shlibs.import data.map.get net.http.requests._util
+
+# net.http.requests.ok RESP   Response.ok: status 0 when RESP has a status code below 400, 1 when it is
+# 400 or more or the request failed, 2 when RESP is not a response.
+__net_http_requests_ok() {
+    [ $# -eq 1 ] || return 2
+    __net_http_requests_istype "$1" response || return 2
+    local __nrq_ok_v
+    data.map.get "$1" ok __nrq_ok_v
+    [ "$__nrq_ok_v" = 1 ]
+}

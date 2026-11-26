@@ -1,0 +1,31 @@
+shlibs.import shlibs.printf shlibs.retvar
+shlibs.printf __net_http_message_cr '\r'
+
+# net.http.message.head METHOD TARGET HOST HEADERS OUTVAR   the head of an HTTP/1.1 request, in OUTVAR:
+# the request line "METHOD TARGET HTTP/1.1", "Host: HOST" (left out when HOST is empty), each line of
+# HEADERS (header lines, one per line; empty ones skipped), and the empty line, each ended by CRLF.
+# TARGET is the path and query, or the absolute URL for a proxy (RFC 9112's origin and absolute forms).
+# The body is the caller's to send after it.  Status 2 for a bad METHOD, a TARGET or HOST with white
+# space, a line break in a header, or a bad OUTVAR.
+__net_http_message_head() {
+    local __nhmh_out __nhmh_l
+    [ $# -eq 5 ] || return 2
+    shlibs.isvarname "$5" || return 2
+    case $1 in ''|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-]*) return 2 ;; esac
+    case $2$3 in *[[:space:]]*) return 2 ;; esac
+    case $2 in '') return 2 ;; esac
+    case $4 in *"$__net_http_message_cr"*) return 2 ;; esac
+    __nhmh_out="$1 $2 HTTP/1.1$__net_http_message_cr
+"
+    [ -z "$3" ] || __nhmh_out="${__nhmh_out}Host: $3$__net_http_message_cr
+"
+    while IFS= read -r __nhmh_l; do
+        [ -n "$__nhmh_l" ] || continue
+        __nhmh_out="$__nhmh_out$__nhmh_l$__net_http_message_cr
+"
+    done <<__NHMH_EOF__
+$4
+__NHMH_EOF__
+    shlibs.retvar "$5" "$__nhmh_out$__net_http_message_cr
+"
+}

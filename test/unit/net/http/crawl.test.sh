@@ -1,106 +1,77 @@
 # import: net.http.crawl
+# import: data.map
 # import: fs.file.mtime
-. "$TEST_ROOT/test/support/net.sh"
-. "$TEST_ROOT/test/support/certs.sh"
 
-setup() { net_have_python && http_server; }
-teardown() { servers_stop; }
-need() { net_have_python && return 1; skip_on "$TEST_SHELL" "python3 is needed for the test server"; return 0; }
-u() { printf 'http://127.0.0.1:%s%s' "$HTTP_PORT" "$1"; }
+# a fetcher that serves files from the directory site/ (no server): a GET of http://t/PATH gives
+# site/PATH (index.html for a directory), Content-Type from the name, 404 when missing, a 302 for
+# the file site/PATH.redirect (its content is the Location)
+NL='
+'
+fetch() {
+    case $1 in
+        verify) [ "${VERIFY_FAILS:-0}" = 0 ] && return 0; eval "$3='certificate check failed: test'"; return 1 ;;
+    esac
+    local p=${3#http://t} f
+    p=${p%%\?*}
+    printf '%s\n' "$3" >>"$TEST_DIR/fetched"
+    f=$TEST_DIR/site$p
+    case $f in */) f=${f}index.html ;; esac
+    data.map.set "$5" unverified "${UNVERIFIED:-0}"
+    if [ -f "$f.redirect" ]; then
+        data.map.set "$5" status_code 302; data.map.set "$5" headers "Location: $(cat "$f.redirect")$NL"; return 0
+    fi
+    [ -f "$f" ] || { data.map.set "$5" status_code 404; data.map.set "$5" headers ''; return 0; }
+    case $4 in *If-Modified-Since:*) data.map.set "$5" status_code 304; data.map.set "$5" headers ''; return 0 ;; esac
+    case $f in *.html) t=text/html ;; *) t=text/plain ;; esac
+    data.map.set "$5" status_code 200
+    data.map.set "$5" headers "Content-Type: $t${NL}Last-Modified: Sun, 06 Nov 1994 08:49:37 GMT$NL"
+    data.map.set "$5" body "$f"
+    data.map.set "$5" size 1
+}
+setup() {
+    data.map.global R 2>/dev/null || data.map.clear R
+    mkdir -p site/d
+    printf '<a href="d/">d</a> <a href="a.txt">a</a> <a href="go">go</a> <a href="http://elsewhere/x">x</a> <a href="nope.html">n</a>\n' >site/index.html
+    printf 'A\n' >site/a.txt
+    printf '<a href="../index.html">up</a> <a href="deep.txt">deep</a>\n' >site/d/index.html
+    printf 'D\n' >site/d/deep.txt
+    printf '/a.txt' >site/go.redirect
+    printf 'User-agent: *\nDisallow: /d/deep\n' >site/robots.txt
+}
+r() { data.map.get R "$1" v; }
 files() { (cd "$1" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | tr '\n' ' '); }
 
-test_mirror_layout() {
-    need && return 0
-    net.http.crawl -l 0 -P out "$(u /site/)"; assert_eq 1 $? "a 404 makes the status 1"
-    h=127.0.0.1:$HTTP_PORT
-    assert_eq "$h/outside.html $h/robots.txt $h/site/a.html $h/site/a.html?v=1 $h/site/index.html $h/site/pic.png $h/site/sub/deep.html $h/site/sub/deeper.txt $h/site/sub/index.html $h/site/target.html " "$(files out)"
-    assert_eq 9 "$HTTP_CRAWL_SAVED"; assert_eq 1 "$HTTP_CRAWL_ERRORS"; assert_eq 0 "$HTTP_CRAWL_FAILED"
-    fs.file.mtime "out/$h/site/sub/deeper.txt" m; assert_eq 784111777 "$m" "the Last-Modified time"
-    assert_eq "$(printf '\211PNG\r\n\032\n')" "$(head -c 8 "out/$h/site/pic.png")" "binary bodies are kept"
+test_walk_layout_and_counts() {
+    net.http.crawl -l 0 -P out fetch ctx http://t/ R; assert_eq 1 $? "a 404 makes the status 1"
+    assert_eq 't/a.txt t/d/index.html t/index.html t/robots.txt ' "$(files out)" "robots.txt obeyed, other hosts left alone"
+    r saved; assert_eq 4 "$v" "index.html twice: as / and as ../index.html, as wget does"; r errors; assert_eq 1 "$v"; r failed; assert_eq 0 "$v"
+    fs.file.mtime out/t/a.txt m; assert_eq 784111777 "$m" "Last-Modified"
+    assert_eq 1 "$(grep -c '^http://t/a.txt$' fetched)" "each URL once, the redirect's target included"
 }
-test_depth_limit() {
-    need && return 0
-    net.http.crawl -l 1 -n -P out "$(u /site/)"
-    assert_eq 'outside.html robots.txt site/a.html site/a.html?v=1 site/index.html site/pic.png site/sub/index.html site/target.html ' "$(files out)" "-n: no host directory"
+test_timestamping_and_agent() {
+    net.http.crawl -l 0 -R -P out fetch ctx http://t/ R
+    net.http.crawl -l 0 -R -N -A Bot/1 -P out fetch ctx http://t/ R
+    r kept; assert_eq 5 "$v" "304s, and the kept pages read for links"
 }
-test_no_parent_and_cut_dirs() {
-    need && return 0
-    net.http.crawl -l 0 -p -n -c 1 -P out "$(u /site/)"
-    assert_eq 'a.html a.html?v=1 index.html pic.png robots.txt sub/deep.html sub/deeper.txt sub/index.html target.html ' "$(files out)"
-}
-test_robots_off() {
-    need && return 0
-    net.http.crawl -l 1 -p -n -c 1 -R -P out "$(u /site/)"
-    assert_eq 'a.html a.html?v=1 index.html pic.png private/p.html sub/index.html target.html ' "$(files out)"
-}
-test_timestamping() {
-    need && return 0
-    net.http.crawl -l 0 -p -N -P out "$(u /site/)"
-    assert_eq 8 "$HTTP_CRAWL_SAVED"; assert_eq 0 "$HTTP_CRAWL_KEPT"
-    net.http.crawl -l 0 -p -N -P out "$(u /site/)" 2>err
-    assert_eq 0 "$HTTP_CRAWL_SAVED" "nothing changed"
-    assert_eq 8 "$HTTP_CRAWL_KEPT" "the local pages are read for links, down to sub/deeper.txt"
-    rm "out/127.0.0.1:$HTTP_PORT/site/sub/deeper.txt"
-    net.http.crawl -l 0 -p -N -P out "$(u /site/)"
-    assert_eq 1 "$HTTP_CRAWL_SAVED" "only the missing file"
-}
-test_messages() {
-    need && return 0
-    run "net.http.crawl -l 1 -p -n -c 1 -v lbl -P out '$(u /site/)'"
-    assert_contains "$ERR" "lbl: 'out/index.html' saved ["
-    assert_contains "$ERR" "excluded by robots.txt"
-    assert_contains "$ERR" "/site/missing.html: ERROR 404"
-    assert_contains "$ERR" "/site/go: 302 redirect"
-}
-test_errors() {
-    assert_rc 2 "net.http.crawl"
-    assert_rc 2 "net.http.crawl -x http://h/"
-    assert_rc 2 "net.http.crawl -l many http://h/"
-    assert_rc 2 "net.http.crawl nope"
-    net.http.crawl -R http://127.0.0.1:1/ 2>/dev/null; assert_eq 1 $?; assert_eq 1 "$HTTP_CRAWL_FAILED"
-    data.array.length HTTP_CRAWL_FAILURES n; assert_eq 1 "$n"
-    data.array.get HTTP_CRAWL_FAILURES 0 r; assert_eq 'failed to connect to 127.0.0.1:1' "$r" "the reason, without the URL"
-}
-
-# -T shell: one kept connection, its certificate checked in the background
-test_bash_tls_one_connection() {
-    [ "$TEST_SHELL" = bash ] && have_openssl || return 0
-    make_certs && https_server leaf.pem leaf.key || { fail 'no https server'; return; }
-    net.http.crawl -l 0 -p -n -c 1 -P out "https://localhost:$HTTPS_PORT/site/sub/" -- -T shell -C ca.pem
-    assert_eq 0 $? "$HTTP_CRAWL_FAILED failed"
-    assert_eq 'robots.txt sub/deep.html sub/deeper.txt sub/index.html ' "$(files out)" "moved into place after the check"
-    net.http.fetch -T shell -k "https://localhost:$HTTPS_PORT/conns"; assert_eq 2 "$(cat "$HTTP_BODY")" "the crawl's connection and this one"
-}
-test_bash_tls_bad_certificate() {
-    [ "$TEST_SHELL" = bash ] && have_openssl || return 0
-    make_certs && https_server leaf.pem leaf.key || { fail 'no https server'; return; }
-    run "net.http.crawl -l 0 -p -v t -P out 'https://localhost:$HTTPS_PORT/site/sub/' -- -T shell -C other.pem"
+test_staged_until_verified() {
+    UNVERIFIED=1 VERIFY_FAILS=1
+    run "net.http.crawl -R -l 0 -v t -P out fetch ctx http://t/ R"
     assert_eq 1 "$RC"; assert_contains "$ERR" 'nothing from the connection is saved'
-    assert_eq '' "$(files out)" "no file kept"
+    assert_eq '' "$(files out)"
+    r failures; assert_contains "$v" 'certificate check failed: test'
+    UNVERIFIED=1 VERIFY_FAILS=0
+    net.http.crawl -R -p -l 0 -P ok fetch ctx http://t/d/ R; assert_eq 0 $?
+    assert_eq 't/d/deep.txt t/d/index.html ' "$(files ok)" "moved into place"
 }
-
-# a chain checked against one CA bundle is not taken as checked against another (the -s shortcut
-# is per CA bundle): a good crawl, then the same server with a CA that did not sign it
-test_bash_tls_checked_chain_is_per_ca() {
-    [ "$TEST_SHELL" = bash ] && have_openssl || return 0
-    make_certs && https_server leaf.pem leaf.key || { fail 'no https server'; return; }
-    net.http.crawl -l 0 -p -P good "https://localhost:$HTTPS_PORT/site/sub/" -- -T shell -C ca.pem
-    assert_eq 0 $? "$HTTP_CRAWL_FAILED failed"
-    net.http.crawl -l 0 -p -P bad "https://localhost:$HTTPS_PORT/site/sub/" -- -T shell -C other.pem 2>/dev/null
-    assert_eq 1 $? "the wrong CA after a good crawl"
-    assert_eq '' "$(files bad)" "no file kept"
+test_bad() {
+    assert_rc 2 'net.http.crawl fetch ctx http://t/'
+    assert_rc 2 'net.http.crawl fetch ctx http://t/ nomap'
+    assert_rc 2 'net.http.crawl -x fetch ctx http://t/ R'
+    assert_rc 2 'net.http.crawl -l many fetch ctx http://t/ R'
+    assert_rc 2 'net.http.crawl fetch ctx nope R'
 }
-
-# ---- performance ------------------------------------------------------------
 
 test_perf() {
-    need && return 0
-    # four URLs over the loopback (a connection and a python thread each): about 0.27 s; 0.45 s in
-    # bash 3.2 and 0.75 s in sh, where the arrays and http.parse (one awk per URL) are sh code
-    case $TEST_SHELL in
-        sh) _budget=5000000 ;;
-        bash3) _budget=2500000 ;;
-        *) _budget=1000000 ;;
-    esac
-    assert_perf "$_budget" 3 "net.http.crawl -l 0 -R -n -P out '$(u /site/sub/)'"
+    case $TEST_SHELL in sh) _budget=3000000 ;; bash3) _budget=1500000 ;; *) _budget=400000 ;; esac
+    assert_perf "$_budget" 3 'net.http.crawl -l 0 -R -P out fetch ctx http://t/ R' 'five URLs from files'
 }

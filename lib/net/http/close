@@ -1,5 +1,0 @@
-
-shlibs.import net.http.fetch
-
-# net.http.close   close the connection kept by net.http.fetch -K, if any.  Status 0.  Pending certificate
-# checks go on: net.http.verify still waits for them.

@@ -1,0 +1,50 @@
+
+shlibs.import time.epochutc
+
+# net.http.date.parse STRING [OUTVAR]   the epoch seconds of an HTTP date (a Last-Modified header), in any of
+# the three forms RFC 9110 says a recipient must accept: IMF-fixdate "Sun, 06 Nov 1994 08:49:37 GMT",
+# RFC 850 "Sunday, 06-Nov-94 08:49:37 GMT" (a two-digit year below 70 is 20xx) and asctime
+# "Sun Nov  6 08:49:37 1994".  Always UTC.  In OUTVAR or printed.  Status 1 for a string that is not
+# such a date, 2 for a bad OUTVAR name.
+__net_http_date_parse() {
+    [ $# -ge 1 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    # the words, split on spaces, commas and dashes: w1 is the weekday
+    __net_http_date_parse_t=$1 __net_http_date_parse_n=0 __net_http_date_parse_w2= __net_http_date_parse_w3= __net_http_date_parse_w4= __net_http_date_parse_w5=
+    while [ "$__net_http_date_parse_n" -lt 6 ]; do
+        __net_http_date_parse_t=${__net_http_date_parse_t#"${__net_http_date_parse_t%%[!, -]*}"}
+        [ -n "$__net_http_date_parse_t" ] || break
+        __net_http_date_parse_w=${__net_http_date_parse_t%%[, -]*}
+        __net_http_date_parse_t=${__net_http_date_parse_t#"$__net_http_date_parse_w"}
+        __net_http_date_parse_n=$((__net_http_date_parse_n + 1))
+        case $__net_http_date_parse_n in
+            2) __net_http_date_parse_w2=$__net_http_date_parse_w ;; 3) __net_http_date_parse_w3=$__net_http_date_parse_w ;;
+            4) __net_http_date_parse_w4=$__net_http_date_parse_w ;; 5) __net_http_date_parse_w5=$__net_http_date_parse_w ;;
+        esac
+    done
+    case $__net_http_date_parse_w2 in
+        [0-9]|[0-9][0-9])   # IMF-fixdate or RFC 850: day month year time
+            __net_http_date_parse_d=$__net_http_date_parse_w2 __net_http_date_parse_m=$__net_http_date_parse_w3 __net_http_date_parse_y=$__net_http_date_parse_w4 __net_http_date_parse_hms=$__net_http_date_parse_w5 ;;
+        *)                  # asctime: month day time year
+            __net_http_date_parse_m=$__net_http_date_parse_w2 __net_http_date_parse_d=$__net_http_date_parse_w3 __net_http_date_parse_hms=$__net_http_date_parse_w4 __net_http_date_parse_y=$__net_http_date_parse_w5 ;;
+    esac
+    case $__net_http_date_parse_m in
+        [Jj][Aa][Nn]) __net_http_date_parse_m=1 ;; [Ff][Ee][Bb]) __net_http_date_parse_m=2 ;; [Mm][Aa][Rr]) __net_http_date_parse_m=3 ;;
+        [Aa][Pp][Rr]) __net_http_date_parse_m=4 ;; [Mm][Aa][Yy]) __net_http_date_parse_m=5 ;; [Jj][Uu][Nn]) __net_http_date_parse_m=6 ;;
+        [Jj][Uu][Ll]) __net_http_date_parse_m=7 ;; [Aa][Uu][Gg]) __net_http_date_parse_m=8 ;; [Ss][Ee][Pp]) __net_http_date_parse_m=9 ;;
+        [Oo][Cc][Tt]) __net_http_date_parse_m=10 ;; [Nn][Oo][Vv]) __net_http_date_parse_m=11 ;; [Dd][Ee][Cc]) __net_http_date_parse_m=12 ;;
+        *) return 1 ;;
+    esac
+    case $__net_http_date_parse_d in [0-9]|[0-9][0-9]) ;; *) return 1 ;; esac
+    case $__net_http_date_parse_y in
+        [0-9][0-9]) __net_http_date_parse_y=${__net_http_date_parse_y#0}; [ "$__net_http_date_parse_y" -lt 70 ] && __net_http_date_parse_y=$((2000 + __net_http_date_parse_y)) || __net_http_date_parse_y=$((1900 + __net_http_date_parse_y)) ;;
+        [0-9][0-9][0-9][0-9]) ;;
+        *) return 1 ;;
+    esac
+    case $__net_http_date_parse_hms in [0-9][0-9]:[0-9][0-9]:[0-9][0-9]) ;; *) return 1 ;; esac
+    __net_http_date_parse_h=${__net_http_date_parse_hms%%:*} __net_http_date_parse_s=${__net_http_date_parse_hms##*:}
+    __net_http_date_parse_mi=${__net_http_date_parse_hms#*:}; __net_http_date_parse_mi=${__net_http_date_parse_mi%:*}
+    # no leading zeros: the shell would read 08 as octal
+    __net_http_date_parse_d=${__net_http_date_parse_d#0} __net_http_date_parse_h=${__net_http_date_parse_h#0} __net_http_date_parse_mi=${__net_http_date_parse_mi#0} __net_http_date_parse_s=${__net_http_date_parse_s#0}
+    time.epochutc "$__net_http_date_parse_y" "$__net_http_date_parse_m" "$__net_http_date_parse_d" "$__net_http_date_parse_h" "$__net_http_date_parse_mi" "$__net_http_date_parse_s" "$2" || return 1
+}

@@ -1,0 +1,9 @@
+
+shlibs.import net.http.requests._core
+
+# net.http.requests.delete [OPTIONS] URL RESPVAR   requests.delete(url, ...): net.http.requests.request DELETE, with the
+# same options and response map.
+__net_http_requests_delete() {
+    [ $# -ge 2 ] || return 2
+    __net_http_requests_main DELETE "$@"
+}

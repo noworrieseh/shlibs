@@ -1,0 +1,17 @@
+
+shlibs.import data.map.get data.map.undeclare net.http.requests._util
+
+# net.http.requests.release RESP   Response.close(): remove the temporary file with RESP's body (a file
+# given with -o stays) and the map RESP.  Status 0; 2 when RESP is not a response.  Bodies left
+# behind are removed when the script exits.
+__net_http_requests_release() {
+    [ $# -eq 1 ] || return 2
+    __net_http_requests_istype "$1" response || return 2
+    local __nrq_rl_t __nrq_rl_f
+    data.map.get "$1" _tmpbody __nrq_rl_t
+    if [ "$__nrq_rl_t" = 1 ]; then
+        data.map.get "$1" body __nrq_rl_f
+        [ -z "$__nrq_rl_f" ] || rm -f "$__nrq_rl_f"
+    fi
+    data.map.undeclare "$1"
+}

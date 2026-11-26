@@ -1,0 +1,100 @@
+
+shlibs.import data.array.local data.array.push data.array.get data.array.length
+shlibs.import data.map.get net.http.crawl net.http.requests._core net.http.requests.session
+shlibs.import net.http.requests.close net.http.requests.verify net.http.requests.get
+
+# net.http.requests.crawl [OPTIONS] URL RESULT [-- SESSION_OPTION...]   net.http.crawl (wget -r) on a
+# session: -s SESSION, or one of its own made with net.http.requests.session -B SESSION_OPTION...
+# (-k, -C, -x, -t, -c, -H, -b, -j ...) and closed at the end.  With the shell TLS engine one
+# connection carries the whole crawl, and with -B (the default of its own session) its certificate is
+# checked while the crawl goes on; files that arrive before the check ends are moved into place only
+# when it passes.  OPTIONS are net.http.crawl's (-l, -N, -p, -n, -c, -P, -R, -A, -r, -v) and -s
+# SESSION; robots.txt is read for -A's agent, else the session's User-Agent.  RESULT is a data.map map
+# the caller made: saved, kept, errors, failed and failures (see net.http.crawl).  Status 0 when
+# every URL was saved or kept, 1 when any had an error or failed, 2 for a bad option, URL, RESULT
+# or SESSION.
+__net_http_requests_crawl() {
+    local __nrq_crw_s= __nrq_crw_own=0 __nrq_crw_a __nrq_crw_ua __nrq_crw_rt=0 __nrq_crw_n __nrq_crw_i=0 __nrq_crw_rc
+    data.array.local __nrq_crw_co __nrq_crw_so
+    # OPTIONS (-s taken out) and URL RESULT for net.http.crawl; what follows -- for the session
+    while [ $# -gt 0 ]; do
+        case $1 in
+            -s) [ $# -ge 2 ] || return 2; __nrq_crw_s=$2; shift 2 ;;
+            -l|-c|-P|-A|-v|-r)
+                [ $# -ge 2 ] || return 2
+                [ "$1" != -r ] || __nrq_crw_rt=1
+                data.array.push __nrq_crw_co "$1" "$2"; shift 2 ;;
+            -N|-p|-n|-R) data.array.push __nrq_crw_co "$1"; shift ;;
+            -*) return 2 ;;
+            *) break ;;
+        esac
+    done
+    [ $# -ge 2 ] || return 2
+    __nrq_crw_ua=$1 __nrq_crw_a=$2
+    shift 2
+    if [ $# -gt 0 ]; then
+        [ "$1" = -- ] && [ -z "$__nrq_crw_s" ] || return 2      # SESSION_OPTIONs are for a session of its own
+        shift
+        while [ $# -gt 0 ]; do data.array.push __nrq_crw_so "$1"; shift; done
+    fi
+    if [ -n "$__nrq_crw_s" ]; then
+        __net_http_requests_istype "$__nrq_crw_s" session || return 2
+    else
+        __nrq_crw_s=__nhrc_s$$     # (a session's name must not start with __nrq_)
+        ! __net_http_requests_istype "$__nrq_crw_s" session || __net_http_requests_closesession "$__nrq_crw_s"
+        set -- -B
+        data.array.length __nrq_crw_so __nrq_crw_n
+        while [ "$__nrq_crw_i" -lt "$__nrq_crw_n" ]; do
+            data.array.get __nrq_crw_so "$__nrq_crw_i" __nrq_crw_rc
+            set -- "$@" "$__nrq_crw_rc"
+            __nrq_crw_i=$((__nrq_crw_i + 1))
+        done
+        net.http.requests.session "$__nrq_crw_s" "$@" || return 2
+        __nrq_crw_own=1
+    fi
+    set --
+    if [ "$__nrq_crw_rt" = 0 ]; then
+        # robots.txt's agent: the session's User-Agent (its product token, before the "/")
+        data.map.get "${__nrq_crw_s}__hdr" user-agent __nrq_crw_rc
+        __nrq_crw_rc=${__nrq_crw_rc#*:}
+        __nrq_crw_rc=${__nrq_crw_rc# }
+        [ -z "$__nrq_crw_rc" ] || set -- -r "$__nrq_crw_rc"
+    fi
+    data.array.length __nrq_crw_co __nrq_crw_n
+    __nrq_crw_i=0
+    while [ "$__nrq_crw_i" -lt "$__nrq_crw_n" ]; do
+        data.array.get __nrq_crw_co "$__nrq_crw_i" __nrq_crw_rc
+        set -- "$@" "$__nrq_crw_rc"
+        __nrq_crw_i=$((__nrq_crw_i + 1))
+    done
+    net.http.crawl "$@" __net_http_requests_crawl_fetch "$__nrq_crw_s" "$__nrq_crw_ua" "$__nrq_crw_a"
+    __nrq_crw_rc=$?
+    [ "$__nrq_crw_own" = 0 ] || net.http.requests.close "$__nrq_crw_s"
+    return "$__nrq_crw_rc"
+}
+
+# __net_http_requests_crawl_fetch get SESSION URL HEADERS RESP | verify SESSION ERRVAR   net.http.crawl's
+# fetcher: a GET on SESSION that does not follow redirects (the response map has the keys the
+# crawler reads), and net.http.requests.verify
+__net_http_requests_crawl_fetch() {
+    local __nrq_crf_l
+    case $1 in
+        get)
+            local __nrq_crf_s=$2 __nrq_crf_u=$3 __nrq_crf_h=$4 __nrq_crf_r=$5
+            set -- -s "$__nrq_crf_s" -R
+            while IFS= read -r __nrq_crf_l; do
+                [ -z "$__nrq_crf_l" ] || set -- "$@" -H "$__nrq_crf_l"
+            done <<__NRQ_EOF__
+$__nrq_crf_h
+__NRQ_EOF__
+            net.http.requests.get "$@" "$__nrq_crf_u" "$__nrq_crf_r"
+            ;;
+        verify)
+            net.http.requests.verify "$2" && return 0
+            data.map.get "$2" error __nrq_crf_l
+            eval "$3=\$__nrq_crf_l"
+            return 1
+            ;;
+        *) return 2 ;;
+    esac
+}

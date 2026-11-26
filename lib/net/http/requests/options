@@ -1,0 +1,9 @@
+
+shlibs.import net.http.requests._core
+
+# net.http.requests.options [OPTIONS] URL RESPVAR   requests.options(url, ...): net.http.requests.request OPTIONS, with the
+# same options and response map.
+__net_http_requests_options() {
+    [ $# -ge 2 ] || return 2
+    __net_http_requests_main OPTIONS "$@"
+}

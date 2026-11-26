@@ -13,4 +13,8 @@ shlibs.import net.tls.close
 shlibs.import net.tls.isopen
 shlibs.import net.tls.fetch
 shlibs.import net.tls.openssl
+shlibs.import net.tls.engine
+shlibs.import net.tls.check
+shlibs.import net.tls.opensslopen
+shlibs.import net.tls.handshakewatch
 shlibs.log "Done"

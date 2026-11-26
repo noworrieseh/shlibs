@@ -1,0 +1,22 @@
+
+shlibs.import data.map.get net.http.header.get net.http.requests._util
+
+# net.http.requests.header RESP NAME [OUTVAR]   Response.headers[NAME]: the value of the response header
+# NAME, in any case, in OUTVAR or printed.  Several headers of that name are joined with ", "
+# (Set-Cookie headers with newlines).  Status 1 when there is none (OUTVAR is emptied), 2 when
+# RESP is not a response or for a bad OUTVAR.
+__net_http_requests_header() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    __net_http_requests_istype "$1" response || return 2
+    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    local __nrq_hd_h __nrq_hd_v __nrq_hd_rc
+    data.map.get "$1" headers __nrq_hd_h
+    net.http.header.get "$__nrq_hd_h" "$2" __nrq_hd_v
+    __nrq_hd_rc=$?
+    if [ -n "$3" ]; then
+        eval "$3=\$__nrq_hd_v"
+    elif [ "$__nrq_hd_rc" = 0 ]; then
+        printf '%s\n' "$__nrq_hd_v"
+    fi
+    return "$__nrq_hd_rc"
+}

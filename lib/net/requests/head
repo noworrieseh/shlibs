@@ -1,9 +1,0 @@
-
-shlibs.import net.requests._core
-
-# net.requests.head [OPTIONS] URL RESPVAR   requests.head(url, ...): net.requests.request HEAD, with the
-# same options and response map.  Redirects are not followed unless -L is given (requests.head).
-__net_requests_head() {
-    [ $# -ge 2 ] || return 2
-    __net_requests_main HEAD "$@"
-}

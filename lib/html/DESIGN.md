@@ -1,6 +1,6 @@
 # lib/html: what a crawler needs from HTML
 
-Not an HTML parser: just enough to find a page's links, for `net.http.crawl` (wget's `-r` and `--mirror`).
+Not an HTML parser: just enough to find a page's links, for `net.http.client.crawl` (wget's `-r` and `--mirror`).
 One file per function, for every shell.
 
 | function | meaning |
@@ -20,7 +20,7 @@ One file per function, for every shell.
   &apos;` decoded. Every tag's `href` and `src` is a link (`a`, `area`, `link`, `img`, `script`,
   `iframe`, `frame`, `embed`, `source`...), which is what wget's `-r` follows by default. Not read:
   `srcset`, CSS `url()`, `<object data>`, `<meta http-equiv=refresh>`.
-- **Values are not checked or resolved**: the caller resolves them with `net.http.resolve` against the
+- **Values are not checked or resolved**: the caller resolves them with `net.http.url.resolve` against the
   page's URL (or BASEVAR) and drops the schemes it does not follow.
 
 ## Tests

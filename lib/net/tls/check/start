@@ -1,0 +1,38 @@
+shlibs.import data.map.ismap data.map.get data.map.set fs.file.tmpdir
+
+# net.tls.check.start [-b] CHECKS CAFILE   check the certificate of the open connection (net.tls.open,
+# opened with CAFILE): the chain for its server name against CAFILE and the CertificateVerify
+# signature (net.tls.verify).  A full check takes seconds in shell code, so CHECKS, a data.map map
+# the caller made (data.map.local or data.map.global; one per client or session), remembers the
+# chains checked: a connection whose chain was checked against the same CAFILE has only its
+# signature checked (net.tls.verify -s), which is fast.  The chain is remembered when the check
+# starts, so a reconnect during a background check does not start a second full one.
+#   -b   run the check in a background subshell (the connection is detached there and left alone), so
+#        requests can go on meanwhile: net.tls.check.wait CHECKS waits for it and gives its result,
+#        net.tls.check.pending says whether one is running, net.tls.check.kill ends them
+# Status 0 when the check passed (with -b: it started), 1 when it failed (TLS_ERROR) or the
+# background check could not start, 2 for a bad CHECKS.  An insecure connection (-k) passes at once.
+# CHECKS's keys: chains ("|CAFILE|CHAIN|" each), jobs ("PID FILE" per line, FILE holding the result).
+__net_tls_check_start() {
+    local __ntcs_bg=0 __ntcs_chain __ntcs_known __ntcs_skip= __ntcs_d __ntcs_j __ntcs_f
+    [ "${1-}" != -b ] || { __ntcs_bg=1; shift; }
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
+    shlibs.import net.tls.session 2>/dev/null
+    __net_tls_chain __ntcs_chain || return 1
+    data.map.get "$1" chains __ntcs_known
+    case $__ntcs_known in *"|$2|$__ntcs_chain|"*) __ntcs_skip=-s ;; esac
+    [ -n "$__ntcs_skip" ] || data.map.set "$1" chains "$__ntcs_known|$2|$__ntcs_chain|"
+    if [ "$__ntcs_bg" = 0 ]; then
+        __net_tls_verify $__ntcs_skip 2>/dev/null && return 0
+        # a failed chain is not one to skip next time
+        [ -n "$__ntcs_skip" ] || data.map.set "$1" chains "$__ntcs_known"
+        return 1
+    fi
+    fs.file.tmpdir shlibs-tls __ntcs_d || return 1
+    data.map.get "$1" jobs __ntcs_j
+    __ntcs_f=$__ntcs_d/check.$1.$$.${#__ntcs_j}
+    ( __net_tls_detach; __net_tls_verify $__ntcs_skip 2>/dev/null; printf '%s\n%s\n' "$?" "$TLS_ERROR" >"$__ntcs_f" ) </dev/null >/dev/null 2>&1 &
+    data.map.set "$1" jobs "$__ntcs_j$! $__ntcs_f
+"
+}

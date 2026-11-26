@@ -139,7 +139,7 @@ need themselves, so the same module is asked for many times (`shlibs.import sys`
 `sys.arch.info` eight times, and before this check each of those re-sourced the whole of `lib/data/map`):
 skipping took `shlibs.import sys` from 15-39 ms to 2-9 ms (macOS, all four shells), and lets a file set
 up state when it is sourced without guarding against a second run (with the check commented out,
-`net.http.fetch -K`, which imports `net.tls` on every call, lost its kept connection each time;
+`net.http.client.fetch -K`, which imports `net.tls` on every call, lost its kept connection each time;
 `test/unit/shlibs/import.test.sh` covers it). A library directory has no alias of
 its own, so its `__init__` is sourced each time and imports only the modules that are missing.
 

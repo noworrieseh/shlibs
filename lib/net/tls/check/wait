@@ -1,0 +1,31 @@
+shlibs.import data.map.ismap data.map.get data.map.set shlibs.retvar
+
+# net.tls.check.wait CHECKS [ERRVAR]   wait for the background checks net.tls.check.start -b started in
+# CHECKS, and say whether they passed: status 0 when all did (or none was pending); 1 when one failed,
+# with "certificate check failed: REASON" in ERRVAR, and then CHECKS forgets every chain it had
+# counted as checked, so the next check is a full one.  The responses that came over a connection
+# whose check failed must not be trusted; closing it is the caller's.  2 for bad arguments.
+__net_tls_check_wait() {
+    local __ntcw_jobs __ntcw_l __ntcw_rc=0 __ntcw_s __ntcw_e __ntcw_msg=
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
+    [ -z "${2-}" ] || shlibs.isvarname "$2" || return 2
+    data.map.get "$1" jobs __ntcw_jobs
+    while IFS= read -r __ntcw_l; do
+        [ -n "$__ntcw_l" ] || continue
+        wait "${__ntcw_l%% *}" 2>/dev/null
+        __ntcw_s= __ntcw_e=
+        { IFS= read -r __ntcw_s; IFS= read -r __ntcw_e; } <"${__ntcw_l#* }" 2>/dev/null
+        rm -f "${__ntcw_l#* }"
+        if [ "$__ntcw_s" != 0 ] && [ "$__ntcw_rc" = 0 ]; then
+            __ntcw_rc=1
+            __ntcw_msg="certificate check failed: ${__ntcw_e:-no result}"
+        fi
+    done <<__NTCW_EOF__
+$__ntcw_jobs
+__NTCW_EOF__
+    data.map.set "$1" jobs ''
+    [ "$__ntcw_rc" = 0 ] || data.map.set "$1" chains ''
+    [ -z "${2-}" ] || shlibs.retvar "$2" "$__ntcw_msg"
+    return "$__ntcw_rc"
+}

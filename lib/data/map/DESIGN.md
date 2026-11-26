@@ -24,6 +24,7 @@ Code that needs a map uses `data.map.*` so it runs in every shell. Indexed array
 | `data.map.delete NAME KEY` | remove one key; a missing key is harmless |
 | `data.map.print NAME [OUTVAR]` | the map as text: a `NAME = {` line, one `    key = value` line per key in the map's own order (the order keys were added in bash3 and sh, the hash order in bash 4.3+ and zsh), then `}`; an empty map is `NAME = {}`; a value with newlines goes on under its first line, indented to where that value starts; printed, or stored in OUTVAR without the final newline |
 | `data.map.keys NAME [OUTVAR]` / `data.map.values NAME [OUTVAR]` | one per line, in no defined order |
+| `data.map.keylines NAME OUTVAR` | the keys one per line, each ended by a newline, the same in every shell (data.map.keys gives three shapes: lines, words, a zsh array), for `while IFS= read -r k` |
 
 Status: 0 ok, 1 not found (`has`), not equal (`equals`, `istrue`, `isfalse`), name taken (`declare`, `copy`'s
 DST), read-only map (writes), 2 bad name, or a NAME that is not a map: every function but `declare` and

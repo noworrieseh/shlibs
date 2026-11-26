@@ -1,9 +1,0 @@
-
-shlibs.import net.requests._core
-
-# net.requests.get [OPTIONS] URL RESPVAR   requests.get(url, ...): net.requests.request GET, with the
-# same options and response map.
-__net_requests_get() {
-    [ $# -ge 2 ] || return 2
-    __net_requests_main GET "$@"
-}

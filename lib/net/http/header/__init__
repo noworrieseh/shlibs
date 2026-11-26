@@ -1,0 +1,11 @@
+# HTTP header fields (see DESIGN.md): header lines, and header maps keyed by the lower-case name.
+
+shlibs.log "Entered"
+
+shlibs.import net.http.header.get
+shlibs.import net.http.header.set
+shlibs.import net.http.header.load
+shlibs.import net.http.header.copy
+shlibs.import net.http.header.lines
+
+shlibs.log "Done"

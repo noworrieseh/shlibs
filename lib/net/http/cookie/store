@@ -1,0 +1,81 @@
+shlibs.import data.map.ismap data.map.get data.map.set data.map.delete data.map.keylines shlibs.printf
+shlibs.printf __net_http_cookie_tab '\t'
+shlibs.printf __net_http_cookie_cr '\r'
+__net_http_cookie_nl='
+'
+shlibs.import str.lower str.trim net.http.date.parse time.seconds
+
+# net.http.cookie.store JAR HOST PATH HEADERS   store the cookies the Set-Cookie lines of HEADERS (header
+# lines, one per line) set, for a response from HOST and PATH (without the query), in JAR, as RFC 6265
+# says: Domain (refused when HOST is not in it; without it the cookie is host-only), Path (default: the
+# request's directory), Secure, Max-Age and Expires (net.http.date.parse); a cookie that has expired,
+# or Max-Age 0, is removed.  Map keys cannot hold white space (data.map.keys' contract), so a cookie
+# whose name or path has some is not stored.  Status 0; 2 for bad arguments.
+__net_http_cookie_store() {
+    [ $# -eq 4 ] || return 2
+    shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
+    local __nhcs_l __nhcs_n __nhcs_c __nhcs_pair __nhcs_name __nhcs_val __nhcs_dom
+    local __nhcs_path __nhcs_sec __nhcs_exp __nhcs_age __nhcs_ho __nhcs_rest __nhcs_a
+    local __nhcs_al __nhcs_host __nhcs_dpath __nhcs_now= __nhcs_e
+    case $4 in *[Ss][Ee][Tt]-[Cc][Oo][Oo][Kk][Ii][Ee]:*) ;; *) return 0 ;; esac
+    str.lower "$2" __nhcs_host
+    __nhcs_dpath=${3%/*}
+    [ -n "$__nhcs_dpath" ] || __nhcs_dpath=/
+    while IFS= read -r __nhcs_l; do
+        case $__nhcs_l in *:*) ;; *) continue ;; esac
+        str.lower "${__nhcs_l%%:*}" __nhcs_n
+        [ "$__nhcs_n" = set-cookie ] || continue
+        str.trim "${__nhcs_l#*:}" __nhcs_c
+        __nhcs_pair=${__nhcs_c%%;*}
+        case $__nhcs_pair in *=*) ;; *) continue ;; esac
+        str.trim "${__nhcs_pair%%=*}" __nhcs_name
+        str.trim "${__nhcs_pair#*=}" __nhcs_val
+        [ -n "$__nhcs_name" ] || continue
+        __nhcs_dom=$__nhcs_host __nhcs_ho=1 __nhcs_path=$__nhcs_dpath
+        __nhcs_sec=0 __nhcs_exp=0 __nhcs_age=
+        __nhcs_rest=$__nhcs_c
+        while :; do
+            case $__nhcs_rest in *';'*) __nhcs_rest=${__nhcs_rest#*;} ;; *) break ;; esac
+            str.trim "${__nhcs_rest%%;*}" __nhcs_a
+            str.lower "$__nhcs_a" __nhcs_al
+            case $__nhcs_al in
+                domain=*)
+                    __nhcs_e=${__nhcs_al#*=}
+                    __nhcs_e=${__nhcs_e#.}
+                    [ -n "$__nhcs_e" ] || continue
+                    case $__nhcs_host in
+                        "$__nhcs_e"|*".$__nhcs_e") __nhcs_dom=$__nhcs_e __nhcs_ho=0 ;;
+                        *) continue 2 ;;    # a domain the host is not in: the cookie is refused
+                    esac
+                    ;;
+                path=/*) __nhcs_path=${__nhcs_a#*=} ;;
+                secure) __nhcs_sec=1 ;;
+                max-age=*) __nhcs_age=${__nhcs_a#*=} ;;
+                expires=*)
+                    if net.http.date.parse "${__nhcs_a#*=}" __nhcs_e; then
+                        __nhcs_exp=$__nhcs_e
+                        [ "$__nhcs_exp" != 0 ] || __nhcs_exp=1
+                    fi
+                    ;;
+            esac
+        done
+        [ -n "$__nhcs_now" ] || time.seconds __nhcs_now
+        case ${__nhcs_age#-} in
+            ''|*[!0123456789]*) ;;
+            *)
+                if [ "$__nhcs_age" -le 0 ]; then __nhcs_exp=1; else __nhcs_exp=$((__nhcs_now + __nhcs_age)); fi
+                ;;
+        esac
+        case $__nhcs_path$__nhcs_name in *[[:space:]\;]*) continue ;; esac   # not storable as a key
+        __nhcs_n="$__nhcs_dom;$__nhcs_path;$__nhcs_name"
+        if [ "$__nhcs_exp" != 0 ] && [ "$__nhcs_exp" -le "$__nhcs_now" ]; then
+            data.map.delete "$1" "$__nhcs_n"
+            continue
+        fi
+        data.map.set "$1" "$__nhcs_n" \
+            "$__nhcs_val$__net_http_cookie_tab$__nhcs_sec$__net_http_cookie_tab$__nhcs_exp$__net_http_cookie_tab$__nhcs_ho"
+    done <<__NRQ_EOF__
+$4
+__NRQ_EOF__
+    return 0
+}

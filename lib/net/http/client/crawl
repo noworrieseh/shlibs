@@ -1,0 +1,128 @@
+shlibs.import data.array.local data.array.isarray data.array.global data.array.clear data.array.push
+shlibs.import data.array.get data.array.length data.map.local data.map.global data.map.set data.map.get
+shlibs.import net.http.crawl net.http.client.fetch net.http.client.cleanup net.http.client.verify net.http.client.close
+
+# module state: data.array arrays made once, when the module is loaded (only data.array.global and
+# data.array.local make arrays)
+for __shlibs_arr in HTTP_CRAWL_FAILURES __net_http_client_crawl_fo; do
+    data.array.isarray "$__shlibs_arr" || data.array.global "$__shlibs_arr"
+done
+unset __shlibs_arr
+data.array.clear HTTP_CRAWL_FAILURES
+
+# net.http.client.crawl [OPTIONS] URL [-- FETCH_OPTION...]   net.http.crawl (wget -r) with
+# net.http.client.fetch: fetch URL and, recursively, the pages and files it links to on the same
+# scheme, host and port, into DIR/host/path.  FETCH_OPTIONs go to every net.http.client.fetch (-T, -k,
+# -C, -H, -x, -c, -m, -b ...; not -L).  The fetches use -K: with the shell engine one connection
+# carries every request, and its certificate is checked in the background while the crawl goes on;
+# the files that arrive meanwhile are moved into place only when net.http.client.verify says the
+# check passed.  OPTIONS are net.http.crawl's: -l DEPTH, -N, -p, -n, -c N, -P DIR, -R, -A AGENT,
+# -v LABEL; robots.txt is read for -A's agent, else Wget's.
+#
+# Results: HTTP_CRAWL_SAVED, HTTP_CRAWL_KEPT (not modified), HTTP_CRAWL_ERRORS (HTTP 400 or more, not
+# saved) and HTTP_CRAWL_FAILED (no response, or not saved) count the URLs; HTTP_CRAWL_FAILURES
+# (data.array.* array) holds why, one reason per failure as HTTP_ERROR gave it ("failed to connect to
+# h:1", "cannot write F", a failed certificate check once for all it dropped).  Status 0 when every
+# URL was saved or kept, 1 when any had an error or failed, 2 for a bad option or URL.
+__net_http_client_crawl() {
+    local __nhcc_a __nhcc_rc __nhcc_v __nhcc_agent= __nhcc_n=0
+    data.array.local __nhcc_opts
+    data.map.local __nhcc_res
+    while [ $# -gt 0 ]; do
+        case $1 in
+            -l|-c|-P|-A|-v)
+                [ $# -ge 2 ] || { printf 'net.http.client.crawl: %s needs an argument\n' "$1" >&2; return 2; }
+                [ "$1" != -A ] || __nhcc_agent=$2
+                data.array.push __nhcc_opts "$1" "$2"; shift 2 ;;
+            -N|-p|-n|-R) data.array.push __nhcc_opts "$1"; shift ;;
+            --) shift; break ;;
+            -*) printf 'net.http.client.crawl: unknown option: %s\n' "$1" >&2; return 2 ;;
+            *) break ;;
+        esac
+    done
+    [ $# -ge 1 ] || { printf 'net.http.client.crawl: no URL\n' >&2; return 2; }
+    __nhcc_a=$1
+    shift
+    [ "${1-}" != -- ] || shift
+    data.array.clear __net_http_client_crawl_fo
+    data.array.push __net_http_client_crawl_fo -K
+    [ $# -eq 0 ] || data.array.push __net_http_client_crawl_fo "$@"
+    set -- -r "${__nhcc_agent:-Wget}"
+    data.array.length __nhcc_opts __nhcc_rc
+    while [ "$__nhcc_n" -lt "$__nhcc_rc" ]; do
+        data.array.get __nhcc_opts "$__nhcc_n" __nhcc_v
+        set -- "$@" "$__nhcc_v"
+        __nhcc_n=$((__nhcc_n + 1))
+    done
+    HTTP_CRAWL_SAVED=0 HTTP_CRAWL_KEPT=0 HTTP_CRAWL_ERRORS=0 HTTP_CRAWL_FAILED=0
+    data.array.clear HTTP_CRAWL_FAILURES
+    net.http.crawl "$@" __net_http_client_crawl_fetch __net_http_client_crawl_fo "$__nhcc_a" __nhcc_res
+    __nhcc_rc=$?
+    net.http.client.close
+    net.http.client.cleanup
+    if [ "$__nhcc_rc" = 2 ]; then
+        printf 'net.http.client.crawl: bad option or URL: %s\n' "$__nhcc_a" >&2
+        return 2
+    fi
+    data.map.get __nhcc_res saved HTTP_CRAWL_SAVED
+    data.map.get __nhcc_res kept HTTP_CRAWL_KEPT
+    data.map.get __nhcc_res errors HTTP_CRAWL_ERRORS
+    data.map.get __nhcc_res failed HTTP_CRAWL_FAILED
+    data.map.get __nhcc_res failures __nhcc_v
+    while IFS= read -r __nhcc_a; do
+        [ -z "$__nhcc_a" ] || data.array.push HTTP_CRAWL_FAILURES "$__nhcc_a"
+    done <<__HTTP_EOF__
+$__nhcc_v
+__HTTP_EOF__
+    return "$__nhcc_rc"
+}
+
+# __net_http_client_crawl_fetch get OPTIONS URL HEADERS RESP | verify OPTIONS ERRVAR   net.http.crawl's
+# fetcher: net.http.client.fetch with the OPTIONS array and HEADERS, its HTTP_* results in RESP
+__net_http_client_crawl_fetch() {
+    local __nhcf_l __nhcf_n __nhcf_i=0 __nhcf_v __nhcf_h=
+    case $1 in
+        get)
+            local __nhcf_o=$2 __nhcf_u=$3 __nhcf_hd=$4 __nhcf_r=$5
+            set --
+            data.array.length "$__nhcf_o" __nhcf_n
+            while [ "$__nhcf_i" -lt "$__nhcf_n" ]; do
+                data.array.get "$__nhcf_o" "$__nhcf_i" __nhcf_v
+                set -- "$@" "$__nhcf_v"
+                __nhcf_i=$((__nhcf_i + 1))
+            done
+            while IFS= read -r __nhcf_l; do
+                case $__nhcf_l in
+                    '') ;;
+                    [Uu]ser-[Aa]gent:*) __nhcf_l=${__nhcf_l#*:}; set -- "$@" -A "${__nhcf_l# }" ;;
+                    *) set -- "$@" -H "$__nhcf_l" ;;
+                esac
+            done <<__HTTP_EOF__
+$__nhcf_hd
+__HTTP_EOF__
+            if ! net.http.client.fetch "$@" "$__nhcf_u"; then
+                data.map.set "$__nhcf_r" error "$HTTP_ERROR"
+                return 1
+            fi
+            data.array.length HTTP_HEADERS __nhcf_n
+            __nhcf_i=1
+            while [ "$__nhcf_i" -lt "$__nhcf_n" ]; do
+                data.array.get HTTP_HEADERS "$__nhcf_i" __nhcf_v
+                __nhcf_h="$__nhcf_h$__nhcf_v
+"
+                __nhcf_i=$((__nhcf_i + 1))
+            done
+            data.map.set "$__nhcf_r" status_code "$HTTP_STATUS"
+            data.map.set "$__nhcf_r" headers "$__nhcf_h"
+            data.map.set "$__nhcf_r" body "$HTTP_BODY"
+            data.map.set "$__nhcf_r" size "$HTTP_SIZE"
+            data.map.set "$__nhcf_r" unverified "$HTTP_UNVERIFIED"
+            ;;
+        verify)
+            net.http.client.verify && return 0
+            eval "$3=\$HTTP_ERROR"
+            return 1
+            ;;
+        *) return 2 ;;
+    esac
+}
