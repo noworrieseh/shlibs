@@ -309,7 +309,10 @@ failure.
   run whose `run.sh` is still going is never touched, but a harness started without `run.sh`, or a run
   someone killed and still wants to inspect, would be. Do it when you know nothing else is testing, and
   after you have killed a run of your own. Keep any new kind of background test process recognisable
-  to `test/orphans.sh`.
+  to `test/orphans.sh`. Whenever it finds orphans it writes `test/logs/orphans-YYYYMMDD-HHMMSS-PID.log`
+  (what ran it, each orphan with its parent, age, kind and working directory, and with `-k` what TERM
+  stopped, what needed KILL and what survived); a clean check writes none. With `run.sh -o` the run's
+  own log also records what was found.
 
 - **Teardown runs however a test ends.** The harness runs each test in a subshell with an EXIT trap,
   so `teardown` still runs when the test (or `setup`) calls `exit`, fails with a shell error, or is
@@ -319,12 +322,23 @@ failure.
   `t_track PID` (the servers in test/support do): after every test the harness stops whatever it
   registered that is still running, in every shell, even when the test's shell was killed outright.
 
-- **Output arrives per shell, at the end of that shell's run**, not test by test: an empty log means
+- **Output arrives per shell, at the end of that shell's run**, not test by test: an empty output means
   "still running", not "hung". A plain run prints only failures and the summary; `-v` lists every test.
+- **Every run writes a log**, `test/logs/YYYYMMDD-HHMMSS-PID.log` (its path is the first line run.sh
+  prints; git ignores the directory; logs older than 24 hours are removed when a run starts). It has the
+  command line, start time, host, git commit, shells, jobs and files; a timestamped `start`/`done` line
+  for each job as it happens; every result with its detail (as `-v -x` would show it), whatever the
+  options; then the summary, end time and exit status, or `stopped before it finished`.
+  - **Think a run is stuck?** Read its log, don't guess: a `start job K` with no `done job K` is still
+    running; that line names the job's output file, whose last `@@ RUN name` is the test in progress
+    (`@@ PASS`/`@@ FAIL` lines above it are the ones finished), e.g.
+    `grep '^@@' /tmp/shlibs-run.XXXX/K.out | tail -2`.
+  - **Need an earlier result?** Read the log (`ls -t test/logs | head`) instead of running the tests again.
 - **Some libraries take minutes**: `test/run.sh crypto net.tls` is a couple of minutes over the four shells
   (each `net.tls` test does real handshakes against a local server), and more with `net.http` and `cmd`. If
-  your tool has a time limit per command, start it detached and poll the log:
-  `(nohup test/run.sh crypto net.tls >/tmp/t.log 2>&1 </dev/null &)`, then look for `== summary ==`.
+  your tool has a time limit per command, start it detached and poll its log in test/logs:
+  `(nohup test/run.sh crypto net.tls >/tmp/t.log 2>&1 </dev/null &)`, then `head -1 /tmp/t.log` names
+  the log; look there for `finished:` (or `== summary ==` in /tmp/t.log).
   While iterating, run one shell and one function: `test/run.sh -v -s bash crypto.kx.x25519`.
 - The pure-shell crypto and x509 tests run in `bash` and `zsh`; the tls tests also run in `sh` (dash,
   with a TCP connector). The remaining shells check the status-2 stub and skip the rest

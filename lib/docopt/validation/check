@@ -1,0 +1,52 @@
+
+# docopt.validation.check SPEC ARGS KEY [MSGVAR]
+#
+# Check every value the docopt parse ARGS (the map docopt.parse --var ARGS filled, with its ARGS_TYPE)
+# has for KEY against the formats SPEC has for it (docopt.validation.add): its value, or each element
+# when KEY is a list (an option that repeats, <name>...).  A KEY with no formats in SPEC, a flag, a
+# count, and an option or argument that was not given are not checked.
+# Status 0 when every value matches one of KEY's formats; 1 when a value matches none of them (a
+# usage error, for a command); 3 when it is a file format that failed at the file (missing,
+# unreadable, a directory, a directory that cannot be written: an I/O error); 2 when SPEC or ARGS is
+# not a map, or for a bad MSGVAR.  With 1 or 3, MSGVAR (when given) says why, without KEY
+# ("expected a non-negative number: abc"): with several formats, the last one's reason.
+shlibs.import data.map.ismap data.map.get data.map.has data.map.equals docopt.validation._format
+__docopt_validation_check() {
+    [ $# -ge 3 ] && [ $# -le 4 ] || return 2
+    data.map.ismap "$1" && data.map.ismap "$2" || return 2
+    [ -z "$4" ] || shlibs.isvarname "$4" || return 2
+    local __dvc_spec=$1 __dvc_args=$2 __dvc_key=$3 __dvc_fmts __dvc_n __dvc_i __dvc_v __dvc_rc=0
+    local __dvm_msg= __dvw=      # set by __docopt_validation_match (dynamic scope)
+    data.map.has "$__dvc_spec" "$__dvc_key" || return 0
+    data.map.get "$__dvc_spec" "$__dvc_key" __dvc_fmts
+    if data.map.equals "${__dvc_args}_TYPE" "$__dvc_key" list; then
+        data.map.get "$__dvc_args" "$__dvc_key,#" __dvc_n
+        __dvc_i=0
+        while [ "$__dvc_i" -lt "${__dvc_n:-0}" ]; do
+            data.map.get "$__dvc_args" "$__dvc_key,$__dvc_i" __dvc_v
+            __docopt_validation_value || { __dvc_rc=$?; break; }
+            __dvc_i=$((__dvc_i + 1))
+        done
+    elif data.map.equals "${__dvc_args}_TYPE" "$__dvc_key" str; then
+        data.map.get "$__dvc_args" "$__dvc_key" __dvc_v
+        __docopt_validation_value || __dvc_rc=$?
+    fi
+    [ "$__dvc_rc" = 0 ] || [ -z "$4" ] || shlibs.retvar "$4" "$__dvm_msg"
+    return "$__dvc_rc"
+}
+
+# __docopt_validation_value   $__dvc_v against the formats in $__dvc_fmts, one per line: status 0 at
+# the first that matches, else the last one's status (its reason in __dvm_msg)
+__docopt_validation_value() {
+    local __dvv_rc=1 __dvv_f __dvv_rest="$__dvc_fmts
+"
+    while [ -n "$__dvv_rest" ]; do
+        __dvv_f=${__dvv_rest%%"
+"*}
+        __dvv_rest=${__dvv_rest#*"
+"}
+        __docopt_validation_match "$__dvv_f" "$__dvc_v" && return 0
+        __dvv_rc=$?
+    done
+    return "$__dvv_rc"
+}

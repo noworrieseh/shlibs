@@ -124,6 +124,32 @@ test_many_keys() {
     case $k in k0*k999) ;; *) case $TEST_SHELL in bash3|sh) fail "the emulation lists keys in the order they were added" ;; esac ;; esac
 }
 
+# several KEY VALUE pairs in one call, in order
+test_several_pairs() {
+    data.map.global T
+    data.map.set T a 1 b '2 two' c ''; assert_eq 0 $?
+    data.map.get T a v; assert_eq 1 "$v"
+    data.map.get T b v; assert_eq '2 two' "$v"
+    assert_ok 'data.map.has T c' 'an empty value is stored'
+    data.map.set T a x a y; data.map.get T a v; assert_eq y "$v" 'a key given twice keeps its last value'
+}
+test_a_key_without_a_value_stores_nothing() {
+    data.map.global T
+    assert_rc 2 'data.map.set T k'
+    assert_rc 2 'data.map.set T a 1 b'
+    assert_rc 1 'data.map.has T a' 'the count is checked before anything is stored'
+    assert_rc 2 'data.map.set T'
+}
+test_several_pairs_on_a_readonly_map() {
+    data.map.global R; data.map.set R a 1; data.map.readonly R
+    assert_rc 1 'data.map.set R a 2 b 3'
+    data.map.get R a v; assert_eq 1 "$v"; assert_rc 1 'data.map.has R b'
+}
+test_perf_several_pairs() {
+    data.map.global T
+    case $TEST_SHELL in bash3|sh) _budget=1000 ;; *) _budget=200 ;; esac
+    assert_perf "$_budget" 300 'data.map.set T a 1 b 2 c 3 d 4 e 5' 'five pairs'
+}
 test_perf_many_keys() {
     # the portable emulation hashes a key to one of 61 small tables: a lookup costs about the same at
     # 1000 keys as at 10 (bash 3.2: 13 ms a get+set at 500 keys with one table, 0.13 ms now)

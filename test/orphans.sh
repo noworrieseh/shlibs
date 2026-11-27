@@ -21,6 +21,12 @@
 # an orphan started (ncat, od, sleep ...) is an orphan too.  A test run that is still going, in this
 # checkout or another, keeps its run.sh above its processes, so it is never touched.
 #
+# When it finds orphans it writes a log, test/logs/orphans-YYYYMMDD-HHMMSS-PID.log (logs there older
+# than 24 hours are removed first): when and how it was run and by what (test/run.sh -o, a terminal),
+# each orphan with its parent, age, kind (left by a run, or started by one that was) and working
+# directory, then, with -k, what TERM stopped, what needed KILL and what survived.  A check that finds
+# nothing writes no log.
+#
 # Exit status: 0 when there are no orphans (or -k stopped all of them); 1 when there are orphans and
 # -k was not given, or some survived -k; 2 for a usage error or when ps cannot be read.
 #
@@ -29,7 +35,7 @@
 
 usage() { sed -n '2,10s/^# \{0,1\}//p' "$0"; }
 
-KILL=0 QUIET=0
+KILL=0 QUIET=0 ARGS="$*"
 while getopts kqh opt; do
     case $opt in
         k) KILL=1 ;;
@@ -43,13 +49,14 @@ shift $((OPTIND - 1))
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd) || exit 2
 
-# orphans: one "PID<TAB>COMMAND" line per orphan test process (the candidates for openssl s_server
-# are marked ?: their working directory is checked below)
+# orphans: one "PID<TAB>KIND<TAB>PPID<TAB>ELAPSED<TAB>COMMAND" line per orphan test process; KIND is
+# test, child (started by an orphan) or tls? (an openssl s_server whose working directory is checked
+# below)
 orphans() {
-    ps -A -o pid= -o ppid= -o command= 2>/dev/null | awk -v root="$ROOT" -v self="$$" '
+    ps -A -o pid= -o ppid= -o etime= -o command= 2>/dev/null | awk -v root="$ROOT" -v self="$$" '
         {
-            pid = $1; ppid = $2
-            $1 = ""; $2 = ""; sub(/^ +/, "")
+            pid = $1; ppid = $2; age[pid] = $3
+            $1 = ""; $2 = ""; $3 = ""; sub(/^ +/, "")
             cmd[pid] = $0; par[pid] = ppid; order[++n] = pid
         }
         # the file a process runs: its program, or the script after an interpreter (sh, bash,
@@ -112,7 +119,7 @@ orphans() {
             } while (more)
             for (i = 1; i <= n; i++) {
                 p = order[i]
-                if (p in orph) printf "%s\t%s\t%s\n", p, orph[p], cmd[p]
+                if (p in orph) printf "%s\t%s\t%s\t%s\t%s\n", p, orph[p], par[p], age[p], cmd[p]
             }
         }'
 }
@@ -123,19 +130,26 @@ cwd_of() {
     lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -n 1
 }
 
-LIST=
+# log LINE...: append to this check's log (none until orphans are found)
+LOG=
+log() { [ -z "$LOG" ] || printf '%s\n' "$*" >> "$LOG"; }
+
+LIST= DETAIL=
 TAB=$(printf '\t')
 NL='
 '
 ps -A -o pid= >/dev/null 2>&1 || { echo "test/orphans.sh: cannot read the process list (ps)" >&2; exit 2; }
-while IFS=$TAB read -r pid what cmd; do
+while IFS=$TAB read -r pid what ppid age cmd; do
     [ -n "$pid" ] || continue
+    dir=
     if [ "$what" = 'tls?' ]; then
         # only an s_server started in a test directory; with no lsof, the arguments have to do
         dir=$(cwd_of "$pid")
         case $dir in ''|*/shlibs-test.*) ;; *) continue ;; esac
     fi
+    case $what in child) what="started by orphan $ppid" ;; *) what="left by a run" ;; esac
     LIST=$LIST$pid$TAB$cmd$NL
+    DETAIL="$DETAIL  $pid  parent $ppid, running $age, $what${dir:+, in $dir}$NL      $cmd$NL"
 done <<EOF
 $(orphans)
 EOF
@@ -146,16 +160,34 @@ if [ -z "$LIST" ]; then
 fi
 
 COUNT=$(printf '%s' "$LIST" | grep -c .)
+
+# the log: test/logs/orphans-YYYYMMDD-HHMMSS-PID.log, after removing those over 24 hours old
+if mkdir -p "$ROOT/test/logs" 2>/dev/null; then
+    find "$ROOT/test/logs" -type f -name '*.log' -mmin +1440 -exec rm -f {} + 2>/dev/null
+    LOG=$ROOT/test/logs/orphans-$(date +%Y%m%d-%H%M%S)-$$.log
+    {
+        echo "# test/orphans.sh log"
+        echo "command:  test/orphans.sh${ARGS:+ $ARGS}"
+        echo "started:  $(date '+%Y-%m-%d %H:%M:%S %z')"
+        echo "pid:      $$, run by $PPID: $(ps -o command= -p "$PPID" 2>/dev/null)"
+        echo "root:     $ROOT"
+        echo "found:    $COUNT orphan test process(es)"
+        printf '%s' "$DETAIL"
+    } > "$LOG" 2>/dev/null || LOG=
+fi
+
 echo "test/orphans.sh: $COUNT orphan test process(es), left by a test run that is no longer running:" >&2
 printf '%s' "$LIST" | while IFS=$TAB read -r pid cmd; do
     printf '  %7s  %.150s\n' "$pid" "$cmd" >&2
 done
 
-[ "$KILL" -eq 1 ] || { echo "test/orphans.sh: run with -k to stop them" >&2; exit 1; }
+[ -z "$LOG" ] || echo "test/orphans.sh: log: ${LOG#$ROOT/}" >&2
+[ "$KILL" -eq 1 ] || { log "result:   listed only (no -k); none stopped"; echo "test/orphans.sh: run with -k to stop them" >&2; exit 1; }
 
 PIDS=$(printf '%s' "$LIST" | cut -f1 | tr '\n' ' ')
 # shellcheck disable=SC2086
 kill -TERM $PIDS 2>/dev/null
+log "$(date +%H:%M:%S) TERM:$( for p in $PIDS; do printf ' %s' "$p"; done)"
 n=0
 while [ "$n" -lt 30 ]; do
     left=
@@ -167,13 +199,16 @@ done
 if [ -n "$left" ]; then
     # shellcheck disable=SC2086
     kill -KILL $left 2>/dev/null
+    log "$(date +%H:%M:%S) KILL (still running 3 s after TERM):$left"
     sleep 0.2
     still=
     for p in $left; do kill -0 "$p" 2>/dev/null && still="$still $p"; done
     if [ -n "$still" ]; then
+        log "result:   could not stop:$still"
         echo "test/orphans.sh: could not stop:$still" >&2
         exit 1
     fi
 fi
+log "result:   stopped all $COUNT"
 echo "test/orphans.sh: stopped $COUNT orphan test process(es)" >&2
 exit 0

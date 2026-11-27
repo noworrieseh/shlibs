@@ -25,10 +25,10 @@ test_load() {
 test_sent_where_they_match() {
     rq_need && return 0
     net.http.requests.session S -b jar.txt          # session -b FILE loads it too
-    net.http.requests.get -s S "$(rq_u /echo)" r; body
+    rq_o session S; net.http.requests.get "$(rq_u /echo)" O r; body
     assert_contains "$v" 'sid=abc'; assert_contains "$v" 'ho=yes'
     case $v in *sub=*|*scoped=*) fail "a cookie for another domain or path was sent: $v" ;; esac
-    net.http.requests.get -s S "$(rq_u /only/echo)" r; body; assert_contains "$v" 'scoped=x'
+    rq_o session S; net.http.requests.get "$(rq_u /only/echo)" O r; body; assert_contains "$v" 'scoped=x'
 }
 test_missing_file() {
     net.http.requests.session S

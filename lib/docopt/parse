@@ -52,7 +52,7 @@ if ! alias shlibs.import >/dev/null 2>&1; then
     return 2 2>/dev/null || exit 2
 fi
 shlibs.import shlibs.compat data.map data.array shlibs.setting str.chr str.replaceallsub_fast str.count
-shlibs.import str.trim str.isupper
+shlibs.import str.trim str.isupper docopt.usage
 shlibs.setting docopt.var DOCOPT 'the maps docopt.parse fills and docopt.value and docopt.enabled read: NAME, NAME_TYPE and NAME_NAMES'
 shlibs.setting docopt.repeat error 'an option given more than once that the usage does not let repeat: error, or last (the last one is used)'
 
@@ -944,7 +944,6 @@ _docopt_parse() {
         { docopt_usage_error "result variable ${_DP_VAR}_TYPE is already a variable that is not a map"; return 2; }
     [ "$#" -ge 1 ] || { docopt_usage_error 'usage string required'; return 64; }
     local __pp_doc=$1 __pp_root __pp_rc __pp_bad
-    local __pp_nl=$_DO_NL
     # every function below splits words on this IFS
     local IFS=" $_DO_TAB$_DO_NL"
     shift
@@ -966,20 +965,9 @@ _docopt_parse() {
     # Python's extras: -h/--help and --version are acted on before matching
     if [ "$_DA_HELP" -ne 0 ] && [ "${DOCOPT_NO_HELP:-0}" != 1 ]; then
         DOCOPT_HELP_REQUESTED=1
-        while :; do
-            case $__pp_doc in
-                "$__pp_nl"*) __pp_doc=${__pp_doc#"$__pp_nl"} ;;
-                *) break ;;
-            esac
-        done
-        while :; do
-            case $__pp_doc in
-                *"$__pp_nl") __pp_doc=${__pp_doc%"$__pp_nl"} ;;
-                *) break ;;
-            esac
-        done
-        if [ "${DOCOPT_CLI_MODE:-0}" = 1 ]; then DOCOPT_HELP_OUTPUT=$__pp_doc; return 0; fi
-        printf '%s\n' "$__pp_doc"
+        # the help text is docopt.usage's: DOC without its leading and trailing empty lines
+        if [ "${DOCOPT_CLI_MODE:-0}" = 1 ]; then docopt.usage "$__pp_doc" DOCOPT_HELP_OUTPUT; return 0; fi
+        docopt.usage "$__pp_doc"
         exit 0
     fi
     if [ "$_DA_VERSION" -ne 0 ] && [ "${DOCOPT_NO_HELP:-0}" != 1 ] && [ -n "${DOCOPT_VERSION:-}" ]; then

@@ -1,0 +1,104 @@
+# The formats of docopt.validation (DESIGN.md): which are known, and whether a value matches one.
+
+shlibs.import validate regex.match str.match
+
+# __docopt_validation_known FORMAT   status 0 for a format docopt.validation knows, 1 for any other
+__docopt_validation_known() {
+    case $1 in
+        str|file|infile|outfile) return 0 ;;
+        enum:?*|glob:?*|regex:?*) return 0 ;;
+        fn:?*)
+            case ${1#fn:} in [!A-Za-z_]*|*[!A-Za-z0-9_.]*) return 1 ;; esac
+            return 0 ;;
+        *[!a-z0-9]*|'') return 1 ;;
+    esac
+    # a lib/validate predicate: validate.NAME is an alias once lib/validate is loaded
+    alias "validate.$1" >/dev/null 2>&1
+}
+
+# __docopt_validation_what NAME   how a lib/validate predicate's form reads in a message, in __dvw (a
+# local of the caller's, as __dvm_msg is: neither is a global)
+__docopt_validation_what() {
+    case $1 in
+        integer) __dvw='an integer' ;;
+        uinteger) __dvw='a non-negative integer' ;;
+        number) __dvw='a number' ;;
+        unumber) __dvw='a non-negative number' ;;
+        port) __dvw='a port number (0-65535)' ;;
+        bool) __dvw='true or false' ;;
+        path) __dvw='a pathname' ;;
+        url|uri|ip|ipv4|ipv6|email|uuid) __dvw="a valid $1" ;;
+        *) __dvw="a valid $1 value" ;;
+    esac
+}
+
+# __docopt_validation_match FORMAT VALUE   status 0 when VALUE matches FORMAT; 1 when it does not, 3
+# when a file format failed at the file; the reason in __dvm_msg (empty for 0), which the caller
+# declares local (docopt.validation.check), as it does __dvw
+__docopt_validation_match() {
+    __dvm_msg=
+    local __dvm_v=$2 __dvm_d __dvm_x __dvm_rc
+    case $1 in
+        str)
+            [ -n "$__dvm_v" ] && return 0
+            __dvm_msg='blank argument where content is expected'; return 1 ;;
+        enum:*)
+            __dvm_x="|${1#enum:}|"
+            case $__dvm_x in *"|$__dvm_v|"*) [ -n "$__dvm_v" ] && return 0 ;; esac
+            # the choices, comma-separated, for the message
+            __dvm_x=${1#enum:} __dvm_d=
+            while :; do
+                case $__dvm_x in
+                    *'|'*) __dvm_d="$__dvm_d${__dvm_x%%|*}, "; __dvm_x=${__dvm_x#*|} ;;
+                    *) __dvm_d=$__dvm_d$__dvm_x; break ;;
+                esac
+            done
+            __dvm_msg="expected one of $__dvm_d: $__dvm_v"; return 1 ;;
+        glob:*)
+            str.match "$__dvm_v" "${1#glob:}" && return 0
+            __dvm_msg="does not match ${1#glob:}: $__dvm_v"; return 1 ;;
+        regex:*)
+            regex.match "$__dvm_v" "^(${1#regex:})\$" && return 0
+            __dvm_msg="does not match ${1#regex:}: $__dvm_v"; return 1 ;;
+        file)
+            validate.path "$__dvm_v" && return 0
+            __dvm_msg="not a valid pathname: $__dvm_v"; return 1 ;;
+        infile)
+            [ "$__dvm_v" = - ] && return 0
+            validate.path "$__dvm_v" || { __dvm_msg="not a valid pathname: $__dvm_v"; return 1; }
+            if [ -d "$__dvm_v" ]; then __dvm_msg="$__dvm_v is a directory"; return 3; fi
+            if [ ! -e "$__dvm_v" ]; then __dvm_msg="cannot open $__dvm_v: no such file"; return 3; fi
+            if [ ! -r "$__dvm_v" ]; then __dvm_msg="cannot read $__dvm_v: permission denied"; return 3; fi
+            return 0 ;;
+        outfile)
+            [ "$__dvm_v" = - ] && return 0
+            validate.path "$__dvm_v" || { __dvm_msg="not a valid pathname: $__dvm_v"; return 1; }
+            case $__dvm_v in
+                */) __dvm_msg="$__dvm_v is a directory"; return 3 ;;
+                */*) __dvm_d=${__dvm_v%/*}; __dvm_d=${__dvm_d:-/} ;;
+                *) __dvm_d=. ;;
+            esac
+            if [ -d "$__dvm_v" ]; then __dvm_msg="$__dvm_v is a directory"; return 3; fi
+            if [ ! -d "$__dvm_d" ]; then __dvm_msg="cannot write $__dvm_v: no such directory $__dvm_d"; return 3; fi
+            if [ -e "$__dvm_v" ]; then
+                [ -w "$__dvm_v" ] && return 0
+            else
+                [ -w "$__dvm_d" ] && return 0
+            fi
+            __dvm_msg="cannot write $__dvm_v: permission denied"; return 3 ;;
+        fn:*)
+            __dvm_x=
+            "${1#fn:}" "$__dvm_v" __dvm_x
+            __dvm_rc=$?
+            case $__dvm_rc in
+                0) return 0 ;;
+                3) __dvm_msg=${__dvm_x:-"cannot use $__dvm_v"}; return 3 ;;
+                *) __dvm_msg=${__dvm_x:-"not valid: $__dvm_v"}; return 1 ;;
+            esac ;;
+        *)
+            # a lib/validate predicate (checked by add: a name of letters and digits)
+            eval "validate.$1 \"\$__dvm_v\"" && return 0
+            __docopt_validation_what "$1"
+            __dvm_msg="expected $__dvw: $__dvm_v"; return 1 ;;
+    esac
+}

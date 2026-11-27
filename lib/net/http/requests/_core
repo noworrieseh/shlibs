@@ -1,6 +1,6 @@
 
-shlibs.import data.map data.map.keylines str.upper str.base64enc cmd.cat fs.file.size fs.file.tmpdir fs.fd.open fs.fd.close
-shlibs.import net.tcp.deadline net.tcp.watchdog.start net.tcp.watchdog.stop net.tls.available net.tls.engine
+shlibs.import data.map data.map.keylines str.upper str.lower str.base64enc cmd.cat fs.file.size fs.file.tmpdir fs.fd.open fs.fd.close
+shlibs.import net.tcp.deadline net.tcp.watchdog.start net.tcp.watchdog.stop net.tls.available net.tls.cabundle
 shlibs.import net.tls.check.start net.tls.check.wait net.tls.check.pending net.tls.check.kill net.tls.handshakewatch
 shlibs.import net.http.url.parse net.http.url.resolve net.http.url.pairs net.http.header net.http.message.read
 shlibs.import net.http.message.head net.http.cookie net.http.redirect net.http.proxy.pick
@@ -37,7 +37,7 @@ __net_http_requests_newsession() {
     data.map.set "$1" error ''           # why net.http.requests.verify failed
     data.map.set "$1" max_redirects 30
     data.map.set "$1" trust_env 1
-    data.map.set "$1" engine ''            # shell where it can do the request, openssl otherwise
+    data.map.set "$1" engine shell         # the shell TLS engine; openssl only when asked for (-E, engine)
     data.map.set "$1" auth ''
     data.map.set "$1" proxy_http ''
     data.map.set "$1" proxy_https ''
@@ -96,12 +96,48 @@ __NRQ_EOF__
     data.map.undeclare "$1"
 }
 
-# __net_http_requests_fail RESP TYPE MESSAGE   record why a request failed (requests' exception names:
-# ConnectionError, Timeout, SSLError, TooManyRedirects, InvalidURL, InvalidProxyURL); status 1
+# __net_http_requests_fail RESP TYPE MESSAGE [CAUSE]   record why a request failed: requests' exception
+# name (ConnectionError, Timeout, ConnectTimeout, SSLError, TooManyRedirects, InvalidURL, InvalidSchema,
+# InvalidProxyURL, InvalidHeader, ValueError, TypeError, OSError), the message, and the finer cause
+# one exception covers (resolve, connect, unavailable, empty, recv, handshake, verify, cafile); status 1
 __net_http_requests_fail() {
     data.map.set "$1" error_type "$2"
     data.map.set "$1" error "$3"
+    data.map.set "$1" error_cause "${4-}"
     return 1
+}
+
+# __net_http_requests_hdrcheck HEADERS   status 0 when the headers option (a map's name, or "Name: value"
+# lines) has no value with a line break in it and every line is a header; 1 with the reason in
+# __nrq_ov (a local of __net_http_requests_main)
+__net_http_requests_hdrcheck() {
+    local __nrq_hc_k __nrq_hc_v __nrq_hc_keys
+    [ -n "$1" ] || return 0
+    if shlibs.isvarname "$1" && data.map.ismap "$1"; then
+        data.map.keylines "$1" __nrq_hc_keys
+        while IFS= read -r __nrq_hc_k; do
+            [ -n "$__nrq_hc_k" ] || continue
+            data.map.get "$1" "$__nrq_hc_k" __nrq_hc_v
+            case $__nrq_hc_k$__nrq_hc_v in
+                *"$__net_http_requests_cr"*|*"$__net_http_requests_nl"*)
+                    __nrq_ov="header values cannot contain line breaks: $__nrq_hc_k"; return 1 ;;
+            esac
+        done <<__NRQ_EOF__
+$__nrq_hc_keys
+__NRQ_EOF__
+        return 0
+    fi
+    case $1 in *"$__net_http_requests_cr"*) __nrq_ov='header values cannot contain line breaks'; return 1 ;; esac
+    while IFS= read -r __nrq_hc_k; do
+        case $__nrq_hc_k in
+            '') ;;
+            [!:]*:*) ;;
+            *) __nrq_ov="not a header: $__nrq_hc_k (a header value cannot contain a line break)"; return 1 ;;
+        esac
+    done <<__NRQ_EOF__
+$1
+__NRQ_EOF__
+    return 0
 }
 
 # __net_http_requests_tlsopen SESSION KEY HOST PORT VERIFY CONNVAR ERRTYPEVAR ERRVAR   a connection through
@@ -114,6 +150,7 @@ __net_http_requests_tlsopen() {
     local __nrq_to_ca= __nrq_to_k=0 __nrq_to_bg
     if ! net.tls.available; then
         eval "$7=ConnectionError $8='the shell TLS engine is not available in this shell'"
+        __nrq_x_cause=unavailable          # (a local of __net_http_requests_exchange, its caller)
         return 1
     fi
     shlibs.import net.tls 2>/dev/null
@@ -158,9 +195,9 @@ __net_http_requests_exchange() {
     shift 9
     local __nrq_x_head=$1 __nrq_x_body=$2 __nrq_x_bf=$3 __nrq_x_resp=$4 __nrq_x_out=$5 __nrq_x_ct=${6-} __nrq_x_vb=${7-}
     local __nrq_x_conn __nrq_x_fresh __nrq_x_try=0 __nrq_x_err __nrq_x_et __nrq_x_rc __nrq_x_got __nrq_x_t0 __nrq_x_cw
-    local __nrq_x_wd __nrq_x_flag __nrq_x_rfd __nrq_x_list __nrq_xkeep __nrq_x_req __nrq_x_raw __nrq_x_fd __nrq_x_d
+    local __nrq_x_wd __nrq_x_flag __nrq_x_rfd __nrq_x_list __nrq_xkeep __nrq_x_req __nrq_x_raw __nrq_x_fd __nrq_x_d __nrq_x_cause
     while :; do
-        __nrq_x_err= __nrq_x_et=ConnectionError __nrq_x_wd= __nrq_x_flag= __nrq_x_fresh=0 __nrq_x_cw= __nrq_x_t0=
+        __nrq_x_err= __nrq_x_et=ConnectionError __nrq_x_cause=recv __nrq_x_wd= __nrq_x_flag= __nrq_x_fresh=0 __nrq_x_cw= __nrq_x_t0=
         data.map.get "$__nrq_x_s" "conn:$__nrq_x_key" __nrq_x_conn
         if [ -n "$__nrq_x_conn" ]; then
             if [ "$__nrq_x_kind" = tls ]; then
@@ -176,7 +213,15 @@ __net_http_requests_exchange() {
         if [ -z "$__nrq_x_conn" ]; then
             if [ "$__nrq_x_kind" = tls ]; then
                 __net_http_requests_tlsopen "$__nrq_x_s" "$__nrq_x_key" "$__nrq_x_host" "$__nrq_x_port" "$__nrq_x_ver" \
-                    __nrq_x_conn __nrq_x_et __nrq_x_err || { __net_http_requests_fail "$__nrq_x_resp" "$__nrq_x_et" "$__nrq_x_err"; return 1; }
+                    __nrq_x_conn __nrq_x_et __nrq_x_err || {
+                        case $__nrq_x_cause:$__nrq_x_et in
+                            unavailable:*) __nrq_x_d=unavailable ;;
+                            *:SSLError) __nrq_x_d=verify ;;
+                            *) __nrq_x_d=connect ;;
+                        esac
+                        __net_http_requests_fail "$__nrq_x_resp" "$__nrq_x_et" "$__nrq_x_err" "$__nrq_x_d"
+                        return 1
+                    }
             else
                 __net_http_requests_slot "$__nrq_x_s" __nrq_x_d ||
                     { __net_http_requests_fail "$__nrq_x_resp" ConnectionError 'could not create a temporary directory'; return 1; }
@@ -186,9 +231,16 @@ __net_http_requests_exchange() {
                 fi
                 __net_http_requests_conn_open "$__nrq_x_kind" "$__nrq_x_host" "$__nrq_x_port" "$__nrq_x_ver" "$__nrq_x_tp" \
                     "$__nrq_x_d" __nrq_x_conn __nrq_x_err "$__nrq_x_ct" || {
+                        __nrq_x_rc=$?
                         data.map.get "$__nrq_x_s" _free __nrq_x_list
                         data.map.set "$__nrq_x_s" _free "$__nrq_x_list${__nrq_x_d##*.} "
-                        __net_http_requests_fail "$__nrq_x_resp" ConnectionError "$__nrq_x_err"
+                        if [ "$__nrq_x_rc" = 3 ]; then
+                            __net_http_requests_fail "$__nrq_x_resp" SSLError "$__nrq_x_err" handshake
+                        elif [ "$__nrq_x_rc" = 4 ]; then
+                            __net_http_requests_fail "$__nrq_x_resp" ConnectionError "$__nrq_x_err" unavailable
+                        else
+                            __net_http_requests_fail "$__nrq_x_resp" ConnectionError "$__nrq_x_err" connect
+                        fi
                         return 1
                     }
             fi
@@ -269,13 +321,15 @@ __net_http_requests_exchange() {
         data.map.get "$__nrq_x_resp" got __nrq_x_got
         if [ "$__nrq_x_fresh" = 1 ] && [ "$__nrq_x_got" = 0 ]; then
             # nothing ever came on a new connection: it did not connect (openssl says why; a helper
-            # that gave up after the connect time limit, nc -w, is a ConnectTimeout)
-            __nrq_x_err="failed to connect to $__nrq_x_host:$__nrq_x_port"
+            # that gave up after the connect time limit, nc -w, is a ConnectTimeout).  The shell's own
+            # socket (kind tcp) had connected already: there, nothing at all is an empty reply.
+            __nrq_x_err="failed to connect to $__nrq_x_host:$__nrq_x_port" __nrq_x_cause=connect
+            [ "$__nrq_x_kind" != tcp ] || __nrq_x_err="empty reply from $__nrq_x_host:$__nrq_x_port" __nrq_x_cause=empty
             if [ -n "$__nrq_x_t0" ]; then
                 __net_tcp_now_ms
                 __net_tcp_secs_to_ms "$__nrq_x_ct"
                 if [ $((__net_tcp_now - __nrq_x_t0)) -ge "$__net_tcp_ms" ]; then
-                    __nrq_x_et=ConnectTimeout
+                    __nrq_x_et=ConnectTimeout __nrq_x_cause=
                     __nrq_x_err="connecting to $__nrq_x_host:$__nrq_x_port timed out after $__nrq_x_ct seconds"
                 fi
             fi
@@ -284,10 +338,16 @@ __net_http_requests_exchange() {
                     if [ -s "${__nrq_x_conn#* * * * }.err" ]; then
                         __nrq_x_d=
                         while IFS= read -r __nrq_x_raw; do
-                            case $__nrq_x_raw in *[Vv]erif*|*certificate*|*alert*|*SSL*|*ssl*) __nrq_x_d=$__nrq_x_raw; break ;; esac
+                            case $__nrq_x_raw in
+                                *getaddrinfo*|*gethostbyname*|*'nodename nor servname'*|*'Name or service not known'*|*BIO_lookup*)
+                                    __nrq_x_cause=resolve
+                                    __nrq_x_err="could not resolve host: $__nrq_x_host"; break ;;
+                                *[Vv]erif*|*certificate*|*alert*|*SSL*|*ssl*) __nrq_x_d=$__nrq_x_raw; break ;;
+                            esac
                         done <"${__nrq_x_conn#* * * * }.err"
                         if [ -n "$__nrq_x_d" ]; then
-                            __nrq_x_et=SSLError
+                            __nrq_x_et=SSLError __nrq_x_cause=handshake
+                            case $__nrq_x_d in *[Vv]erif*|*certificate*) __nrq_x_cause=verify ;; esac
                             __nrq_x_err="TLS failure with $__nrq_x_host:$__nrq_x_port: $__nrq_x_d"
                         fi
                     fi
@@ -302,61 +362,24 @@ __net_http_requests_exchange() {
                     __nrq_x_try=1; continue ;;
             esac
         fi
-        __net_http_requests_fail "$__nrq_x_resp" "$__nrq_x_et" "$__nrq_x_err"
+        __net_http_requests_fail "$__nrq_x_resp" "$__nrq_x_et" "$__nrq_x_err" "$__nrq_x_cause"
         return 1
     done
 }
 
-# __net_http_requests_main METHOD [OPTIONS] URL RESPVAR   see request
+# __net_http_requests_main METHOD URL OPTIONS RESPVAR   see request
 __net_http_requests_main() {
-    local __nrq_m=$1 __nrq_oi=$OPTIND __nrq_opt
-    shift
+    [ $# -eq 4 ] || return 2
+    local __nrq_m=$1 __nrq_url=$2 __nrq_o=$3 __nrq_resp=$4
     local __nrq_s= __nrq_ownsess=0 __nrq_params= __nrq_hdrs= __nrq_data= __nrq_hasdata=0 __nrq_json= __nrq_hasjson=0
     local __nrq_file= __nrq_auth= __nrq_auth_set=0 __nrq_to= __nrq_to_set=0 __nrq_ver= __nrq_proxy= __nrq_proxy_set=0
     local __nrq_cookies= __nrq_redir= __nrq_outfile= __nrq_stream= __nrq_ct= __nrq_ct_set=0 __nrq_vb=
-    OPTIND=1
-    while getopts ":s:p:H:d:j:f:a:t:c:kC:x:b:RLo:v" __nrq_opt; do
-        case $__nrq_opt in
-            s) __nrq_s=$OPTARG ;;
-            p) __nrq_params=$OPTARG ;;
-            H) __nrq_hdrs="$__nrq_hdrs$OPTARG$__net_http_requests_nl" ;;
-            d) __nrq_data=$OPTARG; __nrq_hasdata=1 ;;
-            j) __nrq_json=$OPTARG; __nrq_hasjson=1 ;;
-            f) __nrq_file=$OPTARG ;;
-            a) __nrq_auth=$OPTARG; __nrq_auth_set=1 ;;
-            t) __nrq_to=$OPTARG; __nrq_to_set=1 ;;
-            c) __nrq_ct=$OPTARG; __nrq_ct_set=1 ;;
-            k) __nrq_ver=0 ;;
-            C) __nrq_ver=$OPTARG ;;
-            x) __nrq_proxy=$OPTARG; __nrq_proxy_set=1 ;;
-            b) __nrq_cookies=$OPTARG ;;
-            R) __nrq_redir=0 ;;
-            L) __nrq_redir=1 ;;
-            o) __nrq_outfile=$OPTARG ;;
-            v) __nrq_vb=1 ;;
-            *) OPTIND=$__nrq_oi; return 2 ;;
-        esac
-    done
-    shift $((OPTIND - 1))
-    OPTIND=$__nrq_oi
-    [ $# -eq 2 ] || return 2
-    local __nrq_url=$1 __nrq_resp=$2
+    local __nrq_oengine= __nrq_oengine_set=0 __nrq_omax= __nrq_omax_set=0 __nrq_otrust= __nrq_otrust_set=0
+    local __nrq_okeys= __nrq_ok __nrq_ov __nrq_bad= __nrq_badt=ValueError
     shlibs.isvarname "$__nrq_resp" || return 2
-    case $__nrq_m in ''|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-]*) return 2 ;; esac
-    str.upper "$__nrq_m" __nrq_m
     case $__nrq_resp in __nrq_*) return 2 ;; esac
-    if [ "$__nrq_to_set" = 1 ]; then
-        __net_tcp_secs_to_ms "$__nrq_to" || return 2
-        [ "$__net_tcp_ms" -gt 0 ] || __nrq_to=          # 0: no time limit
-    fi
-    if [ "$__nrq_ct_set" = 1 ]; then
-        __net_tcp_secs_to_ms "$__nrq_ct" || return 2
-        [ "$__net_tcp_ms" -gt 0 ] || __nrq_ct=
-    fi
-    [ "$((__nrq_hasdata + __nrq_hasjson))" -le 1 ] && { [ -z "$__nrq_file" ] || [ "$((__nrq_hasdata + __nrq_hasjson))" = 0 ]; } || return 2
-    case $__nrq_hdrs in *"$__net_http_requests_cr"*) return 2 ;; esac
-    if [ -n "$__nrq_s" ]; then
-        __net_http_requests_istype "$__nrq_s" session || return 2
+    if [ -n "$__nrq_o" ]; then
+        shlibs.isvarname "$__nrq_o" && data.map.ismap "$__nrq_o" || return 2
     fi
 
     # the response map: a fresh one, or one of ours emptied (its body file removed)
@@ -373,10 +396,105 @@ __net_http_requests_main() {
     data.map.set "$__nrq_resp" ok 0
     data.map.set "$__nrq_resp" error ''
     data.map.set "$__nrq_resp" error_type ''
+    data.map.set "$__nrq_resp" error_cause ''
     data.map.set "$__nrq_resp" history ''
     data.map.set "$__nrq_resp" allheaders ''
     data.map.set "$__nrq_resp" unverified 0
     data.map.set "$__nrq_resp" url "$__nrq_url"
+    data.map.set "$__nrq_resp" request_method "$__nrq_m"
+
+    # the options: a key that is not there is requests' None (the session's setting, or the default)
+    [ -z "$__nrq_o" ] || data.map.keylines "$__nrq_o" __nrq_okeys
+    while IFS= read -r __nrq_ok; do
+        [ -n "$__nrq_ok" ] || continue
+        data.map.get "$__nrq_o" "$__nrq_ok" __nrq_ov
+        case $__nrq_ok in
+            session) __nrq_s=$__nrq_ov ;;
+            params) __nrq_params=$__nrq_ov ;;
+            headers) __nrq_hdrs=$__nrq_ov ;;
+            data) __nrq_data=$__nrq_ov __nrq_hasdata=1 ;;
+            json) __nrq_json=$__nrq_ov __nrq_hasjson=1 ;;
+            data_file) __nrq_file=$__nrq_ov ;;
+            auth) __nrq_auth=$__nrq_ov __nrq_auth_set=1 ;;
+            cookies) __nrq_cookies=$__nrq_ov ;;
+            timeout) __nrq_to=$__nrq_ov __nrq_to_set=1 ;;
+            connect_timeout) __nrq_ct=$__nrq_ov __nrq_ct_set=1 ;;
+            proxy) __nrq_proxy=$__nrq_ov __nrq_proxy_set=1 ;;
+            output) __nrq_outfile=$__nrq_ov ;;
+            allow_redirects|trace|trust_env)
+                case $__nrq_ov in
+                    true) __nrq_ov=1 ;;
+                    false) __nrq_ov=0 ;;
+                    *) __nrq_bad="$__nrq_ok must be true or false: $__nrq_ov" ;;
+                esac
+                case $__nrq_ok in
+                    allow_redirects) __nrq_redir=$__nrq_ov ;;
+                    trace) __nrq_vb=$__nrq_ov ;;
+                    trust_env) __nrq_otrust=$__nrq_ov __nrq_otrust_set=1 ;;
+                esac
+                ;;
+            verify)
+                case $__nrq_ov in
+                    true) __nrq_ver=1 ;;
+                    false) __nrq_ver=0 ;;
+                    '') __nrq_bad='verify must be true, false or a CA bundle file' ;;
+                    *) __nrq_ver=$__nrq_ov ;;
+                esac
+                ;;
+            engine)
+                str.lower "$__nrq_ov" __nrq_oengine
+                __nrq_oengine_set=1
+                case $__nrq_oengine in
+                    shell|openssl) ;;
+                    *) __nrq_bad="unsupported TLS engine: $__nrq_ov (shell or openssl)" ;;
+                esac
+                ;;
+            max_redirects)
+                case $__nrq_ov in
+                    ''|*[!0123456789]*) __nrq_bad="max_redirects must be a non-negative integer: $__nrq_ov" ;;
+                    *) __nrq_omax=$__nrq_ov __nrq_omax_set=1 ;;
+                esac
+                ;;
+            *) __nrq_bad="unknown option: $__nrq_ok" __nrq_badt=TypeError ;;
+        esac
+        [ -z "$__nrq_bad" ] || break
+    done <<__NRQ_EOF__
+$__nrq_okeys
+__NRQ_EOF__
+
+    # the values: refused before anything is sent, as requests raises before sending
+    if [ -z "$__nrq_bad" ]; then
+        case $__nrq_m in
+            ''|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-]*) __nrq_bad="invalid method: $__nrq_m" ;;
+        esac
+    fi
+    if [ -z "$__nrq_bad" ] && [ "$__nrq_to_set" = 1 ]; then
+        if __net_tcp_secs_to_ms "$__nrq_to"; then
+            [ "$__net_tcp_ms" -gt 0 ] || __nrq_to=          # 0: no time limit
+        else
+            __nrq_bad="timeout must be a non-negative number: $__nrq_to"
+        fi
+    fi
+    if [ -z "$__nrq_bad" ] && [ "$__nrq_ct_set" = 1 ]; then
+        if __net_tcp_secs_to_ms "$__nrq_ct"; then
+            [ "$__net_tcp_ms" -gt 0 ] || __nrq_ct=
+        else
+            __nrq_bad="connect_timeout must be a non-negative number: $__nrq_ct"
+        fi
+    fi
+    if [ -z "$__nrq_bad" ]; then
+        [ "$((__nrq_hasdata + __nrq_hasjson))" -le 1 ] && { [ -z "$__nrq_file" ] || [ "$((__nrq_hasdata + __nrq_hasjson))" = 0 ]; } ||
+            __nrq_bad='only one of data, json and data_file can be given'
+    fi
+    [ -n "$__nrq_bad" ] || __net_http_requests_hdrcheck "$__nrq_hdrs" || { __nrq_bad=$__nrq_ov __nrq_badt=InvalidHeader; }
+    if [ -z "$__nrq_bad" ] && [ -n "$__nrq_s" ]; then
+        __net_http_requests_istype "$__nrq_s" session || __nrq_bad="not a session: $__nrq_s"
+    fi
+    if [ -n "$__nrq_bad" ]; then
+        __net_http_requests_fail "$__nrq_resp" "$__nrq_badt" "$__nrq_bad"
+        return 2
+    fi
+    str.upper "$__nrq_m" __nrq_m
     data.map.set "$__nrq_resp" request_method "$__nrq_m"
 
     if [ -n "$__nrq_file" ] && [ ! -r "$__nrq_file" ]; then
@@ -416,10 +534,20 @@ __net_http_requests_main_run() {
     data.map.get "$__nrq_s" engine __nrq_engine
     data.map.get "$__nrq_s" trust_env __nrq_trust
     data.map.get "$__nrq_s" max_redirects __nrq_max
+    # this request's engine, max_redirects and trust_env, over the session's
+    [ "$__nrq_oengine_set" = 0 ] || __nrq_engine=$__nrq_oengine
+    [ "$__nrq_omax_set" = 0 ] || __nrq_max=$__nrq_omax
+    [ "$__nrq_otrust_set" = 0 ] || __nrq_trust=$__nrq_otrust
+    # verify=True and trust_env: the CA bundle in $REQUESTS_CA_BUNDLE, or $CURL_CA_BUNDLE, as requests does
+    if [ "$__nrq_ver" = 1 ] && [ "$__nrq_trust" = 1 ]; then
+        if [ -n "${REQUESTS_CA_BUNDLE:-}" ]; then __nrq_ver=$REQUESTS_CA_BUNDLE
+        elif [ -n "${CURL_CA_BUNDLE:-}" ]; then __nrq_ver=$CURL_CA_BUNDLE
+        fi
+    fi
     if [ "$__nrq_proxy_set" = 1 ]; then
         __net_http_requests_proxyset __nrq_u "$__nrq_proxy"
-        data.map.get "$__nrq_u" proxy_http __nrq_ph
-        data.map.get "$__nrq_u" proxy_https __nrq_pp
+        data.map.get __nrq_u proxy_http __nrq_ph
+        data.map.get __nrq_u proxy_https __nrq_pp
     else
         data.map.get "$__nrq_s" proxy_http __nrq_ph
         data.map.get "$__nrq_s" proxy_https __nrq_pp
@@ -472,6 +600,16 @@ __net_http_requests_main_run() {
 
     while :; do
         data.map.set "$__nrq_resp" url "$__nrq_cur"
+        # a scheme other than http and https is requests' InvalidSchema (curl's "unsupported protocol")
+        __nrq_l=${__nrq_cur%%://*}
+        if [ "$__nrq_l" != "$__nrq_cur" ]; then
+            str.lower "$__nrq_l" __nrq_l
+            case $__nrq_l in
+                http|https) ;;
+                *[!abcdefghijklmnopqrstuvwxyz0123456789+.-]*|'') ;;     # not a scheme: InvalidURL below
+                *) __net_http_requests_fail "$__nrq_resp" InvalidSchema "unsupported protocol: $__nrq_l"; return 1 ;;
+            esac
+        fi
         if ! net.http.url.parse "$__nrq_cur" __nrq_u 2>/dev/null; then
             __net_http_requests_fail "$__nrq_resp" InvalidURL "invalid URL: $__nrq_cur"
             return 1
@@ -485,29 +623,29 @@ __net_http_requests_main_run() {
 
         # where to connect, and how
         if [ "$__nrq_scheme" = https ]; then
+            # a CA bundle given (or from the environment) that cannot be read: only now, when https needs it
+            case $__nrq_ver in
+                0|1) ;;
+                *)
+                    if [ ! -r "$__nrq_ver" ] || [ -d "$__nrq_ver" ]; then
+                        __net_http_requests_fail "$__nrq_resp" OSError "cannot read the CA bundle $__nrq_ver" cafile
+                        return 1
+                    fi
+                    ;;
+            esac
             net.http.proxy.pick https "$__nrq_host" "$__nrq_pp" "$__nrq_trust" __nrq_hp ||
                 { __net_http_requests_fail "$__nrq_resp" InvalidProxyURL "only http:// proxies are supported: $__nrq_pp"; return 1; }
             __nrq_target=$__nrq_path __nrq_chost=$__nrq_host __nrq_cport=$__nrq_port __nrq_tproxy=$__nrq_hp
-            # the engine: -E, or by default shell when it can do this request (no proxy, no time limit,
-            # a CA bundle given, found or not needed), openssl otherwise.  verify=1 (the system's trust
-            # store) becomes the bundle net.tls.cabundle finds, for the shell engine
+            # the engine: shell (the default) or openssl, as asked, never chosen for the request: what
+            # the shell engine cannot do (a proxy, a time limit) is refused, not handed to openssl.
+            # verify=1 (the system's trust store) becomes the bundle net.tls.cabundle finds, for the
+            # shell engine, which has no trust store of its own
             __nrq_kind=openssl
             if [ "$__nrq_engine" = shell ]; then
                 __nrq_kind=tls
-                [ -z "$__nrq_hp" ] || { __net_http_requests_fail "$__nrq_resp" InvalidProxyURL 'proxies are not supported by the shell TLS engine'; return 1; }
-                [ -z "$__nrq_to$__nrq_ct" ] || { __net_http_requests_fail "$__nrq_resp" Timeout 'timeouts are not supported by the shell TLS engine'; return 1; }
+                [ -z "$__nrq_hp" ] || { __net_http_requests_fail "$__nrq_resp" ValueError 'proxies are not supported by the shell TLS engine (engine openssl has them)'; return 1; }
+                [ -z "$__nrq_to$__nrq_ct" ] || { __net_http_requests_fail "$__nrq_resp" ValueError 'timeouts are not supported by the shell TLS engine (engine openssl has them)'; return 1; }
                 [ "$__nrq_ver" != 1 ] || ! net.tls.available || net.tls.cabundle __nrq_ver || :
-            elif [ -z "$__nrq_engine" ]; then
-                set -- "$__nrq_kind"
-                [ -z "$__nrq_hp" ] || set -- "$@" -x
-                [ -z "$__nrq_to$__nrq_ct" ] || set -- "$@" -t
-                case $__nrq_ver in 0) set -- "$@" -k ;; 1) ;; *) set -- "$@" -C "$__nrq_ver" ;; esac
-                shift
-                net.tls.engine "$@" __nrq_l __nrq_k
-                if [ "$__nrq_l" = shell ]; then
-                    __nrq_kind=tls
-                    [ "$__nrq_ver" != 1 ] || __nrq_ver=$__nrq_k     # the bundle the shell engine trusts
-                fi
             fi
         else
             net.http.proxy.pick http "$__nrq_host" "$__nrq_ph" "$__nrq_trust" __nrq_hp ||
@@ -527,7 +665,8 @@ __net_http_requests_main_run() {
         data.map.clear __nrq_h
         net.http.header.copy "${__nrq_s}__hdr" __nrq_h
         while IFS= read -r __nrq_line; do
-            [ -z "$__nrq_line" ] || net.http.header.load __nrq_h "$__nrq_line" || return 2
+            [ -z "$__nrq_line" ] || net.http.header.load __nrq_h "$__nrq_line" ||
+                { __net_http_requests_fail "$__nrq_resp" InvalidHeader "invalid header: $__nrq_line"; return 2; }
         done <<__NRQ_EOF__
 $__nrq_hdrs
 __NRQ_EOF__

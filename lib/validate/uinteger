@@ -1,0 +1,8 @@
+shlibs.import validate._common
+
+# validate.uinteger INT   decimal digits with an optional +: an integer that is not negative
+__validate_uinteger() {
+    [ $# -eq 1 ] || return 2
+    case $1 in -*) return 1 ;; esac
+    __validate_isinteger "$1"
+}

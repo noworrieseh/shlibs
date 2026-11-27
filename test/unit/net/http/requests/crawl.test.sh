@@ -84,7 +84,7 @@ test_tls_one_connection() {
     net.http.requests.crawl -l 0 -p -n -c 1 -P out "https://localhost:$HTTPS_PORT/site/sub/" R -- -E shell -C ca.pem
     r failures; assert_eq 0 $? "$v"
     assert_eq 'robots.txt sub/deep.html sub/deeper.txt sub/index.html ' "$(files out)" "moved into place after the check"
-    net.http.requests.get -k "https://localhost:$HTTPS_PORT/conns" r; net.http.requests.text r v
+    rq_o verify false; net.http.requests.get "https://localhost:$HTTPS_PORT/conns" O r; net.http.requests.text r v
     assert_eq 2 "${v%"$NL"}" "the crawl's connection and this one"
 }
 test_tls_bad_certificate() {

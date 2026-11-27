@@ -8,14 +8,14 @@ teardown() { rq_stop; }
 test_close_ends_the_connections() {
     rq_need && return 0
     net.http.requests.session S
-    net.http.requests.get -s S "$(rq_u /conns)" r
+    rq_o session S; net.http.requests.get "$(rq_u /conns)" O r
     net.http.requests.close S; assert_eq 0 $?
     assert_fails 'data.map.ismap S'
     assert_fails 'data.map.ismap S__ck'
     net.http.requests.text r v; assert_eq '1
 ' "$v" "the response stays readable"
     net.http.requests.session S
-    net.http.requests.get -s S "$(rq_u /conns)" r; net.http.requests.text r v; assert_eq '2
+    rq_o session S; net.http.requests.get "$(rq_u /conns)" O r; net.http.requests.text r v; assert_eq '2
 ' "$v"
     net.http.requests.close S
 }

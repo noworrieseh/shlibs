@@ -1,4 +1,6 @@
 # import: cmd.wget
+# import: data.map
+# import: data.array
 # import: fs.file.mtime
 # import: net.tcp.tool
 . "$TEST_ROOT/test/support/net.sh"
@@ -19,7 +21,25 @@ need() {
 }
 u() { printf 'http://127.0.0.1:%s%s' "$HTTP_PORT" "$1"; }
 
+# cmd.wget emulates a binary: a call leaves none of its variables, maps or arrays behind
+test_no_state_between_calls() {
+    need && return 0
+    cmd.wget -q --header='X-A: 1' -O out "$(u /echo)"; assert_eq 0 $?
+    for v in __cmd_wget_url __cmd_wget_agent __cmd_wget_n __cmd_wget_i __cmd_wget_h __cmd_wget_rc; do
+        eval "[ -z \"\${$v+x}\" ]" || fail "$v is still set"
+    done
+    for m in __cmd_wget_args __cmd_wget_args_TYPE; do run "data.map.ismap $m"; assert_ne 0 "$RC" "$m is gone"; done
+    for a in __cmd_wget_hdrs __cmd_wget_args_NAMES; do run "data.array.isarray $a"; assert_ne 0 "$RC" "$a is gone"; done
+}
 test_help_and_version() { run "cmd.wget --help"; assert_eq 0 "$RC"; assert_contains "$OUT" 'Usage: cmd.wget'; run "cmd.wget --version"; assert_contains "$OUT" 'cmd.wget 1.0'; }
+# a header or user agent holding a carriage return or a newline is refused before anything is sent
+test_line_breaks_refused() {
+    cr=$(printf '\r')
+    run "cmd.wget --header 'X-A: a${cr}b' http://127.0.0.1:1/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'header values cannot contain line breaks'
+    run "cmd.wget --header 'X-A: a
+b' http://127.0.0.1:1/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'header values cannot contain line breaks'
+    run "cmd.wget -U 'agent${cr}x' http://127.0.0.1:1/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'user agent cannot contain line breaks'
+}
 test_default_filename_and_index() {
     need && return 0
     cmd.wget -q "$(u '/final?x=1')"; assert_eq final "$(cat final)"

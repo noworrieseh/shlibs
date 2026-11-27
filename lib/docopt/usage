@@ -1,0 +1,33 @@
+
+# docopt.usage DOC [OUTVAR]   the help text of a docopt DOC, as -h/--help shows it: DOC without its
+# leading and trailing empty lines, printed with one newline at the end, or stored in OUTVAR (without
+# it).  docopt.parse prints its help with it, and a caller that handles -h itself (DOCOPT_NO_HELP=1,
+# as cmd.curl does) or wants the help elsewhere (on stderr for a usage error) calls it directly:
+#   docopt.usage "$doc"           help on stdout
+#   docopt.usage "$doc" >&2       on stderr
+# Status 0; 2 for wrong arguments or a bad OUTVAR.
+#
+# One file for every shell: parameter expansion only, no process.
+__docopt_usage() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    local __dou_t=$1 __dou_nl='
+'
+    while :; do
+        case $__dou_t in
+            "$__dou_nl"*) __dou_t=${__dou_t#"$__dou_nl"} ;;
+            *) break ;;
+        esac
+    done
+    while :; do
+        case $__dou_t in
+            *"$__dou_nl") __dou_t=${__dou_t%"$__dou_nl"} ;;
+            *) break ;;
+        esac
+    done
+    if [ -n "$2" ]; then
+        shlibs.retvar "$2" "$__dou_t"
+    else
+        printf '%s\n' "$__dou_t"
+    fi
+}

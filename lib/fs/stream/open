@@ -1,0 +1,24 @@
+shlibs.import fs.file.size fs.path.realpath
+
+# fs.stream.open HANDLEVAR FILE   open FILE for reading in chunks (fs.stream.read), its handle in HANDLEVAR.
+# FILE must be a readable regular file (a symlink to one is followed).  The handle is text, "OFFSET SIZE PATH":
+# the read position, the size the file has now, and its physical absolute path (fs.path.realpath), so a later
+# cd, or a change to a symlink, does not matter.  It is an ordinary variable: copying it makes a second
+# reader at the same position.  Do not parse it.
+# Status 0; 1 for an empty name, a missing or unreadable file, a directory or a special file (HANDLEVAR is
+# then empty); 2 for a bad HANDLEVAR or not exactly two arguments.
+#
+# Portable default (every shell): no descriptor is held, so nothing leaks if the caller forgets
+# fs.stream.close.  The size is taken from the resolved path because fs.file.size describes a symlink
+# itself, not its target.  One stat for the size (none in zsh).
+__fs_stream_open() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    local __fso_p __fso_n
+    shlibs.retvar "$1" ''
+    [ -n "$2" ] && [ -f "$2" ] && [ -r "$2" ] || return 1
+    fs.path.realpath "$2" __fso_p || return 1
+    fs.file.size "$__fso_p" __fso_n || return 1
+    case $__fso_n in ''|*[!0-9]*) return 1 ;; esac
+    shlibs.retvar "$1" "0 $__fso_n $__fso_p"
+}

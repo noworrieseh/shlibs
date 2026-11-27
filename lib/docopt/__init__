@@ -5,6 +5,7 @@ shlibs.import docopt.read
 shlibs.import docopt.parse
 shlibs.import docopt.enabled
 shlibs.import docopt.value
+shlibs.import docopt.usage
 
 shlibs.log "docopt/__init__" "Done"
 

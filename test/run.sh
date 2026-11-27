@@ -28,6 +28,14 @@
 #              agent's harness started without run.sh, or a run of yours still wanted, would be
 #              stopped too.  Without -o, run.sh touches no process but its own
 #
+# Every run (not -l) also writes a log, test/logs/YYYYMMDD-HHMMSS-PID.log, whatever the options:
+# how it was run (command line, start time, host, git commit, shells, jobs, files), each job's start
+# and end as it happens, and every result with its detail as -v -x would show it, then the summary,
+# the end time and the exit status.  A job's "start" line names its output file, which grows test by
+# test while it runs ("@@ RUN name" marks the test in progress), so a run that seems stuck can be
+# looked at instead of guessed at; an earlier run's results can be read instead of running it again.
+# Logs older than 24 hours are removed when a run starts.
+#
 # Tests live in test/unit/<library>/[<package>/...]<function>.test.sh, benchmarks in test/bench;
 # see "Testing" in AGENTS.md.
 # Exit status: 0 when nothing failed (expected failures do not count), 1 otherwise.
@@ -35,6 +43,8 @@
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd) || exit 1
 cd "$ROOT" || exit 1
+T0=$SECONDS ARGV=""
+[ $# -gt 0 ] && ARGV=$(printf ' %q' "$@")   # the command line, for the log
 
 VERBOSE=0 SHOWX=0 LIST=0 BENCH=0 ORPHANS=0 WANT_SHELLS="" EXCLUDE=()
 PERF_SCALE=${TEST_PERF_SCALE:-1} NO_PERF=0 JOBS=${TEST_JOBS:-}
@@ -164,17 +174,55 @@ while read -r name cmd _rest; do
 done < test/shells.conf
 [ "${#SHELL_NAMES[@]}" -gt 0 ] || { echo "no shells available" >&2; exit 2; }
 
+# ---- log -------------------------------------------------------------------
+# test/logs/YYYYMMDD-HHMMSS-PID.log (see the top of this file); logs older than 24 hours go first.
+LOGDIR=$ROOT/test/logs
+mkdir -p "$LOGDIR" || exit 1
+find "$LOGDIR" -type f -name '*.log' -mmin +1440 -exec rm -f {} + 2>/dev/null
+LOG=$LOGDIR/$(date +%Y%m%d-%H%M%S)-$$.log
+FINISHED=0
+log() { printf '%s\n' "$*" >> "$LOG"; }
+at() { printf '[+%ss]' $((SECONDS - T0)); }   # time since the run started
+{
+    echo "# test/run.sh log"
+    echo "command:   test/run.sh$ARGV"
+    echo "started:   $(date '+%Y-%m-%d %H:%M:%S %z')"
+    echo "pid:       $$"
+    echo "host:      $(uname -srm 2>/dev/null)"
+    echo "root:      $ROOT"
+    rev=$(git rev-parse --short HEAD 2>/dev/null)
+    if [ -n "$rev" ]; then
+        echo "git:       $rev ($(git rev-parse --abbrev-ref HEAD 2>/dev/null)), $(git status --porcelain 2>/dev/null | wc -l | tr -d ' ') changed files"
+    fi
+    if [ "$BENCH" -eq 1 ]; then echo "mode:      benchmarks"; else echo "mode:      unit tests"; fi
+    printf 'shells:   '; for j in "${!SHELL_NAMES[@]}"; do printf ' %s=%s' "${SHELL_NAMES[$j]}" "${SHELL_CMDS[$j]}"; done; echo
+    echo "jobs:      $JOBS    perf scale: $PERF_SCALE    perf tests off (-P): $NO_PERF    -v: $VERBOSE  -x: $SHOWX  -o: $ORPHANS"
+    echo "selectors: ${*:-(everything)}"
+    [ "${#EXCLUDE[@]}" -gt 0 ] && echo "excluded:  ${EXCLUDE[*]}"
+    echo "files:     ${#FILES[@]}"
+    printf '  %s\n' "${FILES[@]}"
+} > "$LOG" || exit 1
+echo "${DIM}log: ${LOG#$ROOT/}${OFF}"
+
 # ---- orphans of earlier runs (-o) ------------------------------------------
 # Servers, harnesses and connection helpers that an earlier run left behind (a test that exited or
 # crashed before its teardown, a run that was killed) hold ports and pile up.  Stopping them is a
 # deliberate step, never automatic: other runs (other agents) may be testing at the same time.
+# What it found and did goes into this run's log too (orphans.sh keeps its own log of the details).
 if [ "$ORPHANS" -eq 1 ]; then
-    "$ROOT/test/orphans.sh" -k -q || { echo "test/run.sh: orphan test processes could not be stopped; not running" >&2; exit 2; }
+    orph=$("$ROOT/test/orphans.sh" -k -q 2>&1); orc=$?
+    [ -n "$orph" ] && printf '%s\n' "$orph" >&2
+    log "orphans:   ${orph:-none (test/orphans.sh -k)}"
+    [ "$orc" -eq 0 ] || { log "not run: orphan test processes could not be stopped (-o)"; echo "test/run.sh: orphan test processes could not be stopped; not running" >&2; exit 2; }
 fi
 
 # ---- run -------------------------------------------------------------------
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/shlibs-run.XXXXXX") || exit 1
-trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$TMP"' EXIT
+log "work dir:  $TMP  (job K writes K.out while it runs; removed when the run ends)"
+log ""
+log "== jobs and results =="
+trap '[ "$FINISHED" = 1 ] || log "$(at) == stopped before it finished: $(date "+%Y-%m-%d %H:%M:%S %z") =="
+      kill $(jobs -p) 2>/dev/null; rm -rf "$TMP"' EXIT
 trap 'exit 130' INT TERM
 TOTAL_FAIL=0
 SUMMARY=()
@@ -189,7 +237,13 @@ NFILES=${#FILES[@]}
 NJOBS=$((NFILES * ${#SHELL_NAMES[@]}))
 mkfifo "$TMP/done" || exit 1
 exec 3<>"$TMP/done"
-NEXT=0 RUNNING=0 DONE=()
+NEXT=0 RUNNING=0 DONE=() JSTART=()
+# job_name K: "shell label" of job K, for the log
+job_name() { printf '%s %s' "${SHELL_NAMES[$(($1 / NFILES))]}" "$(file_label "${FILES[$(($1 % NFILES))]}")"; }
+file_label() {
+    __l=${1#test/unit/}; __l=${__l#test/}; __l=${__l%.test.sh}; __l=${__l%.bench.sh}
+    printf '%s' "${__l//\//.}"
+}
 # run_file SHELL_INDEX FILE OUT ERR [ONLY]: run one test file through the harness (ONLY: just
 # these tests, space separated)
 run_file() {
@@ -200,12 +254,15 @@ run_file() {
 launch() {
     __k=$NEXT
     NEXT=$((NEXT + 1)) RUNNING=$((RUNNING + 1))
+    JSTART[$__k]=$SECONDS
     { run_file $((__k / NFILES)) "${FILES[$((__k % NFILES))]}" "$TMP/$__k.out" "$TMP/$__k.err"
       echo "$__k" >&3; } &
+    log "$(at) start job $__k: $(job_name "$__k")  (pid $!, output $TMP/$__k.out)"
 }
 reap() {  # wait for one running job to finish
     read -r __d <&3 || { echo "test/run.sh: lost track of running jobs" >&2; exit 1; }
     DONE[$__d]=1 RUNNING=$((RUNNING - 1))
+    log "$(at) done  job $__d: $(job_name "$__d")  ($((SECONDS - ${JSTART[$__d]:-$T0}))s)"
 }
 fill() { while [ "$RUNNING" -lt "$JOBS" ] && [ "$NEXT" -lt "$NJOBS" ]; do launch; done; }
 collect() { while [ -z "${DONE[$1]}" ]; do reap; fill; done; }   # until job $1 is done
@@ -218,7 +275,7 @@ while [ "$i" -lt "${#SHELL_NAMES[@]}" ]; do
     i=$((i + 1))
     pass=0 fail=0 xfail=0 xpass=0 skip=0 version=""
     : > "$TMP/xlist"
-    header_done=0
+    header_done=0 logheader_done=0
     # header: print "== shell (version) ==" once, before this shell's first result line.  The
     # version comes from the first test file's @@ INFO line, so results are printed as each file
     # finishes rather than after the whole shell.
@@ -228,15 +285,25 @@ while [ "$i" -lt "${#SHELL_NAMES[@]}" ]; do
         echo
         echo "== $sname ($version) =="
     }
+    logheader() {   # the same for the log, which gets every result
+        [ "$logheader_done" -eq 1 ] && return 0
+        logheader_done=1
+        log ""; log "== $sname ($version) =="
+    }
 
     # flush: count and print the result collected in status/name/detail
     flush() {
         [ -n "$status" ] || return 0
+        logheader
         if [ "$rerunning" -eq 1 ]; then
             detail="$detail  (rerun alone: it failed while other test files ran in parallel)"$'\n'
         elif [ "$status" = FAIL ] && [ "$JOBS" -gt 1 ]; then
-            case $name in test_perf*) RERUN="$RERUN $name"; status=""; return 0 ;; esac
+            case $name in test_perf*)
+                printf '  FAIL  %s %s  (failed in parallel: rerun alone, result below)\n%s' "$label" "$name" "$detail" >> "$LOG"
+                RERUN="$RERUN $name"; status=""; return 0 ;;
+            esac
         fi
+        printf '  %-5s %s %s\n%s' "$status" "$label" "$name" "$detail" >> "$LOG"
         case $status in
             PASS)  pass=$((pass + 1)); [ "$VERBOSE" -eq 1 ] && { header; echo "  ${GREEN}PASS${OFF}  $label $name"; printf '%s' "$detail"; } ;;
             FAIL)  fail=$((fail + 1)); header; echo "${RED}FAIL${OFF} $label $name"; printf '%s' "$detail" ;;
@@ -251,10 +318,11 @@ while [ "$i" -lt "${#SHELL_NAMES[@]}" ]; do
     }
     # report: count and print the results of one test file, $TMP/out and $TMP/err
     report() {
-        status="" name="" detail=""
+        status="" name="" detail="" lastrun=""
         while IFS= read -r line; do
             case $line in
                 '@@ INFO '*) [ -z "$version" ] && version=${line#@@ INFO } ;;
+                '@@ RUN '*)  flush; lastrun=${line#@@ RUN } ;;
                 '@@ END')    flush ;;
                 '@@ '*)      flush; rest=${line#@@ }; status=${rest%% *}; name=${rest#* }; detail="" ;;
                 *)           [ -n "$status" ] && detail="$detail$line"$'\n' ;;
@@ -265,16 +333,22 @@ while [ "$i" -lt "${#SHELL_NAMES[@]}" ]; do
         if ! grep -q '^@@ END' "$TMP/out"; then
             fail=$((fail + 1))
             header
-            echo "${RED}FAIL${OFF} $label  (test file did not run to completion)"
+            echo "${RED}FAIL${OFF} $label  (test file did not run to completion${lastrun:+; last test started: $lastrun})"
             head -n 6 "$TMP/err" | sed 's/^/    /'
             grep -v '^@@' "$TMP/out" | head -n 4 | sed 's/^/    /'
+            logheader
+            log "  FAIL  $label  (test file did not run to completion${lastrun:+; last test started: $lastrun})"
+        fi
+        if [ -s "$TMP/err" ]; then
+            logheader
+            log "  -- stderr of $label (first 40 lines) --"
+            head -n 40 "$TMP/err" | sed 's/^/    /' >> "$LOG"
         fi
     }
 
     fidx=0
     for file in "${FILES[@]}"; do
-        label=${file#test/unit/}; label=${label#test/}
-        label=${label%.test.sh}; label=${label%.bench.sh}; label=${label//\//.}
+        label=$(file_label "$file")
         k=$(( (i - 1) * NFILES + fidx )); fidx=$((fidx + 1))
         collect "$k"
         mv -f "$TMP/$k.out" "$TMP/out"; mv -f "$TMP/$k.err" "$TMP/err"
@@ -286,6 +360,7 @@ while [ "$i" -lt "${#SHELL_NAMES[@]}" ]; do
         if [ -n "$RERUN" ]; then
             drain
             rerunning=1
+            log "$(at) rerun alone: $sname $label:$RERUN"
             run_file $((i - 1)) "$file" "$TMP/out" "$TMP/err" "${RERUN# }"
             report
             fill
@@ -293,6 +368,7 @@ while [ "$i" -lt "${#SHELL_NAMES[@]}" ]; do
     done
 
     header   # a shell with no result lines (no -v, nothing failed) still gets its header
+    logheader   # (the log already has every result, expected failures and skips included)
     if [ "$SHOWX" -eq 1 ] && [ -s "$TMP/xlist" ]; then
         echo "${DIM}-- expected failures, unexpected passes and skips --${OFF}"
         cat "$TMP/xlist"
@@ -309,4 +385,9 @@ echo
 echo "== summary =="
 for l in "${SUMMARY[@]}"; do echo "$l"; done
 [ "$SHOWX" -eq 0 ] && echo "${DIM}(run with -x to list expected failures and skips)${OFF}"
-[ "$TOTAL_FAIL" -eq 0 ]
+[ "$TOTAL_FAIL" -eq 0 ]; rc=$?
+log ""; log "== summary =="
+for l in "${SUMMARY[@]}"; do log "$l"; done
+log "finished:  $(date '+%Y-%m-%d %H:%M:%S %z') after $((SECONDS - T0))s, exit status $rc"
+FINISHED=1
+exit "$rc"

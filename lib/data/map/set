@@ -1,22 +1,15 @@
 
-# data.map.set NAME KEY VALUE
-shlibs.import data.map.common
+# data.map.set NAME KEY VALUE [KEY VALUE ...]   store each KEY's VALUE, in order (an existing key is
+# overwritten, so a KEY given twice keeps its last VALUE).  Status 0; 1 when NAME is read-only
+# (data.map.readonly: nothing is stored); 2 when NAME is not a map or a KEY has no VALUE (nothing is
+# stored: the count is checked first).
+#
+# The checks are here, once per call; the storing is data.map.set_fast's, in every shell.
+shlibs.import data.map.common data.map.set_fast
 __data_map_set() {
     __data_map_check "$1" || return 2
     eval "[ -n \"\${${1}__tab+x}\" ]" || return 2
     eval "[ -z \"\${${1}__ro+x}\" ]" || return 1   # data.map.readonly
-    local __ams_id __ams_n __ams_b __ams_k __ams_tab
-    if __data_map_find "$1" "$2" __ams_id __ams_b __ams_k; then
-        eval "${1}__${__ams_id}_v=\$3"
-        return 0
-    fi
-    [ -n "$2" ] || return 0                           # the empty key is not stored
-    eval "__ams_n=\${${1}__n:-0} __ams_tab=\$${1}__tab"
-    __ams_id=item$__ams_n
-    eval "${1}__n=$((__ams_n + 1)) ${1}__${__ams_id}_k=\$2 ${1}__${__ams_id}_v=\$3"
-    eval "${1}__t$__ams_b=\${${1}__t$__ams_b-}\$__as_RS\$__ams_k\$__as_US\$__ams_id"
-    case $__ams_tab in
-        *" $__ams_b "*) ;;
-        *) eval "${1}__tab=\"\$__ams_tab $__ams_b \"" ;;
-    esac
+    [ $# -ge 3 ] && [ $(($# % 2)) = 1 ] || return 2
+    data.map.set_fast "$@"
 }

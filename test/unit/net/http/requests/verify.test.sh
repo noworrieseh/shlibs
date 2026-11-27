@@ -21,27 +21,27 @@ test_nothing_pending() {
 test_background_check() {
     need_tls && return 0
     net.http.requests.session S -B -E shell -C ca.pem
-    net.http.requests.get -s S "$(rq_s /)" r; assert_eq 0 $?; body; assert_eq 'hello from bashcurl tests' "$v"
+    rq_o session S; net.http.requests.get "$(rq_s /)" O r; assert_eq 0 $?; body; assert_eq 'hello from bashcurl tests' "$v"
     g unverified; assert_eq 1 "$v" "the check runs in the background"
-    net.http.requests.get -s S "$(rq_s /conns)" r; body; assert_eq 1 "$v" "one connection"
+    rq_o session S; net.http.requests.get "$(rq_s /conns)" O r; body; assert_eq 1 "$v" "one connection"
     net.http.requests.verify S; assert_eq 0 $?
-    net.http.requests.get -s S "$(rq_s /conns)" r; g unverified; assert_eq 0 "$v" "checked"
+    rq_o session S; net.http.requests.get "$(rq_s /conns)" O r; g unverified; assert_eq 0 "$v" "checked"
 }
 test_background_wrong_ca() {
     need_tls && return 0
     net.http.requests.session S -B -E shell -C other.pem
-    net.http.requests.get -s S "$(rq_s /)" r; assert_eq 0 $? "the response comes first"
+    rq_o session S; net.http.requests.get "$(rq_s /)" O r; assert_eq 0 $? "the response comes first"
     net.http.requests.verify S; assert_eq 1 $?
     data.map.get S error v; assert_contains "$v" 'certificate check failed'
     net.http.requests.close S
-    net.http.requests.get -k "$(rq_s /conns)" r; body; assert_eq 2 "$v" "the failed connection was closed"
+    rq_o verify false; net.http.requests.get "$(rq_s /conns)" O r; body; assert_eq 2 "$v" "the failed connection was closed"
 }
 # a reconnect to a chain the session has checked checks only its signature
 test_reconnect_to_the_same_chain() {
     need_tls && return 0
     net.http.requests.session S -E shell -C ca.pem
-    net.http.requests.get -s S "$(rq_s /ka/close)" r; assert_eq 0 $?
-    net.http.requests.get -s S "$(rq_s /conns)" r; assert_eq 0 $?; body; assert_eq 2 "$v" "a second connection"
+    rq_o session S; net.http.requests.get "$(rq_s /ka/close)" O r; assert_eq 0 $?
+    rq_o session S; net.http.requests.get "$(rq_s /conns)" O r; assert_eq 0 $?; body; assert_eq 2 "$v" "a second connection"
     data.map.get S__tls chains v
     case $v in *'|ca.pem|'*'|'*'|ca.pem|'*) fail "the chain was counted twice" ;; esac
 }

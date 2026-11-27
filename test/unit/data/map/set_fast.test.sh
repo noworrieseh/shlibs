@@ -14,6 +14,12 @@ test_sets_like_set() {
     data.map.get T color v; assert_eq red "$v"
 }
 
+test_several_pairs() {
+    data.map.global T
+    data.map.set_fast T a 1 b '2 two' a 3
+    data.map.get T a v; assert_eq 3 "$v" 'in order: the last a wins'
+    data.map.get T b v; assert_eq '2 two' "$v"
+}
 test_perf() {
     case $TEST_SHELL in
         bash3|sh) assert_perf 250 500 'data.map.set_fast T color blue' ;;   # the checked data.map.set: 44 us

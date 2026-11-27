@@ -1,0 +1,17 @@
+
+# validate.path PATH   a pathname, as a syntax: not empty, and no component (the text between two
+# slashes) longer than 255 bytes, POSIX's NAME_MAX on every common file system.  Whether the file
+# exists, or could be created, is not checked: that is a question for the file system, not the text.
+# (A shell string cannot hold a NUL byte, the only byte a POSIX pathname cannot contain.)
+__validate_path() {
+    [ $# -eq 1 ] || return 2
+    [ -n "$1" ] || return 1
+    # bytes, not characters: ${#s} counts characters in a multibyte locale
+    local LC_ALL=C __vp_s="$1/" __vp_c
+    while [ -n "$__vp_s" ]; do
+        __vp_c=${__vp_s%%/*}
+        __vp_s=${__vp_s#*/}
+        [ "${#__vp_c}" -le 255 ] || return 1
+    done
+    return 0
+}

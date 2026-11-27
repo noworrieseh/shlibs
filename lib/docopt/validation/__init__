@@ -1,0 +1,7 @@
+# docopt.validation: formats for the options and arguments of a docopt parse, registered by the
+# command and checked as it processes them (see DESIGN.md).
+
+shlibs.import docopt.validation.add
+shlibs.import docopt.validation.check
+
+__DOCOPT_VALIDATION_INIT=1

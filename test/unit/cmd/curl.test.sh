@@ -1,4 +1,6 @@
 # import: cmd.curl
+# import: data.map
+# import: data.array
 # import: net.tcp.tool
 . "$TEST_ROOT/test/support/net.sh"
 . "$TEST_ROOT/test/support/certs.sh"
@@ -19,22 +21,46 @@ need() {
 u() { printf 'http://127.0.0.1:%s%s' "$HTTP_PORT" "$1"; }
 
 test_get() { need && return 0; run "cmd.curl '$(u /)'"; assert_eq 0 "$RC"; assert_eq 'hello from bashcurl tests' "$OUTL"; }
+# cmd.curl emulates a binary: a call leaves none of its variables, maps or arrays behind
+test_no_state_between_calls() {
+    need && return 0
+    cmd.curl -s -H 'X-A: 1' -d a=1 -o out "$(u /echo)"; assert_eq 0 $?
+    for v in __cmd_curl_url __cmd_curl_out __cmd_curl_n __cmd_curl_i __cmd_curl_v __cmd_curl_rc; do
+        eval "[ -z \"\${$v+x}\" ]" || fail "$v is still set"
+    done
+    for m in __cmd_curl_args __cmd_curl_args_TYPE; do run "data.map.ismap $m"; assert_ne 0 "$RC" "$m is gone"; done
+    for a in __cmd_curl_bytes __cmd_curl_args_NAMES; do run "data.array.isarray $a"; assert_ne 0 "$RC" "$a is gone"; done
+}
 test_help_and_version() { run "cmd.curl --help"; assert_eq 0 "$RC"; assert_contains "$OUT" 'Usage: cmd.curl'; run "cmd.curl --version"; assert_contains "$OUT" 'cmd.curl 1.0'; }
 test_usage_errors() {
     run "cmd.curl"; assert_eq 2 "$RC"
     run "cmd.curl --bogus http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'unknown option: --bogus'
     run "cmd.curl -H"; assert_eq 2 "$RC"; assert_contains "$ERR" '-H requires argument'
     run "cmd.curl --tls gnutls http://x/"; assert_eq 2 "$RC"
-    run "cmd.curl -d @/nonexistent http://x/"; assert_eq 1 "$RC"; assert_contains "$ERR" 'cannot read data file'
+    run "cmd.curl -d @/nonexistent http://x/"; assert_eq 26 "$RC" "curl's 26: a data file it cannot read"
+    assert_contains "$ERR" 'option --data: error encountered when reading a file: /nonexistent'
+    run "cmd.curl --max-time abc http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'option --max-time: expected a non-negative number: abc'
+    run "cmd.curl --max-time -1 http://x/"; assert_eq 2 "$RC" 'a negative time limit'
+    run "cmd.curl -o '' http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'blank argument where content is expected'
+}
+# a header or user agent holding a carriage return or a newline is refused before anything is sent:
+# net.http.requests refuses it (InvalidHeader), curl's 43 (CURLE_BAD_FUNCTION_ARGUMENT; curl itself
+# would send it)
+test_line_breaks_refused() {
+    cr=$(printf '\r')
+    run "cmd.curl -H 'X-A: a${cr}b' http://127.0.0.1:1/"; assert_eq 43 "$RC"; assert_contains "$ERR" 'header values cannot contain line breaks'
+    run "cmd.curl -H 'X-A: a
+b' http://127.0.0.1:1/"; assert_eq 43 "$RC"; assert_contains "$ERR" 'line break'
+    run "cmd.curl -A 'agent${cr}x' http://127.0.0.1:1/"; assert_eq 43 "$RC"; assert_contains "$ERR" 'header values cannot contain line breaks'
 }
 # docopt parses the options: the last of a repeated option wins, values may be attached, -h/--help
 # do not exit the caller, and usage errors are printed even with -s
 test_docopt_command_line() {
-    run "cmd.curl -X GET -X POST http://127.0.0.1:1/"; assert_eq 1 "$RC" "-X twice parses (then fails to connect)"
-    run "cmd.curl -sSo/dev/null http://127.0.0.1:1/"; assert_eq 1 "$RC" "attached -o value"
+    run "cmd.curl -X GET -X POST http://127.0.0.1:1/"; assert_eq 7 "$RC" "-X twice parses (then fails to connect: 7)"
+    run "cmd.curl -sSo/dev/null http://127.0.0.1:1/"; assert_eq 7 "$RC" "attached -o value"
     run "cmd.curl --help http://x/"; assert_eq 0 "$RC"; assert_contains "$OUT" 'Usage: cmd.curl'
     run "cmd.curl -s --bogus http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'unknown option: --bogus'
-    run "cmd.curl -X '' http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'requires an argument'
+    run "cmd.curl -X '' http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'option --request: blank argument where content is expected'
     run "cmd.curl -k"; assert_eq 2 "$RC"; assert_contains "$ERR" 'Usage: cmd.curl'
     (cmd.curl --help >/dev/null); assert_eq 0 "$?"
     shlibs.set docopt.var NOTCURL; run "cmd.curl --version"; shlibs.reset docopt.var
@@ -45,13 +71,17 @@ test_docopt_command_line() {
 test_shell_tls_finds_a_ca_bundle() {
     : >ca.pem; CURL_CA_BUNDLE=$PWD/ca.pem
     run "cmd.curl --tls shell https://127.0.0.1:1/"; unset CURL_CA_BUNDLE
-    assert_eq 1 "$RC"
+    assert_eq 7 "$RC"
     case $TEST_SHELL in
         bash|bash3|zsh|sh) assert_contains "$ERR" 'failed to connect to 127.0.0.1:1' ;;   # the pure-shell engine runs
         *)    assert_contains "$ERR" 'the shell TLS engine is not available in this shell' ;;
     esac
 }
-test_invalid_url_and_scheme() { run "cmd.curl nope"; assert_eq 1 "$RC"; assert_contains "$ERR" 'invalid URL'; run "cmd.curl ftp://x/"; assert_contains "$ERR" 'unsupported scheme'; }
+# curl's 3 for a URL it cannot parse, 1 for a protocol it does not support
+test_invalid_url_and_scheme() {
+    run "cmd.curl nope"; assert_eq 3 "$RC"; assert_contains "$ERR" 'invalid URL'
+    run "cmd.curl ftp://x/"; assert_eq 1 "$RC"; assert_contains "$ERR" 'unsupported protocol: ftp'
+}
 test_post_data_forms() {
     need && return 0
     run "cmd.curl -d a=1 -d b=2 '$(u /echo)'"; assert_contains "$OUT" 'method=POST'; assert_contains "$OUT" 'body=a=1&b=2'
@@ -81,16 +111,16 @@ test_redirects_and_write_out() {
 200 $(u /final) 6" "$OUT"
 }
 test_fail() { need && return 0; run "cmd.curl -f '$(u /status/404)'"; assert_eq 22 "$RC"; assert_contains "$ERR" 'HTTP response code 404'; run "cmd.curl -sf '$(u /status/500)'"; assert_eq 22 "$RC"; assert_eq '' "$ERR"; }
-test_silent_and_show_error() { run "cmd.curl -s http://127.0.0.1:1/"; assert_eq 1 "$RC"; assert_eq '' "$ERR"; run "cmd.curl -sS http://127.0.0.1:1/"; assert_contains "$ERR" 'failed to connect'; }
+test_silent_and_show_error() { run "cmd.curl -s http://127.0.0.1:1/"; assert_eq 7 "$RC"; assert_eq '' "$ERR"; run "cmd.curl -sS http://127.0.0.1:1/"; assert_contains "$ERR" 'failed to connect'; }
 test_output_files() {
     need && return 0
     cmd.curl -o out.bin "$(u /binary)" 2>/dev/null
     printf '\000\001\002\377A\000' >want; assert_ok "cmp -s want out.bin"
     cmd.curl -O "$(u /final)"; assert_eq final "$(cat final)"
-    run "cmd.curl -o /nonexistent/dir/f '$(u /)'"; assert_eq 1 "$RC"; assert_contains "$ERR" 'cannot write'
+    run "cmd.curl -o /nonexistent/dir/f '$(u /)'"; assert_eq 23 "$RC" "curl's 23: output it cannot write"; assert_contains "$ERR" 'cannot write'
 }
 test_cookie_jar() { need && return 0; cmd.curl -c jar "$(u /cookies/set)"; run "cmd.curl -b jar '$(u /echo)'"; assert_contains "$OUT" 'cookie=sid=abc'; }
-test_chunked() { need && return 0; run "cmd.curl '$(u /chunked)'"; assert_eq chunked-body "$OUTL"; run "cmd.curl '$(u /bad-chunk)'"; assert_eq 1 "$RC"; }
+test_chunked() { need && return 0; run "cmd.curl '$(u /chunked)'"; assert_eq chunked-body "$OUTL"; run "cmd.curl '$(u /bad-chunk)'"; assert_eq 56 "$RC" "curl's 56: a failure receiving the body"; }
 test_double_dash() { need && return 0; run "cmd.curl -- '$(u /)'"; assert_eq 0 "$RC"; }
 
 # -X sets the method (with or without a body); -I is HEAD
@@ -99,14 +129,14 @@ test_request_method() {
     run "cmd.curl -X PUT -d z=1 '$(u /echo)'"; assert_contains "$OUT" 'method=PUT'; assert_contains "$OUT" 'body=z=1'
     run "cmd.curl -X put '$(u /echo)'"; assert_contains "$OUT" 'method=PUT' "the method is upper-cased"
     run "cmd.curl --request POST '$(u /echo)'"; assert_contains "$OUT" 'method=POST'
-    run "cmd.curl -X 'GET X' http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'whitespace'
+    run "cmd.curl -X 'GET X' http://x/"; assert_eq 43 "$RC" 'refused by net.http.requests (curl would send it)'; assert_contains "$ERR" 'invalid method: GET X'
 }
 test_data_urlencode_forms() {
     need && return 0
     printf 'v w' >f
     run "cmd.curl --data-urlencode 'a b' --data-urlencode n@f --data-urlencode @f '$(u /echo)'"
     assert_contains "$OUT" 'body=a%20b&n=v%20w&v%20w' "content, name@file and @file"
-    run "cmd.curl --data-urlencode n@/nonexistent '$(u /echo)'"; assert_eq 1 "$RC"
+    run "cmd.curl --data-urlencode n@/nonexistent '$(u /echo)'"; assert_eq 26 "$RC"
 }
 # -b as a cookie string; -c writes a Netscape cookie file
 test_cookie_string_and_jar_file() {
@@ -115,7 +145,9 @@ test_cookie_string_and_jar_file() {
     cmd.curl -s -c jar -o /dev/null "$(u /cookies/set)"
     assert_contains "$(cat jar)" '# Netscape HTTP Cookie File'
     assert_contains "$(cat jar)" "$(printf 'sid\tabc')"
-    run "cmd.curl -b /nonexistent/jar '$(u /echo)'"; assert_eq 1 "$RC"; assert_contains "$ERR" 'cannot read cookie file'
+    # a cookie file that is not there is no cookies yet, as with curl (-b jar -c jar on a first run)
+    run "cmd.curl -b /nonexistent/jar '$(u /echo)'"; assert_eq 0 "$RC"; case $OUT in *cookie=*) fail 'a cookie was sent' ;; esac
+    run "cmd.curl -b jar2 -c jar2 '$(u /cookies/set)'"; assert_eq 0 "$RC"; assert_contains "$(cat jar2)" "$(printf 'sid\tabc')"
 }
 # -v: the request on stderr, the body still on stdout
 test_verbose() {
@@ -134,12 +166,12 @@ test_dump_header_stdout_and_write_out_escapes() {
 # limit that ran out, 2 for one that is not a number
 test_time_limits() {
     need && return 0
-    run "cmd.curl --max-time 0.2 '$(u /delay)'"; assert_eq 28 "$RC"; assert_contains "$ERR" 'maximum time exceeded'
+    run "cmd.curl --max-time 0.2 '$(u /delay)'"; assert_eq 28 "$RC"; assert_contains "$ERR" 'no response within 0.2 seconds'
     run "cmd.curl -s --max-time 0.2 '$(u /delay)'"; assert_eq 28 "$RC" "-s"; assert_eq '' "$ERR"
     run "cmd.curl --connect-timeout 3 --max-time 5 '$(u /delay)'"; assert_eq 0 "$RC"; assert_eq delayed "$OUTL"
-    run "cmd.curl --max-time x '$(u /)'"; assert_eq 2 "$RC"; assert_contains "$ERR" 'nonnegative numbers'
+    run "cmd.curl --max-time x '$(u /)'"; assert_eq 2 "$RC"; assert_contains "$ERR" 'option --max-time: expected a non-negative number: x'
     run "cmd.curl --connect-timeout -1 '$(u /)'"; assert_eq 2 "$RC"
-    run "cmd.curl http://127.0.0.1:1/"; assert_eq 1 "$RC" "other failures stay 1"
+    run "cmd.curl http://127.0.0.1:1/"; assert_eq 7 "$RC" "a refused connection is curl's 7"
 }
 # --proxy: the test server answers an absolute target itself, so it can stand in for a proxy
 test_proxy() {
@@ -149,7 +181,7 @@ test_proxy() {
 }
 test_output_conflicts_and_urls() {
     need && return 0
-    run "cmd.curl -O -o x '$(u /final)'"; assert_eq 1 "$RC"; assert_contains "$ERR" '-O and -o cannot be used together'
+    run "cmd.curl -O -o x '$(u /final)'"; assert_eq 0 "$RC" '-O with -o is not an error (curl)'; assert_eq final "$(cat x)" '-o names the file'
     run "cmd.curl '$(u /)' '$(u /final)'"; assert_eq final "$OUTL" "several URLs: the last one"
 }
 # the long spellings, all in one command
@@ -176,7 +208,7 @@ test_each_connect_program() {
         run "cmd.curl '$(u /delay)'"; assert_eq delayed "$OUTL" "$p: a late reply"
         run "cmd.curl --connect-timeout 3 --max-time 5 '$(u /delay)'"; assert_eq delayed "$OUTL" "$p: with time limits"
         run "cmd.curl --max-time 0.2 '$(u /delay)'"; assert_eq 28 "$RC" "$p: --max-time"
-        run "cmd.curl -sS http://127.0.0.1:1/"; assert_eq 1 "$RC" "$p: refused"; assert_contains "$ERR" 'failed to connect' "$p"
+        run "cmd.curl -sS http://127.0.0.1:1/"; assert_eq 7 "$RC" "$p: refused"; assert_contains "$ERR" 'failed to connect' "$p"
     done
     SHLIBS_CFG_net_tcp_tool=auto
 }
@@ -214,17 +246,17 @@ test_https_cacert() {
     for e in $(engines); do
         run "cmd.curl --tls $e --cacert ca.pem '$(s /final)'"; assert_eq 0 "$RC" "$e: $ERR"; assert_eq final "$OUTL" "$e"
         run "cmd.curl --tls $e --cacert ca.pem 'https://127.0.0.1:$HTTPS_PORT/final'"; assert_eq final "$OUTL" "$e: an IP address"
-        run "cmd.curl -sS --tls $e --cacert other.pem '$(s /final)'"; assert_eq 1 "$RC" "$e: a CA that did not sign the certificate"
-        assert_contains "$ERR" 'certificate' "$e"
+        run "cmd.curl -sS --tls $e --cacert other.pem '$(s /final)'"; assert_eq 60 "$RC" "$e: a CA that did not sign the certificate (curl's 60)"
     done
-    run "cmd.curl --cacert /nonexistent '$(s /final)'"; assert_eq 1 "$RC"; assert_contains "$ERR" 'cannot read CA bundle'
+    run "cmd.curl --cacert /nonexistent '$(s /final)'"; assert_eq 77 "$RC" "curl's 77"; assert_contains "$ERR" 'cannot read the CA bundle /nonexistent'
+    run "cmd.curl --cacert /nonexistent '$(u /final)'"; assert_eq 0 "$RC" 'not opened for http, as with curl'
 }
 test_https_hostname_mismatch() {
     need_https && return 0
     other_server || { fail 'no second server'; return; }
     for e in $(engines); do
         run "cmd.curl -sS --tls $e --cacert ca.pem 'https://localhost:$OTHER_PORT/final'"
-        assert_eq 1 "$RC" "$e: a certificate for other.test"; assert_contains "$ERR" 'certificate' "$e"; assert_eq '' "$OUT" "$e: nothing printed"
+        assert_eq 60 "$RC" "$e: a certificate for other.test"; assert_eq '' "$OUT" "$e: nothing printed"
         run "cmd.curl -k --tls $e 'https://localhost:$OTHER_PORT/final'"; assert_eq final "$OUTL" "$e: -k"
     done
     other_stop
@@ -244,7 +276,7 @@ test_https_ca_bundle_from_the_environment() {
         CURL_CA_BUNDLE=$PWD/ca.pem; run "cmd.curl --tls $e '$(s /final)'"; unset CURL_CA_BUNDLE
         assert_eq 0 "$RC" "$e: $ERR"; assert_eq final "$OUTL" "$e: \$CURL_CA_BUNDLE"
         CURL_CA_BUNDLE=$PWD/other.pem; run "cmd.curl -s --tls $e '$(s /final)'"; unset CURL_CA_BUNDLE
-        assert_eq 1 "$RC" "$e: a wrong \$CURL_CA_BUNDLE"
+        assert_eq 60 "$RC" "$e: a wrong \$CURL_CA_BUNDLE"
         CURL_CA_BUNDLE=$PWD/other.pem; run "cmd.curl -k --tls $e '$(s /final)'"; unset CURL_CA_BUNDLE
         assert_eq 0 "$RC" "$e: -k with a wrong \$CURL_CA_BUNDLE"
         export SSL_CERT_FILE=$PWD/ca.pem; run "cmd.curl --tls $e '$(s /final)'"; unset SSL_CERT_FILE   # exported: openssl reads it
@@ -253,7 +285,7 @@ test_https_ca_bundle_from_the_environment() {
     CURL_CA_BUNDLE=$PWD/ca.pem; run "cmd.curl '$(s /final)'"; unset CURL_CA_BUNDLE
     assert_eq final "$OUTL" "the default engine, \$CURL_CA_BUNDLE"
     CURL_CA_BUNDLE=/nonexistent; run "cmd.curl '$(s /final)'"; unset CURL_CA_BUNDLE
-    assert_eq 1 "$RC"; assert_contains "$ERR" 'cannot read CA bundle: /nonexistent'
+    assert_eq 77 "$RC"; assert_contains "$ERR" 'cannot read the CA bundle /nonexistent'
 }
 # redirects, -w, -i, -I, -D, -f, -o, a POST, a cookie and a jar over HTTPS
 test_https_requests() {
@@ -273,14 +305,15 @@ test_https_requests() {
     done
 }
 # time limits: openssl keeps them (curl's 28 when one runs out); the shell engine has none, so the
-# default takes openssl when there is one, and an explicit --tls shell refuses it
+# default, the shell engine, refuses them (43), as --tls shell does
 test_https_time_limits() {
     need_https && return 0
     run "cmd.curl --tls openssl --connect-timeout 3 --max-time 5 --cacert ca.pem '$(s /final)'"; assert_eq 0 "$RC" "$ERR"; assert_eq final "$OUTL"
-    run "cmd.curl --tls openssl --max-time 0.2 --cacert ca.pem '$(s /delay)'"; assert_eq 28 "$RC"; assert_contains "$ERR" 'maximum time exceeded'
-    run "cmd.curl --connect-timeout 3 --max-time 5 --cacert ca.pem '$(s /final)'"; assert_eq final "$OUTL" "the default"
+    run "cmd.curl --tls openssl --max-time 0.2 --cacert ca.pem '$(s /delay)'"; assert_eq 28 "$RC"; assert_contains "$ERR" 'no response within 0.2 seconds'
+    run "cmd.curl --connect-timeout 3 --max-time 5 --cacert ca.pem '$(s /final)'"; assert_eq 43 "$RC" "the default engine, shell: time limits need --tls openssl"
+    assert_contains "$ERR" 'timeouts are not supported by the shell TLS engine'
     if shell_tls; then
-        run "cmd.curl --tls shell --max-time 5 --cacert ca.pem '$(s /final)'"; assert_eq 1 "$RC"; assert_contains "$ERR" 'time limits are not supported'
+        run "cmd.curl --tls shell --max-time 5 --cacert ca.pem '$(s /final)'"; assert_eq 43 "$RC" 'a request the client cannot make'; assert_contains "$ERR" 'timeouts are not supported by the shell TLS engine'
     fi
 }
 # a connect time limit over openssl, against a server that accepts and never answers: curl's 28
@@ -288,28 +321,25 @@ test_https_connect_timeout() {
     net_have_python && have_openssl || { skip_on "$TEST_SHELL" "openssl and python3 are needed" && return 0; }
     net_fixture stall || { fail 'no fixture'; return; }
     run "cmd.curl -k --tls openssl --connect-timeout 0.5 'https://127.0.0.1:$NET_PORT/'"
-    assert_eq 28 "$RC"; assert_contains "$ERR" 'connection timed out'
+    assert_eq 28 "$RC"; assert_contains "$ERR" 'timed out after 0.5 seconds'
 }
 test_https_refused() {
     for e in $(engines); do
-        run "cmd.curl -sS -k --tls $e https://127.0.0.1:1/"; assert_eq 1 "$RC" "$e"; assert_contains "$ERR" 'failed to connect to 127.0.0.1:1' "$e"
+        run "cmd.curl -sS -k --tls $e https://127.0.0.1:1/"; assert_eq 7 "$RC" "$e"; assert_contains "$ERR" 'failed to connect to 127.0.0.1:1' "$e"
     done
 }
-# macOS's /usr/bin/openssl is LibreSSL: it checks the chain with -verify, and the host name is checked
-# in shell code (net.tls._hostcheck)
+# macOS's /usr/bin/openssl is LibreSSL: its s_client has no -verify_hostname, so a kept connection
+# (net.tls.opensslopen, which net.http.requests uses) cannot check the certificate's host name.  It is
+# refused (curl's 35) rather than left unchecked; -k, which checks nothing, still works.
 test_https_libressl() {
     case $(/usr/bin/openssl version 2>/dev/null) in LibreSSL*) ;; *) skip_on "$TEST_SHELL" "/usr/bin/openssl is not LibreSSL" && return 0 ;; esac
     need_https && return 0
-    other_server || { fail 'no second server'; return; }
-    __t_path=$PATH; PATH=/usr/bin:$PATH; __net_tls_openssl_caps=
-    run "cmd.curl --tls openssl --cacert ca.pem '$(s /final)'"; set -- "$RC" "$OUTL"
-    run "cmd.curl -sS --tls openssl --cacert other.pem '$(s /final)'"; set -- "$@" "$RC" "$ERR"
-    run "cmd.curl -sS --tls openssl --cacert ca.pem 'https://localhost:$OTHER_PORT/final'"; set -- "$@" "$RC" "$ERR" "$OUT"
-    PATH=$__t_path; __net_tls_openssl_caps=
-    other_stop
-    assert_eq 0 "$1"; assert_eq final "$2"
-    assert_eq 1 "$3" "the wrong CA"; assert_contains "$4" 'certificate verification failed'
-    assert_eq 1 "$5" "the wrong host"; assert_contains "$6" 'certificate hostname does not match'; assert_eq '' "$7"
+    __t_path=$PATH; PATH=/usr/bin:$PATH
+    run "cmd.curl -sS --tls openssl --cacert ca.pem '$(s /final)'"; set -- "$RC" "$ERR"
+    run "cmd.curl -sS --tls openssl -k '$(s /final)'"; set -- "$@" "$RC" "$OUTL"
+    PATH=$__t_path
+    assert_eq 35 "$1" 'refused'; assert_contains "$2" 'cannot check the host name'
+    assert_eq 0 "$3" '-k'; assert_eq final "$4"
 }
 # no openssl: https needs it where the shell engine does not run (sh), or when asked for; elsewhere
 # the default is the shell engine.  PATH is a directory of everything in /usr/bin but openssl, and /bin
@@ -320,16 +350,16 @@ test_https_without_openssl() {
     run "cmd.curl -sS --tls openssl -k '$(s /final)'"; set -- "$RC" "$ERR"
     run "cmd.curl -sS --cacert ca.pem '$(s /final)'"; set -- "$@" "$RC" "$ERR" "$OUTL"
     PATH=$__t_path
-    assert_eq 1 "$1" "--tls openssl"; assert_contains "$2" 'openssl is required for https'
+    assert_eq 4 "$1" "--tls openssl: curl's 4, not built in"; assert_contains "$2" 'openssl is required for https'
     if shell_tls; then
         assert_eq 0 "$3" "the default, the shell engine: $4"; assert_eq final "$5"
     else
-        assert_eq 1 "$3" "the default, openssl"; assert_contains "$4" 'openssl is required for https'
+        assert_eq 4 "$3" "the default, openssl"; assert_contains "$4" 'openssl is required for https'
     fi
 }
 test_https_shell_engine_elsewhere() {
     shell_tls && { skip_on "$TEST_SHELL" "the shell TLS engine runs in this shell (the other https tests use it)"; return 0; }
-    run "cmd.curl --tls shell -k https://localhost:1/"; assert_eq 1 "$RC"; assert_contains "$ERR" 'the shell TLS engine is not available in this shell'
+    run "cmd.curl --tls shell -k https://localhost:1/"; assert_eq 4 "$RC"; assert_contains "$ERR" 'the shell TLS engine is not available in this shell'
 }
 
 # ---- performance ------------------------------------------------------------

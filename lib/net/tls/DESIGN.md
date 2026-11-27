@@ -100,7 +100,10 @@ net.http.client and net.http.requests used to have their own copies of these:
   in CHECKS's `jobs` ("PID FILE" per line) until `wait`. The engine is imported on the first `start`, not
   when the file loads (it is large).
 - **`opensslopen`** passes `-verify_hostname`/`-verify_ip`, which LibreSSL's s_client lacks; net.tls.openssl
-  (one request) has the LibreSSL checks, this kept form needs OpenSSL's s_client first in PATH.
+  (one request) has the LibreSSL checks, this kept form needs OpenSSL's s_client first in PATH. With a
+  certificate to check and an s_client without `-verify_hostname` (probed with `s_client -help` when a
+  connection opens) it returns 3 rather than open a connection whose host name goes unchecked;
+  net.http.requests reports that as an `SSLError` (cmd.curl's 35). `-k` connections are not affected.
 - **`handshakewatch`** looks for `depth=`, `verify return:` or `verify error:` on s_client's stderr, the
   signs net.tls.openssl's `-c` watches for; its process is ended with `net.tcp.watchdog.stop`.
 

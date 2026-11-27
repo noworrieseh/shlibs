@@ -1,0 +1,50 @@
+shlibs.import data.array.isarray data.array.clear data.array.length str.words
+
+# fs.stream.read HANDLEVAR COUNT ARRAYVAR   the next COUNT bytes of the stream (fewer at the end) into the byte
+# array ARRAYVAR (a data.array.*, replaced), and HANDLEVAR moves past them.  COUNT is a whole number of
+# 1 or more (at most 15 digits).  The arguments are checked first, then the array is emptied: it is empty
+# after status 1 and 3, and untouched after status 2.
+# Status 0 for 1 or more bytes; 1 at the end of the file (an empty array: the loop ends the way
+# `while read` does); 2 for a bad argument, a bad name, an ARRAYVAR that is not a data.array or a
+# HANDLEVAR that holds no handle; 3 when FILE can no longer be read, or gave fewer bytes than the size
+# recorded by fs.stream.open (it was truncated or removed): HANDLEVAR is left where it was, so a caller can
+# tell a damaged file from a short one.  Bytes added after the open are not read.
+#
+#   fs.stream.open h file || return
+#   while fs.stream.read h 8192 chunk; do ...; done      # status 1 ends it; check for 3 afterwards
+#   fs.stream.close h
+#
+# Portable default (every shell): one `od -j OFFSET -N COUNT` per call, read from FILE on standard
+# input so that od seeks to OFFSET instead of reading up to it, and str.words for the numbers.  The
+# size in the handle is what makes the end exact: the call never asks od for bytes beyond it.
+__fs_stream_read() {
+    [ $# -eq 3 ] || return 2
+    shlibs.isvarname "$1" "$3" || return 2
+    data.array.isarray "$3" || return 2
+    local __fsr_h __fsr_off __fsr_size __fsr_rest __fsr_file __fsr_c __fsr_n __fsr_s __fsr_g
+    case $2 in ''|*[!0-9]*) return 2 ;; esac
+    __fsr_c=$2
+    while :; do
+        case $__fsr_c in 0?*) __fsr_c=${__fsr_c#0} ;; *) break ;; esac
+    done
+    [ "$__fsr_c" != 0 ] && [ "${#__fsr_c}" -le 15 ] || return 2
+    eval "__fsr_h=\$$1"
+    case $__fsr_h in *' '*' '*) ;; *) return 2 ;; esac
+    __fsr_off=${__fsr_h%% *}
+    __fsr_rest=${__fsr_h#* }
+    __fsr_size=${__fsr_rest%% *}
+    __fsr_file=${__fsr_rest#* }
+    case $__fsr_off in ''|*[!0-9]*|0?*) return 2 ;; esac
+    case $__fsr_size in ''|*[!0-9]*|0?*) return 2 ;; esac
+    [ "${#__fsr_off}" -le 15 ] && [ "${#__fsr_size}" -le 15 ] && [ -n "$__fsr_file" ] || return 2
+    data.array.clear "$3"
+    [ "$__fsr_off" -lt "$__fsr_size" ] || return 1
+    __fsr_n=$((__fsr_size - __fsr_off))
+    [ "$__fsr_n" -le "$__fsr_c" ] || __fsr_n=$__fsr_c
+    [ -f "$__fsr_file" ] && [ -r "$__fsr_file" ] || return 3
+    __fsr_s=$(LC_ALL=C od -An -v -tu1 -j "$__fsr_off" -N "$__fsr_n" <"$__fsr_file" 2>/dev/null) || return 3
+    str.words "$__fsr_s" "$3" || return 3
+    data.array.length "$3" __fsr_g
+    [ "$__fsr_g" -eq "$__fsr_n" ] || { data.array.clear "$3"; return 3; }
+    shlibs.retvar "$1" "$((__fsr_off + __fsr_n)) $__fsr_size $__fsr_file"
+}

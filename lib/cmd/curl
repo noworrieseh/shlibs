@@ -1,36 +1,7 @@
-
-shlibs.import net.http.client data.array data.bytes.read data.bytes.write data.bytes.valid data.bytes.fromstr cmd.cat cmd.mktemp shlibs.printf
-shlibs.import cmd._helpers net.tls.available net.tls.cabundle
-shlibs.import str.lower str.words
-shlibs.import data.map.get data.map.equals data.map.istrue
-
-# module state: data.array arrays made once, when the module is loaded (only data.array.global and
-# data.array.local make arrays)
-for __shlibs_arr in __cmd_curl_hdrs; do
-    data.array.isarray "$__shlibs_arr" || data.array.global "$__shlibs_arr"
-done
-unset __shlibs_arr
-# cmd.curl [OPTIONS] URL   a small curl, on net.http.client.fetch (from bashcurl).  Messages go to stderr as
-# "cmd.curl: ..." (a usage error is docopt's message: "docopt: ...").
-#
-# The options are parsed by docopt from the usage text below, which is also what --help prints
-# (docopt.read of this file, once, when it is sourced).  docopt.repeat is last here, as in curl: an
-# option given twice that is not a list keeps its last value (-X GET -X POST is POST).  A usage
-# error is docopt's status 64, returned as curl's 2.
-#
-# Data order: the -d, --data-raw, --data-binary and --data-urlencode pieces are joined with &, all
-# the -d pieces first, then --data-raw, --data-binary and --data-urlencode, each in the order given.
-# curl keeps the command-line order across them; docopt keeps the order within one option only.  A
-# form body is a set of name=value pairs, so this rarely matters; where it does (a name repeated
-# across options, a body that is not a form, a signature over the bytes), give every piece with
-# the same option, or the whole body as one piece (-d 'a=1&b=2', --data-binary @body).
-#
-# Several URLs: the last one is fetched (curl fetches each).
-
 # Usage: cmd.curl [options] [-H HEADER]... [-d DATA]... [--data-raw DATA]...
 #                 [--data-binary DATA]... [--data-urlencode DATA]... [--] [<url>...]
 #
-# A basic curl implemented in shell code (shlibs: lib/net/http/client).  Its status is what curl's
+# A basic curl implemented in shell code (shlibs: lib/net/http/requests).  Its status is what curl's
 # would be: 0 ok, 1 failure, 2 usage error, 22 an HTTP status of 400 or more with -f,
 # 28 a time limit ran out.
 #
@@ -59,8 +30,8 @@ unset __shlibs_arr
 #   --proxy URL              Send requests through an HTTP proxy
 #   --connect-timeout SECS   Time limit for connecting
 #   --max-time SECS          Time limit for the whole transfer
-#   --tls ENGINE             TLS engine: shell (TLS 1.3 in shell code) or openssl; by default
-#                            shell where it can do the request, openssl otherwise
+#   --tls ENGINE             TLS engine: shell (TLS 1.3 in shell code, the default) or openssl;
+#                            proxies and time limits over https need openssl
 #   -f, --fail               Status 22 for an HTTP status of 400 or more
 #   -s, --silent             No error messages (except usage errors)
 #   -S, --show-error         Show errors even with --silent
@@ -71,10 +42,40 @@ unset __shlibs_arr
 # Without --cacert or -k, $CURL_CA_BUNDLE is the CA bundle (either engine); without it too, the
 # shell TLS engine uses $SSL_CERT_FILE or a common system CA bundle, and openssl its own trust store.
 
-shlibs.import docopt
-docopt.read "$SHLIBS_LIB/cmd/curl" __cmd_curl_doc
+shlibs.import net.http.requests data.array data.bytes.read data.bytes.write data.bytes.valid data.bytes.fromstr cmd.cat cmd.mktemp shlibs.printf
+shlibs.import cmd._helpers str.words
+shlibs.import data.map.get data.map.set data.map.has data.map.equals data.map.istrue
+shlibs.import docopt docopt.validation data.map.local data.map.undeclare data.array.local data.array.undeclare
 
-__cmd_curl_usage() { printf '%s\n' "$__cmd_curl_doc"; }
+# cmd.curl [OPTIONS] URL   a small curl, on net.http.requests (from bashcurl).  Messages go to stderr as
+# "cmd.curl: ..." (a usage error is docopt's message: "docopt: ...").  Its exit statuses are the curl
+# binary's (lib/cmd/DESIGN.md): 2 for a usage error, 26 for a data file it cannot read, then the
+# request's error kind as libcurl numbers it (1 unsupported protocol, 3 bad URL, 4 no TLS engine
+# (no openssl, or no shell engine in this shell), 6 host not found, 7
+# no connection, 28 a time limit, 35 TLS handshake, 43 a value the client refuses, 47 too many
+# redirects, 52 empty reply, 56 receive failure, 60 certificate, 77 CA bundle), 22 for -f and a status
+# of 400 or more, 23 for output it cannot write.
+#
+# The options: docopt parses them; docopt.validation checks each value against the format registered
+# for it (__cmd_curl_formats: only what curl itself checks while it reads its options, so cmd.curl does
+# not refuse what curl accepts); __cmd_curl_main then turns each given option into a key of the
+# request's options map (net.http.requests.request), or into curl's own setting (the output options).
+#
+# The options are parsed by docopt from the usage text below, which is also what --help prints
+# (docopt.read of this file, once, when it is sourced).  docopt.repeat is last here, as in curl: an
+# option given twice that is not a list keeps its last value (-X GET -X POST is POST).  A usage
+# error is docopt's status 64, returned as curl's 2.
+#
+# Data order: the -d, --data-raw, --data-binary and --data-urlencode pieces are joined with &, all
+# the -d pieces first, then --data-raw, --data-binary and --data-urlencode, each in the order given.
+# curl keeps the command-line order across them; docopt keeps the order within one option only.  A
+# form body is a set of name=value pairs, so this rarely matters; where it does (a name repeated
+# across options, a body that is not a form, a signature over the bytes), give every piece with
+# the same option, or the whole body as one piece (-d 'a=1&b=2', --data-binary @body).
+#
+# Several URLs: the last one is fetched (curl fetches each).
+
+docopt.read "$SHLIBS_LIB/cmd/curl" __cmd_curl_doc
 
 __cmd_curl_err() {
     [ "$__cmd_curl_silent" = 0 ] || [ "$__cmd_curl_showerr" = 1 ] || return 0
@@ -158,34 +159,31 @@ __cmd_curl_body() {
     esac
 }
 
-__cmd_curl_finish() { # STATUS
+__cmd_curl_finish() { # STATUS: remove the body file, the response and the session this call made
     [ -z "$__cmd_curl_data" ] || rm -f "$__cmd_curl_data"
     __cmd_curl_data=
-    net.http.client.cleanup
+    ! data.map.ismap __cmd_curl_resp 2>/dev/null || net.http.requests.release __cmd_curl_resp
+    [ -z "$__cmd_curl_sess" ] || net.http.requests.close "$__cmd_curl_sess"
+    __cmd_curl_sess=
     return "$1"
 }
 
+# __cmd_curl_dump: the -D file (or stdout for -D -): every response's status line and headers, each
+# block ended by an empty line, with curl's CR LF
 __cmd_curl_dump() {
     [ -n "$__cmd_curl_dumpf" ] || return 0
-    data.array.length HTTP_ALLHEADERS __cmd_curl_n
-    __cmd_curl_i=0
-    {
-        while [ "$__cmd_curl_i" -lt "$__cmd_curl_n" ]; do
-            data.array.get HTTP_ALLHEADERS "$__cmd_curl_i" __cmd_curl_h
-            printf '%s\r\n' "$__cmd_curl_h"
-            __cmd_curl_i=$((__cmd_curl_i + 1))
-        done
-    } >"${__cmd_curl_dumptarget:-/dev/stdout}"
+    data.map.get __cmd_curl_resp allheaders __cmd_curl_h
+    while IFS= read -r __cmd_curl_l; do
+        printf '%s\r\n' "$__cmd_curl_l"
+    done <<__CMD_CURL_EOF__ >"${__cmd_curl_dumptarget:-/dev/stdout}"
+${__cmd_curl_h%"
+"}
+__CMD_CURL_EOF__
 }
 
-__cmd_curl_headers_out() { # print HTTP_ALLHEADERS, one per line
-    data.array.length HTTP_ALLHEADERS __cmd_curl_n
-    __cmd_curl_i=0
-    while [ "$__cmd_curl_i" -lt "$__cmd_curl_n" ]; do
-        data.array.get HTTP_ALLHEADERS "$__cmd_curl_i" __cmd_curl_h
-        printf '%s\n' "$__cmd_curl_h"
-        __cmd_curl_i=$((__cmd_curl_i + 1))
-    done
+__cmd_curl_headers_out() { # -i, -I: the same lines, one per line
+    data.map.get __cmd_curl_resp allheaders __cmd_curl_h
+    printf '%s' "$__cmd_curl_h"
 }
 
 __cmd_curl_writeout() {
@@ -199,9 +197,9 @@ __cmd_curl_writeout() {
                 __cmd_curl_key=${__cmd_curl_w%%'}'*}
                 __cmd_curl_w=${__cmd_curl_w#*'}'}
                 case $__cmd_curl_key in
-                    http_code) __cmd_curl_r=$__cmd_curl_r$HTTP_STATUS ;;
-                    url_effective) __cmd_curl_r=$__cmd_curl_r$HTTP_URL ;;
-                    size_download) __cmd_curl_r=$__cmd_curl_r$HTTP_SIZE ;;
+                    http_code) data.map.get __cmd_curl_resp status_code __cmd_curl_l; __cmd_curl_r=$__cmd_curl_r$__cmd_curl_l ;;
+                    url_effective) data.map.get __cmd_curl_resp url __cmd_curl_l; __cmd_curl_r=$__cmd_curl_r$__cmd_curl_l ;;
+                    size_download) data.map.get __cmd_curl_resp size __cmd_curl_l; __cmd_curl_r=$__cmd_curl_r$__cmd_curl_l ;;
                     *) __cmd_curl_r="$__cmd_curl_r%{$__cmd_curl_key}" ;;
                 esac
                 ;;
@@ -211,176 +209,207 @@ __cmd_curl_writeout() {
     printf '%b' "$__cmd_curl_r$__cmd_curl_w"
 }
 
-# __cmd_curl_opt KEY VAR   the value docopt gave option KEY, in VAR; status 1, with a message,
-# for one given with an empty value (curl's options need a value)
-__cmd_curl_opt() {
-    data.map.get __cmd_curl_args "$1" "$2"
-    eval "[ -n \"\$$2\" ]" && return 0
-    data.map.equals __cmd_curl_args_TYPE "$1" str || return 0     # not given: none
-    __cmd_curl_err "option $1 requires an argument"
-    return 1
+# __cmd_curl_formats   register the formats of curl's options in __cmd_curl_spec: what curl checks
+# while it reads its options (curl 8: a blank value, a time limit that is not a non-negative
+# number, a data file it cannot read).  The rest is checked when the request needs it, by
+# net.http.requests: a CA bundle only for https, an output file only when it is written.
+__cmd_curl_formats() {
+    docopt.validation.add __cmd_curl_spec --request str
+    docopt.validation.add __cmd_curl_spec --output str
+    docopt.validation.add __cmd_curl_spec --dump-header str
+    docopt.validation.add __cmd_curl_spec --max-time unumber
+    docopt.validation.add __cmd_curl_spec --connect-timeout unumber
+    docopt.validation.add __cmd_curl_spec --tls 'enum:shell|openssl'
+    docopt.validation.add __cmd_curl_spec --cacert file
+    docopt.validation.add __cmd_curl_spec --cookie 'glob:*=*' file       # a cookie string, or a file read when it exists
+    docopt.validation.add __cmd_curl_spec --cookie-jar file
+    docopt.validation.add __cmd_curl_spec --data fn:__cmd_curl_check_data
+    docopt.validation.add __cmd_curl_spec --data-binary fn:__cmd_curl_check_data
+    docopt.validation.add __cmd_curl_spec --data-urlencode fn:__cmd_curl_check_urlencode
 }
 
-# __cmd_curl_each KEY FUNC   FUNC VALUE for each value of the list option KEY, in order; status 1
-# when FUNC fails or a value is empty
-__cmd_curl_each() {
-    data.map.get __cmd_curl_args "$1,#" __cmd_curl_en
-    __cmd_curl_ei=0
-    while [ "$__cmd_curl_ei" -lt "${__cmd_curl_en:-0}" ]; do
-        data.map.get __cmd_curl_args "$1,$__cmd_curl_ei" __cmd_curl_ev
-        [ -n "$__cmd_curl_ev" ] || { __cmd_curl_err "option $1 requires an argument"; return 2; }
-        "$2" "$__cmd_curl_ev" || return
-        __cmd_curl_ei=$((__cmd_curl_ei + 1))
-    done
+# __cmd_curl_check_data VALUE MSGVAR   -d and --data-binary: @FILE must be a file curl can read (@- is
+# stdin); anything else is the data itself.  Status 3 (curl's 26) with the reason in MSGVAR.
+__cmd_curl_check_data() {
+    case $1 in
+        @-|[!@]*|'') return 0 ;;
+    esac
+    __cmd_curl_readable "${1#@}" "$2"
+}
+# __cmd_curl_check_urlencode VALUE MSGVAR   --data-urlencode: NAME@FILE and @FILE name a file to read
+__cmd_curl_check_urlencode() {
+    case $1 in
+        *=*) return 0 ;;
+        @-|?*@-) return 0 ;;
+        @*|?*@*) __cmd_curl_readable "${1#*@}" "$2" ;;
+        *) return 0 ;;
+    esac
+}
+__cmd_curl_readable() { # FILE MSGVAR
+    if [ -f "$1" ] && [ -r "$1" ]; then return 0; fi
+    [ -z "$2" ] || shlibs.retvar "$2" "error encountered when reading a file: $1"
+    return 3
 }
 
-__cmd_curl_header() {
-    case $1 in *"$__net_http_client_cr"*|*'
-'*) __cmd_curl_err 'header values cannot contain line breaks'; return 2 ;; esac
-    data.array.push __cmd_curl_hdrs "$1"
+# __cmd_curl_status ERROR_TYPE ERROR_CAUSE   the curl binary's exit status for a request that failed
+# (net.http.requests' error kinds), in __cmd_curl_rc
+__cmd_curl_status() {
+    case $1:$2 in
+        InvalidSchema:*) __cmd_curl_rc=1 ;;
+        InvalidURL:*) __cmd_curl_rc=3 ;;
+        ConnectionError:resolve) __cmd_curl_rc=6 ;;
+        ConnectionError:unavailable) __cmd_curl_rc=4 ;;     # CURLE_NOT_BUILT_IN
+        ConnectionError:empty) __cmd_curl_rc=52 ;;
+        ConnectionError:recv) __cmd_curl_rc=56 ;;
+        ConnectionError:*|InvalidProxyURL:*) __cmd_curl_rc=7 ;;
+        Timeout:*|ConnectTimeout:*) __cmd_curl_rc=28 ;;
+        SSLError:verify) __cmd_curl_rc=60 ;;
+        SSLError:*) __cmd_curl_rc=35 ;;
+        OSError:cafile) __cmd_curl_rc=77 ;;
+        TooManyRedirects:*) __cmd_curl_rc=47 ;;
+        InvalidHeader:*|ValueError:*|TypeError:*) __cmd_curl_rc=43 ;;
+        *) __cmd_curl_rc=1 ;;
+    esac
 }
-__cmd_curl_data_data() { __cmd_curl_body data "$1"; }
-__cmd_curl_data_raw() { __cmd_curl_body raw "$1"; }
-__cmd_curl_data_binary() { __cmd_curl_body binary "$1"; }
-__cmd_curl_data_urlencode() { __cmd_curl_body urlencode "$1"; }
 
-__cmd_curl() {
-    __cmd_curl_method= __cmd_curl_dataset=0 __cmd_curl_data= __cmd_curl_out= __cmd_curl_remote=0
-    __cmd_curl_dumpf= __cmd_curl_wout= __cmd_curl_include=0 __cmd_curl_head=0 __cmd_curl_follow=0
-    __cmd_curl_silent=0 __cmd_curl_showerr=0 __cmd_curl_verbose=0 __cmd_curl_insecure=0 __cmd_curl_fail=0
-    __cmd_curl_auth= __cmd_curl_ca= __cmd_curl_proxy= __cmd_curl_ct= __cmd_curl_mt= __cmd_curl_cookie=
-    __cmd_curl_jar= __cmd_curl_agent=cmd.curl/1.0 __cmd_curl_engine= __cmd_curl_url=
-    data.array.clear __cmd_curl_hdrs
-    if [ $# -eq 0 ]; then
-        __cmd_curl_usage >&2
-        __cmd_curl_finish 2
-        return
+# __cmd_curl_die STATUS MESSAGE   print MESSAGE (as __cmd_curl_err does) and finish with STATUS
+__cmd_curl_die() { __cmd_curl_err "$2"; __cmd_curl_finish "$1"; }
+
+# __cmd_curl_given KEY   status 0 when docopt gave the option or argument KEY a value (its value in
+# __cmd_curl_v), or KEY is a flag that was given
+__cmd_curl_given() {
+    __cmd_curl_v=
+    if data.map.equals __cmd_curl_args_TYPE "$1" str; then
+        data.map.get __cmd_curl_args "$1" __cmd_curl_v
+        return 0
     fi
+    data.map.istrue __cmd_curl_args "$1"
+}
+
+__cmd_curl_main() {
+    __cmd_curl_data= __cmd_curl_dataset=0 __cmd_curl_silent=0 __cmd_curl_showerr=0 __cmd_curl_sess=
+    __cmd_curl_method= __cmd_curl_url= __cmd_curl_out= __cmd_curl_dumpf= __cmd_curl_wout= __cmd_curl_jar=
+    __cmd_curl_cookiefile= __cmd_curl_agent= __cmd_curl_hdrs=
     # --var: our own maps, whatever the caller's docopt.var; -h/--help/--version are ordinary flags
     # (docopt would exit the caller's script)
     local SHLIBS_CFG_docopt_repeat=last DOCOPT_NO_HELP=1 DOCOPT_OPTIONS_FIRST=0
     docopt.parse --var __cmd_curl_args "$__cmd_curl_doc" "$@" || { __cmd_curl_finish 2; return; }
-
     data.map.istrue __cmd_curl_args --silent && __cmd_curl_silent=1
     data.map.istrue __cmd_curl_args --show-error && __cmd_curl_showerr=1
-    if data.map.istrue __cmd_curl_args --help; then __cmd_curl_usage; __cmd_curl_finish 0; return; fi
+    if data.map.istrue __cmd_curl_args --help; then docopt.usage "$__cmd_curl_doc"; __cmd_curl_finish 0; return; fi
     if data.map.istrue __cmd_curl_args --version; then printf 'cmd.curl 1.0 (shlibs)\n'; __cmd_curl_finish 0; return; fi
-    data.map.istrue __cmd_curl_args --remote-name && __cmd_curl_remote=1
-    data.map.istrue __cmd_curl_args --include && __cmd_curl_include=1
-    data.map.istrue __cmd_curl_args --head && __cmd_curl_head=1
-    data.map.istrue __cmd_curl_args --location && __cmd_curl_follow=1
-    data.map.istrue __cmd_curl_args --insecure && __cmd_curl_insecure=1
-    data.map.istrue __cmd_curl_args --fail && __cmd_curl_fail=1
-    data.map.istrue __cmd_curl_args --verbose && __cmd_curl_verbose=1
+    __cmd_curl_formats
 
-    __cmd_curl_opt --request __cmd_curl_method || { __cmd_curl_finish 2; return; }
-    case $__cmd_curl_method in *[[:space:]]*) __cmd_curl_err 'request method cannot contain whitespace or line breaks'; __cmd_curl_finish 2; return ;; esac
-    __cmd_curl_opt --output __cmd_curl_out &&
-    __cmd_curl_opt --dump-header __cmd_curl_dumpf &&
-    __cmd_curl_opt --write-out __cmd_curl_wout &&
-    __cmd_curl_opt --user __cmd_curl_auth &&
-    __cmd_curl_opt --cacert __cmd_curl_ca &&
-    __cmd_curl_opt --cookie __cmd_curl_cookie &&
-    __cmd_curl_opt --cookie-jar __cmd_curl_jar &&
-    __cmd_curl_opt --proxy __cmd_curl_proxy &&
-    __cmd_curl_opt --connect-timeout __cmd_curl_ct &&
-    __cmd_curl_opt --max-time __cmd_curl_mt &&
-    __cmd_curl_opt --user-agent __cmd_curl_agent &&
-    __cmd_curl_opt --tls __cmd_curl_engine || { __cmd_curl_finish 2; return; }
-    # no --cacert: $CURL_CA_BUNDLE, as curl does with any TLS engine (and an unreadable one is an error)
-    if [ -z "$__cmd_curl_ca" ] && [ "$__cmd_curl_insecure" = 0 ] && [ -n "${CURL_CA_BUNDLE:-}" ]; then
-        __cmd_curl_ca=$CURL_CA_BUNDLE
-    fi
-    if [ -n "$__cmd_curl_ca" ] && [ ! -r "$__cmd_curl_ca" ]; then
-        __cmd_curl_err "cannot read CA bundle: $__cmd_curl_ca"; __cmd_curl_finish 1; return
-    fi
-    case $__cmd_curl_agent in *"$__net_http_client_cr"*|*'
-'*) __cmd_curl_err 'user agent cannot contain line breaks'; __cmd_curl_finish 2; return ;; esac
-    str.lower "$__cmd_curl_engine" __cmd_curl_engine
-    case $__cmd_curl_engine in
-        ''|openssl|shell) ;;
-        *) __cmd_curl_err "unsupported TLS engine: $__cmd_curl_engine (use shell or openssl)"; __cmd_curl_finish 2; return ;;
-    esac
-    __cmd_curl_each --header __cmd_curl_header || { __cmd_curl_finish 2; return; }
-    # the body: each data option's pieces in order, the options one after another (see the header)
-    for __cmd_curl_dk in data raw binary urlencode; do
-        case $__cmd_curl_dk in data) __cmd_curl_o=--data ;; *) __cmd_curl_o=--data-$__cmd_curl_dk ;; esac
-        __cmd_curl_each "$__cmd_curl_o" "__cmd_curl_data_$__cmd_curl_dk"
-        case $? in 0) ;; 2) __cmd_curl_finish 2; return ;; *) __cmd_curl_finish 1; return ;; esac
-    done
-    # several URLs: the last one, as before
-    data.map.get __cmd_curl_args '<url>,#' __cmd_curl_n
-    __cmd_curl_url=
-    [ "${__cmd_curl_n:-0}" -eq 0 ] || data.map.get __cmd_curl_args "<url>,$((__cmd_curl_n - 1))" __cmd_curl_url
-    if [ -z "$__cmd_curl_url" ]; then
-        __cmd_curl_usage >&2
-        __cmd_curl_finish 2
-        return
-    fi
-    for __cmd_curl_v in "$__cmd_curl_ct" "$__cmd_curl_mt"; do
-        [ -z "$__cmd_curl_v" ] || __net_tcp_secs_to_ms "$__cmd_curl_v" || { __cmd_curl_err 'time limits must be nonnegative numbers'; __cmd_curl_finish 2; return; }
-    done
-    case $__cmd_curl_cookie in
-        ''|*=*) ;;
-        *) [ -r "$__cmd_curl_cookie" ] || { __cmd_curl_err "cannot read cookie file: $__cmd_curl_cookie"; __cmd_curl_finish 1; return; } ;;
-    esac
-    if [ "$__cmd_curl_remote" = 1 ] && [ -n "$__cmd_curl_out" ]; then
-        __cmd_curl_err '-O and -o cannot be used together'
-        __cmd_curl_finish 1
-        return
-    fi
-    [ "$__cmd_curl_head" = 0 ] || __cmd_curl_method=HEAD
-    # the shell TLS engine has no trust store: a bundle from $SSL_CERT_FILE or the usual places (none
-    # found: net.http.client.fetch says so, or uses openssl by default); openssl has its own
-    if [ "$__cmd_curl_engine" != openssl ] && [ "$__cmd_curl_insecure" = 0 ] && [ -z "$__cmd_curl_ca" ] && net.tls.available; then
-        net.tls.cabundle __cmd_curl_ca || :
-    fi
+    # the request: net.http.requests' options, with curl's defaults where they differ from requests'
+    data.map.set __cmd_curl_opts allow_redirects false
+    data.map.set __cmd_curl_opts max_redirects 50
 
-    # the net.http.client.fetch call
-    set -- -A "$__cmd_curl_agent"
-    [ -z "$__cmd_curl_engine" ] || set -- "$@" -T "$__cmd_curl_engine"
-    [ -z "$__cmd_curl_method" ] || set -- "$@" -X "$__cmd_curl_method"
-    [ -z "$__cmd_curl_data" ] || set -- "$@" -f "$__cmd_curl_data"
-    [ -z "$__cmd_curl_auth" ] || set -- "$@" -u "$__cmd_curl_auth"
-    [ "$__cmd_curl_follow" = 0 ] || set -- "$@" -L
-    [ "$__cmd_curl_insecure" = 0 ] || set -- "$@" -k
-    [ -z "$__cmd_curl_ca" ] || set -- "$@" -C "$__cmd_curl_ca"
-    [ -z "$__cmd_curl_proxy" ] || set -- "$@" -x "$__cmd_curl_proxy"
-    [ -z "$__cmd_curl_ct" ] || set -- "$@" -c "$__cmd_curl_ct"
-    [ -z "$__cmd_curl_mt" ] || set -- "$@" -m "$__cmd_curl_mt"
-    [ -z "$__cmd_curl_cookie" ] || set -- "$@" -b "$__cmd_curl_cookie"
-    [ -z "$__cmd_curl_jar" ] || set -- "$@" -j "$__cmd_curl_jar"
-    [ "$__cmd_curl_verbose" = 0 ] || set -- "$@" -v
-    data.array.length __cmd_curl_hdrs __cmd_curl_n
+    # each option, in usage order: its values checked against their formats, then what it does
+    data.array.length __cmd_curl_args_NAMES __cmd_curl_n
     __cmd_curl_i=0
     while [ "$__cmd_curl_i" -lt "$__cmd_curl_n" ]; do
-        data.array.get __cmd_curl_hdrs "$__cmd_curl_i" __cmd_curl_h
-        set -- "$@" -H "$__cmd_curl_h"
+        data.array.get __cmd_curl_args_NAMES "$__cmd_curl_i" __cmd_curl_k
         __cmd_curl_i=$((__cmd_curl_i + 1))
+        docopt.validation.check __cmd_curl_spec __cmd_curl_args "$__cmd_curl_k" __cmd_curl_l
+        case $? in
+            0) ;;
+            3) __cmd_curl_die 26 "option $__cmd_curl_k: $__cmd_curl_l"; return ;;
+            *) __cmd_curl_die 2 "option $__cmd_curl_k: $__cmd_curl_l"; return ;;
+        esac
+        case $__cmd_curl_k in
+            # lists: every value
+            --header|--data|--data-raw|--data-binary|--data-urlencode|'<url>')
+                data.map.get __cmd_curl_args "$__cmd_curl_k,#" __cmd_curl_en
+                __cmd_curl_ei=0
+                while [ "$__cmd_curl_ei" -lt "${__cmd_curl_en:-0}" ]; do
+                    data.map.get __cmd_curl_args "$__cmd_curl_k,$__cmd_curl_ei" __cmd_curl_ev
+                    __cmd_curl_ei=$((__cmd_curl_ei + 1))
+                    case $__cmd_curl_k in
+                        --header) __cmd_curl_hdrs="$__cmd_curl_hdrs$__cmd_curl_ev$__cmd_curl_nl" ;;
+                        '<url>') __cmd_curl_url=$__cmd_curl_ev ;;        # several: the last one (curl fetches each)
+                        --data) __cmd_curl_body data "$__cmd_curl_ev" || { __cmd_curl_finish 26; return; } ;;
+                        *) __cmd_curl_body "${__cmd_curl_k#--data-}" "$__cmd_curl_ev" || { __cmd_curl_finish 26; return; } ;;
+                    esac
+                done
+                continue
+                ;;
+        esac
+        __cmd_curl_given "$__cmd_curl_k" || continue
+        case $__cmd_curl_k in
+            --request)         __cmd_curl_method=$__cmd_curl_v ;;
+            --user-agent)      __cmd_curl_agent=$__cmd_curl_v ;;
+            --user)            data.map.set __cmd_curl_opts auth "$__cmd_curl_v" ;;
+            --location)        data.map.set __cmd_curl_opts allow_redirects true ;;
+            --cacert)          data.map.set __cmd_curl_opts verify "$__cmd_curl_v" ;;
+            --proxy)           data.map.set __cmd_curl_opts proxy "$__cmd_curl_v" ;;   # HOST:PORT is http://, as in curl
+            --connect-timeout) data.map.set __cmd_curl_opts connect_timeout "$__cmd_curl_v" ;;
+            --max-time)        data.map.set __cmd_curl_opts timeout "$__cmd_curl_v" ;;
+            --tls)             data.map.set __cmd_curl_opts engine "$__cmd_curl_v" ;;
+            --verbose)         data.map.set __cmd_curl_opts trace true ;;
+            --cookie)
+                case $__cmd_curl_v in
+                    *=*) data.map.set __cmd_curl_opts cookies "$__cmd_curl_v" ;;
+                    *) __cmd_curl_cookiefile=$__cmd_curl_v ;;           # read when it exists, as curl does
+                esac
+                ;;
+            --cookie-jar)      __cmd_curl_jar=$__cmd_curl_v ;;
+            # curl's own: the output
+            --output)          __cmd_curl_out=$__cmd_curl_v ;;
+            --dump-header)     __cmd_curl_dumpf=$__cmd_curl_v ;;
+            --write-out)       __cmd_curl_wout=$__cmd_curl_v ;;
+        esac
     done
-    net.http.client.fetch "$@" "$__cmd_curl_url"
+    # -k wins over --cacert, as in curl
+    ! data.map.istrue __cmd_curl_args --insecure || data.map.set __cmd_curl_opts verify false
+    [ -n "$__cmd_curl_url" ] || { docopt.usage "$__cmd_curl_doc" >&2; __cmd_curl_finish 2; return; }
+
+    # the headers: curl's User-Agent, Content-Type for a body (unless -H gives one), then each -H
+    __cmd_curl_l="User-Agent: $__cmd_curl_agent$__cmd_curl_nl"
+    if [ -n "$__cmd_curl_data" ]; then
+        data.map.set __cmd_curl_opts data_file "$__cmd_curl_data"
+        __cmd_curl_l="${__cmd_curl_l}Content-Type: application/x-www-form-urlencoded$__cmd_curl_nl"
+    fi
+    data.map.set __cmd_curl_opts headers "$__cmd_curl_l$__cmd_curl_hdrs"
+    # the method: -I is HEAD whatever -X says; else -X, or POST with a body
+    if data.map.istrue __cmd_curl_args --head; then
+        __cmd_curl_method=HEAD
+    elif [ -z "$__cmd_curl_method" ]; then
+        __cmd_curl_method=GET
+        [ -z "$__cmd_curl_data" ] || __cmd_curl_method=POST
+    fi
+    # cookies from a file, and a jar to write: a session of this call's, closed by __cmd_curl_finish
+    if [ -n "$__cmd_curl_cookiefile$__cmd_curl_jar" ]; then
+        __cmd_curl_sess=__cmd_curl_session
+        net.http.requests.session "$__cmd_curl_sess" || { __cmd_curl_sess=; __cmd_curl_die 1 'could not make a session'; return; }
+        data.map.set __cmd_curl_opts session "$__cmd_curl_sess"
+        if [ -n "$__cmd_curl_cookiefile" ] && [ -f "$__cmd_curl_cookiefile" ] && [ -r "$__cmd_curl_cookiefile" ]; then
+            net.http.requests.loadcookies "$__cmd_curl_sess" "$__cmd_curl_cookiefile" || :
+        fi
+    fi
+
+    net.http.requests.request "$__cmd_curl_method" "$__cmd_curl_url" __cmd_curl_opts __cmd_curl_resp
     case $? in
         0) ;;
-        2) __cmd_curl_err 'invalid arguments'; __cmd_curl_finish 2; return ;;
         *)
-            __cmd_curl_err "$HTTP_ERROR"
-            # curl's 28 (CURLE_OPERATION_TIMEDOUT) for --max-time or --connect-timeout: lib/net/tcp's and
-            # net.tls.openssl's messages for them
-            case $HTTP_ERROR in
-                *'maximum time exceeded'*|*'connection timed out'*) __cmd_curl_finish 28 ;;
-                *) __cmd_curl_finish 1 ;;
-            esac
-            return ;;
+            data.map.get __cmd_curl_resp error __cmd_curl_l
+            data.map.get __cmd_curl_resp error_type __cmd_curl_k
+            data.map.get __cmd_curl_resp error_cause __cmd_curl_v
+            __cmd_curl_status "$__cmd_curl_k" "$__cmd_curl_v"
+            __cmd_curl_die "$__cmd_curl_rc" "${__cmd_curl_l:-request failed}"
+            return
+            ;;
     esac
-    if [ -n "$__cmd_curl_jar" ] && [ ! -e "$__cmd_curl_jar" ]; then
-        # stderr first, in a subshell: dash ends on a failed output redirection in the main shell.
-        ( printf '# Netscape HTTP Cookie File\n' ) 2>/dev/null >"$__cmd_curl_jar" || { __cmd_curl_err "cannot write cookie jar $__cmd_curl_jar"; __cmd_curl_finish 1; return; }
+    if [ -n "$__cmd_curl_jar" ]; then
+        net.http.requests.savecookies "$__cmd_curl_sess" "$__cmd_curl_jar" 2>/dev/null ||
+            __cmd_curl_err "cannot write cookie jar $__cmd_curl_jar"     # curl warns, and goes on
     fi
     __cmd_curl_dumptarget=
     [ "$__cmd_curl_dumpf" = - ] || __cmd_curl_dumptarget=$__cmd_curl_dumpf
-    if [ "$__cmd_curl_fail" = 1 ] && [ "$HTTP_STATUS" -ge 400 ]; then
-        __cmd_curl_err "HTTP response code $HTTP_STATUS"
-        ( __cmd_curl_dump ) 2>/dev/null || { __cmd_curl_err "cannot write $__cmd_curl_dumpf"; __cmd_curl_finish 1; return; }
+    data.map.get __cmd_curl_resp status_code __cmd_curl_k
+    data.map.get __cmd_curl_resp body __cmd_curl_bodyf
+    if data.map.istrue __cmd_curl_args --fail && [ "$__cmd_curl_k" -ge 400 ]; then
+        __cmd_curl_err "HTTP response code $__cmd_curl_k"
+        ( __cmd_curl_dump ) 2>/dev/null || { __cmd_curl_die 23 "cannot write $__cmd_curl_dumpf"; return; }
         __cmd_curl_writeout
         __cmd_curl_finish 22
         return
@@ -388,28 +417,60 @@ __cmd_curl() {
     __cmd_curl_target=/dev/stdout
     if [ -n "$__cmd_curl_out" ]; then
         __cmd_curl_target=$__cmd_curl_out
-    elif [ "$__cmd_curl_remote" = 1 ]; then
-        __cmd_curl_rn=${HTTP_URL%%\#*}
+    elif data.map.istrue __cmd_curl_args --remote-name; then
+        data.map.get __cmd_curl_resp url __cmd_curl_rn
+        __cmd_curl_rn=${__cmd_curl_rn%%\#*}
         __cmd_curl_rn=${__cmd_curl_rn%%\?*}
         __cmd_curl_rn=${__cmd_curl_rn%/}
         __cmd_curl_rn=${__cmd_curl_rn##*/}
         case $__cmd_curl_rn in
-            ''|*:) __cmd_curl_err 'URL has no remote filename for -O'; __cmd_curl_finish 1; return ;;
+            ''|*:) __cmd_curl_die 23 'URL has no remote filename for -O'; return ;;
         esac
         __cmd_curl_target=$__cmd_curl_rn
     fi
-    ( __cmd_curl_dump ) 2>/dev/null || { __cmd_curl_err "cannot write $__cmd_curl_dumpf"; __cmd_curl_finish 1; return; }
+    ( __cmd_curl_dump ) 2>/dev/null || { __cmd_curl_die 23 "cannot write $__cmd_curl_dumpf"; return; }
     if [ "$__cmd_curl_target" != /dev/stdout ]; then
-        ( : ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_err "cannot write $__cmd_curl_target"; __cmd_curl_finish 1; return; }
+        ( : ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_die 23 "cannot write $__cmd_curl_target"; return; }
     fi
-    # The output commands run in a subshell with stderr first for the same dash redirection rule.
-    if [ "$__cmd_curl_head" = 1 ]; then
-        ( __cmd_curl_headers_out ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_err 'failed writing response output'; __cmd_curl_finish 1; return; }
-    elif [ "$__cmd_curl_include" = 1 ]; then
-        ( __cmd_curl_headers_out; cmd.cat "$HTTP_BODY" ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_err 'failed writing response output'; __cmd_curl_finish 1; return; }
+    # The output commands run in a subshell with stderr first: dash ends on a failed output
+    # redirection in the main shell.
+    if data.map.istrue __cmd_curl_args --head; then
+        ( __cmd_curl_headers_out ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_die 23 'failed writing response output'; return; }
+    elif data.map.istrue __cmd_curl_args --include; then
+        ( __cmd_curl_headers_out; cmd.cat "$__cmd_curl_bodyf" ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_die 23 'failed writing response output'; return; }
     else
-        ( cmd.cat "$HTTP_BODY" ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_err 'failed writing response output'; __cmd_curl_finish 1; return; }
+        ( cmd.cat "$__cmd_curl_bodyf" ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_die 23 'failed writing response output'; return; }
     fi
     __cmd_curl_writeout
     __cmd_curl_finish 0
+}
+
+# cmd.curl keeps nothing between calls, as the binary it emulates: its variables are locals of
+# this function (the helpers it calls see them: shells scope dynamically), and its maps and arrays (the
+# docopt results, the formats, the request's options, the body bytes) are made here and removed before
+# it returns; the response map and the session (for -b FILE and -c) are net.http.requests', released
+# and closed by __cmd_curl_finish.  In bash 3.2 and sh
+# data.map.local and data.array.local make globals, which the undeclares remove.
+__cmd_curl() {
+    local __cmd_curl_agent __cmd_curl_b __cmd_curl_bodyf __cmd_curl_cookiefile __cmd_curl_data __cmd_curl_dataset
+    local __cmd_curl_dumpf __cmd_curl_dumptarget __cmd_curl_ei __cmd_curl_en __cmd_curl_ev __cmd_curl_f
+    local __cmd_curl_file __cmd_curl_h __cmd_curl_hdrs __cmd_curl_i __cmd_curl_jar __cmd_curl_k __cmd_curl_key
+    local __cmd_curl_l __cmd_curl_method __cmd_curl_n __cmd_curl_o __cmd_curl_out __cmd_curl_r __cmd_curl_rn
+    local __cmd_curl_sess __cmd_curl_showerr __cmd_curl_silent __cmd_curl_target __cmd_curl_url __cmd_curl_v
+    local __cmd_curl_w __cmd_curl_wout __cmd_curl_rc __cmd_curl_nl='
+'
+    data.array.local __cmd_curl_bytes __cmd_curl_args_NAMES
+    data.map.local __cmd_curl_args
+    data.map.local __cmd_curl_args_TYPE
+    data.map.local __cmd_curl_spec          # the formats of curl's options (docopt.validation)
+    data.map.local __cmd_curl_opts          # the request's options (net.http.requests.request)
+    __cmd_curl_main "$@"
+    __cmd_curl_rc=$?
+    data.map.undeclare __cmd_curl_args 2>/dev/null
+    data.map.undeclare __cmd_curl_args_TYPE 2>/dev/null
+    data.map.undeclare __cmd_curl_spec 2>/dev/null
+    data.map.undeclare __cmd_curl_opts 2>/dev/null
+    data.array.undeclare __cmd_curl_bytes 2>/dev/null
+    data.array.undeclare __cmd_curl_args_NAMES 2>/dev/null
+    return "$__cmd_curl_rc"
 }

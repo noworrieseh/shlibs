@@ -1,6 +1,6 @@
 
 shlibs.import data.array.local data.array.push data.array.get data.array.length
-shlibs.import data.map.get net.http.crawl net.http.requests._core net.http.requests.session
+shlibs.import data.map.get data.map.set data.map.local data.map.undeclare net.http.crawl net.http.requests._core net.http.requests.session
 shlibs.import net.http.requests.close net.http.requests.verify net.http.requests.get
 
 # net.http.requests.crawl [OPTIONS] URL RESULT [-- SESSION_OPTION...]   net.http.crawl (wget -r) on a
@@ -80,14 +80,15 @@ __net_http_requests_crawl_fetch() {
     local __nrq_crf_l
     case $1 in
         get)
-            local __nrq_crf_s=$2 __nrq_crf_u=$3 __nrq_crf_h=$4 __nrq_crf_r=$5
-            set -- -s "$__nrq_crf_s" -R
-            while IFS= read -r __nrq_crf_l; do
-                [ -z "$__nrq_crf_l" ] || set -- "$@" -H "$__nrq_crf_l"
-            done <<__NRQ_EOF__
-$__nrq_crf_h
-__NRQ_EOF__
-            net.http.requests.get "$@" "$__nrq_crf_u" "$__nrq_crf_r"
+            local __nrq_crf_rc
+            data.map.local __nrq_crf_o
+            data.map.set __nrq_crf_o session "$2"
+            data.map.set __nrq_crf_o allow_redirects false
+            data.map.set __nrq_crf_o headers "$4"
+            net.http.requests.get "$3" __nrq_crf_o "$5"
+            __nrq_crf_rc=$?
+            data.map.undeclare __nrq_crf_o 2>/dev/null
+            return "$__nrq_crf_rc"
             ;;
         verify)
             net.http.requests.verify "$2" && return 0

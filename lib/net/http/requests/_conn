@@ -20,6 +20,8 @@ shlibs.import net.http.requests._util
 # VERIFY is 1 (check the certificate against the system's trust store), 0 (do not check), or the
 # path of a CA file.  TLSPROXY is host:port of an HTTP proxy for openssl's CONNECT, or empty.
 # PREFIX is the connection's slot in the session's directory (fs.file.tmpdir): its FIFOs.
+# conn_open's status: 0; 1 it did not connect (ERRVAR says why); 3 this openssl cannot check the
+# certificate's host name (LibreSSL); 4 no openssl for an openssl connection.
 
 __net_http_requests_conn_open() {
     local __nrq_co_fd __nrq_co_kind=$1 __nrq_co_host=$2 __nrq_co_port=$3 __nrq_co_ver=$4 __nrq_co_tp=$5
@@ -58,7 +60,7 @@ __net_http_requests_conn_open() {
                 { eval "$__nrq_co_ev=\"failed to connect to \$__nrq_co_host:\$__nrq_co_port\""; return 1; }
             ;;
         openssl)
-            command -v openssl >/dev/null 2>&1 || { eval "$__nrq_co_ev='openssl is required for https'"; return 1; }
+            command -v openssl >/dev/null 2>&1 || { eval "$__nrq_co_ev='openssl is required for https'"; return 4; }
             set -- "$__nrq_co_host" "$__nrq_co_port" "$__nrq_co_p" __nrq_co_h
             [ -z "$__nrq_co_tp" ] || set -- -x "$__nrq_co_tp" "$@"
             case $__nrq_co_ver in
@@ -66,8 +68,14 @@ __net_http_requests_conn_open() {
                 1) ;;
                 *) set -- -C "$__nrq_co_ver" "$@" ;;
             esac
-            net.tls.opensslopen "$@" ||
-                { eval "$__nrq_co_ev=\"failed to connect to \$__nrq_co_host:\$__nrq_co_port\""; return 1; }
+            net.tls.opensslopen "$@"
+            case $? in
+                0) ;;
+                3)  # LibreSSL's s_client cannot check the host name: refused, not left unchecked
+                    eval "$__nrq_co_ev='this openssl (LibreSSL) cannot check the host name of a kept connection: use the shell TLS engine, another openssl, or verify=false'"
+                    return 3 ;;
+                *) eval "$__nrq_co_ev=\"failed to connect to \$__nrq_co_host:\$__nrq_co_port\""; return 1 ;;
+            esac
             ;;
         *) eval "$__nrq_co_ev=\"unknown transport: \$__nrq_co_kind\""; return 1 ;;
     esac

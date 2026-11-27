@@ -16,7 +16,7 @@ test_preset_cookies() {
 test_server_cookies() {
     rq_need && return 0
     net.http.requests.session S
-    net.http.requests.get -s S "$(rq_u /cookie/set)" r
+    rq_o session S; net.http.requests.get "$(rq_u /cookie/set)" O r
     net.http.requests.cookie S sid v; assert_eq abc "$v"
     net.http.requests.cookie S sec v; assert_eq yes "$v"
     assert_rc 1 'net.http.requests.cookie S bad'

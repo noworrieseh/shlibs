@@ -147,6 +147,9 @@ for __t_name in $(__t_functions test_); do
                 continue
             fi ;;
     esac
+    # "@@ RUN name": the test now running, so a file that is still going (or never finishes) shows
+    # where it is (run.sh's log names each job's output file)
+    printf '@@ RUN %s\n' "$__t_name"
     __t_exec "$__t_name"
 done
 

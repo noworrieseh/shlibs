@@ -8,7 +8,7 @@ teardown() { net.http.requests.close S 2>/dev/null; net.http.requests.close T 2>
 test_round_trip() {
     rq_need && return 0
     net.http.requests.session S -b 'pre=1'
-    net.http.requests.get -s S "$(rq_u /cookie/set)" r
+    rq_o session S; net.http.requests.get "$(rq_u /cookie/set)" O r
     net.http.requests.savecookies S jar; assert_eq 0 $?
     assert_contains "$(cat jar)" '# Netscape HTTP Cookie File'
     assert_contains "$(cat jar)" '127.0.0.1	FALSE	/	FALSE	0	sid	abc'
@@ -30,9 +30,9 @@ test_domain_cookies_get_a_dot() {
 test_jar_option() {
     rq_need && return 0
     net.http.requests.session S -j jar
-    net.http.requests.get -s S "$(rq_u /cookie/set)" r
+    rq_o session S; net.http.requests.get "$(rq_u /cookie/set)" O r
     assert_contains "$(cat jar)" "	sid	abc" "saved after the response"
-    net.http.requests.get -s S "$(rq_u /cookie/clear)" r
+    rq_o session S; net.http.requests.get "$(rq_u /cookie/clear)" O r
     case $(cat jar) in *"	sid	"*) fail "sid was removed" ;; esac
     net.http.requests.session T -j jar
     net.http.requests.cookie T scoped v; assert_eq x "$v" "a new session loads it"

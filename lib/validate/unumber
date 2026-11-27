@@ -1,0 +1,9 @@
+shlibs.import validate._common
+
+# validate.unumber NUMBER   validate.number without a minus sign: a number that is not negative
+# (a negative exponent is fine: 1e-3)
+__validate_unumber() {
+    [ $# -eq 1 ] || return 2
+    case $1 in -*) return 1 ;; esac
+    __validate_isnumber "$1"
+}

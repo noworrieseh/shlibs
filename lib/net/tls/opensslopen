@@ -8,8 +8,11 @@ shlibs.import net.tcp.helper.open
 # store or CAFILE, unless -k; -x connects through an HTTP proxy (CONNECT).  The handshake happens
 # when the first request is written: a failed connect or check shows as no response, with openssl's
 # reasons in PREFIX.err.  s_client has no connect time limit: net.tls.handshakewatch is one.  Status
-# 1 when openssl is not installed or the helper cannot start, 2 for bad arguments.
-# net.tls.openssl is the one-request form, with the checks for LibreSSL's s_client.
+# 1 when openssl is not installed or the helper cannot start, 2 for bad arguments, 3 when the
+# certificate is to be checked and this s_client cannot check the host name (LibreSSL's, as macOS's
+# /usr/bin/openssl is, has no -verify_hostname or -verify_ip): a kept connection is refused rather
+# than left with its name unchecked.  net.tls.openssl is the one-request form, which checks the
+# name itself on LibreSSL.
 __net_tls_opensslopen() {
     local __ntoo_oi=$OPTIND __ntoo_o __ntoo_k=0 __ntoo_ca= __ntoo_x= __ntoo_ip=0
     OPTIND=1
@@ -35,6 +38,11 @@ __net_tls_opensslopen() {
     set -- s_client -quiet -connect "$__ntoo_h:$__ntoo_p"
     [ "$__ntoo_ip" = 1 ] || set -- "$@" -servername "$__ntoo_h"
     if [ "$__ntoo_k" = 0 ]; then
+        # LibreSSL: no -verify_hostname (one probe per connection: a kept connection is opened once)
+        case $(openssl s_client -help 2>&1) in
+            *-verify_hostname*) ;;
+            *) return 3 ;;
+        esac
         set -- "$@" -verify_return_error
         if [ "$__ntoo_ip" = 1 ]; then
             set -- "$@" -verify_ip "$__ntoo_h"

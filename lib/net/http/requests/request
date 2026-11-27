@@ -1,38 +1,47 @@
 
 shlibs.import net.http.requests._core
 
-# net.http.requests.request METHOD [OPTIONS] URL RESPVAR
+# net.http.requests.request METHOD URL OPTIONS RESPVAR
 #
-# requests.request(method, url, ...): send one request, follow its redirects, and put the response
-# in the map RESPVAR (data.map: created, or emptied when it exists; read it with data.map.get or the
-# net.http.requests.* accessors).  With -s SESSION the request goes on that session's kept connection
-# and uses its settings; without, it runs on a session of its own that is closed before this
-# returns (as requests.get does).  The verbs (net.http.requests.get, post, put, patch, delete, head,
-# options) are this with METHOD filled in.
+# requests.request(method, url, **kwargs): send one request, follow its redirects, and put the
+# response in the map RESPVAR (data.map: created, or emptied when it exists; read it with data.map.get
+# or the net.http.requests.* accessors).  OPTIONS is the name of a data.map map of the keyword
+# arguments, or '' for none; a key that is not in it is requests' None: the session's setting, or the
+# default.  With a session the request goes on that session's kept connection and uses its settings;
+# without, it runs on a session of its own that is closed before this returns (as requests.get does).
+# The verbs (net.http.requests.get, post, put, patch, delete, head, options) are this with METHOD
+# filled in.
 #
-#   -s SESSION    the session (Session.request)
-#   -p PARAMS     query parameters: the name of a map (encoded), or a query string as it is (params=)
-#   -H HEADER     a header, "Name: value", or the name of a map of them; repeatable; it replaces
-#                 the session's header of that name, and "Name:" removes it (headers=)
-#   -d DATA       the body: a map's items form-encoded (Content-Type
-#                 application/x-www-form-urlencoded), or text sent as it is (data=)
-#   -j JSON       the body, Content-Type application/json (json=): the name of a json document or
-#                 reference (lib/json), written as compact JSON, or JSON text sent as it is
-#   -f FILE       the body, the bytes of FILE (data=open(FILE, 'rb'))
-#   -a USER:PASS  Basic authentication (auth=); not sent to another host after a redirect
-#   -t SECONDS    time limit for the whole request, each redirect included (timeout=)
-#   -c SECONDS    time limit for connecting (timeout=(connect, read)'s first value): ConnectTimeout.
-#                 -t and -c need a helper process: they rule out the shell's own sockets and the shell
-#                 TLS engine (see DESIGN.md: with the BSD or GNU nc, -c also closes a connection that
-#                 is idle that long)
-#   -k            do not check the certificate (verify=False);  -C CAFILE  check it against CAFILE
-#   -x PROXY      an http:// proxy (proxies=)
-#   -b COOKIES    cookies for this request only: "name=value; ..." or the name of a map (cookies=)
-#   -R            do not follow redirects (allow_redirects=False; the default for HEAD)
-#   -L            follow them (allow_redirects=True; the default for the others)
-#   -o FILE       save the body in FILE (the response's body key names it) rather than a temporary file
-#   -v            trace on stderr: "> " the request, "< " each response's status line and headers,
-#                 "* " connections, redirects and reconnects (curl -v)
+#   session          the session (Session.request)
+#   params           query parameters: the name of a map (encoded), or a query string as it is (params=)
+#   headers          the name of a map (Name -> value), or "Name: value" lines; each replaces the
+#                    session's header of that name, and an empty value removes it (headers=)
+#   data             the body: a map's items form-encoded (Content-Type
+#                    application/x-www-form-urlencoded), or text sent as it is (data=); present, even
+#                    empty, it is a body
+#   json             the body, Content-Type application/json (json=): the name of a json document or
+#                    reference (lib/json), written as compact JSON, or JSON text sent as it is
+#   data_file        the body, the bytes of a file (data=open(FILE, 'rb'))
+#   auth             USER:PASS, Basic authentication (auth=); not sent to another host after a redirect
+#   cookies          cookies for this request only: "name=value; ..." or the name of a map (cookies=)
+#   timeout          seconds for the whole request, each redirect included (timeout=); 0: none
+#   connect_timeout  seconds for connecting (timeout=(connect, read)'s first value): ConnectTimeout.
+#                    timeout and connect_timeout need a helper process: they rule out the shell's own
+#                    sockets and the shell TLS engine (see DESIGN.md: with the BSD or GNU nc,
+#                    connect_timeout also closes a connection that is idle that long)
+#   verify           true (the default: check the certificate), false (verify=False), or a CA bundle
+#                    file; with true and trust_env, $REQUESTS_CA_BUNDLE or $CURL_CA_BUNDLE is the bundle
+#   proxy            an http:// proxy (proxies=)
+#   allow_redirects  true or false (allow_redirects=; the default is true, false for HEAD)
+#   max_redirects    a non-negative integer, over the session's (Session.max_redirects, default 30)
+#   trust_env        true or false, over the session's (Session.trust_env): the environment's proxies
+#                    and CA bundle
+#   engine           shell or openssl, over the session's (default shell).  The shell TLS engine has
+#                    no proxies or time limits: such a request on it is refused (ValueError), not moved
+#                    to openssl
+#   output           save the body in this file rather than a temporary one
+#   trace            true: on stderr, "> " the request, "< " each response's status line and headers,
+#                    "* " connections, redirects and reconnects (curl -v)
 #
 # The response map RESPVAR:
 #   status_code   "200"                 reason      "OK"            version  "HTTP/1.1"
@@ -45,12 +54,18 @@ shlibs.import net.http.requests._core
 #                 file, removed by net.http.requests.release or when the script exits
 #   size          the body's bytes      history     "CODE URL" per redirect followed, one per line
 #   error, error_type   why there is no response: ConnectionError, Timeout, ConnectTimeout, SSLError,
-#                 TooManyRedirects, InvalidURL, InvalidProxyURL, OSError (requests' exceptions)
+#                 TooManyRedirects, InvalidURL, InvalidSchema, InvalidProxyURL, OSError (requests'
+#                 exceptions); for a refused option or value (status 2) InvalidHeader, ValueError or
+#                 TypeError (an unknown key)
+#   error_cause   the finer reason one exception covers: resolve, connect, unavailable (no openssl, or
+#                 no shell TLS engine in this shell), empty, recv (ConnectionError),
+#                 handshake, verify (SSLError), cafile (OSError: a CA bundle that cannot be read)
 #   request_method  the method of the last request (a 303 turns POST into GET)
 #
 # Status 0 when a response arrived, whatever its status code (net.http.requests.raiseforstatus checks
-# that); 1 when none did (error, error_type); 2 for a bad option, METHOD, name or SESSION.
+# that); 1 when none did (error, error_type); 2 for a refused option or value (error, error_type), or
+# a bad OPTIONS or RESPVAR name (nothing recorded).
 __net_http_requests_request() {
-    [ $# -ge 3 ] || return 2
+    [ $# -eq 4 ] || return 2
     __net_http_requests_main "$@"
 }

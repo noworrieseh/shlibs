@@ -1,11 +1,32 @@
-shlibs.import data.map.set
 
-# data.map.set_fast NAME KEY VALUE   data.map.set without its checks, for hot paths whose NAME is a
-# map the caller's own code made, and not read-only: nothing checks that NAME is a map, a valid name
-# or writable (data.map.readonly's marker is not looked at).  Stores VALUE under KEY, as data.map.set
-# does; status 0.  A NAME that is not a map is turned into one, or written over, so never pass a
-# name that comes from outside text (use data.map.set).
+# data.map.set_fast NAME KEY VALUE [KEY VALUE ...]   store each pair, as data.map.set does, without its
+# checks: for hot paths whose NAME is a map the caller's own code made, not read-only, with whole
+# pairs.  Nothing checks that NAME is a map, a valid name or writable (data.map.readonly's marker is
+# not looked at), or that the last KEY has a VALUE (it is then not stored).  Status 0.  A NAME that
+# is not a map is turned into one, or written over, so never pass a name that comes from outside
+# text (use data.map.set).
 #
-# Portable default (bash 3.2 to 4.2, sh): this is data.map.set itself (the emulation finds the map
-# through its key table).  set_fast.bash (bash 4.3+) and set_fast.zsh assign the native map directly.
-SHLIBS_ALIAS=__data_map_set
+# This is where a map is written in every shell: data.map.set checks, then calls it.  Portable default
+# (bash 3.2 to 4.2, sh): the emulated map's key table, buckets and items (DESIGN.md); the empty key is
+# not stored.  set_fast.bash (bash 4.3+) and set_fast.zsh assign the native map directly.
+shlibs.import data.map.common
+__data_map_set_fast() {
+    local __ams_m=$1 __ams_id __ams_n __ams_b __ams_k __ams_tab
+    shift
+    while [ $# -ge 2 ]; do
+        if __data_map_find "$__ams_m" "$1" __ams_id __ams_b __ams_k; then
+            eval "${__ams_m}__${__ams_id}_v=\$2"
+        elif [ -n "$1" ]; then                        # the empty key is not stored
+            eval "__ams_n=\${${__ams_m}__n:-0} __ams_tab=\${${__ams_m}__tab-}"
+            __ams_id=item$__ams_n
+            eval "${__ams_m}__n=$((__ams_n + 1)) ${__ams_m}__${__ams_id}_k=\$1 ${__ams_m}__${__ams_id}_v=\$2"
+            eval "${__ams_m}__t$__ams_b=\${${__ams_m}__t$__ams_b-}\$__as_RS\$__ams_k\$__as_US\$__ams_id"
+            case $__ams_tab in
+                *" $__ams_b "*) ;;
+                *) eval "${__ams_m}__tab=\"\$__ams_tab $__ams_b \"" ;;
+            esac
+        fi
+        shift 2
+    done
+    return 0
+}

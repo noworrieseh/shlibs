@@ -9,12 +9,16 @@ a host pays for one connect, and one TLS handshake. net.http.client (lib/net/htt
 shlibs.import net.http.requests data.map.get json
 
 net.http.requests.session S -H 'Accept: application/json' -a user:pass
-net.http.requests.get -s S -p 'q=shell' https://api.example.com/search r || { data.map.get r error; exit 1; }
+data.map.local o
+data.map.set o session S
+data.map.set o params 'q=shell'
+net.http.requests.get https://api.example.com/search o r || { data.map.get r error; exit 1; }
 net.http.requests.raiseforstatus r || { data.map.get r error; exit 1; }
 net.http.requests.json r found || { data.map.get r error; exit 1; }     # the body as a json document
 json.value found '.items[0].name' first
 json.new item; json.set -s item .name "$first"
-net.http.requests.post -s S -j item https://api.example.com/items r      # the same connection; -j takes a document or JSON text
+data.map.clear o; data.map.set o session S; data.map.set o json item
+net.http.requests.post https://api.example.com/items o r      # the same connection; json takes a document or JSON text
 net.http.requests.close S
 ```
 
@@ -22,8 +26,8 @@ net.http.requests.close S
 |---|---|---|
 | `net.http.requests.session NAME [OPTIONS]` | `Session()`, `s.headers` ... | make a session, or change one (its connections and cookies stay) |
 | `net.http.requests.close SESSION` | `s.close()` | close its connections, remove its maps |
-| `net.http.requests.request METHOD [OPTIONS] URL RESPVAR` | `requests.request` / `s.request` | one request and its redirects; the response in the map RESPVAR |
-| `net.http.requests.get` `post` `put` `patch` `delete` `head` `options` `[OPTIONS] URL RESPVAR` | `requests.get` ... | `request` with the method filled in |
+| `net.http.requests.request METHOD URL OPTIONS RESPVAR` | `requests.request` / `s.request` | one request and its redirects, its keyword arguments in the map OPTIONS (or `''`); the response in the map RESPVAR |
+| `net.http.requests.get` `post` `put` `patch` `delete` `head` `options` `URL OPTIONS RESPVAR` | `requests.get` ... | `request` with the method filled in |
 | `net.http.requests.text RESP [OUTVAR]` | `r.text` | the body as text (NUL bytes lost) |
 | `net.http.requests.json RESP DOC` | `r.json()` | the body read into the json document DOC (lib/json); a body that is not JSON (an empty one included) is status 2, with `error_type` JSONDecodeError and json.read's message in `error` |
 | `net.http.requests.header RESP NAME [OUTVAR]` | `r.headers[NAME]` | a header, any case; several joined with `, ` |
@@ -37,21 +41,38 @@ net.http.requests.close S
 | `net.http.requests.verify SESSION` | (none) | wait for the background certificate checks of `-B`; status 1 when one failed |
 | `net.http.requests.crawl [OPTIONS] URL RESULT [-- SESSION_OPTION...]` | (none: wget `-r`) | fetch URL and what it links to on the same host into `DIR/host/path`; counts in the map RESULT |
 
-Request options (`request` and every verb): `-s SESSION`, `-p PARAMS`, `-H HEADER` (repeatable),
-`-d DATA`, `-j JSON` (a json document or reference, written as compact JSON, or JSON text), `-f FILE`, `-a USER:PASS`, `-t SECONDS`, `-c SECONDS` (connecting), `-k`, `-C CAFILE`, `-x PROXY`,
-`-b COOKIES`, `-R`/`-L` (allow_redirects), `-o FILE`, `-v` (trace on stderr). Session options: `-H`, `-a`, `-k`/`-K`, `-C`, `-x`,
-`-t`, `-c`, `-M MAXREDIRS`, `-E shell|openssl`, `-n`/`-N` (trust_env), `-b` (also a Netscape cookie file), `-j FILE`
-(the jar kept in a cookie file), `-B` (certificate checks in the background), `-v`/`-V`. PARAMS, DATA, HEADER, PROXY and COOKIES
-take either text or the name of a data.map map, as requests takes a string or a dict. The full lists are
-in the header comments of `request` and `session`.
+**Request options are a map** (`request` and every verb), as requests takes keyword arguments: OPTIONS
+is the name of a data.map map, or `''` for none, and a key that is not in it is requests' None (the
+session's setting, or the default). The keys: `session`, `params`, `headers` (a map's name or
+"Name: value" lines), `data`, `json`, `data_file`, `auth`, `cookies`, `timeout`, `connect_timeout`,
+`verify` (`true`, `false` or a CA bundle file), `proxy`, `allow_redirects`, and over the session's
+`max_redirects`, `trust_env` and `engine`; plus `output` and `trace`. The full list is in the header
+comment of `request`. There is no flag form: one option vocabulary, which commands (cmd.curl) map their
+own options onto. A key requests does not know is `TypeError`, as an unexpected keyword argument is;
+a value it refuses (a timeout that is not a number, a header value with a line break, a method with
+whitespace, an unknown engine) is status 2 with `error_type` (`ValueError`, `InvalidHeader`) and
+`error`, before anything is sent. With `verify` true and `trust_env`, `$REQUESTS_CA_BUNDLE` or
+`$CURL_CA_BUNDLE` is the CA bundle, as in requests; a bundle that cannot be read fails only when an
+https request needs it (`OSError`, cause `cafile`). Session options are still flags: `-H`, `-a`,
+`-k`/`-K`, `-C`, `-x`, `-t`, `-c`, `-M MAXREDIRS`, `-E shell|openssl`, `-n`/`-N` (trust_env), `-b`
+(also a Netscape cookie file), `-j FILE` (the jar kept in a cookie file), `-B` (certificate checks in
+the background), `-v`/`-V` (the header comment of `session`). PARAMS, DATA, HEADERS, PROXY and COOKIES
+take either text or the name of a data.map map, as requests takes a string or a dict.
 
 The response is a data.map map: `status_code`, `reason`, `version`, `ok`, `url`, `headers` (the header
 lines), `allheaders` (every response's status line and header lines, redirects included, each block ended
 by an empty line: what `curl -D` writes), `body` (a file), `size`, `elapsed`, `history`, `request_method`,
-`unverified` (1 while a `-B` certificate check is pending), and `error`/`error_type` when the
-request failed. `error_type` is the name of the exception requests would raise (`ConnectionError`,
-`Timeout`, `ConnectTimeout`, `SSLError`, `TooManyRedirects`, `InvalidURL`, `InvalidProxyURL`, `OSError`; `HTTPError` from
-`raiseforstatus`). Status 0 when a response arrived, whatever its code; 1 when none did; 2 usage.
+`unverified` (1 while a `-B` certificate check is pending), and `error`/`error_type`/`error_cause` when
+the request failed. `error_type` is the name of the exception requests would raise (`ConnectionError`,
+`Timeout`, `ConnectTimeout`, `SSLError`, `TooManyRedirects`, `InvalidURL`, `InvalidSchema` (a scheme
+other than http and https), `InvalidProxyURL`, `OSError`; `InvalidHeader`, `ValueError`, `TypeError`
+for a refused option; `HTTPError` from `raiseforstatus`). `error_cause` is the finer reason one
+exception covers, which requests does not split and a caller such as curl needs (its 6 and 7, 35 and
+60): `resolve`, `connect`, `empty`, `recv` for `ConnectionError`; `handshake`, `verify` for `SSLError`;
+`cafile` for `OSError`. `resolve` is known only where something says so (openssl's message): the
+shell's own sockets (bash `/dev/tcp`, zsh `ztcp`) fail the same way for a name that does not resolve
+and a refused connection, so both are `connect` there. Status 0 when a response arrived, whatever its
+code; 1 when none did; 2 for a refused option or value.
 
 ## Files
 
@@ -68,7 +89,7 @@ What is not requests-specific lives in shared packages, which net.http.client us
 reader (`net.http.message.read`) and the request head (`net.http.message.head`), header maps
 (`net.http.header`), query and form encoding (`net.http.url.pairs`), the cookie jar and cookie files
 (`net.http.cookie`: a session's jar is `SESSION__ck`), redirect rules (`net.http.redirect`, requests'
-set), the proxy choice (`net.http.proxy.pick`), the default TLS engine (`net.tls.engine`), the background
+set), the proxy choice (`net.http.proxy.pick`), the background
 certificate checks and the chain cache (`net.tls.check`, on the session's `SESSION__tls`), kept s_client
 connections (`net.tls.opensslopen`) and their connect limit (`net.tls.handshakewatch`), exact reads
 (`net.tcp.recvfile`), writes that survive a closed peer (`net.tcp.write`), helper connections between
@@ -92,8 +113,8 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
 |---|---|---|
 | `tcp` | http, no time limit, every shell | `net.tcp.open`: `/dev/tcp` in bash (3.2 included), `ztcp` in zsh, a two-FIFO handle in sh |
 | `nc` | http with a time limit in every shell | `net.tcp.tool`'s program (`nc`, `ncat` or `socat`, the setting `net.tcp.tool`) between two FIFOs |
-| `openssl` | https with `-E openssl`, or by default when `tls` cannot do the request | `openssl s_client -quiet` between two FIFOs; the certificate is checked by openssl at connect |
-| `tls` | https with `-E shell`, and by default where it can (bash or zsh, no proxy, no time limit, a CA bundle given, found by `net.tls.cabundle` or not needed) | lib/net/tls, the shell TLS engine: one connection for the whole shell; its certificate is checked once per connection, before the first request or, with `-B`, in the background |
+| `openssl` | https with `-E openssl` (`engine openssl`): the only engine with proxies and time limits | `openssl s_client -quiet` between two FIFOs; the certificate is checked by openssl at connect |
+| `tls` | https by default (`-E shell`, `engine shell`; bash, zsh and sh; no proxy, no time limit: such a request is refused, ValueError; a CA bundle given, found by `net.tls.cabundle` or not needed) | lib/net/tls, the shell TLS engine: one connection for the whole shell; its certificate is checked once per connection, before the first request or, with `-B`, in the background |
 
 - **Why a helper process between FIFOs.** One `openssl s_client` per connection (net.http.client starts one
   per request) and `nc` where the shell has no sockets, run by `net.tcp.helper.open` (its DESIGN: the
@@ -131,7 +152,8 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   socket operation). A shell's own `read` on a socket cannot be interrupted portably, so a request with a
   time limit goes through `net.tcp.tool`'s program, and a watchdog kills the helper when the time is up; the reads end, the
   flag file it leaves says Timeout, and the connection is dropped. The shell TLS engine has no time
-  limits (lib/net/tls): a request with one uses openssl by default.
+  limits (lib/net/tls): an https request with one needs `engine openssl`; on the default engine it is
+  refused (ValueError), never moved to openssl.
 - **The connect time limit** (`-c`, requests' connect timeout) also needs a process, so it rules out the
   shell's own sockets and the shell TLS engine, as `-t` does. For `nc` connections it is `net.tcp.tool -c`:
   `nc -w` and `ncat -w` (whole seconds, rounded up) or socat's `connect-timeout=`; a new connection that
@@ -163,7 +185,7 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   or a mapping (`text`, `header`, `ok`, `raiseforstatus`). Bodies stay in files because variables cannot
   hold NUL bytes. They live in one directory per process, removed at exit (fs.file.cleanup); a response
   map that is reused for the next request reuses its body file (the same name, emptied), so a loop does not fill /tmp.
-- **No session, no reuse**: `net.http.requests.get URL r` makes a session, uses it and closes it, as
+- **No session, no reuse**: `net.http.requests.get URL '' r` makes a session, uses it and closes it, as
   `requests.get` does. Reuse is what `-s` is for.
 - **Sessions are three global maps** (`NAME`, `NAME__hdr`, `NAME__ck`); nothing else is global except
   `__net_http_requests_tls_owner`, which mirrors lib/net/tls's own single connection: it says which session's
@@ -217,10 +239,10 @@ silicon); net.http.client.fetch for comparison:
 |---|---|---|---|---|
 | http: net.http.client.fetch | 17 | 18 | 36 | 53 |
 | http: net.http.requests.get, no session | 8 | 10 | 35 | 67 |
-| http: net.http.requests.get -s, kept connection | 7 | 5 | 28 | 37 |
+| http: net.http.requests.get with a session, kept connection | 7 | 5 | 28 | 37 |
 | https (openssl): net.http.client.fetch | 32 | 32 | 33 | 40 |
 | https: net.http.requests.get, no session | 29 | 28 | 54 | 70 |
-| https: net.http.requests.get -s, kept connection | 7 | 5 | 28 | 42 |
+| https: net.http.requests.get with a session, kept connection | 7 | 5 | 28 | 42 |
 
 Before the changes below, a kept-connection request cost 16 ms in bash 5 and 13 ms in zsh, and a request
 without a session over https 52 ms in bash 5. What went: `cmd.mktemp` for each body (4 to 5 ms), the

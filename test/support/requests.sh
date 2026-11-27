@@ -43,3 +43,19 @@ rq_stop() {
 rq_need() { net_have_python && return 1; skip_on "$TEST_SHELL" "python3 is needed for the test server"; return 0; }
 rq_u() { printf 'http://127.0.0.1:%s%s' "$RQ_PORT" "$1"; }
 rq_s() { printf 'https://localhost:%s%s' "$RQ_TLS_PORT" "$1"; }
+
+# rq_o KEY VALUE ...   the options map O for net.http.requests.request and the verbs, made afresh with these
+# keys (lib/net/http/requests/request); headers given more than once are one "Name: value" line each
+rq_o() {
+    if data.map.ismap O 2>/dev/null; then data.map.clear O; else data.map.global O; fi
+    while [ $# -ge 2 ]; do
+        if [ "$1" = headers ] && data.map.has O headers; then
+            data.map.get O headers __rq_o_v
+            data.map.set O headers "$__rq_o_v
+$2"
+        else
+            data.map.set O "$1" "$2"
+        fi
+        shift 2
+    done
+}

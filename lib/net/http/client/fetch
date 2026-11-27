@@ -31,7 +31,8 @@ unset __shlibs_arr
 #   HTTP_SIZE        the body's size in bytes
 #   HTTP_ERROR       why the call failed
 # Status 0 when a response arrived (whatever its HTTP status), 1 when it did not (HTTP_ERROR), 2
-# for a bad option.
+# for a bad option or option value (HTTP_ERROR says which, e.g. "unsupported TLS engine: x (use
+# shell or openssl)"; -T is case-insensitive).
 #
 # Options:
 #   -X METHOD     the method (default GET, or POST when there is a body)
@@ -385,30 +386,39 @@ __net_http_client_fetch() {
             T) __net_http_client_opt_engine=$OPTARG ;;
             v) __net_http_client_opt_verbose=1 ;;
             K) __net_http_client_opt_keep=1 ;;
-            *) OPTIND=$__net_http_client_oi; return 2 ;;
+            :) OPTIND=$__net_http_client_oi; HTTP_ERROR="option -$OPTARG requires an argument"; return 2 ;;
+            *) OPTIND=$__net_http_client_oi; HTTP_ERROR="unknown option: -$OPTARG"; return 2 ;;
         esac
     done
     shift $((OPTIND - 1))
     OPTIND=$__net_http_client_oi
-    [ $# -eq 1 ] || return 2
-    case $__net_http_client_opt_engine in ''|openssl|shell) ;; *) return 2 ;; esac
-    case $__net_http_client_opt_max in ''|*[!0123456789]*) return 2 ;; esac
+    # status 2 for a bad argument, with HTTP_ERROR saying which (callers such as cmd.curl print it)
+    [ $# -eq 1 ] || { HTTP_ERROR='exactly one URL is needed'; return 2; }
+    str.lower "$__net_http_client_opt_engine" __net_http_client_opt_engine
+    case $__net_http_client_opt_engine in
+        ''|openssl|shell) ;;
+        *) HTTP_ERROR="unsupported TLS engine: $__net_http_client_opt_engine (use shell or openssl)"; return 2 ;;
+    esac
+    case $__net_http_client_opt_max in ''|*[!0123456789]*) HTTP_ERROR='the redirect limit must be a nonnegative integer'; return 2 ;; esac
     for __net_http_client_v in "$__net_http_client_opt_ct" "$__net_http_client_opt_mt"; do
-        [ -z "$__net_http_client_v" ] || __net_tcp_secs_to_ms "$__net_http_client_v" || return 2
+        [ -z "$__net_http_client_v" ] || __net_tcp_secs_to_ms "$__net_http_client_v" ||
+            { HTTP_ERROR='time limits must be nonnegative numbers'; return 2; }
     done
     [ -z "$__net_http_client_opt_ct" ] || { __net_tcp_secs_to_ms "$__net_http_client_opt_ct"; [ "$__net_tcp_ms" -gt 0 ] || __net_http_client_opt_ct=; }
     [ -z "$__net_http_client_opt_mt" ] || { __net_tcp_secs_to_ms "$__net_http_client_opt_mt"; [ "$__net_tcp_ms" -gt 0 ] || __net_http_client_opt_mt=; }
-    case $__net_http_client_opt_method in *[[:space:]]*) return 2 ;; esac
+    case $__net_http_client_opt_method in
+        *[[:space:]]*) HTTP_ERROR='request method cannot contain whitespace or line breaks'; return 2 ;;
+    esac
     data.array.length __net_http_client_reqh __net_http_client_n
     __net_http_client_i=0
     while [ "$__net_http_client_i" -lt "$__net_http_client_n" ]; do
         data.array.get __net_http_client_reqh "$__net_http_client_i" __net_http_client_h
         case $__net_http_client_h in *"$__net_http_client_cr"*|*'
-'*) return 2 ;; esac
+'*) HTTP_ERROR='header values cannot contain line breaks'; return 2 ;; esac
         __net_http_client_i=$((__net_http_client_i + 1))
     done
     case $__net_http_client_opt_agent in *"$__net_http_client_cr"*|*'
-'*) return 2 ;; esac
+'*) HTTP_ERROR='user agent cannot contain line breaks'; return 2 ;; esac
     __net_http_client_url=$1
     net.http.client.cleanup
     HTTP_STATUS= HTTP_URL= HTTP_ERROR= HTTP_SIZE=0

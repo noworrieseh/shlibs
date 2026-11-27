@@ -1,6 +1,12 @@
 
-# data.map.set_fast NAME KEY VALUE (see set_fast).  zsh: name[$2]=$3 inside eval, as data.map.set
-# does (the key and value are expanded once), without its checks.
+# data.map.set_fast NAME KEY VALUE [KEY VALUE ...] (see set_fast).  zsh: name[$1]=$2 inside eval, the
+# key and value expanded once and used as they are (typeset -g "${name}[$key]=$value" would evaluate
+# the key a second time), no checks.
 __data_map_set_fast() {
-    eval "${1}[\$2]=\$3"
+    local __dmsf_m=$1
+    shift
+    while (( $# >= 2 )); do
+        eval "${__dmsf_m}[\$1]=\$2"
+        shift 2
+    done
 }

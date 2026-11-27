@@ -1,0 +1,11 @@
+# fs.stream.close HANDLEVAR   finish with a stream: HANDLEVAR is emptied, so reading from it again is a usage
+# error (status 2 from fs.stream.read).  Closing twice is fine.
+# Status 0; 2 for a bad HANDLEVAR or not exactly one argument.
+#
+# Portable default (every shell): the handle holds no descriptor, so there is nothing to release.  Call it
+# anyway: a variant that does keep a descriptor open (see DESIGN.md) releases it here.
+__fs_stream_close() {
+    [ $# -eq 1 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    shlibs.retvar "$1" ''
+}

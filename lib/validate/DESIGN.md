@@ -36,19 +36,22 @@ validate.cidr 2001:db8::/32 && echo prefix
 | `validate.port PORT` | decimal 0-65535, no leading zeros |
 | `validate.integer INT` | optional `+` or `-` and decimal digits; leading zeros are allowed |
 | `validate.number NUMBER` | decimal with optional fraction and exponent (`-2.5E-2`, `.5`, `1.`); no `inf` or `nan` |
+| `validate.uinteger INT` | `validate.integer` without a minus sign: not negative (`0`, `+7`) |
+| `validate.unumber NUMBER` | `validate.number` without a minus sign: not negative (`2.5`, `1e-3`) |
 | `validate.hex HEX` | optional `0x`/`0X` and an even number of hex digits |
 | `validate.base64 TEXT` | RFC 4648 standard Base64, padding required |
 | `validate.base64url TEXT` | Base64url (`-` and `_`), padding optional; length mod 4 is not 1 |
 | `validate.bool TEXT` | `true/false`, `yes/no`, `on/off`, `1/0`, any case |
 | `validate.luhn TEXT` | Luhn check, 1-19 digits; spaces and hyphens are ignored |
 | `validate.creditcard NUMBER` | Luhn check, 13-19 digits; no issuer/prefix check |
+| `validate.path PATH` | a pathname as text: not empty, no component over 255 bytes (NAME_MAX); the file system is not consulted |
 
 ## Files
 
 `_common` holds the parsers: `__validate_isipv4`, `__validate_ipv6_side`, `__validate_isipv6`,
 `__validate_isdomain`, `__validate_isemail`, `__validate_isuri`, `__validate_isurl`,
 `__validate_isluhn`, `__validate_uuid_canonical`, and small helpers for digits, hex, readable
-characters, dotted fields, ranges and percent escapes. The 26 files named after the public
+characters, dotted fields, ranges and percent escapes. The files named after the public
 functions define one `__validate_<name>` each: they check the argument count and call the relevant
 helper. `__init__` imports `_common` first, then every module. There are no per-shell variants.
 
@@ -91,7 +94,7 @@ Gotchas:
   glob character).
 
 Tests: `test/unit/validate` has one file per module with value, rejection, argument and `test_perf`
-cases; `test/run.sh -v validate` passes 104 tests in each of the four shells. The `sh` target runs
+cases; `test/run.sh -v validate` passes in each of the four shells. The `sh` target runs
 `/bin/dash` against the portable defaults; all of them pass. The parsers were also
 cross-checked against Python `ipaddress` and `uuid` on about 2,500 generated inputs in every shell
 (random and boundary IPv4/IPv6/CIDR/netmasks, plus UUID variants). Measured costs range from about

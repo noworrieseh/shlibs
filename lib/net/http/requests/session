@@ -5,7 +5,7 @@ shlibs.import net.http.cookie.load net.http.cookie.set net.http.header.load data
 # net.http.requests.session NAME [OPTIONS]   requests.Session(): make NAME a session, whose connections
 # stay open between requests (HTTP/1.1 keep-alive), so that many requests to a host cost one
 # connect (and one TLS handshake).  Its headers, authentication, certificate settings, proxies and
-# time limit apply to every request made with -s NAME, and the cookies servers set are kept and
+# time limit apply to every request whose options have session NAME, and the cookies servers set are kept and
 # sent back.  When NAME is a session already, the options change it (its connections and cookies
 # stay), as setting s.headers, s.verify ... does in Python.  net.http.requests.close NAME ends it.
 #
@@ -21,8 +21,8 @@ shlibs.import net.http.cookie.load net.http.cookie.set net.http.header.load data
 #   -M N          follow at most N redirects (max_redirects=, default 30)
 #   -E ENGINE     TLS engine: shell (lib/net/tls, TLS 1.3 in shell code, bash and zsh: no proxies or
 #                 time limits; without -C or -k it trusts net.tls.cabundle's bundle; its certificate check
-#                 is paid once per connection) or openssl (openssl s_client).  Default: shell where it can
-#                 do the request, openssl otherwise
+#                 is paid once per connection) or openssl (openssl s_client).  Default: shell; a request
+#                 it cannot do (a proxy, a time limit) is refused, not moved to openssl
 #   -n            ignore $http_proxy, $https_proxy, $no_proxy ... (trust_env=False);  -N  use them (default)
 #   -b COOKIES    cookies sent to every host: "name=value; ..." or the name of a map (cookies=); or a
 #                 Netscape cookie file (curl -b FILE: a readable file, and no "=" in the name), loaded
@@ -36,7 +36,7 @@ shlibs.import net.http.cookie.load net.http.cookie.set net.http.header.load data
 #                 (a reconnect to the same server) costs only its signature check
 #   -v            trace every request on stderr (see request);  -V  stop
 #
-# The session is three global maps: NAME, NAME__hdr (headers) and NAME__ck (cookies).
+# The session is four global maps: NAME, NAME__hdr (headers), NAME__ck (cookies) and NAME__tls (certificate checks).
 # Status 0; 1 when NAME is taken by something that is not a session; 2 for a bad name or option, or a
 # cookie file (-b, -j) that cannot be read.
 __net_http_requests_session() {
