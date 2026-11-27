@@ -43,17 +43,17 @@ if [ -z "${__TLS_S_OPEN+x}" ]; then
   __TLS_S_OPEN=0 __TLS_S_FD= __TLS_S_CSEQ=0 __TLS_S_SSEQ=0 __TLS_S_EOF=0
   __TLS_S_SNI= __TLS_S_CA= __TLS_S_INSECURE=0 __TLS_S_CVSCHEME=0 __TLS_S_VERIFIED=0
   data.array.isarray __TLS_S_CKEY || data.array.global __TLS_S_CKEY
-  data.array.fill __TLS_S_CKEY
-  data.array.fill __TLS_S_CIV
+  data.array.clear __TLS_S_CKEY
+  data.array.clear __TLS_S_CIV
   data.array.isarray __TLS_S_SKEY || data.array.global __TLS_S_SKEY
-  data.array.fill __TLS_S_SKEY
-  data.array.fill __TLS_S_SIV
+  data.array.clear __TLS_S_SKEY
+  data.array.clear __TLS_S_SIV
   data.array.isarray __TLS_S_CERT || data.array.global __TLS_S_CERT
-  data.array.fill __TLS_S_CERT
-  data.array.fill __TLS_S_CVSIG
-  data.array.fill __TLS_S_CVTRANS
+  data.array.clear __TLS_S_CERT
+  data.array.clear __TLS_S_CVSIG
+  data.array.clear __TLS_S_CVTRANS
   data.array.isarray __TLS_S_BUF || data.array.global __TLS_S_BUF
-  data.array.fill __TLS_S_BUF
+  data.array.clear __TLS_S_BUF
   TLS_REUSABLE=0 TLS_GOT=0
 fi
 
@@ -62,17 +62,17 @@ TLS_VERSION=1.0
 # Globals used while building/parsing.
 __TLS_REC_TYPE=
 data.array.isarray __TLS_W || data.array.global __TLS_W
-data.array.fill __TLS_W
+data.array.clear __TLS_W
 data.array.isarray __TLS_TRANSCRIPT || data.array.global __TLS_TRANSCRIPT
-data.array.fill __TLS_TRANSCRIPT
+data.array.clear __TLS_TRANSCRIPT
 data.array.isarray __TLS_HS_BUF || data.array.global __TLS_HS_BUF
-data.array.fill __TLS_HS_BUF
+data.array.clear __TLS_HS_BUF
 data.array.isarray __TLS_REC_HDR || data.array.global __TLS_REC_HDR
-data.array.fill __TLS_REC_HDR
+data.array.clear __TLS_REC_HDR
 data.array.isarray __TLS_REC_PAYLOAD || data.array.global __TLS_REC_PAYLOAD
-data.array.fill __TLS_REC_PAYLOAD
+data.array.clear __TLS_REC_PAYLOAD
 data.array.isarray __TLS_SERVER_PUB || data.array.global __TLS_SERVER_PUB
-data.array.fill __TLS_SERVER_PUB
+data.array.clear __TLS_SERVER_PUB
 
 __net_tls_w_reset() { data.array.clear __TLS_W; }
 __net_tls_w_u8() { data.array.push __TLS_W "$(( $1 & 255 ))"; }
@@ -129,7 +129,7 @@ __net_tls_record_decrypt() { # KEY IV SEQ HEADER CT TAG OUT_CONTENT OUT_TYPE OK
   shlibs.retvar "$_rd_ok" "$_rd_okv"
   if [ "$_rd_okv" -ne 1 ]; then
     data.array.isarray "$_rd_content" || data.array.global "$_rd_content"   # an internal output: made here if new
-    data.array.fill "$_rd_content"
+    data.array.clear "$_rd_content"
     shlibs.retvar "$_rd_type" -1
     return 1
   fi
@@ -143,7 +143,7 @@ __net_tls_record_decrypt() { # KEY IV SEQ HEADER CT TAG OUT_CONTENT OUT_TYPE OK
   done
   if [ "$_rd_idx" -lt 0 ]; then
     data.array.isarray "$_rd_content" || data.array.global "$_rd_content"   # an internal output: made here if new
-    data.array.fill "$_rd_content"
+    data.array.clear "$_rd_content"
     shlibs.retvar "$_rd_type" -1
     return 1
   fi

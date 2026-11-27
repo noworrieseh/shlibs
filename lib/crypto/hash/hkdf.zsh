@@ -3,7 +3,7 @@
 # names on) comes from hkdf.bash; the steps that read or build arrays are written again, reading with
 # ${(@P)NAME} and assigning with set -A.
 . "${SHLIBS_LIB}/crypto/hash/hkdf.bash"
-shlibs.import data.array.local
+shlibs.import data.array.local data.array.clear
 
 __crypto_hash_hkdf_extract() { # SALT IKM OUT
   crypto.hash.hmac.bytes "$1" "$2" "$3"
@@ -15,8 +15,7 @@ __crypto_hash_hkdf_expand() { # PRK INFO OUT LEN
   local -i _ex_len=$4 _ex_c=1
   local _ex_n
   data.array.fill _ex_info "${(@P)2}"
-  data.array.fill _ex_t
-  data.array.fill _ex_r
+  data.array.clear _ex_t _ex_r
   while :; do
     data.array.length _ex_r _ex_n || return 2
     (( _ex_n < _ex_len )) || break

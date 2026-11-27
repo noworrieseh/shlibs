@@ -11,7 +11,7 @@ shlibs.import data.bytes.fromhex data.bytes.tohex data.bytes.eq_fast data.bytes.
   data.map.clear data.map.set crypto.hash.sha256.bytes crypto.hash.sha384.bytes \
   crypto.asn1.der_read crypto.asn1.oid_text crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss \
   str.lower time.now time.epochutc net.ip.tohex \
-  data.array.fill data.array.length data.array.slice data.array.local
+  data.array.clear data.array.fill data.array.length data.array.slice data.array.local
 
 X509_ERROR=
 declare -Ag __CRYPTO_X509_BASE64_INDEX=()
@@ -572,7 +572,7 @@ __crypto_x509_verify_file() { # HOST CABUNDLE CHAINFILE
   local _vf_n
   X509_ERROR=
   [[ -r $3 ]] || { X509_ERROR="cannot read $3"; return 1; }
-  data.array.fill _vf_chain
+  data.array.clear _vf_chain
   __crypto_x509_pem_hex "$3" _vf_chain || { X509_ERROR=${X509_ERROR:-"no certificates in $3"}; return 1; }
   data.array.length _vf_chain _vf_n || return 2
   (( _vf_n > 0 )) || { X509_ERROR="no certificates in $3"; return 1; }
@@ -601,7 +601,7 @@ __crypto_x509_pem_read_impl() { # FILE ARRAY
   data.array.local _pri_hex
   X509_ERROR=
   [[ -r $1 ]] || { X509_ERROR="cannot read $1"; return 1; }
-  data.array.fill _pri_hex
+  data.array.clear _pri_hex
   __crypto_x509_pem_hex "$1" _pri_hex || { X509_ERROR="no valid PEM certificates in $1"; return 1; }
   data.array.slice _pri_hex 0 '' _pri_out || return 2
 }

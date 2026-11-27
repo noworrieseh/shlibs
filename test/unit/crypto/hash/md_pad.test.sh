@@ -9,7 +9,7 @@
 native_a() {
     local __na_i=0 __na_v=${3:-97}
     if [ "$TEST_SHELL" = sh ]; then
-        data.array.fill "$1"
+        data.array.clear "$1"
         while [ $__na_i -lt $2 ]; do
             data.array.push "$1" "$__na_v"
             __na_i=$((__na_i + 1))

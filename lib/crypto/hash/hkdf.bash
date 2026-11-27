@@ -6,7 +6,7 @@ shlibs.import data.array.isarray
 #if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hash/hkdf"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.hash.hmac.bytes data.bytes.fromstr data.array.length data.array.fill data.array.push data.array.slice data.array.local
+shlibs.import crypto.hash.hmac.bytes data.bytes.fromstr data.array.length data.array.clear data.array.fill data.array.push data.array.slice data.array.local
 
 __crypto_hash_hkdf_extract() { # SALT IKM OUT
   local -n _he_salt=$1 _he_ikm=$2 _he_out=$3
@@ -18,8 +18,7 @@ __crypto_hash_hkdf_expand() { # PRK INFO OUT LEN
   local len=$4
   data.array.local t result block th
   local _ex_n counter=1
-  data.array.fill t
-  data.array.fill result
+  data.array.clear t result
   while :; do
     data.array.length result _ex_n || return 2
     (( _ex_n < len )) || break

@@ -21,11 +21,11 @@ __crypto_sig_mgf1_sha256() {
   data.array.local __mg_msg __mg_digest __mg_part
   local __mg_seed=$1 __mg_needed=$2 __mg_out=$3 __mg_counter=0 __mg_take __mg_n
   data.array.isarray "$__mg_out" || data.array.global "$__mg_out"   # an internal output: made here if new
-  data.array.fill "$__mg_out" || return 2
+  data.array.clear "$__mg_out" || return 2
   while :; do
     data.array.length "$__mg_out" __mg_n || return 2
     [ "$__mg_n" -lt "$__mg_needed" ] || break
-    data.array.fill __mg_msg || return 2
+    data.array.clear __mg_msg || return 2
     data.array.concat __mg_msg "$__mg_seed" || return 2
     data.array.push __mg_msg $(((__mg_counter >> 24) & 255)) $(((__mg_counter >> 16) & 255)) \
       $(((__mg_counter >> 8) & 255)) $((__mg_counter & 255)) || return 2
@@ -65,7 +65,7 @@ __crypto_sig_rsa_pss() { # N E SIGNATURE DIGEST
   data.array.slice __ps_em "$__ps_dblen" 32 __ps_h || return 2
   data.array.slice __ps_em 0 "$__ps_dblen" __ps_masked || return 2
   __crypto_sig_mgf1_sha256 __ps_h "$__ps_dblen" __ps_mask || return 1
-  data.array.fill __ps_db
+  data.array.clear __ps_db
   __ps_i=0
   while [ "$__ps_i" -lt "$__ps_dblen" ]; do
     data.array.get __ps_masked "$__ps_i" __ps_v || return 2

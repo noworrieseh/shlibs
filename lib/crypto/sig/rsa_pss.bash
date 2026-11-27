@@ -5,13 +5,13 @@ shlibs.import data.array.local
 if shlibs.bashbefore 4 3; then return 1; fi
 
 shlibs.import crypto.sig._common crypto.sig.rsa_pkcs1 data.bytes.eq_fast crypto.hash.sha256.bytes \
-  data.array.slice data.array.fill data.array.local
+  data.array.slice data.array.clear data.array.fill data.array.local
 
 __crypto_sig_mgf1_sha256() { # SEED LENGTH OUT
   local -n _mg_seed=$1 _mg_out=$3
   local needed=$2 counter take
   data.array.local msg=() digest=() _mg_take=()
-  data.array.fill _mg_out; counter=0
+  data.array.clear _mg_out; counter=0
   while ((${#_mg_out[@]}<needed)); do
     data.array.fill msg "${_mg_seed[@]}" $(((counter>>24)&255)) $(((counter>>16)&255)) $(((counter>>8)&255)) $((counter&255))
     crypto.hash.sha256.bytes msg digest

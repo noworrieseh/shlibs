@@ -12,7 +12,7 @@ unset __shlibs_arr
 # the proxies through crypto.asn1 and writes its own results as proxies; data.bytes, crypto.hash and
 # crypto.sig take the same proxies at the boundaries.  Errors in X509_ERROR.
 shlibs.import crypto.util data.bytes.tostr data.map.clear data.map.set \
-  data.array.fill data.array.push data.array.slice data.array.join data.array.local \
+  data.array.clear data.array.fill data.array.push data.array.slice data.array.join data.array.local \
   crypto.hash.sha256.bytes crypto.hash.sha384.bytes crypto.asn1.der_read crypto.asn1.oid_text \
   str.lower time.now time.epochutc net.ip.tohex
 
@@ -434,8 +434,7 @@ __crypto_x509_cert_parse() { # DER_ARRAY (proxy)
     else
       data.array.slice __x509_cp_expbytes 0 '' __CRYPTO_X509_RSA_E
     fi
-    data.array.fill __CRYPTO_X509_EC_QX
-    data.array.fill __CRYPTO_X509_EC_QY
+    data.array.clear __CRYPTO_X509_EC_QX __CRYPTO_X509_EC_QY
   else
     case $__CRYPTO_X509_KEY_CURVE in
       p256) ec_width=32 ;;
@@ -447,8 +446,7 @@ __crypto_x509_cert_parse() { # DER_ARRAY (proxy)
     [ "$__x509_cp_n" -eq "$((1 + ec_width * 2))" ] && [ "$__x509_cp_v" -eq 4 ] || { X509_ERROR='invalid or unsupported EC public point'; return 1; }
     data.array.slice __x509_cp_bit 1 "$ec_width" __CRYPTO_X509_EC_QX
     data.array.slice __x509_cp_bit "$((1 + ec_width))" "$ec_width" __CRYPTO_X509_EC_QY
-    data.array.fill __CRYPTO_X509_RSA_N
-    data.array.fill __CRYPTO_X509_RSA_E
+    data.array.clear __CRYPTO_X509_RSA_N __CRYPTO_X509_RSA_E
   fi
   data.array.slice __x509_cp_tbs "$issuer_start" "$((issuer_end - issuer_start))" __CRYPTO_X509_CERT_ISSUER
   data.array.slice __x509_cp_tbs "$subject_start" "$((subject_end - subject_start))" __CRYPTO_X509_CERT_SUBJECT
@@ -596,7 +594,7 @@ __crypto_x509_tomap() {
 __crypto_x509_pem_b64() { # FILE OUT_B64_ARRAY
   local file=$1 line in_pem=0 encoded= __x509_pr_n
   data.array.local __x509_pr_out
-  data.array.fill __x509_pr_out
+  data.array.clear __x509_pr_out
   [ -r "$file" ] || { X509_ERROR="cannot read CA bundle: $file"; return 1; }
   while IFS= read -r line || [ -n "$line" ]; do
     case $line in
@@ -659,7 +657,7 @@ __crypto_x509_b64_hex() {
 __crypto_x509_pem_hex() { # FILE OUT_HEX_ARRAY
   local _pem_e _pem_hex _pem_i=0 _pem_n
   data.array.local __x509_pem_b64 __x509_pem_out
-  data.array.fill __x509_pem_out
+  data.array.clear __x509_pem_out
   __crypto_x509_pem_b64 "$1" __x509_pem_b64 || return 1
   __x509_len __x509_pem_b64 _pem_n
   while [ "$_pem_i" -lt "$_pem_n" ]; do
@@ -678,7 +676,7 @@ __crypto_x509_b64_needles() {
   local _bn_b0 _bn_b1 _bn_b2
   __x509_len "$_bn_src" _bn_len
   data.array.local __x509_bn_out
-  data.array.fill __x509_bn_out
+  data.array.clear __x509_bn_out
   while [ "$_bn_k" -le 2 ]; do
     _bn_s=
     _bn_i=$_bn_k
@@ -884,8 +882,7 @@ __crypto_x509_verify_peer_chain() { # HOST CA_BUNDLE CHAIN [LEAFMAP]
 
     # A trust anchor terminates the path; its own signature is not checked.
     __x509_vp_match=-1
-    data.array.fill __x509_vp_cand_subject
-    data.array.fill __x509_vp_needles
+    data.array.clear __x509_vp_cand_subject __x509_vp_needles
     # Only a certificate that contains the wanted name can have it as its Subject, and that
     # can be seen in its base64 text, so only such certificates are decoded.
     __crypto_x509_b64_needles __x509_vp_child_issuer __x509_vp_needles

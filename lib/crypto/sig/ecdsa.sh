@@ -5,7 +5,7 @@ shlibs.import data.array.local data.array.isarray data.array.global
 # curve.  The public functions, and the two internal names the tests use, have the same contract as in
 # the other shells.
 shlibs.import crypto.util crypto.sig._common crypto.asn1.der_read data.bytes.fromhex \
-  data.array.fill data.array.get data.array.length data.array.push data.array.set data.array.slice
+  data.array.clear data.array.fill data.array.get data.array.length data.array.push data.array.set data.array.slice
 
 __CRYPTO_SIG_EC_VARS=
 __CRYPTO_SIG_EC_NAMES='_ex _ey _ez _e1 _e2 _e3 _e4 _e5 _e6 _e7 _ea _eb _ed _eg _egx _egy _egn _eqx _eqy _eqn _err _erm _eone _ebm _sa _sb _sw _su _sv _sz _sr _s1 _t _q'
@@ -327,7 +327,7 @@ __crypto_sig_ecdsa_fast() { # QX QY SIGNATURE DIGEST
   __crypto_sig_ff_from_bytes "$_ef_qx" 29 "$_ef_n" _ef_x || return 1
   __crypto_sig_ff_from_bytes "$_ef_qy" 29 "$_ef_n" _ef_y || return 1
 
-  data.array.fill _ef_zero || return 2
+  data.array.clear _ef_zero || return 2
   _ef_i=0
   while [ "$_ef_i" -lt "$_ef_n" ]; do
     data.array.push _ef_zero 0 || return 2

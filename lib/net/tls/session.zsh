@@ -15,7 +15,7 @@
 #   - "status" is a read-only special parameter in zsh, so the HTTP status code is "code" here.
 # TLS_DEBUG=1 prints timings to stderr.
 
-shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.array.repeat data.array.local data.array.slice data.array.concat data.array.fill crypto.hash.sha256.bytes crypto.hash.hmac.bytes crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
+shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.array.repeat data.array.local data.array.slice data.array.concat data.array.clear data.array.fill crypto.hash.sha256.bytes crypto.hash.hmac.bytes crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
 shlibs.import crypto.x509.verify_chain crypto.x509.parse crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss crypto.hash.sha384.bytes
 shlibs.import data.map.local data.map.get data.bytes.tohex net.tcp.open net.tcp.close net.tcp.recv
 shlibs.import fs.stream.open fs.stream.read fs.stream.close
@@ -84,14 +84,14 @@ __net_tls_record_decrypt() { # KEY IV SEQ HEADER CT TAG OUT_CONTENT OUT_TYPE OK
   __crypto_aead_gcm_decrypt "$1" _rd_nonce "$4" "$5" "$6" _rd_pt _rd_ok
   : ${(P)9::=$_rd_ok}
   if (( _rd_ok == 0 )); then
-    data.array.fill "$7"; : ${(P)8::=-1}; return 1
+    data.array.clear "$7"; : ${(P)8::=-1}; return 1
   fi
   # strip the trailing zero padding; the last nonzero byte is the content type.  The (I) flag
   # finds it in one step; it counts from 1 (0: none), so it is read without ksh_arrays.
   setopt noksharrays
   _rd_idx=$(( ${_rd_pt[(I)<1->]} - 1 ))
   setopt ksharrays
-  if (( _rd_idx < 0 )); then data.array.fill "$7"; : ${(P)8::=-1}; return 1; fi
+  if (( _rd_idx < 0 )); then data.array.clear "$7"; : ${(P)8::=-1}; return 1; fi
   : ${(P)8::=${_rd_pt[_rd_idx]}}
   data.array.fill "$7" "${_rd_pt[@]:0:$_rd_idx}"
   return 0

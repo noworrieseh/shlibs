@@ -14,7 +14,7 @@ shlibs.import data.array.local
 # All numbers are little-endian limbs.  26 bits in the array-format helpers (bn_*, the RSA path);
 # 29 bits in the generated-expression helpers (ff_*, the ECDSA path and the RSA exponentiation).
 
-shlibs.import crypto.util str.replaceall data.array.fill data.array.length data.array.slice \
+shlibs.import crypto.util str.replaceall data.array.clear data.array.fill data.array.length data.array.slice \
   data.array.push data.array.set data.array.unshift data.array.remove_at
 
 __CRYPTO_SIG_RADIX=67108864
@@ -146,7 +146,7 @@ __crypto_sig_ff_to_bytes() {
   local __ftb_total __ftb_i __ftb_j=0 __ftb_acc=0 __ftb_bits=0 __ftb_v
   data.array.length "$__ftb_name" __ftb_total || return 2
   data.array.isarray "$__ftb_out" || data.array.global "$__ftb_out"   # an internal output: made here if new
-  data.array.fill "$__ftb_out" || return 2
+  data.array.clear "$__ftb_out" || return 2
   __ftb_i=0
   while [ "$__ftb_i" -lt "$__ftb_width" ]; do
     data.array.push "$__ftb_out" 0 || return 2
@@ -464,7 +464,7 @@ __crypto_sig_bn_pow_public() { # BASE EXP_BYTES MOD OUT_BYTES   (BASE, MOD: 26-b
   done
   [ "$__bp_l" -gt 1 ] || return 1
   __bp_n=$(( (__bp_l + 2 + 25) / 26 ))
-  data.array.fill __bp_m_arr
+  data.array.clear __bp_m_arr
   __bp_i=0
   while [ "$__bp_i" -lt "$__bp_n" ]; do
     eval "__bp_v=\${${__bp_mod}__a_$__bp_i:-0}"
@@ -496,7 +496,7 @@ __crypto_sig_bn_pow_public() { # BASE EXP_BYTES MOD OUT_BYTES   (BASE, MOD: 26-b
     done
     __bp_i=$((__bp_i + 1))
   done
-  data.array.fill __bp_one
+  data.array.clear __bp_one
   __bp_i=0
   while [ "$__bp_i" -lt "$__bp_n" ]; do
     __bp_v=0; [ "$__bp_i" -eq 0 ] && __bp_v=1
