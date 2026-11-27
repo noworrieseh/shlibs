@@ -1,9 +1,0 @@
-# File descriptors the shell picks (see DESIGN.md): fs.fd.open, fs.fd.close, fs.fd.ready.
-
-shlibs.log "Entered"
-
-shlibs.import fs.fd.open
-shlibs.import fs.fd.close
-shlibs.import fs.fd.ready
-
-shlibs.log "Done"

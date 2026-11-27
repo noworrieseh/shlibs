@@ -8,7 +8,7 @@ shlibs.import data.array.local
 if shlibs.bashbefore 4 3; then return 1; fi
 
 shlibs.import data.bytes.fromhex data.bytes.tohex data.bytes.eq_fast data.bytes.tostr \
-  data.map.clear data.map.set crypto.hash.sha256 crypto.hash.sha384 \
+  data.map.clear data.map.set crypto.hash.sha256.bytes crypto.hash.sha384.bytes \
   crypto.asn1.der_read crypto.asn1.oid_text crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss \
   str.lower time.now time.epochutc net.ip.tohex \
   data.array.fill data.array.length data.array.slice data.array.local
@@ -454,9 +454,9 @@ __crypto_x509_cert_signature_check() {
   __crypto_x509_cert_parse _csc_der || return 1
   # SHA-384 for ecdsa-with-SHA384 and sha384WithRSAEncryption, else SHA-256
   if [[ $__CRYPTO_X509_CERT_SIG_OID == 1.2.840.10045.4.3.3 || $__CRYPTO_X509_CERT_SIG_OID == 1.2.840.113549.1.1.12 ]]; then
-    crypto.hash.sha384 __CRYPTO_X509_CERT_TBS _csc_digest
+    crypto.hash.sha384.bytes __CRYPTO_X509_CERT_TBS _csc_digest
   else
-    crypto.hash.sha256 __CRYPTO_X509_CERT_TBS _csc_digest
+    crypto.hash.sha256.bytes __CRYPTO_X509_CERT_TBS _csc_digest
   fi
   if [[ ( $__CRYPTO_X509_CERT_SIG_OID == 1.2.840.113549.1.1.11 || $__CRYPTO_X509_CERT_SIG_OID == 1.2.840.113549.1.1.12 ) && $_csc_type == rsa ]]; then
     crypto.sig.rsa_pkcs1 _csc_k1 _csc_k2 __CRYPTO_X509_CERT_SIG _csc_digest || _csc_rc=1

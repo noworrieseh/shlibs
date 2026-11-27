@@ -42,7 +42,7 @@
 # Without --cacert or -k, $CURL_CA_BUNDLE is the CA bundle (either engine); without it too, the
 # shell TLS engine uses $SSL_CERT_FILE or a common system CA bundle, and openssl its own trust store.
 
-shlibs.import net.http.requests data.array data.bytes.read data.bytes.write data.bytes.valid data.bytes.fromstr cmd.cat cmd.mktemp shlibs.printf
+shlibs.import net.http.requests data.array io.fd.open io.fd.close io.fd.readwords data.bytes.write data.bytes.valid data.bytes.fromstr cmd.cat cmd.mktemp shlibs.printf
 shlibs.import cmd._helpers str.words
 shlibs.import data.map.get data.map.set data.map.has data.map.equals data.map.istrue
 shlibs.import docopt docopt.validation data.map.local data.map.undeclare data.array.local data.array.undeclare
@@ -85,7 +85,13 @@ __cmd_curl_err() {
 # __cmd_curl_urlencode_bytes ARRAYVAR   append the bytes, URL-encoded, to the body file
 __cmd_curl_urlencode_bytes() {
     data.bytes.valid "$1" __cmd_curl_l || return 1
-    eval "set -- $__cmd_curl_l"
+    __cmd_curl_urlencode_words "$__cmd_curl_l"
+}
+
+# __cmd_curl_urlencode_words WORDS   the same for byte values given as words (from data.bytes.valid or
+# io.fd.readwords: digits and white space only, so they can be split with eval)
+__cmd_curl_urlencode_words() {
+    eval "set -- $1"
     __cmd_curl_f=
     for __cmd_curl_b do
         case $__cmd_curl_b in
@@ -101,6 +107,33 @@ __cmd_curl_urlencode_bytes() {
     done
     shlibs.printf __cmd_curl_v "$__cmd_curl_f"
     printf '%s' "$__cmd_curl_v" >>"$__cmd_curl_data"
+}
+
+# __cmd_curl_filefeed MODE FILE   append FILE (- for standard input) to the body file 8 KB at a time,
+# so that a large data file is never in memory whole: urlencode encodes each piece, data drops its CR,
+# LF and NUL bytes.  The pieces are words from io.fd.readwords, which reads a file or a pipe alike
+# (lib/io).  Status 1 when FILE cannot be opened.
+__cmd_curl_filefeed() {
+    local __ccf_mode=$1 __ccf_fd=0 __ccf_w __ccf_k __ccf_b
+    data.array.local __ccf_bytes
+    if [ "$2" != - ]; then
+        io.fd.open __ccf_fd r "$2" 2>/dev/null || return 1
+    fi
+    while io.fd.readwords "$__ccf_fd" 8192 __ccf_w; do
+        if [ "$__ccf_mode" = urlencode ]; then
+            __cmd_curl_urlencode_words "$__ccf_w"
+        else
+            eval "set -- $__ccf_w"
+            __ccf_k=
+            for __ccf_b do
+                case $__ccf_b in 0|10|13) ;; *) __ccf_k="$__ccf_k $__ccf_b" ;; esac
+            done
+            str.words "$__ccf_k" __ccf_bytes
+            data.bytes.write __ccf_bytes >>"$__cmd_curl_data"
+        fi
+    done
+    [ "$__ccf_fd" = 0 ] || io.fd.close "$__ccf_fd"
+    return 0
 }
 
 # __cmd_curl_body MODE VALUE   add one -d style part to the body file
@@ -122,9 +155,7 @@ __cmd_curl_body() {
                 ?*@*|@*)
                     __cmd_curl_file=${2#*@}
                     case $2 in @*) ;; *) printf '%s=' "${2%%@*}" >>"$__cmd_curl_data" ;; esac
-                    [ "$__cmd_curl_file" != - ] || __cmd_curl_file=/dev/stdin
-                    data.bytes.read "$__cmd_curl_file" __cmd_curl_bytes || { __cmd_curl_err "cannot read data file: ${2#*@}"; return 1; }
-                    __cmd_curl_urlencode_bytes __cmd_curl_bytes
+                    __cmd_curl_filefeed urlencode "$__cmd_curl_file" || { __cmd_curl_err "cannot read data file: ${2#*@}"; return 1; }
                     ;;
                 *)
                     data.bytes.fromstr "$2" __cmd_curl_bytes
@@ -142,15 +173,7 @@ __cmd_curl_body() {
                         cmd.cat "$__cmd_curl_file" >>"$__cmd_curl_data" 2>/dev/null || { __cmd_curl_err "cannot read data file: ${2#@}"; return 1; }
                     else
                         # --data drops CR, LF and NUL bytes, as curl does
-                        data.bytes.read "$__cmd_curl_file" __cmd_curl_bytes || { __cmd_curl_err "cannot read data file: ${2#@}"; return 1; }
-                        data.bytes.valid __cmd_curl_bytes __cmd_curl_l
-                        eval "set -- $__cmd_curl_l"
-                        __cmd_curl_k=
-                        for __cmd_curl_b do
-                            case $__cmd_curl_b in 0|10|13) ;; *) __cmd_curl_k="$__cmd_curl_k $__cmd_curl_b" ;; esac
-                        done
-                        str.words "$__cmd_curl_k" __cmd_curl_bytes
-                        data.bytes.write __cmd_curl_bytes >>"$__cmd_curl_data"
+                        __cmd_curl_filefeed data "$__cmd_curl_file" || { __cmd_curl_err "cannot read data file: ${2#@}"; return 1; }
                     fi
                     ;;
                 *) printf '%s' "$2" >>"$__cmd_curl_data" ;;

@@ -17,8 +17,8 @@ bad name, an empty key, coordinates that are not 32 or 48 bytes, or a DIGEST of 
 does not take.
 
 ```sh
-shlibs.import crypto.sig.ecdsa crypto.hash.sha256 data.bytes.fromhex
-crypto.hash.sha256 MSG DG
+shlibs.import crypto.sig.ecdsa crypto.hash.sha256.bytes data.bytes.fromhex
+crypto.hash.sha256.bytes MSG DG
 crypto.sig.ecdsa QX QY SIG DG && echo valid
 ```
 

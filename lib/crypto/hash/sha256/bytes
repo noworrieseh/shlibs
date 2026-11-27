@@ -1,0 +1,20 @@
+shlibs.import data.array.isarray
+shlibs.import crypto.hash.sha256.init crypto.hash.sha256.update crypto.hash.sha256.final
+
+# crypto.hash.sha256.bytes IN OUT   the SHA-256 digest (32 bytes) of the byte array IN into the byte array
+# OUT (both data.arrays; OUT may be IN).  Status 0; 2 for bad arguments.
+#
+# Every shell: crypto.hash.sha256.init, .update with all of IN, .final, so there is one block routine
+# and one padding path, and the FIPS 180-4 vectors cover the incremental code (IO.md section 6.3).
+# Against the separate one-shot it replaced (macOS, M2 Pro): 3 bytes 2.6 ms against 2.3 in bash 5.3,
+# 1.3 against 1.5 in zsh, 6.7 against 6.3 under dash; 4 KB 69 ms against 69 ms in bash, and 295 ms
+# against 773 ms under dash, whose one-shot copied the input proxy element by element.
+__crypto_hash_sha256_bytes() {
+    [ $# -eq 2 ] || return 2
+    data.array.isarray "$1" || return 2
+    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
+    local __chsb_st
+    crypto.hash.sha256.init __chsb_st
+    crypto.hash.sha256.update __chsb_st "$1" || return 2
+    crypto.hash.sha256.final __chsb_st "$2"
+}

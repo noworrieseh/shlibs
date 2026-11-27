@@ -1,0 +1,11 @@
+# HMAC-SHA256 (see lib/crypto/DESIGN.md): crypto.hash.hmac.bytes, the MAC of a byte array, and the
+# incremental crypto.hash.hmac.init, .update, .final.
+
+shlibs.log "Entered"
+
+shlibs.import crypto.hash.hmac.bytes
+shlibs.import crypto.hash.hmac.init
+shlibs.import crypto.hash.hmac.update
+shlibs.import crypto.hash.hmac.final
+
+shlibs.log "Done"

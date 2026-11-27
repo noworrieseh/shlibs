@@ -14,9 +14,10 @@ unset __shlibs_arr
 # TLS_DEBUG=1 prints timings to stderr.
 
 shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.bytes.tohex data.array.repeat data.array.local data.array.concat data.array.slice data.array.clear data.array.fill data.array.push data.array.get data.array.set data.array.length data.array.join shlibs.printf shlibs.retvar str.lower str.trim
-shlibs.import crypto.hash.sha256 crypto.hash.hmac crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
-shlibs.import crypto.x509.verify_chain crypto.x509.parse crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss crypto.hash.sha384
+shlibs.import crypto.hash.sha256.bytes crypto.hash.hmac.bytes crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
+shlibs.import crypto.x509.verify_chain crypto.x509.parse crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss crypto.hash.sha384.bytes
 shlibs.import data.map.local data.map.get net.tcp.open net.tcp.close net.tcp.recv
+shlibs.import fs.stream.open fs.stream.read fs.stream.close
 
 # A CR, a TAB and a newline as variables: dash has no $'...', and quotes alone cannot hold them in a
 # case pattern below.  This runs once, when the session file is sourced; shlibs.printf avoids a fork.
@@ -461,12 +462,12 @@ __net_tls_open_impl() {
 
   # ---- key schedule (TLS 1.3, SHA-256) ----
   data.array.repeat _to_zeros32 32 0 || return 2
-  crypto.hash.sha256 _to_empty_msg _to_empty_hash || return 1
+  crypto.hash.sha256.bytes _to_empty_msg _to_empty_hash || return 1
   __crypto_hash_hkdf_extract _to_zeros32 _to_zeros32 _to_early || return 1
   __crypto_hash_hkdf_label _to_early "derived" _to_empty_hash _to_derived 32 || return 1
   __crypto_hash_hkdf_extract _to_derived _to_shared _to_hssecret || return 1
 
-  crypto.hash.sha256 __TLS_TRANSCRIPT _to_thash || return 1
+  crypto.hash.sha256.bytes __TLS_TRANSCRIPT _to_thash || return 1
   __crypto_hash_hkdf_label _to_hssecret "c hs traffic" _to_thash _to_chs 32 || return 1
   __crypto_hash_hkdf_label _to_hssecret "s hs traffic" _to_thash _to_shs 32 || return 1
 
@@ -565,8 +566,8 @@ __net_tls_open_impl() {
             __net_tls_hs_fail 'invalid TLS Finished length' "$_to_fd"; return 1
           fi
           __crypto_hash_hkdf_label _to_shs 'finished' _to_empty_ctx _to_sfkey 32 || return 1
-          crypto.hash.sha256 __TLS_TRANSCRIPT _to_sfhash || return 1
-          crypto.hash.hmac _to_sfkey _to_sfhash _to_esf || return 1
+          crypto.hash.sha256.bytes __TLS_TRANSCRIPT _to_sfhash || return 1
+          crypto.hash.hmac.bytes _to_sfkey _to_sfhash _to_esf || return 1
           if ! data.bytes.eq_fast _to_esf _to_msgbody; then
             __net_tls_hs_fail 'server Finished verification failed' "$_to_fd"; return 1
           fi
@@ -581,7 +582,7 @@ __net_tls_open_impl() {
     done
   done
 
-  crypto.hash.sha256 __TLS_TRANSCRIPT _to_fthash || return 1
+  crypto.hash.sha256.bytes __TLS_TRANSCRIPT _to_fthash || return 1
 
   # ---- application secrets ----
   __crypto_hash_hkdf_label _to_hssecret "derived" _to_empty_hash _to_derived2 32 || return 1
@@ -595,7 +596,7 @@ __net_tls_open_impl() {
 
   # ---- client Finished ----
   __crypto_hash_hkdf_label _to_chs "finished" _to_empty_ctx _to_fkey 32 || return 1
-  crypto.hash.hmac _to_fkey _to_fthash _to_vdata || return 1
+  crypto.hash.hmac.bytes _to_fkey _to_fthash _to_vdata || return 1
   __net_tls_build_finished_msg _to_vdata _to_fmsg || return 1
   __net_tls_record_encrypt _to_chkey _to_chiv 0 _to_fmsg 22 _to_frec || return 1
   __net_tls_sendbytes "$_to_fd" _to_frec || { __net_tls_hs_fail 'failed writing Finished record' "$_to_fd"; return 1; }
@@ -719,6 +720,69 @@ __net_tls_need() {
   done
 }
 
+# The response goes to its file as it is parsed, and the request is read from its file a record at a
+# time (IO.md section 7.1), as in session.bash: __TLS_S_BUF holds a header block or a record.  Under
+# dash this matters most: every data.array.slice of the buffer costs one call per element, so a
+# buffer that held the whole response made each slice cost the response's size.
+
+# __net_tls_flush COUNT FILE   append the first COUNT bytes of __TLS_S_BUF to FILE and drop them from
+# the buffer; status 1 when FILE cannot be written
+__net_tls_flush() {
+  [ "$1" -gt 0 ] || return 0
+  data.array.local _tfl_out
+  data.array.slice __TLS_S_BUF 0 "$1" _tfl_out || return 1
+  data.array.slice __TLS_S_BUF "$1" '' __TLS_S_BUF || return 1
+  data.bytes.write _tfl_out >>"$2"
+}
+
+# __net_tls_stream COUNT FILE   the next COUNT bytes of the connection to FILE, a record at a time;
+# status 1 when the connection ends first, 2 when FILE cannot be written
+__net_tls_stream() {
+  local _tst_left=$1 _tst_k
+  while [ "$_tst_left" -gt 0 ]; do
+    data.array.length __TLS_S_BUF _tst_k
+    if [ "$_tst_k" -eq 0 ]; then
+      __net_tls_fill || return 1
+      data.array.length __TLS_S_BUF _tst_k
+    fi
+    [ "$_tst_k" -le "$_tst_left" ] || _tst_k=$_tst_left
+    __net_tls_flush "$_tst_k" "$2" || return 2
+    _tst_left=$((_tst_left - _tst_k))
+  done
+  return 0
+}
+
+# __net_tls_drain FILE   every byte until the connection ends to FILE; status 1 when FILE cannot be
+# written
+__net_tls_drain() {
+  local _tdr_n
+  while :; do
+    data.array.length __TLS_S_BUF _tdr_n
+    __net_tls_flush "$_tdr_n" "$1" || return 1
+    __net_tls_fill || return 0
+  done
+}
+
+# __net_tls_sendfile FILE   send the bytes of FILE as application data records, 16 KB read at a time
+# with fs.stream; status 1 with TLS_ERROR when FILE cannot be read or the connection fails
+__net_tls_sendfile() {
+  local _tsf_h _tsf_rc
+  data.array.local _tsf_piece _tsf_rec
+  fs.stream.open _tsf_h "$1" || { TLS_ERROR="cannot read $1"; return 1; }
+  while :; do
+    fs.stream.read _tsf_h 16384 _tsf_piece
+    _tsf_rc=$?
+    [ "$_tsf_rc" -eq 0 ] || break
+    __net_tls_record_encrypt __TLS_S_CKEY __TLS_S_CIV "$__TLS_S_CSEQ" _tsf_piece 23 _tsf_rec ||
+      { fs.stream.close _tsf_h; TLS_ERROR='failed encrypting application data'; return 1; }
+    __net_tls_sendbytes "$__TLS_S_FD" _tsf_rec ||
+      { fs.stream.close _tsf_h; TLS_ERROR='failed writing application data'; __TLS_S_EOF=1; return 1; }
+    __TLS_S_CSEQ=$((__TLS_S_CSEQ + 1))
+  done
+  fs.stream.close _tsf_h
+  [ "$_tsf_rc" -eq 1 ] || { TLS_ERROR="cannot read $1"; return 1; }
+}
+
 # __net_tls_no_ws STRING OUTVAR   STRING with spaces and tabs removed (chunk size lines)
 __net_tls_no_ws() {
   local _nw_s=$1 _nw_r= _nw_c
@@ -742,16 +806,14 @@ __net_tls_exchange_impl() {
   fi
   data.array.local _te_req _te_out
   local start=0 hend=0 status text lc ver len= chunked=0 close=0 keep=0
-  local end p size line rest crline digits n
-  data.bytes.read "$reqf" _te_req || { TLS_ERROR="cannot read $reqf"; return 1; }
-  __net_tls_send_impl _te_req || return 1
+  local end p size line rest crline digits n rc=0
+  : >"$respf" 2>/dev/null || { TLS_ERROR="cannot write $respf"; return 1; }
+  __net_tls_sendfile "$reqf" || return 1
   while :; do   # the header block; 1xx interim responses are kept and skipped
     if ! __net_tls_findcrlf "$start" 1; then
       data.array.length __TLS_S_BUF n
       if [ "$n" -eq 0 ]; then TLS_ERROR='the connection closed before a response'; return 1; fi
-      data.array.slice __TLS_S_BUF 0 '' _te_out || return 2
-      data.array.clear __TLS_S_BUF || return 2
-      data.bytes.write _te_out >"$respf"
+      __net_tls_flush "$n" "$respf" || { TLS_ERROR="cannot write $respf"; return 1; }
       return 0
     fi
     hend=$__net_tls_at
@@ -805,10 +867,12 @@ __net_tls_exchange_impl() {
   case $ver in
     http/1.0) [ "$keep" -eq 1 ] || close=1 ;;
   esac
+  # the header block is complete: it goes to the file, and from here offsets count from the body
+  __net_tls_flush "$hend" "$respf" || { TLS_ERROR="cannot write $respf"; return 1; }
   if [ "$head" -eq 1 ] || [ "$status" = 204 ] || [ "$status" = 304 ]; then
-    end=$hend
+    :
   elif [ "$chunked" -eq 1 ]; then
-    p=$hend
+    p=0
     while :; do
       __net_tls_findcrlf "$p" || { TLS_ERROR='the connection closed inside a chunked body'; return 1; }
       __net_tls_b2s __TLS_S_BUF "$p" $((__net_tls_at - 2)) line || return 1
@@ -828,22 +892,28 @@ __net_tls_exchange_impl() {
           __net_tls_findcrlf "$p" 1 || { TLS_ERROR='the connection closed inside the trailers'; return 1; }
           end=$__net_tls_at
         fi
+        __net_tls_flush "$end" "$respf" || { TLS_ERROR="cannot write $respf"; return 1; }
         break
       fi
-      p=$((p + size + 2))
-      __net_tls_need "$p" || { TLS_ERROR='the connection closed inside a chunked body'; return 1; }
+      # the size line, then the chunk and its CRLF straight to the file
+      __net_tls_flush "$p" "$respf" || { TLS_ERROR="cannot write $respf"; return 1; }
+      p=0
+      __net_tls_stream $((size + 2)) "$respf" || rc=$?
+      if [ "$rc" -ne 0 ]; then
+        if [ "$rc" -eq 2 ]; then TLS_ERROR="cannot write $respf"; else TLS_ERROR='the connection closed inside a chunked body'; fi
+        return 1
+      fi
     done
   elif [ -n "$len" ]; then
-    end=$((hend + len))
-    __net_tls_need "$end" || { TLS_ERROR='the connection closed inside the body'; return 1; }
+    __net_tls_stream "$len" "$respf" || rc=$?
+    if [ "$rc" -ne 0 ]; then
+      if [ "$rc" -eq 2 ]; then TLS_ERROR="cannot write $respf"; else TLS_ERROR='the connection closed inside the body'; fi
+      return 1
+    fi
   else   # the body ends with the connection
-    while __net_tls_fill; do :; done
-    data.array.length __TLS_S_BUF end
+    __net_tls_drain "$respf" || { TLS_ERROR="cannot write $respf"; return 1; }
     close=1
   fi
-  data.array.slice __TLS_S_BUF 0 "$end" _te_out || return 2
-  data.array.slice __TLS_S_BUF "$end" '' __TLS_S_BUF || return 2
-  data.bytes.write _te_out >"$respf" || { TLS_ERROR="cannot write $respf"; return 1; }
   [ "$close" -eq 1 ] || [ "$__TLS_S_EOF" -ne 0 ] || TLS_REUSABLE=1
   return 0
 }
@@ -930,7 +1000,7 @@ __net_tls_certificate_verify() {
       TLS_ERROR="unsupported TLS CertificateVerify signature scheme $_tcv_scheme"; return 1 ;;
   esac
   data.bytes.fromhex "$_tcv_h1" _tcv_k1 && data.bytes.fromhex "$_tcv_h2" _tcv_k2 || { TLS_ERROR='bad certificate key'; return 1; }
-  crypto.hash.sha256 "$_tcv_trans" _tcv_th || return 1
+  crypto.hash.sha256.bytes "$_tcv_trans" _tcv_th || return 1
   data.array.repeat _tcv_spaces 64 32 || return 2
   data.bytes.fromstr "$_tcv_s" _tcv_ctx || return 1
   data.array.clear _tcv_msg || return 2
@@ -938,10 +1008,10 @@ __net_tls_certificate_verify() {
   data.array.push _tcv_msg 0 || return 2
   data.array.concat _tcv_msg _tcv_th || return 2
   case $_tcv_scheme in
-    2052) crypto.hash.sha256 _tcv_msg _tcv_dg && crypto.sig.rsa_pss _tcv_k1 _tcv_k2 "$_tcv_sig" _tcv_dg ;;
-    1025) crypto.hash.sha256 _tcv_msg _tcv_dg && crypto.sig.rsa_pkcs1 _tcv_k1 _tcv_k2 "$_tcv_sig" _tcv_dg ;;
-    1027) crypto.hash.sha256 _tcv_msg _tcv_dg && crypto.sig.ecdsa _tcv_k1 _tcv_k2 "$_tcv_sig" _tcv_dg ;;
-    1283) crypto.hash.sha384 _tcv_msg _tcv_dg && crypto.sig.ecdsa _tcv_k1 _tcv_k2 "$_tcv_sig" _tcv_dg ;;
+    2052) crypto.hash.sha256.bytes _tcv_msg _tcv_dg && crypto.sig.rsa_pss _tcv_k1 _tcv_k2 "$_tcv_sig" _tcv_dg ;;
+    1025) crypto.hash.sha256.bytes _tcv_msg _tcv_dg && crypto.sig.rsa_pkcs1 _tcv_k1 _tcv_k2 "$_tcv_sig" _tcv_dg ;;
+    1027) crypto.hash.sha256.bytes _tcv_msg _tcv_dg && crypto.sig.ecdsa _tcv_k1 _tcv_k2 "$_tcv_sig" _tcv_dg ;;
+    1283) crypto.hash.sha384.bytes _tcv_msg _tcv_dg && crypto.sig.ecdsa _tcv_k1 _tcv_k2 "$_tcv_sig" _tcv_dg ;;
   esac || { TLS_ERROR='CertificateVerify signature failed'; return 1; }
 }
 

@@ -6,6 +6,8 @@
 
 teardown() { net.tls.close; servers_stop; }
 body() { cmd.cat resp | sed '1,/^\r$/d'; }
+# bodyof: the bytes of resp after its header block, in got (binary: not through sed)
+bodyof() { python3 -c 'import sys; sys.stdout.buffer.write(sys.stdin.buffer.read().split(b"\r\n\r\n",1)[1])' <resp >got; }
 
 test_no_connection() {
     only_pure || return 0
@@ -31,6 +33,35 @@ test_no_connection() {
 only_pure || return 0
 net.tls.close
 : >req; net.tls.exchange req resp; assert_eq 1 $?; assert_eq 'no open TLS connection' "$TLS_ERROR"
+}
+# Bodies larger than one record (16 KB) go to the file as they come (IO.md 7.1): with a length, chunked
+# with chunks that span records, until the connection ends, and a request body sent in several records.
+test_large_bodies() {
+only_pure || return 0
+[ "$TEST_SHELL" = sh ] && { skip_on sh 'a 16 KB record costs seconds of data.array copies under dash'; return 0; }
+ka_ready || { skip_on "$TEST_SHELL" "openssl and python3 are needed for the test server" && return 0; }
+python3 -c 'import sys; sys.stdout.buffer.write(bytes(i % 251 for i in range(50000)))' >all
+head -c 40000 all >want40; cp all want50
+net.tls.open 127.0.0.1 "$HTTPS_PORT" localhost '' 1; assert_eq 0 $? "$TLS_ERROR"
+rq GET /big; net.tls.exchange req resp; assert_eq 0 $? "$TLS_ERROR"
+bodyof; assert_ok 'cmp -s want40 got' "40000 bytes with a length"
+assert_eq 1 "$TLS_REUSABLE"
+rq GET /big-chunked; net.tls.exchange req resp; assert_eq 0 $? "$TLS_ERROR"
+assert_eq "$(printf '0\r\n\r\n')" "$(tail -c 5 resp)" "the response ends at the last chunk"
+python3 -c 'import sys; d=sys.stdin.buffer.read().split(b"\r\n\r\n",1)[1]; o=b""
+while True:
+    l,d=d.split(b"\r\n",1); n=int(l,16)
+    if n==0: break
+    o+=d[:n]; d=d[n+2:]
+sys.stdout.buffer.write(o)' <resp >got
+assert_ok 'cmp -s want50 got' "50000 bytes in chunks of 20000 and 30000"
+head -c 40000 /dev/zero | tr '\000' a >big; { printf 'POST /echo HTTP/1.1\r\nHost: localhost\r\nContent-Length: 40000\r\n\r\n'; cat big; } >req
+net.tls.exchange req resp; assert_eq 0 $? "$TLS_ERROR"
+assert_contains "$(body)" 'content-length=40000' "a request body in three records"
+assert_contains "$(body)" "body=$(cat big)"
+rq GET /big-close; net.tls.exchange req resp; assert_eq 0 $? "$TLS_ERROR"
+bodyof; assert_ok 'cmp -s want40 got' "40000 bytes until the connection ends"
+assert_eq 0 "$TLS_REUSABLE"
 }
 test_bad_arguments() { assert_rc 2 'net.tls.exchange req'; }
 

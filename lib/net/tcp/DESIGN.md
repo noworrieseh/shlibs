@@ -9,12 +9,12 @@ that talks to a server. Adapted from bashcurl's `bash_net.sh`, which was bash-on
 | `net.tcp.open HOST PORT FDVAR` | open a TCP connection; its descriptor in FDVAR. Status 1 connect failed, 2 bad arguments or a missing connector | default fails (2); `.bash` `exec {fd}<>/dev/tcp` (bash 3.2: the first free fd from 10, with `eval`); `.zsh` `ztcp`; `.sh` a two-FIFO connector handle (below) |
 | `net.tcp.close FD` | close a descriptor from `net.tcp.open` | default `eval "exec N>&-"`; `.bash` `exec {fd}>&-`; `.zsh` `ztcp -c`; `.sh` closes both FIFO ends, drains, stops the helper and removes its files |
 | `net.tcp.send FD STRING`, `net.tcp.sendfile FD FILE`, `net.tcp.sendbytes FD ARRAY` | write a string, a file (`cmd.cat`) or a byte array (`data.bytes.write`) | default only; `.sh` writes to the handle's WFD |
-| `net.tcp.recv FD COUNT ARRAY` | exactly COUNT bytes, NULs included, into a byte array; status 1 at end of stream | default `dd bs=1` and `od`; `.bash` `read -r -d '' -n`; `.zsh` `read -k`, then one printf for all the bytes (a loop appending to a string took 1.7 s for 16 KB, the printf 10 ms); `.sh` reads the handle's RFD with `od -N` (one process rather than `dd|od`) |
+| `net.tcp.recv FD COUNT ARRAY` | exactly COUNT bytes, NULs included, into a byte array; status 1 at end of stream (the array untouched) | one default for every shell: `io.fd.readwords` (lib/io: `read -n` in bash up to 256 bytes, `read -k` in zsh up to 16384, `dd \| od` above and in sh), then one `str.words` only when all COUNT came; `.sh` resolves the handle to its RFD first |
 | `net.tcp.capture [-d DL] [-e ERRVAR] FD FILE` | copy everything until the peer closes to FILE | default `cmd.cat` (under the watchdog with `-d`); `.bash` a `read -t` loop; `.sh` reads the handle's RFD |
 | `net.tcp.exchange [-c CT] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | connect, send the file REQ, save the whole reply in RESP | default `net.tcp.tool`'s program; `.bash` `/dev/tcp` (a coproc worker when there are limits); `.zsh` `ztcp`, or `net.tcp.tool`'s program when there are limits |
-| `net.tcp.recvfile FD COUNT FILE` | append exactly COUNT bytes from FD to FILE, nothing past them (HTTP bodies) | default `dd bs=N count=1` until all came (3 to 5 ms a read); `.bash` `read -r -d '' -n` up to 4 KB (1.3 us a byte, no process), `dd` above; `.zsh` `read -k`, 64 KB at a time |
+| `net.tcp.recvfile FD COUNT FILE` | append exactly COUNT bytes from FD to FILE, nothing past them (HTTP bodies) | one default: `io.fd.copy FD COUNT GOT >>FILE` (lib/io: `read -n` in bash up to 4 KB, `read -k` in zsh, `dd` 64 KB at a time above and in sh); status 1 unless GOT is COUNT |
 | `net.tcp.write FD TEXT [FILE]` | TEXT, then FILE's bytes, to FD in one subshell that ignores SIGPIPE: a closed peer is status 1, not the end of the script | every shell |
-| `net.tcp.helper.open [-c] PREFIX HANDLEVAR COMMAND...` / `.alive HANDLE` / `.close [-d] HANDLE` | a connection through a helper program (nc, ncat, socat, openssl s_client) between the FIFOs PREFIX.in and PREFIX.out: "RFD WFD PID PREFIX"; `-c` checks that it connected, `close -d` drains and removes the files. net.tcp.open in sh is this | every shell (`fs.fd`) |
+| `net.tcp.helper.open [-c] PREFIX HANDLEVAR COMMAND...` / `.alive HANDLE` / `.close [-d] HANDLE` | a connection through a helper program (nc, ncat, socat, openssl s_client) between the FIFOs PREFIX.in and PREFIX.out: "RFD WFD PID PREFIX"; `-c` checks that it connected, `close -d` drains and removes the files. net.tcp.open in sh is this | every shell (`io.fd`) |
 | `net.tcp.watchdog.start PID SECONDS FLAGFILE VAR` / `.stop HANDLE` | after SECONDS, create FLAGFILE and kill PID (a helper's supervisor); VAR gets a handle, "WATCHPID SLEEPPIDFILE" | every shell |
 | `net.tcp.tool [-c SECS] HOST PORT OUTVAR` | the command that connects (stdin to the connection, the connection to stdout), as quoted words for `eval "set -- $OUTVAR"`; `TCP_ERROR` when none is installed | default only: `nc`, `ncat` or `socat`, by the setting `net.tcp.tool` (below) |
 | `net.tcp.sleepsecs SECONDS [OUTVAR]` | SECONDS as an operand this system's `sleep` takes: unchanged, or rounded up to whole seconds where `sleep` takes no fractions | default only (one `sleep 0.01`, once per shell) |
@@ -68,7 +68,9 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   variables and take function names as commands, so they are not public API. A module that uses them
   imports `net.tcp.deadline` (directly, or through `net.http.client`). Rename them only together with those callers.
 - **`recv` reads exactly COUNT bytes**, so a TLS record reader can take a header and then its body
-  from the same socket. The portable default uses `dd bs=1` because it is the only way not to read
+  from the same socket. Since IO.md stage 2 the read itself is lib/io's (`io.fd.readwords`, whose rules
+  are in lib/io/DESIGN.md) and what follows is its history. The bash builtin had no size switch, so a
+  16 KB TLS record cost 2.6 s to read in bash on macOS; it costs about 15 ms now. The portable default uses `dd bs=1` because it is the only way not to read
   ahead into the next record. `recv.sh` (the dash FIFO handle) reads with `dd bs=K count=1`, one
   `read(2)` of at most the K bytes still wanted, repeated when a pipe returns fewer; usually one `dd|od`
   pair per call, about 2.7 ms under dash whatever COUNT is up to 4 KB. It used `od -N COUNT` (1.85 ms),
@@ -114,7 +116,7 @@ net.http.requests' `nc` and `openssl` connections (net.tls.opensslopen) are all 
   On TERM it ends COMMAND and waits for it, so after `close` has waited for the supervisor no one holds
   the FIFOs. It execs `sh`: a zsh subshell that ends with `exit` would run the script's zshexit hooks.
 - **The open order**: COMMAND opens `in` to read, then `out` to write, and each open waits for the other
-  side, so `open` opens WFD on `in`, then RFD on `out` (`fs.fd.open`: 3..9 in dash).
+  side, so `open` opens WFD on `in`, then RFD on `out` (`io.fd.open`: 3..9 in dash).
 - **`-c`, the connect check** (net.tcp.open in sh): after a fixed 30 ms (a program about to fail is still
   alive if probed at once), a nonzero PREFIX.status is a refusal and the open fails; a running program,
   or one that exited 0 (a connection the peer closed at once, whose data is still in the FIFO), is a
@@ -128,7 +130,7 @@ net.http.requests' `nc` and `openssl` connections (net.tls.opensslopen) are all 
   itself, so a server waiting for EOF writes its reply and a TLS close_notify gets through; then it ends
   it and removes PREFIX's files, and PREFIX itself when it is a directory (net.tcp.open's own, one per
   connection).
-- **`alive`** is the supervisor's pid and "a read would block" (`fs.fd.ready`): a peer that closed an idle
+- **`alive`** is the supervisor's pid and "a read would block" (`io.fd.ready`): a peer that closed an idle
   connection, or sent what nobody asked for, makes it unusable. bash 3.2 and sh cannot tell the second.
 - **Watchdogs are stopped with SIGKILL**, not TERM and a trap: a caller that traps TERM (the test harness
   does) hands its handler to the forked child until it execs `sh`, and a TERM that arrives in that moment

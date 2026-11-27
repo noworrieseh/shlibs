@@ -1,0 +1,45 @@
+shlibs.import data.array.map data.array.local
+
+# io.each READER HANDLE COUNT CALLBACK [ARG...]   read a source a chunk at a time and hand each chunk
+# to CALLBACK: READER HANDLE COUNT CHUNK, then CALLBACK ARG... CHUNK, until the reader ends.  CHUNK is
+# the name of a byte array (lib/data/bytes) that io.each owns; the callback reads it and must not keep
+# the name.  READER is any function with the readers' contract (lib/io/DESIGN.md): fs.stream.read
+# (HANDLE a handle variable's name), io.fd.read (HANDLE a descriptor), or your own, returning 0 with
+# bytes, 1 at the end, 3 when the source failed.  The output-style name comes last, so
+# crypto.hash.sha256.update STATEVAR CHUNK is a callback with ARG = the state's name.
+#
+# READER and CALLBACK are function names, called as data.array.map calls its FUNC: aliases are not
+# expanded when a name is called from a variable, so a dotted public name a.b.c is called as its
+# function __a_b_c (__data_array_map_func), any other name as it is.
+#
+# Status: 0 at a clean end (the reader returned 1); 3 when the reader returned 3 (or anything else but
+# 0, 1 and 2): the source failed or changed, do not trust what was computed; 2 for fewer than four
+# arguments, a bad COUNT or name, or a reader that returned 2; 4 when the callback returned non-zero
+# (the loop stops there; a caller that needs the callback's own status keeps it in a variable it
+# passes in ARG).  A while loop cannot tell these apart, because its status is its body's
+# (lib/fs/stream/DESIGN.md), which is why this function exists.
+#
+# The chunk array is local to the call in bash and zsh; in sh (no arrays) it is one global emptied on
+# each call, so a callback must not itself call io.each there.
+__io_each() {
+    [ $# -ge 4 ] || return 2
+    case $3 in ''|*[!0123456789]*) return 2 ;; esac
+    local __io_e_r __io_e_c __io_e_h=$2 __io_e_n=$3 __io_e_rc
+    __data_array_map_func "$1" || return 2
+    __io_e_r=$__data_array_map_f
+    __data_array_map_func "$4" || return 2
+    __io_e_c=$__data_array_map_f
+    shift 4
+    data.array.local __io_e_chunk
+    while :; do
+        "$__io_e_r" "$__io_e_h" "$__io_e_n" __io_e_chunk
+        __io_e_rc=$?
+        case $__io_e_rc in
+            0) ;;
+            1) return 0 ;;
+            2) return 2 ;;
+            *) return 3 ;;
+        esac
+        "$__io_e_c" "$@" __io_e_chunk || return 4
+    done
+}

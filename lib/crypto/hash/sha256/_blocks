@@ -1,0 +1,47 @@
+
+# crypto.hash.sha256._blocks: the SHA-256 compression, shared by crypto.hash.sha256.update and .final.
+# bash (3.2 and later; one arithmetic command per round, words masked to 32 bits and rotated by doubling
+# them: X = x | x<<32, rotr(x,n) is the low 32 bits of X>>n): the round constants, the per-round
+# expressions and __crypto_hash_sha256_blocks.  _blocks.zsh and _blocks.sh generate one expression
+# for a whole block instead (see lib/crypto/DESIGN.md).  Each arithmetic command ends in ",1": a
+# "((...))" whose value is 0 has status 1, which would end a script running under set -e.
+
+__CRYPTO_HASH_SHA256_K=(
+  0x428a2f98 0x71374491 0xb5c0fbcf 0xe9b5dba5 0x3956c25b 0x59f111f1 0x923f82a4 0xab1c5ed5
+  0xd807aa98 0x12835b01 0x243185be 0x550c7dc3 0x72be5d74 0x80deb1fe 0x9bdc06a7 0xc19bf174
+  0xe49b69c1 0xefbe4786 0x0fc19dc6 0x240ca1cc 0x2de92c6f 0x4a7484aa 0x5cb0a9dc 0x76f988da
+  0x983e5152 0xa831c66d 0xb00327c8 0xbf597fc7 0xc6e00bf3 0xd5a79147 0x06ca6351 0x14292967
+  0x27b70a85 0x2e1b2138 0x4d2c6dfc 0x53380d13 0x650a7354 0x766a0abb 0x81c2c92e 0x92722c85
+  0xa2bfe8a1 0xa81a664b 0xc24b8b70 0xc76c51a3 0xd192e819 0xd6990624 0xf40e3585 0x106aa070
+  0x19a4c116 0x1e376c08 0x2748774c 0x34b0bcb5 0x391c0cb3 0x4ed8aa4a 0x5b9cca4f 0x682e6ff3
+  0x748f82ee 0x78a5636f 0x84c87814 0x8cc70208 0x90befffa 0xa4506ceb 0xbef9a3f7 0xc67178f2
+)
+
+__CRYPTO_HASH_SHA256_SCHED="_x=_w[_i-15],_y=_w[_i-2],_X=_x|_x<<32,_Y=_y|_y<<32,\
+_w[_i]=_w[_i-16]+_w[_i-7]+((_X>>7^_X>>18)&$((0xffffffff))^_x>>3)+((_Y>>17^_Y>>19)&$((0xffffffff))^_y>>10)&$((0xffffffff))"
+
+__CRYPTO_HASH_SHA256_ROUND="_X=_e|_e<<32,\
+_t=_h+__CRYPTO_HASH_SHA256_K[_i]+_w[_i]+(_g^_e&(_f^_g))+((_X>>6^_X>>11^_X>>25)&$((0xffffffff))),\
+_h=_g,_g=_f,_f=_e,_e=_d+_t&$((0xffffffff)),_d=_c,_c=_b,_b=_a,_X=_b|_b<<32,\
+_a=_t+(_b&_c|_d&(_b|_c))+((_X>>2^_X>>13^_X>>22)&$((0xffffffff)))&$((0xffffffff)),1"
+
+# __crypto_hash_sha256_blocks   compress every whole 64-byte block of _m (a native array of the
+# caller) into _H (the caller's array of eight words); a partial last block is left for the caller.
+# Dynamic scope: the callers below and sha256.bash declare _m and _H.  Every local starts with "_" so
+# that none can shadow a caller's array name.
+__crypto_hash_sha256_blocks() {
+  local _i _j _n _o _t _x _y _X _Y _a _b _c _d _e _f _g _h
+  local -a _w
+  _w=()
+  for ((_o = 0, _n = ${#_m[@]} / 64 * 64; _o < _n; _o += 64)); do
+    ((_a=_H[0], _b=_H[1], _c=_H[2], _d=_H[3], _e=_H[4], _f=_H[5], _g=_H[6], _h=_H[7], 1))
+    for ((_i = 0, _j = _o; _i < 16; _i++, _j += 4)); do
+      ((_w[_i]=_m[_j]<<24|_m[_j+1]<<16|_m[_j+2]<<8|_m[_j+3], __CRYPTO_HASH_SHA256_ROUND))
+    done
+    for ((; _i < 64; _i++)); do
+      ((__CRYPTO_HASH_SHA256_SCHED, __CRYPTO_HASH_SHA256_ROUND))
+    done
+    ((_H[0]=_H[0]+_a&0xffffffff, _H[1]=_H[1]+_b&0xffffffff, _H[2]=_H[2]+_c&0xffffffff, _H[3]=_H[3]+_d&0xffffffff,
+      _H[4]=_H[4]+_e&0xffffffff, _H[5]=_H[5]+_f&0xffffffff, _H[6]=_H[6]+_g&0xffffffff, _H[7]=_H[7]+_h&0xffffffff, 1))
+  done
+}

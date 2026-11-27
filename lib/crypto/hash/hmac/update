@@ -1,0 +1,21 @@
+shlibs.import data.array.isarray
+shlibs.import crypto.hash.sha256.update
+
+# crypto.hash.hmac.update STATEVAR ARRAYVAR   absorb the bytes of the byte array ARRAYVAR into the
+# incremental HMAC in STATEVAR (from crypto.hash.hmac.init): the inner SHA-256's update.  Written for
+# io.each (STATEVAR is the callback's ARG, the chunk comes last).  Status 0; 2 for a bad name, an
+# ARRAYVAR that is not a byte array, or a STATEVAR that holds no HMAC state (a spent one included).
+#
+# Every shell (one portable file).
+__crypto_hash_hmac_update() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    data.array.isarray "$2" || return 2
+    local __chu_t __chu_in __chu_op
+    eval "__chu_t=\${$1-}"
+    case $__chu_t in */*) ;; *) return 2 ;; esac
+    __chu_in=${__chu_t%%/*} __chu_op=${__chu_t#*/}
+    case $__chu_op in ''|*[!0123456789\ ]*) return 2 ;; esac
+    crypto.hash.sha256.update __chu_in "$2" || return 2
+    eval "$1=\"\$__chu_in/\$__chu_op\""
+}

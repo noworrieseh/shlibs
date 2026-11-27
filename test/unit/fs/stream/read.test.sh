@@ -158,3 +158,24 @@ test_perf() {
     esac
     assert_perf "$_budget" 20 'h="0 64 $PWD/p"; fs.stream.read h 64 A' 'one 64-byte chunk'
 }
+
+# A chunk far into a file costs what one at the start costs: dd skip seeks, where BSD od -j reads and
+# discards up to the offset (about 140 ms for 8 MB on macOS; IO.md section 4.4).
+test_perf_far_chunk() {
+    dd if=/dev/zero of=big bs=1048576 count=8 2>/dev/null
+    data.array.local A
+    # a dd, an od and str.words of 8 KB.  sh: str.words into a data.array costs about 90 ms for 8 KB under
+    # dash (one variable per byte), so the seek is checked by the other shells (the same dd and od).
+    case $TEST_SHELL in sh) _budget=500000 ;; *) _budget=25000 ;; esac
+    assert_perf "$_budget" 5 'h="8380416 8388608 $PWD/big"; fs.stream.read h 8192 A' 'the last 8 KB of 8 MB'
+}
+# An offset that is not a multiple of COUNT takes od -j; the bytes must be the same either way.
+test_unaligned_offset() {
+    data.array.local A
+    head -c 3000 /dev/urandom >f
+    h="1001 3000 $PWD/f"; fs.stream.read h 500 A; assert_eq 0 $?
+    data.array.join A ' ' got
+    data.array.local W; str.words "$(dd bs=1 skip=1001 count=500 <f 2>/dev/null | od -An -v -tu1)" W
+    data.array.join W ' ' want
+    assert_eq "$want" "$got"
+}

@@ -1,9 +1,9 @@
-shlibs.import fs.fd.ready
+shlibs.import io.fd.ready
 
 # net.tcp.helper.alive HANDLE   status 0 when the connection HANDLE (net.tcp.helper.open) can carry
 # another request: its helper still runs and a read would block (nothing has come that nobody asked
 # for, and the peer has not closed it).  A shell that cannot tell whether a read would block (bash
-# 3.2, sh: fs.fd.ready) only checks the helper.  1 when it cannot, 2 for a bad HANDLE.
+# 3.2, sh: io.fd.ready) only checks the helper.  1 when it cannot, 2 for a bad HANDLE.
 __net_tcp_helper_alive() {
     local __nthA_r __nthA_w __nthA_p __nthA_x
     read -r __nthA_r __nthA_w __nthA_p __nthA_x <<__NTHA_EOF__
@@ -11,5 +11,5 @@ $1
 __NTHA_EOF__
     case $__nthA_r:$__nthA_p in *[!0123456789:]*|:*|*:) return 2 ;; esac
     kill -0 "$__nthA_p" 2>/dev/null || return 1
-    ! fs.fd.ready "$__nthA_r"
+    ! io.fd.ready "$__nthA_r"
 }

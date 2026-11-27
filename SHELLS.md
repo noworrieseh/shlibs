@@ -159,7 +159,7 @@ What dash does not have:
 - a comma operator in arithmetic, or evaluation of an expression held in a variable:
   `$((1,2))` is a syntax error and `x='a=1,b=2,3'; $((x))` fails. Dash does accept `?:` and compound
   assignment inside one `$(( ))`. Generated hot loops use a string of semicolon-separated assignments
-  and one `eval` instead (`lib/crypto/hash/sha256.sh`);
+  and one `eval` instead (`lib/crypto/hash/sha256/_blocks.sh`);
 - a way to tell a sourced file from the script that sourced it. A script sets `SHLIBS_SOURCED=1`
   before `. PATH/shlibs`; otherwise the loader treats files named `shlibs`, `curl` or `wget` as
   commands, and checks any other `$0` against the real script with `-ef` so a link with any name

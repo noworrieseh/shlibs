@@ -1,6 +1,6 @@
 # import: net.http.message.read
 # import: data.map
-# import: fs.fd
+# import: io.fd
 
 crlf() { # each line of TEXT ended by CRLF
     local l
@@ -10,10 +10,10 @@ EOT
 }
 rd() { # METHOD FILE: read the response in FILE into R and body
     data.map.global R 2>/dev/null || data.map.clear R
-    fs.fd.open fd r "$2"
+    io.fd.open fd r "$2"
     net.http.message.read "$fd" "$1" R body err; rc=$?
     IFS= read -r rest <&"$fd"
-    fs.fd.close "$fd"
+    io.fd.close "$fd"
     return "$rc"
 }
 g() { data.map.get R "$1" v; }

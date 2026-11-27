@@ -93,7 +93,7 @@ set), the proxy choice (`net.http.proxy.pick`), the background
 certificate checks and the chain cache (`net.tls.check`, on the session's `SESSION__tls`), kept s_client
 connections (`net.tls.opensslopen`) and their connect limit (`net.tls.handshakewatch`), exact reads
 (`net.tcp.recvfile`), writes that survive a closed peer (`net.tcp.write`), helper connections between
-FIFOs (`net.tcp.helper`), time-limit watchdogs (`net.tcp.watchdog`), descriptors (`fs.fd`) and the
+FIFOs (`net.tcp.helper`), time-limit watchdogs (`net.tcp.watchdog`), descriptors (`io.fd`) and the
 process's private directory (`fs.file.tmpdir shlibs-requests`). Their DESIGN.md files say how each works
 in each shell; this one says how requests puts them together.
 
@@ -141,7 +141,7 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
 - **Reading a response without reading past it** is what makes a second request possible:
   `net.http.message.read`, whose exact body reads are `net.tcp.recvfile` (`dd` in sh, `read -n` up to 4 KB
   in bash, `read -k` in zsh; lib/net/tcp/DESIGN.md). net.http.client now reads its saved responses with it too.
-- **Is the kept connection still there?** Before reusing one, `__net_http_requests_conn_alive` (net.tcp.helper.alive, fs.fd.ready) asks whether
+- **Is the kept connection still there?** Before reusing one, `__net_http_requests_conn_alive` (net.tcp.helper.alive, io.fd.ready) asks whether
   its helper is alive and whether a read would not block while it is idle (the peer closed it, or sent
   what nobody asked for): `read -t 0` in bash 4.1+, `zselect` in zsh. bash 3.2 and sh cannot tell; there,
   and when a server closes it at the moment the request goes out, a request that gets no byte of reply

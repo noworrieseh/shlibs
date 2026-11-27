@@ -1,0 +1,43 @@
+
+# io.fd.readwords FD COUNT OUTVAR [GOTVAR]   read up to COUNT bytes, NULs included, from the descriptor
+# FD, as text: their decimal values (0 to 255) one space apart, on one line, in OUTVAR.  GOTVAR, when given,
+# receives how many came.  The same read as io.fd.read, which is this and one str.words into an array;
+# use this where the bytes are wanted as words (set -- $words in sh code, as lib/crypto/hash's .sh
+# files take them) or put in an array only when complete (net.tcp.recv).  It blocks until COUNT bytes
+# have come or the source ends, so fewer than COUNT means the end, and it never takes a byte past
+# COUNT from the descriptor (lib/io/DESIGN.md, "Never read ahead").
+# Status 0 when at least one byte came (or COUNT is 0: OUTVAR empty); 1 at the end, nothing read,
+# OUTVAR empty; 2 for a bad FD, COUNT or name.
+#
+# Portable default (sh, and bash or zsh above their size limits): dd bs=K count=1 makes one read(2) of
+# at most the K bytes still wanted and od prints them; on a pipe one read may return fewer, so it
+# repeats until COUNT or a read of 0 bytes.  Never od on the descriptor itself: BSD od reads ahead
+# through stdio (it took all 100 bytes of a pipe for od -N 10, IO.md 4.4).  Usually one dd | od pair,
+# about 3 ms.  readwords.bash uses read -n up to 256 bytes, readwords.zsh read -k up to 16384.
+__io_fd_readwords() {
+    [ $# -eq 3 ] || [ $# -eq 4 ] || return 2
+    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    case $2 in ''|*[!0123456789]*) return 2 ;; esac
+    shlibs.isvarname "$3" || return 2
+    [ $# -eq 3 ] || shlibs.isvarname "$4" || return 2
+    __io_fd_readwords_dd "$@"
+}
+
+# __io_fd_readwords_dd FD COUNT OUTVAR [GOTVAR]   the dd loop, for checked arguments (readwords.bash
+# calls it above 256 bytes)
+__io_fd_readwords_dd() {
+    local IFS=' 	
+' __io_fr_n __io_fr_got=0 __io_fr_l __io_fr_all= __io_fr_fd=$1 __io_fr_out=$3 __io_fr_cnt=${4-}
+    __io_fr_n=${2#"${2%%[!0]*}"}
+    __io_fr_n=${__io_fr_n:-0}
+    while [ "$__io_fr_got" -lt "$__io_fr_n" ]; do
+        __io_fr_l=$(dd bs=$((__io_fr_n - __io_fr_got)) count=1 <&"$__io_fr_fd" 2>/dev/null | LC_ALL=C od -An -v -tu1)
+        set -- $__io_fr_l
+        [ $# -gt 0 ] || break
+        __io_fr_got=$((__io_fr_got + $#))
+        __io_fr_all="$__io_fr_all $*"                  # one space apart: od prints 16 a line
+    done
+    eval "$__io_fr_out=\${__io_fr_all# }"
+    [ -z "$__io_fr_cnt" ] || eval "$__io_fr_cnt=\$__io_fr_got"
+    [ "$__io_fr_got" -gt 0 ] || [ "$__io_fr_n" -eq 0 ]
+}

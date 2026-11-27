@@ -1,0 +1,28 @@
+shlibs.import data.array.isarray
+shlibs.import data.array.local data.array.length data.array.concat str.words
+shlibs.import crypto.hash.sha256.bytes crypto.hash.sha256.final
+
+# crypto.hash.hmac.final STATEVAR OUT   finish the incremental HMAC-SHA256 in STATEVAR: the inner hash's
+# digest, then SHA-256 of the key XOR opad followed by it, the 32-byte MAC in the byte array OUT (a
+# data.array, replaced).  The state is spent: STATEVAR is emptied.  Status 0; 2 for a bad name, an OUT
+# that is not a data.array, or a STATEVAR that holds no HMAC state.
+#
+# Every shell (one portable file).
+__crypto_hash_hmac_final() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$1" "$2" || return 2
+    data.array.isarray "$2" || return 2
+    data.array.local __chf_ih __chf_om
+    local __chf_t __chf_in __chf_op __chf_n
+    eval "__chf_t=\${$1-}"
+    case $__chf_t in */*) ;; *) return 2 ;; esac
+    __chf_in=${__chf_t%%/*} __chf_op=${__chf_t#*/}
+    case $__chf_op in ''|*[!0123456789\ ]*) return 2 ;; esac
+    str.words "$__chf_op" __chf_om
+    data.array.length __chf_om __chf_n
+    [ "$__chf_n" -eq 64 ] || return 2
+    crypto.hash.sha256.final __chf_in __chf_ih || return 2
+    data.array.concat __chf_om __chf_ih || return 2
+    crypto.hash.sha256.bytes __chf_om "$2" || return 2
+    eval "$1="
+}

@@ -6,11 +6,11 @@ shlibs.import data.array.isarray
 #if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hash/hkdf"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.hash.hmac data.bytes.fromstr data.array.length data.array.fill data.array.push data.array.slice data.array.local
+shlibs.import crypto.hash.hmac.bytes data.bytes.fromstr data.array.length data.array.fill data.array.push data.array.slice data.array.local
 
 __crypto_hash_hkdf_extract() { # SALT IKM OUT
   local -n _he_salt=$1 _he_ikm=$2 _he_out=$3
-  crypto.hash.hmac _he_salt _he_ikm _he_out
+  crypto.hash.hmac.bytes _he_salt _he_ikm _he_out
 }
 
 __crypto_hash_hkdf_expand() { # PRK INFO OUT LEN
@@ -24,7 +24,7 @@ __crypto_hash_hkdf_expand() { # PRK INFO OUT LEN
     data.array.length result _ex_n || return 2
     (( _ex_n < len )) || break
     data.array.fill block "${t[@]}" "${_ex_info[@]}" "$counter" || return 2
-    crypto.hash.hmac _ex_prk block th || return 1
+    crypto.hash.hmac.bytes _ex_prk block th || return 1
     data.array.fill t "${th[@]}" || return 2
     data.array.push result "${th[@]}" || return 2   # a failure here would loop forever
     counter=$((counter + 1))

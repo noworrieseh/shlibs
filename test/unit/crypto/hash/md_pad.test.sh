@@ -90,7 +90,24 @@ test_sha384_padding() {
     assert_eq 800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000380 "$(hx P)"
 }
 
+# TOTALBYTES: the array holds the last partial block of a longer message (crypto.hash.sha256.final).
+# The zeros fill the array's own block; only the length field says the whole length.
+test_total_bytes() {
+    data.array.local M P
+    native_a M 3
+    crypto.hash.md_pad M 64 8 67
+    sync_proxy M
+    data.array.length M n; assert_eq 64 "$n" "one block, as for 3 bytes"
+    data.array.slice M 56 8 P; assert_eq 0000000000000218 "$(hx P)" "67 bytes: 536 bits"
+    native_a M 0
+    crypto.hash.md_pad M 64 8 0128
+    sync_proxy M
+    data.array.slice M 56 8 P; assert_eq 0000000000000400 "$(hx P)" "leading zeros: decimal 128, not octal"
+}
+
 test_bad_arguments() {
+    assert_rc 2 "crypto.hash.md_pad M 64 8 x"
+    assert_rc 2 "crypto.hash.md_pad M 64 8 1 2"
     assert_rc 2 "crypto.hash.md_pad M"
     assert_rc 2 "crypto.hash.md_pad M 64"
     assert_rc 2 "crypto.hash.md_pad 'bad name' 64 8"

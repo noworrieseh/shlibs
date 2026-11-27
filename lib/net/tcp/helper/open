@@ -1,4 +1,4 @@
-shlibs.import fs.fd.open fs.fd.close net.tcp.sleepsecs
+shlibs.import io.fd.open io.fd.close net.tcp.sleepsecs
 
 # net.tcp.helper.open [-c] PREFIX HANDLEVAR COMMAND...   run COMMAND as a connection: in the background,
 # its stdin read from the FIFO PREFIX.in, its stdout written to the FIFO PREFIX.out, its stderr to
@@ -53,10 +53,10 @@ __net_tcp_helper_open() {
             exit $rc' shlibs-tcp-helper "$__nthO_p" "$$" "$@"
     ) </dev/null >/dev/null 2>&1 &
     __nthO_pid=$!
-    if ! fs.fd.open __nthO_w w "$__nthO_p.in" || ! fs.fd.open __nthO_r r "$__nthO_p.out"; then
+    if ! io.fd.open __nthO_w w "$__nthO_p.in" || ! io.fd.open __nthO_r r "$__nthO_p.out"; then
         kill "$__nthO_pid" 2>/dev/null
         wait "$__nthO_pid" 2>/dev/null
-        [ -z "$__nthO_w" ] || fs.fd.close "$__nthO_w"
+        [ -z "$__nthO_w" ] || io.fd.close "$__nthO_w"
         return 1
     fi
     if [ "$__nthO_c" = 1 ]; then
@@ -71,8 +71,8 @@ __net_tcp_helper_open() {
             [ -z "$__nthO_x" ] || ! kill -0 "$__nthO_x" 2>/dev/null || __nthO_ok=1
         fi
         if [ "$__nthO_ok" = 0 ]; then
-            fs.fd.close "$__nthO_r"
-            fs.fd.close "$__nthO_w"
+            io.fd.close "$__nthO_r"
+            io.fd.close "$__nthO_w"
             kill "$__nthO_pid" 2>/dev/null
             wait "$__nthO_pid" 2>/dev/null
             return 1

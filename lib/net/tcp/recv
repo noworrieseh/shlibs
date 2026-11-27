@@ -1,29 +1,29 @@
 shlibs.import data.array.isarray
 
-shlibs.import data.array.global str.words
+shlibs.import io.fd.readwords str.words
 
 # net.tcp.recv FD COUNT ARRAYVAR   read exactly COUNT bytes, NULs included, from the descriptor FD into
 # the byte array ARRAYVAR (lib/data/bytes; must exist, replaced).  Status 1 when the stream ends first
-# (ARRAYVAR is left alone), 2 for a bad FD, COUNT or name.
+# (ARRAYVAR is left alone), 2 for a bad FD, COUNT or name.  Never a byte past COUNT: a TLS reader takes
+# a record's 5-byte header and then its body from the same stream.
 #
-# Portable default: dd with a one-byte block size, so that it never takes more than COUNT bytes
-# from the stream, and od: one pipeline.  recv.bash uses read -d '' -n,
-# which stops at a NUL (a 0 byte) or after the bytes still wanted; recv.zsh read -k.
+# Every shell: io.fd.readwords does the read (lib/io: read -n in bash up to 256 bytes, read -k in zsh
+# up to 16384, dd | od above and in sh; IO.md section 4.4), and the words go into ARRAYVAR with one
+# str.words only when all COUNT came, so a short read leaves it alone without a copy (copying a 16 KB
+# array costs seconds under dash).  recv.sh first turns the connection handle into its read end.
 __net_tcp_recv() {
     data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
     [ $# -eq 3 ] || return 2
     case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    __net_tcp_recv_fd "$@"
+}
+
+# __net_tcp_recv_fd FD COUNT ARRAYVAR   the read, for a numeric FD (recv.sh calls it with the read end)
+__net_tcp_recv_fd() {
     case $2 in ''|*[!0123456789]*) return 2 ;; esac
     shlibs.isvarname "$3" || return 2
-    __net_tcp_recv_n=${2#"${2%%[!0]*}"}
-    __net_tcp_recv_n=${__net_tcp_recv_n:-0}
-    if [ "$__net_tcp_recv_n" -eq 0 ]; then
-        str.words '' "$3"
-        return 0
-    fi
-    __net_tcp_recv_l=$(dd bs=1 count="$__net_tcp_recv_n" <&"$1" 2>/dev/null | LC_ALL=C od -An -v -tu1)
-    __net_tcp_recv_a=$3
-    set -- $__net_tcp_recv_l
-    [ $# -eq "$__net_tcp_recv_n" ] || return 1
-    str.words "$__net_tcp_recv_l" "$__net_tcp_recv_a"
+    local __ntr_w __ntr_got
+    io.fd.readwords "$1" "$2" __ntr_w __ntr_got
+    [ "$__ntr_got" -eq "$2" ] || return 1           # the stream ended first (or COUNT 0 read 0: equal)
+    str.words "$__ntr_w" "$3"
 }

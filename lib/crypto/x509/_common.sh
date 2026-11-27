@@ -13,7 +13,7 @@ unset __shlibs_arr
 # crypto.sig take the same proxies at the boundaries.  Errors in X509_ERROR.
 shlibs.import crypto.util data.bytes.tostr data.map.clear data.map.set \
   data.array.fill data.array.push data.array.slice data.array.join data.array.local \
-  crypto.hash.sha256 crypto.hash.sha384 crypto.asn1.der_read crypto.asn1.oid_text \
+  crypto.hash.sha256.bytes crypto.hash.sha384.bytes crypto.asn1.der_read crypto.asn1.oid_text \
   str.lower time.now time.epochutc net.ip.tohex
 
 X509_ERROR=
@@ -162,8 +162,8 @@ __x509_ipv4() {
   return 0
 }
 
-__crypto_x509_sha256() { __crypto_na_out "$1" "$1"; crypto.hash.sha256 "$1" "$2" || return; __crypto_na_sync "$2"; }
-__crypto_x509_sha384() { __crypto_na_out "$1" "$1"; crypto.hash.sha384 "$1" "$2" || return; __crypto_na_sync "$2"; }
+__crypto_x509_sha256() { __crypto_na_out "$1" "$1"; crypto.hash.sha256.bytes "$1" "$2" || return; __crypto_na_sync "$2"; }
+__crypto_x509_sha384() { __crypto_na_out "$1" "$1"; crypto.hash.sha384.bytes "$1" "$2" || return; __crypto_na_sync "$2"; }
 
 # Accept the bounded SHA-256 RSASSA-PSS X.509 profile: MGF1/SHA-256,
 # 32-byte salt, trailerField 1. Parameters outside this profile fail closed.

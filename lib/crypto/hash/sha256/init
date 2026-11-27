@@ -1,0 +1,13 @@
+
+# crypto.hash.sha256.init STATEVAR   start an incremental SHA-256 in STATEVAR (a scalar variable): then
+# crypto.hash.sha256.update STATEVAR CHUNK for each piece of the message, in order, and
+# crypto.hash.sha256.final STATEVAR OUT for the digest.  The digest does not depend on how the message
+# was cut.  STATEVAR is text that callers must not take apart (the format: "H0 .. H7 TOTAL [CARRY...]" in decimal: the eight working words, the bytes absorbed and the up to 63 not yet in a full block);
+# copying it forks the hash.  Status 0; 2 for a bad name.
+#
+# Every shell: the initial state, in decimal (math.int64 and data.bytes.fromwords read decimal only).
+__crypto_hash_sha256_init() {
+    [ $# -eq 1 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    eval "$1='1779033703 3144134277 1013904242 2773480762 1359893119 2600822924 528734635 1541459225 0'"
+}

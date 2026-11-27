@@ -1,0 +1,8 @@
+# How bytes move (see DESIGN.md): io.fd (descriptors and reads that never read ahead), io.each.
+
+shlibs.log "Entered"
+
+shlibs.import io.fd
+shlibs.import io.each
+
+shlibs.log "Done"

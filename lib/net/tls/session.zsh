@@ -15,9 +15,10 @@
 #   - "status" is a read-only special parameter in zsh, so the HTTP status code is "code" here.
 # TLS_DEBUG=1 prints timings to stderr.
 
-shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.array.repeat data.array.local data.array.slice data.array.concat data.array.fill crypto.hash.sha256 crypto.hash.hmac crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
-shlibs.import crypto.x509.verify_chain crypto.x509.parse crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss crypto.hash.sha384
+shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.array.repeat data.array.local data.array.slice data.array.concat data.array.fill crypto.hash.sha256.bytes crypto.hash.hmac.bytes crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
+shlibs.import crypto.x509.verify_chain crypto.x509.parse crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss crypto.hash.sha384.bytes
 shlibs.import data.map.local data.map.get data.bytes.tohex net.tcp.open net.tcp.close net.tcp.recv
+shlibs.import fs.stream.open fs.stream.read fs.stream.close
 
 # __net_tls_sendbytes FD ARRAY   write a byte array to the descriptor
 __net_tls_sendbytes() { data.bytes.write "$2" >&"$1"; }
@@ -286,13 +287,13 @@ __net_tls_open_impl() {
 
   # ---- key schedule (TLS 1.3, SHA-256) ----
   data.array.repeat zeros32 32 0
-  crypto.hash.sha256 empty_msg empty_hash
+  crypto.hash.sha256.bytes empty_msg empty_hash
 
   __crypto_hash_hkdf_extract zeros32 zeros32 early_secret
   __crypto_hash_hkdf_label early_secret "derived" empty_hash derived 32
   __crypto_hash_hkdf_extract derived shared hs_secret
 
-  crypto.hash.sha256 __TLS_TRANSCRIPT transcript_hash
+  crypto.hash.sha256.bytes __TLS_TRANSCRIPT transcript_hash
   __crypto_hash_hkdf_label hs_secret "c hs traffic" transcript_hash c_hs_secret 32
   __crypto_hash_hkdf_label hs_secret "s hs traffic" transcript_hash s_hs_secret 32
 
@@ -348,8 +349,8 @@ __net_tls_open_impl() {
           ((!insecure)) && ((got_certificate && got_certificate_verify)) || ((insecure)) || { __net_tls_hs_fail 'server omitted certificate authentication messages'; return 1; }
           ((${#msg_body[@]} == 32)) || { __net_tls_hs_fail 'invalid TLS Finished length'; return 1; }
           __crypto_hash_hkdf_label s_hs_secret 'finished' empty_ctx server_finished_key 32
-          crypto.hash.sha256 __TLS_TRANSCRIPT server_finished_hash
-          crypto.hash.hmac server_finished_key server_finished_hash expected_server_finished
+          crypto.hash.sha256.bytes __TLS_TRANSCRIPT server_finished_hash
+          crypto.hash.hmac.bytes server_finished_key server_finished_hash expected_server_finished
           data.bytes.eq_fast expected_server_finished msg_body || { __net_tls_hs_fail 'server Finished verification failed'; return 1; }
           [[ ${TLS_DEBUG:-0} != 1 ]] || printf 'server Finished verified after %ds\n' "$((SECONDS - tls_started))" >&2
           __TLS_TRANSCRIPT+=("${msg[@]}")
@@ -359,7 +360,7 @@ __net_tls_open_impl() {
     done
   done
 
-  crypto.hash.sha256 __TLS_TRANSCRIPT finished_transcript_hash
+  crypto.hash.sha256.bytes __TLS_TRANSCRIPT finished_transcript_hash
 
   # ---- application secrets ----
   __crypto_hash_hkdf_label hs_secret "derived" empty_hash derived2 32
@@ -373,7 +374,7 @@ __net_tls_open_impl() {
 
   # ---- client Finished ----
   __crypto_hash_hkdf_label c_hs_secret "finished" empty_ctx finished_key 32
-  crypto.hash.hmac finished_key finished_transcript_hash verify_data
+  crypto.hash.hmac.bytes finished_key finished_transcript_hash verify_data
   __net_tls_build_finished_msg verify_data finished_msg
 
   __net_tls_record_encrypt c_hs_key c_hs_iv 0 finished_msg 22 fin_rec
@@ -477,22 +478,79 @@ __net_tls_need() {
   while (( ${#__TLS_S_BUF[@]} < $1 )); do __net_tls_fill || return 1; done
 }
 
+# The response goes to its file as it is parsed, and the request is read from its file a record at a
+# time (IO.md section 7.1), as in session.bash: __TLS_S_BUF holds a header block or a record.
+
+# __net_tls_flush COUNT FILE   append the first COUNT bytes of __TLS_S_BUF to FILE and drop them from
+# the buffer; status 1 when FILE cannot be written
+__net_tls_flush() {
+  setopt localoptions ksharrays cprecedences
+  (( $1 > 0 )) || return 0
+  data.array.local _tfl_out
+  _tfl_out=("${__TLS_S_BUF[@]:0:$1}")
+  __TLS_S_BUF=("${__TLS_S_BUF[@]:$1}")
+  data.bytes.write _tfl_out >>"$2"
+}
+
+# __net_tls_stream COUNT FILE   the next COUNT bytes of the connection to FILE, a record at a time;
+# status 1 when the connection ends first, 2 when FILE cannot be written
+__net_tls_stream() {
+  setopt localoptions ksharrays cprecedences
+  local -i _tst_left=$1 _tst_k
+  while (( _tst_left > 0 )); do
+    (( ${#__TLS_S_BUF[@]} )) || __net_tls_fill || return 1
+    _tst_k=${#__TLS_S_BUF[@]}
+    (( _tst_k <= _tst_left )) || _tst_k=$_tst_left
+    __net_tls_flush "$_tst_k" "$2" || return 2
+    (( _tst_left -= _tst_k, 1 ))
+  done
+  return 0
+}
+
+# __net_tls_drain FILE   every byte until the connection ends to FILE; status 1 when FILE cannot be
+# written
+__net_tls_drain() {
+  while :; do
+    __net_tls_flush "${#__TLS_S_BUF[@]}" "$1" || return 1
+    __net_tls_fill || return 0
+  done
+}
+
+# __net_tls_sendfile FILE   send the bytes of FILE as application data records, 16 KB read at a time
+# with fs.stream; status 1 with TLS_ERROR when FILE cannot be read or the connection fails
+__net_tls_sendfile() {
+  local _tsf_h
+  local -i _tsf_rc
+  data.array.local _tsf_piece _tsf_rec
+  fs.stream.open _tsf_h "$1" || { TLS_ERROR="cannot read $1"; return 1; }
+  while :; do
+    fs.stream.read _tsf_h 16384 _tsf_piece
+    _tsf_rc=$?
+    (( _tsf_rc == 0 )) || break
+    __net_tls_record_encrypt __TLS_S_CKEY __TLS_S_CIV "$__TLS_S_CSEQ" _tsf_piece 23 _tsf_rec ||
+      { fs.stream.close _tsf_h; TLS_ERROR='failed encrypting application data'; return 1; }
+    __net_tls_sendbytes "$__TLS_S_FD" _tsf_rec ||
+      { fs.stream.close _tsf_h; TLS_ERROR='failed writing application data'; __TLS_S_EOF=1; return 1; }
+    __TLS_S_CSEQ=$((__TLS_S_CSEQ + 1))
+  done
+  fs.stream.close _tsf_h
+  (( _tsf_rc == 1 )) || { TLS_ERROR="cannot read $1"; return 1; }
+}
+
 # __net_tls_exchange_impl REQUEST_FILE RESPONSE_FILE HEAD   see exchange
 __net_tls_exchange_impl() {
   setopt localoptions ksharrays cprecedences bashrematch typesetsilent
   local reqf=$1 respf=$2 head=${3:-0}
   TLS_REUSABLE=0 TLS_GOT=0
   ((__TLS_S_OPEN)) && ((!__TLS_S_EOF)) || { TLS_ERROR='no open TLS connection'; return 1; }
-  data.array.local req out
-  local -i start=0 hend end p size chunked=0 close=0 keep=0
+  local -i start=0 hend end p size chunked=0 close=0 keep=0 rc=0
   local code text lc len= ver line nl=$'\n' re
-  data.bytes.read "$reqf" req || { TLS_ERROR="cannot read $reqf"; return 1; }
-  __net_tls_send_impl req || return 1
+  : >"$respf" 2>/dev/null || { TLS_ERROR="cannot write $respf"; return 1; }
+  __net_tls_sendfile "$reqf" || return 1
   while :; do   # the header block; 1xx interim responses are kept and skipped
     if ! __net_tls_findcrlf "$start" 1; then
       (( ${#__TLS_S_BUF[@]} > 0 )) || { TLS_ERROR='the connection closed before a response'; return 1; }
-      out=("${__TLS_S_BUF[@]}"); __TLS_S_BUF=()
-      data.bytes.write out >"$respf"
+      __net_tls_flush "${#__TLS_S_BUF[@]}" "$respf" || { TLS_ERROR="cannot write $respf"; return 1; }
       return 0
     fi
     hend=$__net_tls_at
@@ -508,10 +566,12 @@ __net_tls_exchange_impl() {
   re="${nl}connection:[^${nl}]*close"; [[ $lc =~ $re ]] && close=1
   re="${nl}connection:[^${nl}]*keep-alive"; [[ $lc =~ $re ]] && keep=1
   [[ $ver == http/1.0 ]] && ((!keep)) && close=1
+  # the header block is complete: it goes to the file, and from here offsets count from the body
+  __net_tls_flush "$hend" "$respf" || { TLS_ERROR="cannot write $respf"; return 1; }
   if ((head)) || [[ $code == 204 || $code == 304 ]]; then
-    end=$hend
+    :
   elif ((chunked)); then
-    p=$hend
+    p=0
     while :; do
       __net_tls_findcrlf "$p" || { TLS_ERROR='the connection closed inside a chunked body'; return 1; }
       __net_tls_b2s __TLS_S_BUF "$p" "$((__net_tls_at - 2))" line
@@ -524,22 +584,22 @@ __net_tls_exchange_impl() {
         if (( __TLS_S_BUF[p] == 13 && __TLS_S_BUF[p+1] == 10 )); then end=$((p + 2))
         else __net_tls_findcrlf "$p" 1 || { TLS_ERROR='the connection closed inside the trailers'; return 1; }; end=$__net_tls_at
         fi
+        __net_tls_flush "$end" "$respf" || { TLS_ERROR="cannot write $respf"; return 1; }
         break
       fi
-      p=$((p + size + 2))
-      __net_tls_need "$p" || { TLS_ERROR='the connection closed inside a chunked body'; return 1; }
+      # the size line, then the chunk and its CRLF straight to the file
+      __net_tls_flush "$p" "$respf" || { TLS_ERROR="cannot write $respf"; return 1; }
+      p=0
+      __net_tls_stream $((size + 2)) "$respf" || rc=$?
+      ((rc == 0)) || { ((rc == 2)) && TLS_ERROR="cannot write $respf" || TLS_ERROR='the connection closed inside a chunked body'; return 1; }
     done
   elif [[ -n $len ]]; then
-    end=$((hend + 10#$len))
-    __net_tls_need "$end" || { TLS_ERROR='the connection closed inside the body'; return 1; }
+    __net_tls_stream $((10#$len)) "$respf" || rc=$?
+    ((rc == 0)) || { ((rc == 2)) && TLS_ERROR="cannot write $respf" || TLS_ERROR='the connection closed inside the body'; return 1; }
   else   # the body ends with the connection
-    while __net_tls_fill; do :; done
-    end=${#__TLS_S_BUF[@]}
+    __net_tls_drain "$respf" || { TLS_ERROR="cannot write $respf"; return 1; }
     close=1
   fi
-  out=("${__TLS_S_BUF[@]:0:$end}")
-  __TLS_S_BUF=("${__TLS_S_BUF[@]:$end}")
-  data.bytes.write out >"$respf" || { TLS_ERROR="cannot write $respf"; return 1; }
   ((close)) || ((__TLS_S_EOF)) || TLS_REUSABLE=1
   return 0
 }
@@ -589,15 +649,15 @@ __net_tls_certificate_verify() {
     *) TLS_ERROR="unsupported TLS CertificateVerify signature scheme $_tcv_scheme"; return 1 ;;
   esac
   data.bytes.fromhex "$_tcv_h1" _tcv_k1 && data.bytes.fromhex "$_tcv_h2" _tcv_k2 || { TLS_ERROR='bad certificate key'; return 1; }
-  crypto.hash.sha256 "$2" _tcv_th
+  crypto.hash.sha256.bytes "$2" _tcv_th
   for ((_tcv_i = 0; _tcv_i < 64; _tcv_i++)); do _tcv_msg+=(32); done
   for ((_tcv_i = 0; _tcv_i < ${#_tcv_s}; _tcv_i++)); do printf -v _tcv_c '%d' "'${_tcv_s:$_tcv_i:1}"; _tcv_msg+=($_tcv_c); done
   _tcv_msg+=(0 "${_tcv_th[@]}")
   case $_tcv_scheme in
-    2052) crypto.hash.sha256 _tcv_msg _tcv_dg; crypto.sig.rsa_pss _tcv_k1 _tcv_k2 "$3" _tcv_dg ;;
-    1025) crypto.hash.sha256 _tcv_msg _tcv_dg; crypto.sig.rsa_pkcs1 _tcv_k1 _tcv_k2 "$3" _tcv_dg ;;
-    1027) crypto.hash.sha256 _tcv_msg _tcv_dg; crypto.sig.ecdsa _tcv_k1 _tcv_k2 "$3" _tcv_dg ;;
-    1283) crypto.hash.sha384 _tcv_msg _tcv_dg; crypto.sig.ecdsa _tcv_k1 _tcv_k2 "$3" _tcv_dg ;;
+    2052) crypto.hash.sha256.bytes _tcv_msg _tcv_dg; crypto.sig.rsa_pss _tcv_k1 _tcv_k2 "$3" _tcv_dg ;;
+    1025) crypto.hash.sha256.bytes _tcv_msg _tcv_dg; crypto.sig.rsa_pkcs1 _tcv_k1 _tcv_k2 "$3" _tcv_dg ;;
+    1027) crypto.hash.sha256.bytes _tcv_msg _tcv_dg; crypto.sig.ecdsa _tcv_k1 _tcv_k2 "$3" _tcv_dg ;;
+    1283) crypto.hash.sha384.bytes _tcv_msg _tcv_dg; crypto.sig.ecdsa _tcv_k1 _tcv_k2 "$3" _tcv_dg ;;
   esac || { TLS_ERROR='CertificateVerify signature failed'; return 1; }
 }
 

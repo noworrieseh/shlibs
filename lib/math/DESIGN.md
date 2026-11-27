@@ -88,7 +88,7 @@ bits:
 
 They are for constants, tables and values converted once. A hot loop keeps the technique inline
 (`data.bytes.fromhex.zsh` reads two 8-digit halves per step), because a call costs more than the step.
-Users: the SHA-384 round constants and initial value (`crypto/hash/sha384.bash`, shared with
+Users: the SHA-384 round constants and initial value (`crypto/hash/sha384/bytes.bash`, shared with
 `sha384.zsh`, built with `data.array.map K math.int64hex HEX...`), the GHASH table in `crypto/aead/gcmseal.zsh`, and `data.bytes.pack` / `unpack` for
 `q` and `Q`.
 

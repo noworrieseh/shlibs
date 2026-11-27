@@ -1,0 +1,44 @@
+
+# io.fd.copy FD COUNT [GOTVAR]   copy up to COUNT bytes, NULs included, from the descriptor FD to
+# standard output, raw (they never become numbers); the caller redirects, as in
+# io.fd.copy "$fd" "$n" got >>"$file", so io knows nothing about files.  Like io.fd.read it blocks until
+# COUNT bytes have come or the source ends, and never takes a byte past COUNT from FD.  GOTVAR, when
+# given, receives the number of bytes copied: fewer than COUNT means the source ended.
+# Status 0 when at least one byte was copied (or COUNT is 0); 1 at the end, nothing copied; 2 for a bad
+# FD, COUNT or GOTVAR.
+#
+# Portable default (sh, and bash above 4 KB): dd bs=K count=1 makes one read of at most the K bytes
+# still wanted, 64 KB at most, so that a body never sits whole in memory; the number that came is on
+# the last line of its report on stderr ("N bytes", in BSD, GNU and busybox dd alike).  dd writes to
+# a duplicate of standard output (descriptor 4, or 5 when FD is 4) while its report is captured.  One
+# dd and one subshell per read, 3 to 5 ms.  copy.bash reads up to 4096 bytes with read -n (about 1.3
+# us a byte, no process); copy.zsh everything with read -k.
+__io_fd_copy() {
+    [ $# -eq 2 ] || [ $# -eq 3 ] || return 2
+    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    case $2 in ''|*[!0123456789]*) return 2 ;; esac
+    [ $# -eq 2 ] || shlibs.isvarname "$3" || return 2
+    __io_fd_copy_dd "$@"
+}
+
+# __io_fd_copy_dd FD COUNT [GOTVAR]   the dd loop, for checked arguments (copy.bash calls it above 4096)
+__io_fd_copy_dd() {
+    local __io_fc_left __io_fc_bs __io_fc_o __io_fc_n __io_fc_got=0 __io_fc_x=4 __io_fc_fd=$1
+    __io_fc_left=${2#"${2%%[!0]*}"}
+    __io_fc_left=${__io_fc_left:-0}
+    [ "$1" != 4 ] || __io_fc_x=5
+    while [ "$__io_fc_left" -gt 0 ]; do
+        __io_fc_bs=$__io_fc_left
+        [ "$__io_fc_bs" -le 65536 ] || __io_fc_bs=65536
+        eval "{ __io_fc_o=\$(LC_ALL=C dd bs=\"\$__io_fc_bs\" count=1 <&\"\$__io_fc_fd\" 2>&1 >&$__io_fc_x); } $__io_fc_x>&1"
+        __io_fc_o=${__io_fc_o##*'
+'}
+        case $__io_fc_o in *' byte'*) __io_fc_n=${__io_fc_o%% *} ;; *) __io_fc_n= ;; esac
+        case $__io_fc_n in ''|*[!0123456789]*) break ;; esac
+        [ "$__io_fc_n" -gt 0 ] || break
+        __io_fc_got=$((__io_fc_got + __io_fc_n))
+        __io_fc_left=$((__io_fc_left - __io_fc_n))
+    done
+    [ $# -lt 3 ] || eval "$3=\$__io_fc_got"
+    [ "$__io_fc_got" -gt 0 ] || [ "${2#"${2%%[!0]*}"}" = "" ]
+}

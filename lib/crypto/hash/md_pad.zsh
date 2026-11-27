@@ -4,7 +4,8 @@ shlibs.import data.array.isarray
 # digits, as in sha256.zsh and sha384.zsh before they shared this function.
 __crypto_hash_md_pad() {
     data.array.isarray "$1" || return 2   # a data.array made by data.array.global or data.array.local
-    [[ $# -eq 3 ]] || return 2
+    [[ $# -eq 3 || $# -eq 4 ]] || return 2
+    case ${4-0} in ''|*[!0123456789]*) return 2 ;; esac
     shlibs.isvarname "$1" || return 2
     case $2 in 64|128) ;; *) return 2 ;; esac
     case $3 in 8|16) ;; *) return 2 ;; esac
@@ -13,6 +14,7 @@ __crypto_hash_md_pad() {
     local -i __chp_n=${#__chp_a} __chp_block=$2 __chp_lenbytes=$3
     local -i __chp_bits __chp_z __chp_i __chp_target=$(($2 - $3))
     (( __chp_bits = __chp_n * 8, 1 ))
+    [[ $# -lt 4 ]] || (( __chp_bits = 10#$4 * 8, 1 ))
     (( __chp_z = (__chp_block - __chp_lenbytes - __chp_n - 1) % __chp_block, 1 ))
     if (( __chp_z < 0 )); then
         (( __chp_z += __chp_block, 1 ))

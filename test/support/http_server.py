@@ -127,6 +127,20 @@ class Handler(BaseHTTPRequestHandler):
             self.send_body(200, bytes([0, 1, 2, 255, 65, 0]), {"Content-Type": "application/octet-stream"}, include_body)
         elif path == "/chunked":
             self.chunked([b"chunked-", b"body"], include_body)
+        elif path == "/big":
+            # larger than one TLS record (16 KB): byte i is i mod 251
+            self.send_body(200, bytes(i % 251 for i in range(40000)), {"Content-Type": "application/octet-stream"}, include_body)
+        elif path == "/big-chunked":
+            data = bytes(i % 251 for i in range(50000))
+            self.chunked([data[:20000], data[20000:]], include_body)
+        elif path == "/big-close":
+            # no Content-Length: the body ends with the connection
+            self.send_response(200)
+            self.send_header("Connection", "close")
+            self.end_headers()
+            if include_body:
+                self.wfile.write(bytes(i % 251 for i in range(40000)))
+            self.close_connection = True
         elif path == "/chunked-ext":
             self.chunked([b"chunked-", b"body"], include_body, extensions=True, trailer=True)
         elif path == "/bad-chunk":

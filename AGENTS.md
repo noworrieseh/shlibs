@@ -67,7 +67,7 @@ shlibs              loader; sets SHLIBS_SHELL, SHLIBS_SHELL_INT, SHLIBS_LIB
 curl wget           symbolic links to shlibs: run under those names it is cmd.curl / cmd.wget
                     (`./curl --tls shell URL` is the shell TLS engine end to end)
 bash.init zsh.init  per-shell setup
-lib/<library>/      one directory per library (cmd, crypto, data, docopt, env, fs, html, json, log, net, rand,
+lib/<library>/      one directory per library (cmd, crypto, data, docopt, env, fs, html, io, json, log, net, rand,
                      regex, shlibs, str, sys, time, token, validate, var, version; net has ip, tcp, tls, http and requests; crypto has hash, aead,
                     cipher, kx, sig, asn1 and x509 subdirectories), each with a DESIGN.md (see "Module design docs")
 test/               test framework, unit tests (test/unit), benchmarks (test/bench) and test fixtures
@@ -95,7 +95,7 @@ change, and update it in the same change. This file only holds what applies to e
 | str | string functions | `lib/str/DESIGN.md` |
 | time | date and time (`time.stamp FORMAT`: now, with `%f`, no process) | `lib/time/DESIGN.md` |
 | file, path | file operations for scripts (read, write, atomic changes, locks, cleanup, listing), path strings | `lib/fs/file/DESIGN.md`, `lib/fs/path/DESIGN.md` |
-| fs.fd | descriptors the shell picks: `fs.fd.open VAR r\|w FILE`, `close`, `ready` (would a read block) | `lib/fs/fd/DESIGN.md` |
+| io | how bytes move: descriptors the shell picks (`io.fd.open VAR r\|w FILE`, `close`, `ready`: would a read block), reads that never read ahead (`io.fd.read`, `io.fd.copy`) and the chunk loop `io.each` | `lib/io/DESIGN.md`, `lib/io/fd/DESIGN.md` |
 | pathlist | colon-separated directory lists in a variable (`PATH`, `MANPATH`) | `lib/fs/pathlist/DESIGN.md` |
 | docopt | docopt argument parsing and the `cmd` command | `lib/docopt/DESIGN.md` |
 | shlibs | loader, import, `retvar`, `compat` and other core functions; `shlibs.export` (`shlibs export SOURCE SHELL FILE`): a module or script with every file it needs in one standalone script, loaded by lib/shlibs/_bundle | `lib/shlibs/DESIGN.md` |
@@ -158,8 +158,10 @@ shlibs.import array path str.trim     # a whole library, or one module
 
   ```sh
   shlibs.bashbefore() { return 1; }; shlibs.import() { :; }       # stand-ins for the loader
-  . lib/crypto/hash/sha256.bash                                   # in dependency order
-  crypto.hash.sha256() { __crypto_hash_sha256 "$@"; }             # the aliases other files call
+  . lib/crypto/hash/sha256/_blocks                                # the SHA-256 block routine alone
+  _H=(0x6a09e667 0xbb67ae85 0x3c6ef372 0xa54ff53a 0x510e527f 0x9b05688c 0x1f83d9ab 0x5be0cd19)
+  _m=(97 98 99 128 0 0 ...)                                       # one padded 64-byte block
+  __crypto_hash_sha256_blocks                                     # _H: the words of the digest
   ```
 
   That is enough to time a function or compare it with a reference; the real check is still
@@ -225,7 +227,7 @@ shlibs.import array path str.trim     # a whole library, or one module
 - dash arithmetic has no comma operator and does not evaluate an expression held in a variable
   (`$((1,2))` is a syntax error; `x='a=1,b=2,3'; $((x))` fails). Where bash and zsh use one comma
   expression as a subroutine, a `.sh` file must generate semicolon-separated assignments and run
-  them with `eval`, split into chunks if needed (lib/crypto/hash/sha256.sh). A pasted
+  them with `eval`, split into chunks if needed (lib/crypto/hash/sha256/_blocks.sh). A pasted
   `-9223372036854775808` is clamped to `-9223372036854775807`; compute it as
   `-9223372036854775807 - 1` and keep the resulting word in a variable (lib/m/fix/_fix.sh).
 - dash also ends the script on a redirection error in a compound command used as a condition, and its

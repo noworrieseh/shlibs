@@ -1,0 +1,24 @@
+shlibs.import data.array.isarray
+shlibs.import crypto.hash.sha256._blocks crypto.hash.sha256._state crypto.hash.md_pad data.bytes.fromwords
+
+# crypto.hash.sha256.final STATEVAR OUT   finish the incremental SHA-256 in STATEVAR: pad what is left
+# (crypto.hash.md_pad with the whole length), run the last block or two, and put the 32-byte digest in
+# the byte array OUT (a data.array, replaced).  The state is spent: STATEVAR is emptied, and a later
+# update or final on it gives status 2.  To take a digest and go on, copy the variable first.
+# Status 0; 2 for a bad name, an OUT that is not a data.array, or a STATEVAR that holds no state.
+#
+# bash (3.2 and later): the carry padded with the whole length, then __crypto_hash_sha256_blocks (from
+# sha256).  final.zsh and final.sh run their shell's generated block expression.
+__crypto_hash_sha256_final() {
+  data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
+  [ $# -eq 2 ] || return 2
+  shlibs.isvarname "$1" || return 2
+  shlibs.isvarname "$2" || return 2
+  local _s_total
+  local -a _H _m
+  __crypto_hash_sha256_load "$1" || return 2
+  crypto.hash.md_pad _m 64 8 "$_s_total" || return 2
+  __crypto_hash_sha256_blocks
+  data.bytes.fromwords 4 "$2" be "${_H[@]}" || return 2
+  eval "$1="
+}

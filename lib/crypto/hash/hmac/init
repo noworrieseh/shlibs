@@ -1,0 +1,41 @@
+shlibs.import data.array.isarray
+shlibs.import data.array.local data.array.length data.array.slice data.bytes.valid str.words
+shlibs.import crypto.hash.sha256.bytes crypto.hash.sha256.init crypto.hash.sha256.update
+
+# crypto.hash.hmac.init KEY STATEVAR   start an incremental HMAC-SHA256 with the byte array KEY in
+# STATEVAR (a scalar variable): then crypto.hash.hmac.update STATEVAR CHUNK for each piece of the
+# message, in order, and crypto.hash.hmac.final STATEVAR OUT for the 32-byte MAC, the same as
+# crypto.hash.hmac.bytes KEY MSG OUT on the whole message.  For messages that should not be in memory whole
+# (a file's MAC); TLS uses the one-shot form.  STATEVAR is text that callers must not take apart: the
+# inner SHA-256 state (crypto.hash.sha256.init, already fed the key XOR ipad block), a "/" and the 64
+# bytes of the key XOR opad, in decimal.  Copying it forks the MAC.  Status 0; 2 for a KEY that is not a
+# byte array or a bad name.
+#
+# Every shell (one portable file): built on the public SHA-256 functions, whose per-shell files do the
+# work.  A key longer than a block is hashed first, as RFC 2104 says.
+__crypto_hash_hmac_init() {
+    [ $# -eq 2 ] || return 2
+    data.array.isarray "$1" || return 2
+    shlibs.isvarname "$2" || return 2
+    data.array.local __chi_k __chi_ip
+    local __chi_n __chi_w __chi_b __chi_iw= __chi_ow= __chi_j=0 __chi_st __chi_out=$2
+    data.array.length "$1" __chi_n || return 2
+    if [ "$__chi_n" -gt 64 ]; then
+        crypto.hash.sha256.bytes "$1" __chi_k || return 2
+    else
+        data.array.slice "$1" 0 '' __chi_k || return 2
+    fi
+    data.bytes.valid __chi_k __chi_w || return 2
+    eval "set -- $__chi_w"
+    while [ "$__chi_j" -lt 64 ]; do
+        __chi_b=${1:-0}
+        [ $# -eq 0 ] || shift
+        __chi_iw="$__chi_iw $((__chi_b ^ 54))"
+        __chi_ow="$__chi_ow $((__chi_b ^ 92))"
+        __chi_j=$((__chi_j + 1))
+    done
+    str.words "$__chi_iw" __chi_ip
+    crypto.hash.sha256.init __chi_st
+    crypto.hash.sha256.update __chi_st __chi_ip || return 2
+    eval "$__chi_out=\"\$__chi_st/\${__chi_ow# }\""
+}

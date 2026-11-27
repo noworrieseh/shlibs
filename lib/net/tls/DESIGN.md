@@ -3,7 +3,7 @@
 | function | meaning |
 |---|---|
 | `net.tls.open HOST PORT SNI [CA_BUNDLE] [INSECURE]` | connect and do the handshake; the connection stays open (one at a time). No certificate check |
-| `net.tls.exchange REQUEST_FILE RESPONSE_FILE [HEAD]` | send an HTTP request on it and save exactly one response (framed by Content-Length, chunked, or the close); `TLS_REUSABLE`, `TLS_GOT` |
+| `net.tls.exchange REQUEST_FILE RESPONSE_FILE [HEAD]` | send an HTTP request on it and save exactly one response (framed by Content-Length, chunked, or the close); `TLS_REUSABLE`, `TLS_GOT`. Both are streamed: the request is read 16 KB at a time (`fs.stream`), the response written as it is parsed, so neither is ever in memory whole (see Decisions) |
 | `net.tls.verify [-s]` | check the chain for SNI against CA_BUNDLE (`crypto.x509.verify_chain`) and the CertificateVerify signature; `-s` the signature only (a chain already checked) |
 | `net.tls.close` | close_notify and close |
 | `net.tls.isopen` | status 0 while a connection is open |
@@ -11,7 +11,7 @@
 | `net.tls.check.start [-b] CHECKS CAFILE` / `.wait CHECKS [ERRVAR]` / `.pending CHECKS` / `.kill CHECKS` | check the open connection's certificate, in the background with `-b`, remembering the chains checked in CHECKS (a map the caller made): a known chain costs only `net.tls.verify -s` |
 | `net.tls.opensslopen [-k] [-C CAFILE] [-x PROXY] HOST PORT PREFIX HANDLEVAR` | a kept connection through `openssl s_client -quiet`, as a `net.tcp.helper` connection |
 | `net.tls.handshakewatch HANDLE SECONDS FLAGFILE VAR` | the connect time limit of such a connection: kill it when, at the limit, s_client has shown no sign of a handshake |
-| `net.tls.fetch HOST PORT SNI REQUEST_FILE RESPONSE_FILE [CA_BUNDLE] [INSECURE]` | one connection: open, the request, everything until the server closes, close, verify; RESPONSE_FILE only when the check passes |
+| `net.tls.fetch HOST PORT SNI REQUEST_FILE RESPONSE_FILE [CA_BUNDLE] [INSECURE]` | one connection: open, the request, everything until the server closes, close, verify; RESPONSE_FILE only when the check passes (the response is streamed to `RESPONSE_FILE.part.PID`, mode 600, and moved into place after the check; every failure removes it) |
 
 Status 0 ok, 1 failure (`TLS_ERROR`), 2 usage, or a shell with no port (the default `session` file has
 stubs). The code is in `session.bash`, `session.zsh` and `session.sh` (see "zsh" and "POSIX sh" below);
@@ -44,6 +44,21 @@ no client certificates, no HelloRetryRequest, no time limits. Signature schemes 
 P-256 and P-384, RSA-PSS and RSA PKCS#1 with SHA-256.
 
 ## Decisions
+
+- **Streaming (IO.md section 7.1).** `exchange` used to collect the whole response in `__TLS_S_BUF`, copy
+  the framed part out and write it at the end (in memory twice), and to read the whole request file into
+  one array and slice 16 KB records out of it (each slice costs the array's size: 12 s for 1 MB in
+  bash). Now the request goes out a record at a time from `fs.stream` (`__net_tls_sendfile`), and the
+  response file is written as the framing is parsed: the header block once it is complete
+  (`__net_tls_flush`), then the body a record at a time (`__net_tls_stream` for a length or a chunk,
+  `__net_tls_drain` until the close). The buffer holds a header block, a chunk-size line or one record.
+  The framing rules did not change; the response file is truncated first, so after a failure it holds
+  what came. `fetch` streams through `__net_tls_drain` into its `.part` file. The same change is in
+  `session.bash`, `.zsh` and `.sh`; `test_large_bodies` (exchange) covers 40 KB with a length, 50 KB
+  chunked with chunks across records, 40 KB until the close and a 40 KB request, in bash, bash 3.2 and
+  zsh. Under dash a 16 KB record still costs seconds of `data.array` copies in `__net_tls_fill` (one
+  call per element), so the test skips there; taking record payloads as words (`io.fd.readwords`) would
+  be the next step for sh.
 
 - **Certificates are checked after the socket is closed.** Verification used to take longer than
   servers wait (11 s and more per signature; now seconds for a whole chain, see Costs); the chain and
@@ -115,7 +130,8 @@ and the header text is lowered with `str.lower`, not `${text,,}`. The names pass
 are the caller's own (lib/crypto's locals are prefixed, `_gc_...`, so they cannot hide them), and each
 function's working arrays carry its prefix (`_ra_`, `_rd_`, `_tcl_` ...) so that a caller's name never
 resolves to one of them. bash 3.2 has the rest: `local -a NAME=(...)`, `+=`, `${a[@]:i:n}`,
-`printf -v`, `[[ =~ ]]` with `BASH_REMATCH`, and `read -d '' -n N -u FD` for `net.tcp.recv`. The
+`printf -v`, `[[ =~ ]]` with `BASH_REMATCH`, and `read -d '' -n N -u FD` for `net.tcp.recv` (lib/io's
+`io.fd.readwords`, up to 256 bytes; `dd | od` above). The
 socket is `net.tcp.open.bash`'s 3.2 branch (the first free descriptor from 10). Before bash 4.3 every
 lib/crypto `.bash` file declines and its portable default runs, which is the main cost: about 1.2 to
 1.4 times bash 5.3 (table below), and a verified fetch on loopback in about 3 s against 2 s.
@@ -182,7 +198,9 @@ zsh's own tools where they make a difference:
   code is `code`.
 - **lib/net/tcp**: `net.tcp.recv.zsh` turned bytes into numbers one character at a time, appending
   to a string: 1.7 s for a full 16 KB record. One printf over all the characters
-  (`"'"${^chars}`) takes about 10 ms (see lib/net/tcp/DESIGN.md).
+  (`"'"${^chars}`) takes about 10 ms (see lib/net/tcp/DESIGN.md). bash had the same loop with no size
+  limit: 2.6 s per 16 KB record on macOS, about 15 ms since `net.tcp.recv` reads through lib/io
+  (IO.md 4.4).
 
 Costs (zsh 5.9 and bash 5.3, Apple silicon, the test servers on loopback, from the `test_perf`
 figures; bash 3.2 below the table):

@@ -6,7 +6,7 @@
 # contain spaces).  The .sh variants of send, sendfile, sendbytes, recv, capture and close understand
 # the handle; other shells keep their one numeric descriptor and are unaffected.
 #
-# The descriptors are fs.fd.open's (3..9 in dash, probed in subshells); net.tcp.close ends the
+# The descriptors are io.fd.open's (3..9 in dash, probed in subshells); net.tcp.close ends the
 # connection with net.tcp.helper.close -d.
 
 shlibs.import net.tcp.tool net.tcp.helper.open net.tcp.helper.close cmd.mktemp fs.file.cleanup

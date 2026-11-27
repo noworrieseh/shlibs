@@ -38,6 +38,7 @@ for text.
 | `fs.file.size FILE [OUTVAR]`, `fs.file.mtime ...`, `fs.file.mode ...` | one `fs.file.statfield` field (bytes, epoch seconds, octal permission bits as chmod takes them) | one stat (none in zsh) |
 | `fs.file.setmtime FILE EPOCH` | set the modification and access times (as wget does from Last-Modified) | touch -t, with TZ=UTC0 |
 | `fs.file.touch FILE...` | create missing files, empty; update the times of existing paths | `: >>` for new files, touch(1) for existing paths |
+| `fs.file.sha256 FILE OUTARRAY` | the SHA-256 digest of a regular file, 8 KB at a time (memory: one chunk); status 3 when the file shrank or went away while it was read | `fs.stream.read`, `io.each` and `crypto.hash.sha256.update` (IO.md section 6); pure shell, about 64 KB/s in bash and 170 KB/s in zsh. Not in `fs.file`'s `__init__`: importing the hash costs 5 ms in bash and 17 ms in dash, so `shlibs.import fs.file` does not pay it; import `fs.file.sha256` itself |
 
 Status: 0 done (or true); 1 missing or unreadable file, nothing matched, false, a lock not taken, a
 write that failed; 2 a usage error (bad option, missing argument, bad variable or array name). Failures

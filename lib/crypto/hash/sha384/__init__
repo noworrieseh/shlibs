@@ -1,0 +1,7 @@
+# SHA-384 (see lib/crypto/DESIGN.md): crypto.hash.sha384.bytes, the digest of a byte array.
+
+shlibs.log "Entered"
+
+shlibs.import crypto.hash.sha384.bytes
+
+shlibs.log "Done"

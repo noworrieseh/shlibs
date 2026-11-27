@@ -2,7 +2,7 @@ shlibs.import data.array.isarray data.array.global
 shlibs.import data.array.local
 
 # See rsa_pss.  sh (dash): byte arrays are data.array.* proxies throughout.
-shlibs.import crypto.util crypto.sig._common crypto.sig.rsa_pkcs1 crypto.hash.sha256 \
+shlibs.import crypto.util crypto.sig._common crypto.sig.rsa_pkcs1 crypto.hash.sha256.bytes \
   data.array.clear data.array.concat data.array.copy data.array.fill data.array.get \
   data.array.length data.array.slice data.bytes.eq
 
@@ -14,7 +14,7 @@ shlibs.import crypto.util crypto.sig._common crypto.sig.rsa_pkcs1 crypto.hash.sh
 # more than 16384 bits, an even one); 2 for not four arguments, a bad name, an empty N or E, or a
 # DIGEST that is not 32 bytes.  All arguments are names of byte arrays.
 
-__crypto_sig_sha256() { crypto.hash.sha256 "$1" "$2"; }
+__crypto_sig_sha256() { crypto.hash.sha256.bytes "$1" "$2"; }
 
 # __crypto_sig_mgf1_sha256 SEED LENGTH OUT
 __crypto_sig_mgf1_sha256() {

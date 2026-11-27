@@ -1,4 +1,4 @@
-shlibs.import net.tcp.open net.tcp.close net.tcp.tool net.tcp.write fs.fd.ready
+shlibs.import net.tcp.open net.tcp.close net.tcp.tool net.tcp.write io.fd.ready
 shlibs.import net.tcp.helper.open net.tcp.helper.alive net.tcp.helper.close net.tls.opensslopen
 shlibs.import net.http.requests._util
 
@@ -90,7 +90,7 @@ __net_http_requests_conn_alive() {
     case $1 in
         tls\ *) return 0 ;;
         nc\ *|openssl\ *) net.tcp.helper.alive "$__nrq_ca_r" ;;
-        tcp\ *\ *\ 0\ *) ! fs.fd.ready "${__nrq_ca_r%% *}" ;;      # a socket of the shell's
+        tcp\ *\ *\ 0\ *) ! io.fd.ready "${__nrq_ca_r%% *}" ;;      # a socket of the shell's
         *) net.tcp.helper.alive "$__nrq_ca_r" ;;                       # sh: a helper handle
     esac
 }

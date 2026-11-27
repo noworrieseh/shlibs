@@ -4,7 +4,7 @@ shlibs.import data.array.local
 # Written for bash 4.3+: an older bash runs the portable default instead.
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.sig._common crypto.sig.rsa_pkcs1 data.bytes.eq_fast crypto.hash.sha256 \
+shlibs.import crypto.sig._common crypto.sig.rsa_pkcs1 data.bytes.eq_fast crypto.hash.sha256.bytes \
   data.array.slice data.array.fill data.array.local
 
 __crypto_sig_mgf1_sha256() { # SEED LENGTH OUT
@@ -14,7 +14,7 @@ __crypto_sig_mgf1_sha256() { # SEED LENGTH OUT
   data.array.fill _mg_out; counter=0
   while ((${#_mg_out[@]}<needed)); do
     data.array.fill msg "${_mg_seed[@]}" $(((counter>>24)&255)) $(((counter>>16)&255)) $(((counter>>8)&255)) $((counter&255))
-    crypto.hash.sha256 msg digest
+    crypto.hash.sha256.bytes msg digest
     take=${#digest[@]}; (( ${#_mg_out[@]}+take>needed )) && take=$((needed-${#_mg_out[@]}))
     data.array.slice digest 0 "$take" _mg_take
     data.array.fill _mg_out "${_mg_out[@]}" "${_mg_take[@]}"; counter=$((counter+1))
@@ -51,6 +51,6 @@ __crypto_sig_rsa_pss() { # N E SIGNATURE DIGEST
   data.array.slice _ps_db "$((_ps_i+1))" '' _ps_salt
   (( ${#_ps_salt[@]}==32 )) || return 1
   data.array.fill _ps_mp 0 0 0 0 0 0 0 0 "${_ps_mhash[@]}" "${_ps_salt[@]}"
-  crypto.hash.sha256 _ps_mp _ps_check
+  crypto.hash.sha256.bytes _ps_mp _ps_check
   data.bytes.eq_fast _ps_h _ps_check
 }

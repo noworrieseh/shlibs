@@ -1,5 +1,5 @@
 
-shlibs.import data.map data.map.keylines str.upper str.lower str.base64enc cmd.cat fs.file.size fs.file.tmpdir fs.fd.open fs.fd.close
+shlibs.import data.map data.map.keylines str.upper str.lower str.base64enc cmd.cat fs.file.size fs.file.tmpdir io.fd.open io.fd.close
 shlibs.import net.tcp.deadline net.tcp.watchdog.start net.tcp.watchdog.stop net.tls.available net.tls.cabundle
 shlibs.import net.tls.check.start net.tls.check.wait net.tls.check.pending net.tls.check.kill net.tls.handshakewatch
 shlibs.import net.http.url.parse net.http.url.resolve net.http.url.pairs net.http.header net.http.message.read
@@ -270,10 +270,10 @@ __net_http_requests_exchange() {
             [ "$__nrq_x_m" != HEAD ] || __nrq_x_got=1
             if __net_tls_exchange "$__nrq_x_req" "$__nrq_x_raw" "$__nrq_x_got" 2>/dev/null; then
                 __nrq_x_rc=1
-                if fs.fd.open __nrq_x_fd r "$__nrq_x_raw"; then
+                if io.fd.open __nrq_x_fd r "$__nrq_x_raw"; then
                     net.http.message.read "$__nrq_x_fd" "$__nrq_x_m" "$__nrq_x_resp" "$__nrq_x_out" __nrq_x_err
                     __nrq_x_rc=$?
-                    fs.fd.close "$__nrq_x_fd"
+                    io.fd.close "$__nrq_x_fd"
                 fi
                 [ "$TLS_REUSABLE" = 1 ] || data.map.set "$__nrq_x_resp" keep 0
             else

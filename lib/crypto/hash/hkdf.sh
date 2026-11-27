@@ -5,13 +5,13 @@ shlibs.import data.array.isarray
 # written with data.array.*; this file keeps the same steps and internal functions, with the arrays
 # held as data.array.* proxies (the sh form of a byte array) and no shell-only syntax.
 
-shlibs.import crypto.hash.hmac data.bytes.fromstr data.bytes.valid data.array.clear data.array.push
+shlibs.import crypto.hash.hmac.bytes data.bytes.fromstr data.bytes.valid data.array.clear data.array.push
 
 # crypto.hash.hkdf SALT IKM INFO LENGTH OUT   HKDF-SHA256 (RFC 5869)
 
 __crypto_hash_hkdf_extract() { # SALT IKM OUT
     [ $# -eq 3 ] || return 2
-    crypto.hash.hmac "$1" "$2" "$3"
+    crypto.hash.hmac.bytes "$1" "$2" "$3"
 }
 
 __crypto_hash_hkdf_expand() { # PRK INFO OUT LEN
@@ -38,7 +38,7 @@ __crypto_hash_hkdf_expand() { # PRK INFO OUT LEN
         fi
         data.array.push __hkdf_block "$_counter" || return 2
 
-        crypto.hash.hmac "$_prk" __hkdf_block __hkdf_th || return $?
+        crypto.hash.hmac.bytes "$_prk" __hkdf_block __hkdf_th || return $?
         data.bytes.valid __hkdf_th _th_bytes || return 2
 
         _t_bytes=$_th_bytes

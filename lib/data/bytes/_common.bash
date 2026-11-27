@@ -21,3 +21,27 @@ __data_bytes_valid_fmt() {
     eval "printf -v __data_bytes_valid_out \"\$2\" \"\${$1[@]}\"" 2>/dev/null || return 1
     (( ${#__data_bytes_valid_out} == $3 * __dbv_n ))
 }
+
+# __data_bytes_codes STR ARRAY   append the byte values of the characters of STR to the native bash
+# array ARRAY (a local of the caller; checked by it).  The caller sets LC_ALL=C, so a character is a
+# byte; STR holds no NUL (a bash string cannot).  One printf -v '%d' "'c" per character; bash 3.2 gives
+# a byte above 127 as a negative number, so 256 is added back.  The string is cut into pieces of 256
+# first, because ${s:i:1} far into a long string costs its length (a loop over 16 KB grew to 2.6 s in
+# net.tcp.recv.bash, IO.md 4.4), and the values go to a local array appended to ARRAY once.  Shared by
+# fromstr.bash, read.bash, random.bash and io.fd.read's read.bash.
+__data_bytes_codes() {
+    local __dbc_s __dbc_v __dbc_off=0 __dbc_i __dbc_k __dbc_n=${#1}
+    local -a __dbc_o=()
+    (( __dbc_n )) || return 0
+    while (( __dbc_off < __dbc_n )); do
+        __dbc_s=${1:__dbc_off:256}
+        __dbc_k=${#__dbc_s}
+        for (( __dbc_i = 0; __dbc_i < __dbc_k; __dbc_i++ )); do
+            printf -v __dbc_v '%d' "'${__dbc_s:__dbc_i:1}"
+            (( __dbc_v >= 0 )) || __dbc_v=$(( __dbc_v + 256 ))
+            __dbc_o+=("$__dbc_v")
+        done
+        __dbc_off=$(( __dbc_off + 256 ))
+    done
+    eval "$2+=(\"\${__dbc_o[@]}\")"
+}

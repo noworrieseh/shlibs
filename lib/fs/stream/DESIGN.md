@@ -47,21 +47,25 @@ changed link does not matter). Callers must not parse it; variants may change it
 
 ## How the default reads
 
-One `od -An -v -tu1 -j OFFSET -N COUNT` per call, with the file on standard input so that `od` can seek,
-and `str.words` to make the array. That is one subshell and one process per chunk (the cost is in
+One `dd | od` per call, and `str.words` to make the array. When OFFSET is a multiple of COUNT (every chunk
+loop) and COUNT is at most 1 MiB, `dd bs=COUNT skip=OFFSET/COUNT count=1 < FILE` seeks to the chunk and
+`od -N N` takes the N bytes wanted from its output; otherwise `od -j OFFSET -N N < FILE`. That is one subshell and one process per chunk (the cost is in
 `test_perf`), which is why chunks should be a few KB: at 8 KB the process is a small part of what any
 per-byte work on the chunk costs. `od` is the one tool POSIX gives for bytes (`-j` and `-N` are POSIX), and
 `data.bytes.read`, `fromstr` and `random` use it too. `fs.file.size` is not used on the symlink itself:
 `fs.file.statfield` describes a symlink, not its target, so `open` takes the size of the resolved path.
 
-**Assumption to check, not yet measured:** that `od` seeks for `-j` on a regular file read from standard
-input, rather than reading and discarding up to the offset. If it discards, reading a file in chunks is
-quadratic in its size. Time `od -j <big offset> -N 8192 < bigfile` against `-j 0` on the target systems
-(macOS and GNU).
+**Measured (IO.md section 4.4):** GNU `od -j` seeks, BSD `od -j` (macOS) does not: it reads and discards,
+1.1 s to reach 64 MB against 2.5 ms at offset 0, so the first default (`od -j` for every chunk) made a file
+read in chunks quadratic on macOS (a 10 MB file in 8 KB chunks: about 6 GB read and thrown away). `dd
+skip` seeks on both (3.2 ms at 64 MB, the same as at 0), so it reads every aligned chunk; `od -j` is left
+for an offset that is not a multiple of COUNT, where `dd` would need `bs=1` (one system call per byte).
+`od` here only reads `dd`'s output or the file itself, never a pipe someone else shares, so its read-ahead
+(lib/io/DESIGN.md) does not matter.
 
 ## Not built yet
 
-- **Variants without a process.** bash 4.1+ and zsh can read from an open descriptor (`fs.fd.open`;
+- **Variants without a process.** bash 4.1+ and zsh can read from an open descriptor (`io.fd.open`;
   bash `read -r -d '' -n N`, zsh `sysopen` and `sysread -s N`), which needs no `od`, no seeking and no
   size for the end. The handle would then hold the descriptor and a count of bytes left, and `close`
   would release it. dash has no way to read NUL bytes without a process, so it stays on `od`. Build them

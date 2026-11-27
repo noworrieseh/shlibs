@@ -11,14 +11,14 @@ data. Adapted from `bash_data.sh` (its `tb_*` functions), which was bash 4.3-onl
 | `data.bytes.valid ARRAYVAR [OUTVAR]` | status 0 when ARRAYVAR is a byte array (an empty one is; a name that is not an array is status 2); OUTVAR gets the bytes as one space-separated string | `valid.bash`: one join and one case and one arithmetic command over the whole array (below); `valid.zsh`: one `${A:#PATTERN}` expansion |
 | `data.bytes.fromhex HEX ARRAYVAR` | hex text (either case, white space ignored) to bytes; status 1 for bad hex, ARRAYVAR left alone | `fromhex.bash` (bash 3.2 to 5.x): sixteen digits (one 64-bit number) per step, over 256-digit pieces; `fromhex.zsh`: the same with two 8-digit halves (zsh refuses a number above 2^63); the default for sh |
 | `data.bytes.tohex ARRAYVAR [OUTVAR]` | bytes to lower-case hex | `tohex.bash`, `tohex.zsh`: one printf over the whole array; the default: a table of the 256 digit pairs |
-| `data.bytes.fromstr STRING ARRAYVAR` | the bytes of STRING (C locale) | default `od` (one process); `.bash` `printf -v` per character; `.zsh` one printf over all the characters |
+| `data.bytes.fromstr STRING ARRAYVAR` | the bytes of STRING (C locale) | default `od` (one process); `.bash` `printf -v` per character (`__data_bytes_codes`); `.zsh` one printf over all the characters |
 | `data.bytes.tostr ARRAYVAR [OUTVAR]` | bytes to a string; status 1 if there is a 0 byte | default only, through `shlibs.printf` |
-| `data.bytes.read FILE ARRAYVAR` | every byte of FILE, NULs included | default `od`; `.bash` `read -r -d ''`, the bytes appended to an array; `.zsh` the whole file with `zsh/mapfile`, then `fromstr` |
+| `data.bytes.read FILE ARRAYVAR` | every byte of FILE, NULs included | default `od`; `.bash` `read -r -d ''`, each piece through `__data_bytes_codes`; `.zsh` the whole file with `zsh/mapfile`, then `fromstr` |
 | `data.bytes.write ARRAYVAR [FILE]` | write the bytes, NULs included, to FILE or stdout | `write.bash`, `write.zsh`: one printf makes `\\xHH` escapes of the whole array, one `printf '%b'` writes them; the default: the shell's own printf with a `\\ooo` per byte |
 | `data.bytes.xor A B OUT` | byte-wise exclusive or; status 1 when the lengths differ | default only |
 | `data.bytes.eq A B` | equal; same-length arrays are compared in constant time (no early exit), for secrets | `eq.bash` (`eq.zsh` sources it): `valid` on each array, then `eq_fast`; the default: positional parameters |
 | `data.bytes.eq_fast A B` | `eq` without the checks, for arrays the caller's own code made (status 0 or 1; an element that is not a number is evaluated as arithmetic, which can run a command) | `eq_fast.bash`: namerefs (bash 4.3+) or one copy (3.2); `eq_fast.zsh`: copies; the default is `eq` (sh has no unchecked way to read an array) |
-| `data.bytes.random COUNT ARRAYVAR` | COUNT bytes from `/dev/urandom` | default `od -N`; `.bash` `read -d '' -n`; `.zsh` `sysread`, then `fromstr` |
+| `data.bytes.random COUNT ARRAYVAR` | COUNT bytes from `/dev/urandom` | default `od -N`; `.bash` `read -d '' -n`, then `__data_bytes_codes`; `.zsh` `sysread`, then `fromstr` |
 | `data.bytes.b64enc ARRAYVAR [OUTVAR]`, `data.bytes.b64dec TEXT ARRAYVAR` | Base64 (RFC 4648, `=` padding, no line breaks; decoding ignores white space and rejects anything else) | default only |
 | `data.bytes.calcsize FORMAT [OUTVAR]` | the size FORMAT describes | default only |
 | `data.bytes.pack FORMAT ARRAYVAR [VALUE...]` | values to bytes, like Python's `struct.pack` | default only |
@@ -91,6 +91,13 @@ The crypto, x509 and tls code uses these functions for its bytes (they were its 
 `crypto.util`), so `fromhex`, `tohex`, `write`, `read`, `random`, `fromstr` and `eq` have bash and zsh
 files that work on the whole array at once instead of byte by byte, and `eq` has an unchecked form,
 `eq_fast`, for hot paths.
+
+- **Characters to byte values in bash: `__data_bytes_codes STR ARRAY`** (`_common.bash`). One
+  `printf -v '%d' "'c"` per character in the C locale, bash 3.2's negative values for bytes above 127
+  corrected, the string cut into pieces of 256 first (`${s:i:1}` far into a long string costs its
+  length), the values in a local array appended to ARRAY once. It replaced four copies of the loop
+  (`fromstr.bash`, `read.bash`, `random.bash`, `net.tcp.recv.bash`); `io.fd.readwords.bash` uses it too.
+  The three that built a string (`fromstr`, `random` and `recv`) grew with the square of the size.
 
 - **Checking without a loop.** `valid.bash` joins the elements with `|` in one expansion
   (`"${A[*]}"`), and one case rejects anything but digits and `|`, an empty element, a leading zero

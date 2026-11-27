@@ -138,6 +138,16 @@ test_data_urlencode_forms() {
     assert_contains "$OUT" 'body=a%20b&n=v%20w&v%20w' "content, name@file and @file"
     run "cmd.curl --data-urlencode n@/nonexistent '$(u /echo)'"; assert_eq 26 "$RC"
 }
+# Data files are read 8 KB at a time (io.fd.readwords): a file of several pieces, and standard input.
+test_data_files_in_pieces() {
+    need && return 0
+    head -c 9000 /dev/zero | tr '\000' x >big; printf '\r\n' >>big; head -c 9000 /dev/zero | tr '\000' y >>big
+    run "cmd.curl -d @big '$(u /echo)'"
+    assert_contains "$OUT" 'content-length=18000' "CR and LF dropped across the pieces"
+    printf 'a b\nc' >f
+    run "cmd.curl --data-urlencode n@- '$(u /echo)' <f"; assert_contains "$OUT" 'body=n=a%20b%0Ac' "@- is standard input"
+    run "cmd.curl -d @- '$(u /echo)' <f"; assert_contains "$OUT" 'body=a bc'
+}
 # -b as a cookie string; -c writes a Netscape cookie file
 test_cookie_string_and_jar_file() {
     need && return 0

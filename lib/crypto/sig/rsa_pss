@@ -1,4 +1,4 @@
-shlibs.import crypto.util crypto.sig._common crypto.sig.rsa_pkcs1 crypto.hash.sha256
+shlibs.import crypto.util crypto.sig._common crypto.sig.rsa_pkcs1 crypto.hash.sha256.bytes
 
 # crypto.sig.rsa_pss N E SIGNATURE DIGEST   check the RSASSA-PSS signature SIGNATURE (RFC 8017, 8.1.2)
 # of the message whose SHA-256 hash is DIGEST (32 bytes), made with the RSA public key (N, E): the
@@ -10,8 +10,8 @@ shlibs.import crypto.util crypto.sig._common crypto.sig.rsa_pkcs1 crypto.hash.sh
 #
 # Portable default (bash 3.2, sh): a native array or a data.array.* proxy for each argument.
 
-# __crypto_sig_sha256 IN OUT   crypto.hash.sha256 on native arrays
-__crypto_sig_sha256() { __crypto_na_out "$1" "$1"; crypto.hash.sha256 "$1" "$2" || return; __crypto_na_sync "$2"; }
+# __crypto_sig_sha256 IN OUT   crypto.hash.sha256.bytes on native arrays
+__crypto_sig_sha256() { __crypto_na_out "$1" "$1"; crypto.hash.sha256.bytes "$1" "$2" || return; __crypto_na_sync "$2"; }
 
 __crypto_sig_mgf1_sha256() { # SEED LENGTH OUT
   local -a _mg_seed _mg_out=() _mg_msg=() _mg_digest=()

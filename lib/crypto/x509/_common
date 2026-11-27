@@ -4,7 +4,7 @@
 # replaced with eval-based copies and native arrays (crypto/util has the bridge to the data.array.*
 # proxies of data.bytes in sh).  Errors in X509_ERROR.
 shlibs.import crypto.util data.bytes.fromhex data.bytes.tohex data.bytes.tostr \
-  data.map.clear data.map.set crypto.hash.sha256 crypto.hash.sha384 \
+  data.map.clear data.map.set crypto.hash.sha256.bytes crypto.hash.sha384.bytes \
   crypto.asn1.der_read crypto.asn1.oid_text crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss \
   str.lower time.now time.epochutc net.ip.tohex
 
@@ -24,8 +24,8 @@ __crypto_x509_b64val() { # CHAR OUT
 }
 
 # __crypto_x509_sha256 / __crypto_x509_sha384 IN OUT   crypto.hash.* on native arrays
-__crypto_x509_sha256() { __crypto_na_out "$1" "$1"; crypto.hash.sha256 "$1" "$2" || return; __crypto_na_sync "$2"; }
-__crypto_x509_sha384() { __crypto_na_out "$1" "$1"; crypto.hash.sha384 "$1" "$2" || return; __crypto_na_sync "$2"; }
+__crypto_x509_sha256() { __crypto_na_out "$1" "$1"; crypto.hash.sha256.bytes "$1" "$2" || return; __crypto_na_sync "$2"; }
+__crypto_x509_sha384() { __crypto_na_out "$1" "$1"; crypto.hash.sha384.bytes "$1" "$2" || return; __crypto_na_sync "$2"; }
 
 # Accept the bounded SHA-256 RSASSA-PSS X.509 profile: MGF1/SHA-256,
 # 32-byte salt, trailerField 1. Parameters outside this profile fail closed.

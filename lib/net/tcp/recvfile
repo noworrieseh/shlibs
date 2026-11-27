@@ -1,32 +1,18 @@
+shlibs.import io.fd.copy
 
 # net.tcp.recvfile FD COUNT FILE   append exactly COUNT bytes, NULs included, from the descriptor FD to
-# FILE.  Status 1 when the stream ends first (what came is in FILE), 2 for a bad FD or COUNT.  Exactly:
-# the bytes after them stay in the stream, so an HTTP response's body can be read and the next
-# response stays for the next read (net.http.message.read).  net.tcp.recv is the same into a byte
-# array, for small binary records; this is for bodies, of any size.
+# FILE.  Status 1 when the stream ends first (what came is in FILE) or FILE cannot be written, 2 for a
+# bad FD or COUNT.  Exactly: the bytes after them stay in the stream, so an HTTP response's body can be
+# read and the next response stays for the next read (net.http.message.read).  net.tcp.recv is the
+# same into a byte array, for small binary records; this is for bodies, of any size.
 #
-# Portable default (sh): dd with count=1 does one read of at most the bytes still wanted, so it never
-# takes more than COUNT; its report on stderr says how many came (the last line starts with "N
-# bytes" in BSD, GNU and busybox dd alike).  One subshell and one dd per read, about 3 to 5 ms.
-# recvfile.bash reads up to 4 KB with read -n (no process), recvfile.zsh everything with read -k;
-# the dd loop is __net_tcp_recvfile_dd, so recvfile.bash can fall back on it.
+# Every shell: io.fd.copy, redirected to FILE (lib/io: read -n in bash up to 4 KB, read -k in zsh, dd
+# 64 KB at a time above and in sh), and its count says whether all came.  A FILE that cannot be opened
+# makes the redirection fail: io.fd.copy does not run, the count stays 0 (dash goes on after a failed
+# redirection of a function call, checked; stderr is silenced first so it says nothing).
 __net_tcp_recvfile() {
     case $1:$2 in *[!0123456789:]*|:*|*:) return 2 ;; esac
-    __net_tcp_recvfile_dd "$@"
-}
-
-__net_tcp_recvfile_dd() {
-    local __ntrf_left=$2 __ntrf_bs __ntrf_o __ntrf_n
-    while [ "$__ntrf_left" -gt 0 ]; do
-        __ntrf_bs=$__ntrf_left
-        [ "$__ntrf_bs" -le 65536 ] || __ntrf_bs=65536
-        __ntrf_o=$(LC_ALL=C dd bs="$__ntrf_bs" count=1 <&"$1" 2>&1 >>"$3")
-        __ntrf_o=${__ntrf_o##*'
-'}
-        case $__ntrf_o in *' byte'*) __ntrf_n=${__ntrf_o%% *} ;; *) __ntrf_n= ;; esac
-        case $__ntrf_n in ''|*[!0123456789]*) return 1 ;; esac
-        [ "$__ntrf_n" -gt 0 ] || return 1
-        __ntrf_left=$((__ntrf_left - __ntrf_n))
-    done
-    return 0
+    local __ntrf_got=0
+    io.fd.copy "$1" "$2" __ntrf_got 2>/dev/null >>"$3"
+    [ "$__ntrf_got" -eq "$2" ]
 }

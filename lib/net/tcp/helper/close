@@ -1,4 +1,4 @@
-shlibs.import fs.fd.close net.tcp.sleepsecs
+shlibs.import io.fd.close net.tcp.sleepsecs
 
 # net.tcp.helper.close [-d] HANDLE   end the connection HANDLE (net.tcp.helper.open): close its
 # descriptors, end COMMAND and the supervisor and wait for it, so the FIFOs are free for the next
@@ -21,7 +21,7 @@ __net_tcp_helper_close() {
 $1
 __NTHC_EOF__
     case $__nthC_r:$__nthC_w:$__nthC_p in *[!0123456789:]*|:*|*::*|*:) return 2 ;; esac
-    fs.fd.close "$__nthC_w" 2>/dev/null
+    io.fd.close "$__nthC_w" 2>/dev/null
     if [ "$__nthC_d" = 1 ]; then
         net.tcp.sleepsecs 0.01 __nthC_s
         while [ "$__nthC_i" -lt 20 ] && [ ! -f "$__nthC_x.status" ]; do
@@ -29,7 +29,7 @@ __NTHC_EOF__
             __nthC_i=$((__nthC_i + 1))
         done
     fi
-    fs.fd.close "$__nthC_r" 2>/dev/null
+    io.fd.close "$__nthC_r" 2>/dev/null
     IFS= read -r __nthC_n <"$__nthC_x.child" 2>/dev/null || __nthC_n=
     case $__nthC_n in
         ''|*[!0123456789]*) kill -9 "$__nthC_p" 2>/dev/null ;;

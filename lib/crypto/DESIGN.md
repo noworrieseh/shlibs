@@ -16,11 +16,13 @@ crypto.aead.gcmseal`).
 
 | function | meaning | default file |
 |---|---|---|
-| `crypto.hash.sha256 IN OUT` | SHA-256 (32 bytes) | `hash/sha256`: portable pure shell; `sha256.sh`: POSIX sh, eval'd assignments |
-| `crypto.hash.sha384 IN OUT` | SHA-384 (48 bytes) | `hash/sha384`: portable pure shell; `sha384.sh`: POSIX sh, eval'd assignments |
-| `crypto.hash.hmac KEY MSG OUT` | HMAC-SHA256 | `hash/hmac`: portable pure shell; `hmac.sh`: POSIX sh over the sh SHA-256 |
+| `crypto.hash.sha256.bytes IN OUT` | SHA-256 (32 bytes) | `hash/sha256/bytes`: one portable file, `init`, `update` with all of IN, `final` (IO.md 6.3: one block routine, one padding path; against the separate one-shot it replaced: 3 bytes 2.6 ms against 2.3 in bash 5.3, 1.3 against 1.5 in zsh, 6.7 against 6.3 in dash; 4 KB in dash 295 ms against 773) |
+| `crypto.hash.sha256.init STATE`, `.update STATE CHUNK`, `.final STATE OUT` | SHA-256 a piece at a time (IO.md section 6): STATE is one variable of text (`H0..H7 TOTAL CARRY...`, decimal), so it works in dash, holds no global, and a copy forks the hash; `update` takes any number of bytes and keeps up to 63 for the next call; `final` spends the state. `fs.file.sha256` and `io.each` use them | the package `hash/sha256`: `init` (every shell); `update` and `final` (default for bash 3.2 and later, `.zsh`, `.sh`); internal `_blocks` (the round constants and `__crypto_hash_sha256_blocks` in bash, one generated expression per block in `_blocks.zsh` and `_blocks.sh`) and `_state` (the state checks), each with the same three files |
+| `crypto.hash.sha384.bytes IN OUT` | SHA-384 (48 bytes) | `hash/sha384/bytes`: portable pure shell; `.bash`, `.zsh`; `bytes.sh`: POSIX sh, eval'd assignments |
+| `crypto.hash.hmac.bytes KEY MSG OUT` | HMAC-SHA256 | `hash/hmac/bytes`: portable pure shell; `.bash`, `.zsh`; `bytes.sh`: POSIX sh over the sh SHA-256 |
+| `crypto.hash.hmac.init KEY STATE`, `.update STATE CHUNK`, `.final STATE OUT` | HMAC-SHA256 a piece at a time: STATE is the inner SHA-256 state (fed the key XOR ipad block), a `/` and the 64 key XOR opad bytes; `final` spends it | the package `hash/hmac`: one portable file each, on `crypto.hash.sha256.init/update/final` and `.bytes` (the work is in the SHA-256 files) |
 | `crypto.hash.hkdf SALT IKM INFO LENGTH OUT` | HKDF-SHA256 (RFC 5869) | `hash/hkdf`: portable pure shell; `hkdf.sh`: POSIX sh over the sh HMAC |
-| `crypto.hash.md_pad ARRAY BLOCK LENBYTES` | append Merkle-Damgard padding (BLOCK 64/128, LENBYTES 8/16) | `hash/md_pad`: portable pure shell; `md_pad.sh`: POSIX sh on proxies |
+| `crypto.hash.md_pad ARRAY BLOCK LENBYTES [TOTALBYTES]` | append Merkle-Damgard padding (BLOCK 64/128, LENBYTES 8/16); TOTALBYTES, for `crypto.hash.sha256.final`, is the whole message's length when ARRAY holds only its last partial block | `hash/md_pad`: portable pure shell; `md_pad.sh`: POSIX sh on proxies |
 | `crypto.cipher.aes KEY BLOCK OUT` | AES-128, one 16-byte block, encryption only | `cipher/aes`: portable pure shell; `cipher/aes.sh`: POSIX sh, same scalar algorithm |
 | `crypto.aead.gcmseal KEY IV AAD PT OUT TAG` | AES-128-GCM encryption; 16-byte tag in TAG | `aead/gcmseal`: portable pure shell; `aead/gcmseal.sh`: POSIX sh, bit-at-a-time GHASH over scalars |
 | `crypto.aead.gcmopen KEY IV AAD CT TAG OUT` | AES-128-GCM decryption; status 1 for a bad tag | `aead/gcmopen`: portable pure shell (also used under sh, through gcmseal.sh's decrypt helper) |
@@ -63,7 +65,7 @@ HKDF-Expand-Label), `__crypto_hash_copy_in` in hash/_common (the portable hash d
   library's DESIGN.md.   `hash/hkdf`'s bash and zsh files now use `data.array.local`, `fill`, `push`, `slice` and
   `length` for their block and label arrays (measured here: 19.1 ms to 20.1 ms per call in bash 5,
   9.2 ms to 9.4 ms in zsh; the portable default already used `data.array.*` for its output), and
-  `hash/sha384.bash` declares its working arrays with `data.array.local`. The
+  `hash/sha384/bytes.bash` declares its working arrays with `data.array.local`. The
   hot primitives keep native arrays in their per-shell files: SHA message schedules and state,
   AES/GHASH tables, X25519 limbs, and the bignum/Montgomery code, where a call per element would
   dominate the arithmetic (see the timings in this file, sig/DESIGN.md, asn1/DESIGN.md and
@@ -84,11 +86,12 @@ HKDF-Expand-Label), `__crypto_hash_copy_in` in hash/_common (the portable hash d
   defaults, which keep the same expressions but copy nameref arguments in and out with `eval` and work
   on native arrays. Under sh the `.sh` variants keep the same algorithms on `data.array.*` proxies:
   dash has neither a comma operator nor expression-valued arithmetic, so generated hot loops are
-  compiled once into semicolon-separated assignments and run with `eval` (`sha256.sh`, `x25519.sh`,
+  compiled once into semicolon-separated assignments and run with `eval` (`sha256/_blocks.sh`, `x25519.sh`,
   `ecdsa.sh`). Where `data.bytes.*` writes its `NAME__a_N` representation, the defaults convert at the
-  boundary. `hash/_common` holds the two copy helpers the bash 3.2 hash defaults share; it accepts
-  either the proxy form or a native array on input and writes both on output, while `hash/_common.sh`
-  copies proxy to proxy. The bash 3.2 defaults cost about 2.1 ms for SHA-256, 3.0 ms for SHA-384 and
+  boundary. `hash/_common` holds `__crypto_hash_copy_in`, the input bridge of the bash defaults
+  (`sha256/update`, `sha384/bytes`, `hmac/bytes`); it accepts either the proxy form or a native array on
+  input and writes both on output. (Its proxy-to-proxy `_common.sh` went with the sh one-shot SHA-256
+  it served, when `sha256.bytes` became init + update + final: no sh file uses it.) The bash 3.2 defaults cost about 2.1 ms for SHA-256, 3.0 ms for SHA-384 and
   8 ms for HMAC-SHA256 (bash 3.2 POSIX mode, Apple silicon), against 1.2 ms, 1.8 ms and 4.7 ms in
   the pure-bash files; real dash figures are in the sh section below.
 - **Merkle-Damgard padding is shared.** SHA-256 and SHA-384 used six copies of the same 0x80/zeros/
@@ -177,8 +180,8 @@ functions that only pass names on) and writes again only the functions that read
 |---|---|---|
 | `util.zsh` | nothing | `__crypto_zchunk` (below); the porter used by `asn1`, `sig` and `x509` (above) |
 | `hash/md_pad.zsh` | nothing | the padding function: zero bytes in one `${(l:N::0:)}` expansion |
-| `hash/sha256.zsh`, `hash/sha384.zsh` | the round constants, the padding helper | the whole hash: one generated expression per block (below) |
-| `hash/hmac.zsh`, `hash/hkdf.zsh` | the zero block; `__crypto_hash_hkdf` | `hmac`, `hmac256`; `hkdf_extract`, `hkdf_expand`, `hkdf_label` |
+| `hash/sha256/_blocks.zsh`, `hash/sha384/bytes.zsh` | the round constants, the padding helper | the whole hash: one generated expression per block (below) |
+| `hash/hmac/bytes.zsh`, `hash/hkdf.zsh` | the zero block; `__crypto_hash_hkdf` | `hmac`; `hkdf_extract`, `hkdf_expand`, `hkdf_label` |
 | `cipher/aes.zsh` | S-box text, round constants, `xtime`, the encryption generator (`ttable_init`, run under zsh's options) | `aes_init`, `expandw`, `expand` (the word schedule as bytes), `block`, `aes`; `block1` (unused) is removed |
 | `aead/gcmseal.zsh`, `aead/gcmopen.zsh` | the reduction table, the GHASH generator (`gcm_init`, run under zsh's options), `gcm_crypt`, `gcm_decrypt`, `gcmseal`; all of gcmopen.bash | `gcm_core` |
 | `kx/x25519.zsh` | the field-arithmetic generator (`x25519_init`, `x25519_op`, run under zsh's options) | `x25519` |
@@ -212,7 +215,7 @@ How they differ from bash, and why:
      so 64-bit values live in integer scalars, not arrays: the SHA state and message words, and the
      GHASH table, which is built in scalars and copied into the arrays the multiplication indexes with
      a -2^63 entry stored as the expression `(-9223372036854775807-1)` by `math.int64fix` (one key in
-     about 2^60). 64-bit constants are converted once with `math.int64hex` (`hash/sha384.bash`: the
+     about 2^60). 64-bit constants are converted once with `math.int64hex` (`hash/sha384/bytes.bash`: the
      round constants and the initial value, built with `data.array.map` and shared with `sha384.zsh`).
 - **SHA-256 and SHA-384: one expression per block.** With the words in scalars a round cannot index
   them, so the compression of a block (loading the sixteen words, all rounds with the schedule in a
@@ -260,7 +263,7 @@ rejects both comma expressions and expression-valued arithmetic.
 
 | group | sh files | note |
 |---|---|---|
-| hash | `_common.sh`, `md_pad.sh`, `sha256.sh`, `sha384.sh`, `hmac.sh`, `hkdf.sh` | proxy-to-proxy copies; the three hashes chain through the sh SHA-256 |
+| hash | `md_pad.sh`, `sha256/_blocks.sh`, `sha256/_state.sh`, `sha256/update.sh`, `sha256/final.sh`, `sha384/bytes.sh`, `hmac/bytes.sh`, `hkdf.sh` | the SHA-256 block expression over positional parameters; HMAC and HKDF chain through the sh SHA-256 |
 | cipher / aead | `cipher/aes.sh`, `aead/gcmseal.sh` | scalar AES; `gcmopen` is unchanged and uses the decrypt helper from `gcmseal.sh`, whose GHASH is bit-at-a-time |
 | kx | `kx/x25519.sh` | the same ten-limb field arithmetic; ladder and inversion templates are eval'd assignments |
 | asn1 | `asn1/der_read.sh`, `oid_text.sh` | `data.array.*` proxies throughout |

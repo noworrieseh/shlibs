@@ -20,7 +20,7 @@ Below them, in lib/net/tcp and lib/net/tls: exact reads (`net.tcp.recvfile`), wr
 peer (`net.tcp.write`), connections through a helper program between FIFOs (`net.tcp.helper`), time-limit
 watchdogs (`net.tcp.watchdog`, `net.tls.handshakewatch`), the default TLS engine (`net.tls.engine`), kept
 s_client connections (`net.tls.opensslopen`) and background certificate checks with a chain cache
-(`net.tls.check`); and in lib/fs, descriptors (`fs.fd`) and a private directory per process
+(`net.tls.check`); in lib/io, descriptors (`io.fd`); and in lib/fs, a private directory per process
 (`fs.file.tmpdir`).
 
 `shlibs.import net.http` loads `url`, `date`, `robots` and `client`; `net.http.requests` is imported on

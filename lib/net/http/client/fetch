@@ -4,7 +4,7 @@ shlibs.import net.tls.available net.tls.cabundle
 shlibs.import cmd.cat cmd.wc cmd.mktemp shlibs.printf time.now str.upper str.trim
 shlibs.import net.http.url.parse net.http.url.parts net.http.url.resolve net.http.client.cleanup net.http.client.header
 shlibs.import net.http.message.read net.http.message.head net.http.cookie net.http.redirect net.http.proxy.pick
-shlibs.import net.tls.engine net.tls.check.start net.tls.check.wait net.tls.check.pending fs.fd.open fs.fd.close
+shlibs.import net.tls.engine net.tls.check.start net.tls.check.wait net.tls.check.pending io.fd.open io.fd.close
 shlibs.import data.map.global data.map.ismap data.map.clear data.map.get
 
 # module state: data.array arrays and data.map maps made once, when the module is loaded (only
@@ -96,11 +96,11 @@ __net_http_client_lc() { str.lower "$1" __net_http_client_l; }
 # interim responses skipped, the body decoded into BODY) into HTTP_HEADERS (the status line, then the
 # header lines) and HTTP_STATUS; status 1 with HTTP_ERROR
 __net_http_client_readresp() {
-    fs.fd.open __net_http_client_fd r "$1" || { HTTP_ERROR='could not read the response'; return 1; }
+    io.fd.open __net_http_client_fd r "$1" || { HTTP_ERROR='could not read the response'; return 1; }
     data.map.clear __net_http_client_resp
     net.http.message.read "$__net_http_client_fd" "$__net_http_client_opt_method" __net_http_client_resp "$2" HTTP_ERROR
     __net_http_client_rc=$?
-    fs.fd.close "$__net_http_client_fd"
+    io.fd.close "$__net_http_client_fd"
     [ "$__net_http_client_rc" = 0 ] || return 1
     data.array.clear HTTP_HEADERS
     data.map.get __net_http_client_resp status_line __net_http_client_status_line

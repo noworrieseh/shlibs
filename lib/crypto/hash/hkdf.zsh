@@ -6,7 +6,7 @@
 shlibs.import data.array.local
 
 __crypto_hash_hkdf_extract() { # SALT IKM OUT
-  crypto.hash.hmac "$1" "$2" "$3"
+  crypto.hash.hmac.bytes "$1" "$2" "$3"
 }
 
 __crypto_hash_hkdf_expand() { # PRK INFO OUT LEN
@@ -21,7 +21,7 @@ __crypto_hash_hkdf_expand() { # PRK INFO OUT LEN
     data.array.length _ex_r _ex_n || return 2
     (( _ex_n < _ex_len )) || break
     data.array.fill _ex_blk "${_ex_t[@]}" "${_ex_info[@]}" "$_ex_c"
-    crypto.hash.hmac "$1" _ex_blk _ex_t || return 1
+    crypto.hash.hmac.bytes "$1" _ex_blk _ex_t || return 1
     data.array.push _ex_r "${_ex_t[@]}" || return 2   # a failure here would loop forever
     (( _ex_c++, 1 ))
   done
