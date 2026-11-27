@@ -1,0 +1,29 @@
+# __ext_time_try FUNCTION "TOOL TOOL ..." ARGS...   run ext.TOOL.FUNCTION ARGS for each TOOL in the
+# list, in order, until one answers.  Used by the ext.time functions; a name of its own, not a public
+# function, so it has no ext.time.try alias.
+#
+# A tool is used when ext.TOOL.avail passes; a status 0 from ext.TOOL.FUNCTION ends the search (so
+# the later tools are never started), status 1 ("this tool cannot answer") goes on to the next, and
+# status 2 (a bad argument, such as an OUTVAR name) is returned at once.  Status 1 when no tool
+# answered.
+#
+# The list is cut into words with parameter expansion, not with an unquoted variable, because zsh
+# does not split one.  The calls are made with eval, as in ext.time.now: a dotted function name is not
+# callable directly in every sh.  Argument words reach the tool unchanged, spaces included.
+__ext_time_try() {
+    local __ett_f=$1 __ett_l=$2 __ett_t __ett_rc
+    shift 2
+    while [ -n "$__ett_l" ]; do
+        __ett_t=${__ett_l%% *}
+        __ett_l=${__ett_l#"$__ett_t"}
+        __ett_l=${__ett_l# }
+        eval "ext.${__ett_t}.avail" || continue
+        eval "ext.${__ett_t}.${__ett_f} \"\$@\""
+        __ett_rc=$?
+        case $__ett_rc in
+            0) return 0 ;;
+            2) return 2 ;;
+        esac
+    done
+    return 1
+}

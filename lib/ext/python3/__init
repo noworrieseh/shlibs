@@ -1,0 +1,19 @@
+# ext.python3: time from the external python3 interpreter.
+#   ext.python3.avail                status 0 when python3 is on PATH
+#   ext.python3.now_sec [OUTVAR]     seconds since the epoch
+#   ext.python3.now_millis [OUTVAR]  milliseconds since the epoch
+#   ext.python3.format [-u] EPOCH FORMAT [OUTVAR]  EPOCH formatted with strftime
+#   ext.python3.now_micro [OUTVAR]   microseconds since the epoch
+
+shlibs.log "Entered"
+
+shlibs.import ext.python3.avail
+shlibs.import ext.python3.now_micro
+shlibs.import ext.python3.now_millis
+shlibs.import ext.python3.now_sec
+shlibs.import ext.python3.format
+shlibs.import ext.python3.epoch
+shlibs.import ext.python3.isdst
+shlibs.import ext.python3.monotonic
+
+shlibs.log "Done"

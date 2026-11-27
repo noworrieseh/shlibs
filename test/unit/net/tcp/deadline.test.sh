@@ -30,7 +30,7 @@ test_bad_arguments() { assert_rc 2 "net.tcp.deadline x"; assert_rc 2 "net.tcp.de
 
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=25000 _n=20 ;;   # time.now runs perl
+        bash3|sh) _budget=25000 _n=20 ;;   # time.now runs ext.time.now_micro (one date process, about 2 ms on macOS)
         *) _budget=250 _n=500 ;;
     esac
     assert_perf "$_budget" "$_n" "net.tcp.deadline 2.5 v"

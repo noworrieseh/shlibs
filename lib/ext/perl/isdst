@@ -1,0 +1,25 @@
+shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+
+# ext.perl.isdst [EPOCH [OUTVAR]]   1 when local time at EPOCH is daylight saving time, else 0, from
+# perl's localtime (tm_isdst), in OUTVAR or printed.  An empty or missing EPOCH means the current time.
+# One process per call.  The epoch reaches perl in the environment.
+#
+# Status 0; 1 when perl is missing or fails (OUTVAR is then empty and nothing is printed); 2 for a bad
+# EPOCH or OUTVAR name.
+__ext_perl_isdst() {
+    local __epi_o=${2:-} __epi_v
+    [ -z "$__epi_o" ] || shlibs.isvarname "$__epi_o" || return 2
+    if [ -n "${1:-}" ]; then
+        str.isdigit "${1#-}" || return 2
+    fi
+    if __epi_v=$(TI_EPOCH=${1:-} perl -e '
+        my @t = length $ENV{TI_EPOCH} ? localtime($ENV{TI_EPOCH}) : localtime();
+        print $t[8] > 0 ? 1 : 0;
+    ' 2>/dev/null); then
+        case $__epi_v in
+            0|1) shlibs.retvar "$__epi_o" "$__epi_v"; return ;;
+        esac
+    fi
+    [ -z "$__epi_o" ] || eval "$__epi_o="
+    return 1
+}

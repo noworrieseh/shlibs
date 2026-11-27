@@ -1,0 +1,40 @@
+shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+
+# ext.perl.parse [-u] TEXT FORMAT [OUTVAR]   TEXT parsed with strftime(3) FORMAT by perl's
+# Time::Piece::strptime, as epoch seconds in OUTVAR or printed.  The fields are read as local time
+# (Time::Local::timelocal turns them into an epoch) unless -u, then as UTC.  One process per call.
+# TEXT, FORMAT and the UTC flag reach perl in the environment.
+#
+# This is the only provider: BSD/macOS date -j -f ignores trailing text with a warning and status 0,
+# and python3 strptime rejects 30 February, so neither gives the same answers as perl.  Perl itself
+# also tolerates trailing text after whitespace.  A provider is added only after it is shown to agree.
+#
+# Status 0; 1 when TEXT does not match FORMAT, or perl is missing or fails (OUTVAR is then empty and
+# nothing is printed); 2 for a bad OUTVAR name or argument count.
+__ext_perl_parse() {
+    local __epp_u=0 __epp_v
+    if [ "${1:-}" = -u ]; then __epp_u=1; shift; fi
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "${3:-}" ] || shlibs.isvarname "$3" || return 2
+    if __epp_v=$(TPP_S=$1 TPP_F=$2 TPP_U=$__epp_u perl -MTime::Piece -MTime::Local=timelocal -e '
+        my ($s, $f, $u) = @ENV{qw(TPP_S TPP_F TPP_U)};
+        my $t = eval { Time::Piece->strptime($s, $f) };
+        exit 1 unless defined $t;
+        my $e = eval {
+            if ($u) {
+                $t->epoch;
+            } else {
+                my $y = $t->year;
+                $y -= 1900 if $y < 1000;
+                timelocal($t->sec, $t->min, $t->hour, $t->mday, $t->mon - 1, $y);
+            }
+        };
+        exit 1 unless defined $e;
+        print $e;
+    ' 2>/dev/null) && str.isdigit "${__epp_v#-}"; then
+        shlibs.retvar "${3:-}" "$__epp_v"
+    else
+        [ -z "${3:-}" ] || eval "$3="
+        return 1
+    fi
+}

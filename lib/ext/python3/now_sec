@@ -1,0 +1,18 @@
+shlibs.import str.isdigit
+
+# ext.python3.now_sec [OUTVAR]   seconds since the epoch from python3's time.time(), truncated to a
+# whole number, in OUTVAR or printed.  One process per call (python starts slowly: tens of
+# milliseconds, the slowest of the ext providers).
+# Status 0; 1 when python3 is missing, fails, or prints something that is not a whole number (OUTVAR
+# is then empty and nothing is printed); 2 for a bad OUTVAR name.
+__ext_python3_now_sec() {
+    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    local __ep3ns_v
+    if __ep3ns_v=$(python3 -c 'import time; print(int(time.time()))' 2>/dev/null) \
+            && str.isdigit "$__ep3ns_v"; then
+        shlibs.retvar "$1" "$__ep3ns_v"
+    else
+        [ -z "$1" ] || eval "$1="
+        return 1
+    fi
+}

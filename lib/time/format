@@ -1,41 +1,22 @@
+shlibs.import ext.time.format
+
 # time.format EPOCH FORMAT [OUTVAR]   EPOCH formatted with strftime(3) FORMAT, in local time.
 # An empty EPOCH means the current time.  In OUTVAR or printed.  Status 0; 1 when the formatter
 # fails; 2 for a bad EPOCH or OUTVAR name.
 #
-# Portable default: date(1) for the current time and perl's POSIX::strftime for an arbitrary
-# EPOCH, one process per call.  format.bash and format.zsh use the shell's own formatter.
+# Portable default: ext.time.format (date, else perl, else python3), one process per call; the
+# validation of EPOCH and OUTVAR is there too.  format.bash and format.zsh use the shell's own
+# formatter.
 #
 # __time_format_impl EPOCH FORMAT OUTVAR UTC   the shared implementation; UTC is 1 for UTC and
 # 0 for local time.  Every variant defines it, so formatutc can use the same fast path.
 
 __time_format_impl() {
-    __tf_epoch=$1
-    __tf_fmt=$2
-    __tf_out=$3
-    __tf_utc=$4
-    [ -z "$__tf_out" ] || shlibs.isvarname "$__tf_out" || return 2
-    case $__tf_epoch in
-        '') __tf_now=1 ;;
-        *)
-            case ${__tf_epoch#-} in
-                ''|*[!0123456789]*) return 2 ;;
-            esac
-            __tf_now=0
-            ;;
-    esac
-    if [ "$__tf_now" = 1 ]; then
-        if [ "$__tf_utc" = 1 ]; then
-            __tf_v=$(TZ=UTC0 date "+$__tf_fmt") || return 1
-        else
-            __tf_v=$(date "+$__tf_fmt") || return 1
-        fi
+    if [ "$4" = 1 ]; then
+        ext.time.format -u "$1" "$2" "$3"
     else
-        __tf_v=$(TF_EPOCH=$__tf_epoch TF_FMT=$__tf_fmt TF_UTC=$__tf_utc perl -MPOSIX -e '
-            my @t = $ENV{TF_UTC} ? gmtime($ENV{TF_EPOCH}) : localtime($ENV{TF_EPOCH});
-            print POSIX::strftime($ENV{TF_FMT}, @t);
-        ' 2>/dev/null) || return 1
+        ext.time.format "$1" "$2" "$3"
     fi
-    shlibs.retvar "$__tf_out" "$__tf_v"
 }
 
 __time_format() {

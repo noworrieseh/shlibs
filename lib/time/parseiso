@@ -1,5 +1,5 @@
 shlibs.import time.partsutc
-shlibs.import str.isint
+shlibs.import str.isint str.isdigit
 
 # time.parseiso STRING [OUTVAR]   parse an ISO 8601 date/time, in OUTVAR or printed.  Accepted:
 #   YYYY-MM-DD
@@ -79,9 +79,7 @@ __time_parseiso() {
             *.*)
                 __time_parseiso_frac=${__time_parseiso_sec#*.}
                 __time_parseiso_sec=${__time_parseiso_sec%%.*}
-                case $__time_parseiso_frac in
-                    ''|*[!0123456789]*) return 1 ;;
-                esac
+                str.isdigit "$__time_parseiso_frac" || return 1
                 ;;
         esac
         case $__time_parseiso_sec in

@@ -1,10 +1,11 @@
+shlibs.import ext.time.now_sec
 
 # rand.rand [OUTVAR]   a pseudo-random integer from 0 to 32767, like bash/zsh $RANDOM
 #
 # Portable default.  A shell that has its own $RANDOM (ksh, mksh, busybox ash) is detected by reading it
 # twice, since it changes on every read, and used.  Otherwise this emulates it: a 31-bit linear
 # congruential generator with the ANSI C rand() constants, seeded on the first call from the pid and the
-# time (one date(1) process, once), returning the top 15 bits.  Not for anything security related.
+# time (ext.time.now_sec: one external process, once), returning the top 15 bits.  Not for anything security related.
 #
 # Print mode, x=$(rand.rand), runs in a subshell, so the emulated state never advances in the caller and every
 # call prints the same number.  Use OUTVAR.
@@ -14,8 +15,10 @@ if [ "${RANDOM:-}" != "${RANDOM:-}" ]; then
     }
 else
     __rand_rand() {
+        local __rr_seed
         if [ -z "${__rand_rand_state:-}" ]; then
-            __rand_rand_state=$(( ($$ * 69069 + $(date +%s 2>/dev/null || echo 0)) & 2147483647 ))
+            ext.time.now_sec __rr_seed || __rr_seed=0
+            __rand_rand_state=$(( ($$ * 69069 + __rr_seed) & 2147483647 ))
         fi
         __rand_rand_state=$(( (__rand_rand_state * 1103515245 + 12345) & 2147483647 ))
         shlibs.retvar "$1" "$(( __rand_rand_state >> 16 ))"

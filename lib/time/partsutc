@@ -16,7 +16,7 @@ shlibs.import data.array.isarray
 # arithmetic only.  They use floor division where a negative day count is possible.
 
 shlibs.import data.array.clear
-shlibs.import data.array.push
+shlibs.import data.array.push str.isdigit
 
 __time_civil_ymd_to_days() {
     __time_civil_y=$1
@@ -104,9 +104,7 @@ __time_partsutc() {
     data.array.isarray "$2" || return 2
     [ $# -eq 2 ] || return 2
     shlibs.isvarname "$2" || return 2
-    case ${1#-} in
-        ''|*[!0123456789]*) return 2 ;;
-    esac
+    str.isdigit "${1#-}" || return 2
     __time_partsutc_e=$1
     if [ "$__time_partsutc_e" -lt 0 ]; then
         __time_partsutc_days=$(( (__time_partsutc_e - 86399) / 86400 ))

@@ -43,7 +43,7 @@ test_missing_argument() {
 
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=25000 ;;  # time.now runs perl
+        bash3|sh) _budget=25000 ;;  # time.now runs ext.time.now_micro (one date process, about 2 ms on macOS)
         *) _budget=250 ;;
     esac
     assert_perf "$_budget" 20 'time.rel 1700000000 v'

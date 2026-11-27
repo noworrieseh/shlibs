@@ -1,4 +1,4 @@
-shlibs.import fs.file.size fs.path.realpath
+shlibs.import fs.file.size fs.path.realpath str.isdigit
 
 # fs.stream.open HANDLEVAR FILE   open FILE for reading in chunks (fs.stream.read), its handle in HANDLEVAR.
 # FILE must be a readable regular file (a symlink to one is followed).  The handle is text, "OFFSET SIZE PATH":
@@ -19,6 +19,6 @@ __fs_stream_open() {
     [ -n "$2" ] && [ -f "$2" ] && [ -r "$2" ] || return 1
     fs.path.realpath "$2" __fso_p || return 1
     fs.file.size "$__fso_p" __fso_n || return 1
-    case $__fso_n in ''|*[!0-9]*) return 1 ;; esac
+    str.isdigit "$__fso_n" || return 1
     shlibs.retvar "$1" "0 $__fso_n $__fso_p"
 }

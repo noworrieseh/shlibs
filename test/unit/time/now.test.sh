@@ -40,11 +40,53 @@ test_bad_variable_name() {
     assert_rc 2 'time.now "a-b"'
 }
 
+# The portable default only (bash and zsh read a clock variable and start no process): the tools
+# are stubs in $TEST_DIR/bin, and PATH is limited to that directory while time.now runs.
+_stub_tool() {
+    mkdir -p "$TEST_DIR/bin"
+    printf '#!/bin/sh\n%s\n' "$2" > "$TEST_DIR/bin/$1"
+    chmod +x "$TEST_DIR/bin/$1"
+}
+
+test_default_uses_the_microseconds_of_ext_time() {
+    skip_on "bash zsh" "a clock variable, no ext.time" && return 0
+    _stub_tool date 'echo 1000000000001000000'
+    _p=$PATH; PATH=$TEST_DIR/bin
+    time.now v; _rc=$?
+    PATH=$_p
+    assert_eq 0 "$_rc"
+    assert_eq 1000000000001000 "$v"
+}
+
+test_default_whole_seconds_when_no_tool_has_microseconds() {
+    skip_on "bash zsh" "a clock variable, no ext.time" && return 0
+    # BSD date: no %N, so only +%s works
+    _stub_tool date 'case "$1" in +%s) echo 1000000001;; *) echo 1000000000N;; esac'
+    _p=$PATH; PATH=$TEST_DIR/bin
+    time.now v; _rc=$?
+    PATH=$_p
+    assert_eq 1 "$_rc"
+    assert_eq 1000000001000000 "$v"
+}
+
+test_default_no_tool_at_all() {
+    skip_on "bash zsh" "a clock variable, no ext.time" && return 0
+    v=stale
+    _p=$PATH; PATH=/nonexistent
+    time.now v; _rc=$?
+    _o=$(time.now)
+    PATH=$_p
+    assert_eq 1 "$_rc"
+    assert_empty "$v"
+    assert_empty "$_o"
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=25000 ;;  # portable default: one perl process per call (about 6 ms on macOS)
+        # portable default: ext.time.now_micro, one date process per call (about 2 ms on macOS)
+        bash3|sh) _budget=25000 ;;
         *) _budget=50 ;;         # a clock variable, no process
     esac
     assert_perf "$_budget" 20 'time.now t'

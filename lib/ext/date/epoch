@@ -1,0 +1,38 @@
+shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+
+# ext.date.epoch YEAR MONTH DAY HOUR MINUTE SECOND [OUTVAR]   local epoch seconds for those fields,
+# from the external date command, in OUTVAR or printed.  Every field is a non-negative whole number
+# (the caller has checked the ranges).  One process per call on GNU, two on BSD.
+#
+# GNU date takes -d "YYYY-MM-DD HH:MM:SS", BSD/macOS date takes -j -f FORMAT STRING.  -d is tried
+# first; a BSD date fails it at once (illegal option, about 2 ms).  A time that does not exist locally
+# (inside a DST gap) is an error to GNU date, and so is a year BSD date cannot represent (before 1900
+# on macOS); status 1 then hands the question to the next tool, which answers.  The fields are
+# padded in the shell, so no process is started for that.
+#
+# Status 0; 1 when date is missing or fails (OUTVAR is then empty and nothing is printed); 2 for a bad
+# field, argument count or OUTVAR name.
+__ext_date_epoch() {
+    local __ede_o __ede_y __ede_m __ede_d __ede_h __ede_i __ede_s __ede_x __ede_v
+    [ $# -ge 6 ] && [ $# -le 7 ] || return 2
+    __ede_o=${7:-}
+    [ -z "$__ede_o" ] || shlibs.isvarname "$__ede_o" || return 2
+    for __ede_x in "$1" "$2" "$3" "$4" "$5" "$6"; do
+        str.isdigit "$__ede_x" || return 2
+    done
+    __ede_y=$1 __ede_m=$2 __ede_d=$3 __ede_h=$4 __ede_i=$5 __ede_s=$6
+    while [ "${#__ede_y}" -lt 4 ]; do __ede_y=0$__ede_y; done
+    [ "${#__ede_m}" -ge 2 ] || __ede_m=0$__ede_m
+    [ "${#__ede_d}" -ge 2 ] || __ede_d=0$__ede_d
+    [ "${#__ede_h}" -ge 2 ] || __ede_h=0$__ede_h
+    [ "${#__ede_i}" -ge 2 ] || __ede_i=0$__ede_i
+    [ "${#__ede_s}" -ge 2 ] || __ede_s=0$__ede_s
+    __ede_x="$__ede_y-$__ede_m-$__ede_d $__ede_h:$__ede_i:$__ede_s"
+    if __ede_v=$(date -d "$__ede_x" +%s 2>/dev/null ||
+            date -j -f '%Y-%m-%d %H:%M:%S' "$__ede_x" +%s 2>/dev/null) && str.isdigit "${__ede_v#-}"; then
+        shlibs.retvar "$__ede_o" "$__ede_v"
+    else
+        [ -z "$__ede_o" ] || eval "$__ede_o="
+        return 1
+    fi
+}

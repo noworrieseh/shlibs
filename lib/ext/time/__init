@@ -1,0 +1,21 @@
+# ext.time: time questions answered by whichever external tool is installed.  Each tool has its own
+# library (ext.date, ext.python3, ext.perl) with an avail check (ext.date.avail ...) and the same
+# function names; ext.time calls the first available one, in the order date, python3, perl, and
+# moves on to the next when a tool fails.
+#
+#   ext.time.now [PRECISION [OUTVAR]]   time since the epoch; PRECISION is sec (default), millis or micro
+#   ext.time.now_sec [OUTVAR]      seconds since the epoch
+#   ext.time.now_millis [OUTVAR]   milliseconds since the epoch
+#   ext.time.now_micro [OUTVAR]    microseconds since the epoch
+#
+# These start a process per call.  For the clock inside the shell, use lib/time (time.seconds,
+# time.now), which reads a shell variable where the shell has one.
+
+shlibs.log "Entered"
+
+shlibs.import ext.time.now
+shlibs.import ext.time.now_micro
+shlibs.import ext.time.now_millis
+shlibs.import ext.time.now_sec
+
+shlibs.log "Done"

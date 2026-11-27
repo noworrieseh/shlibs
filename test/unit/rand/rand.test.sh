@@ -29,6 +29,17 @@ test_print_mode_values_vary() {
     [ "$_a$_b$_c" != "$_b$_c$_d" ] || fail "four identical draws: $_a"
 }
 
+test_seed_falls_back_to_zero_when_no_tool_can_read_the_time() {
+    skip_on "bash zsh" "bash and zsh have their own \$RANDOM" && return 0
+    [ "${RANDOM:-}" != "${RANDOM:-}" ] && return 0   # ksh and busybox ash use their own $RANDOM
+    unset __rand_rand_state
+    _p=$PATH; PATH=/nonexistent
+    rand.rand _r; _rc=$?
+    PATH=$_p
+    assert_eq 0 "$_rc"
+    case $_r in ''|*[!0-9]*) fail "not a number: '$_r'" ;; esac
+}
+
 test_bad_outvar() {
     assert_rc 2 'rand.rand 1bad'
     assert_rc 2 'rand.rand "a-b"'

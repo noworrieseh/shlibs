@@ -63,7 +63,7 @@ value, and 2 for a usage error such as a bad number or variable name.
 
 | file | used when | what it is |
 |---|---|---|
-| `now` (no extension) | bash 3.2 to 4.4, dash, ksh, ... | perl `Time::HiRes`, one process; without perl `date +%s` (whole seconds, status 1) |
+| `now` (no extension) | bash 3.2 to 4.4, dash, ksh, ... | `ext.time.now_micro` (lib/ext: `date +%s%6N`, else python3, else perl `Time::HiRes`), one process per call; when none has microseconds, `ext.time.now_sec` (whole seconds, status 1); when none works at all, empty and status 1 |
 | `now.bash` | bash 5+ | `$EPOCHREALTIME`, no process; bash 4.3 and 4.4 source `now` |
 | `now.zsh` | zsh | `$epochtime` from `zsh/datetime`, no process |
 | `format` (no extension) | bash 3.2, `sh`, ... | `date` for the current time; perl `POSIX::strftime` for an arbitrary epoch |
@@ -137,6 +137,14 @@ helpers; only `parseutc` and `formatutc` call them directly outside their own mo
   need a local zone set `export TZ=...` explicitly.
 - `time.now_ns` is derived from `time.now` and therefore has microsecond resolution: its last
   three digits are always zero.  Do not use it as a real nanosecond clock.
+- The portable `time.now` is slower than it was on macOS.  It asks `ext.time.now_micro`, which tries
+  `date` first; BSD `date` has no `%N`, so that costs a failed process (3 ms) and then python3
+  (about 25 ms), about 28 ms a call against about 6 ms when it ran perl directly.  GNU `date` answers
+  in 3 ms.  The order is fixed in lib/ext (python3 before perl, the owner's choice; see lib/ext/DESIGN.md),
+  and swapping the two there should bring macOS back to about 9 ms (the failed `date` plus perl's
+  6 ms; estimated, not measured).  The perf tests of `time.now` and of what
+  calls it (`time.seconds`, `now_ms`, `now_ns`, `rel`, `net.tcp.deadline`) have a 150 ms budget in
+  `bash3` and `sh` for this reason.
 - The portable default runs one perl process for an arbitrary `time.format` epoch, for
   `time.parse`/`time.parseutc`, for `time.epoch`, and for `time.isdst`/`time.monotonic`.  These are
   not hot-path functions; use the output-variable form when the result is not going to a pipe.

@@ -1,16 +1,12 @@
+shlibs.import ext.time.monotonic
+
 # time.monotonic [OUTVAR]   microseconds from a monotonic clock, in OUTVAR or printed.
 # The value has no fixed epoch: compare two readings, never with time.now.  Status 0; 1 when the
-# platform or perl cannot provide a monotonic clock; 2 for a bad OUTVAR name.
+# platform or the tools (perl, python3) cannot provide a monotonic clock; 2 for a bad OUTVAR name.
 #
-# There is no shell-native monotonic clock, so this is perl's clock_gettime(CLOCK_MONOTONIC), one
-# process per call.  time.now is the cheaper wall-clock reading when monotonicity is not needed.
+# There is no shell-native monotonic clock, so this is ext.time.monotonic (perl's
+# clock_gettime(CLOCK_MONOTONIC), else python3's time.monotonic_ns()), one process per call.  time.now is the cheaper wall-clock reading when monotonicity is not needed.
 __time_monotonic() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
-    __time_monotonic_v=$(perl -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC -e '
-        printf "%.0f", clock_gettime(CLOCK_MONOTONIC) * 1e6
-    ' 2>/dev/null) || return 1
-    case $__time_monotonic_v in
-        ''|*[!0123456789]*) return 1 ;;
-    esac
-    shlibs.retvar "$1" "$__time_monotonic_v"
+    ext.time.monotonic "$1" || return 1
 }

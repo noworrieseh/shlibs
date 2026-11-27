@@ -1,0 +1,43 @@
+shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+
+# ext.date.format [-u] EPOCH FORMAT [OUTVAR]   EPOCH formatted with strftime(3) FORMAT by the external
+# date command, in OUTVAR or printed; -u formats in UTC, otherwise local time.  An empty EPOCH means
+# the current time.  One process per call (one shell and one date for an epoch).
+#
+# The epoch flag differs: GNU date takes -d @SECONDS, BSD/macOS date takes -r SECONDS.  -d is tried
+# first.  GNU date's -r takes a FILE, so -r is only tried when no file with the name of the epoch
+# exists in the current directory (a GNU date that failed -d for another reason would otherwise
+# format that file's modification time).  A failing -d on BSD costs about 2 ms.
+#
+# Status 0 on success (an empty result is a result); 1 when date is missing or fails (OUTVAR is then
+# empty and nothing is printed); 2 for a bad EPOCH or OUTVAR name.  An EPOCH of more than 15 digits is a
+# bad EPOCH.
+__ext_date_format() {
+    local __edf_u=0 __edf_e __edf_f __edf_o __edf_v
+    if [ "${1:-}" = -u ]; then __edf_u=1; shift; fi
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    __edf_e=$1 __edf_f=$2 __edf_o=${3:-}
+    [ -z "$__edf_o" ] || shlibs.isvarname "$__edf_o" || return 2
+    if [ -n "$__edf_e" ]; then
+        str.isdigit "${__edf_e#-}" && [ "${#__edf_e}" -le 16 ] || return 2
+    fi
+    if [ -z "$__edf_e" ]; then
+        if [ "$__edf_u" = 1 ]; then
+            __edf_v=$(date -u "+$__edf_f" 2>/dev/null)
+        else
+            __edf_v=$(date "+$__edf_f" 2>/dev/null)
+        fi
+    elif [ "$__edf_u" = 1 ]; then
+        __edf_v=$(date -u -d "@$__edf_e" "+$__edf_f" 2>/dev/null ||
+            { [ ! -e "$__edf_e" ] && date -u -r "$__edf_e" "+$__edf_f" 2>/dev/null; })
+    else
+        __edf_v=$(date -d "@$__edf_e" "+$__edf_f" 2>/dev/null ||
+            { [ ! -e "$__edf_e" ] && date -r "$__edf_e" "+$__edf_f" 2>/dev/null; })
+    fi
+    # shellcheck disable=SC2181
+    if [ $? -ne 0 ]; then
+        [ -z "$__edf_o" ] || eval "$__edf_o="
+        return 1
+    fi
+    shlibs.retvar "$__edf_o" "$__edf_v"
+}

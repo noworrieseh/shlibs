@@ -1,0 +1,37 @@
+shlibs.import ext.date.avail ext.date.now_sec ext.date.now_millis ext.date.now_micro
+shlibs.import ext.python3.avail ext.python3.now_sec ext.python3.now_millis ext.python3.now_micro
+shlibs.import ext.perl.avail ext.perl.now_sec ext.perl.now_millis ext.perl.now_micro
+
+# ext.time.now [PRECISION [OUTVAR]]   time since the epoch from an external tool, in OUTVAR or
+# printed.  PRECISION is sec (the default), millis or micro.  ext.time.now_sec, now_millis and
+# now_micro are this function with the precision filled in.
+#
+# The tools are tried in this order, cheapest first (measured, see time.md): date, perl, python3.  A tool is used when its avail check
+# passes (ext.date.avail ...) and its now_PRECISION succeeds (ext.date.now_micro ...); when either
+# fails the next tool is tried, so a tool that is installed but broken (the macOS python3 stub without
+# the Command Line Tools) or that cannot do this precision (BSD/macOS date has no %N, so it cannot do
+# millis or micro) does not stop the answer.  A tool that answers ends the search: the later ones are
+# never started.
+#
+# Status 0; 1 when no tool gave a number (OUTVAR is then empty and nothing is printed); 2 for a bad
+# PRECISION or a bad OUTVAR name.  One process per call, one more for each tool that fails first.
+__ext_time_now() {
+    local __etn_p=${1:-sec}
+    case $__etn_p in
+        sec|millis|micro) ;;
+        *) return 2 ;;
+    esac
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    local __etn_v __etn_t
+    for __etn_t in date perl python3; do
+        __etn_v=
+        # eval: dotted function names are not callable directly in every sh
+        if eval "ext.${__etn_t}.avail" && eval "ext.${__etn_t}.now_${__etn_p} __etn_v" \
+                && [ -n "$__etn_v" ]; then
+            shlibs.retvar "$2" "$__etn_v"
+            return
+        fi
+    done
+    [ -z "$2" ] || eval "$2="
+    return 1
+}

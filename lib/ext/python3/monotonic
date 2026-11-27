@@ -1,0 +1,21 @@
+shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+
+# ext.python3.monotonic [OUTVAR]   microseconds from python3's time.monotonic_ns(), in OUTVAR or
+# printed.  The value has no fixed epoch: compare two readings from the same tool, never with a
+# wall-clock time and never with ext.perl.monotonic (the zero points differ).  One process per call
+# (about 30 ms on macOS).
+#
+# Status 0; 1 when python3 is missing (or older than 3.7, which has no monotonic_ns) or prints
+# something that is not a whole number (OUTVAR is then empty and nothing is printed); 2 for a bad
+# OUTVAR name.
+__ext_python3_monotonic() {
+    [ -z "${1:-}" ] || shlibs.isvarname "$1" || return 2
+    local __ep3m_v
+    if __ep3m_v=$(python3 -c 'import time; print(time.monotonic_ns() // 1000)' 2>/dev/null) &&
+            str.isdigit "$__ep3m_v"; then
+        shlibs.retvar "${1:-}" "$__ep3m_v"
+    else
+        [ -z "${1:-}" ] || eval "$1="
+        return 1
+    fi
+}

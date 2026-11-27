@@ -1,9 +1,11 @@
+shlibs.import ext.time.parse
+
 # time.parse STRING FORMAT [OUTVAR]   parse STRING with strftime(3) FORMAT, in local time.
 # The result is epoch seconds in OUTVAR or printed.  Status 0; 1 when STRING does not match
 # FORMAT; 2 for a bad OUTVAR name.
 #
-# Portable default: perl's Time::Piece parses the fields and Time::Local turns them into a local
-# epoch, one process per call.  Time::Piece's own epoch is UTC, so parseutc uses it directly.
+# Portable default: ext.time.parse (perl's Time::Piece parses the fields and Time::Local turns them
+# into a local epoch), one process per call.  Time::Piece's own epoch is UTC, so parseutc passes -u.
 #
 # __time_parse_impl STRING FORMAT OUTVAR UTC   the shared implementation.
 
@@ -13,31 +15,13 @@ __time_parse_impl() {
     __tpp_out=$3
     __tpp_utc=$4
     [ -z "$__tpp_out" ] || shlibs.isvarname "$__tpp_out" || return 2
-    if [ "$__tpp_utc" = 1 ]; then
-        __tpp_u=1
+    __tpp_u=0
+    [ "$__tpp_utc" != 1 ] || __tpp_u=1
+    if [ "$__tpp_u" = 1 ]; then
+        ext.time.parse -u "$__tpp_s" "$__tpp_f" "$__tpp_out" || return 1
     else
-        __tpp_u=0
+        ext.time.parse "$__tpp_s" "$__tpp_f" "$__tpp_out" || return 1
     fi
-    __tpp_v=$(TPP_S=$__tpp_s TPP_F=$__tpp_f TPP_U=$__tpp_u perl -MTime::Piece -MTime::Local=timelocal -e '
-        my ($s, $f, $u) = @ENV{qw(TPP_S TPP_F TPP_U)};
-        my $t = eval { Time::Piece->strptime($s, $f) };
-        exit 1 unless defined $t;
-        my $e = eval {
-            if ($u) {
-                $t->epoch;
-            } else {
-                my $y = $t->year;
-                $y -= 1900 if $y < 1000;
-                timelocal($t->sec, $t->min, $t->hour, $t->mday, $t->mon - 1, $y);
-            }
-        };
-        exit 1 unless defined $e;
-        print $e;
-    ' 2>/dev/null) || return 1
-    case ${__tpp_v#-} in
-        ''|*[!0123456789]*) return 1 ;;
-    esac
-    shlibs.retvar "$__tpp_out" "$__tpp_v"
 }
 
 __time_parse() {

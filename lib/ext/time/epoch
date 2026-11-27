@@ -1,0 +1,26 @@
+shlibs.import ext.time.try str.isdigit shlibs.isvarname
+shlibs.import ext.date.avail ext.date.epoch ext.perl.avail ext.perl.epoch ext.python3.avail ext.python3.epoch
+
+# ext.time.epoch YEAR MONTH DAY HOUR MINUTE SECOND [OUTVAR]   local epoch seconds for those fields, by an
+# external tool, in OUTVAR or printed.  Every field is a non-negative whole number; the ranges are the
+# caller's to check (time.epoch does).
+#
+# The tools are tried in this order, cheapest first (measured, see time.md): date, perl, python3.  A
+# tool that cannot answer (date and python3 cannot do years before 1900 on macOS, GNU date refuses a
+# time inside a DST gap) hands over to the next, and perl answers all of them.  A tool that answers
+# ends the search.
+#
+# Status 0; 1 when no tool answered (OUTVAR is then empty and nothing is printed); 2 for a bad field,
+# argument count or OUTVAR name, which costs no process.
+__ext_time_epoch() {
+    local __ete_x __ete_rc
+    [ $# -ge 6 ] && [ $# -le 7 ] || return 2
+    [ -z "${7:-}" ] || shlibs.isvarname "$7" || return 2
+    for __ete_x in "$1" "$2" "$3" "$4" "$5" "$6"; do
+        str.isdigit "$__ete_x" || return 2
+    done
+    __ext_time_try epoch 'date perl python3' "$@" && return 0
+    __ete_rc=$?
+    [ "$__ete_rc" = 2 ] || [ -z "${7:-}" ] || eval "$7="
+    return "$__ete_rc"
+}

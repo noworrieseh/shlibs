@@ -1,0 +1,30 @@
+shlibs.import ext.time.try str.isdigit shlibs.retvar shlibs.isvarname
+shlibs.import ext.date.avail ext.date.format ext.perl.avail ext.perl.format ext.python3.avail ext.python3.format
+
+# ext.time.format [-u] EPOCH FORMAT [OUTVAR]   EPOCH formatted with strftime(3) FORMAT by an external
+# tool, in OUTVAR or printed; -u formats in UTC, otherwise local time.  An empty EPOCH means the
+# current time.
+#
+# The tools are tried in this order, cheapest first (measured, see time.md): date, perl, python3.  A
+# tool is used when its avail check passes and its format succeeds; otherwise the next is tried.  A tool
+# that answers ends the search.  The locale specifiers (%a %b %p %c %x) follow LC_TIME in all three.
+#
+# Status 0; 1 when no tool could format (OUTVAR is then empty and nothing is printed); 2 for a bad
+# EPOCH, FORMAT count or OUTVAR name, which costs no process.
+__ext_time_format() {
+    local __etf_u= __etf_rc
+    if [ "${1:-}" = -u ]; then __etf_u=1; shift; fi
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "${3:-}" ] || shlibs.isvarname "$3" || return 2
+    if [ -n "$1" ]; then
+        str.isdigit "${1#-}" && [ "${#1}" -le 16 ] || return 2
+    fi
+    if [ -n "$__etf_u" ]; then
+        __ext_time_try format 'date perl python3' -u "$1" "$2" "${3:-}" && return 0
+    else
+        __ext_time_try format 'date perl python3' "$1" "$2" "${3:-}" && return 0
+    fi
+    __etf_rc=$?
+    [ "$__etf_rc" = 2 ] || [ -z "${3:-}" ] || eval "$3="
+    return "$__etf_rc"
+}

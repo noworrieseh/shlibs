@@ -1,29 +1,16 @@
+shlibs.import str.isdigit ext.time.isdst
+
 # time.isdst [EPOCH] [OUTVAR]   1 when local time at EPOCH is daylight saving time, else 0, in
 # OUTVAR or printed.  With no EPOCH it uses the current time.  Status 0; 1 when the platform cannot
 # tell; 2 for a bad EPOCH or OUTVAR name.
 #
-# perl's localtime exposes tm_isdst, which the shells' formatters do not.
+# The shells' formatters do not expose tm_isdst, so this asks ext.time.isdst (perl, else python3).
 __time_isdst() {
     [ $# -le 2 ] || return 2
     __time_isdst_out=${2:-}
     [ -z "$__time_isdst_out" ] || shlibs.isvarname "$__time_isdst_out" || return 2
     if [ -n "${1:-}" ]; then
-        case ${1#-} in
-            ''|*[!0123456789]*) return 2 ;;
-        esac
-        __time_isdst_v=$(TI_EPOCH=$1 perl -e '
-            my @t = localtime($ENV{TI_EPOCH});
-            print $t[8] ? 1 : 0;
-        ' 2>/dev/null) || return 1
-    else
-        __time_isdst_v=$(perl -e '
-            my @t = localtime();
-            print $t[8] ? 1 : 0;
-        ' 2>/dev/null) || return 1
+        str.isdigit "${1#-}" || return 2
     fi
-    case $__time_isdst_v in
-        0|1) ;;
-        *) return 1 ;;
-    esac
-    shlibs.retvar "$__time_isdst_out" "$__time_isdst_v"
+    ext.time.isdst "${1:-}" "$__time_isdst_out" || return 1
 }

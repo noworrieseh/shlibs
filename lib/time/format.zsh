@@ -1,3 +1,5 @@
+shlibs.import str.isdigit
+
 # zsh: the zsh/datetime module's strftime formats the time without a process.
 zmodload -F zsh/datetime b:strftime p:EPOCHSECONDS 2>/dev/null
 
@@ -7,9 +9,7 @@ __time_format_impl() {
     case $1 in
         '') __tf_e=${EPOCHSECONDS:-0} ;;
         *)
-            case ${1#-} in
-                ''|*[!0123456789]*) return 2 ;;
-            esac
+            str.isdigit "${1#-}" || return 2
             __tf_e=$1
             ;;
     esac

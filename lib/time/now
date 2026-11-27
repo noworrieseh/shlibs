@@ -1,21 +1,26 @@
+shlibs.import ext.time.now_micro ext.time.now_sec
 
 # time.now [OUTVAR]   microseconds since the epoch (1970-01-01 UTC), in OUTVAR or printed.
-# Status 0; 1 when the clock only has whole seconds (the value is still set, in microseconds);
+# Status 0; 1 when the clock only has whole seconds (the value is still set, in microseconds), or
+# when no tool gave the time at all (OUTVAR is then empty and nothing is printed);
 # 2 for a bad OUTVAR name.
 #
-# Portable default (bash 3.2 to 4.4, dash, ksh): perl's Time::HiRes, one process per call.
-# Without it, date +%s: whole seconds only.  bash 5 and zsh read a clock variable instead.
+# Portable default (bash 3.2 to 4.4, dash, ksh): ext.time.now_micro, one process per call (date,
+# python3 or perl, whichever works first; see lib/ext).  When none of them has microseconds,
+# ext.time.now_sec: whole seconds.  bash 5 and zsh read a clock variable instead.
 __time_now() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
-    __tn_rc=0
-    __tn_v=$(perl -MTime::HiRes=time -e 'printf "%.0f", time() * 1e6' 2>/dev/null)
-    case $__tn_v in
-        ''|*[!0-9]*) __tn_v=$(date +%s)000000; __tn_rc=1 ;;
-    esac
-    if [ -n "$1" ]; then
-        eval "$1=\$__tn_v"
-    else
-        printf '%s\n' "$__tn_v"
+    local __tn_v __tn_rc=0
+    if ! ext.time.now_micro __tn_v; then
+        __tn_rc=1
+        if ext.time.now_sec __tn_v; then
+            __tn_v=${__tn_v}000000
+        fi
+    fi
+    if [ -n "$__tn_v" ]; then
+        shlibs.retvar "$1" "$__tn_v"
+    elif [ -n "$1" ]; then
+        eval "$1="
     fi
     return "$__tn_rc"
 }

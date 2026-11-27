@@ -18,6 +18,7 @@ shlibs.import crypto.hash.sha256.bytes crypto.hash.hmac.bytes crypto.hash.hkdf c
 shlibs.import crypto.x509.verify_chain crypto.x509.parse crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss crypto.hash.sha384.bytes
 shlibs.import data.map.local data.map.get net.tcp.open net.tcp.close net.tcp.recv
 shlibs.import fs.stream.open fs.stream.read fs.stream.close
+shlibs.import ext.time.now_sec
 
 # A CR, a TAB and a newline as variables: dash has no $'...', and quotes alone cannot hold them in a
 # case pattern below.  This runs once, when the session file is sourced; shlibs.printf avoids a fork.
@@ -370,8 +371,8 @@ __net_tls_hs_fail() {
 __net_tls_open_impl() {
   data.array.local _to_shbody _to_shared _to_zeros32 _to_empty_hash _to_ctonly _to_tag _to_hdr _to_msg _to_msgbody _to_capkey _to_capiv _to_sapkey _to_sapiv
   local host=$1 port=$2 sni=$3 ca_bundle=${4:-} insecure=${5:-0}
-  local tls_started=0
-  [ "${TLS_DEBUG:-0}" = 1 ] && tls_started=$(date +%s)
+  local tls_started=0 _to_now
+  [ "${TLS_DEBUG:-0}" = 1 ] && { ext.time.now_sec tls_started || tls_started=; }
   [ "$__TLS_S_OPEN" -eq 0 ] || __net_tls_close_impl
   if [ "$insecure" -eq 0 ] && [ -z "$ca_bundle" ]; then
     TLS_ERROR='the shell TLS engine needs a CA bundle or insecure mode'
@@ -572,8 +573,8 @@ __net_tls_open_impl() {
             __net_tls_hs_fail 'server Finished verification failed' "$_to_fd"; return 1
           fi
           [ "${TLS_DEBUG:-0}" = 1 ] || :
-          if [ "${TLS_DEBUG:-0}" = 1 ]; then
-            printf 'server Finished verified after %ds\n' "$(( $(date +%s) - tls_started ))" >&2
+          if [ "${TLS_DEBUG:-0}" = 1 ] && [ -n "$tls_started" ] && ext.time.now_sec _to_now; then
+            printf 'server Finished verified after %ds\n' "$(( _to_now - tls_started ))" >&2
           fi
           data.array.concat __TLS_TRANSCRIPT _to_msg || return 2
           _to_finished=1 ;;
@@ -612,8 +613,8 @@ __net_tls_open_impl() {
   data.array.slice _to_cvsig 0 '' __TLS_S_CVSIG || return 2
   data.array.slice _to_cvtrans 0 '' __TLS_S_CVTRANS || return 2
   data.array.clear __TLS_S_BUF || return 2
-  if [ "${TLS_DEBUG:-0}" = 1 ]; then
-    printf 'handshake done after %ds\n' "$(( $(date +%s) - tls_started ))" >&2
+  if [ "${TLS_DEBUG:-0}" = 1 ] && [ -n "$tls_started" ] && ext.time.now_sec _to_now; then
+    printf 'handshake done after %ds\n' "$(( _to_now - tls_started ))" >&2
   fi
   return 0
 }
@@ -1019,9 +1020,9 @@ __net_tls_certificate_verify() {
 # and the CertificateVerify signature; -s skips the chain (already checked: same chain as an earlier
 # connection).  Status 0 at once for an insecure session.
 __net_tls_verify_impl() {
-  local skip=0 tls_started=0 _vi_v
+  local skip=0 tls_started=0 _vi_v _vi_now
   [ "${1:-}" = -s ] && skip=1
-  [ "${TLS_DEBUG:-0}" = 1 ] && tls_started=$(date +%s)
+  [ "${TLS_DEBUG:-0}" = 1 ] && { ext.time.now_sec tls_started || tls_started=; }
   [ "$__TLS_S_INSECURE" -eq 0 ] || return 0
   [ "$__TLS_S_VERIFIED" -eq 0 ] || return 0
   if [ -z "$__TLS_S_CA" ]; then
@@ -1034,8 +1035,8 @@ __net_tls_verify_impl() {
     if ! crypto.x509.verify_chain "$__TLS_S_SNI" "$__TLS_S_CA" _vi_chain _vi_leaf; then
       TLS_ERROR="${X509_ERROR:-server certificate validation failed}"; return 1
     fi
-    if [ "${TLS_DEBUG:-0}" = 1 ]; then
-      printf 'certificate chain verified after %ds\n' "$(( $(date +%s) - tls_started ))" >&2
+    if [ "${TLS_DEBUG:-0}" = 1 ] && [ -n "$tls_started" ] && ext.time.now_sec _vi_now; then
+      printf 'certificate chain verified after %ds\n' "$(( _vi_now - tls_started ))" >&2
     fi
   else
     # the chain was checked elsewhere (another connection, maybe another process): parse the leaf
@@ -1046,8 +1047,8 @@ __net_tls_verify_impl() {
     fi
   fi
   __net_tls_certificate_verify "$__TLS_S_CVSCHEME" __TLS_S_CVTRANS __TLS_S_CVSIG _vi_leaf || return 1
-  if [ "${TLS_DEBUG:-0}" = 1 ]; then
-    printf 'CertificateVerify accepted after %ds\n' "$(( $(date +%s) - tls_started ))" >&2
+  if [ "${TLS_DEBUG:-0}" = 1 ] && [ -n "$tls_started" ] && ext.time.now_sec _vi_now; then
+    printf 'CertificateVerify accepted after %ds\n' "$(( _vi_now - tls_started ))" >&2
   fi
   __TLS_S_VERIFIED=1
   return 0

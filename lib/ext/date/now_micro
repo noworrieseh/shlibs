@@ -1,0 +1,19 @@
+shlibs.import str.isdigit
+
+# ext.date.now_micro [OUTVAR]   microseconds since the epoch from the external date command
+# (date +%s%N with the last three digits dropped), in OUTVAR or printed.  One process per call.
+# %N is nanoseconds on GNU date and on macOS (which has no resolution below the microsecond, so its
+# last three digits are 000); the width forms %3N and %6N are GNU only, so they are not used.
+# Status 0; 1 when date is missing, fails, or does not print the seconds and nine digits of %N (OUTVAR
+# is then empty and nothing is printed); 2 for a bad OUTVAR name.  A date with no %N at all prints a
+# literal N, which is not a number, so there the call fails and ext.time.now_micro moves on.
+__ext_date_now_micro() {
+    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    local __ednu_v
+    if __ednu_v=$(date +%s%N 2>/dev/null) && str.isdigit "$__ednu_v" && [ "${#__ednu_v}" -ge 19 ]; then
+        shlibs.retvar "$1" "${__ednu_v%???}"
+    else
+        [ -z "$1" ] || eval "$1="
+        return 1
+    fi
+}
