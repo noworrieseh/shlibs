@@ -5,7 +5,7 @@ shlibs.import data.array.isarray
 . "${SHLIBS_LIB}/crypto/hash/hmac/bytes.bash"
 
 __crypto_hash_hmac_bytes() { # KEY MSG OUT
-  data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
+  data.array.isarray "$3" || return 2
   [[ $# -eq 3 ]] || return 2
   setopt localoptions noksharrays
   local -a _h_k _h_ih _h_im _h_om

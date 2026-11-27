@@ -14,7 +14,7 @@ shlibs.import io.fd.readwords str.words
 # Every shell: io.fd.readwords (its variants hold the per-shell reads: read -n in bash up to 256 bytes,
 # read -k in zsh up to 16384, dd | od above and in sh), then one str.words into the array.
 __io_fd_read() {
-    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$3" || return 2
     [ $# -eq 3 ] || return 2
     local __io_rd_w __io_rd_rc
     io.fd.readwords "$1" "$2" __io_rd_w

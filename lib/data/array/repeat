@@ -9,7 +9,7 @@ shlibs.import data.array.fill data.array._int
 # Portable default: see declare.  The array is emptied with data.array.fill, then filled in place.
 __data_array_repeat() {
     [ $# -eq 3 ] || return 2
-    data.array.isarray "$1" || return 2     # made by data.array.global or data.array.local
+    data.array.isarray "$1" || return 2
     case $2 in ''|*[!0123456789]*) return 2 ;; esac
     local __arrp_n __arrp_i=0
     __data_array_int "$2" __arrp_n || return 2      # leading zeros; 10 digits or more is refused

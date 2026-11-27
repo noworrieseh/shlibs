@@ -149,7 +149,7 @@ __crypto_hash_sha384_sh_init() {
 
 __crypto_hash_sha384_bytes() { # IN OUT
   data.array.local __CRYPTO_HASH_SHA384_SH_M
-  data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
+  data.array.isarray "$2" || return 2
   [ $# -eq 2 ] || return 2
   shlibs.isvarname "$1" "$2" || return 2
   [ -n "$__CRYPTO_HASH_SHA384_SH_BLOCK_0" ] || __crypto_hash_sha384_sh_init || return 2

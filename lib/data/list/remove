@@ -11,7 +11,7 @@ shlibs.import data.array.push
 # (must exist, replaced); the order of the others is kept.  Status 0 whether or not VALUE
 # was present.  DST may be LIST, which removes in place.
 __data_list_remove() {
-    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$3" || return 2
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$2" || return 2
     shlibs.isvarname "$3" || return 2

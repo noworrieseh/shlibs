@@ -9,7 +9,7 @@ shlibs.import data.array.push
 # gives every part in a data.map.
 # Status 0; 2 when VERSION is not a version (ARRAY is left alone), for a bad name or wrong arguments.
 __version_parts() {
-    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$2" || return 2
     [ $# -eq 2 ] || return 2
     shlibs.isvarname "$2" || return 2
     local __vpa_c __vpa_p

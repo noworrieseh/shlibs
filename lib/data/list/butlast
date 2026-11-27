@@ -5,6 +5,6 @@ shlibs.import data.array.slice
 # data.list.butlast LIST DST   all but the last element, in DST (must exist, replaced).
 # The empty list and a one-element list give the empty list.  DST may be LIST.
 __data_list_butlast() {
-    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$2" || return 2
     data.array.slice "$1" 0 -1 "$2"
 }

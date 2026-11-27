@@ -12,7 +12,7 @@ shlibs.import crypto.hash.sha256.init crypto.hash.sha256.update crypto.hash.sha2
 __crypto_hash_sha256_bytes() {
     [ $# -eq 2 ] || return 2
     data.array.isarray "$1" || return 2
-    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$2" || return 2
     local __chsb_st
     crypto.hash.sha256.init __chsb_st
     crypto.hash.sha256.update __chsb_st "$1" || return 2

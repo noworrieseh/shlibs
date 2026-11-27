@@ -7,7 +7,7 @@ shlibs.import data.array.isarray
 # .zsh).  Callers that need to know whether NAME was taken use data.array.global / clear instead.
 __data_array_fill() {
     [ $# -ge 1 ] || return 2
-    data.array.isarray "$1" || return 2     # made by data.array.global or data.array.local
+    data.array.isarray "$1" || return 2
     local __arf_name=$1 __arf_n __arf_i=0
     shift
     eval "__arf_n=\${${__arf_name}__a_n:-0}"

@@ -5,7 +5,7 @@ __CRYPTO_HASH_HMAC_ZERO=(0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
                     0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)
 
 __crypto_hash_hmac_bytes() {
-    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$3" || return 2
   [ $# -eq 3 ] || return 2
   shlibs.isvarname "$3" || return 2
   local _h_i

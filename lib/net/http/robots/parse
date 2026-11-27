@@ -11,7 +11,7 @@ shlibs.import data.array.clear data.array.push data.array.length data.array.get 
 # when FILE cannot be read (no rules: everything is allowed); 2 for a bad name.
 __net_http_robots_parse() {
     data.array.local __net_http_robots_parse_star
-    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$3" || return 2
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$3" || return 2
     data.array.clear "$3"

@@ -14,7 +14,7 @@ shlibs.import data.array.clear data.array.push str.trim str.ltrim
 # linear in the size of the file.  Values are not checked: the caller resolves them (net.http.url.resolve)
 # and drops the schemes it does not follow (mailto:, javascript:, data:).
 __html_links() {
-    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$2" || return 2
     [ $# -ge 2 ] || return 2
     shlibs.isvarname "$2" || return 2
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2

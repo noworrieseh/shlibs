@@ -9,7 +9,7 @@ shlibs.import crypto.hash.sha256.bytes data.array.length data.array.get data.arr
 
 __crypto_hash_hmac_bytes() { # KEY MSG OUT
   data.array.local __crypto_hash_hmac_k __crypto_hash_hmac_kh __crypto_hash_hmac_im __crypto_hash_hmac_om __crypto_hash_hmac_ih
-  data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
+  data.array.isarray "$3" || return 2
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$1" "$2" "$3" || return 2
     local __hm_key=$1 __hm_n=0 __hm_i=0 __hm_v

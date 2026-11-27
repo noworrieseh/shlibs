@@ -5,7 +5,7 @@ shlibs.import data.array.isarray
 shlibs.import str.regex data.array.clear data.array.push
 
 __str_rematch() {
-    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$3" || return 2
     local __str_rematch_x
     setopt localoptions noksharrays
     [[ $# -eq 3 ]] || return 2

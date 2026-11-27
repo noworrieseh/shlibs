@@ -9,7 +9,7 @@ shlibs.import crypto.aead.gcmseal
 
 # crypto.aead.gcmopen KEY IV AAD CIPHERTEXT TAG OUT   AES-128-GCM decryption; status 1 when the tag does not match
 __crypto_aead_gcmopen() {
-    data.array.isarray "$6" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$6" || return 2
   [[ $# -eq 6 ]] || return 2
   local __crypto_aead_gcmopen_ok=0
   __crypto_aead_gcm_decrypt "$1" "$2" "$3" "$4" "$5" "$6" __crypto_aead_gcmopen_ok

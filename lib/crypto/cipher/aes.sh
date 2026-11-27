@@ -44,7 +44,7 @@ __crypto_cipher_aes_init() {
 }
 
 __crypto_cipher_aes() {
-    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$3" || return 2
     [ $# -eq 3 ] || return 2
     local _k_bytes _b_bytes _out=$3
     data.bytes.valid "$1" _k_bytes || return 2

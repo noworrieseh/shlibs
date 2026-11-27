@@ -228,7 +228,7 @@ CHAIN
 }
 
 __crypto_kx_x25519() { # SCALAR U OUT
-  data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
+  data.array.isarray "$3" || return 2
   [ $# -eq 3 ] || return 2
   [ -n "$__CRYPTO_KX_X25519_STEP0" ] || __crypto_kx_x25519_init
   local _x_out=$3 _x_k_b _x_u_b

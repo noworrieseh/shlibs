@@ -4,7 +4,7 @@ shlibs.import data.array.isarray
 if shlibs.bashbefore 4 3; then return 1; fi
 
 __crypto_hash_md_pad() {
-    data.array.isarray "$1" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$1" || return 2
     [[ $# -eq 3 || $# -eq 4 ]] || return 2
     case ${4-0} in ''|*[!0123456789]*) return 2 ;; esac
     shlibs.isvarname "$1" || return 2

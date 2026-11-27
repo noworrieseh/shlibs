@@ -5,7 +5,7 @@ shlibs.import data.array.reverse
 
 __data_float_tobytes() {
     [ $# -ge 3 ] && [ $# -le 4 ] || return 2
-    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$3" || return 2
     case $2 in 32|64) ;; *) return 2 ;; esac
     [ -z "$4" ] || case $4 in be|le) ;; *) return 2 ;; esac
     local __dfb_out

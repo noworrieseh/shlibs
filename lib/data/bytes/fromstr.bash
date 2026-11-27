@@ -6,7 +6,7 @@ shlibs.import data.array.isarray
 shlibs.import data.bytes._common
 
 __data_bytes_fromstr() {
-    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$2" || return 2
     [[ $# -eq 2 ]] || return 2
     shlibs.isvarname "$2" || return 2
     local LC_ALL=C

@@ -5,7 +5,7 @@ shlibs.import data.array.isarray
 # Split STRING on whitespace (spaces, tabs and newlines) into the array ARRAYVAR.
 # Returns 2 for a bad ARRAYVAR name.
 __str_words() {
-    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$2" || return 2
     shlibs.isvarname "$2" || return 2
     IFS=$' \t\n' read -r -d '' -a "$2" <<< "$1" || :
 }

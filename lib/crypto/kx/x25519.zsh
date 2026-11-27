@@ -31,7 +31,7 @@ __crypto_kx_x25519_init() {
 }
 
 __crypto_kx_x25519() { # SCALAR U OUT
-  data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
+  data.array.isarray "$3" || return 2
   [[ $# -eq 3 ]] || return 2
   setopt localoptions noksharrays
   local -a _x_s=("${(@P)1}") _x_b=("${(@P)2}")

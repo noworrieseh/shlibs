@@ -10,7 +10,7 @@ shlibs.import data.array.global str.words
 # read -r -d '' -n, without a process: read stops either at a NUL, which stands for a 0 byte, or
 # after the bytes still wanted.  zsh's read has other options, so zsh uses the default.
 __data_bytes_random() {
-    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$2" || return 2
     [ $# -eq 2 ] || return 2
     case $1 in ''|*[!0123456789]*) return 2 ;; esac
     shlibs.isvarname "$2" || return 2

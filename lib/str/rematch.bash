@@ -4,7 +4,7 @@ shlibs.import data.array.isarray
 # take part); it is copied first, because the data.array.* calls could run another match.
 shlibs.import data.array.clear data.array.push data.array.local
 __str_rematch() {
-    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$3" || return 2
     [[ $# -eq 3 ]] || return 2
     shlibs.isvarname "$3" || return 2
     [[ $1 =~ $2 ]]

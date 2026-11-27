@@ -12,7 +12,7 @@ shlibs.import data.array.push
 # The order is the shell's (bash sorts them).  zsh reads the parameter table with no process
 # (names.zsh).
 __env_names() {
-    data.array.isarray "$1" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$1" || return 2
     shlibs.isvarname "$1" || return 2
     __enm_a=$1
     __enm_out=$(export -p)

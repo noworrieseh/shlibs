@@ -70,7 +70,7 @@ _a=_t+(_b&_c|_d&(_b|_c))\
 +((_b>>28&$(((1<<36)-1))|_b<<36)^(_b>>34&$(((1<<30)-1))|_b<<30)^(_b>>39&$(((1<<25)-1))|_b<<25)),1"
 
 __crypto_hash_sha384_bytes() { # IN OUT
-  data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
+  data.array.isarray "$2" || return 2
   [[ $# -eq 2 ]] || return 2
   local -n _s384_in=$1 _s384_out=$2
   # every local starts with "_" so that none can shadow the caller's IN or OUT array

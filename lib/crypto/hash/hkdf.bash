@@ -50,7 +50,7 @@ __crypto_hash_hkdf_label() { # SECRET LABEL CONTEXT OUT LEN
 
 # crypto.hash.hkdf SALT IKM INFO LENGTH OUT   HKDF-SHA256 (RFC 5869): extract, then expand to LENGTH bytes
 __crypto_hash_hkdf() {
-    data.array.isarray "$5" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$5" || return 2
   [[ $# -eq 5 ]] || return 2
   data.array.local __crypto_hash_hkdf_prk
   __crypto_hash_hkdf_extract "$1" "$2" __crypto_hash_hkdf_prk

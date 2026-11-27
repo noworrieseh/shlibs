@@ -12,7 +12,7 @@ shlibs.import io.fd.readwords str.words
 # str.words only when all COUNT came, so a short read leaves it alone without a copy (copying a 16 KB
 # array costs seconds under dash).  recv.sh first turns the connection handle into its read end.
 __net_tcp_recv() {
-    data.array.isarray "$3" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$3" || return 2
     [ $# -eq 3 ] || return 2
     case $1 in ''|*[!0123456789]*) return 2 ;; esac
     __net_tcp_recv_fd "$@"

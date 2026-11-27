@@ -11,7 +11,7 @@ shlibs.import data.array.push
 # Portable default (bash 3, zsh, sh): a read loop with one data.array.push per line.  bash 4 uses mapfile
 # (lines.bash).
 __fs_file_lines() {
-    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$2" || return 2
     [ -n "$1" ] || return 1
     shlibs.isvarname "$2" || return 2
     if [ "$1" != - ]; then

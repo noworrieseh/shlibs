@@ -5,7 +5,7 @@ shlibs.import data.array._int
 # source this file): the copies are built in a local array and assigned at once.
 __data_array_repeat() {
     [ $# -eq 3 ] || return 2
-    data.array.isarray "$1" || return 2     # made by data.array.global or data.array.local
+    data.array.isarray "$1" || return 2
     case $2 in ''|*[!0123456789]*) return 2 ;; esac
     local -a __data_array_repeat_a
     local __data_array_repeat_i __data_array_repeat_n

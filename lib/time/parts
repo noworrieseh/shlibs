@@ -11,7 +11,7 @@ shlibs.import data.array.set
 # All fields are plain decimal integers.  Status 0; 2 for a bad EPOCH or ARRAY name.
 __time_parts() {
     [ $# -eq 2 ] || return 2
-    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$2" || return 2
     time.format "$1" '%Y %m %d %H %M %S %w %j' __time_parts_s || return $?
     str.words "$__time_parts_s" "$2" || return $?
     __time_parts_i=0

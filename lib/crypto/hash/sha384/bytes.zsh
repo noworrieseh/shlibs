@@ -63,7 +63,7 @@ __crypto_hash_sha384_gen() {
 }
 
 __crypto_hash_sha384_bytes() { # IN OUT
-  data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
+  data.array.isarray "$2" || return 2
   [[ $# -eq 2 ]] || return 2
   setopt localoptions noksharrays    # until the input is copied: under ksh_arrays ${(P)1} is one element
   # every local starts with "_" so that none can shadow the caller's IN or OUT array

@@ -10,7 +10,7 @@ shlibs.import crypto.hash.sha256._blocks crypto.hash.sha256._state crypto.hash.m
 # bash (3.2 and later): the carry padded with the whole length, then __crypto_hash_sha256_blocks (from
 # sha256).  final.zsh and final.sh run their shell's generated block expression.
 __crypto_hash_sha256_final() {
-  data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
+  data.array.isarray "$2" || return 2
   [ $# -eq 2 ] || return 2
   shlibs.isvarname "$1" || return 2
   shlibs.isvarname "$2" || return 2

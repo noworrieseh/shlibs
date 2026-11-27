@@ -14,7 +14,7 @@ shlibs.import data.array.push
 # globbing on even if the caller ran set -f; both are put back.  The caller's bash glob options
 # (dotglob, nocaseglob ...) still apply.  zsh needs ${~PATTERN}(N) (glob.zsh).
 __fs_file_glob() {
-    data.array.isarray "$2" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$2" || return 2
     [ -n "$1" ] || return 2
     shlibs.isvarname "$2" || return 2
     __fgl_f=

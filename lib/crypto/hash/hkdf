@@ -86,7 +86,7 @@ __crypto_hash_hkdf_label() { # SECRET LABEL CONTEXT OUT LEN
 }
 
 __crypto_hash_hkdf() {
-    data.array.isarray "$5" || return 2   # a data.array made by data.array.global or data.array.local
+    data.array.isarray "$5" || return 2
     [ $# -eq 5 ] || return 2
     data.array.local __hkdf_prk
     __crypto_hash_hkdf_extract "$1" "$2" __hkdf_prk || return $?
