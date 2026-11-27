@@ -14,7 +14,7 @@ unset __shlibs_arr
 shlibs.import crypto.util data.bytes.tostr data.map.clear data.map.set \
   data.array.clear data.array.fill data.array.push data.array.slice data.array.join data.array.local \
   crypto.hash.sha256.bytes crypto.hash.sha384.bytes crypto.asn1.der_read crypto.asn1.oid_text \
-  str.lower time.now time.epochutc net.ip.tohex
+  str.lower time.now time.epochutc net.ip.tohex str.isdigit
 
 X509_ERROR=
 
@@ -157,7 +157,7 @@ __x509_ipv4() {
   [ "$__xi_glob" -eq 1 ] && set +f
   [ $# -eq 4 ] || return 1
   for __xi_p in "$@"; do
-    case $__xi_p in ''|*[!0123456789]*) return 1 ;; esac
+    str.isdigit "$__xi_p" || return 1
   done
   return 0
 }

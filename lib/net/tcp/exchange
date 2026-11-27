@@ -1,5 +1,5 @@
 
-shlibs.import net.tcp.deadline net.tcp.tool
+shlibs.import net.tcp.deadline net.tcp.tool str.isdigit
 
 # net.tcp.exchange [-c CONNECT_TIMEOUT] [-d DEADLINE_MS] [-e ERRVAR] HOST PORT REQUEST_FILE RESPONSE_FILE
 #
@@ -33,7 +33,7 @@ __net_tcp_exchange_opts() {
     done
     __net_tcp_ex_shift=$((OPTIND - 1))
     OPTIND=$__net_tcp_ex_oi
-    case $__net_tcp_ex_dl in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$__net_tcp_ex_dl" || return 2
     if [ -n "$__net_tcp_ex_ct" ]; then
         __net_tcp_secs_to_ms "$__net_tcp_ex_ct" || return 2
         __net_tcp_ex_ctms=$__net_tcp_ms

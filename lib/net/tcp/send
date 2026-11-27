@@ -1,7 +1,8 @@
+shlibs.import str.isdigit
 
 # net.tcp.send FD STRING   write STRING (no newline added) to the descriptor FD.  Status 1 when the
 # write fails, 2 for an FD that is not a number.
 __net_tcp_send() {
-    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$1" || return 2
     printf '%s' "$2" >&"$1"
 }

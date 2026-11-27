@@ -1,8 +1,9 @@
+shlibs.import str.isdigit
 
 # io.fd.close FD   close the descriptor FD (from io.fd.open).  Status 2 when FD is not a number.
 # Portable default (bash 3.2, sh): eval, since a descriptor in a variable is not allowed before >&-
 # there; close.bash and close.zsh use exec {fd}>&-.
 __io_fd_close() {
-    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$1" || return 2
     eval "exec $1>&-"
 }

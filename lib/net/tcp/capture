@@ -1,5 +1,5 @@
 
-shlibs.import net.tcp.deadline cmd.cat
+shlibs.import net.tcp.deadline cmd.cat str.isdigit
 
 # net.tcp.capture [-d DEADLINE_MS] [-e ERRVAR] FD FILE
 #
@@ -24,7 +24,7 @@ __net_tcp_capture_opts() {
     done
     __net_tcp_cap_shift=$((OPTIND - 1))
     OPTIND=$__net_tcp_cap_oi
-    case $__net_tcp_cap_dl in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$__net_tcp_cap_dl" || return 2
     if [ -n "$__net_tcp_cap_err" ]; then
         shlibs.isvarname "$__net_tcp_cap_err" || return 2
     fi
@@ -44,7 +44,7 @@ __net_tcp_capture() {
     __net_tcp_capture_opts "$@" || return 2
     shift "$__net_tcp_cap_shift"
     [ $# -eq 2 ] || return 2
-    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$1" || return 2
     : >"$2" || return 1
     if [ "$__net_tcp_cap_dl" -eq 0 ]; then
         cmd.cat <&"$1" >"$2" || __net_tcp_capture_fail 'socket read failed'

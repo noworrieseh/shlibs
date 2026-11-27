@@ -1,3 +1,4 @@
+shlibs.import str.isdigit
 
 # See readwords.  zsh: read -k COUNT takes that many characters (bytes in the C locale), NULs included,
 # since zsh variables can hold NUL; it blocks until COUNT or the end, so fewer means the end.  The
@@ -6,8 +7,7 @@
 # section 4.4); above, the dd loop, written here because zsh does not split $var for set --.
 __io_fd_readwords() {
     [[ $# -eq 3 || $# -eq 4 ]] || return 2
-    case $1 in ''|*[!0123456789]*) return 2 ;; esac
-    case $2 in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$1" "$2" || return 2
     shlibs.isvarname "$3" || return 2
     [[ $# -eq 3 ]] || shlibs.isvarname "$4" || return 2
     setopt localoptions noksharrays

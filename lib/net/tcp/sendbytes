@@ -1,10 +1,10 @@
 
-shlibs.import data.bytes.write
+shlibs.import data.bytes.write str.isdigit
 
 # net.tcp.sendbytes FD ARRAYVAR   write the byte array ARRAYVAR (lib/data/bytes), NULs included, to the
 # descriptor FD.  Status 1 when the write fails, 2 for an FD that is not a number or an array that
 # is not a byte array.
 __net_tcp_sendbytes() {
-    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$1" || return 2
     data.bytes.write "$2" >&"$1"
 }

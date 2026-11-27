@@ -1,6 +1,6 @@
 shlibs.import data.array.isarray
 
-shlibs.import io.fd.readwords str.words
+shlibs.import io.fd.readwords str.words str.isdigit
 
 # net.tcp.recv FD COUNT ARRAYVAR   read exactly COUNT bytes, NULs included, from the descriptor FD into
 # the byte array ARRAYVAR (lib/data/bytes; must exist, replaced).  Status 1 when the stream ends first
@@ -14,13 +14,13 @@ shlibs.import io.fd.readwords str.words
 __net_tcp_recv() {
     data.array.isarray "$3" || return 2
     [ $# -eq 3 ] || return 2
-    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$1" || return 2
     __net_tcp_recv_fd "$@"
 }
 
 # __net_tcp_recv_fd FD COUNT ARRAYVAR   the read, for a numeric FD (recv.sh calls it with the read end)
 __net_tcp_recv_fd() {
-    case $2 in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$2" || return 2
     shlibs.isvarname "$3" || return 2
     local __ntr_w __ntr_got
     io.fd.readwords "$1" "$2" __ntr_w __ntr_got

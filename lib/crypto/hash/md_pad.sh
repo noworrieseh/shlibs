@@ -11,12 +11,12 @@ shlibs.import data.array.isarray
 #
 # sh: no native arrays, so the array is edited in place through data.array.length / push.  Push takes
 # all the zero bytes in one call, instead of one call per byte.
-shlibs.import data.array.length data.array.push
+shlibs.import data.array.length data.array.push str.isdigit
 
 __crypto_hash_md_pad() {
     data.array.isarray "$1" || return 2
     [ $# -eq 3 ] || [ $# -eq 4 ] || return 2
-    case ${4-0} in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "${4-0}" || return 2
     shlibs.isvarname "$1" || return 2
     case $2 in 64|128) ;; *) return 2 ;; esac
     case $3 in 8|16) ;; *) return 2 ;; esac

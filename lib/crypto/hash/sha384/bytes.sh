@@ -18,7 +18,7 @@ unset __shlibs_arr
 
 shlibs.import crypto.hash.md_pad math.int64hex shlibs.isvarname \
   data.array.clear data.array.get data.array.length data.array.map data.array.set \
-  data.bytes.fromwords
+  data.bytes.fromwords str.isdigit
 
 # Round constants K[0..79], the same SHA-512 table as sha384.bash.
 data.array.map __CRYPTO_HASH_SHA384_SH_K math.int64hex \
@@ -188,7 +188,7 @@ __crypto_hash_sha384_bytes() { # IN OUT
     _v=
     while [ "$_i" -lt 128 ]; do
       data.array.get __CRYPTO_HASH_SHA384_SH_M $((_o + _i)) _t || return 2
-      case $_t in ''|*[!0123456789]*) return 2 ;; esac # no caller text in the eval'd string
+      str.isdigit "$_t" || return 2 # no caller text in the eval'd string
       _v="$_v _m$_i=$_t;"
       _i=$((_i + 1))
     done

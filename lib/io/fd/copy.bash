@@ -1,3 +1,5 @@
+shlibs.import str.isdigit
+
 # See copy.  bash: up to 4096 bytes are read with read -r -d '' -n, which stops after the bytes still
 # wanted or at a NUL (which it takes, and which is written back), in the C locale so that a character
 # is a byte.  bash reads a pipe or a socket one byte per system call, about 1.3 us a byte against 3 to
@@ -7,8 +9,7 @@
 
 __io_fd_copy() {
     [[ $# -eq 2 || $# -eq 3 ]] || return 2
-    case $1 in ''|*[!0123456789]*) return 2 ;; esac
-    case $2 in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$1" "$2" || return 2
     [[ $# -eq 2 ]] || shlibs.isvarname "$3" || return 2
     (( 10#$2 <= 4096 )) || { __io_fd_copy_dd "$@"; return; }
     local LC_ALL=C __io_fc_left=$((10#$2)) __io_fc_c __io_fc_rc __io_fc_got=0

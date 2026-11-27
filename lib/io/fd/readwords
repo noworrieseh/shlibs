@@ -1,3 +1,4 @@
+shlibs.import str.isdigit
 
 # io.fd.readwords FD COUNT OUTVAR [GOTVAR]   read up to COUNT bytes, NULs included, from the descriptor
 # FD, as text: their decimal values (0 to 255) one space apart, on one line, in OUTVAR.  GOTVAR, when given,
@@ -16,8 +17,7 @@
 # about 3 ms.  readwords.bash uses read -n up to 256 bytes, readwords.zsh read -k up to 16384.
 __io_fd_readwords() {
     [ $# -eq 3 ] || [ $# -eq 4 ] || return 2
-    case $1 in ''|*[!0123456789]*) return 2 ;; esac
-    case $2 in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$1" "$2" || return 2
     shlibs.isvarname "$3" || return 2
     [ $# -eq 3 ] || shlibs.isvarname "$4" || return 2
     __io_fd_readwords_dd "$@"

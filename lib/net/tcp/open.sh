@@ -9,7 +9,7 @@
 # The descriptors are io.fd.open's (3..9 in dash, probed in subshells); net.tcp.close ends the
 # connection with net.tcp.helper.close -d.
 
-shlibs.import net.tcp.tool net.tcp.helper.open net.tcp.helper.close cmd.mktemp fs.file.cleanup
+shlibs.import net.tcp.tool net.tcp.helper.open net.tcp.helper.close cmd.mktemp fs.file.cleanup str.isdigit
 
 # __net_tcp_sh_parse HANDLE RFDVAR WFDVAR PIDVAR PREFIXVAR
 # Split a handle, or a plain numeric descriptor from another shell.  Status 2 for a bad handle or
@@ -31,9 +31,7 @@ __net_tcp_sh_parse() {
     __ntq_rest=${__ntq_rest#* }
     __ntq_p=${__ntq_rest%% *}
     __ntq_rest=${__ntq_rest#* }
-    case $__ntq_r in ''|*[!0123456789]*) return 2 ;; esac
-    case $__ntq_w in ''|*[!0123456789]*) return 2 ;; esac
-    case $__ntq_p in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$__ntq_r" "$__ntq_w" "$__ntq_p" || return 2
     [ -n "$__ntq_rest" ] || return 2
     eval "$2=\$__ntq_r; $3=\$__ntq_w; $4=\$__ntq_p; $5=\$__ntq_rest"
 }

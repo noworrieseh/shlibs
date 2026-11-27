@@ -1,5 +1,5 @@
 
-shlibs.import net.tcp.deadline net.tcp.sleepsecs
+shlibs.import net.tcp.deadline net.tcp.sleepsecs str.isdigit
 
 # net.tls.openssl [-k] [-C CAFILE] [-x PROXY_HOST:PORT] [-c SECONDS] [-d DEADLINE_MS] [-e ERRVAR] HOST PORT
 #                 REQUEST_FILE RESPONSE_FILE
@@ -125,7 +125,7 @@ __net_tls_openssl() {
     shift $((OPTIND - 1))
     OPTIND=$__net_tls_openssl_oi
     [ $# -eq 4 ] || return 2
-    case $__net_tls_openssl_dl in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$__net_tls_openssl_dl" || return 2
     __net_tls_openssl_cms=0
     if [ -n "$__net_tls_openssl_ct" ]; then
         __net_tcp_secs_to_ms "$__net_tls_openssl_ct" || return 2

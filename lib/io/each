@@ -1,4 +1,4 @@
-shlibs.import data.array.map data.array.local
+shlibs.import data.array.map data.array.local str.isdigit
 
 # io.each READER HANDLE COUNT CALLBACK [ARG...]   read a source a chunk at a time and hand each chunk
 # to CALLBACK: READER HANDLE COUNT CHUNK, then CALLBACK ARG... CHUNK, until the reader ends.  CHUNK is
@@ -23,7 +23,7 @@ shlibs.import data.array.map data.array.local
 # each call, so a callback must not itself call io.each there.
 __io_each() {
     [ $# -ge 4 ] || return 2
-    case $3 in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$3" || return 2
     local __io_e_r __io_e_c __io_e_h=$2 __io_e_n=$3 __io_e_rc
     __data_array_map_func "$1" || return 2
     __io_e_r=$__data_array_map_f

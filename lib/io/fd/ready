@@ -1,3 +1,4 @@
+shlibs.import str.isdigit
 
 # io.fd.ready FD   status 0 when a read from the descriptor FD would not block: data is waiting, or
 # the other end has closed (on an idle kept connection that means it cannot carry another request);
@@ -6,6 +7,6 @@
 # Portable default (bash before 4.1, sh): cannot tell, 1.  ready.bash uses read -t 0, ready.zsh
 # zselect (the zsh/zselect module).
 __io_fd_ready() {
-    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$1" || return 2
     return 1
 }

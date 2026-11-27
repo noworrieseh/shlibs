@@ -1,11 +1,11 @@
-shlibs.import cmd.cat
+shlibs.import cmd.cat str.isdigit
 
 # net.tcp.write FD TEXT [FILE]   write TEXT (no newline added), then the bytes of FILE when it is named,
 # to the descriptor FD, as one request: what a client sends on a kept connection.  Status 1 when a
 # write fails, 2 for an FD that is not a number.  Unlike net.tcp.send, the writes run in a subshell
 # that ignores SIGPIPE: writing to a connection the peer has closed fails instead of ending the script.
 __net_tcp_write() {
-    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$1" || return 2
     # (no `exit` in the subshell: zsh would run the script's zshexit hooks there, fs.file.cleanup's too)
     (
         trap '' PIPE

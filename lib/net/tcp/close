@@ -1,9 +1,10 @@
+shlibs.import str.isdigit
 
 # net.tcp.close FD   close a descriptor from net.tcp.open.  Status 2 when FD is not a number.
 # Portable default (bash 3.2 and sh, with eval because a descriptor in a variable is not allowed
 # before >&- there); close.bash uses exec {fd}>&-, close.zsh ztcp -c, which also forgets the
 # connection.
 __net_tcp_close() {
-    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$1" || return 2
     eval "exec $1>&-"
 }

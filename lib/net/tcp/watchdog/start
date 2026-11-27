@@ -1,4 +1,4 @@
-shlibs.import net.tcp.sleepsecs
+shlibs.import net.tcp.sleepsecs str.isdigit
 
 # net.tcp.watchdog.start PID SECONDS FLAGFILE VAR   a watchdog for a time limit: a background process
 # that, after SECONDS (a decimal), creates FLAGFILE and kills PID (a helper's supervisor: the reads
@@ -14,7 +14,7 @@ shlibs.import net.tcp.sleepsecs
 __net_tcp_watchdog_start() {
     [ $# -eq 4 ] || return 2
     shlibs.isvarname "$4" || return 2
-    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$1" || return 2
     local __ntwS_s
     net.tcp.sleepsecs "$2" __ntwS_s || __ntwS_s=$2      # whole seconds where sleep takes no fractions
     rm -f "$3.sleep"

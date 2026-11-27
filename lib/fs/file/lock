@@ -1,3 +1,4 @@
+shlibs.import str.isdigit
 
 # fs.file.lock LOCKDIR [TIMEOUT]
 #
@@ -42,7 +43,7 @@ __fs_file_lock() {
 __fs_file_lock_stale() {
     [ -f "$1/pid" ] || return 1
     IFS= read -r __flk_p < "$1/pid" 2>/dev/null || [ -n "$__flk_p" ] || return 1
-    case $__flk_p in ''|*[!0123456789]*) return 1 ;; esac
+    str.isdigit "$__flk_p" || return 1
     kill -0 "$__flk_p" 2>/dev/null && return 1
     command ps -p "$__flk_p" >/dev/null 2>&1 && return 1
     IFS= read -r __flk_q < "$1/pid" 2>/dev/null

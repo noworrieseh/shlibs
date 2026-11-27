@@ -1,4 +1,4 @@
-shlibs.import net.tcp.sleepsecs
+shlibs.import net.tcp.sleepsecs str.isdigit
 
 # net.tls.handshakewatch HANDLE SECONDS FLAGFILE VAR   the connect time limit of an s_client connection
 # (net.tls.opensslopen), which has none of its own: a background process looks at its stderr
@@ -14,7 +14,7 @@ __net_tls_handshakewatch() {
     read -r __nths_r __nths_w __nths_p __nths_x <<__NTHS_EOF__
 $1
 __NTHS_EOF__
-    case $__nths_p in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$__nths_p" || return 2
     net.tcp.sleepsecs "$2" __nths_s || __nths_s=$2
     rm -f "$3.sleep"
     (

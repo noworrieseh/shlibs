@@ -41,11 +41,12 @@ Conventions for every function:
 | `str.match S PAT` | the whole of S matches the glob PAT | default; `.zsh` (`${~2}`) |
 | `str.isempty S` | S is empty; status 2 for no argument, so an unquoted empty variable is caught | default |
 | `str.isint S [OUTVAR]` | an optional `+` or `-` and digits; OUTVAR gets the value without sign or leading zeros (`-007` gives `-7`) | default |
-| `str.isdigit`, `str.isalpha`, `str.isalnum`, `str.isspace S` | not empty, and only digits / letters / both / white space (`[:space:]`) | default |
+| `str.isdigit S...` | every S is not empty and only digits (`0-9`); several S cost one call; status 2 for no argument | default |
+| `str.isalpha`, `str.isalnum`, `str.isspace S` | not empty, and only letters / letters and digits / white space (`[:space:]`) | default |
 | `str.ishex S` | not empty, and only `0-9a-fA-F`; no `0x` prefix and no even-length rule (`validate.hex` adds both) | default |
 | `str.isupper S`, `str.islower S` | Python's rule: at least one letter of that case and none of the other (`ABC-1` is upper, `123` is neither) | default |
 
-All tests return 2 unless given exactly the arguments shown.
+All tests return 2 unless given exactly the arguments shown (`str.isdigit` takes one or more).
 
 ### Inspecting
 

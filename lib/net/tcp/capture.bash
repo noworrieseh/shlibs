@@ -1,3 +1,4 @@
+shlibs.import str.isdigit
 
 # See capture.  bash: the original bash_net.sh loop, read -t with the time that is left (bash reports
 # a timeout as a status above 128).
@@ -11,7 +12,7 @@ __net_tcp_capture() {
     __net_tcp_capture_opts "$@" || return 2
     shift "$__net_tcp_cap_shift"
     [[ $# -eq 2 ]] || return 2
-    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    str.isdigit "$1" || return 2
     local LC_ALL=C __net_tcp_cap_c= __net_tcp_cap_rc __net_tcp_cap_left
     : >"$2" || return 1
     while :; do
