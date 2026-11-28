@@ -1,0 +1,67 @@
+shlibs.import ext.tcp.build shlibs.isvarname
+
+# ext.tcp.connect [-c SECONDS] [-H] [-T TOOL] HOST PORT [OUTVAR]   the command that connects to HOST:PORT,
+# from the first usable of nc, ncat and socat, in OUTVAR or printed, as words quoted for eval:
+# eval "set -- $CMD", then "$@".  See ext.tcp.build for what each tool gets.  Nothing is run.
+#   -c SECONDS   a time limit for connecting (a decimal)
+#   -H           the connection is kept open for reading after the program's input ends, between two
+#                FIFOs (net.tcp.helper.open): the program must then close its write side cleanly
+#                when its input ends.  GNU nc does not (it resets, losing a last reply), so it goes last.
+#   -T TOOL      use TOOL (nc, ncat or socat) and no other: an explicit choice, honoured even with -H
+#
+# The order without -H is by measured cost of starting each (lib/ext/DESIGN.md, "ext.tcp"): nc, then socat, then
+# ncat (about 4-6 ms, 6 ms and 18 ms on macOS).  With -H it is ncat, socat, then nc, which is not by cost:
+# socat is faster than ncat, but it closes its output only after -t seconds once the server has closed with
+# its input still open, which a helper has (-H gives it -t 1, see ext.tcp.build), so ncat, which ends at
+# once, stays first.  A tool that is not installed is skipped.
+#
+# Status 0; 1 when no tool is installed (OUTVAR is then empty and nothing is printed); 2 for a bad option,
+# SECONDS, TOOL or OUTVAR name, or a wrong argument count, which costs no process.
+__ext_tcp_connect() {
+    local __etc_oi=$OPTIND __etc_opt __etc_ct= __etc_h= __etc_t= __etc_x __etc_rc=1
+    OPTIND=1
+    while getopts ":c:HT:" __etc_opt; do
+        case $__etc_opt in
+            c) __etc_ct=$OPTARG ;;
+            H) __etc_h=1 ;;
+            T) __etc_t=$OPTARG ;;
+            *) OPTIND=$__etc_oi; return 2 ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+    OPTIND=$__etc_oi
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "${3:-}" ] || shlibs.isvarname "$3" || return 2
+    case $__etc_t in
+        ''|nc|ncat|socat) ;;
+        *) return 2 ;;
+    esac
+    if [ -n "$__etc_t" ]; then
+        __etc_x=$__etc_t
+    elif [ -n "$__etc_h" ]; then
+        __etc_x='ncat socat nc'
+    else
+        __etc_x='nc socat ncat'
+    fi
+    while [ -n "$__etc_x" ]; do
+        __etc_t=${__etc_x%% *}
+        __etc_x=${__etc_x#"$__etc_t"}
+        __etc_x=${__etc_x# }
+        if [ -n "$__etc_ct" ]; then
+            if [ -n "$__etc_h" ]; then
+                __ext_tcp_build "$__etc_t" -H -c "$__etc_ct" "$@"
+            else
+                __ext_tcp_build "$__etc_t" -c "$__etc_ct" "$@"
+            fi
+        else
+            if [ -n "$__etc_h" ]; then
+                __ext_tcp_build "$__etc_t" -H "$@"
+            else
+                __ext_tcp_build "$__etc_t" "$@"
+            fi
+        fi
+        __etc_rc=$?
+        [ "$__etc_rc" = 1 ] || return "$__etc_rc"
+    done
+    return 1
+}

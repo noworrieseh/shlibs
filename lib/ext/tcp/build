@@ -1,0 +1,75 @@
+shlibs.import str.quote shlibs.retvar shlibs.isvarname ext.tcp.wholesecs
+
+# __ext_tcp_build TOOL [-c SECONDS] [-H] HOST PORT [OUTVAR]   the command that connects to HOST:PORT with
+# TOOL (nc, ncat or socat), copies its stdin to the connection and the connection to its stdout until
+# the server closes it, in OUTVAR or printed, as words quoted for eval (str.quote): eval "set -- $CMD",
+# then "$@".  -c is a time limit for connecting (a decimal).  -H is for a caller that keeps
+# the connection open for reading with its input still open (net.tcp.helper.open): see socat below.  Nothing is run: the caller starts it,
+# possibly in the background between two FIFOs (net.tcp.helper.open).  This is the one function behind
+# ext.nc.connect, ext.ncat.connect and ext.socat.connect, which are aliases of it with TOOL filled in.
+#
+#   nc HOST PORT, ncat HOST PORT   -c becomes -w with whole seconds, rounded up (nc applies it to reads
+#                                  after the request as well).  BSD and GNU nc and Nmap's ncat read the
+#                                  reply after their input ends, until the server closes.
+#   socat -t 86400 - TCP:HOST:PORT socat closes the connection 0.5 s after its input ends unless -t says
+#                                  longer, losing a slower reply with status 0, so -t is a day; -c becomes
+#                                  connect-timeout=SECONDS (decimals kept); an IPv6 HOST goes in brackets.
+#                                  With -H it is -t 1 instead: socat shuts its output only -t seconds after
+#                                  the server closes while its input is still open, so a day would keep a
+#                                  helper alive (and the reader waiting for end of file) for a day.  The
+#                                  price is a reply that comes more than a second after the input ended
+#                                  being lost, which only the closing of a helper can cause.
+#
+# TOOL nc also finds netcat when there is no nc (the command then starts with netcat).
+#
+# Status 0; 1 when TOOL is not on PATH (OUTVAR is then empty and nothing is printed); 2 for a bad option,
+# a bad SECONDS, a bad OUTVAR name, a wrong argument count or an unknown TOOL, none of which costs a
+# process.
+__ext_tcp_build() {
+    local __etb_t=$1 __etb_oi=$OPTIND __etb_ct= __etb_h= __etb_opt __etb_a __etb_w __etb_hq __etb_p __etb_c
+    shift
+    OPTIND=1
+    while getopts ":c:H" __etb_opt; do
+        case $__etb_opt in
+            c) __etb_ct=$OPTARG ;;
+            H) __etb_h=1 ;;
+            *) OPTIND=$__etb_oi; return 2 ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+    OPTIND=$__etb_oi
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "${3:-}" ] || shlibs.isvarname "$3" || return 2
+    case $__etb_ct in
+        '') ;;
+        *[!0123456789.]*|*.*.*|.) return 2 ;;
+    esac
+    case $__etb_t in nc|ncat|socat) ;; *) return 2 ;; esac
+    __etb_c=$__etb_t
+    if [ "$__etb_t" = nc ] && ! command -v nc >/dev/null 2>&1; then
+        __etb_c=netcat    # GNU netcat is often installed under that name only
+    fi
+    if ! command -v "$__etb_c" >/dev/null 2>&1; then
+        [ -z "${3:-}" ] || eval "$3="
+        return 1
+    fi
+    if [ "$__etb_t" = socat ]; then
+        case $1 in *:*) __etb_a="TCP:[$1]:$2" ;; *) __etb_a="TCP:$1:$2" ;; esac
+        [ -z "$__etb_ct" ] || __etb_a="$__etb_a,connect-timeout=$__etb_ct"
+        str.quote "$__etb_a" __etb_a
+        if [ -n "$__etb_h" ]; then
+            shlibs.retvar "${3:-}" "socat -t 1 - $__etb_a"
+        else
+            shlibs.retvar "${3:-}" "socat -t 86400 - $__etb_a"
+        fi
+        return
+    fi
+    __etb_w=
+    if [ -n "$__etb_ct" ]; then
+        __ext_tcp_wholesecs "$__etb_ct" __etb_w || return 2
+        __etb_w="-w $__etb_w "
+    fi
+    str.quote "$1" __etb_hq
+    str.quote "$2" __etb_p
+    shlibs.retvar "${3:-}" "$__etb_c $__etb_w$__etb_hq $__etb_p"
+}

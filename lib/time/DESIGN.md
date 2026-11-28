@@ -12,7 +12,7 @@ functions that take an `EPOCH` print or store the result in an optional final `O
 | `time.monotonic [OUTVAR]` | monotonic microseconds, for comparing two readings only |
 | `time.sleep SECONDS` | sleep, accepting a decimal fraction |
 | `time.date FORMAT [OUTVAR]` | the current local time, formatted with strftime(3) |
-| `time.stamp FORMAT [OUTVAR]` | the current local time, strftime(3) plus `%f` (microseconds) and `%1f`-`%9f`; no process in bash 4.2+ and zsh, one `date` where there is no other clock (the fraction is then zeros) |
+| `time.stamp FORMAT [OUTVAR]` | the current local time, strftime(3) plus `%f` (microseconds) and `%1f`-`%9f`; no process in bash 4.2+ and zsh, one `ext.time.format` process where there is no other clock (the fraction comes from its `%N`; zeros when the tool has none) |
 | `time.format EPOCH FORMAT [OUTVAR]` | EPOCH formatted with strftime(3), local time |
 | `time.formatutc EPOCH FORMAT [OUTVAR]` | the same in UTC |
 | `time.parse STRING FORMAT [OUTVAR]` | parse STRING with strftime(3) FORMAT in local time |
@@ -63,22 +63,22 @@ value, and 2 for a usage error such as a bad number or variable name.
 
 | file | used when | what it is |
 |---|---|---|
-| `now` (no extension) | bash 3.2 to 4.4, dash, ksh, ... | `ext.time.now_micro` (lib/ext: `date +%s%6N`, else python3, else perl `Time::HiRes`), one process per call; when none has microseconds, `ext.time.now_sec` (whole seconds, status 1); when none works at all, empty and status 1 |
+| `now` (no extension) | bash 3.2 to 4.4, dash, ksh, ... | `ext.time.now_micro` (lib/ext: `date +%s%N` cut to microseconds, else perl `Time::HiRes`, else python3), one process per call (about 2 ms on macOS); when none has microseconds, `ext.time.now_sec` (whole seconds, status 1); when none works at all, empty and status 1 |
 | `now.bash` | bash 5+ | `$EPOCHREALTIME`, no process; bash 4.3 and 4.4 source `now` |
 | `now.zsh` | zsh | `$epochtime` from `zsh/datetime`, no process |
-| `format` (no extension) | bash 3.2, `sh`, ... | `date` for the current time; perl `POSIX::strftime` for an arbitrary epoch |
+| `format` (no extension) | bash 3.2, `sh`, ... | `ext.time.format` (lib/ext): `date`, else perl `POSIX::strftime`, else python3, for the current time and for an arbitrary epoch |
 | `format.bash` | bash 4.3+ | `printf '%(FORMAT)T'`; negative epochs fall back to perl |
 | `format.zsh` | zsh | `strftime` from `zsh/datetime` |
-| `stamp` (no extension) | bash 3.2-4.1, `sh` | one `date` process per call, `%f`/`%Nf` as zeros; holds `__time_stamp_fmt`, which turns `%f`/`%Nf` into a marker (or zeros) so a second's formatted text can be reused |
+| `stamp` (no extension) | bash 3.2-4.1, `sh` | one `ext.time.format` process per call; `%N` goes after a marker in the same format and its digits are cut to each `%f`/`%Nf` (zeros when the tool prints no digits, as perl and python3 do); holds `__time_stamp_fmt`, which turns `%f`/`%Nf` into a marker (or zeros) so a second's formatted text can be reused |
 | `stamp.bash` | bash 4.2+ | `printf %()T`, bash 5's `EPOCHREALTIME` for the fraction (4.2-4.4: zeros); caches the last second's text per FORMAT and `TZ` (the conversion costs 100-200 us on macOS with `TZ` unset) |
 | `stamp.zsh` | zsh | `strftime` and `epochtime` from `zsh/datetime`, nanoseconds; the same cache |
 | `date` (no extension) | every shell | a thin wrapper over `time.format '' FORMAT`; the old `date.bash` and `date.zsh` are gone |
-| `parse` (no extension) | every shell | perl `Time::Piece` plus `Time::Local`, one process |
+| `parse` (no extension) | every shell | `ext.time.parse` (perl `Time::Piece` plus `Time::Local`), one process |
 | `parseutc` (no extension) | every shell | `Time::Piece->epoch`, one process |
 | `parseiso`, `iso8601`, `partsutc` | every shell | pure shell, no processes; `partsutc` also holds the civil-calendar helpers |
 | `parts`, `epochutc`, `add_days`, `add_months`, `add_years` | every shell | shell code on top of `format`/`epoch`/`partsutc`; the `add_*` functions call `epoch`, so one perl process per call |
-| `epoch` (no extension) | every shell | one perl `Time::Local` process, so years before 1900 still work |
-| the remaining modules | every shell | pure shell, except `time.isdst` and `time.monotonic`, which use one perl process |
+| `epoch` (no extension) | every shell | `ext.time.epoch`: one process, `date`, else perl `Time::Local`, else python3; where `date` and python3 cannot do a year (before 1900 on macOS) perl answers |
+| the remaining modules | every shell | pure shell, except `time.isdst` and `time.monotonic`, which use `ext.time.isdst` and `ext.time.monotonic` (perl, else python3), one process |
 
 `formatutc` is a separate module but uses the `__time_format_impl EPOCH FORMAT OUTVAR UTC` function
 defined by whichever `format` variant loaded.  Every variant defines that same function.
@@ -92,8 +92,8 @@ helpers; only `parseutc` and `formatutc` call them directly outside their own mo
   `time.epoch`, `time.weekday`, `time.dayofyear` and `time.same_day` are local; the `utc` names are
   UTC.  `time.iso8601` and `time.parseiso` are UTC because ISO 8601 text without a zone is treated
   as UTC.
-- `time.format` formats the current time with `date` because POSIX `date` has no portable
-  "format this epoch" option.  An arbitrary epoch costs one perl process in the portable default.
+- `time.format` asks `ext.time.format`, which tries `date` first (`-d @EPOCH` on GNU, `-r EPOCH` on BSD; POSIX `date`
+  has no portable "format this epoch" option), then perl and python3.  It is one process either way.
   The bash and zsh variants avoid that process for nonnegative epochs.
 - bash's `printf '%(FORMAT)T'` treats `-1` as the current time and `-2` as shell startup time, so
   `format.bash` sends negative epochs to perl.  The empty epoch is a separate "now" flag and still
@@ -137,16 +137,14 @@ helpers; only `parseutc` and `formatutc` call them directly outside their own mo
   need a local zone set `export TZ=...` explicitly.
 - `time.now_ns` is derived from `time.now` and therefore has microsecond resolution: its last
   three digits are always zero.  Do not use it as a real nanosecond clock.
-- The portable `time.now` is slower than it was on macOS.  It asks `ext.time.now_micro`, which tries
-  `date` first; BSD `date` has no `%N`, so that costs a failed process (3 ms) and then python3
-  (about 25 ms), about 28 ms a call against about 6 ms when it ran perl directly.  GNU `date` answers
-  in 3 ms.  The order is fixed in lib/ext (python3 before perl, the owner's choice; see lib/ext/DESIGN.md),
-  and swapping the two there should bring macOS back to about 9 ms (the failed `date` plus perl's
-  6 ms; estimated, not measured).  The perf tests of `time.now` and of what
-  calls it (`time.seconds`, `now_ms`, `now_ns`, `rel`, `net.tcp.deadline`) have a 150 ms budget in
-  `bash3` and `sh` for this reason.
-- The portable default runs one perl process for an arbitrary `time.format` epoch, for
-  `time.parse`/`time.parseutc`, for `time.epoch`, and for `time.isdst`/`time.monotonic`.  These are
+- The portable `time.now` is one process: `ext.time.now_micro` runs `date +%s%N` (macOS and GNU both have `%N`) and cuts
+  it to microseconds, about 2 ms on macOS and 0.4 ms on a Linux VM; where `date` cannot, perl (4 ms) and then
+  python3 (29 ms) answer.  The order is by measured cost (see lib/ext/DESIGN.md).  The perf tests of `time.now`
+  and of what calls it (`time.seconds`, `now_ms`, `now_ns`, `rel`, `net.tcp.deadline`) have a budget of 25 ms in
+  `bash3` and `sh`, the cost of one `date` process.
+- The portable default runs one external process for an arbitrary `time.format` epoch, for
+  `time.parse`/`time.parseutc` (perl only), for `time.epoch`, and for `time.isdst`/`time.monotonic`.  All of them
+  go through lib/ext (`ext.time.*`): nothing in lib outside lib/ext starts `date`, `perl` or `python3` for a time.  These are
   not hot-path functions; use the output-variable form when the result is not going to a pipe.
 - The civil-calendar helpers use POSIX shell arithmetic and floor division for negative day counts.
   Keep them in `partsutc` and import that module before using `parseiso`, `epochutc` or any of the

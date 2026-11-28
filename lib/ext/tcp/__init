@@ -1,0 +1,16 @@
+# ext.tcp: a TCP connector command from whichever of nc, ncat and socat is installed.  Each tool has its
+# own library (ext.nc, ext.ncat, ext.socat) with avail and connect; ext.tcp picks one.
+#
+#   ext.tcp.avail [-H] [-T TOOL]                       status 0 when a connector is installed
+#   ext.tcp.connect [-c SECS] [-H] [-T TOOL] HOST PORT [OUTVAR]   the command that connects, quoted for eval
+#
+# Nothing here runs a connector: the caller starts the command (net.tcp.exchange, net.tcp.helper.open).
+
+shlibs.log "Entered"
+
+shlibs.import ext.tcp.avail
+shlibs.import ext.tcp.build
+shlibs.import ext.tcp.connect
+shlibs.import ext.tcp.wholesecs
+
+shlibs.log "Done"

@@ -656,7 +656,7 @@ __net_http_requests_main_run() {
                 __nrq_chost=${__nrq_hp%:*} __nrq_cport=${__nrq_hp##*:}
             fi
             __nrq_kind=tcp
-            [ -z "$__nrq_to$__nrq_ct" ] || __nrq_kind=nc    # a helper process can be killed at the time limit
+            [ -z "$__nrq_to$__nrq_ct" ] || __nrq_kind=helper    # a helper process can be killed at the time limit
         fi
         __nrq_key="$__nrq_kind|$__nrq_chost|$__nrq_cport|$__nrq_tproxy"
         [ "$__nrq_scheme" = http ] || __nrq_key="$__nrq_key|$__nrq_ver"

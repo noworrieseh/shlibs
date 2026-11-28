@@ -43,10 +43,10 @@ __net_http_requests_conn_open() {
             eval "$__nrq_co_ev=\"failed to connect to \$__nrq_co_host:\$__nrq_co_port\""
             return 1
         fi
-        __nrq_co_kind=nc          # a shell without sockets: nc does it
+        __nrq_co_kind=helper      # a shell without sockets: a helper program (nc, ncat or socat) does it
     fi
     case $__nrq_co_kind in
-        nc)
+        helper)
             if [ -n "$__nrq_co_ct" ]; then
                 net.tcp.tool -c "$__nrq_co_ct" "$__nrq_co_host" "$__nrq_co_port" __nrq_co_cmd
             else
@@ -89,7 +89,7 @@ __net_http_requests_conn_alive() {
     local __nrq_ca_r=${1#* }
     case $1 in
         tls\ *) return 0 ;;
-        nc\ *|openssl\ *) net.tcp.helper.alive "$__nrq_ca_r" ;;
+        helper\ *|openssl\ *) net.tcp.helper.alive "$__nrq_ca_r" ;;
         tcp\ *\ *\ 0\ *) ! io.fd.ready "${__nrq_ca_r%% *}" ;;      # a socket of the shell's
         *) net.tcp.helper.alive "$__nrq_ca_r" ;;                       # sh: a helper handle
     esac
@@ -119,7 +119,7 @@ __net_http_requests_conn_close() {
             fi
             ;;
         tls\ *) ! command -v __net_tls_close >/dev/null 2>&1 || __net_tls_close ;;
-        nc\ *|openssl\ *) net.tcp.helper.close "${1#* }" ;;
+        helper\ *|openssl\ *) net.tcp.helper.close "${1#* }" ;;
     esac
     return 0
 }

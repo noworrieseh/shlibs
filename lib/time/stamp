@@ -11,14 +11,22 @@
 #   bash 4.2-4.4  printf %()T with the current time: whole seconds, so the fraction is zeros
 #   zsh           zsh/datetime's epochtime and strftime: nanoseconds
 #   this file     bash 3.2-4.1 and the sh target, which have no process-free clock: one external
-#                 process per call (ext.time.format: date, else perl, else python3), and the
-#                 fraction is zeros
+#                 process per call (ext.time.format: date, else perl, else python3).  The fraction
+#                 comes from the same process: "%N" (nanoseconds, in GNU and macOS date) is put after
+#                 the formatted text behind a marker, and the digits are cut to the %f or %Nf the
+#                 caller asked for.  A tool without %N (perl and python3 print it as text) leaves no
+#                 nine digits after the marker, and the fraction is zeros.
 #
 # The local-time conversion can cost 100-200 us when TZ is unset (macOS reads the zone again), so the
 # .bash and .zsh files keep the formatted text of the last second (__time_stamp_k*: the FORMAT, its
 # template, "SECOND|TZ" and the text) and put only the fraction in on each call.
 
-shlibs.import shlibs.retvar ext.time.format
+shlibs.import shlibs.retvar shlibs.isvarname shlibs.printf str.isdigit ext.time.format
+
+# the markers: one in front of each fraction (followed by its digit count), and one in front of the nanoseconds
+# the format asks the external tool for.  Control characters strftime leaves alone.
+shlibs.printf __time_stamp_M '\034'
+shlibs.printf __time_stamp_E '\035'
 
 # __time_stamp_fmt FORMAT MARK OUTVAR   OUTVAR = FORMAT for the shell's strftime, with %f written as
 # MARK6 and %Nf as MARKN (MARK is a character strftime leaves alone; the .bash and .zsh files use
@@ -55,8 +63,43 @@ __time_stamp() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     # checked before an external tool runs, so a bad name costs no process (retvar checks it again)
     [ -z "${2-}" ] || shlibs.isvarname "$2" || return 2
-    local __ts_fmt __ts_v
-    __time_stamp_fmt "$1" '' __ts_fmt
-    ext.time.format '' "$__ts_fmt" __ts_v || return 1
-    shlibs.retvar "${2-}" "$__ts_v"
+    local __ts_fmt __ts_v __ts_d=000000000 __ts_r __ts_o= __ts_n
+    __time_stamp_fmt "$1" "$__time_stamp_M" __ts_fmt
+    case $__ts_fmt in
+        *"$__time_stamp_M"*) ;;
+        *)
+            ext.time.format '' "$__ts_fmt" __ts_v || return 1
+            shlibs.retvar "${2-}" "$__ts_v"
+            return ;;
+    esac
+    ext.time.format '' "$__ts_fmt$__time_stamp_E%N" __ts_v || return 1
+    case $__ts_v in
+        *"$__time_stamp_E"*)
+            __ts_r=${__ts_v##*"$__time_stamp_E"}
+            __ts_v=${__ts_v%"$__time_stamp_E$__ts_r"}
+            if str.isdigit "$__ts_r" && [ "${#__ts_r}" = 9 ]; then __ts_d=$__ts_r; fi ;;
+    esac
+    __ts_r=$__ts_v
+    while :; do
+        case $__ts_r in
+            *"$__time_stamp_M"[123456789]*) ;;
+            *) break ;;
+        esac
+        __ts_o=$__ts_o${__ts_r%%"$__time_stamp_M"*}
+        __ts_r=${__ts_r#*"$__time_stamp_M"}
+        __ts_n=${__ts_r%"${__ts_r#?}"}
+        __ts_r=${__ts_r#?}
+        case $__ts_n in
+            1) __ts_o=$__ts_o${__ts_d%????????} ;;
+            2) __ts_o=$__ts_o${__ts_d%???????} ;;
+            3) __ts_o=$__ts_o${__ts_d%??????} ;;
+            4) __ts_o=$__ts_o${__ts_d%?????} ;;
+            5) __ts_o=$__ts_o${__ts_d%????} ;;
+            6) __ts_o=$__ts_o${__ts_d%???} ;;
+            7) __ts_o=$__ts_o${__ts_d%??} ;;
+            8) __ts_o=$__ts_o${__ts_d%?} ;;
+            *) __ts_o=$__ts_o$__ts_d ;;
+        esac
+    done
+    shlibs.retvar "${2-}" "$__ts_o$__ts_r"
 }

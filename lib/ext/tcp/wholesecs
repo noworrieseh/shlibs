@@ -1,0 +1,21 @@
+shlibs.import shlibs.retvar shlibs.isvarname
+
+# __ext_tcp_wholesecs SECONDS OUTVAR   SECONDS (a nonnegative decimal: 3, 2.5, .5, 3.) as whole seconds,
+# rounded up, in OUTVAR.  nc and ncat take -w with whole seconds only, and a limit that ran short would
+# cut a connection the caller still meant to wait for.  Status 2 for anything that is not a decimal.
+# Starts no process.
+__ext_tcp_wholesecs() {
+    local __etw_s=$1 __etw_i __etw_f=
+    shlibs.isvarname "${2:-}" || return 2
+    case $__etw_s in
+        ''|*[!0123456789.]*|*.*.*|.) return 2 ;;
+    esac
+    __etw_i=${__etw_s%%.*}
+    case $__etw_s in *.*) __etw_f=${__etw_s#*.} ;; esac
+    while :; do
+        case $__etw_i in 0?*) __etw_i=${__etw_i#0} ;; *) break ;; esac
+    done
+    [ -n "$__etw_i" ] || __etw_i=0
+    case $__etw_f in *[123456789]*) __etw_i=$((__etw_i + 1)) ;; esac
+    shlibs.retvar "$2" "$__etw_i"
+}

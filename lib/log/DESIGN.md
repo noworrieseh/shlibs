@@ -119,7 +119,7 @@ taken once per line, so every logger gets the same text.
 In bash 4.2+ and zsh no process is started for it: `time.stamp` uses `printf %()T` (with bash 5's
 `EPOCHREALTIME` for the fraction; bash 4.2-4.4 give zeros) and `zsh/datetime`. Bash 3.2-4.1 and the sh
 target have no other clock, so `time.stamp` runs `date` there: one process per stamped line, and the
-fraction is zeros. `time.stamp` keeps
+fraction comes from the same process (`%N`, microseconds on macOS; zeros when only perl or python3 answered). `time.stamp` keeps
 the formatted text of the current second, so a busy log pays for the local-time conversion (100-200 us
 on macOS when `TZ` is unset) once a second, not once a line.
 

@@ -62,17 +62,9 @@ __net_tcp_open() {
     shlibs.isvarname "$3" || return 2
     __nto_v=$3
     # A two-FIFO connection needs a connector that shuts its write side down cleanly on stdin EOF
-    # (net.tcp.close drains): GNU nc resets instead, losing a server's last reply.  With auto, prefer
-    # ncat then socat; an explicitly configured tool is still honoured.
-    local SHLIBS_CFG_net_tcp_tool=${SHLIBS_CFG_net_tcp_tool:-auto}
-    if [ "$SHLIBS_CFG_net_tcp_tool" = auto ]; then
-        if command -v ncat >/dev/null 2>&1; then
-            SHLIBS_CFG_net_tcp_tool=ncat
-        elif command -v socat >/dev/null 2>&1; then
-            SHLIBS_CFG_net_tcp_tool=socat
-        fi
-    fi
-    net.tcp.tool "$1" "$2" __nto_cmd || return 2
+    # (net.tcp.close drains): GNU nc resets instead, losing a server's last reply.  -H makes auto
+    # prefer socat and ncat (ext.tcp.connect); an explicitly configured tool is still honoured.
+    net.tcp.tool -H "$1" "$2" __nto_cmd || return 2
     if [ -z "$__nto_dir" ]; then
         if ! cmd.mktemp --var __nto_dir -u -p "${TMPDIR:-/tmp}" shlibs-tcp.XXXXXXXXXX ||
            ! mkdir -m 700 "$__nto_dir" 2>/dev/null; then

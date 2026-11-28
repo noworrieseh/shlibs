@@ -1,0 +1,7 @@
+shlibs.import ext.tcp.build
+
+# ext.ncat.connect [-c SECONDS] HOST PORT [OUTVAR]   the command that connects to HOST:PORT with ncat, as
+# words quoted for eval, in OUTVAR or printed.  Not a function: the alias is ext.tcp.build with the tool
+# filled in, so a call costs no extra function call.  Nothing is run.  See ext.tcp.build for the
+# command each tool gets and the status codes (1 when ncat is not installed).
+SHLIBS_ALIAS='__ext_tcp_build ncat'

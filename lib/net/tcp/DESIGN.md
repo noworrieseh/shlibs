@@ -16,7 +16,7 @@ that talks to a server. Adapted from bashcurl's `bash_net.sh`, which was bash-on
 | `net.tcp.write FD TEXT [FILE]` | TEXT, then FILE's bytes, to FD in one subshell that ignores SIGPIPE: a closed peer is status 1, not the end of the script | every shell |
 | `net.tcp.helper.open [-c] PREFIX HANDLEVAR COMMAND...` / `.alive HANDLE` / `.close [-d] HANDLE` | a connection through a helper program (nc, ncat, socat, openssl s_client) between the FIFOs PREFIX.in and PREFIX.out: "RFD WFD PID PREFIX"; `-c` checks that it connected, `close -d` drains and removes the files. net.tcp.open in sh is this | every shell (`io.fd`) |
 | `net.tcp.watchdog.start PID SECONDS FLAGFILE VAR` / `.stop HANDLE` | after SECONDS, create FLAGFILE and kill PID (a helper's supervisor); VAR gets a handle, "WATCHPID SLEEPPIDFILE" | every shell |
-| `net.tcp.tool [-c SECS] HOST PORT OUTVAR` | the command that connects (stdin to the connection, the connection to stdout), as quoted words for `eval "set -- $OUTVAR"`; `TCP_ERROR` when none is installed | default only: `nc`, `ncat` or `socat`, by the setting `net.tcp.tool` (below) |
+| `net.tcp.tool [-c SECS] [-H] HOST PORT OUTVAR` | the command that connects (stdin to the connection, the connection to stdout), as quoted words for `eval "set -- $OUTVAR"`; `-H` for a caller that keeps reading after its input ends (prefers a tool that half-closes); `TCP_ERROR` when none is installed | default only: the setting `net.tcp.tool` (below) around `ext.tcp.connect`, which builds the command for `nc`, `ncat` or `socat` |
 | `net.tcp.sleepsecs SECONDS [OUTVAR]` | SECONDS as an operand this system's `sleep` takes: unchanged, or rounded up to whole seconds where `sleep` takes no fractions | default only (one `sleep 0.01`, once per shell) |
 | `net.tls.openssl [-k] [-C CA] [-x PROXY] [-c SECS] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | the same over TLS | default only: `openssl s_client` |
 
@@ -40,7 +40,9 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   helper program between two FIFOs (below), which is also what the shell TLS engine needs.
 - **The program, for /bin/sh** (`net.tcp.tool`): none is POSIX, and systems differ, so it is the setting
   `net.tcp.tool`: `auto` (the default: the first of `nc`, `ncat`, `socat` installed) or one of them
-  (`shlibs.set net.tcp.tool socat`, or `SHLIBS_CFG_net_tcp_tool=socat`). Tested with GNU netcat 0.7.1, the
+  (`shlibs.set net.tcp.tool socat`, or `SHLIBS_CFG_net_tcp_tool=socat`). The command for each program is
+  built by lib/ext (`ext.tcp.connect`, `ext.nc.connect`, `ext.ncat.connect`, `ext.socat.connect`: see its
+  DESIGN.md); `net.tcp.tool` is the setting and the error message.  Tested with GNU netcat 0.7.1, the
   BSD `nc` of macOS, Nmap's `ncat` 7.99 and `socat` 1.8.1 (test/unit/net/tcp/tool.test.sh runs each one
   installed; cmd.curl's and net.http.requests' tests too). Each reads the reply after its input ends, until
   the server closes, except `socat`, which closes 0.5 s after its input ends and loses a slower reply
@@ -50,8 +52,7 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
 - **What /bin/sh needs**, all outside the shell: one of `nc`, `ncat`, `socat` for plain http and for the
   shell TLS engine's byte stream (`openssl s_client` remains the other https transport); `cat`, `wc`,
   `dd`, `rm`, `mv`, `mkdir` and `sed` (cmd.cat, cmd.wc, chunked bodies, temporary files, str.rematch),
-  `sleep` for time limits, and `perl` (Time::HiRes) for millisecond deadlines, else `date +%s` (whole
-  seconds). Never `/dev/tcp`: the default files do not touch it, and bash in POSIX mode (macOS's
+  `sleep` for time limits, and a clock for millisecond deadlines through `ext.time` (`date +%s%N`, else perl, else python3). Never `/dev/tcp`: the default files do not touch it, and bash in POSIX mode (macOS's
   /bin/sh) does not get the `.bash` ones.
 - **Fractions of a second for `sleep`.** The watchdogs sleep for decimals (`sleep 0.2`), which macOS,
   the BSDs, GNU and BusyBox take but POSIX does not require: `net.tcp.sleepsecs` rounds up to whole
@@ -138,6 +139,15 @@ net.http.requests' `nc` and `openssl` connections (net.tls.opensslopen) are all 
   block until it did (seen in dash and bash 3.2 under load). The watchdog writes its `sleep`'s pid to
   FLAGFILE.sleep, and `stop` kills that too. net.tls.handshakewatch works the same way.
 
+**Known issue: a refused connection can look like a connection.**  `net.tcp.helper.open -c` decides after 30 ms:
+a program that has exited with a nonzero status is a failed connect, one still running is a connection.  A
+program that is slow to start and notice the refusal (a loaded machine, as in a parallel test run) is, probably (the cause is inferred, not confirmed), still
+running at 30 ms, so the refusal shows up later as an empty reply.  Seen as sh failures of
+`net.http.requests.get test_connection_refused` and `request test_error_cause` ("empty reply from 127.0.0.1:1"
+instead of "failed to connect"), only in a full parallel run: both pass alone.  Waiting longer would charge
+every successful connect the same wait, and there is no portable way to ask a connector whether it connected,
+so this is left as it is.
+
 ## The sh connection handle
 
 A dash descriptor cannot be both ends of a socket, so `open.sh` puts the `net.tcp.helper` handle
@@ -151,7 +161,7 @@ close) and lib/net/tls's session.sh use to read it.
 `open.sh` is net.tcp.tool's program run by `net.tcp.helper.open -c`, in a new private directory
 (`shlibs-tcp.XXXXXXXXXX`, mode 700, removed at exit), or in PREFIX with `-p PREFIX` (net.http.requests
 passes a session's slot, so the PREFIX in the handle is the one its slot reuse reads; the other shells
-accept `-p` and ignore it). With the setting `auto` it prefers ncat, then socat, because GNU nc resets
+accept `-p` and ignore it). It calls `net.tcp.tool -H`, so with the setting `auto` it prefers ncat, then socat, then nc, because GNU nc resets
 the connection on stdin EOF and loses a server's last reply when net.tcp.close half-closes. `close.sh`
 is `net.tcp.helper.close -d`.
 

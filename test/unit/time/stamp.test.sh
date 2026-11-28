@@ -53,10 +53,40 @@ test_format_change_is_seen_within_a_second() {
     assert_eq "$a-$(date +%m)" "$b"
 }
 
-test_fraction_is_zeros_without_a_clock() {
+# the portable default takes the fraction from the same date process: "%N" goes after a marker, and the digits
+# are cut to what each %f, %3f asked for.  A stub date plays the part of date, so the answers are known.
+_stub_date() {
+    mkdir -p "$TEST_DIR/bin"
+    printf '#!/bin/sh\nprintf "%%b\\n" "%s"\n' "$1" > "$TEST_DIR/bin/date"
+    chmod +x "$TEST_DIR/bin/date"
+}
+
+test_fraction_comes_from_the_same_process() {
     __t_has_clock && return 0
-    time.stamp '%f|%3f' v
-    assert_eq "000000|000" "$v"
+    _stub_date 'a\00346b\00343c\0035123456789'
+    _p=$PATH; PATH=$TEST_DIR/bin
+    time.stamp 'x%fy%3fz' v
+    PATH=$_p
+    assert_eq "a123456b123c" "$v"
+}
+
+test_fraction_is_zeros_when_the_tool_has_no_nanoseconds() {
+    __t_has_clock && return 0
+    # perl and python3 print a literal N for %N
+    _stub_date 'a\00346b\00343c\0035N'
+    _p=$PATH; PATH=$TEST_DIR/bin
+    time.stamp 'x%fy%3fz' v
+    PATH=$_p
+    assert_eq "a000000b000c" "$v"
+}
+
+test_no_fraction_is_one_plain_format() {
+    __t_has_clock && return 0
+    _stub_date 'plain'
+    _p=$PATH; PATH=$TEST_DIR/bin
+    time.stamp '%Y' v
+    PATH=$_p
+    assert_eq plain "$v"
 }
 
 test_usage() {

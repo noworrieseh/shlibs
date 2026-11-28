@@ -1,0 +1,9 @@
+
+# ext.nc.avail   status 0 when the external nc command, or netcat (GNU netcat is often installed under that
+# name only), can be found on PATH, 1 when neither can.  Prints nothing.  `command -v` is a builtin in every
+# supported shell, so this starts no process.
+__ext_nc_avail() {
+    command -v nc >/dev/null 2>&1 && return 0
+    command -v netcat >/dev/null 2>&1 && return 0
+    return 1    # dash's `command -v` says 127 for a missing command
+}

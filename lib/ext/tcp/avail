@@ -1,0 +1,27 @@
+shlibs.import ext.nc.avail ext.ncat.avail ext.socat.avail
+
+# ext.tcp.avail [-H] [-T TOOL]   status 0 when a TCP connector (nc, ncat or socat) is on PATH, else 1.
+# Prints nothing and starts no process.  -T TOOL asks about that one tool only.  -H changes nothing
+# here (every tool is a candidate, nc last), and is accepted so a caller can pass the same options as
+# to ext.tcp.connect.  Status 2 for a bad option or an unknown TOOL.
+__ext_tcp_avail() {
+    local __eta_oi=$OPTIND __eta_opt __eta_t=
+    OPTIND=1
+    while getopts ":HT:" __eta_opt; do
+        case $__eta_opt in
+            H) ;;
+            T) __eta_t=$OPTARG ;;
+            *) OPTIND=$__eta_oi; return 2 ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+    OPTIND=$__eta_oi
+    [ $# -eq 0 ] || return 2
+    case $__eta_t in
+        '') ext.nc.avail || ext.socat.avail || ext.ncat.avail ;;
+        nc) ext.nc.avail ;;
+        ncat) ext.ncat.avail ;;
+        socat) ext.socat.avail ;;
+        *) return 2 ;;
+    esac
+}

@@ -1,0 +1,10 @@
+# ext.socat: the external socat command as a TCP connector.
+#   ext.socat.avail                                status 0 when socat is on PATH
+#   ext.socat.connect [-c SECS] HOST PORT [OUTVAR]  the command that connects (see ext.tcp)
+
+shlibs.log "Entered"
+
+shlibs.import ext.socat.avail
+shlibs.import ext.socat.connect
+
+shlibs.log "Done"
