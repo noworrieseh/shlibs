@@ -7,7 +7,11 @@ shlibs.import data.array.isarray
 #if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hash/sha384/bytes"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.util crypto.hash.md_pad math.int64hex data.array.map data.array.local data.bytes.fromwords
+shlibs.import crypto.util crypto.hash.md_pad m.fix.toword data.array.map data.array.local data.bytes.fromwords
+
+# data.array.map calls FUNC VALUE OUTVAR; m.fix.toword takes the type first.  These are i64 words,
+# with constants above 2^63 wrapping to the same bits (and readable in zsh, which shares the tables).
+__crypto_hash_sha384_toword() { m.fix.toword i64 "0x$1" "$2"; }
 
 # ---------------------------------------------------------------------------
 # SHA-384 (SHA-512 compression with the SHA-384 IV and 384-bit output)
@@ -21,10 +25,10 @@ shlibs.import crypto.util crypto.hash.md_pad math.int64hex data.array.map data.a
 # end a script running under set -e.
 
 # Round constants K[0..79] as integers (those above 2^63 wrap to negative, which is the same bits),
-# converted once, when this file is sourced, by data.array.map with math.int64hex: zsh, which shares
+# converted once, when this file is sourced, by data.array.map with m.fix.toword: zsh, which shares
 # this table (sha384.zsh), refuses a literal above 2^63 where bash wraps it.
 data.array.isarray __CRYPTO_HASH_SHA384_K || data.array.global __CRYPTO_HASH_SHA384_K
-data.array.map __CRYPTO_HASH_SHA384_K math.int64hex \
+data.array.map __CRYPTO_HASH_SHA384_K __crypto_hash_sha384_toword \
   428a2f98d728ae22 7137449123ef65cd b5c0fbcfec4d3b2f e9b5dba58189dbbc \
   3956c25bf348b538 59f111f1b605d019 923f82a4af194f9b ab1c5ed5da6d8118 \
   d807aa98a3030242 12835b0145706fbe 243185be4ee4b28c 550c7dc3d5ffb4e2 \
@@ -47,7 +51,7 @@ data.array.map __CRYPTO_HASH_SHA384_K math.int64hex \
   4cc5d4becb3e42b6 597f299cfc657e2a 5fcb6fab3ad6faec 6c44198c4a475817
 # The initial hash value H0..H7, the same way (shared with sha384.zsh).
 data.array.isarray __CRYPTO_HASH_SHA384_IV || data.array.global __CRYPTO_HASH_SHA384_IV
-data.array.map __CRYPTO_HASH_SHA384_IV math.int64hex cbbb9d5dc1059ed8 629a292a367cd507 9159015a3070dd17 \
+data.array.map __CRYPTO_HASH_SHA384_IV __crypto_hash_sha384_toword cbbb9d5dc1059ed8 629a292a367cd507 9159015a3070dd17 \
   152fecd8f70e5939 67332667ffc00b31 8eb44a8768581511 db0c2e0d64f98fa7 47b5481dbefa4fa4
 
 # rotr(x,n) is "x>>n & M(64-n) | x<<(64-n)" and shr(x,n) is "x>>n & M(64-n)", where M(b) is the

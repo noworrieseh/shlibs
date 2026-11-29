@@ -3,5 +3,5 @@ shlibs.import data.array
 shlibs.import data.map
 shlibs.import data.list
 shlibs.import data.bytes
-shlibs.import data.float
+# data.float is deprecated, under lib/deprecated, and is no longer imported with data
 shlibs.import data.sequence

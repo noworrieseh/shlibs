@@ -59,13 +59,13 @@ __crypto_aead_gcm_core() { # OPEN KEY IV AAD IN OUT TAG
   # the table, built in the scalars _gc_h0.._gc_h15, _gc_l0.._gc_l15, into the arrays the
   # multiplication indexes.  zsh cannot read back an array element that holds -2^63 ("number
   # truncated"), so an entry with that value (one key in about 2^60) is stored as an expression with
-  # the same value (math.int64fix).
+  # the same value (m.fix.wordfix).
   _gc_mh=($_gc_h0 $_gc_h1 $_gc_h2 $_gc_h3 $_gc_h4 $_gc_h5 $_gc_h6 $_gc_h7
           $_gc_h8 $_gc_h9 $_gc_h10 $_gc_h11 $_gc_h12 $_gc_h13 $_gc_h14 $_gc_h15)
   _gc_ml=($_gc_l0 $_gc_l1 $_gc_l2 $_gc_l3 $_gc_l4 $_gc_l5 $_gc_l6 $_gc_l7
           $_gc_l8 $_gc_l9 $_gc_l10 $_gc_l11 $_gc_l12 $_gc_l13 $_gc_l14 $_gc_l15)
-  math.int64fix _gc_mh
-  math.int64fix _gc_ml
+  m.fix.wordfix _gc_mh
+  m.fix.wordfix _gc_ml
 
   # GHASH over the additional data
   for ((_gc_i = 0; _gc_i < _gc_alen; _gc_i += 16)); do

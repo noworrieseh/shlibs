@@ -71,7 +71,7 @@ __crypto_hash_sha384_bytes() { # IN OUT
   setopt ksharrays cprecedences
   [[ -n $__CRYPTO_HASH_SHA384_BLOCK ]] || __crypto_hash_sha384_gen
   local -i _i _n _o _t _a _b _c _d _e _f _g _h _w0 _w1 _w2 _w3 _w4 _w5 _w6 _w7 _w8 _w9 _w10 _w11 _w12 _w13 _w14 _w15
-  # the initial hash value from sha384.bash (math.int64hex, once); ksh_arrays: from index 0
+  # the initial hash value from sha384.bash (m.fix.toword, once); ksh_arrays: from index 0
   local -i _H0=${__CRYPTO_HASH_SHA384_IV[0]} _H1=${__CRYPTO_HASH_SHA384_IV[1]} _H2=${__CRYPTO_HASH_SHA384_IV[2]}
   local -i _H3=${__CRYPTO_HASH_SHA384_IV[3]} _H4=${__CRYPTO_HASH_SHA384_IV[4]} _H5=${__CRYPTO_HASH_SHA384_IV[5]}
   local -i _H6=${__CRYPTO_HASH_SHA384_IV[6]} _H7=${__CRYPTO_HASH_SHA384_IV[7]}

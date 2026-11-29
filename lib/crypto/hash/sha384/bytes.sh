@@ -13,15 +13,18 @@ unset __shlibs_arr
 # arithmetic expression as it is in the bash/zsh files.  Instead an init pass builds eight strings
 # of plain POSIX assignment statements with literal 64-bit constants and fixed scalar names; each
 # 128-byte block loads its bytes into _m0.._m127 and evals the eight strings.
-# K and the IV are converted once at load time by math.int64hex (dash saturates a bare literal
+# K and the IV are converted once at load time by m.fix.toword (dash saturates a bare literal
 # above 2^63-1, so the library's conversion is needed for those constants).
 
-shlibs.import crypto.hash.md_pad math.int64hex shlibs.isvarname \
+shlibs.import crypto.hash.md_pad m.fix.toword shlibs.isvarname \
   data.array.clear data.array.get data.array.length data.array.map data.array.set \
   data.bytes.fromwords str.isdigit
 
+# data.array.map calls FUNC VALUE OUTVAR; m.fix.toword takes the type first.  These are i64 words.
+__crypto_hash_sha384_toword() { m.fix.toword i64 "0x$1" "$2"; }
+
 # Round constants K[0..79], the same SHA-512 table as sha384.bash.
-data.array.map __CRYPTO_HASH_SHA384_SH_K math.int64hex \
+data.array.map __CRYPTO_HASH_SHA384_SH_K __crypto_hash_sha384_toword \
   428a2f98d728ae22 7137449123ef65cd b5c0fbcfec4d3b2f e9b5dba58189dbbc \
   3956c25bf348b538 59f111f1b605d019 923f82a4af194f9b ab1c5ed5da6d8118 \
   d807aa98a3030242 12835b0145706fbe 243185be4ee4b28c 550c7dc3d5ffb4e2 \
@@ -43,7 +46,7 @@ data.array.map __CRYPTO_HASH_SHA384_SH_K math.int64hex \
   28db77f523047d84 32caab7b40c72493 3c9ebe0a15c9bebc 431d67c49c100d4c \
   4cc5d4becb3e42b6 597f299cfc657e2a 5fcb6fab3ad6faec 6c44198c4a475817
 # Initial hash value H0..H7.
-data.array.map __CRYPTO_HASH_SHA384_SH_IV math.int64hex \
+data.array.map __CRYPTO_HASH_SHA384_SH_IV __crypto_hash_sha384_toword \
   cbbb9d5dc1059ed8 629a292a367cd507 9159015a3070dd17 152fecd8f70e5939 \
   67332667ffc00b31 8eb44a8768581511 db0c2e0d64f98fa7 47b5481dbefa4fa4
 

@@ -1,5 +1,5 @@
 shlibs.import data.array.isarray
-shlibs.import shlibs.isvarname math.int64
+shlibs.import shlibs.isvarname m.fix.toword
 
 __data_bytes_fromwords() {
     data.array.isarray "$2" || return 2
@@ -14,17 +14,23 @@ __data_bytes_fromwords() {
         *) shift 2 ;;
     esac
     for __dbfw_v do
-        math.int64 "$__dbfw_v" __dbfw_v || return 2
+        # a negative decimal is an i64 word; the rest, including unsigned values above 2^63-1,
+        # are u64 words.  The word is read as a bare name below: zsh keeps -2^63 as an expression,
+        # and expands it only when the name is used inside arithmetic.
+        case $__dbfw_v in
+            -*) m.fix.toword i64 "$__dbfw_v" __dbfw_v || return 2 ;;
+            *)  m.fix.toword u64 "$__dbfw_v" __dbfw_v || return 2 ;;
+        esac
         if (( __dbfw_width == 4 )); then
-            (( __dbfw_v = ($__dbfw_v) & 0xffffffff ))
+            (( __dbfw_v = (__dbfw_v) & 0xffffffff ))
         fi
         if [[ $__dbfw_end == be ]]; then
             for (( __dbfw_s = 8 * (__dbfw_width - 1); __dbfw_s >= 0; __dbfw_s -= 8 )); do
-                __dbfw_o+=( $(( ($__dbfw_v >> __dbfw_s) & 255 )) )
+                __dbfw_o+=( $(( (__dbfw_v >> __dbfw_s) & 255 )) )
             done
         else
             for (( __dbfw_s = 0; __dbfw_s < 8 * __dbfw_width; __dbfw_s += 8 )); do
-                __dbfw_o+=( $(( ($__dbfw_v >> __dbfw_s) & 255 )) )
+                __dbfw_o+=( $(( (__dbfw_v >> __dbfw_s) & 255 )) )
             done
         fi
     done

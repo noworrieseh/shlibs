@@ -2,7 +2,7 @@ shlibs.import data.array.isarray
 
 # See fromhex.  zsh: as fromhex.bash (256-digit pieces, eight bytes per step), but each step reads two
 # 8-digit halves: zsh refuses a 16-digit number above 2^63 ("number truncated") where bash wraps it.
-# This is math.int64hex's technique, kept inline: a call per step would cost more than the step.
+# This is m.fix.toword's technique, kept inline: a call per step would cost more than the step.
 # set -A assigns the result (a byte is never written with a leading "-").
 
 __data_bytes_fromhex() {

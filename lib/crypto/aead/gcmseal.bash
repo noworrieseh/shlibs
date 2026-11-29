@@ -6,7 +6,7 @@ shlibs.import data.array.isarray
 #if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/aead/gcmseal"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.util crypto.cipher.aes data.bytes.eq_fast math.int64fix
+shlibs.import crypto.util crypto.cipher.aes data.bytes.eq_fast m.fix.wordfix
 
 # ---------------------------------------------------------------------------
 # AES-128-GCM

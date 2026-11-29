@@ -1,4 +1,9 @@
-# lib/data/float
+# lib/deprecated/data/float (deprecated)
+
+This library moved from `lib/data/float` to `lib/deprecated/data/float`. Its public names stay
+`data.float.*`: when the old path is absent, `shlibs.import` finds these files under
+`lib/deprecated`. `shlibs.import data` no longer loads it. New code should use lib/m
+(lib/m/DESIGN.md); the old tests at `test/unit/data/float` keep this library covered.
 
 Floating numbers for shell scripts: exact decimal text arithmetic and IEEE-754
 binary32/binary64 conversions. Everything is pure shell: no `awk`, `bc`, `expr`,

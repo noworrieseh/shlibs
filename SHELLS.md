@@ -135,7 +135,7 @@ zsh arithmetic is a frequent source of crypto bugs:
 - One expression holds only about 100 operands of a comma list. `__crypto_zchunk`
   (`lib/crypto/util.zsh`) cuts generated expressions into pieces.
 - A literal or array element of 2^63 or more is "number truncated" (bash wraps). For constants and
-  one-time conversions use `math.int64`, `math.int64hex`, `math.uint64` and `math.int64fix`.
+  one-time conversions use `m.fix.toword`, `m.fix.fromword` and `m.fix.wordfix`.
 
 `lib/crypto/util.zsh` also contains the porter that rewrites the `.bash` files of `crypto.asn1`,
 `crypto.sig` and `crypto.x509` for zsh when they are sourced. It converts namerefs to local copies
@@ -237,12 +237,12 @@ budgets.
 
 ### Arithmetic in sh
 
-`lib/math` needed no syntax changes: its defaults already use `case`, `[ ]`, `data.array.*` and strip
+The library now under `lib/deprecated/math` needed no syntax changes: its defaults already use `case`, `[ ]`, `data.array.*` and strip
 leading zeros before arithmetic. `int64fix` now keeps its loop counters in `local`s instead of
 leaking `__mf_n` / `__mf_i` / `__mf_e`. All 27 math modules run under `sh`; the slowest perf figures
 are `math.median` 1238 us (budget 10000) and `math.sum` 434 us (budget 5000).
 
-`lib/data/float` had two real dash blockers: `${s:0:1}` / `${s: -9}` in `_bigint` and `10#$x`
+The library now under `lib/deprecated/data/float` had two real dash blockers: `${s:0:1}` / `${s: -9}` in `_bigint` and `10#$x`
 arithmetic in `_bigint` and `_common`. Chunks are now cut with `${s%?????????}` plus a prefix
 removal, leading zeros are stripped before a chunk reaches `$(( ))`, and `big_norm` drops all zeros
 in one expansion instead of a per-character loop. All 14 modules run under `sh`; the one-shot zero

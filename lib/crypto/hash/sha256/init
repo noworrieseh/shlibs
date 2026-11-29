@@ -5,7 +5,7 @@
 # was cut.  STATEVAR is text that callers must not take apart (the format: "H0 .. H7 TOTAL [CARRY...]" in decimal: the eight working words, the bytes absorbed and the up to 63 not yet in a full block);
 # copying it forks the hash.  Status 0; 2 for a bad name.
 #
-# Every shell: the initial state, in decimal (math.int64 and data.bytes.fromwords read decimal only).
+# Every shell: the initial state, in decimal (m.fix.toword and data.bytes.fromwords read decimal only).
 __crypto_hash_sha256_init() {
     [ $# -eq 1 ] || return 2
     shlibs.isvarname "$1" || return 2

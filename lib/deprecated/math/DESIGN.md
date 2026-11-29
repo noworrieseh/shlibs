@@ -1,4 +1,9 @@
-# lib/math: integer and decimal arithmetic
+# lib/deprecated/math: integer and decimal arithmetic (deprecated)
+
+This library moved from `lib/math` to `lib/deprecated/math`. Its public names stay `math.*`: when
+`lib/math` is absent, `shlibs.import` finds these files under `lib/deprecated`. New code should use
+lib/m (lib/m/DESIGN.md), which is exact and faster; the old tests at `test/unit/math` keep this
+library covered.
 
 Small arithmetic helpers that stay in the shell: no `awk`, `bc`, `expr`, subshell or process is
 started by any function. Integers use the shell's own arithmetic; decimals are kept as fixed-point
@@ -56,7 +61,7 @@ trailing fractional zeros).
 | `math.pow BASE EXP [OUTVAR]` | BASE to EXP, integers -30 to 30; a negative exponent gives the reciprocal |
 | `math.sqrt X [OUTVAR]` | integer square root (floor), for non-negative integers |
 | `math.int64 DECIMAL [OUTVAR]` | the 64-bit value of an integer from -9223372036854775808 to 18446744073709551615: above 2^63-1 it wraps to the negative number with the same bits |
-| `math.int64dle A B` | status 0 when the unsigned decimals A ≤ B (no leading zeros, at most 20 digits), 1 when A > B; compares two 9-digit halves so shell arithmetic never sees a value above 2^63. Used by `int64`, `uint64` and `data.bytes.pack` (which had a private copy) |
+| `math.int64dle A B` | status 0 when the unsigned decimals A ≤ B (no leading zeros, at most 20 digits), 1 when A > B; compares two 9-digit halves so shell arithmetic never sees a value above 2^63. Used by `int64` and `uint64` |
 | `math.int64hex HEX [OUTVAR]` | the same for up to 16 hex digits (optional `0x`): `ffffffffffffffff` is -1 |
 | `math.uint64 X [OUTVAR]` | a signed 64-bit value read as unsigned, 0 to 18446744073709551615: the inverse of `math.int64` |
 | `math.int64fix ARRAYVAR` | rewrite the elements that hold -9223372036854775808 so every shell reads them back |
@@ -88,9 +93,10 @@ bits:
 
 They are for constants, tables and values converted once. A hot loop keeps the technique inline
 (`data.bytes.fromhex.zsh` reads two 8-digit halves per step), because a call costs more than the step.
-Users: the SHA-384 round constants and initial value (`crypto/hash/sha384/bytes.bash`, shared with
-`sha384.zsh`, built with `data.array.map K math.int64hex HEX...`), the GHASH table in `crypto/aead/gcmseal.zsh`, and `data.bytes.pack` / `unpack` for
-`q` and `Q`.
+The former users — the SHA-384 round constants and initial value (`crypto/hash/sha384/bytes.bash`,
+shared with `sha384.zsh`), the GHASH table in `crypto/aead/gcmseal.zsh`, and `data.bytes.pack` /
+`unpack` for `q` and `Q` — now call lib/m: `m.fix.toword`, `m.fix.wordfix`, `m.fix.fromword` and
+`m.fix.isvalid`. This deprecated library keeps these functions for its own tests.
 
 These four do not use `_common` (whose imports are larger than they need), so crypto code can import
 them alone.

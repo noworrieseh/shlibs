@@ -1,5 +1,5 @@
 
-# lib/data/float: floating numbers as decimal text and IEEE-754 bits/bytes
+# lib/deprecated/data/float: floating numbers as decimal text and IEEE-754 bits/bytes (deprecated)
 
 # --- shared helpers ---
 shlibs.import data.float._bigint

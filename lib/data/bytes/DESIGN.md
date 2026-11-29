@@ -47,14 +47,15 @@ is big-endian). Then items, each an optional count and a code, with white space 
 | `b` `B` | 1 | int8, uint8 |
 | `h` `H` | 2 | int16, uint16 |
 | `i` `I`, `l` `L` | 4 | int32, uint32 |
-| `q` `Q` | 8 | int64, uint64 (`Q` up to 18446744073709551615) |
+| `q` `Q` | 8 | i64, u64 (`Q` up to 18446744073709551615) |
 | `s` | count | a string of that many bytes: the count is its length, not a repeat. `pack` cuts it or pads it with 0 bytes; `unpack` ends it at the first 0 byte |
 
 `pack` checks every value against its type's range and the number of values against the format (status
 2). Unlike Python, a `c` or `s` that `unpack` reads stops at a NUL, since a variable cannot hold one.
 
 `fromwords` is the words-to-bytes counterpart used where the caller already has words: WIDTH is bytes per
-word, ENDIAN is `be` (default) or `le`, and every WORD is a decimal integer in `math.int64`'s range, used
+word, ENDIAN is `be` (default) or `le`, and every WORD is a decimal integer from -2^63 to
+18446744073709551615, used
 modulo 2^(8*WIDTH) (a negative 64-bit word gives its two's-complement bytes). The output array is written
 only after every word validates, so a failed call leaves it alone. On Apple silicon, eight 32-bit words
 cost about 0.9 ms (bash), 0.7 ms (zsh), 1.7 ms (bash 3.2) and 2.1 ms (sh), including the test's reset.
@@ -77,10 +78,11 @@ GCM's ciphertext still appends its bytes inline rather than calling a function p
   values for bytes above 127 are corrected).
 - **Writing** needs no variant: printing a printf format of `\ooo` escapes produces any byte, NUL
   included, in every shell. Storing into a variable goes through `shlibs.printf`.
-- **64-bit values.** Shell arithmetic is signed 64-bit. `pack` checks ranges on the decimal strings,
-  then takes the value from `math.int64` (a `Q` above 2^63-1 wraps to the same bits, and -2^63 comes
-  back as an expression every shell reads); `unpack` turns a negative `Q` into its unsigned value with
-  `math.uint64`. lib/math/DESIGN.md has the shell differences these handle.
+- **64-bit values.** Shell arithmetic is signed 64-bit. `pack` checks ranges with `m.fix.isvalid` and
+  takes the value from `m.fix.toword` (a `Q` above 2^63-1 wraps to the same bits); -2^63 is read as
+  a bare arithmetic name, which is the form every shell's word uses. `unpack` turns a negative `Q`
+  into its unsigned value with `m.fix.fromword`. lib/m/DESIGN.md "m.fix: words" has the shell
+  differences these handle.
 - **Tables** made when a file is sourced: the 256 hex pairs (`__data_bytes_tohex_N`) and the 64 Base64
   characters (`__data_bytes_b64_N`). Decoding Base64 finds a character's value from its position in the
   alphabet (the length of the text before it).

@@ -61,19 +61,22 @@ __cmd_shlibs() {
         shlibs.import "${_name}"
 
     elif docopt.enabled remove; then
-        local _name
+        local _name _path
         docopt.value "<name>" _name
-        if [ -e "${SHLIBS_LIB}/${_name}" ]; then
-            ext.fs.remove -r "${SHLIBS_LIB}/${_name}"
+        _path="${SHLIBS_LIB}/${_name}"
+        [ -e "$_path" ] || _path="${SHLIBS_LIB}/deprecated/${_name}"
+        if [ -e "$_path" ]; then
+            ext.fs.remove -r "$_path"
             echo "Package ${_name} removed"
         else
             echo "Package ${_name} not installed"
         fi
 
     elif docopt.enabled help; then
-        local _name
+        local _name _pkg
         docopt.value "<package>" _name
-        local _pkg="${SHLIBS_LIB}/${_name}/__init__"
+        _pkg="${SHLIBS_LIB}/${_name}/__init__"
+        [ -f "$_pkg" ] || _pkg="${SHLIBS_LIB}/deprecated/${_name}/__init__"
         docopt.read "${_pkg}" USAGE
         docopt.parse "$USAGE" "--help"
 

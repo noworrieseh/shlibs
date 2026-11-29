@@ -2,9 +2,11 @@ shlibs.import m.fix._fix
 
 # m.fix.toword TYPE X [OUTVAR]   X as text that shell arithmetic reads back as the same 64 bits in
 # every shell: the value itself, except that a u64 above 2^63 - 1 is the negative number with the
-# same bits (m.fix.toword u64 18446744073709551615 is -1) and -2^63 is the expression
-# (-9223372036854775807-1), which zsh can read (expand it inside arithmetic: $(( $w + 1 ))).  The
-# replacement for math.int64 / math.int64hex (m.fix.toword i64 0x8000000000000000).
+# same bits (m.fix.toword u64 18446744073709551615 is -1) and -2^63 is in the shell's word form
+# (bash and zsh: the expression (-9223372036854775807-1); sh: the number arithmetic produces).  Use
+# the word as a bare name inside arithmetic, $(( w + 1 )), not as $(( $w + 1 )): that is the form
+# every shell reads.  The replacement for math.int64 / math.int64hex
+# (m.fix.toword i64 0x8000000000000000).
 # Status 0; 2 for an unknown TYPE, a value that is not of the type, wrong arguments or a bad OUTVAR.
 __m_fix_toword() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2

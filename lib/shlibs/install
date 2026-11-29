@@ -18,6 +18,10 @@ __shlibs_install() {
     #    shlibs.log "Library already exists: ${_pkg}"
         return 0
     fi
+    # deprecated libraries live under lib/deprecated but keep their old import names
+    if [ -e "${SHLIBS_LIB}/deprecated/${_pkgdir}" ]; then
+        return 0
+    fi
     if [ ! -e "${SHLIBS_LIB}/${_pkgdir}" ]; then
         while IFS=: read -r src || [ -n "$src" ]; do
             shlibs.log "CHECK $src"

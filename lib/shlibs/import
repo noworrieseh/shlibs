@@ -109,7 +109,15 @@ __shlibs_import() {
                 *) LIBFN=$__sib_chars$__sib_rest; break ;;
             esac
         done
-		local LIBPATH="$SHLIBS_LIB/${LIBCHK}"
+		# Deprecated libraries keep their old public names (math, data.float) but live under
+		# lib/deprecated.  Fall back there only when the normal path is absent, so no module can
+		# be shadowed by a deprecated one.
+		local LIBPATH="$SHLIBS_LIB/${LIBCHK}" LIBDEPRECATED="$SHLIBS_LIB/deprecated/${LIBCHK}"
+		if [ ! -e "${LIBPATH}" ] && [ ! -e "${LIBPATH}.${SHLIBS_SHELL_INT}" ]; then
+		    if [ -e "${LIBDEPRECATED}" ] || [ -e "${LIBDEPRECATED}.${SHLIBS_SHELL_INT}" ]; then
+		        LIBPATH=$LIBDEPRECATED
+		    fi
+		fi
 		#if shlibs.hasmodule $LIB; then
 		#    shlibs.log "Already imported $LIB"
 		#	shift

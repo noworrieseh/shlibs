@@ -101,7 +101,7 @@ HKDF-Expand-Label), `__crypto_hash_copy_in` in hash/_common (the portable hash d
   (dash), including the test's array reset.
 - **Digest serialization is shared too.** The six SHA files used their own big-endian loops to turn
   `_H` into the digest. They now call `data.bytes.fromwords 4|8 OUT be ...` straight into the caller's
-  array; it validates each word with `math.int64` and writes the byte array once, so a failed call leaves
+  array; it validates each word with `m.fix.toword` and writes the byte array once, so a failed call leaves
   OUT alone and the old output bridge is gone. X25519's four little-endian words use the same function
   with `le`. GCM's per-block bytes are still appended inline: a function call for every 16-byte block
   would cost more than the block's own arithmetic, and AES's round-key bytes are read as scalars in the
@@ -214,8 +214,8 @@ How they differ from bash, and why:
      literal above 2^63 (bash wraps both). A SHA-384 message word of `0x80 << 56` is exactly that,
      so 64-bit values live in integer scalars, not arrays: the SHA state and message words, and the
      GHASH table, which is built in scalars and copied into the arrays the multiplication indexes with
-     a -2^63 entry stored as the expression `(-9223372036854775807-1)` by `math.int64fix` (one key in
-     about 2^60). 64-bit constants are converted once with `math.int64hex` (`hash/sha384/bytes.bash`: the
+     a -2^63 entry stored as the expression `(-9223372036854775807-1)` by `m.fix.wordfix` (one key in
+     about 2^60). 64-bit constants are converted once with `m.fix.toword` (`hash/sha384/bytes.bash`: the
      round constants and the initial value, built with `data.array.map` and shared with `sha384.zsh`).
 - **SHA-256 and SHA-384: one expression per block.** With the words in scalars a round cannot index
   them, so the compression of a block (loading the sixteen words, all rounds with the schedule in a

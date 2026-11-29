@@ -111,6 +111,16 @@ __shlibs_bundle_import() {
             *) __sbi_p=$__sbi_p$__sbi_r __sbi_f=__$__sbi_f$__sbi_r; break ;;
         esac
     done
+    # deprecated libraries are carried under deprecated/ but keep their old names (math, data.float)
+    if ! __shlibs_bundle_id "$__sbi_p/__init__" __sbi_n &&
+       ! __shlibs_bundle_id "$__sbi_p.$SHLIBS_SHELL_INT" __sbi_n &&
+       ! __shlibs_bundle_id "$__sbi_p" __sbi_n; then
+        if __shlibs_bundle_id "deprecated/$__sbi_p/__init__" __sbi_n ||
+           __shlibs_bundle_id "deprecated/$__sbi_p.$SHLIBS_SHELL_INT" __sbi_n ||
+           __shlibs_bundle_id "deprecated/$__sbi_p" __sbi_n; then
+            __sbi_p="deprecated/$__sbi_p"
+        fi
+    fi
     if __shlibs_bundle_id "$__sbi_p/__init__" __sbi_n; then
         __shlibs_bundle_source "$SHLIBS_LIB/$__sbi_p/__init__"
         return 0

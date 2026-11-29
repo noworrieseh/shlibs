@@ -21,10 +21,16 @@ is too slow, and `bundled`'s outside-a-bundle half is tested by the other shells
 generates its target call with a quoted `"$@"`, so arguments containing spaces survive in bash,
 bash 3.2, zsh and dash. `lib/token` remains out of scope.
 
+Deprecated libraries live under `lib/deprecated` but keep their old public names (`math.*`,
+`data.float.*`). When a name has no file at its normal path, `shlibs.import` tries
+`lib/deprecated/<path>` before reporting the name unknown; an existing module is never shadowed by a
+deprecated one. `shlibs.export` and a bundle's `shlibs.import` do the same, carrying those files under
+`deprecated/...`. See `lib/deprecated/DESIGN.md`.
+
 | function | meaning |
 |---|---|
-| `shlibs.import LIB[.FUNC]` | find the implementation file (`FUNC.<SHLIBS_SHELL_INT>`, else `FUNC`), source it, and create the alias `lib.func` for `__lib_func`; a directory is imported through its `__init__`. A file may set `SHLIBS_ALIAS` to bind a different function. A module whose alias exists is skipped (see below) |
-| `shlibs.install LIB` | copy a library from `SHLIBS_SOURCES` (directories, or http with wget) into `SHLIBS_LIB` |
+| `shlibs.import LIB[.FUNC]` | find the implementation file (`FUNC.<SHLIBS_SHELL_INT>`, else `FUNC`), source it, and create the alias `lib.func` for `__lib_func`; a directory is imported through its `__init__`. A file may set `SHLIBS_ALIAS` to bind a different function. A module whose alias exists is skipped; a missing normal path falls back to `lib/deprecated` (see above) |
+| `shlibs.install LIB` | copy a library from `SHLIBS_SOURCES` (directories, or http with wget) into `SHLIBS_LIB`; a library already under `lib/deprecated` needs no install |
 | `shlibs.register NAME MODULE` / `shlibs.hasmodule NAME` | make a second alias for a module; test whether an alias exists |
 | `shlibs.map FN DEST` | create a function `FN` that calls `DEST` with all its arguments, including ones containing spaces (`DEST "$@"`, quoted in every shell) |
 | `shlibs.hasfunc FILE FN` / `shlibs.getfunc FILE` | whether a file defines a function; list its functions. In bash/zsh a clean sub-shell sources the file; in dash `hasfunc` does the same with `command -v` and `getfunc` lists the POSIX function definitions in the file |
@@ -235,7 +241,8 @@ not reported, because the walk follows the rows instead.
 **How it loads.** Each file is a single-quoted string, `__shlibs_bundle_tN`, found by its path under
 lib/ (`__shlibs_bundle_id`, a generated `case`). `shlibs.import` resolves a name as lib/shlibs/import
 does (alias already there, bootstrapped aliases replaced once, `__init__`, `FUNC.$SHLIBS_SHELL_INT` then
-`FUNC`, `SHLIBS_ALIAS`) and evaluates the text with `eval` inside a function, where sourcing would have
+`FUNC`, the `deprecated/` fallback for a name with no normal path, `SHLIBS_ALIAS`) and evaluates the text
+with `eval` inside a function, where sourcing would have
 run it inside `__shlibs_import_register`: the same scope. `. "${SHLIBS_LIB}/x"` in a file is rewritten
 to `__shlibs_bundle_source "${SHLIBS_LIB}/x"`, and a `return` at the top of a file returns from that
 function as from `.`. `SHLIBS_LIB` is `/dev/null/shlibs-bundle/lib`, a path that cannot exist, so code
@@ -246,7 +253,7 @@ that looks for a library file on disk finds nothing rather than a tree that happ
 `.` does), so an alias made while a file runs is too late for the rest of it. A zsh bundle therefore
 imports, before it evaluates a file, what that file's top-level lines (an import that starts in column
 0) import, and what the files they source import (`gcmseal.zsh` sources `gcmseal.bash`, which imports
-`math.int64fix`, and then defines functions that call it): `__shlibs_bundle_deps`. bash and sh bundles
+`m.fix.wordfix`, and then defines functions that call it): `__shlibs_bundle_deps`. bash and sh bundles
 have none.
 
 **Scripts.** The line that loads shlibs (`. PATH/shlibs`, `source shlibs`) is replaced by the bundle;

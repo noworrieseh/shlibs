@@ -4,10 +4,10 @@ shlibs.import data.array.fill
 shlibs.import data.array.global
 
 # data.array.map NAME FUNC [VALUE...]   make NAME hold FUNC applied to each VALUE, in order (an
-# existing data.array, replaced), e.g. data.array.map K math.int64hex 428a2f98d728ae22 7137449123ef65cd.
+# existing data.array, replaced), e.g. data.array.map K m.abs -3 4 -2.5.
 # FUNC is called as FUNC VALUE OUTVAR, the OUTVAR convention of the library's value functions; it
-# may be a public name (math.int64hex: aliases are not expanded when a name is called from a
-# variable, so a dotted name is called as its function, __math_int64hex) or any function name.  To
+# may be a public name (m.abs: aliases are not expanded when a name is called from a variable, so a
+# dotted name is called as its function, __m_abs) or any function name.  To
 # map an existing array, pass its elements: data.array.map B f "${A[@]}" (in portable code, read
 # them with data.array.get).  Status 1 when FUNC fails for a VALUE (NAME is left alone), 2 for a bad
 # NAME or FUNC, or no FUNC.

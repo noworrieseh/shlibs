@@ -3,8 +3,10 @@
 `m` is a single library for numbers in shell scripts: exact decimals, integers of any size, the
 fixed-width integers i8 to u64 with checked, wrapping or saturating arithmetic, and the IEEE 754
 binary floats f16, bf16, f32 and f64. It is pure shell: no `awk`, `bc`, `expr`, subshell or other
-process, in bash 3.2 to 5, zsh and sh. It replaces `lib/math` and `lib/data/float` without sourcing
-or changing them. Both stay until their callers move (see "Relation to lib/math and lib/data/float").
+process, in bash 3.2 to 5, zsh and sh. It replaces the libraries now under `lib/deprecated/math` and
+`lib/deprecated/data/float` without sourcing or changing them. Both keep their old public names and
+stay for their own tests; no shlibs module calls either one now (see "Relation to the deprecated math
+libraries").
 
 ```sh
 shlibs.import m                                   # or m.int, m.fix, m.float, or one function
@@ -265,8 +267,11 @@ they evaluate when the word is used in arithmetic; dash stores the number that
 variable. Every 64-bit intermediate that can be -2^63 goes through `__m_fix_minword` (directly, or
 via `__m_fix_word`), so the choice is made once, in `lib/m/fix/_fix.sh`. The public forms come back
 through `m.fix.toword` and `m.fix.wordfix`; all of them read back as the same bits in their own
-shell. Tests compare the shell's form with `m_assert_minword_text`/`m_assert_minword_repr` and check
-values arithmetically (`$(( a < 0 ))`), never with `[ "$a" -lt 0 ]`.
+shell. Use a word as a bare name inside arithmetic (`$(( a >> 8 ))`), not as `$(( $a >> 8 ))`:
+the expansion pastes bash's and zsh's expression as text, which sh cannot evaluate, while sh's
+number is clamped if pasted as a literal. Tests compare the shell's form with
+`m_assert_minword_text`/`m_assert_minword_repr` and check values arithmetically (`$(( a < 0 ))`),
+never with `[ "$a" -lt 0 ]`.
 
 - **Up to 32 bits.** The exact result is computed in 64 bits and then fitted to the type (checked,
   wrapped or saturated). A u32 product can reach 2^64, so it is checked with a division first.
@@ -304,7 +309,9 @@ templates in `lib/m/fix/_expr` (`__m_fix_template`), and used three ways:
   `m_fix_wordvectors` in `test/unit/m/_helpers.sh` runs every fix.txt line of these operations
   through `m.fix.expr` and through the `_fast` variant.
 
-lib/crypto is unchanged. Moving its own formulas onto `m.fix.expr` is a separate decision.
+lib/crypto's own formulas are unchanged; its tables and digest words now use `m.fix.toword`,
+`m.fix.wordfix` and `data.bytes.fromwords` instead of lib/math. Moving those formulas onto
+`m.fix.expr` is a separate decision.
 
 ### m.float: one rounding function
 
@@ -340,9 +347,9 @@ than P + 2 bits is recomputed once. An integer of up to 18 digits skips all of t
   for f64, f32, f16 and bf16). When both neighbours qualify, the nearer one is taken, and the even
   one on a tie. An integer below 2^P prints directly.
 
-## Relation to lib/math and lib/data/float
+## Relation to the deprecated math libraries
 
-lib/m sources neither library and changes neither. The semantics that differ, all on purpose:
+lib/m sources neither deprecated library and changes neither. The semantics that differ, all on purpose:
 
 - **No fixed point.** lib/math's multiply divides both operands by 1000 first, so `math.lerp 0 1000
   0.0004` is `0` and `math.pow 1.0001 10` is `1`. m is exact: `m.pow 1.0001 10` gives all 41 digits.
@@ -359,9 +366,13 @@ lib/m sources neither library and changes neither. The semantics that differ, al
 - **Portable syntax.** m uses neither `${s:0:9}` nor `10#`; data.float's dash port removed those too,
   so both libraries run unchanged in dash.
 
-The int64 family moves without a change of meaning: `math.int64` is `m.fix.toword i64`,
-`math.int64hex HEX` is `m.fix.toword i64 0xHEX`, `math.uint64` is `m.fix.fromword u64`, and
-`math.int64fix` is `m.fix.wordfix`.
+The int64 family moves without a change of meaning: `math.int64` is `m.fix.toword` (signed or
+unsigned, according to the decimal), `math.int64hex HEX` is `m.fix.toword i64 0xHEX`, `math.uint64`
+is `m.fix.fromword u64`, and `math.int64fix` is `m.fix.wordfix`. `data.bytes` and the SHA-384 and GCM
+tables now use these m names. The one textual difference is -2^63 in sh: `math.int64` gave every
+shell the expression, while `m.fix.toword` gives sh its arithmetic number; callers read the word as
+a bare name in arithmetic, which is the convention m's word functions use. `math.int64dle` is
+replaced by `m.fix.isvalid` for a type's range and `m.cmp` for a comparison.
 
 ## Performance
 

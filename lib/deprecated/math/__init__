@@ -1,5 +1,5 @@
 
-# lib/math: integer and decimal arithmetic helpers
+# lib/deprecated/math: integer and decimal arithmetic helpers (deprecated; public names stay math.*)
 #
 # All functions are pure shell: fixed-point arithmetic keeps six decimal places,
 # and no function starts a process.  Every value-returning function takes an

@@ -77,7 +77,7 @@ supported shells share. That means POSIX sh, plus `local`.
 
 | instead of | write |
 |---|---|
-| `local -a a`, `a=(x y)`, `${a[i]}`, `a+=(z)` | `array.local a` / `array.global a x y`, `array.get a i v`, `array.push a z` |
+| `local -a a`, `a=(x y)`, `${a[i]}`, `a+=(z)` | `array.local a` / `array.global a x y`, `array.get a i v`, `data.array.append a z` |
 | `declare -A m`, `${m[k]}` | `data.map.local m` / `data.map.global m`, `data.map.get m k v` |
 | `[[ $s == *x* ]]`, `[[ $s =~ re ]]` | `case $s in *x*)`, `regex.match "$s" re` |
 | `${s,,}`, `${s^^}` | `str.lower "$s" v`, `str.upper "$s" v` |
@@ -89,6 +89,8 @@ supported shells share. That means POSIX sh, plus `local`.
 Things to know:
 
 - Arrays are indexed from 0 in every shell through `array.*`, even in zsh.
+- `data.array.append` adds values to the end; `data.array.push` and `data.array.pop` are a stack,
+  whose top is index 0. Use `data.array.remove_at A -1` to take the last element.
 - `case` patterns, `${x#pat}`, `${x%pat}`, `${#x}` and `$((...))` are portable and fast. Use them.
 - A number with a leading zero is octal in bash's `$((...))` but not in zsh's. Strip the zeros first.
 - Don't test which shell is running in portable code. If something must differ, it belongs in a
@@ -111,7 +113,7 @@ has the same name as yours, will meet.
   - The map functions refuse a name that isn't a map (status 2), so a plain `local M` is never misused
     as one.
 - Arrays: **`array.local A`** gives an array that belongs to the function (then fill it with
-  `array.push`). It is a real local in bash (3.2 on) and zsh. POSIX sh has no arrays, so there it is a
+  `data.array.append`). It is a real local in bash (3.2 on) and zsh. POSIX sh has no arrays, so there it is a
   global array, emptied on each call. **`array.global A [VALUE...]`** gives one that outlives the
   function. These two are the only functions that create an array.
   - Every other function that takes an array, in any module, refuses a name that isn't one (status 2):

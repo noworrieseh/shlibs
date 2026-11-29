@@ -1,5 +1,5 @@
 
-# math._common: shared internals for lib/math (all shells, no process)
+# math._common: shared internals for lib/deprecated/math (all shells, no process)
 
 shlibs.import data.array.isarray data.array.length data.array.get data.array.set \
     data.array.append data.array.clear data.array.local data.array.undeclare

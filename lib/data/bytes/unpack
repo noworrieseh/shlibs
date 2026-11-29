@@ -1,6 +1,6 @@
 shlibs.import data.array.isarray
 
-shlibs.import data.bytes._common data.bytes.calcsize data.bytes.valid data.array.clear data.array.append shlibs.printf math.uint64
+shlibs.import data.bytes._common data.bytes.calcsize data.bytes.valid data.array.clear data.array.append shlibs.printf m.fix.fromword
 
 # data.bytes.unpack FORMAT ARRAYVAR OUTARRAY [OFFSET]
 #
@@ -89,7 +89,7 @@ __data_bytes_unpack() {
                         Q)
                             # a negative 64-bit value is above 2^63-1 as unsigned
                             case $__data_bytes_unpack_v in
-                                -*) math.uint64 "$__data_bytes_unpack_v" __data_bytes_unpack_v ;;
+                                -*) m.fix.fromword u64 "$__data_bytes_unpack_v" __data_bytes_unpack_v ;;
                             esac
                             ;;
                     esac

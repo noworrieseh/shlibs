@@ -1,5 +1,5 @@
 shlibs.import data.array.isarray
-shlibs.import shlibs.isvarname str.words math.int64
+shlibs.import shlibs.isvarname str.words m.fix.toword
 
 __data_bytes_fromwords() {
     data.array.isarray "$2" || return 2
@@ -12,20 +12,27 @@ __data_bytes_fromwords() {
         *) shift 2 ;;
     esac
     for __dbfw_v do
-        math.int64 "$__dbfw_v" __dbfw_v || return 2
+        # m.fix.toword needs the type; a negative decimal is an i64 word, the rest (including the
+        # unsigned values above 2^63-1) are u64 words.  Together they cover the API's 64-bit range.
+        # Read the word as a bare name in arithmetic, not as $__dbfw_v: sh needs the number it keeps
+        # for -2^63, bash and zsh the expression they keep for it.
+        case $__dbfw_v in
+            -*) m.fix.toword i64 "$__dbfw_v" __dbfw_v || return 2 ;;
+            *)  m.fix.toword u64 "$__dbfw_v" __dbfw_v || return 2 ;;
+        esac
         if [ "$__dbfw_width" -eq 4 ]; then
-            __dbfw_v=$(( $__dbfw_v & 0xffffffff ))
+            __dbfw_v=$(( __dbfw_v & 0xffffffff ))
         fi
         if [ "$__dbfw_end" = be ]; then
             __dbfw_s=$((8 * (__dbfw_width - 1)))
             while [ "$__dbfw_s" -ge 0 ]; do
-                __dbfw_r="$__dbfw_r $(( ($__dbfw_v >> __dbfw_s) & 255 ))"
+                __dbfw_r="$__dbfw_r $(( (__dbfw_v >> __dbfw_s) & 255 ))"
                 __dbfw_s=$((__dbfw_s - 8))
             done
         else
             __dbfw_s=0
             while [ "$__dbfw_s" -lt $((8 * __dbfw_width)) ]; do
-                __dbfw_r="$__dbfw_r $(( ($__dbfw_v >> __dbfw_s) & 255 ))"
+                __dbfw_r="$__dbfw_r $(( (__dbfw_v >> __dbfw_s) & 255 ))"
                 __dbfw_s=$((__dbfw_s + 8))
             done
         fi

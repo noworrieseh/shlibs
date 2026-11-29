@@ -1,5 +1,5 @@
 # import: data.array
-# import: math.int64hex
+# import: m.abs
 # import: str.upper
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
@@ -10,8 +10,8 @@ nested() { data.array.isarray INNER || data.array.global INNER; data.array.map I
 test_maps() { data.array.global R; data.array.map R double 1 2 3; assert_eq "2|4|6|" "$(contents R)"; }
 test_public_dotted_name() {
     data.array.global R
-    data.array.map R math.int64hex ff ffffffffffffffff 8000000000000000
-    assert_eq "255|-1|(-9223372036854775807-1)|" "$(contents R)"
+    data.array.map R m.abs -3 4 -2.5
+    assert_eq "3|4|2.5|" "$(contents R)"
 }
 test_any_value() {
     data.array.global R

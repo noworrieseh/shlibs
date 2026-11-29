@@ -8,7 +8,7 @@ shlibs.import m._dec
 #
 # Inside a call a value is a shell word: the integer itself, or for u64 above 2^63 - 1 the negative
 # number with the same 64 bits.  The text -9223372036854775808 is never read back by arithmetic
-# (zsh refuses it, see lib/math/DESIGN.md "64-bit values"): every 64-bit word that can be the
+# (zsh refuses it, see lib/deprecated/math/DESIGN.md "64-bit values"): every 64-bit word that can be the
 # lowest value is read only as a bare name inside $(( )), and __m_fix_word stores that value as the
 # expression (-9223372036854775807-1), which bash and zsh evaluate in place.  Tests on words are
 # arithmetic ($(( a < 0 ))), never [ "$a" -lt 0 ], for the same reason.
