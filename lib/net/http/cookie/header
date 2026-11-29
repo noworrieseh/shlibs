@@ -1,4 +1,4 @@
-shlibs.import data.map.ismap data.map.get data.map.set data.map.delete data.map.keylines shlibs.printf
+shlibs.import data.map.iter data.map.next data.map.iterfree data.map.delete shlibs.printf
 shlibs.printf __net_http_cookie_tab '\t'
 shlibs.import str.lower time.seconds shlibs.retvar
 
@@ -11,22 +11,24 @@ __net_http_cookie_header() {
     [ $# -eq 5 ] || return 2
     shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
     shlibs.isvarname "$5" || return 2
-    local __nhch_keys __nhch_k __nhch_v __nhch_d __nhch_p __nhch_n __nhch_r
-    local __nhch_val __nhch_sec __nhch_exp __nhch_ho __nhch_host __nhch_now __nhch_out=
-    data.map.keylines "$1" __nhch_keys
-    if [ -z "$__nhch_keys" ]; then
-        eval "$5="
-        return 0
-    fi
-    time.seconds __nhch_now
-    str.lower "$2" __nhch_host
-    while IFS= read -r __nhch_k; do
+    local __nhch_it __nhch_k __nhch_v __nhch_d __nhch_p __nhch_n __nhch_r
+    local __nhch_val __nhch_sec __nhch_exp __nhch_ho __nhch_host= __nhch_now= __nhch_out=
+    local __nhch_first=1 __nhch_rc
+    data.map.iter "$1" __nhch_it || return 2
+    while :; do
+        data.map.next __nhch_it __nhch_k __nhch_v
+        __nhch_rc=$?
+        [ "$__nhch_rc" -eq 0 ] || break
         [ -n "$__nhch_k" ] || continue
+        if [ "$__nhch_first" = 1 ]; then
+            time.seconds __nhch_now
+            str.lower "$2" __nhch_host
+            __nhch_first=0
+        fi
         __nhch_d=${__nhch_k%%;*}
         __nhch_r=${__nhch_k#*;}
         __nhch_p=${__nhch_r%%;*}
         __nhch_n=${__nhch_r#*;}
-        data.map.get "$1" "$__nhch_k" __nhch_v
         __nhch_val=${__nhch_v%%"$__net_http_cookie_tab"*}
         __nhch_r=${__nhch_v#*"$__net_http_cookie_tab"}
         __nhch_sec=${__nhch_r%%"$__net_http_cookie_tab"*}
@@ -50,8 +52,10 @@ __net_http_cookie_header() {
         fi
         [ "$__nhch_sec" = 0 ] || [ "$4" = https ] || continue
         __nhch_out="$__nhch_out${__nhch_out:+; }$__nhch_n=$__nhch_val"
-    done <<__NRQ_EOF__
-$__nhch_keys
-__NRQ_EOF__
+    done
+    if [ "$__nhch_rc" -eq 2 ]; then
+        data.map.iterfree __nhch_it
+        return 2
+    fi
     eval "$5=\$__nhch_out"
 }

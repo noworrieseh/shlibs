@@ -257,7 +257,9 @@ second file (AGENTS.md).
 ## Users
 
 `lib/docopt` keeps its results in the map `DOCOPT` and its option tables in maps. `cmd.shlibs`
-(lib/cmd) reads `DOCOPT` with `data.map.get`.
+(lib/cmd) reads `DOCOPT` with `data.map.get`. `lib/net/http` walks header maps, URL-pair maps, cookie
+jars and request options with `data.map.iter`/`data.map.next` (and `data.map.each` for `header.copy`);
+`data.map.keylines` is kept for callers that need its line form.
 
 ## Tests and benchmark
 

@@ -1,6 +1,6 @@
 
 shlibs.import data.map.get data.map.set data.map.ismap str.trim net.tcp.deadline net.http.requests._core
-shlibs.import net.http.cookie.load net.http.cookie.set net.http.header.load data.map.keylines
+shlibs.import net.http.cookie.load net.http.cookie.set net.http.header.load data.map.iter data.map.next data.map.iterfree
 
 # net.http.requests.session NAME [OPTIONS]   requests.Session(): make NAME a session, whose connections
 # stay open between requests (HTTP/1.1 keep-alive), so that many requests to a host cost one
@@ -42,7 +42,7 @@ shlibs.import net.http.cookie.load net.http.cookie.set net.http.header.load data
 __net_http_requests_session() {
     [ $# -ge 1 ] || return 2
     shlibs.isvarname "$1" || return 2
-    local __nrq_se_name=$1 __nrq_se_oi=$OPTIND __nrq_se_opt __nrq_se_new=0 __nrq_se_bad=0 __nrq_se_l __nrq_se_keys __nrq_se_k __nrq_se_v
+    local __nrq_se_name=$1 __nrq_se_oi=$OPTIND __nrq_se_opt __nrq_se_new=0 __nrq_se_bad=0 __nrq_se_l __nrq_se_it __nrq_se_k __nrq_se_v __nrq_se_rc
     shift
     case $__nrq_se_name in __nrq_*) return 2 ;; esac
     if ! __net_http_requests_istype "$__nrq_se_name" session; then
@@ -95,14 +95,16 @@ __net_http_requests_session() {
                     case $OPTARG in *=*) false ;; *) true ;; esac; then
                     net.http.cookie.load "${__nrq_se_name}__ck" "$OPTARG" || { __nrq_se_bad=1; break; }
                 elif shlibs.isvarname "$OPTARG" && data.map.ismap "$OPTARG"; then
-                    data.map.keylines "$OPTARG" __nrq_se_keys
-                    while IFS= read -r __nrq_se_k; do
+                    data.map.iter "$OPTARG" __nrq_se_it || { __nrq_se_bad=1; break; }
+                    while :; do
+                        data.map.next __nrq_se_it __nrq_se_k __nrq_se_v
+                        __nrq_se_rc=$?
+                        [ "$__nrq_se_rc" -eq 0 ] || break
                         [ -n "$__nrq_se_k" ] || continue
-                        data.map.get "$OPTARG" "$__nrq_se_k" __nrq_se_v
                         net.http.cookie.set "${__nrq_se_name}__ck" "$__nrq_se_k" "$__nrq_se_v"
-                    done <<__NRQ_EOF__
-$__nrq_se_keys
-__NRQ_EOF__
+                    done
+                    data.map.iterfree __nrq_se_it
+                    if [ "$__nrq_se_rc" -eq 2 ]; then __nrq_se_bad=1; break; fi
                 else
                     __nrq_se_l="$OPTARG;"
                     while [ -n "$__nrq_se_l" ]; do

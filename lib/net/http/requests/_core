@@ -1,5 +1,5 @@
 
-shlibs.import data.map data.map.keylines str.upper str.lower str.base64enc cmd.cat fs.file.size fs.file.tmpdir io.fd.open io.fd.close
+shlibs.import data.map data.map.iter data.map.next data.map.iterfree str.upper str.lower str.base64enc cmd.cat fs.file.size fs.file.tmpdir io.fd.open io.fd.close
 shlibs.import net.tcp.deadline net.tcp.watchdog.start net.tcp.watchdog.stop net.tls.available net.tls.cabundle
 shlibs.import net.tls.check.start net.tls.check.wait net.tls.check.pending net.tls.check.kill net.tls.handshakewatch
 shlibs.import net.http.url.parse net.http.url.resolve net.http.url.pairs net.http.header net.http.message.read
@@ -112,20 +112,26 @@ __net_http_requests_fail() {
 # lines) has no value with a line break in it and every line is a header; 1 with the reason in
 # __nrq_ov (a local of __net_http_requests_main)
 __net_http_requests_hdrcheck() {
-    local __nrq_hc_k __nrq_hc_v __nrq_hc_keys
+    local __nrq_hc_k __nrq_hc_v __nrq_hc_it __nrq_hc_rc
     [ -n "$1" ] || return 0
     if shlibs.isvarname "$1" && data.map.ismap "$1"; then
-        data.map.keylines "$1" __nrq_hc_keys
-        while IFS= read -r __nrq_hc_k; do
+        data.map.iter "$1" __nrq_hc_it || return 2
+        while :; do
+            data.map.next __nrq_hc_it __nrq_hc_k __nrq_hc_v
+            __nrq_hc_rc=$?
+            [ "$__nrq_hc_rc" -eq 0 ] || break
             [ -n "$__nrq_hc_k" ] || continue
-            data.map.get "$1" "$__nrq_hc_k" __nrq_hc_v
             case $__nrq_hc_k$__nrq_hc_v in
                 *"$__net_http_requests_cr"*|*"$__net_http_requests_nl"*)
-                    __nrq_ov="header values cannot contain line breaks: $__nrq_hc_k"; return 1 ;;
+                    __nrq_ov="header values cannot contain line breaks: $__nrq_hc_k"
+                    data.map.iterfree __nrq_hc_it
+                    return 1 ;;
             esac
-        done <<__NRQ_EOF__
-$__nrq_hc_keys
-__NRQ_EOF__
+        done
+        if [ "$__nrq_hc_rc" -eq 2 ]; then
+            data.map.iterfree __nrq_hc_it
+            return 2
+        fi
         return 0
     fi
     case $1 in *"$__net_http_requests_cr"*) __nrq_ov='header values cannot contain line breaks'; return 1 ;; esac
@@ -376,7 +382,8 @@ __net_http_requests_main() {
     local __nrq_file= __nrq_auth= __nrq_auth_set=0 __nrq_to= __nrq_to_set=0 __nrq_ver= __nrq_proxy= __nrq_proxy_set=0
     local __nrq_cookies= __nrq_redir= __nrq_outfile= __nrq_stream= __nrq_ct= __nrq_ct_set=0 __nrq_vb=
     local __nrq_oengine= __nrq_oengine_set=0 __nrq_omax= __nrq_omax_set=0 __nrq_otrust= __nrq_otrust_set=0
-    local __nrq_okeys= __nrq_ok __nrq_ov __nrq_bad= __nrq_badt=ValueError
+    local __nrq_ok __nrq_ov __nrq_bad= __nrq_badt=ValueError
+    local __nrq_oit __nrq_orc
     shlibs.isvarname "$__nrq_resp" || return 2
     case $__nrq_resp in __nrq_*) return 2 ;; esac
     if [ -n "$__nrq_o" ]; then
@@ -405,63 +412,67 @@ __net_http_requests_main() {
     data.map.set "$__nrq_resp" request_method "$__nrq_m"
 
     # the options: a key that is not there is requests' None (the session's setting, or the default)
-    [ -z "$__nrq_o" ] || data.map.keylines "$__nrq_o" __nrq_okeys
-    while IFS= read -r __nrq_ok; do
-        [ -n "$__nrq_ok" ] || continue
-        data.map.get "$__nrq_o" "$__nrq_ok" __nrq_ov
-        case $__nrq_ok in
-            session) __nrq_s=$__nrq_ov ;;
-            params) __nrq_params=$__nrq_ov ;;
-            headers) __nrq_hdrs=$__nrq_ov ;;
-            data) __nrq_data=$__nrq_ov __nrq_hasdata=1 ;;
-            json) __nrq_json=$__nrq_ov __nrq_hasjson=1 ;;
-            data_file) __nrq_file=$__nrq_ov ;;
-            auth) __nrq_auth=$__nrq_ov __nrq_auth_set=1 ;;
-            cookies) __nrq_cookies=$__nrq_ov ;;
-            timeout) __nrq_to=$__nrq_ov __nrq_to_set=1 ;;
-            connect_timeout) __nrq_ct=$__nrq_ov __nrq_ct_set=1 ;;
-            proxy) __nrq_proxy=$__nrq_ov __nrq_proxy_set=1 ;;
-            output) __nrq_outfile=$__nrq_ov ;;
-            allow_redirects|trace|trust_env)
-                case $__nrq_ov in
-                    true) __nrq_ov=1 ;;
-                    false) __nrq_ov=0 ;;
-                    *) __nrq_bad="$__nrq_ok must be true or false: $__nrq_ov" ;;
-                esac
-                case $__nrq_ok in
-                    allow_redirects) __nrq_redir=$__nrq_ov ;;
-                    trace) __nrq_vb=$__nrq_ov ;;
-                    trust_env) __nrq_otrust=$__nrq_ov __nrq_otrust_set=1 ;;
-                esac
-                ;;
-            verify)
-                case $__nrq_ov in
-                    true) __nrq_ver=1 ;;
-                    false) __nrq_ver=0 ;;
-                    '') __nrq_bad='verify must be true, false or a CA bundle file' ;;
-                    *) __nrq_ver=$__nrq_ov ;;
-                esac
-                ;;
-            engine)
-                str.lower "$__nrq_ov" __nrq_oengine
-                __nrq_oengine_set=1
-                case $__nrq_oengine in
-                    shell|openssl) ;;
-                    *) __nrq_bad="unsupported TLS engine: $__nrq_ov (shell or openssl)" ;;
-                esac
-                ;;
-            max_redirects)
-                case $__nrq_ov in
-                    ''|*[!0123456789]*) __nrq_bad="max_redirects must be a non-negative integer: $__nrq_ov" ;;
-                    *) __nrq_omax=$__nrq_ov __nrq_omax_set=1 ;;
-                esac
-                ;;
-            *) __nrq_bad="unknown option: $__nrq_ok" __nrq_badt=TypeError ;;
-        esac
-        [ -z "$__nrq_bad" ] || break
-    done <<__NRQ_EOF__
-$__nrq_okeys
-__NRQ_EOF__
+    if [ -n "$__nrq_o" ]; then
+        data.map.iter "$__nrq_o" __nrq_oit || return 2
+        while :; do
+            data.map.next __nrq_oit __nrq_ok __nrq_ov
+            __nrq_orc=$?
+            [ "$__nrq_orc" -eq 0 ] || break
+            [ -n "$__nrq_ok" ] || continue
+            case $__nrq_ok in
+                session) __nrq_s=$__nrq_ov ;;
+                params) __nrq_params=$__nrq_ov ;;
+                headers) __nrq_hdrs=$__nrq_ov ;;
+                data) __nrq_data=$__nrq_ov __nrq_hasdata=1 ;;
+                json) __nrq_json=$__nrq_ov __nrq_hasjson=1 ;;
+                data_file) __nrq_file=$__nrq_ov ;;
+                auth) __nrq_auth=$__nrq_ov __nrq_auth_set=1 ;;
+                cookies) __nrq_cookies=$__nrq_ov ;;
+                timeout) __nrq_to=$__nrq_ov __nrq_to_set=1 ;;
+                connect_timeout) __nrq_ct=$__nrq_ov __nrq_ct_set=1 ;;
+                proxy) __nrq_proxy=$__nrq_ov __nrq_proxy_set=1 ;;
+                output) __nrq_outfile=$__nrq_ov ;;
+                allow_redirects|trace|trust_env)
+                    case $__nrq_ov in
+                        true) __nrq_ov=1 ;;
+                        false) __nrq_ov=0 ;;
+                        *) __nrq_bad="$__nrq_ok must be true or false: $__nrq_ov" ;;
+                    esac
+                    case $__nrq_ok in
+                        allow_redirects) __nrq_redir=$__nrq_ov ;;
+                        trace) __nrq_vb=$__nrq_ov ;;
+                        trust_env) __nrq_otrust=$__nrq_ov __nrq_otrust_set=1 ;;
+                    esac
+                    ;;
+                verify)
+                    case $__nrq_ov in
+                        true) __nrq_ver=1 ;;
+                        false) __nrq_ver=0 ;;
+                        '') __nrq_bad='verify must be true, false or a CA bundle file' ;;
+                        *) __nrq_ver=$__nrq_ov ;;
+                    esac
+                    ;;
+                engine)
+                    str.lower "$__nrq_ov" __nrq_oengine
+                    __nrq_oengine_set=1
+                    case $__nrq_oengine in
+                        shell|openssl) ;;
+                        *) __nrq_bad="unsupported TLS engine: $__nrq_ov (shell or openssl)" ;;
+                    esac
+                    ;;
+                max_redirects)
+                    case $__nrq_ov in
+                        ''|*[!0123456789]*) __nrq_bad="max_redirects must be a non-negative integer: $__nrq_ov" ;;
+                        *) __nrq_omax=$__nrq_ov __nrq_omax_set=1 ;;
+                    esac
+                    ;;
+                *) __nrq_bad="unknown option: $__nrq_ok" __nrq_badt=TypeError ;;
+            esac
+            [ -z "$__nrq_bad" ] || break
+        done
+        data.map.iterfree __nrq_oit
+        [ "$__nrq_orc" -ne 2 ] || return 2
+    fi
 
     # the values: refused before anything is sent, as requests raises before sending
     if [ -z "$__nrq_bad" ]; then

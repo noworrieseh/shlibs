@@ -1,4 +1,4 @@
-shlibs.import data.map.ismap data.map.get data.map.keylines shlibs.retvar shlibs.printf
+shlibs.import data.map.ismap data.map.iter data.map.next data.map.iterfree shlibs.retvar shlibs.printf
 shlibs.printf __net_http_cookie_tab '\t'
 
 # net.http.cookie.get JAR NAME [OUTVAR]   the value of the cookie NAME in JAR (for any domain and path;
@@ -8,17 +8,22 @@ __net_http_cookie_get() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
     [ -z "${3-}" ] || shlibs.isvarname "$3" || return 2
-    local __nhcg_keys __nhcg_k __nhcg_v=
-    data.map.keylines "$1" __nhcg_keys
-    while IFS= read -r __nhcg_k; do
+    local __nhcg_it __nhcg_k __nhcg_v= __nhcg_rc
+    data.map.iter "$1" __nhcg_it || return 2
+    while :; do
+        data.map.next __nhcg_it __nhcg_k __nhcg_v
+        __nhcg_rc=$?
+        [ "$__nhcg_rc" -eq 0 ] || break
         case $__nhcg_k in *";$2") ;; *) continue ;; esac
-        data.map.get "$1" "$__nhcg_k" __nhcg_v
         __nhcg_v=${__nhcg_v%%"$__net_http_cookie_tab"*}
         if [ -n "${3-}" ]; then shlibs.retvar "$3" "$__nhcg_v"; else printf '%s\n' "$__nhcg_v"; fi
+        data.map.iterfree __nhcg_it
         return 0
-    done <<__NHCG_EOF__
-$__nhcg_keys
-__NHCG_EOF__
+    done
+    if [ "$__nhcg_rc" -eq 2 ]; then
+        data.map.iterfree __nhcg_it
+        return 2
+    fi
     [ -z "${3-}" ] || eval "$3="
     return 1
 }

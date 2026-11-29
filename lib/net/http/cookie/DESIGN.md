@@ -23,5 +23,8 @@ file and `-j` jar.
   name, value); `#HttpOnly_` lines are cookies. Saving writes beside the file and renames it, keeps
   session cookies (expiry 0, as curl does), writes a leading dot for a domain cookie, and leaves out
   cookies with no domain.
+- **Iteration**: `header`, `get` and `save` walk a jar with `data.map.iter`/`data.map.next`. `header`
+  deletes expired cookies while that cursor is open: a key deleted before its turn is skipped, and a
+  key added during the walk is not visited.
 
 Tests: `test/unit/net/http/cookie`.

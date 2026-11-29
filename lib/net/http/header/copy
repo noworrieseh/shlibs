@@ -1,16 +1,13 @@
-shlibs.import data.map.get data.map.set data.map.keylines
+shlibs.import data.map.set data.map.each
+
+# __net_http_header_copy_set DST KEY VALUE   one header of src, the callback of net.http.header.copy
+__net_http_header_copy_set() {
+    data.map.set "$1" "$2" "$3"
+}
 
 # net.http.header.copy SRC DST   copy the header map SRC (see net.http.header.set) into the map DST,
 # replacing headers of the same names.  Status 2 when SRC is not a map.
 __net_http_header_copy() {
-    local __nhhc_keys __nhhc_k __nhhc_v
     [ $# -eq 2 ] || return 2
-    data.map.keylines "$1" __nhhc_keys 2>/dev/null || return 2
-    while IFS= read -r __nhhc_k; do
-        [ -n "$__nhhc_k" ] || continue
-        data.map.get "$1" "$__nhhc_k" __nhhc_v
-        data.map.set "$2" "$__nhhc_k" "$__nhhc_v"
-    done <<__NHHC_EOF__
-$__nhhc_keys
-__NHHC_EOF__
+    data.map.each "$1" __net_http_header_copy_set "$2"
 }

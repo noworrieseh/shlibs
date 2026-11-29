@@ -205,6 +205,9 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
 - **Cookies**: Set-Cookie with Domain (refused when the host is not in it), Path (default: the request's
   directory), Secure, Max-Age and Expires (net.http.date.parse). A cookie whose name or path has
   white space is refused: it is not a token or a usable path in a key.
+- **Map walks**: session `-b MAP`, request options and header validation use
+  `data.map.iter`/`data.map.next`, so keys and values reach the loop intact and a cursor left by an early
+  return is freed.
 - **Cookie files** are the Netscape format curl, wget and MozillaCookieJar share (seven tab-separated
   fields; `#HttpOnly_` lines are cookies). Loading skips expired cookies and lines that cannot be keys;
   saving writes beside the file and renames it, keeps session cookies (expiry 0, as curl does), writes

@@ -11,6 +11,15 @@ B: 2'; assert_eq 0 $?
     net.http.header.load M ''; assert_eq 0 $? "nothing"
 }
 test_bad() { data.map.global M; assert_rc 2 "net.http.header.load M 'no colon'"; }
+test_bad_map_source_leaves_no_cursor() {
+    data.map.global M; data.map.global S
+    local nl='
+'
+    data.map.set S 'A: 1'
+    data.map.set S "bad${nl}name" x
+    assert_rc 2 'net.http.header.load M S'
+    assert_no_vars __nhhl_it
+}
 
 test_perf() {
     data.map.global M

@@ -1,21 +1,29 @@
-shlibs.import data.map.ismap data.map.get data.map.keylines net.http.header.set
+shlibs.import data.map.ismap data.map.iter data.map.next data.map.iterfree net.http.header.set
 
 # net.http.header.load MAP SOURCE   add the headers of SOURCE to the header map MAP (see
 # net.http.header.set): SOURCE is the name of a map (name => value) or text with one "Name: value"
 # per line.  An empty SOURCE adds nothing.  Status 2 for a bad line.
 __net_http_header_load() {
-    local __nhhl_keys __nhhl_k __nhhl_v
+    local __nhhl_it __nhhl_k __nhhl_v __nhhl_rc
     [ $# -eq 2 ] || return 2
     [ -n "$2" ] || return 0
     if shlibs.isvarname "$2" && data.map.ismap "$2"; then
-        data.map.keylines "$2" __nhhl_keys
-        while IFS= read -r __nhhl_k; do
+        data.map.iter "$2" __nhhl_it || return 2
+        while :; do
+            data.map.next __nhhl_it __nhhl_k __nhhl_v
+            __nhhl_rc=$?
+            [ "$__nhhl_rc" -eq 0 ] || break
             [ -n "$__nhhl_k" ] || continue
-            data.map.get "$2" "$__nhhl_k" __nhhl_v
-            net.http.header.set "$1" "$__nhhl_k: $__nhhl_v" || return 2
-        done <<__NHHL_EOF__
-$__nhhl_keys
-__NHHL_EOF__
+            net.http.header.set "$1" "$__nhhl_k: $__nhhl_v" || {
+                __nhhl_rc=$?
+                data.map.iterfree __nhhl_it
+                return "$__nhhl_rc"
+            }
+        done
+        if [ "$__nhhl_rc" -eq 2 ]; then
+            data.map.iterfree __nhhl_it
+            return 2
+        fi
         return 0
     fi
     while IFS= read -r __nhhl_k; do

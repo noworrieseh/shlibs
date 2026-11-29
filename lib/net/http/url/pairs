@@ -1,27 +1,31 @@
-shlibs.import data.map.ismap data.map.get data.map.keylines str.urlencode shlibs.retvar
+shlibs.import data.map.ismap data.map.iter data.map.next data.map.iterfree str.urlencode shlibs.retvar
 
 # net.http.url.pairs [-e] SOURCE SEPARATOR OUTVAR   SOURCE as name=value pairs joined by SEPARATOR, in
 # OUTVAR: SOURCE is the name of a data.map map, whose names and values are percent-encoded with -e
 # (a query string or an application/x-www-form-urlencoded body: -e SOURCE '&'; a Cookie header:
 # SOURCE '; '), or text, used as it is.  Status 2 for bad arguments.
 __net_http_url_pairs() {
-    local __nhup_e=0 __nhup_keys __nhup_k __nhup_v __nhup_out=
+    local __nhup_e=0 __nhup_it __nhup_k __nhup_v __nhup_out= __nhup_rc
     [ "${1-}" != -e ] || { __nhup_e=1; shift; }
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$3" || return 2
     if shlibs.isvarname "$1" && data.map.ismap "$1"; then
-        data.map.keylines "$1" __nhup_keys
-        while IFS= read -r __nhup_k; do
+        data.map.iter "$1" __nhup_it || return 2
+        while :; do
+            data.map.next __nhup_it __nhup_k __nhup_v
+            __nhup_rc=$?
+            [ "$__nhup_rc" -eq 0 ] || break
             [ -n "$__nhup_k" ] || continue
-            data.map.get "$1" "$__nhup_k" __nhup_v
             if [ "$__nhup_e" = 1 ]; then
                 str.urlencode "$__nhup_k" __nhup_k
                 str.urlencode "$__nhup_v" __nhup_v
             fi
             __nhup_out="$__nhup_out${__nhup_out:+$2}$__nhup_k=$__nhup_v"
-        done <<__NHUP_EOF__
-$__nhup_keys
-__NHUP_EOF__
+        done
+        if [ "$__nhup_rc" -eq 2 ]; then
+            data.map.iterfree __nhup_it
+            return 2
+        fi
     else
         __nhup_out=$1
     fi

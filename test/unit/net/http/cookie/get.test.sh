@@ -6,6 +6,7 @@ test_get() {
     net.http.cookie.get J a v; assert_eq 0 $?; assert_eq 1 "$v"
     assert_out 1 'net.http.cookie.get J a'
     v=stale; net.http.cookie.get J b v; assert_eq 1 $?; assert_eq '' "$v"
+    assert_no_vars __nhcg_it
 }
 test_bad() { assert_rc 2 'net.http.cookie.get nomap a'; }
 

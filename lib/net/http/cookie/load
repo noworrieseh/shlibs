@@ -1,4 +1,4 @@
-shlibs.import data.map.ismap data.map.get data.map.set data.map.delete data.map.keylines shlibs.printf
+shlibs.import data.map.ismap data.map.get data.map.set data.map.delete shlibs.printf
 shlibs.printf __net_http_cookie_tab '\t'
 shlibs.printf __net_http_cookie_cr '\r'
 __net_http_cookie_nl='

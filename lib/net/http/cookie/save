@@ -1,4 +1,4 @@
-shlibs.import data.map.ismap data.map.get data.map.set data.map.delete data.map.keylines shlibs.printf
+shlibs.import data.map.ismap data.map.iter data.map.next data.map.iterfree shlibs.printf
 shlibs.import ext.fs.remove ext.fs.move
 shlibs.printf __net_http_cookie_tab '\t'
 shlibs.printf __net_http_cookie_cr '\r'
@@ -14,19 +14,21 @@ shlibs.import time.seconds
 __net_http_cookie_save() {
     [ $# -eq 2 ] || return 2
     shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
-    local __nhcv_keys __nhcv_k __nhcv_v __nhcv_d __nhcv_p __nhcv_n __nhcv_r __nhcv_val
-    local __nhcv_sec __nhcv_exp __nhcv_ho __nhcv_now __nhcv_t=$2.tmp$$ __nhcv_out
-    data.map.keylines "$1" __nhcv_keys
+    local __nhcv_it __nhcv_k __nhcv_v __nhcv_d __nhcv_p __nhcv_n __nhcv_r __nhcv_val
+    local __nhcv_sec __nhcv_exp __nhcv_ho __nhcv_now __nhcv_t=$2.tmp$$ __nhcv_out __nhcv_rc
+    data.map.iter "$1" __nhcv_it || return 2
     time.seconds __nhcv_now
     __nhcv_out="# Netscape HTTP Cookie File$__net_http_cookie_nl# written by shlibs$__net_http_cookie_nl$__net_http_cookie_nl"
-    while IFS= read -r __nhcv_k; do
+    while :; do
+        data.map.next __nhcv_it __nhcv_k __nhcv_v
+        __nhcv_rc=$?
+        [ "$__nhcv_rc" -eq 0 ] || break
         [ -n "$__nhcv_k" ] || continue
         __nhcv_d=${__nhcv_k%%;*}
         [ -n "$__nhcv_d" ] || continue
         __nhcv_r=${__nhcv_k#*;}
         __nhcv_p=${__nhcv_r%%;*}
         __nhcv_n=${__nhcv_r#*;}
-        data.map.get "$1" "$__nhcv_k" __nhcv_v
         __nhcv_val=${__nhcv_v%%"$__net_http_cookie_tab"*}
         __nhcv_r=${__nhcv_v#*"$__net_http_cookie_tab"}
         __nhcv_sec=${__nhcv_r%%"$__net_http_cookie_tab"*}
@@ -37,9 +39,11 @@ __net_http_cookie_save() {
         if [ "$__nhcv_ho" = 1 ]; then __nhcv_r=$__nhcv_d${__net_http_cookie_tab}FALSE; else __nhcv_r=.$__nhcv_d${__net_http_cookie_tab}TRUE; fi
         if [ "$__nhcv_sec" = 1 ]; then __nhcv_sec=TRUE; else __nhcv_sec=FALSE; fi
         __nhcv_out="$__nhcv_out$__nhcv_r$__net_http_cookie_tab$__nhcv_p$__net_http_cookie_tab$__nhcv_sec$__net_http_cookie_tab$__nhcv_exp$__net_http_cookie_tab$__nhcv_n$__net_http_cookie_tab$__nhcv_val$__net_http_cookie_nl"
-    done <<__NRQ_EOF__
-$__nhcv_keys
-__NRQ_EOF__
+    done
+    if [ "$__nhcv_rc" -eq 2 ]; then
+        data.map.iterfree __nhcv_it
+        return 2
+    fi
     { printf '%s' "$__nhcv_out" >"$__nhcv_t"; } 2>/dev/null || { ext.fs.remove "$__nhcv_t"; return 1; }
     ext.fs.move "$__nhcv_t" "$2" 2>/dev/null || { ext.fs.remove "$__nhcv_t"; return 1; }
 }

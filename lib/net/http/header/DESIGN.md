@@ -15,4 +15,8 @@ net.http.requests' `_util`; net.http.client's `header` reads its `HTTP_HEADERS` 
 
 The carriage return is a constant made when the file loads (`shlibs.printf`), not a `$(printf)` per call.
 
+`load`, `lines` and `copy` walk map sources with `data.map.iter`/`data.map.next` (`copy` uses
+`data.map.each`), so a key and its value reach them together and intact. `lines` still writes one line
+per field, which cannot carry a line break in a name; `header.set` refuses such names anyway.
+
 Tests: `test/unit/net/http/header`.

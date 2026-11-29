@@ -15,5 +15,7 @@
   not depend on it.
 - `parse` is `parts` into a map; `resolve` uses both. Callers: net.http.client (`fetch`, `crawl`),
   net.http.requests (redirects), `html.links`, `cmd.wget`.
+- `pairs` walks a map with `data.map.iter`/`data.map.next`, so a name with white space, glob characters
+  or a line break is encoded as one name instead of being split into lines.
 
 Tests: `test/unit/net/http/url`.
