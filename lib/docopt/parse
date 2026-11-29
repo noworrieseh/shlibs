@@ -109,11 +109,11 @@ _docopt_reset() {
 # _docopt_new_option SHORT LONG ARGC DEFTYPE DEFAULT DOC: add an option; its entry in REPLY
 _docopt_new_option() {
     local __no_name="${2:-$1}" __no_nid
-    data.array.push _DO_SHORT "$1"; data.array.push _DO_LONG "$2"; data.array.push _DO_ARGC "$3"
-    data.array.push _DO_DEFT "$4"; data.array.push _DO_DEF "$5"; data.array.push _DO_DOC "$6"
+    data.array.append _DO_SHORT "$1"; data.array.append _DO_LONG "$2"; data.array.append _DO_ARGC "$3"
+    data.array.append _DO_DEFT "$4"; data.array.append _DO_DEF "$5"; data.array.append _DO_DOC "$6"
     if data.map.has _DO_NAMEID "$__no_name"; then data.map.get _DO_NAMEID "$__no_name" __no_nid
     else __no_nid=$_DO_NN; data.map.set _DO_NAMEID "$__no_name" "$__no_nid"; _DO_NN=$((_DO_NN + 1)); fi
-    data.array.push _DO_NID "$__no_nid"
+    data.array.append _DO_NID "$__no_nid"
     if [ -n "$1" ]; then
         if data.map.has _DO_BYSHORT "$1"; then _docopt_dup "$1"; else data.map.set _DO_BYSHORT "$1" "$_DO_N"; fi
     fi
@@ -146,14 +146,14 @@ _docopt_ambiguous() {
 }
 
 # _dn_add INFO: a new pattern node; its number in REPLY
-_dn_add() { data.array.push _DN "$1"; REPLY=$_DN_N; _DN_N=$((_DN_N + 1)); }
+_dn_add() { data.array.append _DN "$1"; REPLY=$_DN_N; _DN_N=$((_DN_N + 1)); }
 
 # _dl_get KIND NAME [OPT]: the leaf for NAME, created the first time; its number in REPLY
 _dl_get() {
     if data.map.has _DL_ID "$2"; then data.map.get _DL_ID "$2" REPLY; return 0; fi
     data.map.set _DL_ID "$2" "$_DL_N"
-    data.array.push _DL_KIND "$1"; data.array.push _DL_NAME "$2"; data.array.push _DL_OPT "${3--}"
-    data.array.push _DL_ACC s
+    data.array.append _DL_KIND "$1"; data.array.append _DL_NAME "$2"; data.array.append _DL_OPT "${3--}"
+    data.array.append _DL_ACC s
     REPLY=$_DL_N
     _DL_N=$((_DL_N + 1))
 }
@@ -491,7 +491,7 @@ _da_option() {
         -h|--help) _DA_HELP=1 ;;
         --version) _DA_VERSION=1 ;;
     esac
-    data.array.push _DA "$2"; _M_L=$_M_L"$_DA_N.o$__ao_nid "; _DA_N=$((_DA_N + 1))
+    data.array.append _DA "$2"; _M_L=$_M_L"$_DA_N.o$__ao_nid "; _DA_N=$((_DA_N + 1))
 }
 
 # _da_isnumber WORD: does Python's float() accept WORD?  docopt-ng takes a word like -1, -2.5,
@@ -556,7 +556,7 @@ _docopt_parse_argv() {
         case $__pa_t in
             --)
                 # -- and everything after it are arguments (a [--] in Usage is a command)
-                while [ "$#" -gt 0 ]; do data.array.push _DA "$1"; _M_L=$_M_L"$_DA_N.a "; _DA_N=$((_DA_N + 1)); shift; done
+                while [ "$#" -gt 0 ]; do data.array.append _DA "$1"; _M_L=$_M_L"$_DA_N.a "; _DA_N=$((_DA_N + 1)); shift; done
                 break ;;
             --*)
                 shift
@@ -615,10 +615,10 @@ _docopt_parse_argv() {
         esac
         # DOCOPT_OPTIONS_FIRST and positional arguments; a numeric -WORD falls through here
         if [ "${DOCOPT_OPTIONS_FIRST:-0}" = 1 ]; then
-            while [ "$#" -gt 0 ]; do data.array.push _DA "$1"; _M_L=$_M_L"$_DA_N.a "; _DA_N=$((_DA_N + 1)); shift; done
+            while [ "$#" -gt 0 ]; do data.array.append _DA "$1"; _M_L=$_M_L"$_DA_N.a "; _DA_N=$((_DA_N + 1)); shift; done
             break
         else
-            data.array.push _DA "$__pa_t"; _M_L=$_M_L"$_DA_N.a "; _DA_N=$((_DA_N + 1)); shift
+            data.array.append _DA "$__pa_t"; _M_L=$_M_L"$_DA_N.a "; _DA_N=$((_DA_N + 1)); shift
         fi
     done
     return 0
@@ -841,7 +841,7 @@ _docopt_names() {
     set -f
     set -- $_DC_NAMES
     case $__nm_w in *f*) ;; *) set +f ;; esac
-    data.array.push "${_DP_VAR}_NAMES" "$@"
+    data.array.append "${_DP_VAR}_NAMES" "$@"
 }
 
 # ---- the cache -----------------------------------------------------------------------

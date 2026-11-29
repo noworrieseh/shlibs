@@ -11,7 +11,7 @@ test_removes_every_element() {
 test_usable_after_clear() {
     data.array.declare a 1 2
     data.array.clear a
-    data.array.push a x
+    data.array.append a x
     assert_eq "x|" "$(contents a)"
 }
 
@@ -64,8 +64,8 @@ test_perf() {
         sh) _budget=250 ;;   # emulated: element by element
         *)  _budget=100 ;;
     esac
-    assert_perf "$_budget" 50 'data.array.push a 1 2 3; data.array.clear a' 'push 3 + clear'
+    assert_perf "$_budget" 50 'data.array.append a 1 2 3; data.array.clear a' 'append 3 + clear'
     # three pushes and one clear of three arrays: about 70-90 us in every shell
     data.array.declare b; data.array.declare c
-    assert_perf 400 50 'data.array.push a 1; data.array.push b 2; data.array.push c 3; data.array.clear a b c' 'push 3 arrays + clear 3'
+    assert_perf 400 50 'data.array.append a 1; data.array.append b 2; data.array.append c 3; data.array.clear a b c' 'append 3 arrays + clear 3'
 }

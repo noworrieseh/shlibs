@@ -1,6 +1,6 @@
 shlibs.import data.array.isarray
 
-shlibs.import data.array.clear data.array.push
+shlibs.import data.array.clear data.array.append
 
 # str.split STRING DELIMITER [ARRAYVAR] (see split).  zsh: its own splitting,
 # "${(@ps:DELIMITER:)STRING}", which keeps empty parts and a trailing one and takes DELIMITER as
@@ -20,5 +20,5 @@ __str_split() {
         return 0
     fi
     data.array.clear "$3"
-    data.array.push "$3" "${__sps_parts[@]}"
+    data.array.append "$3" "${__sps_parts[@]}"
 }

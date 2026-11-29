@@ -2,7 +2,7 @@
 # math._common: shared internals for lib/math (all shells, no process)
 
 shlibs.import data.array.isarray data.array.length data.array.get data.array.set \
-    data.array.push data.array.clear data.array.local data.array.undeclare
+    data.array.append data.array.clear data.array.local data.array.undeclare
 #
 # Numbers are held as fixed-point integers scaled by __MATH_SCALE = 10^6, so
 # six decimal places are kept and all arithmetic is shell integer arithmetic.
@@ -289,7 +289,7 @@ __math_aggregate() {
             while [ "$__ma_i" -lt "$__ma_n" ]; do
                 data.array.get "$1" "$__ma_i" __ma_o || { data.array.undeclare __ma_vals; return 1; }
                 __math_parse "$__ma_o" __ma_v || { data.array.undeclare __ma_vals; __math_clear "$__math_out"; return 1; }
-                data.array.push __ma_vals "$__ma_v $__ma_o"
+                data.array.append __ma_vals "$__ma_v $__ma_o"
                 __ma_i=$((__ma_i + 1))
             done
         else
@@ -297,7 +297,7 @@ __math_aggregate() {
             while [ "$__ma_i" -le "$__ma_n" ]; do
                 eval "__ma_o=\${$__ma_i}"
                 __math_parse "$__ma_o" __ma_v || { data.array.undeclare __ma_vals; __math_clear "$__math_out"; return 1; }
-                data.array.push __ma_vals "$__ma_v $__ma_o"
+                data.array.append __ma_vals "$__ma_v $__ma_o"
                 __ma_i=$((__ma_i + 1))
             done
         fi

@@ -1,6 +1,6 @@
 shlibs.import data.array.isarray
 
-shlibs.import data.bytes.valid data.array.clear data.array.push
+shlibs.import data.bytes.valid data.array.clear data.array.append
 
 # crypto.aead.gcmseal KEY IV AAD PLAINTEXT OUT TAG   AES-128-GCM encryption
 #
@@ -199,7 +199,7 @@ _ae_x0^=_gc_w0,_ae_x1^=_gc_w1,_ae_x2^=_gc_w2,_ae_x3^=_gc_w3"
   fi
 
   data.array.clear "$_gc_out_name"
-  [ $_gc_len -gt 0 ] && data.array.push "$_gc_out_name" "${_gc_o[@]:0:$_gc_len}"
+  [ $_gc_len -gt 0 ] && data.array.append "$_gc_out_name" "${_gc_o[@]:0:$_gc_len}"
 
   # Length block
   ((_gc_xh = _gc_zh ^ _gc_alen * 8, _gc_xl = _gc_zl ^ _gc_len * 8, __CRYPTO_AEAD_GCM_MUL,
@@ -222,7 +222,7 @@ _ae_x0^=_gc_w0,_ae_x1^=_gc_w1,_ae_x2^=_gc_w2,_ae_x3^=_gc_w3"
     [ $_diff -eq 0 ] || return 1
   else
     data.array.clear "$_gc_tag_name"
-    data.array.push "$_gc_tag_name" "${_gc_t16[@]}"
+    data.array.append "$_gc_tag_name" "${_gc_t16[@]}"
   fi
 }
 

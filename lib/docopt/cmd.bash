@@ -40,19 +40,19 @@ _docopt_cli_sorted_keys() {
         data.map.get DOCOPT_TYPE "$name" type
         if [[ $type == list ]]; then
             data.map.get DOCOPT "$name,#" count
-            for ((j=0; j<count; j++)); do data.array.push __docopt_plain "$name,$j"; done
-            data.array.push __docopt_counts "$name,#"
+            for ((j=0; j<count; j++)); do data.array.append __docopt_plain "$name,$j"; done
+            data.array.append __docopt_counts "$name,#"
         else
-            data.array.push __docopt_plain "$name"
+            data.array.append __docopt_plain "$name"
         fi
     done
     data.array.sort __docopt_plain
     data.array.sort __docopt_counts
     data.array.clear _DOCOPT_SORTED_KEYS
     data.array.length __docopt_plain n
-    for ((i=0; i<n; i++)); do data.array.get __docopt_plain "$i" name; data.array.push _DOCOPT_SORTED_KEYS "$name"; done
+    for ((i=0; i<n; i++)); do data.array.get __docopt_plain "$i" name; data.array.append _DOCOPT_SORTED_KEYS "$name"; done
     data.array.length __docopt_counts n
-    for ((i=0; i<n; i++)); do data.array.get __docopt_counts "$i" name; data.array.push _DOCOPT_SORTED_KEYS "$name"; done
+    for ((i=0; i<n; i++)); do data.array.get __docopt_counts "$i" name; data.array.append _DOCOPT_SORTED_KEYS "$name"; done
 }
 
 # _docopt_cli_kind KEY: what KEY of DOCOPT holds, in REPLY: its DOCOPT_TYPE (bool, int, str,

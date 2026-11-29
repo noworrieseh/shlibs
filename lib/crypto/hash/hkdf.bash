@@ -6,7 +6,7 @@ shlibs.import data.array.isarray
 #if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hash/hkdf"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import crypto.hash.hmac.bytes data.bytes.fromstr data.array.length data.array.clear data.array.fill data.array.push data.array.slice data.array.local
+shlibs.import crypto.hash.hmac.bytes data.bytes.fromstr data.array.length data.array.clear data.array.fill data.array.append data.array.slice data.array.local
 
 __crypto_hash_hkdf_extract() { # SALT IKM OUT
   local -n _he_salt=$1 _he_ikm=$2 _he_out=$3
@@ -25,7 +25,7 @@ __crypto_hash_hkdf_expand() { # PRK INFO OUT LEN
     data.array.fill block "${t[@]}" "${_ex_info[@]}" "$counter" || return 2
     crypto.hash.hmac.bytes _ex_prk block th || return 1
     data.array.fill t "${th[@]}" || return 2
-    data.array.push result "${th[@]}" || return 2   # a failure here would loop forever
+    data.array.append result "${th[@]}" || return 2   # a failure here would loop forever
     counter=$((counter + 1))
   done
   data.array.slice result 0 "$len" _ex_out
@@ -40,10 +40,10 @@ __crypto_hash_hkdf_label() { # SECRET LABEL CONTEXT OUT LEN
   data.array.fill info "$(( (len >> 8) & 255 ))" "$(( len & 255 ))" "${#full}"
   for ((i = 0; i < ${#full}; i++)); do
     printf -v cp '%d' "'${full:i:1}"
-    data.array.push info "$cp"
+    data.array.append info "$cp"
   done
   data.array.length _el_ctx _el_n || return 2
-  data.array.push info "$_el_n" "${_el_ctx[@]}"
+  data.array.append info "$_el_n" "${_el_ctx[@]}"
   __crypto_hash_hkdf_expand _el_secret info _el_out "$len"
 }
 

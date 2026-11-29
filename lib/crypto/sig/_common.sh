@@ -15,7 +15,7 @@ shlibs.import data.array.local
 # 29 bits in the generated-expression helpers (ff_*, the ECDSA path and the RSA exponentiation).
 
 shlibs.import crypto.util str.replaceall data.array.clear data.array.fill data.array.length data.array.slice \
-  data.array.push data.array.set data.array.unshift data.array.remove_at
+  data.array.append data.array.set data.array.unshift data.array.remove_at
 
 __CRYPTO_SIG_RADIX=67108864
 __CRYPTO_SIG_MASK=67108863
@@ -149,7 +149,7 @@ __crypto_sig_ff_to_bytes() {
   data.array.clear "$__ftb_out" || return 2
   __ftb_i=0
   while [ "$__ftb_i" -lt "$__ftb_width" ]; do
-    data.array.push "$__ftb_out" 0 || return 2
+    data.array.append "$__ftb_out" 0 || return 2
     __ftb_i=$((__ftb_i + 1))
   done
   __ftb_i=$((__ftb_width - 1))
@@ -468,7 +468,7 @@ __crypto_sig_bn_pow_public() { # BASE EXP_BYTES MOD OUT_BYTES   (BASE, MOD: 26-b
   __bp_i=0
   while [ "$__bp_i" -lt "$__bp_n" ]; do
     eval "__bp_v=\${${__bp_mod}__a_$__bp_i:-0}"
-    data.array.push __bp_m_arr "$__bp_v" || return 2
+    data.array.append __bp_m_arr "$__bp_v" || return 2
     __bp_i=$((__bp_i + 1))
   done
   __crypto_sig_sh_declnames "_ra _rb _t _q" "$__bp_n" __bp_decl || return 2
@@ -500,7 +500,7 @@ __crypto_sig_bn_pow_public() { # BASE EXP_BYTES MOD OUT_BYTES   (BASE, MOD: 26-b
   __bp_i=0
   while [ "$__bp_i" -lt "$__bp_n" ]; do
     __bp_v=0; [ "$__bp_i" -eq 0 ] && __bp_v=1
-    data.array.push __bp_one "$__bp_v" || return 2
+    data.array.append __bp_one "$__bp_v" || return 2
     __bp_i=$((__bp_i + 1))
   done
   __crypto_sig_ff_load _rb __bp_one "$__bp_n" || return 2

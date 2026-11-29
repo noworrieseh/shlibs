@@ -7,6 +7,7 @@
 #   ext.perl.dump FILE OFFSET LIMIT [OUTVAR]      bytes as decimal numbers (see ext.bytes)
 #   ext.perl.read FILE OFFSET LIMIT COUNT [OUTVAR]  one read of at most COUNT bytes as decimal numbers
 #   ext.perl.copy COUNT GOTVAR                    one read of at most COUNT bytes, raw, to stdout
+#   ext.perl.fscopy [-p] SOURCE DEST               cp a plain file (ext.fs.copy)
 #   ext.perl.random COUNT [OUTVAR]                random bytes
 #   ext.perl.endian [OUTVAR]                      little or big
 
@@ -41,7 +42,7 @@ shlibs.import ext.perl.sleepbg
 shlibs.import ext.perl.exists
 shlibs.import ext.perl.remove
 shlibs.import ext.perl.move
-shlibs.import ext.perl.copy
+shlibs.import ext.perl.fscopy
 shlibs.import ext.perl.mkdir
 shlibs.import ext.perl.rmdir
 shlibs.import ext.perl.chmod

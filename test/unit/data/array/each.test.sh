@@ -13,7 +13,7 @@ __tt_each_cb() { E_OUT="$E_OUT$1+$2=$3 "; }            # reached as the public n
 inner() { E_N=$((E_N + 1)); }
 outer() { data.array.each "$1" inner; }
 undeclare_it() { E_N=$((E_N + 1)); data.array.undeclare "$1"; }
-push_once() { E_N=$((E_N + 1)); [ "$E_N" -ne 1 ] || data.array.push "$1" c; }
+append_once() { E_N=$((E_N + 1)); [ "$E_N" -ne 1 ] || data.array.append "$1" c; }
 sum() { E_SUM=$((E_SUM + $2)); }                         # INDEX VALUE
 compare() {                                             # ARG=array INDEX VALUE: VALUE is the array's own
     data.array.get "$1" "$2" E_W
@@ -128,10 +128,10 @@ test_nested_on_two_arrays() {
 }
 
 # the array is read live (see data.array.next)
-test_element_pushed_during_the_walk_is_visited() {
+test_element_appended_during_the_walk_is_visited() {
     data.array.global A a b
     E_N=0
-    data.array.each A push_once A
+    data.array.each A append_once A
     assert_eq 3 "$E_N"
 }
 

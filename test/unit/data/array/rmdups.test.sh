@@ -72,6 +72,6 @@ test_argument_count() {
 
 # Quadratic in the array length today.
 test_perf() {
-    i=0; while [ "$i" -lt 50 ]; do data.array.push a "e$((i * 7 % 37))"; i=$((i + 1)); done
+    i=0; while [ "$i" -lt 50 ]; do data.array.append a "e$((i * 7 % 37))"; i=$((i + 1)); done
     assert_perf 25000 10 'data.array.rmdups a' 'rmdups 50'
 }

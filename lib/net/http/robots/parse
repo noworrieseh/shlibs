@@ -1,7 +1,7 @@
 shlibs.import data.array.local
 shlibs.import data.array.isarray
 
-shlibs.import data.array.clear data.array.push data.array.length data.array.get str.lower str.trim str.ltrim str.rtrim
+shlibs.import data.array.clear data.array.append data.array.length data.array.get str.lower str.trim str.ltrim str.rtrim
 
 # net.http.robots.parse FILE AGENT ARRAY   the robots.txt rules in FILE that apply to the user agent AGENT, into
 # ARRAY (must exist, replaced), as RFC 9309 chooses them: the groups whose User-agent is AGENT's product
@@ -48,8 +48,8 @@ __net_http_robots_parse() {
                 __net_http_robots_parse_ua=0
                 [ -n "$__net_http_robots_parse_v" ] || continue
                 case $__net_http_robots_parse_f in [Aa]*) __net_http_robots_parse_v=A$__net_http_robots_parse_v ;; *) __net_http_robots_parse_v=D$__net_http_robots_parse_v ;; esac
-                [ "$__net_http_robots_parse_mine" = 0 ] || data.array.push "$3" "$__net_http_robots_parse_v"
-                [ "$__net_http_robots_parse_isstar" = 0 ] || data.array.push __net_http_robots_parse_star "$__net_http_robots_parse_v"
+                [ "$__net_http_robots_parse_mine" = 0 ] || data.array.append "$3" "$__net_http_robots_parse_v"
+                [ "$__net_http_robots_parse_isstar" = 0 ] || data.array.append __net_http_robots_parse_star "$__net_http_robots_parse_v"
                 ;;
             *) __net_http_robots_parse_ua=0 ;;
         esac
@@ -59,7 +59,7 @@ __net_http_robots_parse() {
         __net_http_robots_parse_i=0
         while [ "$__net_http_robots_parse_i" -lt "$__net_http_robots_parse_n" ]; do
             data.array.get __net_http_robots_parse_star "$__net_http_robots_parse_i" __net_http_robots_parse_v
-            data.array.push "$3" "$__net_http_robots_parse_v"
+            data.array.append "$3" "$__net_http_robots_parse_v"
             __net_http_robots_parse_i=$((__net_http_robots_parse_i + 1))
         done
     fi

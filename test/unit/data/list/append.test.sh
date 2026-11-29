@@ -81,7 +81,7 @@ test_bad_arguments() {
 test_perf() {
     data.array.global D
     case $TEST_SHELL in
-        sh) _budget=5000 ;;   # one data.array.get and data.array.push per element
+        sh) _budget=5000 ;;   # one data.array.get and data.array.append per element
         *)  _budget=2500 ;;
     esac
     assert_perf "$_budget" 200 'data.list.append A B D'

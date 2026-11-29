@@ -42,11 +42,11 @@ y" "$v"
     assert_eq "a b|" "$(contents a)"
 }
 
-test_push_and_shift_make_a_queue() {
+test_append_and_shift_make_a_queue() {
     data.array.declare a
-    data.array.push a 1; data.array.push a 2
+    data.array.append a 1; data.array.append a 2
     data.array.shift a v; assert_eq 1 "$v"
-    data.array.push a 3
+    data.array.append a 3
     data.array.shift a v; assert_eq 2 "$v"
     data.array.shift a v; assert_eq 3 "$v"
 }
@@ -86,7 +86,7 @@ test_argument_count() {
 
 # Measured on a 1000-element array, so a cost that grows with the length shows.
 test_perf() {
-    data.array.declare a; i=0; while [ $i -lt 1000 ]; do data.array.push a $i; i=$((i + 1)); done
+    data.array.declare a; i=0; while [ $i -lt 1000 ]; do data.array.append a $i; i=$((i + 1)); done
     case $TEST_SHELL in
         sh) _budget=25000 _n=20 ;;   # portable default moves every element: about 5.4 ms on macOS
         *) _budget=5000 _n=100 ;;

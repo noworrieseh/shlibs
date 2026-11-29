@@ -94,11 +94,11 @@ test_argument_count() { ix_reset; assert_rc 2 'data.array.remove_at ix_A'; asser
 
 # Removing near the front of a 1000-element array: the default moves every later element.
 test_perf() {
-    data.array.declare a; i=0; while [ $i -lt 1000 ]; do data.array.push a $i; i=$((i + 1)); done
+    data.array.declare a; i=0; while [ $i -lt 1000 ]; do data.array.append a $i; i=$((i + 1)); done
     # bash 5 and bash 3.2 0.7 ms, zsh 0.14 ms: two slices; sh 6.8 ms: the default copies the 998 later
     # elements one variable at a time
     case $TEST_SHELL in
-        sh) assert_perf 25000 20 'data.array.remove_at a 1 v; data.array.push a x' 'remove_at 1 of 1000' ;;
-        *)  assert_perf 5000 50 'data.array.remove_at a 1 v; data.array.push a x' 'remove_at 1 of 1000' ;;
+        sh) assert_perf 25000 20 'data.array.remove_at a 1 v; data.array.append a x' 'remove_at 1 of 1000' ;;
+        *)  assert_perf 5000 50 'data.array.remove_at a 1 v; data.array.append a x' 'remove_at 1 of 1000' ;;
     esac
 }

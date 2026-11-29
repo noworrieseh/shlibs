@@ -1,7 +1,7 @@
 # import: net.http.robots.allow
 # import: data.array
 
-rules() { data.array.isarray R || data.array.global R; data.array.clear R; data.array.push R "$@"; }
+rules() { data.array.isarray R || data.array.global R; data.array.clear R; data.array.append R "$@"; }
 
 test_longest_match_wins() {
     rules 'D/private/' 'A/private/ok.html' 'D/'

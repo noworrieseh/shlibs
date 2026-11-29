@@ -16,7 +16,7 @@ shlibs.import data.array.isarray
 # arithmetic only.  They use floor division where a negative day count is possible.
 
 shlibs.import data.array.clear
-shlibs.import data.array.push str.isdigit
+shlibs.import data.array.append str.isdigit
 
 __time_civil_ymd_to_days() {
     __time_civil_y=$1
@@ -120,7 +120,7 @@ __time_partsutc() {
     __time_civil_weekday "$__time_partsutc_days"
     __time_civil_yday "$__time_civil_y" "$__time_civil_m" "$__time_civil_d"
     data.array.clear "$2" || return $?
-    data.array.push "$2" "$__time_civil_y" "$__time_civil_m" "$__time_civil_d" \
+    data.array.append "$2" "$__time_civil_y" "$__time_civil_m" "$__time_civil_d" \
         "$__time_partsutc_h" "$__time_partsutc_mi" "$__time_partsutc_s" \
         "$__time_civil_wd" "$__time_civil_yday"
 }

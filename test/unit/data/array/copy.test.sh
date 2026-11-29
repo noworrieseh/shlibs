@@ -12,8 +12,8 @@ test_copy_is_independent() {
     data.array.declare s 1 2 3
     data.array.copy s d
     data.array.set d 0 X
-    data.array.push d 4
-    data.array.pop s
+    data.array.append d 4
+    data.array.remove_at s -1
     assert_eq "1|2|" "$(contents s)"
     assert_eq "X|2|3|4|" "$(contents d)"
 }
@@ -23,7 +23,7 @@ test_empty_array() {
     assert_ok 'data.array.copy s d'
     data.array.length d n
     assert_eq 0 "$n"
-    assert_ok 'data.array.push d x'
+    assert_ok 'data.array.append d x'
 }
 
 test_hostile_elements() {

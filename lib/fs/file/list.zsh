@@ -1,6 +1,6 @@
 shlibs.import data.array.isarray
 shlibs.import data.array.clear data.array.local
-shlibs.import data.array.push
+shlibs.import data.array.append
 
 # fs.file.list for zsh: see the default (same options and results).  Glob qualifiers do the work: N for
 # no match, D for dot names, `.` `/` `@` for the types (they look at the entry itself, so a symlink is
@@ -35,5 +35,5 @@ __fs_file_list() {
     fi
     data.array.clear "$2"
     (( ${#__fls_m} )) || return 0
-    data.array.push "$2" "${__fls_m[@]}"
+    data.array.append "$2" "${__fls_m[@]}"
 }

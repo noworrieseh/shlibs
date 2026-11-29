@@ -3,7 +3,7 @@ shlibs.import data.array.clear
 shlibs.import data.array.isarray
 shlibs.import data.array.length
 shlibs.import data.array.get
-shlibs.import data.array.push
+shlibs.import data.array.append
 
 # data.list.append LIST... DST   concatenate the lists, in order, into DST (must exist, replaced).
 # There must be at least one LIST.  Every argument but the last is a source list and the last
@@ -34,7 +34,7 @@ __data_list_append() {
         __data_list_append_i=0
         while [ "$__data_list_append_i" -lt "$__data_list_append_n" ]; do
             data.array.get "$__data_list_append_src" "$__data_list_append_i" __data_list_append_v || return $?
-            data.array.push "$__data_list_append_dst" "$__data_list_append_v" || return $?
+            data.array.append "$__data_list_append_dst" "$__data_list_append_v" || return $?
             __data_list_append_i=$((__data_list_append_i + 1))
         done
     done

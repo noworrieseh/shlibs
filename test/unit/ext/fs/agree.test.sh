@@ -1,7 +1,7 @@
 
 # import: ext.rm.remove
 # import: ext.mv.move
-# import: ext.cp.copy
+# import: ext.cp.fscopy
 # import: ext.mkdir.mkdir
 # import: ext.rmdir.rmdir
 # import: ext.chmod.chmod
@@ -10,7 +10,7 @@
 # import: ext.readlink.readlink
 # import: ext.perl.remove
 # import: ext.perl.move
-# import: ext.perl.copy
+# import: ext.perl.fscopy
 # import: ext.perl.mkdir
 # import: ext.perl.rmdir
 # import: ext.perl.chmod
@@ -19,7 +19,7 @@
 # import: ext.perl.readlink
 # import: ext.python3.remove
 # import: ext.python3.move
-# import: ext.python3.copy
+# import: ext.python3.fscopy
 # import: ext.python3.mkdir
 # import: ext.python3.rmdir
 # import: ext.python3.chmod
@@ -81,8 +81,8 @@ test_move() {
     _agree move mv lnk z; _agree move mv d d2; _agree move mv a d/b
 }
 test_copy() {
-    _agree copy cp a z; _agree copy cp a d/b; _agree copy cp a d; _agree copy cp nothing z; _agree copy cp lnk z
-    _agree copy cp d z
+    _agree fscopy cp a z; _agree fscopy cp a d/b; _agree fscopy cp a d; _agree fscopy cp nothing z; _agree fscopy cp lnk z
+    _agree fscopy cp d z
 }
 test_mkdir() {
     _agree mkdir mkdir -- n; _agree mkdir mkdir -- d; _agree mkdir mkdir -p -- d x/y/z; _agree mkdir mkdir -- x/y

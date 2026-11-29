@@ -3,9 +3,9 @@ shlibs.import data.array.isarray
 shlibs.import data.array.length
 shlibs.import data.array.get
 shlibs.import data.array.set
-shlibs.import data.array.pop
+shlibs.import data.array.remove_at
 shlibs.import data.array.clear
-shlibs.import data.array.push
+shlibs.import data.array.append
 
 # data.list.remove VALUE LIST DST   a copy of LIST without every element equal to VALUE, in DST
 # (must exist, replaced); the order of the others is kept.  Status 0 whether or not VALUE
@@ -30,7 +30,7 @@ __data_list_remove() {
             __data_list_remove_i=$((__data_list_remove_i + 1))
         done
         while [ "$__data_list_remove_w" -lt "$__data_list_remove_n" ]; do
-            data.array.pop "$3" __data_list_remove_v || return $?
+            data.array.remove_at "$3" -1 __data_list_remove_v || return $?
             __data_list_remove_n=$((__data_list_remove_n - 1))
         done
         return 0
@@ -40,7 +40,7 @@ __data_list_remove() {
     while [ "$__data_list_remove_i" -lt "$__data_list_remove_n" ]; do
         data.array.get "$2" "$__data_list_remove_i" __data_list_remove_v || return $?
         if [ "$__data_list_remove_v" != "$1" ]; then
-            data.array.push "$3" "$__data_list_remove_v" || return $?
+            data.array.append "$3" "$__data_list_remove_v" || return $?
         fi
         __data_list_remove_i=$((__data_list_remove_i + 1))
     done

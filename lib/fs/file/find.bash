@@ -1,6 +1,6 @@
 shlibs.import data.array.isarray
 shlibs.import data.array.clear
-shlibs.import data.array.push
+shlibs.import data.array.append
 shlibs.import ext.fs.find
 
 # fs.file.find for bash (and bash 3, zsh): see the default.  find -print0 is read from a process
@@ -26,6 +26,6 @@ __fs_file_find() {
     [[ -z "$__ffd_n" ]] || set -- "$@" -name "$__ffd_n"
     data.array.clear "$__ffd_v"
     while IFS= read -r -d '' __ffd_l; do
-        data.array.push "$__ffd_v" "$__ffd_l"
+        data.array.append "$__ffd_v" "$__ffd_l"
     done < <(ext.fs.find "$@" -print0 2>/dev/null)
 }

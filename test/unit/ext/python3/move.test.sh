@@ -53,5 +53,6 @@ test_status_2_for_the_wrong_argument_count() {
 test_perf() {
     _have || return 0
     : > "$TEST_DIR/p"
-    assert_perf 60000 20 'ext.python3.move "$TEST_DIR/p" "$TEST_DIR/q"; ext.python3.move "$TEST_DIR/q" "$TEST_DIR/p"'
+    # Two python3 processes per call, so twice the one-process budget of the other ext.python3 tests.
+    assert_perf 120000 20 'ext.python3.move "$TEST_DIR/p" "$TEST_DIR/q"; ext.python3.move "$TEST_DIR/q" "$TEST_DIR/p"'
 }

@@ -54,7 +54,7 @@ test_leaves_nothing_after_free() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    data.array.global P; i=0; while [ "$i" -lt 50 ]; do data.array.push P "v$i"; i=$((i + 1)); done
+    data.array.global P; i=0; while [ "$i" -lt 50 ]; do data.array.append P "v$i"; i=$((i + 1)); done
     case $TEST_SHELL in             # one isarray call: 15 us in sh, 35 to 60 in the others
         sh) _budget=100 ;;
         *) _budget=250 ;;

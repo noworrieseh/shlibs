@@ -3,24 +3,30 @@
 # import: shlibs.compat
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
-test_appends_one_element() {
+test_pushes_one_element_onto_the_front() {
     data.array.declare a x
     data.array.push a y
-    assert_eq "x|y|" "$(contents a)"
+    assert_eq "y|x|" "$(contents a)"
 }
 
-test_appends_several_in_order() {
+test_pushes_several_in_stack_order() {
     data.array.declare a
     data.array.push a 1 2 3
-    assert_eq "1|2|3|" "$(contents a)"
+    assert_eq "3|2|1|" "$(contents a)"
+}
+
+test_pushes_onto_a_nonempty_stack() {
+    data.array.declare a x y
+    data.array.push a 1 2
+    assert_eq "2|1|x|y|" "$(contents a)"
 }
 
 test_elements_with_spaces_newlines_and_empty_strings() {
     data.array.declare a
     data.array.push a 'a b' '' "x
 y" '*'
-    assert_eq "a b||x
-y|*|" "$(contents a)"
+    assert_eq "*|x
+y||a b|" "$(contents a)"
 }
 
 test_pushing_nothing_changes_nothing() {
@@ -44,7 +50,16 @@ test_bad_name_is_rejected() {
 
 test_works_under_shlibs_compat() {
     f() { data.array.declare a p; data.array.push a q r; contents a; }
-    assert_out "p|q|r|" 'shlibs.compat f'
+    assert_out "r|q|p|" 'shlibs.compat f'
+}
+
+# ksh_arrays is the zsh option that makes arrays 0-based; push.zsh must leave it as it found it.
+test_works_when_ksh_arrays_is_set() {
+    skip_on "bash bash3 sh" "ksh_arrays is a zsh option" && return 0
+    data.array.declare a x
+    setopt localoptions ksh_arrays
+    data.array.push a 1 2
+    assert_eq "2|1|x|" "$(contents a)"
 }
 
 # a name that is not an array (a scalar, a map, nothing) is refused with status 2 and left alone, as in
@@ -70,5 +85,12 @@ test_argument_count() {
 
 test_perf() {
     data.array.declare a
-    assert_perf 50 500 'data.array.push a x'
+    # Pushing to the front moves every existing element up; the sh default does it one variable at a
+    # time.  Measured alone: 132 us in bash 5, 190 in bash 3.2, 88 in zsh, 1117 in sh (500 calls,
+    # growing array).  The budget is about four times those figures.
+    case $TEST_SHELL in
+        sh) _budget=5000 ;;
+        *)  _budget=500 ;;
+    esac
+    assert_perf "$_budget" 500 'data.array.push a x'
 }

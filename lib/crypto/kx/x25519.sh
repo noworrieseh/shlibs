@@ -8,7 +8,7 @@ shlibs.import data.array.isarray
 # so a template here is a list of plain assignments ("v=$((...));") and a field operation is one
 # eval of that text.  Byte arrays are data.array.* proxies throughout, as data.bytes writes them.
 
-shlibs.import crypto.util data.bytes.valid data.bytes.fromwords data.array.clear data.array.push data.array.length data.array.get
+shlibs.import crypto.util data.bytes.valid data.bytes.fromwords data.array.clear data.array.append data.array.length data.array.get
 
 __CRYPTO_KX_X25519_STEP0=   # ladder step for a scalar bit of 0
 __CRYPTO_KX_X25519_STEP1=   # the same step with the two points exchanged, for a bit of 1
@@ -167,8 +167,8 @@ __crypto_kx_x25519_init() {
     __crypto_kx_x25519_e=
     case $t in mul) t=$mul ;; sq) t=$sq ;; esac
     __crypto_kx_x25519_op "$t" "$X" "$Z" "$U"
-    data.array.push __CRYPTO_KX_X25519_INV "$__crypto_kx_x25519_e"
-    data.array.push __CRYPTO_KX_X25519_INVN "$k"
+    data.array.append __CRYPTO_KX_X25519_INV "$__crypto_kx_x25519_e"
+    data.array.append __CRYPTO_KX_X25519_INVN "$k"
   done <<'CHAIN'
 1   sq  _a _q
 1   sq  _o _a

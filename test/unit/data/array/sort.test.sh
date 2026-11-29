@@ -102,6 +102,6 @@ test_argument_count() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    i=0; while [ "$i" -lt 50 ]; do data.array.push a "e$((i * 7 % 37))"; i=$((i + 1)); done
+    i=0; while [ "$i" -lt 50 ]; do data.array.append a "e$((i * 7 % 37))"; i=$((i + 1)); done
     assert_perf 5000 20 'data.array.sort a' 'sort 50'
 }

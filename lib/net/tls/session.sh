@@ -13,7 +13,7 @@ unset __shlibs_arr
 # variables: byte arrays are data.array.* proxies and every array element is read with data.array.get.
 # TLS_DEBUG=1 prints timings to stderr.
 
-shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.bytes.tohex data.array.repeat data.array.local data.array.concat data.array.slice data.array.clear data.array.fill data.array.push data.array.get data.array.set data.array.length data.array.join shlibs.printf shlibs.retvar str.lower str.trim
+shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.bytes.tohex data.array.repeat data.array.local data.array.concat data.array.slice data.array.clear data.array.fill data.array.append data.array.get data.array.set data.array.length data.array.join shlibs.printf shlibs.retvar str.lower str.trim
 shlibs.import crypto.hash.sha256.bytes crypto.hash.hmac.bytes crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
 shlibs.import crypto.x509.verify_chain crypto.x509.parse crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss crypto.hash.sha384.bytes
 shlibs.import data.map.local data.map.get net.tcp.open net.tcp.close net.tcp.recv
@@ -76,9 +76,9 @@ data.array.isarray __TLS_SERVER_PUB || data.array.global __TLS_SERVER_PUB
 data.array.clear __TLS_SERVER_PUB
 
 __net_tls_w_reset() { data.array.clear __TLS_W; }
-__net_tls_w_u8() { data.array.push __TLS_W "$(( $1 & 255 ))"; }
-__net_tls_w_u16() { data.array.push __TLS_W "$(( ($1 >> 8) & 255 ))" "$(( $1 & 255 ))"; }
-__net_tls_w_u24() { data.array.push __TLS_W "$(( ($1 >> 16) & 255 ))" "$(( ($1 >> 8) & 255 ))" "$(( $1 & 255 ))"; }
+__net_tls_w_u8() { data.array.append __TLS_W "$(( $1 & 255 ))"; }
+__net_tls_w_u16() { data.array.append __TLS_W "$(( ($1 >> 8) & 255 ))" "$(( $1 & 255 ))"; }
+__net_tls_w_u24() { data.array.append __TLS_W "$(( ($1 >> 16) & 255 ))" "$(( ($1 >> 8) & 255 ))" "$(( $1 & 255 ))"; }
 __net_tls_w_arr() {
   data.array.concat __TLS_W "$1" || return 2
 }
@@ -95,7 +95,7 @@ __net_tls_record_encrypt() { # KEY IV SEQ CONTENT INNER_TYPE OUT_RECORD
   data.array.local _ra_nonce _ra_pt _ra_ct _ra_tag _ra_hdr
   data.array.slice "$_ra_iv" 0 '' _ra_nonce || return 2
   data.array.slice "$_ra_content" 0 '' _ra_pt || return 2
-  data.array.push _ra_pt "$_ra_inner"
+  data.array.append _ra_pt "$_ra_inner"
   _ra_i=0
   while [ "$_ra_i" -lt 8 ]; do
     data.array.get _ra_nonce $((4 + _ra_i)) _ra_v
@@ -307,14 +307,14 @@ __net_tls_build_client_hello() { # CLIENT_PUB OUT
   __net_tls_w_u16 ${#__TLS_SNI}
   __net_tls_w_ascii "$__TLS_SNI" || return 2
   data.array.length __TLS_W _bc_n
-  data.array.push _bc_exts 0 0 $(( (_bc_n >> 8) & 255 )) $(( _bc_n & 255 )) || return 2
+  data.array.append _bc_exts 0 0 $(( (_bc_n >> 8) & 255 )) $(( _bc_n & 255 )) || return 2
   data.array.concat _bc_exts __TLS_W || return 2
   # supported_groups
   data.array.clear __TLS_W || return 2
   __net_tls_w_u16 2
   __net_tls_w_u16 0x001d
   data.array.length __TLS_W _bc_n
-  data.array.push _bc_exts 0 10 $(( (_bc_n >> 8) & 255 )) $(( _bc_n & 255 )) || return 2
+  data.array.append _bc_exts 0 10 $(( (_bc_n >> 8) & 255 )) $(( _bc_n & 255 )) || return 2
   data.array.concat _bc_exts __TLS_W || return 2
   # signature_algorithms
   data.array.clear __TLS_W || return 2
@@ -324,14 +324,14 @@ __net_tls_build_client_hello() { # CLIENT_PUB OUT
   __net_tls_w_u16 0x0804
   __net_tls_w_u16 0x0401
   data.array.length __TLS_W _bc_n
-  data.array.push _bc_exts 0 13 $(( (_bc_n >> 8) & 255 )) $(( _bc_n & 255 )) || return 2
+  data.array.append _bc_exts 0 13 $(( (_bc_n >> 8) & 255 )) $(( _bc_n & 255 )) || return 2
   data.array.concat _bc_exts __TLS_W || return 2
   # supported_versions
   data.array.clear __TLS_W || return 2
   __net_tls_w_u8 2
   __net_tls_w_u16 0x0304
   data.array.length __TLS_W _bc_n
-  data.array.push _bc_exts 0 43 $(( (_bc_n >> 8) & 255 )) $(( _bc_n & 255 )) || return 2
+  data.array.append _bc_exts 0 43 $(( (_bc_n >> 8) & 255 )) $(( _bc_n & 255 )) || return 2
   data.array.concat _bc_exts __TLS_W || return 2
   # key_share
   data.array.clear __TLS_W || return 2
@@ -340,11 +340,11 @@ __net_tls_build_client_hello() { # CLIENT_PUB OUT
   __net_tls_w_u16 32
   __net_tls_w_arr "$1" || return 2
   data.array.length __TLS_W _bc_n
-  data.array.push _bc_exts 0 51 $(( (_bc_n >> 8) & 255 )) $(( _bc_n & 255 )) || return 2
+  data.array.append _bc_exts 0 51 $(( (_bc_n >> 8) & 255 )) $(( _bc_n & 255 )) || return 2
   data.array.concat _bc_exts __TLS_W || return 2
 
   data.array.length _bc_exts _bc_n
-  data.array.push _bc_ch $(( (_bc_n >> 8) & 255 )) $(( _bc_n & 255 )) || return 2
+  data.array.append _bc_ch $(( (_bc_n >> 8) & 255 )) $(( _bc_n & 255 )) || return 2
   data.array.concat _bc_ch _bc_exts || return 2
 
   data.array.length _bc_ch _bc_n
@@ -355,7 +355,7 @@ __net_tls_build_client_hello() { # CLIENT_PUB OUT
 
 __net_tls_build_finished_msg() { # VERIFY_DATA OUT
   data.array.clear "$2" || return 2
-  data.array.push "$2" 20 0 0 32 || return 2
+  data.array.append "$2" 20 0 0 32 || return 2
   data.array.concat "$2" "$1" || return 2
 }
 
@@ -972,7 +972,7 @@ __net_tls_certificate_list() {
       TLS_ERROR='truncated certificate in TLS Certificate message'; return 1
     fi
     data.bytes.tohex _tcl_cert _tcl_hex || return 1
-    data.array.push "$_tcl_out" "$_tcl_hex" || return 2
+    data.array.append "$_tcl_out" "$_tcl_hex" || return 2
     _tcl_p=$((_tcl_p + _tcl_ext))
   done
 }
@@ -1006,7 +1006,7 @@ __net_tls_certificate_verify() {
   data.bytes.fromstr "$_tcv_s" _tcv_ctx || return 1
   data.array.clear _tcv_msg || return 2
   data.array.concat _tcv_msg _tcv_spaces _tcv_ctx || return 2
-  data.array.push _tcv_msg 0 || return 2
+  data.array.append _tcv_msg 0 || return 2
   data.array.concat _tcv_msg _tcv_th || return 2
   case $_tcv_scheme in
     2052) crypto.hash.sha256.bytes _tcv_msg _tcv_dg && crypto.sig.rsa_pss _tcv_k1 _tcv_k2 "$_tcv_sig" _tcv_dg ;;

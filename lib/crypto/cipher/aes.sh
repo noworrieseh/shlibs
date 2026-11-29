@@ -1,6 +1,6 @@
 shlibs.import data.array.isarray
 
-shlibs.import data.bytes.valid data.array.clear data.array.push
+shlibs.import data.bytes.valid data.array.clear data.array.append
 
 # crypto.cipher.aes KEY BLOCK OUT   AES-128 encryption of one 16-byte block
 #
@@ -222,6 +222,6 @@ __crypto_cipher_aes() {
     s12=$((s12 ^ rk172)); s13=$((s13 ^ rk173)); s14=$((s14 ^ rk174)); s15=$((s15 ^ rk175))
 
     data.array.clear "$_out"
-    data.array.push "$_out" \
+    data.array.append "$_out" \
         $s0 $s1 $s2 $s3 $s4 $s5 $s6 $s7 $s8 $s9 $s10 $s11 $s12 $s13 $s14 $s15
 }

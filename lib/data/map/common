@@ -69,6 +69,10 @@ __data_map_esc() {
 # multibyte character included, is 15), and the bucket is h mod 61.  Keys that differ only in their
 # middle characters share a bucket; a bucket is still searched as a whole.
 __data_map_find() {
+    # Bytes, whatever the caller's locale: json._parse stores keys with LC_ALL=C, and a later lookup in
+    # a UTF-8 locale must hash the same key the same way.  In bash 3.2 ${#s} and ${s%?} count characters
+    # in a UTF-8 locale and bytes in C, which put the same key in two different buckets.
+    local LC_ALL=C
     local __amf_k=$2 __amf_r __amf_c __amf_g __amf_h=${#2} __amf_tab __amf_id=
     __amf_r=${__amf_k%?}
     for __amf_c in "${__amf_k%"${__amf_k#?}"}" "${__amf_k#"$__amf_r"}" "${__amf_r#"${__amf_r%?}"}"; do

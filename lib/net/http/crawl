@@ -1,4 +1,4 @@
-shlibs.import data.array.local data.array.push data.array.get data.array.length data.array.clear
+shlibs.import data.array.local data.array.append data.array.get data.array.length data.array.clear
 shlibs.import data.map.local data.map.ismap data.map.get data.map.set data.map.has data.map.clear
 shlibs.import net.http.url.parts net.http.url.resolve net.http.date.format net.http.date.parse net.http.header.get
 shlibs.import net.http.robots.parse net.http.robots.allow html.links fs.file.mtime fs.file.setmtime str.lower cmd.cat
@@ -89,8 +89,8 @@ __net_http_crawl() {
     fi
 
     data.map.set __nhcw_seen "$__nhcw_start" 1
-    data.array.push __nhcw_q "$__nhcw_start"
-    data.array.push __nhcw_qd 0
+    data.array.append __nhcw_q "$__nhcw_start"
+    data.array.append __nhcw_qd 0
     __nhcw_i=0
     while :; do
         data.array.length __nhcw_q __nhcw_n
@@ -208,8 +208,8 @@ __net_http_crawl_get() {
             if [ "$__nhcg_unv" = 1 ]; then      # the certificate check is pending: stage it
                 __nhcw_sn=$((__nhcw_sn + 1))
                 __nhcg_w=$__nhcw_stage/$__nhcw_sn
-                data.array.push __nhcw_sf "$__nhcg_w"
-                data.array.push __nhcw_sd "$__nhcg_f"
+                data.array.append __nhcw_sf "$__nhcg_w"
+                data.array.append __nhcw_sd "$__nhcg_f"
             fi
             if [ ! -d "${__nhcg_w%/*}" ] && ! ext.fs.mkdir -p "${__nhcg_w%/*}" 2>/dev/null; then
                 __net_http_crawl_failed "cannot create directory ${__nhcg_w%/*}"
@@ -291,6 +291,6 @@ __net_http_crawl_queue() {
     __nhcq_u=$__nhcq_s://$__nhcq_hh$__nhcq_path
     ! data.map.has __nhcw_seen "$__nhcq_u" || return 0
     data.map.set __nhcw_seen "$__nhcq_u" 1
-    data.array.push __nhcw_q "$__nhcq_u"
-    data.array.push __nhcw_qd "$3"
+    data.array.append __nhcw_q "$__nhcq_u"
+    data.array.append __nhcw_qd "$3"
 }

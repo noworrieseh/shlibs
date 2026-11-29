@@ -1,7 +1,7 @@
 shlibs.import data.array.isarray
 shlibs.import version._common
 shlibs.import data.array.clear
-shlibs.import data.array.push
+shlibs.import data.array.append
 
 # version.parts VERSION ARRAY   the numbers of VERSION into the data.array.* array ARRAY (must exist,
 # replaced), without leading zeros and padded to at least three: 4.3 -> (4 3 0), 1.2.3.4-rc ->
@@ -18,7 +18,7 @@ __version_parts() {
     data.array.clear "$2"
     __vpa_p=$__vpa_p.
     while [ -n "$__vpa_p" ]; do
-        data.array.push "$2" "${__vpa_p%%.*}"
+        data.array.append "$2" "${__vpa_p%%.*}"
         __vpa_p=${__vpa_p#*.}
     done
     return 0

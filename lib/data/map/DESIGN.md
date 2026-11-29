@@ -75,7 +75,10 @@ in that bucket's table by pattern matching (`case $tab in *"$RS$key$US"*`, then
 `${tab#*"$RS$key$US"}`). It returns the item id, and the bucket, escaped key and table that `set`
 and `delete` need, through variables its caller names. `keys`, `values`, `print`, `copy`, `clear` and
 `readonly` go through the ids 0 to `NAME__n - 1` (skipping deleted ones) and the bucket list, never
-through the tables, so they list keys in the order they were added. Keys and values are copied
+through the tables, so they list keys in the order they were added. The hash runs with `local LC_ALL=C`:
+`json.parse` stores its keys in the C locale, and a later lookup in a UTF-8 locale must hash the same
+bytes (in bash 3.2 `${#s}` and `${s%?}` count characters there, which put a key like `clé` in a different
+bucket). The extra `local` costs a few microseconds per find. Keys and values are copied
 between variables, never put in `eval` text: the names that are eval'd are made of NAME, bucket
 numbers and ids. Working values are `local`s, each function's with a prefix of its own; the only
 globals are the constants `__as_GS`, `__as_RS`, `__as_US` and `__as_nl`, set when `common` is loaded.
@@ -205,7 +208,7 @@ entry, `iter` + `next` until it returns 1:
 | `data.map.keys` + `data.map.get` per key | 113 |
 
 `iter` for the same reason builds `ITER__keys` with one native assignment instead of
-`data.array.isarray`, `global`, `push` and `length`: 249 us for 50 keys became 69 (bash 5.3), 166 became
+`data.array.isarray`, `global`, `append` and `length`: 249 us for 50 keys became 69 (bash 5.3), 166 became
 36 (zsh). `ITER__keys` is a name `iter` owns, so an old list is unset rather than checked, and the list is a
 native array (AGENTS.md: native arrays only with a measured reason, recorded here). `next` calls
 `data.map.ismap` only for a key that is missing, to tell a deleted key (skip it) from a map that is

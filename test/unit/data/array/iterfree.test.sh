@@ -42,6 +42,6 @@ test_bad_arguments() {
 
 # the cursor has to be made again for every call, so this times iter and iterfree together
 test_perf() {
-    data.array.global P; i=0; while [ "$i" -lt 10 ]; do data.array.push P "v$i"; i=$((i + 1)); done
+    data.array.global P; i=0; while [ "$i" -lt 10 ]; do data.array.append P "v$i"; i=$((i + 1)); done
     assert_perf 250 50 'data.array.iter P FRE; data.array.iterfree FRE' 'iter and iterfree'
 }

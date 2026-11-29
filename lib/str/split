@@ -1,6 +1,6 @@
 shlibs.import data.array.isarray
 
-shlibs.import data.array.clear data.array.push data.array.local data.array.length data.array.get_fast
+shlibs.import data.array.clear data.array.append data.array.local data.array.length data.array.get_fast
 shlibs.import shlibs.optionenable shlibs.optiondone
 
 # str.split STRING DELIMITER [ARRAYVAR]
@@ -54,7 +54,7 @@ __str_split() {
             esac
         done
         set -- "$@" "$__sps_rest"
-        if [ -n "$__ssm_a" ]; then data.array.push "$__ssm_a" "$@"; else printf '%s\n' "$@"; fi
+        if [ -n "$__ssm_a" ]; then data.array.append "$__ssm_a" "$@"; else printf '%s\n' "$@"; fi
         return 0
     fi
     # C: the first character of DELIMITER that is not a space or a tab (a newline counts); PRE the
@@ -89,7 +89,7 @@ __str_split() {
         if [ -z "$__ssm_pre$__ssm_t" ]; then
             # DELIMITER is a newline: every line is a part
             while IFS= read -r __sps_f; do
-                if [ -n "$__ssm_a" ]; then data.array.push "$__ssm_a" "$__sps_f"; else printf '%s\n' "$__sps_f"; fi
+                if [ -n "$__ssm_a" ]; then data.array.append "$__ssm_a" "$__sps_f"; else printf '%s\n' "$__sps_f"; fi
             done <<EOF
 $1
 EOF
@@ -113,7 +113,7 @@ EOF
     shlibs.optiondone
     if [ -z "$__ssm_pre$__ssm_t" ]; then
         if [ -n "$__ssm_a" ]; then
-            data.array.push "$__ssm_a" "$@"
+            data.array.append "$__ssm_a" "$@"
         else
             printf '%s\n' "$@"
         fi
@@ -123,7 +123,7 @@ EOF
     # every function call, so calling the merge helpers with thousands of fragments in "$@" was
     # quadratic again (4000 parts at "::": 6.2 s)
     data.array.local __sps_fr
-    data.array.push __sps_fr "$@"
+    data.array.append __sps_fr "$@"
     set --
     data.array.length __sps_fr __sps_n
     while [ "$__sps_i" -lt "$__sps_n" ]; do
@@ -136,7 +136,7 @@ EOF
 
 # __str_split_emit PART   one part: pushed onto the array __ssm_a, or printed when there is none.
 __str_split_emit() {
-    if [ -n "$__ssm_a" ]; then data.array.push "$__ssm_a" "$1"; else printf '%s\n' "$1"; fi
+    if [ -n "$__ssm_a" ]; then data.array.append "$__ssm_a" "$1"; else printf '%s\n' "$1"; fi
 }
 
 # The merge, fed one fragment at a time.  DELIMITER is PRE C T (__ssm_pre, __ssm_c, __ssm_t).

@@ -1,6 +1,6 @@
 shlibs.import data.array.isarray
 shlibs.import data.array.clear
-shlibs.import data.array.push
+shlibs.import data.array.append
 shlibs.import ext.fs.find
 
 # fs.file.find [-t f|d|l] [-n NAME] DIR ARRAY
@@ -36,7 +36,7 @@ __fs_file_find() {
     data.array.clear "$__ffd_v"
     if [ -n "$__ffd_out" ]; then
         while IFS= read -r __ffd_l; do
-            data.array.push "$__ffd_v" "$__ffd_l"
+            data.array.append "$__ffd_v" "$__ffd_l"
         done <<__FILE_FIND_EOF__
 $__ffd_out
 __FILE_FIND_EOF__

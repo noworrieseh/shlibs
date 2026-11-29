@@ -1,27 +1,27 @@
-# import: ext.cp.copy
+# import: ext.cp.fscopy
 
 test_copies_plain_and_with_p() {
     printf data > "$TEST_DIR/a"
-    ext.cp.copy "$TEST_DIR/a" "$TEST_DIR/b"; _a=$?
-    ext.cp.copy -p "$TEST_DIR/a" "$TEST_DIR/c"; _b=$?
+    ext.cp.fscopy "$TEST_DIR/a" "$TEST_DIR/b"; _a=$?
+    ext.cp.fscopy -p "$TEST_DIR/a" "$TEST_DIR/c"; _b=$?
     assert_eq 00 "$_a$_b"; assert_eq data "$(cat "$TEST_DIR/c")"
 }
 
 test_a_failing_cp_is_3_no_cp_is_1() {
-    ext.cp.copy "$TEST_DIR/none" "$TEST_DIR/x" 2>/dev/null; _a=$?
+    ext.cp.fscopy "$TEST_DIR/none" "$TEST_DIR/x" 2>/dev/null; _a=$?
     mkdir -p "$TEST_DIR/empty"; _p=$PATH; PATH=$TEST_DIR/empty
-    ext.cp.copy a b; _b=$?
+    ext.cp.fscopy a b; _b=$?
     PATH=$_p
     assert_eq 31 "$_a$_b"
 }
 
 test_status_2_for_a_wrong_argument_count() {
-    ext.cp.copy a; _a=$?
-    ext.cp.copy -p a; _b=$?
+    ext.cp.fscopy a; _a=$?
+    ext.cp.fscopy -p a; _b=$?
     assert_eq 22 "$_a$_b"
 }
 
 test_perf() {
     : > "$TEST_DIR/p"
-    assert_perf 12000 30 'ext.cp.copy "$TEST_DIR/p" "$TEST_DIR/q"'
+    assert_perf 12000 30 'ext.cp.fscopy "$TEST_DIR/p" "$TEST_DIR/q"'
 }

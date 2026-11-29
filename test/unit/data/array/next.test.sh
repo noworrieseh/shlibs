@@ -75,13 +75,13 @@ test_loop_runs_in_the_current_shell() {
 }
 
 # the array is read live: its length is looked at on every call
-test_element_pushed_during_the_walk_is_visited() {
+test_element_appended_during_the_walk_is_visited() {
     data.array.global A a b
     n=0
     data.array.iter A CUR
     while data.array.next CUR i v; do
         n=$((n + 1))
-        [ "$n" -ne 1 ] || data.array.push A c
+        [ "$n" -ne 1 ] || data.array.append A c
     done
     assert_eq 3 "$n"
 }
@@ -181,7 +181,7 @@ test_works_when_ksh_arrays_is_set() {
 # One call: 59 us in bash 5.3, 49 in bash 3.2, 38 in zsh, 45 in dash (measured).  The array is longer
 # than the calls timed, so the cursor does not run out.
 test_perf() {
-    data.array.global P; i=0; while [ "$i" -lt 1000 ]; do data.array.push P "v$i"; i=$((i + 1)); done
+    data.array.global P; i=0; while [ "$i" -lt 1000 ]; do data.array.append P "v$i"; i=$((i + 1)); done
     data.array.iter P CUR
     assert_perf 250 100 'data.array.next CUR i v' 'next'
 }

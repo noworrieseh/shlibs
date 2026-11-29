@@ -91,7 +91,7 @@ whose `optionuse extglob` round trip cost more than the loop), and `abspath` now
 
 `path/__init__` imports `normpath` first; every module also imports what it uses at the top of its file.
 
-The zsh component stack is the one native array here: a version using `data.array.push`/`get`/`pop`/`join`
+The zsh component stack is the one native array here: a version using `data.array.append`/`get`/`remove_at`/`join`
 measured 397 µs/call in zsh against 80 µs/call for `${(s:/:)}` with a native stack (the portable string
 loop measured 119 µs/call in the same zsh), so the native fast path stays.
 

@@ -1,45 +1,26 @@
+shlibs.import ext.bytes.copyrun
 
-# ext.python3.copy [-p] SOURCE DEST   what `cp [-p] -- SOURCE DEST` does for a plain file: DEST is made with SOURCE's permission bits (less the
-# umask) or truncated, the bytes are copied, into DEST when that is a directory.  With -p the permission bits, the times
-# and, where allowed, the owner are copied too.  The topic function has checked the arguments.
+# ext.python3.copy COUNT GOTVAR   one read of at most COUNT bytes from standard input (the caller redirects it:
+# ext.python3.copy 4096 got <&"$fd" >>"$file"), written raw, NULs included, to standard output, and the number of
+# bytes that came in GOTVAR (0 at the end of the data).  COUNT is a whole number above 0, checked by
+# ext.bytes.copy, the one caller.  python3's os.read makes one read(2), so nothing past COUNT bytes is taken
+# from a pipe, FIFO or socket.  The count is reported on standard error and read by ext.bytes.copyrun.  One
+# python3 and one subshell per call, about 40 ms on macOS.
 #
-# Not -a, not a directory or a special file as SOURCE (status 1, so the next tool answers).
-#
-# Status 0; 1 when python3 is missing, fails or is asked for more than it does; 2 for a wrong argument count; 3 when
-# the copy failed.
+# Status 0; 1 when python3 is missing or its report cannot be read (GOTVAR is then empty); 2 for a wrong
+# argument count.
 __ext_python3_copy() {
-    local __epc_p=0
-    case ${1:-} in
-        -p) __epc_p=1; shift ;;
-        -a) return 1 ;;
-    esac
     [ $# -eq 2 ] || return 2
-    command -v python3 >/dev/null 2>&1 || return 1
-    command python3 -I -W ignore -c '
-import os, shutil, stat, sys
-p, s, d = sys.argv[1] == "1", sys.argv[2], sys.argv[3]
-try: a = os.stat(s)
-except OSError: sys.exit(3)
-if not stat.S_ISREG(a.st_mode): sys.exit(4)
-if os.path.isdir(d):
-    d = os.path.join(d.rstrip("/") or "/", os.path.basename(s.rstrip("/")))
-try:
-    b = os.stat(d)
-    if (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino): sys.exit(3)
-except OSError: pass
-try:
-    with open(s, "rb") as i:
-        fd = os.open(d, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, stat.S_IMODE(a.st_mode))
-        with os.fdopen(fd, "wb") as o: shutil.copyfileobj(i, o, 65536)
-    if p:
-        try: os.chown(d, a.st_uid, a.st_gid)
-        except OSError: pass
-        os.chmod(d, stat.S_IMODE(a.st_mode))
-        os.utime(d, ns=(a.st_atime_ns, a.st_mtime_ns))
-except OSError: sys.exit(3)' "$__epc_p" "$1" "$2" 2>/dev/null
-    case $? in
-        0) return 0 ;;
-        3) return 3 ;;
-    esac
-    return 1
+    if ! command -v python3 >/dev/null 2>&1; then
+        eval "$2="
+        return 1
+    fi
+    __ext_bytes_copyrun "$2" python3 -I -c '
+import os, sys
+b = os.read(0, int(sys.argv[1]))
+n = 0
+while n < len(b):
+    n += os.write(1, b[n:])
+sys.stderr.write("%d bytes\n" % len(b))
+' "$1"
 }

@@ -52,7 +52,7 @@ y" "$v"
 test_arrays_are_independent() {
     data.array.declare a 1 2
     data.array.declare b 3
-    data.array.push a 9
+    data.array.append a 9
     assert_eq "1|2|9|" "$(contents a)"
     assert_eq "3|" "$(contents b)"
 }

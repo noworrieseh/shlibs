@@ -32,16 +32,16 @@ tc() {
         data.map.get DOCOPT_TYPE "$_tc_k" _tc_t
         if [ "$_tc_t" = list ]; then
             data.map.get DOCOPT "$_tc_k,#" _tc_c
-            data.array.push _tc_lines "$_tc_k,#	list	$_tc_c"
+            data.array.append _tc_lines "$_tc_k,#	list	$_tc_c"
             _tc_j=0
             while [ "$_tc_j" -lt "$_tc_c" ]; do
                 data.map.get DOCOPT "$_tc_k,$_tc_j" _tc_v
-                data.array.push _tc_lines "$_tc_k,$_tc_j	list	$_tc_v"
+                data.array.append _tc_lines "$_tc_k,$_tc_j	list	$_tc_v"
                 _tc_j=$((_tc_j + 1))
             done
         else
             data.map.get DOCOPT "$_tc_k" _tc_v
-            data.array.push _tc_lines "$_tc_k	$_tc_t	$_tc_v"
+            data.array.append _tc_lines "$_tc_k	$_tc_t	$_tc_v"
         fi
         _tc_i=$((_tc_i + 1))
     done

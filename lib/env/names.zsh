@@ -1,6 +1,6 @@
 shlibs.import data.array.isarray
 shlibs.import data.array.clear data.array.local
-shlibs.import data.array.push
+shlibs.import data.array.append
 
 # env.names for zsh: see the default.  $parameters (zsh/parameter) maps each name to its type; the
 # exported ones contain "export".  (o) sorts the names.
@@ -13,5 +13,5 @@ __env_names() {
     __enm_n=( ${(ko)parameters[(R)*export*]} )
     data.array.clear "$1"
     (( ${#__enm_n} )) || return 0
-    data.array.push "$1" "${__enm_n[@]}"
+    data.array.append "$1" "${__enm_n[@]}"
 }

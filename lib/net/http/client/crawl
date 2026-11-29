@@ -1,4 +1,4 @@
-shlibs.import data.array.local data.array.isarray data.array.global data.array.clear data.array.push
+shlibs.import data.array.local data.array.isarray data.array.global data.array.clear data.array.append
 shlibs.import data.array.get data.array.length data.map.local data.map.global data.map.set data.map.get
 shlibs.import net.http.crawl net.http.client.fetch net.http.client.cleanup net.http.client.verify net.http.client.close
 
@@ -33,8 +33,8 @@ __net_http_client_crawl() {
             -l|-c|-P|-A|-v)
                 [ $# -ge 2 ] || { printf 'net.http.client.crawl: %s needs an argument\n' "$1" >&2; return 2; }
                 [ "$1" != -A ] || __nhcc_agent=$2
-                data.array.push __nhcc_opts "$1" "$2"; shift 2 ;;
-            -N|-p|-n|-R) data.array.push __nhcc_opts "$1"; shift ;;
+                data.array.append __nhcc_opts "$1" "$2"; shift 2 ;;
+            -N|-p|-n|-R) data.array.append __nhcc_opts "$1"; shift ;;
             --) shift; break ;;
             -*) printf 'net.http.client.crawl: unknown option: %s\n' "$1" >&2; return 2 ;;
             *) break ;;
@@ -45,8 +45,8 @@ __net_http_client_crawl() {
     shift
     [ "${1-}" != -- ] || shift
     data.array.clear __net_http_client_crawl_fo
-    data.array.push __net_http_client_crawl_fo -K
-    [ $# -eq 0 ] || data.array.push __net_http_client_crawl_fo "$@"
+    data.array.append __net_http_client_crawl_fo -K
+    [ $# -eq 0 ] || data.array.append __net_http_client_crawl_fo "$@"
     set -- -r "${__nhcc_agent:-Wget}"
     data.array.length __nhcc_opts __nhcc_rc
     while [ "$__nhcc_n" -lt "$__nhcc_rc" ]; do
@@ -70,7 +70,7 @@ __net_http_client_crawl() {
     data.map.get __nhcc_res failed HTTP_CRAWL_FAILED
     data.map.get __nhcc_res failures __nhcc_v
     while IFS= read -r __nhcc_a; do
-        [ -z "$__nhcc_a" ] || data.array.push HTTP_CRAWL_FAILURES "$__nhcc_a"
+        [ -z "$__nhcc_a" ] || data.array.append HTTP_CRAWL_FAILURES "$__nhcc_a"
     done <<__HTTP_EOF__
 $__nhcc_v
 __HTTP_EOF__

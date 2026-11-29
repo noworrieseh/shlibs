@@ -1,5 +1,5 @@
 shlibs.import data.array.isarray data.array.global
-shlibs.import data.array.push
+shlibs.import data.array.append
 shlibs.import data.array.length
 shlibs.import data.array.get
 shlibs.import data.array.clear
@@ -10,7 +10,7 @@ for __shlibs_arr in __fs_file_cleanup_paths; do
     data.array.isarray "$__shlibs_arr" || data.array.global "$__shlibs_arr"
 done
 unset __shlibs_arr
-# The paths to remove: one array for the shell, made when the module is first loaded (data.array.push
+# The paths to remove: one array for the shell, made when the module is first loaded (data.array.append
 # needs an existing array).
 data.array.clear __fs_file_cleanup_paths
 
@@ -35,8 +35,8 @@ __fs_file_cleanup() {
     done
     for __fcl_p in "$@"; do
         case $__fcl_p in
-            /*) data.array.push __fs_file_cleanup_paths "$__fcl_p" ;;
-            *)  data.array.push __fs_file_cleanup_paths "$PWD/$__fcl_p" ;;
+            /*) data.array.append __fs_file_cleanup_paths "$__fcl_p" ;;
+            *)  data.array.append __fs_file_cleanup_paths "$PWD/$__fcl_p" ;;
         esac
     done
     unset __fcl_p

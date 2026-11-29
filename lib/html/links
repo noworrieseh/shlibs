@@ -1,6 +1,6 @@
 shlibs.import data.array.isarray
 
-shlibs.import data.array.clear data.array.push str.trim str.ltrim ext.text.tagsplit
+shlibs.import data.array.clear data.array.append str.trim str.ltrim ext.text.tagsplit
 
 # html.links FILE ARRAY [BASEVAR]   the links in the HTML file FILE: the value of every href and src
 # attribute, in document order, into ARRAY (must exist, replaced), with the entities &amp; &lt; &gt;
@@ -100,7 +100,7 @@ __html_l_parse() {
                 if [ "$__html_l_hasbase" = 0 ]; then
                     __html_l_base=$__html_l_av __html_l_hasbase=1
                 fi ;;
-            *) data.array.push "$__html_l_arr" "$__html_l_av" ;;
+            *) data.array.append "$__html_l_arr" "$__html_l_av" ;;
         esac
     done
 }

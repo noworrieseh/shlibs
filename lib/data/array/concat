@@ -1,7 +1,7 @@
 shlibs.import data.array.isarray
 shlibs.import data.array.length
 shlibs.import data.array.get
-shlibs.import data.array.push
+shlibs.import data.array.append
 
 # data.array.concat NAME ARRAY...  append the elements of ARRAY... to NAME, in order.  NAME and every
 # source must be arrays (data.array.clear NAME first to replace); NAME may also be one of the sources.
@@ -17,7 +17,7 @@ __data_array_concat() {
         __adc_i=0
         while [ "$__adc_i" -lt "$__adc_n" ]; do
             data.array.get "$__adc_src" "$__adc_i" __adc_v || return 2
-            data.array.push "$__adc_dst" "$__adc_v" || return 2
+            data.array.append "$__adc_dst" "$__adc_v" || return 2
             __adc_i=$((__adc_i + 1))
         done
     done

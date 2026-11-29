@@ -1,0 +1,18 @@
+shlibs.import data.array.isarray
+
+# Portable default: see declare.
+# data.array.append NAME VALUE...   add VALUE... to the end of NAME, in the order given.
+# Status 2 for a bad NAME or one that is not an array; appending nothing changes nothing.
+__data_array_append() {
+    [ $# -ge 1 ] || return 2
+    data.array.isarray "$1" || return 2
+    local __ara_name=$1 __ara_n
+    shift
+    eval "__ara_n=\${${__ara_name}__a_n:-0}"
+    while [ $# -gt 0 ]; do
+        eval "${__ara_name}__a_$__ara_n=\$1"
+        __ara_n=$((__ara_n + 1))
+        shift
+    done
+    eval "${__ara_name}__a_n=$__ara_n"
+}

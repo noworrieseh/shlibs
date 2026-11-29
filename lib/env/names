@@ -1,6 +1,6 @@
 shlibs.import data.array.isarray
 shlibs.import data.array.clear
-shlibs.import data.array.push
+shlibs.import data.array.append
 
 # env.names ARRAY   the names of the exported variables into the data.array.* array ARRAY
 # (must exist, emptied first): what a command started now would find in its environment.
@@ -35,5 +35,5 @@ __ENV_NAMES_EOF__
     set -- "$__enm_a" "$@"
     unset __enm_a __enm_out __enm_l
     [ $# -gt 1 ] || return 0
-    data.array.push "$@"
+    data.array.append "$@"
 }

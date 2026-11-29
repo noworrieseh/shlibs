@@ -1,7 +1,7 @@
 shlibs.import data.array.isarray
 
 shlibs.import data.array.clear
-shlibs.import data.array.push
+shlibs.import data.array.append
 
 # data.list.list DST [VALUE...]   make DST (must exist, replaced) hold VALUEs in order.
 __data_list_list() {
@@ -10,6 +10,6 @@ __data_list_list() {
     __data_list_list_dst=$1
     shift
     data.array.clear "$__data_list_list_dst" || return $?
-    [ $# -gt 0 ] && data.array.push "$__data_list_list_dst" "$@"
+    [ $# -gt 0 ] && data.array.append "$__data_list_list_dst" "$@"
     return 0
 }

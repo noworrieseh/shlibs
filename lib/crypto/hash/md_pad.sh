@@ -9,9 +9,9 @@ shlibs.import data.array.isarray
 # (crypto.hash.sha256.final): the zeros still fill ARRAYVAR's own last block, and only the length field
 # says TOTALBYTES (its length is TOTALBYTES mod BLOCK, so the two agree).  Status 0; 2 for bad arguments.
 #
-# sh: no native arrays, so the array is edited in place through data.array.length / push.  Push takes
+# sh: no native arrays, so the array is edited in place through data.array.length / append.  Append takes
 # all the zero bytes in one call, instead of one call per byte.
-shlibs.import data.array.length data.array.push str.isdigit
+shlibs.import data.array.length data.array.append str.isdigit
 
 __crypto_hash_md_pad() {
     data.array.isarray "$1" || return 2
@@ -29,7 +29,7 @@ __crypto_hash_md_pad() {
         __chp_v=${4#"${4%%[!0]*}"}
         __chp_bits=$(( ${__chp_v:-0} * 8 ))
     fi
-    data.array.push "$1" 128 || return 2
+    data.array.append "$1" 128 || return 2
 
     data.array.length "$1" __chp_n || return 2
     __chp_zeros=
@@ -37,15 +37,15 @@ __crypto_hash_md_pad() {
         __chp_zeros="${__chp_zeros} 0"
         __chp_n=$((__chp_n + 1))
     done
-    [ -z "$__chp_zeros" ] || data.array.push "$1" ${__chp_zeros# } || return 2
+    [ -z "$__chp_zeros" ] || data.array.append "$1" ${__chp_zeros# } || return 2
 
     if [ $__chp_lenbytes -eq 16 ]; then
-        data.array.push "$1" 0 0 0 0 0 0 0 0 || return 2
+        data.array.append "$1" 0 0 0 0 0 0 0 0 || return 2
     fi
     __chp_i=56
     while [ $__chp_i -ge 0 ]; do
         __chp_v=$((__chp_bits >> __chp_i & 255))
-        data.array.push "$1" "$__chp_v" || return 2
+        data.array.append "$1" "$__chp_v" || return 2
         __chp_i=$((__chp_i - 8))
     done
     return 0

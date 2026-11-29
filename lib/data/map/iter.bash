@@ -8,7 +8,7 @@ if shlibs.bashbefore 4 3; then return 1; fi
 # and ITER="NAME POS COUNT" says where the walk is.  data.map.next skips a key that has been deleted
 # since; keys added since are not visited.  The order is the map's own (hash) order, as for keys.
 #
-# The key list is built with one native assignment instead of data.array.isarray, global, push and length,
+# The key list is built with one native assignment instead of data.array.isarray, global, append and length,
 # which check their arguments and cost about 200 us together in bash 5.3 (data.map.iter then took 250
 # us for 50 keys, now see "Cursors" in DESIGN.md): ITER__keys is a name this function owns, so an
 # old list is simply unset.  A nested loop pays this once per outer entry.

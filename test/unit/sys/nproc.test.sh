@@ -24,13 +24,22 @@ test_falls_through_a_failing_tool() {
 }
 
 test_no_method_gives_1_status_1() {
+    # Every provider must decline: the shell functions cover the commands the topic calls by name,
+    # python3 is called with `command` (which skips functions), and procfs reads /proc directly.
     getconf() { return 1; }
     nproc()   { return 1; }
     sysctl()  { return 1; }
     grep()    { return 1; }
+    __ext_procfs_avail() { return 1; }
+    mkdir -p "$TEST_DIR/bin"
+    printf '#!/bin/sh\nexit 1\n' > "$TEST_DIR/bin/python3"
+    chmod +x "$TEST_DIR/bin/python3"
+    _p=$PATH; PATH=$TEST_DIR/bin
     unset __sys_nproc_v
     sys.nproc _v
-    assert_eq 1 "$?"
+    _rc=$?
+    PATH=$_p
+    assert_eq 1 "$_rc"
     assert_eq 1 "$_v"
 }
 

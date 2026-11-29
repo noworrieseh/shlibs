@@ -1,6 +1,6 @@
 shlibs.import data.array.isarray
 shlibs.import data.array.clear
-shlibs.import data.array.push
+shlibs.import data.array.append
 
 # fs.file.lines FILE ARRAY
 #
@@ -8,7 +8,7 @@ shlibs.import data.array.push
 # their newlines; a last line with no newline is kept, an empty file gives an empty data.array.
 # Status 0; 1 for an empty FILE name, a missing or unreadable file, or a directory; 2 for a bad ARRAY.
 #
-# Portable default (bash 3, zsh, sh): a read loop with one data.array.push per line.  bash 4 uses mapfile
+# Portable default (bash 3, zsh, sh): a read loop with one data.array.append per line.  bash 4 uses mapfile
 # (lines.bash).
 __fs_file_lines() {
     data.array.isarray "$2" || return 2
@@ -27,7 +27,7 @@ __fs_file_lines() {
 
 __fs_file_lines_fd() {
     while IFS= read -r __fln_l || [ -n "$__fln_l" ]; do
-        data.array.push "$1" "$__fln_l"
+        data.array.append "$1" "$__fln_l"
     done
     unset __fln_l
 }

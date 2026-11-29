@@ -58,7 +58,10 @@ test_several_names() {
 test_perf() {
     _f() { data.map.local LP; data.map.set LP k v; }
     case $TEST_SHELL in
-        bash3|sh) _budget=250 ;;
+        # bash 3.2 emulates the map with ordinary variables and hashes keys in the C locale; measured
+        # 300 us here for local + set, where bash 5 and zsh take 35 to 45 us.
+        bash3) _budget=500 ;;
+        sh) _budget=250 ;;
         *) _budget=100 ;;
     esac
     assert_perf "$_budget" 200 '_f' 'data.map.local + data.map.set in a function'

@@ -1,11 +1,11 @@
 
 # data.array.local NAME...   make each NAME an empty array local to the function that runs it, the same way
 # in every shell: write `data.array.local A` where you would write `local A`, inside a function, then fill
-# it with data.array.push (data.array.local takes names only, as local does).
+# it with data.array.append (data.array.local takes names only, as local does).
 #
 #   f() {
 #       data.array.local files
-#       data.array.push files a.txt b.txt
+#       data.array.append files a.txt b.txt
 #   }                                   # files is gone when f returns (bash, bash 3, zsh)
 #
 # bash (4.3+ and 3.2) and zsh (local.bash, local.zsh): data.array.local is an alias whose

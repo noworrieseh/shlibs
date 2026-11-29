@@ -8,7 +8,7 @@ shlibs.import data.array.isarray
 # scalars (__GC_*); expressions are built once in __crypto_aead_gcm_init and run with one eval per
 # GHASH bit (128 evals per block) or one eval per AES round.  crypto.cipher.aes supplies the S-box.
 
-shlibs.import crypto.cipher.aes data.bytes.valid data.array.clear data.array.push
+shlibs.import crypto.cipher.aes data.bytes.valid data.array.clear data.array.append
 
 # The generated expressions.  Each is a string of semicolon-separated assignments; dash has no comma
 # operator, so an eval is the only way to apply a whole step with one command.
@@ -85,8 +85,8 @@ __crypto_aead_gcm_init() {
         __GCM_CRYPT_OPEN="$__GCM_CRYPT_OPEN __GC_X$__gi_j=$__gi_arg; __GC_OUT$__gi_j=\$(( $__gi_arg ^ __GC_O$__gi_j ));"
         __gi_j=$((__gi_j + 1))
     done
-    __GCM_PUSH_OUT='data.array.push "$__gc_outn"'
-    __GCM_PUSH_TAG='data.array.clear "$__gc_tagn"; data.array.push "$__gc_tagn"'
+    __GCM_PUSH_OUT='data.array.append "$__gc_outn"'
+    __GCM_PUSH_TAG='data.array.clear "$__gc_tagn"; data.array.append "$__gc_tagn"'
     __gi_j=0
     while [ $__gi_j -lt 16 ]; do
         __GCM_PUSH_OUT="$__GCM_PUSH_OUT \"\$__GC_OUT$__gi_j\""
@@ -340,7 +340,7 @@ __crypto_aead_gcm_core() {
             eval "__GC_X$__gc_i=0"
             __gc_i=$((__gc_i + 1))
         done
-        __gc_cmd='data.array.push "$__gc_outn"'
+        __gc_cmd='data.array.append "$__gc_outn"'
         __gc_i=0
         while [ $__gc_i -lt $__gc_r ]; do
             __gc_cmd="$__gc_cmd \"\$__GC_OUT$__gc_i\""

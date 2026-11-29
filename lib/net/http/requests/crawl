@@ -1,5 +1,5 @@
 
-shlibs.import data.array.local data.array.push data.array.get data.array.length
+shlibs.import data.array.local data.array.append data.array.get data.array.length
 shlibs.import data.map.get data.map.set data.map.local data.map.undeclare net.http.crawl net.http.requests._core net.http.requests.session
 shlibs.import net.http.requests.close net.http.requests.verify net.http.requests.get
 
@@ -23,8 +23,8 @@ __net_http_requests_crawl() {
             -l|-c|-P|-A|-v|-r)
                 [ $# -ge 2 ] || return 2
                 [ "$1" != -r ] || __nrq_crw_rt=1
-                data.array.push __nrq_crw_co "$1" "$2"; shift 2 ;;
-            -N|-p|-n|-R) data.array.push __nrq_crw_co "$1"; shift ;;
+                data.array.append __nrq_crw_co "$1" "$2"; shift 2 ;;
+            -N|-p|-n|-R) data.array.append __nrq_crw_co "$1"; shift ;;
             -*) return 2 ;;
             *) break ;;
         esac
@@ -35,7 +35,7 @@ __net_http_requests_crawl() {
     if [ $# -gt 0 ]; then
         [ "$1" = -- ] && [ -z "$__nrq_crw_s" ] || return 2      # SESSION_OPTIONs are for a session of its own
         shift
-        while [ $# -gt 0 ]; do data.array.push __nrq_crw_so "$1"; shift; done
+        while [ $# -gt 0 ]; do data.array.append __nrq_crw_so "$1"; shift; done
     fi
     if [ -n "$__nrq_crw_s" ]; then
         __net_http_requests_istype "$__nrq_crw_s" session || return 2

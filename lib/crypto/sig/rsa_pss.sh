@@ -27,7 +27,7 @@ __crypto_sig_mgf1_sha256() {
     [ "$__mg_n" -lt "$__mg_needed" ] || break
     data.array.clear __mg_msg || return 2
     data.array.concat __mg_msg "$__mg_seed" || return 2
-    data.array.push __mg_msg $(((__mg_counter >> 24) & 255)) $(((__mg_counter >> 16) & 255)) \
+    data.array.append __mg_msg $(((__mg_counter >> 24) & 255)) $(((__mg_counter >> 16) & 255)) \
       $(((__mg_counter >> 8) & 255)) $((__mg_counter & 255)) || return 2
     __crypto_sig_sha256 __mg_msg __mg_digest || return 1
     data.array.length __mg_digest __mg_take || return 2
@@ -70,7 +70,7 @@ __crypto_sig_rsa_pss() { # N E SIGNATURE DIGEST
   while [ "$__ps_i" -lt "$__ps_dblen" ]; do
     data.array.get __ps_masked "$__ps_i" __ps_v || return 2
     data.array.get __ps_mask "$__ps_i" __ps_j || return 2
-    data.array.push __ps_db $((__ps_v ^ __ps_j)) || return 2
+    data.array.append __ps_db $((__ps_v ^ __ps_j)) || return 2
     __ps_i=$((__ps_i + 1))
   done
   __ps_unused=$((8 * __ps_emlen - __ps_embits))

@@ -111,12 +111,12 @@ _docopt_cli_sorted_keys() {
             data.map.get DOCOPT "$name,#" count
             j=0
             while [ "$j" -lt "$count" ]; do
-                data.array.push __docopt_plain "$name,$j"
+                data.array.append __docopt_plain "$name,$j"
                 j=$((j + 1))
             done
-            data.array.push __docopt_counts "$name,#"
+            data.array.append __docopt_counts "$name,#"
         else
-            data.array.push __docopt_plain "$name"
+            data.array.append __docopt_plain "$name"
         fi
         i=$((i + 1))
     done
@@ -127,14 +127,14 @@ _docopt_cli_sorted_keys() {
     i=0
     while [ "$i" -lt "$n" ]; do
         data.array.get __docopt_plain "$i" name
-        data.array.push _DOCOPT_SORTED_KEYS "$name"
+        data.array.append _DOCOPT_SORTED_KEYS "$name"
         i=$((i + 1))
     done
     data.array.length __docopt_counts n
     i=0
     while [ "$i" -lt "$n" ]; do
         data.array.get __docopt_counts "$i" name
-        data.array.push _DOCOPT_SORTED_KEYS "$name"
+        data.array.append _DOCOPT_SORTED_KEYS "$name"
         i=$((i + 1))
     done
 }

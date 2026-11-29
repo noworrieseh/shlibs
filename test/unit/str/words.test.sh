@@ -46,7 +46,7 @@ test_the_result_is_an_array_array() {
     str.words "x y z" w
     data.array.get w 2 v
     assert_eq z "$v"
-    data.array.push w extra
+    data.array.append w extra
     assert_eq "x|y|z|extra|" "$(contents w)"
 }
 

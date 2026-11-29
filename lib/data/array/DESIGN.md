@@ -12,7 +12,7 @@ assign; without it the result is printed (a subshell costs about 750 us, an outp
 | function | meaning |
 |---|---|
 | `data.array.global NAME [VALUE...]` | create NAME, a global array, with these elements, so it outlives the function that makes it; status 1 if NAME is already taken, by an array or any other variable (`data.array.undeclare` it first, or `data.array.clear` to empty it). With `data.array.local` it is one of the only two functions that create an array. `data.array.declare` is its old name, kept for now (the same function) |
-| `data.array.local NAME...` | inside a function, make each NAME an empty array local to that function: write `data.array.local A` where you would write `local A`, then fill it with `data.array.push`. bash (4.3+ and 3.2) and zsh: the alias `data.array.local` is `local -a`, so the shell reads it as `local -a A` in your function, a real local that is gone when it returns. sh: no arrays, and an emulated array is several variables one `local` cannot cover, so there the array is global: `data.array.local` creates it with `data.array.global`, or empties it when it is already an array (a function can run it on every call); it outlives the function, and functions that call each other share an array of the same name |
+| `data.array.local NAME...` | inside a function, make each NAME an empty array local to that function: write `data.array.local A` where you would write `local A`, then fill it with `data.array.append`. bash (4.3+ and 3.2) and zsh: the alias `data.array.local` is `local -a`, so the shell reads it as `local -a A` in your function, a real local that is gone when it returns. sh: no arrays, and an emulated array is several variables one `local` cannot cover, so there the array is global: `data.array.local` creates it with `data.array.global`, or empties it when it is already an array (a function can run it on every call); it outlives the function, and functions that call each other share an array of the same name |
 | `data.array.undeclare NAME` | remove it |
 | `data.array.copy SRC DST` | copy SRC into a new array DST; status 1 when DST is taken (it is created with `data.array.global`), 2 when SRC is not an array |
 | `data.array.concat NAME SRC...` | append the elements of each SRC to NAME, in order; NAME may also be a SRC. NAME and every SRC must be arrays (status 2 otherwise; `data.array.clear NAME` first to replace) |
@@ -23,8 +23,9 @@ assign; without it the result is printed (a subshell costs about 750 us, an outp
 | `data.array.get NAME INDEX [OUTVAR]` | element at INDEX; a negative INDEX counts from the end (`-1` is the last) |
 | `data.array.set NAME INDEX VALUE` | store at INDEX; INDEX equal to the length appends |
 | `data.array.get_fast NAME INDEX [OUTVAR]` / `data.array.set_fast NAME INDEX VALUE` | `get` and `set` without their checks, for hot paths whose arguments the caller's own code made: INDEX from 0 to the length - 1 (`set_fast`: to the length, which appends), no negative INDEX; `get_fast` past the end gives an empty string with status 0. Nothing is checked: in bash an OUTVAR such as `x[$(cmd)]`, or an INDEX that is not a number, would run a command, so never pass outside text. bash (3.2 on): one `eval`; zsh: `${(P)1}`, the subscript INDEX + 1, or INDEX under `ksh_arrays` (tested with `[[ -o ]]`, cheaper than `emulate -L`); the portable default (sh) is `get`/`set` themselves (`SHLIBS_ALIAS`). Measured on macOS, us per call: get 45 → 14 (bash 5.3), 34 → 11 (zsh), 56 → 24 (bash 3.2); set 30 → 9, 20 → 9, 39 → 21. Used by lib/json/_store |
-| `data.array.push NAME VALUE...` / `data.array.pop NAME [OUTVAR]` | add or remove at the end |
-| `data.array.unshift NAME VALUE...` / `data.array.shift NAME [OUTVAR]` | add or remove at the front |
+| `data.array.append NAME VALUE...` | add VALUE... to the end of NAME, in the order given |
+| `data.array.push NAME VALUE...` / `data.array.pop NAME [OUTVAR]` | the stack pair: push VALUE... onto the front of NAME one at a time (the last VALUE is element 0, the top), and pop element 0 into OUTVAR or print it. `pop` is `shift` (`SHLIBS_ALIAS`); `push` reverses its VALUEs and prepends them in one assignment |
+| `data.array.unshift NAME VALUE...` / `data.array.shift NAME [OUTVAR]` | add VALUE... at the front in the order given (the first VALUE is element 0), or remove element 0 — the same removal as `pop` |
 | `data.array.insert_at NAME INDEX VALUE...` | insert the VALUEs, in order, before the element at INDEX; the later elements move up. INDEX equal to the length appends, a negative INDEX counts from the end (-1: before the last, as Python's `list.insert`); no VALUE changes nothing. Status 1 for an INDEX past the length or before the start (array unchanged). bash and zsh rebuild the array from two slices and the VALUEs in one assignment; the default copies each later element up, so it costs the most near the front |
 | `data.array.remove_at NAME INDEX [OUTVAR]` | remove the element at INDEX (negative counts from the end) into OUTVAR, or print it; the later elements move down one. Status 1 for an INDEX out of range (OUTVAR emptied, array unchanged). bash and zsh rebuild the array from two slices in one assignment; the default copies each later element down one variable, so it costs the most near the front |
 | `data.array.join NAME SEP [OUTVAR]` | the elements joined with SEP |
@@ -44,7 +45,7 @@ Status: 0 ok; 1 name taken (`declare`, `copy`'s DST), index out of range (`get`,
 empty); 2 bad array name, variable name or index, or a NAME that is not an array.
 
 **Every function that reads or changes an array checks `data.array.isarray` first**, as every `data.map.*`
-function checks `data.map.ismap`: `length`, `get`, `set`, `push`, `pop`, `shift`, `unshift`, `insert_at`,
+function checks `data.map.ismap`: `length`, `get`, `set`, `append`, `push`, `pop` (through `shift`), `shift`, `unshift`, `insert_at`,
 `remove_at`, `join`, `reverse`, `rmdups`, `randelement`, `sort`, `undeclare`, `clear`, `fill`, `repeat`,
 `map`, `concat` (NAME and each SRC), the SRC of `copy` and both arrays of `slice`. A scalar, a map or an unset name is refused with status 2; nothing is
 changed or printed and OUTVAR is left alone. **Only `global` (`declare`) and `local` create arrays** (and `copy`, which makes DST with `global`).
@@ -53,8 +54,8 @@ needs an array the caller already made, so a function never creates a global beh
 declare the result with `data.array.local` in the function that uses it.
 `get_fast` and `set_fast` check nothing. Before, each function only validated the name, and what a
 non-array did depended on the shell: `get s 0` on `s=hello` gave `hello` in bash, `h` (a character) in
-zsh and status 1 in sh; `push` onto a scalar turned it into an array in bash and zsh and left it alone in
-sh; `get` on a map read its key `0` in bash 5; `length`, `get`, `push`, `concat` and `slice` silently
+zsh and status 1 in sh; `append` onto a scalar turned it into an array in bash and zsh and left it alone in
+sh; `get` on a map read its key `0` in bash 5; `length`, `get`, `append`, `concat` and `slice` silently
 treated or created an unset name as an empty array, which hid typos. The check costs one `isarray` call
 instead of one `shlibs.isvarname` call (measured 7-23 us for `isarray` in the four test shells; bash
 4.0-4.3 fork on every check and 4.4 for an empty array or a non-array, see its row); hot paths use
@@ -67,11 +68,13 @@ empty strings, glob characters, `$(...)`, quotes. There are no holes: `set` beyo
 |---|---|---|
 | `NAME` (no extension) | `sh`: dash and bash in POSIX mode (ksh later) | POSIX emulation (below) |
 | `NAME.bash` | bash 4.3+ | native arrays |
-| `NAME.zsh` | zsh | native arrays, 1-based, so `get`, `set`, `shift`, `pop`, `reverse`, `rmdups`, `randelement`, `sort` are written out; for `declare`, `undeclare`, `clear`, `length`, `push`, `unshift`, `join` it sources `NAME.bash`; `concat` sources `NAME` and sets `noksharrays` locally |
-
+| `NAME.zsh` | zsh | native arrays, 1-based, so `get`, `set`, `shift`, `push`, `reverse`, `rmdups`, `randelement`, `sort` are written out; for `append`, `declare`, `undeclare`, `clear`, `length`, `unshift`, `join` it sources `NAME.bash`; `concat` sources `NAME` and sets `noksharrays` locally |
 | `_int` | every shell (internal) | `__data_array_int VALUE OUTVAR`: an index, count or slice position read as a decimal integer (see "Indexes and counts") |
 
-All variants define the same function, `__data_array_NAME`.
+`pop` has one file for every shell: it is `shift` (`SHLIBS_ALIAS`), so there is no `pop.bash` or `pop.zsh`. `push.zsh` is written out rather than sourcing `push.bash`: it sets `ksh_arrays` locally for the 0-based reverse loop and restores the caller's options on return.
+
+All variants define the same function, `__data_array_NAME`, except `pop`, whose alias is
+`__data_array_shift`.
 
 ## Indexes, counts and arguments
 
@@ -92,7 +95,7 @@ the helper, so the common call costs nothing extra; any other index costs one ca
 
 Every function checks its argument count first: too few or too many arguments is status 2 and nothing
 is changed (`get A 0 v extra`, `set A 0` with no VALUE, `join A` with no SEP, `length A v extra`). A
-function with `VALUE...` (`push`, `unshift`, `insert_at`, `fill`, `global`) accepts none: `push A` does
+function with `VALUE...` (`append`, `push`, `unshift`, `insert_at`, `fill`, `global`) accepts none: `push A` does
 nothing. `get_fast` and `set_fast` check nothing.
 
 ## Representation
@@ -120,6 +123,15 @@ nothing. `get_fast` and `set_fast` check nothing.
 
 - **Why an API at all:** POSIX has no arrays, and zsh arrays start at 1. Hiding both behind
   `data.array.*` is what lets one caller run everywhere.
+- **`push`/`pop` are a stack:** the top is element 0. `push NAME a b c` pushes a, then b, then c,
+  so the array starts with `c b a` and `pop` returns c first. `pop` is `shift` under another name;
+  `unshift` remains for putting several values at the front in the order given. The old
+  end-of-array operations are `append` (add values in order) and `remove_at NAME -1` (take the last
+  element). Callers that needed the old order were moved to those names when the stack semantics
+  were introduced, so this was a breaking change to `push`/`pop`, not to the arrays they build.
+  One `push a x` on a growing array measured 132/190/88/1117 us in bash 5, bash 3.2, zsh and sh
+  (500 calls, best of 3); the sh default shifts every existing element up, so it is linear in the
+  length. `append` measured 22-48 us in the same four shells: adding at the end is constant time.
 - **`concat` appends**, so use `clear` first to replace; NAME must be an array, and NAME may be one of the sources (the elements are duplicated). A source that is not an
   array is an error, like `copy`'s SRC, so a typo is not silently treated as an empty array.
 - **Measured hot paths:** `slice` went from 121/143/107 us to 93/136/74 us in bash 5, bash 3.2 and
@@ -154,7 +166,7 @@ no namerefs) reads the native array with one `eval`, `next.zsh` with `${(P)...}`
 under `noksharrays`. The array's name is a valid identifier, so the text splits safely on the space.
 
 **The array is read live, not snapshotted** (unlike the map's cursor, which has to copy the keys of a
-native map to walk them by position): the length is looked at on every call. So an element pushed
+native map to walk them by position): the length is looked at on every call. So an element appended
 during the walk is visited, and an element removed or inserted before the cursor shifts the later ones
 (position 1 is whatever is at 1 now, as with a list iterator elsewhere). A value changed before its
 turn is read as it is then. Take a `data.array.copy` first to walk a fixed set. `next` returns 1 at the
@@ -198,7 +210,7 @@ data.array.each A show item            # show item 0 a, show item 1 b, ...
   returning 2 cannot be told from a usage error: use another status, or keep the reason in a variable.
   All the checks happen before the first call, so status 2 with no element handled is always usage.
   An array undeclared by FUNC during the walk ends it with status 2.
-- **Semantics** are `next`'s: the array is read live (an element pushed during the walk is visited, one
+- **Semantics** are `next`'s: the array is read live (an element appended during the walk is visited, one
   removed before the cursor shifts the later ones), `data.array.copy` first for a fixed set.
 - **Built on the public cursor, one file for every shell.** The cursor is a `local` of `each`, one
   variable `"NAME POS"`, so nested walks (FUNC calls `data.array.each` again, even on the same array) do
@@ -212,6 +224,6 @@ the call).
 
 ## Tests
 
-`test/unit/data/array/*.test.sh` (all shells, `iter`/`next` and `each` included (each: ARG order, a stop status, nested walks on one array, awkward elements and ARGs): awkward elements, a push and a remove during the walk, nested cursors, an array undeclared mid-walk, `ksh_arrays` in zsh; they use only `data.array.*` through `_helpers.sh`). The `sh` shell
+`test/unit/data/array/*.test.sh` (all shells, `iter`/`next` and `each` included (each: ARG order, a stop status, nested walks on one array, awkward elements and ARGs): awkward elements, an append and a remove during the walk, nested cursors, an array undeclared mid-walk, `ksh_arrays` in zsh; they use only `data.array.*` through `_helpers.sh`). The `sh` shell
 in `test/shells.conf` runs `/bin/dash` against the default files; all of them pass, with the documented
 `data.array.local` global-instead-of-local case skipped there.

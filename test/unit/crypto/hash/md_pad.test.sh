@@ -11,7 +11,7 @@ native_a() {
     if [ "$TEST_SHELL" = sh ]; then
         data.array.clear "$1"
         while [ $__na_i -lt $2 ]; do
-            data.array.push "$1" "$__na_v"
+            data.array.append "$1" "$__na_v"
             __na_i=$((__na_i + 1))
         done
         return 0
@@ -124,7 +124,7 @@ test_perf() {
         bash) _budget=1000 ;;            # direct call on a native array
         zsh) _budget=250 ;;              # one zero-fill expansion
         bash3) _budget=2500 ;;           # eval loop on the portable default
-        sh) _budget=2500 ;;              # data.array.push proxies: one call, not one per zero byte
+        sh) _budget=2500 ;;              # data.array.append proxies: one call, not one per zero byte
     esac
     assert_perf "$_budget" 200 'native_a M 3; crypto.hash.md_pad M 64 8'
 }

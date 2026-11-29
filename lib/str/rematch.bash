@@ -2,7 +2,7 @@ shlibs.import data.array.isarray
 
 # See rematch.  bash: BASH_REMATCH holds the match and every group (empty for one that did not
 # take part); it is copied first, because the data.array.* calls could run another match.
-shlibs.import data.array.clear data.array.push data.array.local
+shlibs.import data.array.clear data.array.append data.array.local
 __str_rematch() {
     data.array.isarray "$3" || return 2
     [[ $# -eq 3 ]] || return 2
@@ -15,5 +15,5 @@ __str_rematch() {
     esac
     data.array.local __str_rematch_m=("${BASH_REMATCH[@]}")
     data.array.clear "$3"
-    data.array.push "$3" "${__str_rematch_m[@]}"
+    data.array.append "$3" "${__str_rematch_m[@]}"
 }

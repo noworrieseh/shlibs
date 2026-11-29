@@ -92,7 +92,7 @@ check `__fs_file_writable` (in `write`) first.
 | module | default | per-shell |
 |---|---|---|
 | `read` | read loop that adds the newlines back | `.bash` (`.zsh` sources it): one `read -r -d ''` |
-| `lines` | read loop, `data.array.push` per line | `.bash` (4+): `mapfile -t` |
+| `lines` | read loop, `data.array.append` per line | `.bash` (4+): `mapfile -t` |
 | `find` | `find -print` | `.bash` (`.zsh` sources it): `-print0`, process substitution |
 | `glob`, `list`, `isempty` | globs in code | `.zsh`: `(N)`, `(D)` and type qualifiers (an unmatched zsh glob is an error) |
 | `cleanup` | EXIT trap | `.zsh`: zshexit hook |

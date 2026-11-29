@@ -10,7 +10,7 @@ test_values() {
 
 test_array() {
     data.array.global V
-    data.array.push V 3 1 2
+    data.array.append V 3 1 2
     math.min V r; assert_eq 1 "$r"
     data.array.undeclare V
 }

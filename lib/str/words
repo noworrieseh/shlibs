@@ -8,7 +8,7 @@ shlibs.import data.array.isarray
 # Portable default: it builds the array with __data_array_fill from lib/data/array/declare, which replaces an
 # existing array (lib/data/array is imported by str/__init__).  The .bash and .zsh versions
 # make the native array directly, which is the same thing in those shells.
-shlibs.import data.array.clear data.array.push
+shlibs.import data.array.clear data.array.append
 __str_words() {
     data.array.isarray "$2" || return 2
     local __str_words_ifs __str_words_name __str_words_noglob
@@ -22,5 +22,5 @@ __str_words() {
     IFS=$__str_words_ifs
     [ "$__str_words_noglob" = 1 ] || set +f
     data.array.clear "$__str_words_name"
-    data.array.push "$__str_words_name" "$@"
+    data.array.append "$__str_words_name" "$@"
 }

@@ -102,11 +102,11 @@ test_argument_count() { ix_reset; assert_rc 2 'data.array.insert_at ix_A'; asser
 
 # ---- performance ------------------------------------------------------------
 
-# Inserting near the front of a 1000-element array: the default moves every later element.
-# Measured with the pop that undoes it: bash 5 and 3.2 1.5-1.6 ms (pop copies the array too), zsh 0.2 ms,
-# sh 7.9 ms.
+# Inserting near the front of a 1000-element array: the default moves every later element.  The pop
+# after it only restores the length (it now removes element 0, as it does everywhere); measured with
+# that pair in bash 5: 1.9 ms, against a 5 ms budget.
 test_perf() {
-    data.array.declare a; i=0; while [ $i -lt 1000 ]; do data.array.push a $i; i=$((i + 1)); done
+    data.array.declare a; i=0; while [ $i -lt 1000 ]; do data.array.append a $i; i=$((i + 1)); done
     case $TEST_SHELL in
         sh) assert_perf 25000 20 'data.array.insert_at a 1 x; data.array.pop a v' 'insert_at 1 of 1000' ;;
         *)  assert_perf 5000 50 'data.array.insert_at a 1 x; data.array.pop a v' 'insert_at 1 of 1000' ;;

@@ -1,6 +1,6 @@
 shlibs.import data.array.isarray
 shlibs.import data.array.clear
-shlibs.import data.array.push
+shlibs.import data.array.append
 
 # fs.file.list [-a] [-t f|d|l] DIR ARRAY
 #
@@ -57,7 +57,7 @@ __fs_file_list_add() {
             d) [ -d "$__fls_e" ] && [ ! -L "$__fls_e" ] || continue ;;
             l) [ -L "$__fls_e" ] || continue ;;
         esac
-        data.array.push "$__fls_v" "$__fls_n"
+        data.array.append "$__fls_v" "$__fls_n"
     done
     unset __fls_dots __fls_e
 }

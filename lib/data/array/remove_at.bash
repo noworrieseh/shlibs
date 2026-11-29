@@ -2,7 +2,7 @@ shlibs.import data.array.isarray data.array._int
 
 # data.array.remove_at NAME INDEX [OUTVAR] (see remove_at).  bash (3.2 on): the array is rebuilt from
 # the slices before and after INDEX in one assignment, so a sparse array comes back compacted, as
-# with pop.
+# with shift/pop.
 __data_array_remove_at() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     data.array.isarray "$1" || return 2

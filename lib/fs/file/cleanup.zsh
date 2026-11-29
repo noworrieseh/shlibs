@@ -1,5 +1,5 @@
 shlibs.import data.array.isarray data.array.global
-shlibs.import data.array.push data.array.length data.array.get
+shlibs.import data.array.append data.array.length data.array.get
 shlibs.import data.array.clear
 shlibs.import ext.fs.remove
 # module state: data.array arrays made once, when the module is loaded (only data.array.global and
@@ -8,7 +8,7 @@ for __shlibs_arr in __fs_file_cleanup_paths; do
     data.array.isarray "$__shlibs_arr" || data.array.global "$__shlibs_arr"
 done
 unset __shlibs_arr
-# The paths to remove: one array for the shell, made when the module is first loaded (data.array.push
+# The paths to remove: one array for the shell, made when the module is first loaded (data.array.append
 # needs an existing array).
 data.array.clear __fs_file_cleanup_paths
 
@@ -25,7 +25,7 @@ __fs_file_cleanup() {
     done
     for __fcl_p in "$@"; do
         [[ "$__fcl_p" == /* ]] || __fcl_p=$PWD/$__fcl_p
-        data.array.push __fs_file_cleanup_paths "$__fcl_p"
+        data.array.append __fs_file_cleanup_paths "$__fcl_p"
     done
     if [[ -z "${__fs_file_cleanup_set-}" ]]; then
         typeset -g __fs_file_cleanup_set=1

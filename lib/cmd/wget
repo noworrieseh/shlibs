@@ -116,7 +116,7 @@ __cmd_wget_header() {
     case $1 in
         *"$__cmd_wget_cr"*|*'
 '*) __cmd_wget_die 'header values cannot contain line breaks' ;;
-        *:*) data.array.push __cmd_wget_hdrs "$1" ;;
+        *:*) data.array.append __cmd_wget_hdrs "$1" ;;
         *) __cmd_wget_die 'invalid HTTP header' ;;
     esac
 }

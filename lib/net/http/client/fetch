@@ -105,10 +105,10 @@ __net_http_client_readresp() {
     [ "$__net_http_client_rc" = 0 ] || return 1
     data.array.clear HTTP_HEADERS
     data.map.get __net_http_client_resp status_line __net_http_client_status_line
-    data.array.push HTTP_HEADERS "$__net_http_client_status_line"
+    data.array.append HTTP_HEADERS "$__net_http_client_status_line"
     data.map.get __net_http_client_resp headers __net_http_client_h
     while IFS= read -r __net_http_client_line; do
-        [ -z "$__net_http_client_line" ] || data.array.push HTTP_HEADERS "$__net_http_client_line"
+        [ -z "$__net_http_client_line" ] || data.array.append HTTP_HEADERS "$__net_http_client_line"
     done <<__HTTP_EOF__
 $__net_http_client_h
 __HTTP_EOF__
@@ -370,7 +370,7 @@ __net_http_client_fetch() {
     while getopts ":X:H:d:f:u:A:LM:kC:x:c:m:b:j:T:vK" __net_http_client_opt; do
         case $__net_http_client_opt in
             X) __net_http_client_opt_method=$OPTARG ;;
-            H) data.array.push __net_http_client_reqh "$OPTARG" ;;
+            H) data.array.append __net_http_client_reqh "$OPTARG" ;;
             d) __net_http_client_opt_data=$OPTARG; __net_http_client_opt_dataset=1 ;;
             f) __net_http_client_opt_file=$OPTARG ;;
             u) __net_http_client_opt_auth=$OPTARG ;;
@@ -458,10 +458,10 @@ __net_http_client_fetch() {
         __net_http_client_i=0
         while [ "$__net_http_client_i" -lt "$__net_http_client_n" ]; do
             data.array.get HTTP_HEADERS "$__net_http_client_i" __net_http_client_h
-            data.array.push HTTP_ALLHEADERS "$__net_http_client_h"
+            data.array.append HTTP_ALLHEADERS "$__net_http_client_h"
             __net_http_client_i=$((__net_http_client_i + 1))
         done
-        data.array.push HTTP_ALLHEADERS ''
+        data.array.append HTTP_ALLHEADERS ''
         [ "$__net_http_client_opt_verbose" = 0 ] || printf '< %s\n' "$__net_http_client_status_line" >&2
         if [ "$__net_http_client_opt_follow" = 1 ]; then
             case $HTTP_STATUS in

@@ -62,7 +62,7 @@ HKDF-Expand-Label), `__crypto_hash_copy_in` in hash/_common (the portable hash d
 ## Decisions
 
 - **Arrays**. AGENTS.md requires `data.array.*` in `lib`, with measured exceptions recorded in a
-  library's DESIGN.md.   `hash/hkdf`'s bash and zsh files now use `data.array.local`, `fill`, `push`, `slice` and
+  library's DESIGN.md.   `hash/hkdf`'s bash and zsh files now use `data.array.local`, `fill`, `append`, `slice` and
   `length` for their block and label arrays (measured here: 19.1 ms to 20.1 ms per call in bash 5,
   9.2 ms to 9.4 ms in zsh; the portable default already used `data.array.*` for its output), and
   `hash/sha384/bytes.bash` declares its working arrays with `data.array.local`. The

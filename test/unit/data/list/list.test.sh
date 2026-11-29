@@ -47,7 +47,7 @@ test_works_under_shlibs_compat() {
 test_perf() {
     data.array.global L
     case $TEST_SHELL in
-        sh) _budget=1000 ;;   # data.array.clear plus data.array.push in the default
+        sh) _budget=1000 ;;   # data.array.clear plus data.array.append in the default
         *)  _budget=250 ;;
     esac
     assert_perf "$_budget" 500 'data.list.list L a b c'

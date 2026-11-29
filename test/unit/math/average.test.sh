@@ -11,7 +11,7 @@ test_values() {
 
 test_array() {
     data.array.global V
-    data.array.push V 2 4 6
+    data.array.append V 2 4 6
     math.average V r; assert_eq 4 "$r"
     data.array.undeclare V
 }

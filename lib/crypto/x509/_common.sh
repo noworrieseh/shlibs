@@ -12,7 +12,7 @@ unset __shlibs_arr
 # the proxies through crypto.asn1 and writes its own results as proxies; data.bytes, crypto.hash and
 # crypto.sig take the same proxies at the boundaries.  Errors in X509_ERROR.
 shlibs.import crypto.util data.bytes.tostr data.map.clear data.map.set \
-  data.array.clear data.array.fill data.array.push data.array.slice data.array.join data.array.local \
+  data.array.clear data.array.fill data.array.append data.array.slice data.array.join data.array.local \
   crypto.hash.sha256.bytes crypto.hash.sha384.bytes crypto.asn1.der_read crypto.asn1.oid_text \
   str.lower time.now time.epochutc net.ip.tohex str.isdigit
 
@@ -604,7 +604,7 @@ __crypto_x509_pem_b64() { # FILE OUT_B64_ARRAY
       '-----END CERTIFICATE-----')
         [ "$in_pem" -eq 1 ] && [ $((${#encoded} % 4)) -eq 0 ] && [ -n "$encoded" ] || return 1
         case ${encoded%=} in *=?*) return 1 ;; esac
-        data.array.push __x509_pr_out "$encoded"
+        data.array.append __x509_pr_out "$encoded"
         in_pem=0 ;;
       *)
         if [ "$in_pem" -eq 1 ]; then
@@ -663,7 +663,7 @@ __crypto_x509_pem_hex() { # FILE OUT_HEX_ARRAY
   while [ "$_pem_i" -lt "$_pem_n" ]; do
     __x509_at __x509_pem_b64 "$_pem_i" _pem_e
     __crypto_x509_b64_hex "$_pem_e" _pem_hex || return 1
-    data.array.push __x509_pem_out "$_pem_hex"
+    data.array.append __x509_pem_out "$_pem_hex"
     _pem_i=$((_pem_i + 1))
   done
   __crypto_na_copy __x509_pem_out "$2"
@@ -691,7 +691,7 @@ __crypto_x509_b64_needles() {
       __x509_b64char $((_bn_v & 63)) _bn_c; _bn_s=$_bn_s$_bn_c
       _bn_i=$((_bn_i + 3))
     done
-    data.array.push __x509_bn_out "$_bn_s"
+    data.array.append __x509_bn_out "$_bn_s"
     _bn_k=$((_bn_k + 1))
   done
   __crypto_na_copy __x509_bn_out "$2"

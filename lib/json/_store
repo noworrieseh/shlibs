@@ -44,7 +44,7 @@ shlibs.import data.map.undeclare
 shlibs.import data.array.fill data.array.global data.array.clear
 shlibs.import data.array.get_fast
 shlibs.import data.array.set_fast
-shlibs.import data.array.push
+shlibs.import data.array.append
 shlibs.import data.array.remove_at
 shlibs.import data.array.slice
 shlibs.import data.array.length
@@ -91,7 +91,7 @@ __json_s_mget() {
 }
 
 __json_s_mset() {
-    [ "$5" != 1 ] || data.array.push "${1}__k$2" "$3"
+    [ "$5" != 1 ] || data.array.append "${1}__k$2" "$3"
     case $3 in
         ''|%*)
             local __jst_k
@@ -121,7 +121,7 @@ __json_s_keys() { data.array.slice "${1}__k$2" 0 '' "$3"; }
 __json_s_alen() { data.array.length "${1}__j$2" "$3"; }
 __json_s_aget() { data.array.get_fast "${1}__j$2" "$3" "$4"; }
 __json_s_aset() { data.array.set_fast "${1}__j$2" "$3" "$4"; }
-__json_s_apush() { data.array.push "${1}__j$2" "$3"; }
+__json_s_apush() { data.array.append "${1}__j$2" "$3"; }
 
 __json_s_adel() {
     local __jsa_t

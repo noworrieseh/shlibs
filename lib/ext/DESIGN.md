@@ -54,7 +54,7 @@ Topic statuses: 0 success or yes; 1 the tool ran and said no or failed (OUTVAR c
 started; 3 no tool could answer (OUTVAR cleared).  `ext.try` returns 1 when no tool answered and the topic function
 turns that into 3, and a tool's 3 into 1.  The perl and python3 fallbacks of ext.md are built for text, sys, proc and fs.  They only take the cases in which they give the
 same answer as the tool: an input outside that subset is status 1, so the next provider answers (perl `move` declines across
-file systems, `copy` declines `-a` and non-regular sources, `mkdir` and `chmod` take octal modes only, `readlink -f` declines a
+file systems, `fscopy` declines `-a` and non-regular sources, `mkdir` and `chmod` take octal modes only, `readlink -f` declines a
 path that is not there, python3 `getconf` answers only sysconf names with a value). The agreement tests (`agree.test.sh` in
 `test/unit/ext/{text,fs,sys,proc}`) compare every provider with the tool.  Helper files that are not public functions (`ext.openssl`'s `probe`, `args`
 and `add`, `ext.bytes`'s `opts` and `copyrun`) are exempt in `test/unit/ext/init.test.sh`.
@@ -197,7 +197,9 @@ want an answer, not a tool, so the library is named for the question, like `ext.
 
 Order is the measured cost, cheapest first: `dump`, `random`, `endian` try od, hexdump, perl, python3; `read` and `copy`
 try dd, perl, python3.  The shared loop `ext.try`: a provider that fails or cannot answer (status 1) hands
-over to the next, status 2 is returned at once.
+over to the next, status 2 is returned at once.  `ext.fs.copy` has its own tool function name, `fscopy`
+(`ext.cp.fscopy`, `ext.perl.fscopy`, `ext.python3.fscopy`), so `copy` means the one-read byte copier in every
+tool library and a tool library never needs two functions with the same name.
 
 **Who may answer is a rule, not a preference.**  `read` and `copy` promise one `read(2)`.  od, hexdump (and `head -c`) read
 ahead on a pipe (BSD `od -N 10` took all 100 bytes of a pipe), so they are not providers of `read`; only dd (`bs=COUNT count=1`),

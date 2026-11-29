@@ -5,7 +5,7 @@ shlibs.import data.array.isarray
 # proxies here (no native arrays, [[ ]], (( )) or ${x:i:n}); crypto.hash.sha256.bytes reads and writes the
 # same proxies, so the three hashes run entirely in the shell.
 
-shlibs.import crypto.hash.sha256.bytes data.array.length data.array.get data.array.set data.array.clear data.array.push data.array.repeat data.array.concat
+shlibs.import crypto.hash.sha256.bytes data.array.length data.array.get data.array.set data.array.clear data.array.append data.array.repeat data.array.concat
 
 __crypto_hash_hmac_bytes() { # KEY MSG OUT
   data.array.local __crypto_hash_hmac_k __crypto_hash_hmac_kh __crypto_hash_hmac_im __crypto_hash_hmac_om __crypto_hash_hmac_ih
@@ -33,8 +33,8 @@ __crypto_hash_hmac_bytes() { # KEY MSG OUT
     __hm_i=0
     while [ "$__hm_i" -lt 64 ]; do
         data.array.get __crypto_hash_hmac_k "$__hm_i" __hm_v || return 2
-        data.array.push __crypto_hash_hmac_im "$((__hm_v ^ 0x36))" || return 2
-        data.array.push __crypto_hash_hmac_om "$((__hm_v ^ 0x5c))" || return 2
+        data.array.append __crypto_hash_hmac_im "$((__hm_v ^ 0x36))" || return 2
+        data.array.append __crypto_hash_hmac_om "$((__hm_v ^ 0x5c))" || return 2
         __hm_i=$((__hm_i + 1))
     done
 

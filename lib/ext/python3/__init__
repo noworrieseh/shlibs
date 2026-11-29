@@ -7,6 +7,7 @@
 #   ext.python3.dump FILE OFFSET LIMIT [OUTVAR]      bytes as decimal numbers (see ext.bytes)
 #   ext.python3.read FILE OFFSET LIMIT COUNT [OUTVAR]  one read of at most COUNT bytes as decimal numbers
 #   ext.python3.copy COUNT GOTVAR                    one read of at most COUNT bytes, raw, to stdout
+#   ext.python3.fscopy [-p] SOURCE DEST               cp a plain file (ext.fs.copy)
 #   ext.python3.random COUNT [OUTVAR]                random bytes
 #   ext.python3.endian [OUTVAR]                      little or big
 
@@ -42,7 +43,7 @@ shlibs.import ext.python3.sleepbg
 shlibs.import ext.python3.exists
 shlibs.import ext.python3.remove
 shlibs.import ext.python3.move
-shlibs.import ext.python3.copy
+shlibs.import ext.python3.fscopy
 shlibs.import ext.python3.mkdir
 shlibs.import ext.python3.rmdir
 shlibs.import ext.python3.chmod

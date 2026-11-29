@@ -1,7 +1,7 @@
 shlibs.import ext.try
-shlibs.import ext.cp.avail ext.cp.copy
-shlibs.import ext.perl.avail ext.perl.copy
-shlibs.import ext.python3.avail ext.python3.copy
+shlibs.import ext.cp.avail ext.cp.fscopy
+shlibs.import ext.perl.avail ext.perl.fscopy
+shlibs.import ext.python3.avail ext.python3.fscopy
 
 # ext.fs.copy [-p|-a] SOURCE DEST   copy a file (`cp`), with -p keeping its mode, owner and times and with -a copying a
 # directory and what is below it, links as links.
@@ -15,7 +15,7 @@ __ext_fs_copy() {
         -*) return 2 ;;
         *) [ $# -eq 2 ] || return 2 ;;
     esac
-    __ext_try copy 'cp perl python3' "$@"
+    __ext_try fscopy 'cp perl python3' "$@"
     __efc_rc=$?
     case $__efc_rc in
         3) return 1 ;;

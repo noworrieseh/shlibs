@@ -59,10 +59,10 @@ through `data.array.*`; none of them touches `${a[i]}`, `a=(...)` or `${#a[@]}`.
 
 Destinations must exist and are replaced: `data.array.clear` empties a destination before it is filled, and
 `data.array.slice`/`data.array.reverse` replace it directly. `data.list.list` uses `data.array.clear` plus one
-`data.array.push`; `data.list.cdr`, `cddr`, `nthcdr` and `butlast` are `data.array.slice`; `data.list.car`, `cadr`,
+`data.array.append`; `data.list.cdr`, `cddr`, `nthcdr` and `butlast` are `data.array.slice`; `data.list.car`, `cadr`,
 `nth`, `last` and `length` are one `data.array.get`/`data.array.length`; `data.list.null` is `data.array.length` plus a
 status. `append`, `member`, `position` and `remove` scan with `data.array.get` and build with
-`data.array.push`/`data.array.set`, one element at a time.
+`data.array.append`/`data.array.set`, one element at a time.
 
 ## Decisions and limits
 
@@ -83,7 +83,7 @@ status. `append`, `member`, `position` and `remove` scan with `data.array.get` a
   alias only expands where the text is parsed, not through `"$func"`. A callback API would need a
   shell-specific calling convention or `eval`; both are worse than using a loop.
 - **Performance:** a list operation is a handful of `data.array.*` calls (about 30 to 300 us), and the
-  scan/build operations cost one `data.array.get`/`data.array.push` per element. The `sh` default copies
+  scan/build operations cost one `data.array.get`/`data.array.append` per element. The `sh` default copies
   elements one at a time in `data.array.slice`, so its budgets are higher; `test_perf` says why.
 
 ## Tests

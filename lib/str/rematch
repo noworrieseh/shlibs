@@ -1,6 +1,6 @@
 shlibs.import data.array.isarray
 
-shlibs.import data.array.clear data.array.push str.split shlibs.printf ext.text.groups
+shlibs.import data.array.clear data.array.append str.split shlibs.printf ext.text.groups
 
 # str.rematch STRING REGEX ARRAYVAR
 #

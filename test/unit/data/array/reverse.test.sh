@@ -76,6 +76,6 @@ test_argument_count() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    i=0; while [ "$i" -lt 50 ]; do data.array.push a "e$((i * 7 % 37))"; i=$((i + 1)); done
+    i=0; while [ "$i" -lt 50 ]; do data.array.append a "e$((i * 7 % 37))"; i=$((i + 1)); done
     assert_perf 2500 50 'data.array.reverse a' 'reverse 50'
 }
