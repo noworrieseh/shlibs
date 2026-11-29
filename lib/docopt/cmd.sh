@@ -92,8 +92,8 @@ _docopt_cli_read_stdin() {
 
 # The keys of DOCOPT in a fixed order, so the code we print does not depend on how the shell
 # lists an array: plain keys (including list elements KEY,N) first, then the list lengths
-# (KEY,#), each in byte order.  Built from DOCOPT_NAMES, not data.map.keys, so keys with spaces
-# survive; the two lists are data.array.* arrays, so data.array.sort works the same in every shell.
+# (KEY,#), each in byte order.  Built from DOCOPT_NAMES, not data.map.keys, so the order is fixed;
+# the two lists are data.array.* arrays, so data.array.sort works the same in every shell.
 _docopt_cli_sorted_keys() {
     local name
     local type

@@ -15,6 +15,7 @@
 # 3.2) run the portable default and show "n/a" for native.  Results for one machine
 # are recorded in lib/data/map/DESIGN.md.
 # import: data.map
+# import: data.array
 
 # Run directly (not sourced by the harness, which sets TEST_FILE): hand over to run.sh.
 if [ -z "${TEST_FILE:-}" ]; then
@@ -25,12 +26,17 @@ BENCH_K=50      # keys in the array
 BENCH_N=500     # calls per measurement
 
 bench_has_native() {
-    case $SHLIBS_SHELL_INT in bash|zsh) return 0 ;; esac
+    case $SHLIBS_SHELL_INT in
+        bash) shlibs.bashbefore 4 0 && return 1; return 0 ;;
+        zsh) return 0 ;;
+    esac
     return 1
 }
 
 setup() {
     data.map.declare OPT
+    data.array.global __c_keys
+    data.array.global __c_values
     __b=0
     while [ "$__b" -lt "$BENCH_K" ]; do
         data.map.set OPT "k$__b" val
@@ -95,8 +101,8 @@ bench_row() {
 # the array must hold every key, with the value "val", after the run
 bench_check() {
     data.map.keys OPT __c_keys
-    set -- $__c_keys
-    assert_eq "$BENCH_K" "$#" "map key count after $1"
+    data.array.length __c_keys __c_n
+    assert_eq "$BENCH_K" "$__c_n" "map key count after $1"
     data.map.get OPT k7 __c_v
     assert_eq val "$__c_v" "map value after $1"
     if bench_has_native; then
@@ -138,13 +144,13 @@ test_delset() {
 }
 
 test_keys() {
-    bench_row keys 'data.map.keys OPT r' '__data_map_keys OPT r' 'OPT.keys r' \
+    bench_row keys 'data.map.keys OPT __c_keys' '__data_map_keys OPT __c_keys' 'OPT.keys __c_keys' \
         'ks=("${!A[@]}")' 'ks=("${(@k)A}")'
     bench_check keys
 }
 
 test_values() {
-    bench_row values 'data.map.values OPT r' '__data_map_values OPT r' 'OPT.values r' \
+    bench_row values 'data.map.values OPT __c_values' '__data_map_values OPT __c_values' 'OPT.values __c_values' \
         'vs=("${A[@]}")' 'vs=("${(@v)A}")'
     bench_check values
 }

@@ -10,8 +10,8 @@
 #   data.map.set <name> <key> <value>
 #   data.map.get_fast / data.map.set_fast    the same without checks, for names your own code made
 #   data.map.delete <name> <key>
-#   data.map.keys <name> [<outvar>]
-#   data.map.values <name> [<outvar>]
+#   data.map.keys <name> [<array>]              fill an existing data.array with the keys
+#   data.map.values <name> [<array>]             fill an existing data.array with the values
 #   data.map.has <name> <key>
 #   data.map.ismap <name>
 #   data.map.print <name> [<outvar>]
@@ -26,6 +26,7 @@
 #   data.map.iter <name> <iter>               start a cursor over the map
 #   data.map.next <iter> <keyvar> <valvar>    its next key and value: while data.map.next it k v; do ...; done
 #   data.map.iterfree <iter>                  drop a cursor left with `break`
+#   data.map.each <name> <func> [<arg>...]    call <func> <arg>... <key> <value> for each key
 #
 
 shlibs.log "Entered"
@@ -36,7 +37,7 @@ case $SHLIBS_SHELL_INT in
     *) shlibs.import data.map.common ;;
 esac
 
-for __data_map_init_i in ismap get set get_fast set_fast delete keys values has equals istrue isfalse print global declare local undeclare clear readonly copy keylines iter next iterfree; do
+for __data_map_init_i in ismap get set get_fast set_fast delete keys values has equals istrue isfalse print global declare local undeclare clear readonly copy keylines iter next iterfree each; do
     shlibs.import data.map.${__data_map_init_i}
 done
 unset __data_map_init_i   # a top-level loop variable would leak into the caller (and take the name "item")

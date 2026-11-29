@@ -1,0 +1,25 @@
+
+# Integer sequences (data.sequence.*): a start, an end and a step, walked one number at a time and never
+# built as a list, so a sequence of a billion numbers is three numbers in one variable.  Positive and
+# negative numbers, counting up or down.  The numbers are plain integers of up to 18 digits.  Cursors and
+# `each` work the same way in every shell (one POSIX file for each function).
+#
+# Usage:
+#   data.sequence.new <seq> <start> <end> [<step>]   make <seq>; <step> defaults to 1, negative counts down
+#   data.sequence.iter <seq> <iter>                  start a cursor over it
+#   data.sequence.next <iter> <valvar>               its next number: while data.sequence.next it n; do ...; done
+#   data.sequence.iterfree <iter>                    drop a cursor left with `break`
+#   data.sequence.each <seq> <func> [<arg>...]       call <func> <arg>... <number> for each number
+#
+# Without a result variable nothing is printed: a sequence is data, not output.  A bad name, a value that
+# is not an integer, a step of 0 or a variable that is not a sequence returns 2; the end of a sequence
+# returns 1 from next.
+
+shlibs.log "Entered"
+
+for __data_sequence_init_i in new iter next iterfree each; do
+    shlibs.import data.sequence.${__data_sequence_init_i}
+done
+unset __data_sequence_init_i   # a top-level loop variable would leak into the caller
+
+shlibs.log "Done"

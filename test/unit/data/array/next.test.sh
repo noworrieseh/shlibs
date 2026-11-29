@@ -145,6 +145,19 @@ test_bad_arguments() {
     assert_rc 2 'data.array.next CUR i v extra'
 }
 
+# the result would replace the cursor, and the walk would stop moving
+test_the_cursor_cannot_also_be_a_result_variable() {
+    data.array.global A a b
+    data.array.iter A CUR
+    assert_rc 2 'data.array.next CUR CUR v'
+    assert_rc 2 'data.array.next CUR i CUR'
+    assert_rc 2 'data.array.next CUR CUR CUR'
+    data.array.next CUR i v
+    assert_eq 0 "$i" "the refused calls moved nothing"; assert_eq a "$v"
+    data.array.next CUR i v
+    assert_eq 1 "$i"; assert_eq b "$v"
+}
+
 test_array_undeclared_since_iter() {
     data.array.global A a b
     data.array.iter A CUR

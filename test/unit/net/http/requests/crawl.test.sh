@@ -1,8 +1,7 @@
 # import: net.http.requests
 # import: data.map
 # import: fs.file.mtime
-. "$TEST_ROOT/test/support/net.sh"
-. "$TEST_ROOT/test/support/certs.sh"
+. "$TEST_ROOT/test/support/requests.sh"   # net.sh, certs.sh and the rq_o options helper
 
 setup() { data.map.global R 2>/dev/null || data.map.clear R; net_have_python && http_server; }
 teardown() { net.http.requests.close S 2>/dev/null; servers_stop; }

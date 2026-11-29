@@ -36,8 +36,9 @@ assign; without it the result is printed (a subshell costs about 750 us, an outp
 | `data.array.slice SRC START LEN DST` | the elements of SRC from START, LEN of them, into DST (an array, replaced; may be SRC). START and LEN as in `str.sub` and `${a[@]:START:LEN}`: negative START from the end, empty LEN to the end, negative LEN stops before the end, out-of-range clamped. The positions are worked out in the default file; `slice.bash` recomputes them with one arithmetic command each and uses `${SRC[@]:START:LEN}`. zsh slices from 0 too, and gets `()` for an empty slice because `"${unset[@]}"` gives one empty word there |
 | `data.array.map NAME FUNC [VALUE...]` | NAME (an array, replaced) holds FUNC applied to each VALUE, in order. FUNC is called as `FUNC VALUE OUTVAR`, the library's OUTVAR convention, and may be a public dotted name (`math.int64hex` is called as `__math_int64hex`: an alias is not expanded when the name comes from a variable) or any function. Status 1 when FUNC fails for a VALUE (NAME is left alone), 2 for a bad NAME or FUNC. To map an array, pass its elements. bash and zsh build a local array and assign it once; the default fills a working array named after NAME first, so a FUNC that maps into another array is safe |
 | `data.array.iter NAME ITER` | start a cursor in the variable ITER over the array NAME (see "Cursors"); status 2 for a NAME that is not an array, a bad ITER, or ITER equal to NAME. Calling it again on the same ITER starts over. One file for every shell |
-| `data.array.next ITER INDEXVAR VALVAR` | the index and value of the next element, in the current shell (no subshell), so `data.array.iter A it; while data.array.next it i v; do ...; done` can set variables and `break`. Status 0 got one; 1 no more (the cursor is dropped, INDEXVAR and VALVAR are left alone); 2 bad name or argument count, no such cursor, or the array was undeclared since `iter`. The array is read live (see "Cursors") |
+| `data.array.next ITER INDEXVAR VALVAR` | the index and value of the next element, in the current shell (no subshell), so `data.array.iter A it; while data.array.next it i v; do ...; done` can set variables and `break`. Status 0 got one; 1 no more (the cursor is dropped, INDEXVAR and VALVAR are left alone); 2 bad name or argument count, ITER given again as INDEXVAR or VALVAR (the result would replace the cursor), no such cursor, or the array was undeclared since `iter`. The array is read live (see "Cursors") |
 | `data.array.iterfree ITER` | drop a cursor left behind by `break`; harmless when it is already gone; one file for every shell |
+| `data.array.each NAME FUNC [ARG...]` | call `FUNC ARG... INDEX VALUE` for each element in index order, in the current shell (see "Each"); FUNC may be a public dotted name or any function or command. A non-zero status from FUNC stops the loop and is returned. Status 0 every element handled (an empty array included); 2 for fewer than two arguments, a NAME that is not an array, a FUNC that is not a name of letters, digits, `_` and dots or is not a function or command, or an array undeclared during the walk; otherwise FUNC's own status. One file for every shell |
 
 Status: 0 ok; 1 name taken (`declare`, `copy`'s DST), index out of range (`get`, `remove_at`, `insert_at`), or `pop`/`shift`/`randelement` on an empty array (OUTVAR is left
 empty); 2 bad array name, variable name or index, or a NAME that is not an array.
@@ -173,8 +174,44 @@ on a 1000-element array; the last column is `iter` + `iterfree`):
 
 `iter` is one `data.array.isarray` call (bash 4.0 to 4.3 fork for it, see its row), once per walk.
 
+## Each (`data.array.each`)
+
+`data.array.each A FUNC [ARG...]` is the loop `iter` / `next` / `iterfree` written once: it calls
+`FUNC ARG... INDEX VALUE` for every element, so a caller that does not need `break` or a loop of its own
+writes a function instead.
+
+```sh
+show() { printf '%s: %s: %s\n' "$1" "$2" "$3"; }
+data.array.each A show item            # show item 0 a, show item 1 b, ...
+```
+
+- **The call shape** follows `fs.file.each FILE FUNC [ARG...]` (`FUNC ARG... LINE`) and `io.each`: the
+  caller's ARGs first, the item last. The item is the pair `next` gives, INDEX then VALUE, so the same
+  function works from a hand-written `next` loop. A callback that wants only the value takes it as its
+  last argument.
+- **FUNC** is resolved by `data.array.map`'s helper `__data_array_map_func`, as `io.each` does: a dotted
+  public name such as `a.b.c` is called as `__a_b_c` (an alias is not expanded when a name is called from
+  a variable), any other name as it is. A name that does not exist as a function or command is status 2
+  before any element is visited (`type`, one builtin call), so an empty array still reports the typo.
+- **Status.** FUNC's own non-zero status stops the loop and is the result, as in `fs.file.each` (`io.each`
+  returns a fixed 4 instead, because its reader has statuses of its own). The cost is that a FUNC
+  returning 2 cannot be told from a usage error: use another status, or keep the reason in a variable.
+  All the checks happen before the first call, so status 2 with no element handled is always usage.
+  An array undeclared by FUNC during the walk ends it with status 2.
+- **Semantics** are `next`'s: the array is read live (an element pushed during the walk is visited, one
+  removed before the cursor shifts the later ones), `data.array.copy` first for a fixed set.
+- **Built on the public cursor, one file for every shell.** The cursor is a `local` of `each`, one
+  variable `"NAME POS"`, so nested walks (FUNC calls `data.array.each` again, even on the same array) do
+  not meet, and nothing is left behind however the call ends (`next` drops the cursor at the end,
+  `iterfree` on the other two ways out). A native `each.bash` that skips the `next` call per element is
+  possible, but has not been measured to be worth a second file (AGENTS.md).
+
+Figures from `test/run.sh -v data.array.each`: one call over 10 elements with `true` as FUNC is 871 us in
+bash 5.3, 861 in bash 3.2, 546 in zsh and 619 in dash, 55 to 85 us an element (`next`'s cost, above, plus
+the call).
+
 ## Tests
 
-`test/unit/data/array/*.test.sh` (all shells, `iter`/`next` included: awkward elements, a push and a remove during the walk, nested cursors, an array undeclared mid-walk, `ksh_arrays` in zsh; they use only `data.array.*` through `_helpers.sh`). The `sh` shell
+`test/unit/data/array/*.test.sh` (all shells, `iter`/`next` and `each` included (each: ARG order, a stop status, nested walks on one array, awkward elements and ARGs): awkward elements, a push and a remove during the walk, nested cursors, an array undeclared mid-walk, `ksh_arrays` in zsh; they use only `data.array.*` through `_helpers.sh`). The `sh` shell
 in `test/shells.conf` runs `/bin/dash` against the default files; all of them pass, with the documented
 `data.array.local` global-instead-of-local case skipped there.

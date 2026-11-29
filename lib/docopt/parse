@@ -10,7 +10,7 @@
 #                KEY,# (its length) and KEY,0 KEY,1 ...
 #   DOCOPT_TYPE  the Python type of each KEY: bool, int, str, none or list
 #   DOCOPT_NAMES a data.array.* array of the KEYs (without ,# and ,N), in Usage order; iterate it
-#                rather than data.map.keys, which splits keys with spaces (<input file>)
+#                rather than data.map.keys, whose order is not defined (`<input file>`)
 # Read a result with   data.map.get DOCOPT KEY outvar
 # With --var VAR (or --var=VAR) as the first argument the results go to VAR, VAR_TYPE and
 # VAR_NAMES instead, and DOCOPT* is left alone.  The default, DOCOPT, is the setting docopt.var:

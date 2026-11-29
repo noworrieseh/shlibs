@@ -1,5 +1,5 @@
 
-shlibs.import data.map.get data.map.set data.map.keys data.map.ismap str.trim net.tcp.deadline net.http.requests._core
+shlibs.import data.map.get data.map.set data.map.ismap str.trim net.tcp.deadline net.http.requests._core
 shlibs.import net.http.cookie.load net.http.cookie.set net.http.header.load data.map.keylines
 
 # net.http.requests.session NAME [OPTIONS]   requests.Session(): make NAME a session, whose connections

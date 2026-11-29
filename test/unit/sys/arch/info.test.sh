@@ -1,4 +1,5 @@
 # import: sys.arch.info
+# import: data.array
 # (sys.arch.name, sys.arch.bits, sys.arch.endian, sys.os and sys.distro are imported for the cross-checks)
 # import: sys.arch.name
 # import: sys.arch.bits
@@ -29,8 +30,9 @@ test_fills_the_map() {
 
 test_has_exactly_five_keys() {
     sys.arch.info
+    data.array.local _k
     data.map.keys SYS_ARCHINFO _k
-    _c=0; for _x in $_k; do _c=$((_c + 1)); done
+    data.array.length _k _c
     assert_eq 5 "$_c"
 }
 

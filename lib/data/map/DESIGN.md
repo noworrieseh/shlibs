@@ -4,7 +4,8 @@ Code that needs a map uses `data.map.*` so it runs in every shell. Indexed array
 
 ## API
 
-`OUTVAR` is the name of a variable to assign; without it the result is printed.
+`OUTVAR` is the name of a variable to assign; without it the result is printed. `data.map.keys` and
+`data.map.values` are the exception: their OUTVAR is a `data.array` the caller has already created.
 
 | function | meaning |
 |---|---|
@@ -23,11 +24,13 @@ Code that needs a map uses `data.map.*` so it runs in every shell. Indexed array
 | `data.map.istrue NAME KEY` / `data.map.isfalse NAME KEY` | status 0 if the value is exactly `true` / `false` (as `docopt.parse` stores flags and commands); 1 otherwise, a missing key included, so `isfalse` is not "not `istrue`"; 2 bad name or not two arguments. One file for every shell, on `data.map.equals` |
 | `data.map.delete NAME KEY` | remove one key; a missing key is harmless |
 | `data.map.print NAME [OUTVAR]` | the map as text: a `NAME = {` line, one `    key = value` line per key in the map's own order (the order keys were added in bash3 and sh, the hash order in bash 4.3+ and zsh), then `}`; an empty map is `NAME = {}`; a value with newlines goes on under its first line, indented to where that value starts; printed, or stored in OUTVAR without the final newline |
-| `data.map.keys NAME [OUTVAR]` / `data.map.values NAME [OUTVAR]` | one per line, in no defined order |
-| `data.map.keylines NAME OUTVAR` | the keys one per line, each ended by a newline, the same in every shell (data.map.keys gives three shapes: lines, words, a zsh array), for `while IFS= read -r k` |
+| `data.map.keys NAME [ARRAY]` | the keys in no defined order, into an existing `data.array` ARRAY (replacing its elements), or printed one per line |
+| `data.map.values NAME [ARRAY]` | the values in no defined order, into an existing `data.array` ARRAY (replacing its elements), or printed one per line |
+| `data.map.keylines NAME OUTVAR` | the keys one per line, each ended by a newline, the same in every shell, for `while IFS= read -r k` |
 | `data.map.iter NAME ITER` | start a cursor in the variable ITER over the map NAME (see "Cursors"); status 2 for a NAME that is not a map, a bad ITER, or ITER equal to NAME. Calling it again on the same ITER starts over |
-| `data.map.next ITER KEYVAR VALVAR` | the next key and value of the cursor, in the current shell (no subshell), so `data.map.iter M it; while data.map.next it k v; do ...; done` can set variables and `break`. Status 0 got one; 1 no more (the cursor is dropped, KEYVAR and VALVAR are left alone); 2 bad name or argument count, no such cursor, or the map was undeclared since `iter`. Keys that hold white space, newlines or any other text arrive intact |
+| `data.map.next ITER KEYVAR VALVAR` | the next key and value of the cursor, in the current shell (no subshell), so `data.map.iter M it; while data.map.next it k v; do ...; done` can set variables and `break`. Status 0 got one; 1 no more (the cursor is dropped, KEYVAR and VALVAR are left alone); 2 bad name or argument count, ITER given again as KEYVAR or VALVAR (the result would replace the cursor), no such cursor, or the map was undeclared since `iter`. Keys that hold white space, newlines or any other text arrive intact |
 | `data.map.iterfree ITER` | drop a cursor left behind by `break`; harmless when it is already gone; one file for every shell |
+| `data.map.each NAME FUNC [ARG...]` | call `FUNC ARG... KEY VALUE` for each key of the map, in the current shell (see "Each"); FUNC may be a public dotted name or any function or command. A non-zero status from FUNC stops the loop and is returned. The walk is `iter`'s: the keys the map had at the start, a deleted one skipped, an added one not visited, the order not defined. Status 0 every key handled (an empty map included); 2 for fewer than two arguments, a NAME that is not a map, a FUNC that is not a name of letters, digits, `_` and dots or is not a function or command, or a map undeclared during the walk; otherwise FUNC's own status. One file for every shell |
 
 Status: 0 ok, 1 not found (`has`), not equal (`equals`, `istrue`, `isfalse`), name taken (`declare`, `copy`'s
 DST), read-only map (writes), 2 bad name, or a NAME that is not a map: every function but `declare` and
@@ -36,10 +39,11 @@ rather than read as a map, written over, or turned into one; nothing is changed 
 left alone. Keys and values may be any text (spaces, `$(...)`,
 quotes, `]`, `*`, `@`, leading dashes, control characters ...). An empty key cannot be stored.
 
-`keys` and `values` do not promise a real array (POSIX has none): the contract is "iterate with an
-unquoted `for k in $OUTVAR`", which holds for a newline-separated string (bash, POSIX) and for an array
-(zsh). Keys that contain white space are split by such a loop. Code that needs every key intact keeps
-its own `data.array.*` list of them (`DOCOPT_NAMES` in lib/docopt/parse).
+`keys` and `values` return a real `data.array`: declare ARRAY with `data.array.local` or
+`data.array.global` first, then `data.map.keys M A` / `data.map.values M A` replaces its elements with
+the keys or values. Every element arrives intact, including white space, glob characters and `$()`;
+order is not defined. Without ARRAY they are printed one per line, which cannot represent text holding
+a newline. Code that needs key/value pairs should use `data.map.next` or `data.map.each`.
 
 ## Files (naming rule: see AGENTS.md)
 
@@ -198,7 +202,7 @@ entry, `iter` + `next` until it returns 1:
 | native, through `data.array.get` and `data.map.has` | 279 |
 | native, key list and map read through namerefs (now) | 59 |
 | portable default (`bash --posix`) | 134 |
-| `data.map.keys` + `data.map.get` per key (keys without white space only) | 113 |
+| `data.map.keys` + `data.map.get` per key | 113 |
 
 `iter` for the same reason builds `ITER__keys` with one native assignment instead of
 `data.array.isarray`, `global`, `push` and `length`: 249 us for 50 keys became 69 (bash 5.3), 166 became
@@ -220,6 +224,36 @@ Figures from `test/run.sh -v data.map.iter data.map.next data.map.iterfree`, us 
 `iterfree` costs more in bash and zsh because it checks for `ITER__keys` with `data.array.isarray`
 (a `declare -p` subshell before bash 5); it is called once, after a `break`.
 
+## Each (`data.map.each`)
+
+`data.map.each M FUNC [ARG...]` is the `iter` / `next` / `iterfree` loop written once: it calls
+`FUNC ARG... KEY VALUE` for every key, with the same call shape, FUNC resolution and status rules as
+`data.array.each` (see "Each" in `lib/data/array/DESIGN.md`; the item is the pair `data.map.next` gives, KEY
+then VALUE). It takes its FUNC resolver, `__data_array_map_func`, from `data.array.map`, as `io.each` does.
+
+```sh
+show() { printf '%s: %s = %s\n' "$1" "$2" "$3"; }
+data.map.each M show entry             # show entry k1 v1, show entry k2 v2, ...
+```
+
+**The cursor is named for the nesting depth.** The array version keeps its cursor in a `local`, which is
+enough for a nested walk. A map's cannot be: the native cursors (`iter.bash`, `iter.zsh`) keep the key list
+in a variable named after the cursor, `ITER__keys`, which `iter` creates as a global whatever the cursor's
+own scope is. Two walks that share the cursor name (a FUNC that calls `data.map.each` again, on the same
+map or another) would share that list, and the inner `iter` would overwrite the outer walk's keys. Each call
+therefore takes the cursor `__data_map_each_cN`, N the depth, from the counter `__data_map_each_depth`. This is
+a name allocator, not data passed between functions, and it is the only global the function has: it is set
+while a `data.map.each` runs and unset when the outermost call returns, so nothing is left behind (the
+tests check this after a normal end, a stop, a nested walk and an undeclared map). `data.map.each` is a
+wrapper that counts and a loop function `__data_map_each_loop` that does the work, so the depth is lowered on
+every way out of the loop; the loop calls `iterfree` itself when FUNC stops it or the map goes away. Pinning
+the cursor to one name makes the three nested-walk tests fail in all four shells.
+
+Figures from `test/run.sh -v data.map.each`: one call over 10 keys with `true` as FUNC is 1083 us in bash 5.3,
+1569 in bash 3.2, 750 in zsh and 783 in dash, 75 to 155 us a key (the cost of `iter` and `next`, above, plus
+the call). A native `each.bash` over the key list is possible but has not been measured to be worth a
+second file (AGENTS.md).
+
 ## Users
 
 `lib/docopt` keeps its results in the map `DOCOPT` and its option tables in maps. `cmd.shlibs`
@@ -227,7 +261,7 @@ Figures from `test/run.sh -v data.map.iter data.map.next data.map.iterfree`, us 
 
 ## Tests and benchmark
 
-`test/unit/data/map/*.test.sh` (all shells, `iter`/`next` included: the same hostile keys, a delete and an add during the walk, nested cursors, a map undeclared mid-walk, `ksh_arrays` in zsh; including a hostile-key round trip that also checks that
+`test/unit/data/map/*.test.sh` (all shells, `iter`/`next` and `each` included (each: ARG order, a stop status, nested walks on one map and on two, three levels deep, a delete and an add during the walk, nothing left behind): the same hostile keys, a delete and an add during the walk, nested cursors, a map undeclared mid-walk, `ksh_arrays` in zsh; including a hostile-key round trip that also checks that
 no key was executed; `bash3` and `sh` run them against the default files). The `sh` target runs
 `/bin/dash` against the defaults; its only skips are the zsh `ksh_arrays` case, the global-instead-of-local
 `data.map.local` case, and the invisible bare-local case above. `test/run.sh -b map`
@@ -238,15 +272,15 @@ Figures from `test/run.sh -b map` on the owner's Mac (macOS, 50 keys, microsecon
 
 | op | bash 5.3 | zsh 5.9 | bash 3.2 (portable default) |
 |---|---|---|---|
-| set | 4.8 (0.4) | 6.7 (0.6) | 82 (105 before buckets) |
-| get | 7.9 (1.2) | 5.4 (0.6) | 86 (113) |
-| has | 5.8 (2.1) | 5.3 (0.7) | 66 (99) |
-| delete + set | 10.1 (2.3) | 12.1 (1.9) | 201 (73) |
-| keys | 11.3 (16.5) | 11.8 (4.4) | 726 (691) |
-| values | 11.3 (16.6) | 11.8 (4.4) | (888) |
+| set | 33.3 (0.7) | 26.4 (0.6) | 136 (n/a) |
+| get | 33.9 (1.1) | 24.4 (0.6) | 121 (n/a) |
+| has | 25.7 (1.8) | 16.1 (0.5) | 93 (n/a) |
+| delete + set | 59.3 (2.0) | 43.0 (1.8) | 313 (n/a) |
+| keys | 96.2 (16.2) | 52.0 (4.4) | 1791 (n/a) |
+| values | 92.9 (15.2) | 55.4 (4.6) | 1791 (n/a) |
 
-bash 3.2 has no native associative arrays, so it runs the portable default: figures with the bucketed
-emulation, the one-table figures in brackets (see "Why buckets" above; at 500 keys and more the
-difference is a hundredfold). `delete + set` got slower: a new key now also stores its key variable
-and updates the bucket list, and both calls hash the key. `test/run.sh -b map` fails its native
-comparison in bash 3.2 (`typeset -g`), which has no native maps to compare with.
+`keys` and `values` now fill a `data.array`, so their figures include one `data.array.fill` dispatch and
+the array writes. bash 3.2 has no native associative arrays: it runs the portable default and reports
+`n/a` for native (the benchmark gates native comparisons with `shlibs.bashbefore 4 0`). `delete + set`
+got slower: a new key now also stores its key variable and updates the bucket list, and both calls hash
+the key.

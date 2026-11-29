@@ -8,8 +8,8 @@
 | `net.http.cookie.get JAR NAME [OUTVAR]` | a cookie's value (any domain and path) |
 | `net.http.cookie.load JAR FILE` / `save JAR FILE` | Netscape cookie files (curl `-b FILE` / `-c`, MozillaCookieJar) |
 
-A jar is a data.map map the caller made. Key `DOMAIN;PATH;NAME` (none of the three can hold a `;`, and map
-keys cannot hold white space, so such a cookie is not stored), value `VALUE<tab>SECURE<tab>EXPIRES<tab>HOSTONLY`:
+A jar is a data.map map the caller made. Key `DOMAIN;PATH;NAME` (none of the three can hold a `;`; a cookie
+whose name or path has white space is refused), value `VALUE<tab>SECURE<tab>EXPIRES<tab>HOSTONLY`:
 SECURE and HOSTONLY 0 or 1, EXPIRES epoch seconds (0 for a session cookie). An empty DOMAIN matches every host.
 net.http.requests keeps one per session (`SESSION__ck`); net.http.client makes one per fetch from its `-b`
 file and `-j` jar.

@@ -4,3 +4,4 @@ shlibs.import data.map
 shlibs.import data.list
 shlibs.import data.bytes
 shlibs.import data.float
+shlibs.import data.sequence

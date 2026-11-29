@@ -9,8 +9,8 @@ shlibs.import str.lower str.trim net.http.date.parse time.seconds
 # lines, one per line) set, for a response from HOST and PATH (without the query), in JAR, as RFC 6265
 # says: Domain (refused when HOST is not in it; without it the cookie is host-only), Path (default: the
 # request's directory), Secure, Max-Age and Expires (net.http.date.parse); a cookie that has expired,
-# or Max-Age 0, is removed.  Map keys cannot hold white space (data.map.keys' contract), so a cookie
-# whose name or path has some is not stored.  Status 0; 2 for bad arguments.
+# or Max-Age 0, is removed.  A cookie whose name or path has white space is refused: it is not a token
+# or a usable path in a key.  Status 0; 2 for bad arguments.
 __net_http_cookie_store() {
     [ $# -eq 4 ] || return 2
     shlibs.isvarname "$1" && data.map.ismap "$1" || return 2

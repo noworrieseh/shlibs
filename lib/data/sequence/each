@@ -1,0 +1,50 @@
+shlibs.import data.sequence._split data.array.map
+
+# data.sequence.each SEQ FUNC [ARG...]   call FUNC once for each number of the sequence SEQ, in order:
+#
+#   show() { printf '%s: %s\n' "$1" "$2"; }
+#   data.sequence.new S 10 1 -3
+#   data.sequence.each S show n                  # n: 10, n: 7, n: 4, n: 1
+#
+# FUNC is called as `FUNC ARG... NUMBER`: your ARGs first, then the number, the item last as in
+# fs.file.each.  FUNC may be a dotted public name such as a.b.c, which a variable cannot call (an alias is
+# not expanded when its name comes from a variable), so it is turned into its function __a_b_c, as
+# data.array.map and data.array.each do; any other function or command is called as it is.  It runs in the
+# current shell, so it can set variables or call data.sequence.each again, on the same SEQ too.
+#
+# A generator: the numbers are made one at a time by adding STEP, and each is dropped when FUNC returns, so
+# a sequence of a billion numbers needs no more memory than one of three, and each stops at the first
+# FUNC that returns non-zero.  SEQ is read once, at the start: changing it from FUNC does not change the walk.
+# A sequence with nothing in it (START already past END in the direction of STEP) never calls FUNC.
+#
+# When FUNC returns non-zero the loop stops there and data.sequence.each returns that status (a caller who
+# needs to tell it from a usage error uses a status other than 2).  Status 0: FUNC ran for every number.
+# 2: fewer than two arguments, a SEQ that is not a sequence (data.sequence.new), or a FUNC that is not a
+# name of letters, digits, _ and dots or is not a function or command; nothing is called for these.
+# Otherwise FUNC's own status.
+#
+# One POSIX file for every shell.  It does not go through a cursor: it is the same walk as data.sequence.next
+# with the three numbers held in locals, so it costs one addition and one comparison an element on top of
+# the call.
+__data_sequence_each() {
+    [ $# -ge 2 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    __data_array_map_func "$2" || return 2           # data.array.map's helper: sets __data_array_map_f
+    type "$__data_array_map_f" >/dev/null 2>&1 || return 2
+    local __dse_c __dse_e __dse_t __dse_f=$__data_array_map_f
+    __data_sequence_split "$1" __dse_c __dse_e __dse_t || return 2
+    shift 2
+    case $__dse_t in
+        -*)
+            while [ "$__dse_c" -ge "$__dse_e" ]; do
+                "$__dse_f" "$@" "$__dse_c" || return $?
+                __dse_c=$((__dse_c + __dse_t))
+            done ;;
+        *)
+            while [ "$__dse_c" -le "$__dse_e" ]; do
+                "$__dse_f" "$@" "$__dse_c" || return $?
+                __dse_c=$((__dse_c + __dse_t))
+            done ;;
+    esac
+    return 0
+}

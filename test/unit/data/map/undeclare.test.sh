@@ -1,4 +1,5 @@
 # import: data.map
+# import: data.array
 
 test_array_no_longer_exists() {
     data.map.declare T
@@ -24,9 +25,11 @@ test_can_declare_again() {
     data.map.set T a 1
     data.map.undeclare T
     data.map.declare T
+    data.array.local K
+    local n
     data.map.keys T K
-    set -- $K
-    assert_eq 0 "$#" "new array is empty"
+    data.array.length K n
+    assert_eq 0 "$n" "new array is empty"
 }
 
 # ---- performance ------------------------------------------------------------

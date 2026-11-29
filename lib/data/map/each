@@ -1,0 +1,70 @@
+
+# data.map.each NAME FUNC [ARG...]   call FUNC once for each key of the map NAME:
+#
+#   show() { printf '%s: %s = %s\n' "$1" "$2" "$3"; }
+#   data.map.each M show entry                   # show entry k1 v1, show entry k2 v2, ...
+#
+# FUNC is called as `FUNC ARG... KEY VALUE`: your ARGs first, then the key and its value, as
+# data.map.next gives them.  Keys and values reach FUNC intact (spaces, newlines, empty strings, glob
+# characters, quotes, $(...)): nothing is split or evaluated.  FUNC may be a dotted public name such as
+# a.b.c, which a variable cannot call (an alias is not expanded when its name comes from a variable),
+# so it is turned into its function __a_b_c, as data.array.map and fs.file.each do; any other function or
+# command is called as it is.  FUNC runs in the current shell, so it can set variables, change the map,
+# or call data.map.each again, on the same map too.
+#
+# When FUNC returns non-zero the loop stops there and data.map.each returns that status (a caller who
+# needs to tell it from a usage error uses a status other than 2).  The walk is over the keys the map
+# had when data.map.each started, as for data.map.iter: a key deleted before its turn is skipped, a key
+# added during the walk is not visited, and a value changed before its turn is read as it is then.  The
+# order is the one of data.map.iter and keys (insertion order in the portable default, the hash order
+# in bash 4.3+ and zsh): not defined, so do not depend on it.
+#
+# Status 0: FUNC ran for every key (an empty map included, FUNC never called).  2: fewer than two
+# arguments, a NAME that is not a map, a FUNC that is not a name of letters, digits, _ and dots or that
+# is not a function or command, or a map undeclared during the walk (the keys before it were handled).
+# Otherwise FUNC's own status.
+#
+# One file for every shell, over data.map.iter / data.map.next.  The native bash 4.3+ and zsh cursors
+# keep their key list in a variable named after the cursor (ITER__keys), so a cursor that two calls
+# share would let a nested data.map.each overwrite the outer walk's keys.  Each call therefore takes a
+# cursor named for its nesting depth, __data_map_each_cN, from the counter __data_map_each_depth, which
+# exists only while a data.map.each is running (it is unset when the outermost call returns).
+shlibs.import data.map.iter data.map.next data.map.iterfree data.array.map
+__data_map_each() {
+    [ $# -ge 2 ] || return 2
+    __data_array_map_func "$2" || return 2           # data.array.map's helper: sets __data_array_map_f
+    type "$__data_array_map_f" >/dev/null 2>&1 || return 2
+    local __dme_m=$1 __dme_f=$__data_array_map_f __dme_rc
+    shift 2
+    __data_map_each_depth=$((${__data_map_each_depth:-0} + 1))
+    __data_map_each_loop "__data_map_each_c$__data_map_each_depth" "$__dme_f" "$__dme_m" "$@"
+    __dme_rc=$?
+    if [ "$__data_map_each_depth" -le 1 ]; then
+        unset __data_map_each_depth
+    else
+        __data_map_each_depth=$((__data_map_each_depth - 1))
+    fi
+    return "$__dme_rc"
+}
+
+# __data_map_each_loop CURSOR FUNC NAME [ARG...]   the walk of data.map.each (FUNC is already a function
+# name); returns what data.map.each returns.  A function of its own so that data.map.each lowers the
+# depth on every way out of it.
+__data_map_each_loop() {
+    local __dml_c=$1 __dml_f=$2 __dml_m=$3 __dml_k __dml_v __dml_rc
+    shift 3
+    data.map.iter "$__dml_m" "$__dml_c" || return 2
+    while :; do
+        data.map.next "$__dml_c" __dml_k __dml_v
+        __dml_rc=$?
+        [ "$__dml_rc" -eq 0 ] || break
+        "$__dml_f" "$@" "$__dml_k" "$__dml_v" || {
+            __dml_rc=$?
+            data.map.iterfree "$__dml_c"
+            return "$__dml_rc"
+        }
+    done
+    if [ "$__dml_rc" -eq 1 ]; then return 0; fi     # the cursor ran out: a clean end
+    data.map.iterfree "$__dml_c"
+    return 2                                        # the map is gone
+}

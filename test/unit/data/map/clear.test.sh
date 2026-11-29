@@ -1,12 +1,15 @@
 # import: data.map
+# import: data.array
 
 test_removes_every_key() {
     data.map.declare T
     data.map.set T a 1; data.map.set T b 2; data.map.set T c 3
     data.map.clear T
+    data.array.local K
+    local n
     data.map.keys T K
-    set -- $K
-    assert_eq 0 "$#"
+    data.array.length K n
+    assert_eq 0 "$n"
     assert_rc 1 'data.map.has T a'
 }
 

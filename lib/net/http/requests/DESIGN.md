@@ -203,8 +203,8 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   sent to another host (`-a` included). HEAD does not follow redirects unless `-L`. The redirect's body is
   read anyway, so the connection stays usable.
 - **Cookies**: Set-Cookie with Domain (refused when the host is not in it), Path (default: the request's
-  directory), Secure, Max-Age and Expires (net.http.date.parse). Map keys cannot hold white space
-  (data.map.keys' contract), so a cookie whose name or path has some is not stored.
+  directory), Secure, Max-Age and Expires (net.http.date.parse). A cookie whose name or path has
+  white space is refused: it is not a token or a usable path in a key.
 - **Cookie files** are the Netscape format curl, wget and MozillaCookieJar share (seven tab-separated
   fields; `#HttpOnly_` lines are cookies). Loading skips expired cookies and lines that cannot be keys;
   saving writes beside the file and renames it, keeps session cookies (expiry 0, as curl does), writes
@@ -273,6 +273,3 @@ status 2 there) and https uses openssl. The `sh` files above are covered by the 
 - `fs.file.cleanup` in zsh: a subshell that ends with `exit` runs the zshexit hook and removes the
   parent's registered paths (`( exit 0 )` is enough). Recording `$ZSH_SUBSHELL` when the hook is added and
   returning early from `__fs_file_cleanup_run` when it differs would fix it.
-- `data.map.keys NAME OUTVAR` gives three shapes: newline-separated (the default), space-separated (bash
-  4.3+), an array (zsh). Its contract (iterate over the unquoted OUTVAR) holds for all three, but the
-  header comment says "one per line". `data.map.keylines` (added for this) turns any of them into lines.

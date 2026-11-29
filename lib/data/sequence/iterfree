@@ -1,0 +1,10 @@
+
+# data.sequence.iterfree ITER   drop the cursor ITER (data.sequence.iter), e.g. after leaving a loop with
+# `break`.  data.sequence.next drops its cursor itself when the sequence runs out.  Harmless for a cursor
+# that is already gone.  One file for every shell (the cursor is one variable).
+# Status 0; 2 for a bad name or the wrong number of arguments.
+__data_sequence_iterfree() {
+    [ $# -eq 1 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    eval "unset $1"
+}

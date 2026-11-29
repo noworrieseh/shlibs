@@ -1,26 +1,27 @@
-
-# data.map.values NAME [OUTVAR]   the values, one per line, in OUTVAR or printed
+# data.map.values NAME [ARRAY]   the values, in ARRAY (a data.array) or printed one per line.
+# ARRAY must already be an array (data.array.local / data.array.global): data.map.values fills it,
+# replacing its old elements.  The values keep all their text, including white space and globs.
+# Order is not defined.  Status 2 for a bad NAME/ARRAY or an ARRAY that is not an array.
 shlibs.import data.map.common
-shlibs.import data.map.ismap
+shlibs.import data.map.ismap data.array.fill shlibs.isvarname
 __data_map_values() {
-    data.map.ismap "$1" || return 2
-    local __amk_n __amk_i=0 __amk_v __amk_res= __amk_first=1
-    eval "__amk_n=\${${1}__n:-0}"
-    while [ "$__amk_i" -lt "$__amk_n" ]; do
-        if eval "[ -n \"\${${1}__item${__amk_i}_k+x}\" ]"; then
-            eval "__amk_v=\$${1}__item${__amk_i}_v"
-            if [ "$__amk_first" = 1 ]; then
-                __amk_res=$__amk_v
-                __amk_first=0
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    local __amv_map=$1 __amv_out=${2-} __amv_n __amv_i=0 __amv_v
+    shlibs.isvarname "$__amv_map" || return 2
+    if [ -n "$__amv_out" ]; then shlibs.isvarname "$__amv_out" || return 2; fi
+    data.map.ismap "$__amv_map" || return 2
+    set --
+    eval "__amv_n=\${${__amv_map}__n:-0}"
+    while [ "$__amv_i" -lt "$__amv_n" ]; do
+        if eval "[ -n \"\${${__amv_map}__item${__amv_i}_k+x}\" ]"; then
+            eval "__amv_v=\$${__amv_map}__item${__amv_i}_v"
+            if [ -n "$__amv_out" ]; then
+                set -- "$@" "$__amv_v"
             else
-                __amk_res=$__amk_res$__as_nl$__amk_v
+                printf '%s\n' "$__amv_v"
             fi
         fi
-        __amk_i=$((__amk_i + 1))
+        __amv_i=$((__amv_i + 1))
     done
-    if [ -n "$2" ]; then
-        __data_map_assign "$2" "$__amk_res"
-    elif [ "$__amk_first" = 0 ]; then
-        printf '%s\n' "$__amk_res"
-    fi
+    [ -z "$__amv_out" ] || data.array.fill "$__amv_out" "$@"
 }

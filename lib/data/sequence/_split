@@ -1,0 +1,21 @@
+shlibs.import data.sequence._int
+
+# (internal to lib/data/sequence) __data_sequence_split NAME STARTVAR ENDVAR STEPVAR   read the sequence
+# held in the variable NAME ("START END STEP", see data.sequence.new) into STARTVAR, ENDVAR and STEPVAR.
+# Status 0; 2 when NAME does not hold three canonical integers (as data.sequence.new writes them: no
+# sign but a minus, no leading zeros, at most 18 digits) with a step that is not 0, so a variable that is
+# not a sequence, or one edited by hand, is refused and the output variables are left alone.  The caller
+# has already checked that NAME and the three output names are variable names.
+__data_sequence_split() {
+    local __dss_s __dss_a __dss_b __dss_c __dss_x
+    eval "__dss_s=\${$1-}"
+    case $__dss_s in *' '*' '*) ;; *) return 2 ;; esac
+    __dss_a=${__dss_s%% *}; __dss_s=${__dss_s#* }
+    __dss_b=${__dss_s%% *}; __dss_c=${__dss_s#* }
+    case $__dss_c in *' '*) return 2 ;; esac
+    __data_sequence_int "$__dss_a" __dss_x && [ "$__dss_x" = "$__dss_a" ] || return 2
+    __data_sequence_int "$__dss_b" __dss_x && [ "$__dss_x" = "$__dss_b" ] || return 2
+    __data_sequence_int "$__dss_c" __dss_x && [ "$__dss_x" = "$__dss_c" ] || return 2
+    [ "$__dss_c" != 0 ] || return 2
+    eval "$2=\$__dss_a; $3=\$__dss_b; $4=\$__dss_c"
+}

@@ -1,4 +1,5 @@
 # import: data.map
+# import: data.array
 
 setup() { data.map.declare T; }
 
@@ -13,9 +14,11 @@ test_set_overwrites() {
     data.map.set T color red
     data.map.get T color r
     assert_eq red "$r"
+    data.array.local K
+    local n
     data.map.keys T K
-    set -- $K
-    assert_eq 1 "$#" "still one key"
+    data.array.length K n
+    assert_eq 1 "$n" "still one key"
 }
 
 test_empty_value() {
@@ -24,9 +27,11 @@ test_empty_value() {
     assert_eq "" "$r"
     assert_ok 'data.map.has T e' "key with empty value exists"
     data.map.set T e ""
+    data.array.local K
+    local n
     data.map.keys T K
-    set -- $K
-    assert_eq 1 "$#" "empty value set twice keeps one key"
+    data.array.length K n
+    assert_eq 1 "$n" "empty value set twice keeps one key"
 }
 
 test_value_with_spaces_quotes_and_globs() {
@@ -106,8 +111,11 @@ test_keys_with_the_emulation_separators() {
     assert_rc 1 "data.map.has T 'a${us}b'"
     data.map.get T "a${rs}b" v
     assert_eq "v:a${rs}b" "$v"
-    data.map.keys T k
-    assert_contains "$k" "x${us}item0"
+    data.array.local K
+    local keys
+    data.map.keys T K
+    data.array.join K ' ' keys
+    assert_contains "$keys" "x${us}item0"
     data.map.clear T
     data.map.undeclare T
     assert_no_file x1
@@ -120,8 +128,12 @@ test_many_keys() {
     data.map.get T k0 v;   assert_eq v0 "$v"
     data.map.get T k999 v; assert_eq v999 "$v"
     data.map.get T k500 v; assert_eq v500 "$v"
-    data.map.keys T k
-    case $k in k0*k999) ;; *) case $TEST_SHELL in bash3|sh) fail "the emulation lists keys in the order they were added" ;; esac ;; esac
+    data.array.local K
+    local first last
+    data.map.keys T K
+    data.array.get K 0 first
+    data.array.get K -1 last
+    case $first$last in k0k999) ;; *) case $TEST_SHELL in bash3|sh) fail "the emulation lists keys in the order they were added" ;; esac ;; esac
 }
 
 # several KEY VALUE pairs in one call, in order

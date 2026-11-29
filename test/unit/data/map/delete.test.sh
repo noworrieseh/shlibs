@@ -1,4 +1,5 @@
 # import: data.map
+# import: data.array
 
 setup() { data.map.declare T; data.map.set T a 1; data.map.set T b 2; data.map.set T c 3; }
 
@@ -25,9 +26,11 @@ test_can_set_again_after_delete() {
 
 test_delete_everything() {
     data.map.delete T a; data.map.delete T b; data.map.delete T c
+    data.array.local K
+    local n
     data.map.keys T K
-    set -- $K
-    assert_eq 0 "$#"
+    data.array.length K n
+    assert_eq 0 "$n"
     data.map.set T z 1
     data.map.get T z r
     assert_eq 1 "$r"

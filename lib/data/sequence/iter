@@ -1,0 +1,24 @@
+shlibs.import data.sequence._split
+
+# data.sequence.iter SEQ ITER   start a cursor ITER over the sequence SEQ: read it with data.sequence.next.
+#
+#   data.sequence.new S 1 10 3
+#   data.sequence.iter S it
+#   while data.sequence.next it n; do printf '%s\n' "$n"; done        # 1 4 7 10
+#
+# A generator: the cursor is one variable, ITER="NEXT END STEP", the number to give next and the end and
+# step of the sequence, so it holds three numbers however long the sequence is and nothing else is made.
+# It is a copy of SEQ's numbers, so changing or unsetting SEQ afterwards does not change a walk already
+# started.  Calling data.sequence.iter again on the same ITER starts over, and two cursors over one SEQ are
+# independent, so loops nest.  data.sequence.next removes ITER at the end; data.sequence.iterfree removes
+# one left behind by `break`.
+# Status 0; 2 for the wrong number of arguments, a bad name, ITER equal to SEQ, or a SEQ that is not a
+# sequence (data.sequence.new).
+__data_sequence_iter() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$1" "$2" || return 2
+    [ "$1" != "$2" ] || return 2     # a cursor cannot be named like its sequence
+    local __dsi_a __dsi_b __dsi_c
+    __data_sequence_split "$1" __dsi_a __dsi_b __dsi_c || return 2
+    shlibs.retvar "$2" "$__dsi_a $__dsi_b $__dsi_c"
+}

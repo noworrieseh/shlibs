@@ -9,6 +9,17 @@ $k
 EOT
     assert_eq 4 "$n" "three lines, each ended by a newline (the here-document adds one)"
 }
+test_keys_with_spaces_and_globs() {
+    data.map.global M
+    data.map.set M 'a b' 1
+    data.map.set M '*' 2
+    data.map.keylines M k
+    assert_contains "$k" "a b
+"
+    assert_contains "$k" "*
+"
+}
+
 test_empty() { data.map.global E; data.map.keylines E k; assert_eq '' "$k"; }
 test_bad() {
     assert_rc 2 'data.map.keylines nomap k'

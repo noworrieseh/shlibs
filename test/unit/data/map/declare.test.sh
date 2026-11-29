@@ -1,10 +1,13 @@
 # import: data.map
+# import: data.array
 
 test_declared_array_starts_empty() {
     data.map.declare T
+    data.array.local K
+    local n
     data.map.keys T K
-    set -- $K
-    assert_eq 0 "$#" "key count"
+    data.array.length K n
+    assert_eq 0 "$n" "key count"
 }
 
 

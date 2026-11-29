@@ -1,10 +1,14 @@
 # import: data.map
+# import: data.array
 
 test_creates_an_empty_map() {
     data.map.global G
     assert_ok 'data.map.ismap G'
+    data.array.local K
+    local n
     data.map.keys G K
-    assert_eq '' "$K"
+    data.array.length K n
+    assert_eq 0 "$n"
 }
 
 test_outlives_the_function() {

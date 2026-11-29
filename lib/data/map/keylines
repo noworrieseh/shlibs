@@ -1,23 +1,22 @@
-shlibs.import data.map.keys data.map.ismap shlibs.optionenable shlibs.optiondone shlibs.retvar
+shlibs.import data.map.keys data.map.ismap data.array.local data.array.length data.array.join shlibs.retvar
 
 # data.map.keylines NAME OUTVAR   the keys of the map NAME, one per line (each followed by a newline),
 # in OUTVAR, the same in every shell: read them with `while IFS= read -r k; do ...; done`.
-# data.map.keys promises only "iterate over the unquoted OUTVAR" (keys separated by white space, or an
-# array in zsh), so this splits that the same way everywhere, with globbing off when a key has a glob
-# character.  Keys never hold white space (data.map.keys' contract).  Status 2 when NAME is not a map
-# or for a bad OUTVAR.
+# data.map.keys now gives a real data.array, so white space and glob characters in a key survive.
+# A key holding a newline cannot be represented in this line format.  Status 2 when NAME is not a map,
+# OUTVAR is a bad name, or the arguments are wrong.
 __data_map_keylines() {
     [ $# -eq 2 ] || return 2
     shlibs.isvarname "$2" || return 2
     data.map.ismap "$1" || return 2
-    local __dmkl_l __dmkl_k __dmkl_out= __dmkl_g=0 IFS=' 	
+    data.array.local __dmkl_keys
+    local __dmkl_out= __dmkl_n __dmkl_nl='
 '
-    data.map.keys "$1" __dmkl_l
-    case "$__dmkl_l" in *[\*\?\[]*) shlibs.optionenable noglob && __dmkl_g=1 ;; esac
-    for __dmkl_k in $__dmkl_l; do
-        __dmkl_out="$__dmkl_out$__dmkl_k
-"
-    done
-    [ "$__dmkl_g" = 0 ] || shlibs.optiondone
+    data.map.keys "$1" __dmkl_keys || return $?
+    data.array.length __dmkl_keys __dmkl_n || return $?
+    if [ "$__dmkl_n" -gt 0 ]; then
+        data.array.join __dmkl_keys "$__dmkl_nl" __dmkl_out || return $?
+        __dmkl_out="$__dmkl_out$__dmkl_nl"
+    fi
     shlibs.retvar "$2" "$__dmkl_out"
 }

@@ -6,8 +6,9 @@
 #   while data.map.next it k v; do printf '%s = %s\n' "$k" "$v"; done
 #
 # Status 0: KEYVAR and VALVAR are set.  1: no more entries (ITER is removed, KEYVAR and VALVAR are left
-# alone).  2: a bad name or argument count, an ITER that does not exist (never made, or already
-# finished or freed), or a map that has been undeclared since data.map.iter.
+# alone).  2: a bad name or argument count, ITER given again as KEYVAR or VALVAR (the result would replace
+# the cursor), an ITER that does not exist (never made, or already finished or freed), or a map that has
+# been undeclared since data.map.iter.
 # Portable default: see data.map.iter for the cursor ("NAME POS END").  An entry deleted before its
 # turn is skipped; one added after data.map.iter is not visited; clearing a map and filling it again
 # while a cursor is open reuses the ids, so do not.
@@ -15,6 +16,7 @@ shlibs.import data.map.common
 __data_map_next() {
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$1" "$2" "$3" || return 2
+    [ "$1" != "$2" ] && [ "$1" != "$3" ] || return 2     # a result would replace the cursor
     local __dmn_s __dmn_m __dmn_i __dmn_n __dmn_k __dmn_v
     eval "__dmn_s=\${$1-}"
     [ -n "$__dmn_s" ] || return 2

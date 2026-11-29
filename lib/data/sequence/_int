@@ -1,0 +1,22 @@
+
+# (internal to lib/data/sequence) __data_sequence_int VALUE OUTVAR   VALUE as a canonical decimal integer
+# for the start, end or step of a sequence: an optional + or -, then ASCII digits (spelled out, so no
+# locale range can match another script's digits).  Leading zeros are dropped, so 08 is 8 rather than a
+# bad octal number in bash's arithmetic, a + is dropped, and -0 is 0.  OUTVAR gets the value.
+# Status 0; 1 when VALUE has more than 18 digits after its zeros are dropped (OUTVAR is left alone); 2
+# when VALUE is not an integer (OUTVAR is left alone).
+#
+# Why 18: a sequence adds its step to a value at each element, and the sum of two numbers of up to 18
+# digits (below 2*10^18) is far inside a signed 64-bit word (9.2*10^18), so neither bash, zsh nor dash can
+# overflow or wrap while walking a sequence, and the walk needs no check for it.  A number of 19 or more
+# digits would make that depend on the values.
+#
+# One POSIX file for every shell, no process.
+__data_sequence_int() {
+    local __dsq_s=${1#[+-]}
+    case $__dsq_s in ''|*[!0123456789]*) return 2 ;; esac
+    __dsq_s=${__dsq_s#"${__dsq_s%%[!0]*}"}
+    [ ${#__dsq_s} -le 18 ] || return 1
+    case $1 in -*) [ -z "$__dsq_s" ] || __dsq_s=-$__dsq_s ;; esac
+    eval "$2=\${__dsq_s:-0}"
+}

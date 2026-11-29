@@ -1,0 +1,48 @@
+
+# data.array.each NAME FUNC [ARG...]   call FUNC once for each element of the array NAME, in index order:
+#
+#   show() { printf '%s: %s: %s\n' "$1" "$2" "$3"; }
+#   data.array.each A show item                  # show item 0 a, show item 1 b, ...
+#
+# FUNC is called as `FUNC ARG... INDEX VALUE`: your ARGs first, then the element's index (from 0) and its
+# value, as data.array.next gives them.  The values reach FUNC intact (spaces, newlines, empty strings,
+# glob characters, $(...)): nothing is split or evaluated.  FUNC may be a dotted public name such as
+# a.b.c, which a variable cannot call (an alias is not expanded when its name comes from a variable),
+# so it is turned into its function __a_b_c, as data.array.map and fs.file.each do; any other function
+# or command is called as it is.  FUNC runs in the current shell, so it can set variables, change the
+# array, or call data.array.each again, on the same array too.
+#
+# When FUNC returns non-zero the loop stops there and data.array.each returns that status (a caller
+# who needs to tell it from a usage error uses a status other than 2).  The array is read live, as
+# data.array.next reads it: an element pushed during the walk is visited, one removed or inserted
+# before the cursor shifts the later ones.  data.array.copy first for a walk over a fixed set.
+#
+# Status 0: FUNC ran for every element (an empty array included, FUNC never called).  2: fewer than two
+# arguments, a NAME that is not an array, a FUNC that is not a name of letters, digits, _ and dots or
+# that is not a function or command, or an array undeclared during the walk (the elements before it
+# were handled).  Otherwise FUNC's own status.  Nothing is checked or called for a status-2 start.
+#
+# One file for every shell: it is the loop `data.array.iter` / `data.array.next` that every shell
+# already runs, and its cursor is one local variable, so nested calls cannot meet.
+shlibs.import data.array.iter data.array.next data.array.iterfree data.array.map
+__data_array_each() {
+    [ $# -ge 2 ] || return 2
+    __data_array_map_func "$2" || return 2           # sets __data_array_map_f (a function name)
+    type "$__data_array_map_f" >/dev/null 2>&1 || return 2
+    local __dae_a=$1 __dae_f=$__data_array_map_f __dae_c __dae_i __dae_v __dae_rc
+    shift 2
+    data.array.iter "$__dae_a" __dae_c || return 2
+    while :; do
+        data.array.next __dae_c __dae_i __dae_v
+        __dae_rc=$?
+        [ "$__dae_rc" -eq 0 ] || break
+        "$__dae_f" "$@" "$__dae_i" "$__dae_v" || {
+            __dae_rc=$?
+            data.array.iterfree __dae_c
+            return "$__dae_rc"
+        }
+    done
+    if [ "$__dae_rc" -eq 1 ]; then return 0; fi     # the cursor ran out: a clean end
+    data.array.iterfree __dae_c
+    return 2                                        # the array is gone
+}

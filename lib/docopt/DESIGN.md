@@ -41,7 +41,7 @@ What Python's `docopt()` returns, in three variables (all cleared by every parse
 |---|---|
 | `DOCOPT` (map) | the values: `true`/`false`, a count, a string, or an empty string for None; a list is `KEY,#` (its length) and `KEY,0`, `KEY,1`, ... |
 | `DOCOPT_TYPE` (map) | the Python type of each KEY: `bool`, `int`, `str`, `none` or `list` (only KEY, not `KEY,#`) |
-| `DOCOPT_NAMES` (`data.array.*` array) | the KEYs, in Usage order. Iterate this, not `data.map.keys`, which splits keys with white space (`<input file>`) |
+| `DOCOPT_NAMES` (`data.array.*` array) | the KEYs, in Usage order. Iterate this, not `data.map.keys`, whose order is not defined (`<input file>`) |
 
 With `--var VAR` (or `--var=VAR`) first, the three are `VAR`, `VAR_TYPE` and `VAR_NAMES` instead and
 `DOCOPT*` is left alone (`docopt.value` and `docopt.enabled` take the same `--var VAR`); `VAR` and

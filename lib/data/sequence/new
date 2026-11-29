@@ -1,0 +1,33 @@
+shlibs.import data.sequence._int log.error
+
+# data.sequence.new SEQ START END [STEP]   make SEQ a sequence of the integers from START to END, STEP
+# apart (default 1), both ends included when STEP lands on them:
+#
+#   data.sequence.new S 1 10          # 1 2 3 ... 10
+#   data.sequence.new S 10 1 -3       # 10 7 4 1
+#   data.sequence.new S -5 5 5        # -5 0 5
+#
+# STEP is positive to count up (the walk runs while the value is <= END) and negative to count down (while
+# it is >= END); a START already past END, in the direction of STEP, is an empty sequence, as in seq(1).
+# The default STEP is always 1, so a count down needs a negative STEP.  START, END and STEP are integers
+# (an optional + or -, then digits) of at most 18 digits, zero and negative numbers included; leading
+# zeros are read as decimal.  STEP must not be 0.
+#
+# SEQ is one variable holding the three numbers, "START END STEP", so it is a few bytes however long the
+# sequence is: no element exists until data.sequence.next or data.sequence.each makes one.  Calling new
+# again on the same SEQ replaces it.  Treat the text as opaque: other data.sequence functions refuse a
+# SEQ that is not three canonical integers with a non-zero step.
+#
+# Status 0; 2 for the wrong number of arguments, a bad SEQ name, a START, END or STEP that is not an
+# integer or has more than 18 digits, or a STEP of 0 (SEQ is left alone).
+__data_sequence_new() {
+    [ $# -ge 3 ] && [ $# -le 4 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    local __dsw_a __dsw_b __dsw_c __dsw_s=1
+    [ $# -lt 4 ] || __dsw_s=$4        # an empty STEP given on purpose is refused below, not read as 1
+    __data_sequence_int "$2" __dsw_a || { log.error "START is not an integer of up to 18 digits: $2"; return 2; }
+    __data_sequence_int "$3" __dsw_b || { log.error "END is not an integer of up to 18 digits: $3"; return 2; }
+    __data_sequence_int "$__dsw_s" __dsw_c || { log.error "STEP is not an integer of up to 18 digits: $__dsw_s"; return 2; }
+    [ "$__dsw_c" != 0 ] || { log.error "STEP must not be 0"; return 2; }
+    shlibs.retvar "$1" "$__dsw_a $__dsw_b $__dsw_c"
+}

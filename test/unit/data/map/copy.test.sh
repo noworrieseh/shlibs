@@ -1,8 +1,13 @@
 # import: data.map
+# import: data.array
 
 setup() { data.map.declare S; data.map.set S color blue; data.map.set S 'a b' 2; data.map.set S e ''; }
 
-_n_keys() { data.map.keys "$1" _k; _c=0; for _x in $_k; do _c=$((_c + 1)); done; }
+_n_keys() {
+    data.array.local _k
+    data.map.keys "$1" _k || return $?
+    data.array.length _k _c
+}
 
 test_copies_every_key_and_value() {
     assert_ok 'data.map.copy S D'
@@ -28,8 +33,11 @@ test_copy_is_independent() {
 test_empty_map() {
     data.map.declare E
     assert_ok 'data.map.copy E D'
+    data.array.local K
+    local n
     data.map.keys D K
-    assert_empty "$K"
+    data.array.length K n
+    assert_eq 0 "$n"
     assert_ok 'data.map.set D k v'
 }
 
@@ -44,7 +52,7 @@ test_hostile_keys() {
         data.map.get D "$_k" r
         assert_eq "v:$_k" "$r" "[$_k]"
     done
-    # data.map.keys output splits on white space (the map contract), so compare like with like
+    # data.map.keys fills a data.array, so the count is exact even for hostile keys
     _n_keys H; _cs=$_c
     _n_keys D
     assert_eq "$_cs" "$_c" "key count"

@@ -1,12 +1,17 @@
 # import: data.map
+# import: data.array
 
 setup() { data.map.declare R; data.map.set R k v; data.map.set R 'a b' 2; data.map.readonly R; }
 
 test_reads_still_work() {
     data.map.get R k r;     assert_eq v "$r"
     assert_ok 'data.map.has R k'
-    data.map.keys R K;      assert_contains "$K" k
-    data.map.values R V;    assert_contains "$V" v
+    data.array.local K
+    local keys
+    data.map.keys R K;      data.array.join K ' ' keys; assert_contains "$keys" k
+    data.array.local V
+    local values
+    data.map.values R V;    data.array.join V ' ' values; assert_contains "$values" v
 }
 
 test_set_existing_key_fails() {

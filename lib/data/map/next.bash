@@ -16,6 +16,7 @@ shlibs.import data.map.iterfree
 __data_map_next() {
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$1" "$2" "$3" || return 2
+    [ "$1" != "$2" ] && [ "$1" != "$3" ] || return 2     # a result would replace the cursor
     local -n __data_map_cur=$1
     [[ -n ${__data_map_cur-} ]] || return 2
     local __data_map_next_m=${__data_map_cur%% *} __data_map_next_s=${__data_map_cur#* } __data_map_next_i __data_map_next_n __data_map_next_k

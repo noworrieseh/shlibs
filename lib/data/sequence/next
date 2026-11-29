@@ -1,0 +1,35 @@
+
+# data.sequence.next ITER VALVAR   the next number of the cursor ITER (data.sequence.iter) into VALVAR.
+# Runs in the current shell, so a loop body can set variables and `break`:
+#
+#   data.sequence.iter S it
+#   while data.sequence.next it n; do ...; done
+#
+# Status 0: VALVAR is set and the cursor has moved on.  1: the sequence has run out (ITER is removed and
+# VALVAR is left alone).  2: the wrong number of arguments, a bad name, ITER and VALVAR the same name (the
+# number would overwrite the cursor), or an ITER that does not exist (never made, already finished or
+# freed) or does not look like a cursor.
+#
+# The number is computed here from the cursor's own text: nothing is stored per element and the walk costs
+# the same at the first number and the billionth.  Up to 18-digit numbers cannot overflow when the step is
+# added (see data.sequence._int), and a count up ends when the number passes END, a count down when it
+# falls below it.  A cursor is opaque text made by data.sequence.iter; the check here only turns away
+# text that has characters a cursor never holds, and one that was edited by hand to anything else has no
+# defined result.
+# One POSIX file for every shell: only a case, tests and one addition, no array and no process.
+__data_sequence_next() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$1" "$2" || return 2
+    [ "$1" != "$2" ] || return 2     # the number would replace the cursor
+    local __dsn_s __dsn_c __dsn_e __dsn_t
+    eval "__dsn_s=\${$1-}"
+    case $__dsn_s in ''|*[!0123456789' '-]*) return 2 ;; esac
+    __dsn_c=${__dsn_s%% *}; __dsn_s=${__dsn_s#* }
+    __dsn_e=${__dsn_s%% *}; __dsn_t=${__dsn_s#* }
+    case $__dsn_t in
+        -*) [ "$__dsn_c" -ge "$__dsn_e" ] || { eval "unset $1"; return 1; } ;;
+        *)  [ "$__dsn_c" -le "$__dsn_e" ] || { eval "unset $1"; return 1; } ;;
+    esac
+    shlibs.retvar "$1" "$((__dsn_c + __dsn_t)) $__dsn_e $__dsn_t"
+    shlibs.retvar "$2" "$__dsn_c"
+}

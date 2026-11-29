@@ -143,6 +143,18 @@ test_bad_arguments() {
     assert_rc 2 'data.map.next CUR k v extra'
 }
 
+# the result would replace the cursor, and the walk would stop moving
+test_the_cursor_cannot_also_be_a_result_variable() {
+    data.map.global M; data.map.set M a 1
+    data.map.iter M CUR
+    assert_rc 2 'data.map.next CUR CUR v'
+    assert_rc 2 'data.map.next CUR k CUR'
+    assert_rc 2 'data.map.next CUR CUR CUR'
+    data.map.next CUR k v
+    assert_eq a "$k" "the refused calls moved nothing"; assert_eq 1 "$v"
+    assert_rc 1 'data.map.next CUR k v'
+}
+
 test_map_undeclared_since_iter() {
     data.map.global M; data.map.set M a 1 b 2
     data.map.iter M CUR
