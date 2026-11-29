@@ -1,0 +1,58 @@
+# import: fs.file.md5
+# import: data.bytes.tohex
+# import: data.array
+
+# want FILE: the digest of FILE by an independent tool, in WANT (empty when there is none)
+want() {
+    WANT=
+    if command -v md5 >/dev/null 2>&1 && [ "$(uname)" = Darwin ]; then WANT=$(md5 -q "$1")
+    elif command -v md5sum >/dev/null 2>&1; then WANT=$(md5sum "$1"); WANT=${WANT%% *}
+    elif command -v md5 >/dev/null 2>&1; then WANT=$(md5 "$1"); WANT=${WANT##* = }
+    else WANT=$(python3 -c 'import hashlib,sys; print(hashlib.md5(open(sys.argv[1],"rb").read()).hexdigest())' "$1" 2>/dev/null)
+    fi
+}
+
+# Sizes around the 8 KB pieces and the 64-byte blocks, NULs and high bytes included.
+test_sizes() {
+    data.array.local O
+    case $TEST_SHELL in sh) _sizes='0 1 64 8192 8193' ;; *) _sizes='0 1 55 64 8191 8192 8193 20000' ;; esac
+    for n in $_sizes; do
+        head -c "$n" /dev/urandom >f
+        want f; [ -n "$WANT" ] || { skip_on "$TEST_SHELL" 'no md5, md5sum or python3 to compare with'; return 0; }
+        fs.file.md5 f O; assert_eq 0 $? "$n"
+        assert_eq "$WANT" "$(data.bytes.tohex O)" "$n bytes"
+    done
+}
+test_not_a_file() {
+    data.array.local O
+    data.array.fill O 1 2 3
+    assert_rc 1 'fs.file.md5 nofile O'
+    mkdir d; assert_rc 1 'fs.file.md5 d O' "a directory"
+    data.array.length O n; assert_eq 3 "$n" "OUTARRAY left alone"
+}
+test_bad() {
+    : >f
+    assert_rc 2 'fs.file.md5 f notarray'
+    assert_rc 2 "fs.file.md5 f 'bad name'"
+    assert_rc 2 'fs.file.md5 f'
+}
+test_replaces_output() {
+    data.array.local O
+    printf abc >f
+    data.array.fill O 1 2 3
+    fs.file.md5 f O
+    assert_eq 900150983cd24fb0d6963f7d28e17f72 "$(data.bytes.tohex O)"
+    data.array.length O n; assert_eq 16 "$n"
+}
+
+test_perf() {
+    data.array.local O
+    head -c 100 /dev/urandom >f
+    case $TEST_SHELL in
+        bash) _budget=50000 ;;       # measured: 11.3 ms (open, one read, two blocks)
+        zsh) _budget=25000 ;;        # measured: 5.5 ms
+        bash3) _budget=50000 ;;      # measured: 13.6 ms
+        sh) _budget=50000 ;;         # measured: 11.7 ms
+    esac
+    assert_perf "$_budget" 5 'fs.file.md5 f O' '100 bytes'
+}

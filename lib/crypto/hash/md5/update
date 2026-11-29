@@ -1,0 +1,31 @@
+shlibs.import data.array.isarray
+shlibs.import crypto.hash.md5._blocks crypto.hash.md5._state crypto.hash._common
+
+# crypto.hash.md5.update STATEVAR ARRAYVAR   absorb the bytes of the byte array ARRAYVAR into the
+# incremental MD5 in STATEVAR (from crypto.hash.md5.init).  Any number of bytes, an empty array
+# included; the up to 63 that do not fill a block wait in the state for the next call.  Written for
+# io.each: STATEVAR is the callback's ARG and the chunk comes last.  Status 0; 2 for a bad name,
+# an ARRAYVAR that is not a byte array, or a STATEVAR that holds no MD5 state (one that was spent by
+# crypto.hash.md5.final included).
+#
+# bash (3.2 and later): the carry and the chunk in a native array, the whole blocks through
+# __crypto_hash_md5_blocks (md5._blocks), the rest back into the state.  update.zsh and update.sh
+# run their shell's generated block expression.
+__crypto_hash_md5_update() {
+  [ $# -eq 2 ] || return 2
+  shlibs.isvarname "$1" || return 2
+  data.array.isarray "$2" || return 2
+  local _s_total _s_r _s_t IFS=' '
+  local -a _H _m _s_c
+  __crypto_hash_md5_load "$1" || return 2
+  __crypto_hash_copy_in "$2" _s_c || return 2
+  (( ${#_s_c[@]} )) || return 0
+  _m+=("${_s_c[@]}")
+  (( _s_total += ${#_s_c[@]}, 1 ))
+  __crypto_hash_md5_blocks
+  (( _s_r = ${#_m[@]} / 64 * 64, 1 ))
+  _s_c=("${_m[@]:_s_r}")
+  _s_t="${_H[*]} $_s_total"
+  (( ${#_s_c[@]} == 0 )) || _s_t="$_s_t ${_s_c[*]}"
+  eval "$1=\$_s_t"
+}

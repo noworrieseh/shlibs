@@ -1,0 +1,56 @@
+
+# crypto.hash.md5._blocks: the MD5 compression (RFC 1321), shared by crypto.hash.md5.update and
+# .final.  bash (3.2 and later): the round constants, the word-index and rotation tables, and one
+# arithmetic command per round.  Words are masked to 32 bits; the rotations need no doubling trick
+# (a left rotate by n is (x<<n | x>>(32-n)) & 0xffffffff, and x is below 2^32).  _blocks.zsh and
+# _blocks.sh generate one expression for a whole block instead (see lib/crypto/DESIGN.md).  Each
+# arithmetic command ends in ",1": a "((...))" whose value is 0 has status 1, which would end a
+# script running under set -e.
+
+__CRYPTO_HASH_MD5_K=(
+  0xd76aa478 0xe8c7b756 0x242070db 0xc1bdceee 0xf57c0faf 0x4787c62a 0xa8304613 0xfd469501
+  0x698098d8 0x8b44f7af 0xffff5bb1 0x895cd7be 0x6b901122 0xfd987193 0xa679438e 0x49b40821
+  0xf61e2562 0xc040b340 0x265e5a51 0xe9b6c7aa 0xd62f105d 0x02441453 0xd8a1e681 0xe7d3fbc8
+  0x21e1cde6 0xc33707d6 0xf4d50d87 0x455a14ed 0xa9e3e905 0xfcefa3f8 0x676f02d9 0x8d2a4c8a
+  0xfffa3942 0x8771f681 0x6d9d6122 0xfde5380c 0xa4beea44 0x4bdecfa9 0xf6bb4b60 0xbebfbc70
+  0x289b7ec6 0xeaa127fa 0xd4ef3085 0x04881d05 0xd9d4d039 0xe6db99e5 0x1fa27cf8 0xc4ac5665
+  0xf4292244 0x432aff97 0xab9423a7 0xfc93a039 0x655b59c3 0x8f0ccc92 0xffeff47d 0x85845dd1
+  0x6fa87e4f 0xfe2ce6e0 0xa3014314 0x4e0811a1 0xf7537e82 0xbd3af235 0x2ad7d2bb 0xeb86d391
+)
+# The word read by round i, and the number of bits it is rotated left.
+__CRYPTO_HASH_MD5_G=(
+  0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+  1 6 11 0 5 10 15 4 9 14 3 8 13 2 7 12
+  5 8 11 14 1 4 7 10 13 0 3 6 9 12 15 2
+  0 7 14 5 12 3 10 1 8 15 6 13 4 11 2 9
+)
+__CRYPTO_HASH_MD5_S=(
+  7 12 17 22 7 12 17 22 7 12 17 22 7 12 17 22
+  5 9 14 20 5 9 14 20 5 9 14 20 5 9 14 20
+  4 11 16 23 4 11 16 23 4 11 16 23 4 11 16 23
+  6 10 15 21 6 10 15 21 6 10 15 21 6 10 15 21
+)
+
+# F is the round's boolean function, selected by the quarter of the round:
+#   (B&C)|(~B&D), (D&B)|(~D&C), B^C^D, C^(B|~D).  ~ is negative in 64-bit arithmetic; the sum is
+#   masked before the rotation, which gives the same low 32 bits.
+__CRYPTO_HASH_MD5_ROUND='_g=__CRYPTO_HASH_MD5_G[_i],_f=(_i<16?((_b&_c)|((~_b)&_d)):(_i<32?((_d&_b)|((~_d)&_c)):(_i<48?(_b^_c^_d):(_c^(_b|(~_d)))))),_t=(_a+_f+__CRYPTO_HASH_MD5_K[_i]+_w[_g])&0xffffffff,_t=(_t<<__CRYPTO_HASH_MD5_S[_i]|_t>>(32-__CRYPTO_HASH_MD5_S[_i]))&0xffffffff,_a=_d,_d=_c,_c=_b,_b=(_b+_t)&0xffffffff,1'
+
+# __crypto_hash_md5_blocks   compress every whole 64-byte block of _m (a native array of the
+# caller) into _H (the caller's array of four words); a partial last block is left for the caller.
+# Dynamic scope: the callers below and md5.bash declare _m and _H.  Every local starts with "_" so
+# that none can shadow a caller's array name.
+__crypto_hash_md5_blocks() {
+  local _i _j _o _n _g _f _t _a _b _c _d
+  local -a _w
+  for ((_o = 0, _n = ${#_m[@]} / 64 * 64; _o < _n; _o += 64)); do
+    ((_a=_H[0], _b=_H[1], _c=_H[2], _d=_H[3], 1))
+    for ((_i = 0, _j = _o; _i < 16; _i++, _j += 4)); do
+      ((_w[_i]=_m[_j]|_m[_j+1]<<8|_m[_j+2]<<16|_m[_j+3]<<24, __CRYPTO_HASH_MD5_ROUND))
+    done
+    for ((; _i < 64; _i++)); do
+      ((__CRYPTO_HASH_MD5_ROUND))
+    done
+    ((_H[0]=_H[0]+_a&0xffffffff, _H[1]=_H[1]+_b&0xffffffff, _H[2]=_H[2]+_c&0xffffffff, _H[3]=_H[3]+_d&0xffffffff, 1))
+  done
+}

@@ -39,6 +39,7 @@ for text.
 | `fs.file.setmtime FILE EPOCH` | set the modification and access times (as wget does from Last-Modified) | touch -t, with TZ=UTC0 |
 | `fs.file.touch FILE...` | create missing files, empty; update the times of existing paths | `: >>` for new files, touch(1) for existing paths |
 | `fs.file.sha256 FILE OUTARRAY` | the SHA-256 digest of a regular file, 8 KB at a time (memory: one chunk); status 3 when the file shrank or went away while it was read | `fs.stream.read`, `io.each` and `crypto.hash.sha256.update` (IO.md section 6); pure shell, about 64 KB/s in bash and 170 KB/s in zsh. Not in `fs.file`'s `__init__`: importing the hash costs 5 ms in bash and 17 ms in dash, so `shlibs.import fs.file` does not pay it; import `fs.file.sha256` itself |
+| `fs.file.md5 FILE OUTARRAY` | the MD5 digest (16 bytes) of a regular file, 8 KB at a time; the same statuses and file-change rule as `sha256` | the same composition through `crypto.hash.md5.update`; about 61 KB/s in bash, 30 KB/s in bash 3.2, 167 KB/s in zsh and 17 KB/s in dash on a 64 KB file (M-series Mac). Legacy checksums only, not security. Also left out of `__init__` for the same import cost; import `fs.file.md5` itself |
 
 Status: 0 done (or true); 1 missing or unreadable file, nothing matched, false, a lock not taken, a
 write that failed; 2 a usage error (bad option, missing argument, bad variable or array name). Failures
@@ -51,6 +52,11 @@ check `__fs_file_writable` (in `write`) first.
   lib/cmd; these have no single command behind them (or wrap one with a different interface, like
   `fs.file.find`, which fills an array instead of printing). `cmd.touch` keeps the command's interface
   and refuses an existing file; `fs.file.touch` is the script-level create-and-update operation.
+- **file digests.** `sha256` and `md5` are compositions of `fs.stream` and the incremental hashes, not
+  commands: they take an existing byte array as OUTARRAY, so a failed open or a changed file leaves it
+  alone. MD5's little-endian length field is built inside `crypto.hash.md5.final`, not `md_pad`, so the
+  file function needs no special case. Both are imported on their own rather than by `fs.file`'s
+  `__init__`; MD5 is for old formats and checksums only.
 - **touch** creates a missing file with `: >>` after its parent directory is checked (zsh prints a failed
   redirection's error even with `2>/dev/null`); a trailing `/` is refused for a missing path. A dangling
   symlink gets its target created. Shell code cannot set times, so existing paths, including directories,

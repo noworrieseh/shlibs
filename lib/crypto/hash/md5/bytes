@@ -1,0 +1,17 @@
+shlibs.import data.array.isarray
+shlibs.import crypto.hash.md5.init crypto.hash.md5.update crypto.hash.md5.final
+
+# crypto.hash.md5.bytes IN OUT   the MD5 digest (16 bytes) of the byte array IN into the byte array OUT
+# (both data.arrays; OUT may be IN).  Status 0; 2 for bad arguments.
+#
+# Every shell: crypto.hash.md5.init, .update with all of IN, .final, so the RFC 1321 vectors cover
+# the incremental code as well as the one-shot form (as in crypto.hash.sha256.bytes).
+__crypto_hash_md5_bytes() {
+    [ $# -eq 2 ] || return 2
+    data.array.isarray "$1" || return 2
+    data.array.isarray "$2" || return 2
+    local __chmb_st
+    crypto.hash.md5.init __chmb_st
+    crypto.hash.md5.update __chmb_st "$1" || return 2
+    crypto.hash.md5.final __chmb_st "$2"
+}

@@ -1,0 +1,31 @@
+shlibs.import data.array.isarray
+shlibs.import crypto.hash.md5._blocks crypto.hash.md5._state data.bytes.fromwords
+
+# crypto.hash.md5.final STATEVAR OUT   finish the incremental MD5 in STATEVAR: pad what is left with
+# 0x80, zeros to 56 bytes in the last block, and the whole message's bit length as eight LITTLE-endian
+# bytes, run the last one or two blocks, and put the 16-byte digest in the byte array OUT (a
+# data.array, replaced).  The state is spent: STATEVAR is emptied, and a later update or final on it
+# gives status 2.  To take a digest and go on, copy the variable first.
+# Status 0; 2 for a bad name, an OUT that is not a data.array, or a STATEVAR that holds no state.
+#
+# bash (3.2 and later): MD5's bit-length field is little-endian, so it is appended here instead of
+# through crypto.hash.md_pad (which writes the big-endian field of SHA).  final.zsh and final.sh
+# build the same padding in their shell's array form before running the generated block expression.
+__crypto_hash_md5_final() {
+  data.array.isarray "$2" || return 2
+  [ $# -eq 2 ] || return 2
+  shlibs.isvarname "$1" || return 2
+  shlibs.isvarname "$2" || return 2
+  local _s_total _s_bits _i
+  local -a _H _m
+  __crypto_hash_md5_load "$1" || return 2
+  _m+=(128)
+  while (( ${#_m[@]} % 64 != 56 )); do _m+=(0); done
+  (( _s_bits = _s_total * 8, 1 ))
+  for ((_i = 0; _i < 8; _i++)); do
+    _m+=( $((_s_bits >> (8 * _i) & 255)) )
+  done
+  __crypto_hash_md5_blocks
+  data.bytes.fromwords 4 "$2" le "${_H[@]}" || return 2
+  eval "$1="
+}
