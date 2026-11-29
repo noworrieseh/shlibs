@@ -1,0 +1,11 @@
+# ext.find: the external find command.
+#
+#   ext.find.avail          status 0 when find is available
+#   ext.find.find
+
+shlibs.log "Entered"
+
+shlibs.import ext.find.avail
+shlibs.import ext.find.find
+
+shlibs.log "Done"

@@ -1,0 +1,14 @@
+shlibs.import shlibs.retvar
+
+# ext.getconf.cpus OUTVAR   OUTVAR gets `getconf _NPROCESSORS_ONLN`.  getconf does not honour CPU affinity (nproc does).
+#
+# Status 0; 1 when getconf is missing or does not give a positive number (OUTVAR cleared); 2 for a wrong argument
+# count.
+__ext_getconf_cpus() {
+    [ $# -eq 1 ] || return 2
+    local __egc_v
+    command -v getconf >/dev/null 2>&1 || { eval "$1="; return 1; }
+    __egc_v=$(getconf _NPROCESSORS_ONLN 2>/dev/null)
+    case $__egc_v in ''|0|*[!0123456789]*) eval "$1="; return 1 ;; esac
+    shlibs.retvar "$1" "$__egc_v"
+}

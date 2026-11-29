@@ -1,0 +1,41 @@
+shlibs.import ext.try ext.bytes.opts shlibs.isvarname
+shlibs.import ext.dd.avail ext.dd.read ext.perl.avail ext.perl.read ext.python3.avail ext.python3.read
+
+# ext.bytes.read [-f FILE] [-j OFFSET] [-N LIMIT] COUNT [OUTVAR]   one read of at most COUNT bytes, as decimal
+# numbers in the form ext.bytes.dump gives them, in OUTVAR or printed.  The bytes come from standard
+# input, which the caller redirects (ext.bytes.read 16 v <&"$fd"), or from FILE starting at byte OFFSET
+# (only with -f); -N keeps only LIMIT of the bytes that came (an empty result means the end of the data).
+# COUNT is a whole number above 0 and so is LIMIT; leading zeros are not octal.
+#
+# It is one read(2): a pipe, FIFO or socket gives what has come, up to COUNT, and nothing past COUNT is
+# taken from the descriptor, which is why od and hexdump (they read ahead) are not among the tools.  Only
+# dd, perl and python3 are, and only they keep that promise.  dd skips whole blocks, so it answers an
+# OFFSET that is a multiple of COUNT and hands anything else on to perl or python3 (status 1).
+#
+# The tools are tried in this order, cheapest first (macOS, ms per call: dd with od 3.3, perl 5.2,
+# python3 40): dd, perl, python3.
+#
+# Status 0; 1 when no tool answered (OUTVAR is then empty and nothing is printed); 2 for a bad option, a
+# number that is not whole, a COUNT or LIMIT of 0, an OUTVAR that is not a name, a wrong argument count or
+# -j without -f (no process is started); 3 when FILE cannot be read (missing, unreadable or a directory).
+__ext_bytes_read() {
+    local __ebo_f= __ebo_j= __ebo_n= __ebo_r __ebr_o __ebr_c __ebr_rc
+    __ext_bytes_opts "$@" || return 2
+    shift "$__ebo_r"
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    __ebr_o=${2:-}
+    [ -z "$__ebr_o" ] || shlibs.isvarname "$__ebr_o" || return 2
+    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    __ebr_c=${1#"${1%%[!0]*}"}
+    [ -n "$__ebr_c" ] || return 2
+    [ "$__ebo_n" != 0 ] || return 2
+    [ -z "$__ebo_j" ] || [ -n "$__ebo_f" ] || return 2
+    if [ -n "$__ebo_f" ] && { [ ! -r "$__ebo_f" ] || [ -d "$__ebo_f" ]; }; then
+        [ -z "$__ebr_o" ] || eval "$__ebr_o="
+        return 3
+    fi
+    __ext_try read 'dd perl python3' "$__ebo_f" "$__ebo_j" "$__ebo_n" "$__ebr_c" "$__ebr_o" && return 0
+    __ebr_rc=$?
+    [ "$__ebr_rc" = 2 ] || [ -z "$__ebr_o" ] || eval "$__ebr_o="
+    return "$__ebr_rc"
+}

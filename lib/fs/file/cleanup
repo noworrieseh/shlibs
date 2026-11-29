@@ -3,6 +3,7 @@ shlibs.import data.array.push
 shlibs.import data.array.length
 shlibs.import data.array.get
 shlibs.import data.array.clear
+shlibs.import ext.fs.remove
 # module state: data.array arrays made once, when the module is loaded (only data.array.global and
 # data.array.local make arrays)
 for __shlibs_arr in __fs_file_cleanup_paths; do
@@ -70,7 +71,7 @@ __fs_file_cleanup_run() {
     while [ "$__fcl_n" -gt 0 ]; do
         __fcl_n=$((__fcl_n - 1))
         data.array.get __fs_file_cleanup_paths "$__fcl_n" __fcl_p
-        command rm -rf -- "$__fcl_p"
+        ext.fs.remove -r "$__fcl_p"
     done
     unset __fcl_n __fcl_p
     [ -z "$__fs_file_cleanup_prev" ] || eval "$__fs_file_cleanup_prev"

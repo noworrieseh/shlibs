@@ -1,0 +1,21 @@
+shlibs.import ext.try
+shlibs.import ext.mv.avail ext.mv.move
+shlibs.import ext.perl.avail ext.perl.move
+shlibs.import ext.python3.avail ext.python3.move
+
+# ext.fs.move SOURCE DEST   rename SOURCE to DEST, replacing DEST (`mv -f --`).  When both are on one file system this is a
+# rename(2), the atomic step of a write-then-move.
+#
+# Tools, cheapest first: mv.  Status 0; 1 when the tool failed; 2 for anything but two arguments (no process is
+# started); 3 when no tool could answer.
+__ext_fs_move() {
+    local __efm_rc
+    [ $# -eq 2 ] || return 2
+    __ext_try move 'mv perl python3' "$@"
+    __efm_rc=$?
+    case $__efm_rc in
+        3) return 1 ;;
+        1) return 3 ;;
+    esac
+    return "$__efm_rc"
+}

@@ -1,3 +1,5 @@
+shlibs.import ext.text.match
+
 
 # regex.match [-i] STRING ERE [MATCHVAR]
 #
@@ -9,24 +11,19 @@
 # Default (POSIX sh, which has no regex matching): for now one awk process, whose match() takes
 # EREs; STRING and ERE reach it through the environment, so awk does not read backslash escapes in
 # them, and -i compares lower-cased copies.  This is a stopgap until a matcher in sh code is written.
-# bash and zsh use [[ =~ ]] with no process (match.bash, match.zsh).
+# The awk process is ext.text.match.  bash and zsh use [[ =~ ]] with no process (match.bash, match.zsh).
 __regex_match() {
-    __rxm_i=0
-    case $1 in -i) __rxm_i=1; shift ;; esac
-    if [ $# -lt 2 ] || [ $# -gt 3 ] || { [ -n "$3" ] && ! shlibs.isvarname "$3"; }; then
-        unset __rxm_i; return 2
+    local __rxm_i=
+    case ${1:-} in -i) __rxm_i=-i; shift ;; esac
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    if [ -n "${3:-}" ]; then
+        ext.text.match ${__rxm_i:+-i} "$2" "$1" "$3"
+    else
+        ext.text.match ${__rxm_i:+-i} "$2" "$1" >/dev/null
     fi
-    __rxm_o=$(__RX_S=$1 __RX_RE=$2 __RX_I=$__rxm_i command awk 'BEGIN {
-        s = ENVIRON["__RX_S"]; re = ENVIRON["__RX_RE"]; t = s
-        if (ENVIRON["__RX_I"] == 1) { t = tolower(s); re = tolower(re) }
-        if (match(t, re)) { printf "%s.", substr(s, RSTART, RLENGTH); exit 0 }
-        printf "."; exit 1 }' 2>/dev/null)
-    __rxm_rc=$?
-    set -- "$3" "${__rxm_o%.}" "$__rxm_rc"
-    unset __rxm_i __rxm_o __rxm_rc
-    case $3 in 0|1) ;; *) return 2 ;; esac
-    if [ -n "$1" ]; then
-        if [ "$3" = 0 ]; then shlibs.retvar "$1" "$2" raw; else shlibs.retvar "$1" ""; fi
-    fi
-    return "$3"
+    case $? in
+        0) return 0 ;;
+        1) return 1 ;;
+    esac
+    return 2
 }

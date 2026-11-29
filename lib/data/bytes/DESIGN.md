@@ -137,3 +137,5 @@ for strings with spaces; now an array).
 
 Tests: `test/unit/data/bytes`, one file per function, all shells. The `sh` target runs `/bin/dash`
 against the default files (the `od`-based ones for string, file and random bytes) and all of them pass.
+
+**Tool access:** `read`, `fromstr` and `random` use `ext.bytes.dump` and `ext.bytes.random` for their portable default (lib/ext/DESIGN.md).

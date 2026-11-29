@@ -2,6 +2,7 @@ shlibs.import data.array.local data.array.push data.array.get data.array.length 
 shlibs.import data.map.local data.map.ismap data.map.get data.map.set data.map.has data.map.clear
 shlibs.import net.http.url.parts net.http.url.resolve net.http.date.format net.http.date.parse net.http.header.get
 shlibs.import net.http.robots.parse net.http.robots.allow html.links fs.file.mtime fs.file.setmtime str.lower cmd.cat
+shlibs.import ext.fs.remove ext.fs.move ext.fs.mkdir
 __net_http_crawl_nl='
 '
 
@@ -122,7 +123,7 @@ __net_http_crawl_finish() {
         data.array.length __nhcw_sf __nhcf_n
         __nhcw_nfail=$((__nhcw_nfail + __nhcf_n)) __nhcw_nsaved=$((__nhcw_nsaved - __nhcf_n))
         [ "$__nhcw_nfail" -gt 0 ] || __nhcw_nfail=1
-        [ ! -d "$__nhcw_stage" ] || rm -rf "$__nhcw_stage"
+        [ ! -d "$__nhcw_stage" ] || ext.fs.remove -r "$__nhcw_stage"
         return 0
     fi
     data.array.length __nhcw_sf __nhcf_n
@@ -130,14 +131,14 @@ __net_http_crawl_finish() {
         data.array.get __nhcw_sf "$__nhcf_i" __nhcf_f
         data.array.get __nhcw_sd "$__nhcf_i" __nhcf_t
         __nhcf_i=$((__nhcf_i + 1))
-        if { [ -d "${__nhcf_t%/*}" ] || mkdir -p "${__nhcf_t%/*}" 2>/dev/null; } && mv -f "$__nhcf_f" "$__nhcf_t" 2>/dev/null; then
+        if { [ -d "${__nhcf_t%/*}" ] || ext.fs.mkdir -p "${__nhcf_t%/*}" 2>/dev/null; } && ext.fs.move "$__nhcf_f" "$__nhcf_t" 2>/dev/null; then
             :
         else
             __nhcw_nsaved=$((__nhcw_nsaved - 1))
             __net_http_crawl_failed "cannot write $__nhcf_t"
         fi
     done
-    [ ! -d "$__nhcw_stage" ] || rm -rf "$__nhcw_stage"
+    [ ! -d "$__nhcw_stage" ] || ext.fs.remove -r "$__nhcw_stage"
     return 0
 }
 
@@ -210,7 +211,7 @@ __net_http_crawl_get() {
                 data.array.push __nhcw_sf "$__nhcg_w"
                 data.array.push __nhcw_sd "$__nhcg_f"
             fi
-            if [ ! -d "${__nhcg_w%/*}" ] && ! mkdir -p "${__nhcg_w%/*}" 2>/dev/null; then
+            if [ ! -d "${__nhcg_w%/*}" ] && ! ext.fs.mkdir -p "${__nhcg_w%/*}" 2>/dev/null; then
                 __net_http_crawl_failed "cannot create directory ${__nhcg_w%/*}"
                 return 0
             fi

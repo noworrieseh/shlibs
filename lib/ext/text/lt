@@ -1,0 +1,20 @@
+shlibs.import ext.try
+shlibs.import ext.expr.avail ext.expr.lt
+shlibs.import ext.awk.avail ext.awk.lt
+shlibs.import ext.perl.avail ext.perl.lt
+shlibs.import ext.python3.avail ext.python3.lt
+
+# ext.text.lt A B   status 0 when A sorts before B in byte order (the C locale: "B" before "a", "10" before "9"), 1 when it
+# does not, 2 unless given exactly two arguments or when the tool fails, 3 when no tool could answer.
+#
+# Tools, cheapest first: expr, awk, perl, python3 (expr: one process; the x in front of each string keeps it from reading numbers or operators).
+__ext_text_lt() {
+    [ $# -eq 2 ] || return 2
+    __ext_try lt 'expr awk perl python3' "$1" "$2"
+    case $? in
+        0) return 0 ;;
+        3) return 1 ;;
+        2) return 2 ;;
+    esac
+    return 3
+}

@@ -1,3 +1,5 @@
+shlibs.import ext.sys.cpus
+
 # sys.nproc [OUTVAR]   number of online CPUs, in OUTVAR or printed.
 # Status 0; 1 when no method worked (the value is 1); 2 for a bad OUTVAR name.
 #
@@ -9,11 +11,7 @@ __sys_nproc() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
     if [ -z "$__sys_nproc_v" ]; then
         __sys_nproc_rc=0
-        __sys_nproc_v=$(getconf _NPROCESSORS_ONLN 2>/dev/null)
-        case $__sys_nproc_v in ''|0|*[!0-9]*) __sys_nproc_v=$(nproc 2>/dev/null) ;; esac
-        case $__sys_nproc_v in ''|0|*[!0-9]*) __sys_nproc_v=$(sysctl -n hw.ncpu 2>/dev/null) ;; esac
-        case $__sys_nproc_v in ''|0|*[!0-9]*) __sys_nproc_v=$(grep -c '^processor' /proc/cpuinfo 2>/dev/null) ;; esac
-        case $__sys_nproc_v in ''|0|*[!0-9]*) __sys_nproc_v=1 __sys_nproc_rc=1 ;; esac
+        ext.sys.cpus __sys_nproc_v || { __sys_nproc_v=1; __sys_nproc_rc=1; }
     fi
     if [ -n "$1" ]; then
         eval "$1=\$__sys_nproc_v"

@@ -1,4 +1,4 @@
-shlibs.import str._case
+shlibs.import str._case ext.text.case
 
 # str.lower STRING [OUTVAR]   STRING in lower case, stored in OUTVAR or printed.
 # Portable default (sh, bash 3.2): ASCII text is converted in shell code, no process (str._case);
@@ -6,12 +6,11 @@ shlibs.import str._case
 # The . after STRING keeps trailing newlines, which $(...) would otherwise drop.  .bash and .zsh
 # use the shells' own case conversion.
 __str_lower() {
-    local __str_lower_v __str_lower_l
+    local __str_lower_l
     if __str_case lower "$1"; then
         shlibs.retvar "$2" "$__str_case_r"
         return
     fi
     __str_case_locale __str_lower_l
-    __str_lower_v=$(printf '%s.' "$1" | LC_ALL=$__str_lower_l tr '[:upper:]' '[:lower:]')
-    shlibs.retvar "$2" "${__str_lower_v%.}"
+    ext.text.case lower "$__str_lower_l" "$1" "$2"
 }

@@ -1,3 +1,4 @@
+shlibs.import ext.fs.mkdir
 # Usage: cmd.wget [options] [--header STRING]... [-e COMMAND]... [-n LETTERS]... [--] [<url>...]
 #
 # Download files with the shlibs HTTP client (lib/net/http/client).  Its status is what wget's would be:
@@ -282,7 +283,7 @@ __cmd_wget_main() {
         __cmd_wget_dir=${__cmd_wget_dest%/*}
         [ "$__cmd_wget_dir" != "$__cmd_wget_dest" ] || __cmd_wget_dir=.
         if [ -n "$__cmd_wget_dir" ] && [ ! -d "$__cmd_wget_dir" ]; then
-            mkdir -p "$__cmd_wget_dir" || { __cmd_wget_msg "cannot create directory $__cmd_wget_dir"; net.http.client.cleanup; return 3; }
+            ext.fs.mkdir -p "$__cmd_wget_dir" || { __cmd_wget_msg "cannot create directory $__cmd_wget_dir"; net.http.client.cleanup; return 3; }
         fi
         # stderr first, in a subshell: dash ends on a failed output redirection in the main shell.
         ( cmd.cat "$HTTP_BODY" ) 2>/dev/null >"$__cmd_wget_dest" || { __cmd_wget_msg "cannot write $__cmd_wget_dest"; net.http.client.cleanup; return 3; }

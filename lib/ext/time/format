@@ -1,4 +1,4 @@
-shlibs.import ext.time.try str.isdigit shlibs.retvar shlibs.isvarname
+shlibs.import ext.try str.isdigit shlibs.retvar shlibs.isvarname
 shlibs.import ext.date.avail ext.date.format ext.perl.avail ext.perl.format ext.python3.avail ext.python3.format
 
 # ext.time.format [-u] EPOCH FORMAT [OUTVAR]   EPOCH formatted with strftime(3) FORMAT by an external
@@ -20,9 +20,9 @@ __ext_time_format() {
         str.isdigit "${1#-}" && [ "${#1}" -le 16 ] || return 2
     fi
     if [ -n "$__etf_u" ]; then
-        __ext_time_try format 'date perl python3' -u "$1" "$2" "${3:-}" && return 0
+        __ext_try format 'date perl python3' -u "$1" "$2" "${3:-}" && return 0
     else
-        __ext_time_try format 'date perl python3' "$1" "$2" "${3:-}" && return 0
+        __ext_try format 'date perl python3' "$1" "$2" "${3:-}" && return 0
     fi
     __etf_rc=$?
     [ "$__etf_rc" = 2 ] || [ -z "${3:-}" ] || eval "$3="

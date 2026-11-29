@@ -1,0 +1,48 @@
+
+# ext.text.ereguard ERE   status 0 when ERE is in the subset on which a Perl-style regex engine (perl, python3) gives
+# the same answer as a POSIX extended-expression engine (leftmost, longest), 1 when it is not.  Starts no process.
+#
+# Left out, because the engines differ: alternation (| takes the first branch that works in perl, the longest in
+# POSIX), a quantifier after a group (the groups it captures differ), a lazy or possessive quantifier, (?, empty (),
+# backslash before a letter, digit, < or > (\d \w \b \1 mean something else or nothing in POSIX), a backslash
+# together with a bracket, [. and [= elements, and any { that is not an interval {N}, {N,} or {N,M}.
+__ext_text_ereguard() {
+    [ $# -eq 1 ] && [ -n "$1" ] || return 1
+    local __eeg_r=$1 __eeg_c __eeg_i
+    case $__eeg_r in
+        *'|'*|*'(?'*|*'()'*|*'*?'*|*'+?'*|*'??'*|*'}?'*|*'*+'*|*'++'*|*'?+'*|*'}+'*) return 1 ;;
+        *')*'*|*')+'*|*')?'*|*')'\{*) return 1 ;;
+        *'[.'*|*'[='*) return 1 ;;
+        *'['*'\'*|*'\'*'['*) return 1 ;;
+    esac
+    while :; do
+        case $__eeg_r in
+            *'\'*) ;;
+            *) break ;;
+        esac
+        __eeg_r=${__eeg_r#*'\'}
+        __eeg_c=${__eeg_r%"${__eeg_r#?}"}
+        case $__eeg_c in
+            ''|'<'|'>'|[[:alnum:]]) return 1 ;;
+        esac
+        __eeg_r=${__eeg_r#?}
+    done
+    __eeg_r=$1
+    while :; do
+        case $__eeg_r in
+            *'{'*) ;;
+            *) break ;;
+        esac
+        __eeg_r=${__eeg_r#*'{'}
+        case $__eeg_r in *'}'*) ;; *) return 1 ;; esac
+        __eeg_i=${__eeg_r%%'}'*}
+        case $__eeg_i in
+            [0-9]*) ;;
+            *) return 1 ;;
+        esac
+        case $__eeg_i in
+            *[!0-9,]*|*,*,*) return 1 ;;
+        esac
+    done
+    return 0
+}

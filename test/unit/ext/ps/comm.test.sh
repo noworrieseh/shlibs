@@ -1,0 +1,25 @@
+# import: ext.ps.comm
+
+test_this_shell_has_a_name() {
+    ext.ps.comm $$ v; _rc=$?
+    assert_eq 0 "$_rc"
+    [ -n "$v" ] || fail "empty command name"
+}
+
+test_no_such_process_is_status_3_and_outvar_cleared() {
+    v=old
+    ext.ps.comm 99999999 v; _rc=$?
+    assert_eq 3 "$_rc"; assert_eq '' "$v"
+}
+
+test_status_1_when_missing() {
+    mkdir -p "$TEST_DIR/empty"
+    _p=$PATH; PATH=$TEST_DIR/empty; v=old
+    ext.ps.comm $$ v; _rc=$?
+    PATH=$_p
+    assert_eq 1 "$_rc"; assert_eq '' "$v"
+}
+
+test_perf() {
+    assert_perf 12000 30 'ext.ps.comm $$ t'
+}

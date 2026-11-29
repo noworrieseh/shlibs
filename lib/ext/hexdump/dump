@@ -1,0 +1,21 @@
+shlibs.import shlibs.retvar
+
+# ext.hexdump.dump FILE OFFSET LIMIT [OUTVAR]   the same as ext.od.dump with hexdump(1): `hexdump -v -e '1/1 "%u "'`
+# prints every byte as a decimal number, with -s for OFFSET and -n for LIMIT (BSD and util-linux hexdump
+# agree on all three).  Status 0; 1 when hexdump is missing or fails (OUTVAR is then empty); 2 for a wrong
+# argument count.
+__ext_hexdump_dump() {
+    [ $# -ge 3 ] && [ $# -le 4 ] || return 2
+    local __ehd_f=$1 __ehd_j=$2 __ehd_n=$3 __ehd_o=${4:-} __ehd_s
+    command -v hexdump >/dev/null 2>&1 || { [ -z "$__ehd_o" ] || eval "$__ehd_o="; return 1; }
+    set -- -v
+    [ -z "$__ehd_j" ] || set -- "$@" -s "$__ehd_j"
+    [ -z "$__ehd_n" ] || set -- "$@" -n "$__ehd_n"
+    set -- "$@" -e '1/1 "%u "'
+    if [ -n "$__ehd_f" ]; then
+        __ehd_s=$({ LC_ALL=C hexdump "$@" <"$__ehd_f"; } 2>/dev/null)
+    else
+        __ehd_s=$({ LC_ALL=C hexdump "$@"; } 2>/dev/null)
+    fi || { [ -z "$__ehd_o" ] || eval "$__ehd_o="; return 1; }
+    shlibs.retvar "$__ehd_o" "$__ehd_s"
+}

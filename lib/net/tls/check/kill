@@ -1,4 +1,5 @@
 shlibs.import data.map.ismap data.map.get data.map.set
+shlibs.import ext.fs.remove
 
 # net.tls.check.kill CHECKS   end the background checks of CHECKS that are still running, without a
 # result (a client that closes does not wait for them).  The chains stay remembered only when no
@@ -13,7 +14,7 @@ __net_tls_check_kill() {
         [ -n "$__ntck_l" ] || continue
         kill "${__ntck_l%% *}" 2>/dev/null
         wait "${__ntck_l%% *}" 2>/dev/null
-        rm -f "${__ntck_l#* }"
+        ext.fs.remove "${__ntck_l#* }"
     done <<__NTCK_EOF__
 $__ntck_jobs
 __NTCK_EOF__

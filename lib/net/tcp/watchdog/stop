@@ -1,4 +1,5 @@
 shlibs.import str.isdigit
+shlibs.import ext.fs.remove
 
 # net.tcp.watchdog.stop HANDLE   end the watchdog HANDLE (from net.tcp.watchdog.start or
 # net.tls.handshakewatch: "WATCHPID SLEEPPIDFILE") before its time is up: SIGKILL for it (see start:
@@ -13,7 +14,7 @@ __net_tcp_watchdog_stop() {
     if [ -n "$__ntwT_f" ] && [ -f "$__ntwT_f" ]; then
         IFS= read -r __ntwT_s <"$__ntwT_f" 2>/dev/null
         case $__ntwT_s in ''|*[!0123456789]*) ;; *) kill "$__ntwT_s" 2>/dev/null ;; esac
-        rm -f "$__ntwT_f"
+        ext.fs.remove "$__ntwT_f"
     fi
     return 0
 }

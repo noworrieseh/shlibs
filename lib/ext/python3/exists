@@ -1,0 +1,18 @@
+
+# ext.python3.exists PID   status 0 when a process with this id exists, whoever owns it: os.kill(PID, 0) either succeeds or is
+# refused with a permission error.  The topic function has checked PID.
+#
+# Status 0; 1 when python3 is missing or fails; 2 for a wrong argument count; 3 when there is no such process.
+__ext_python3_exists() {
+    [ $# -eq 1 ] || return 2
+    command -v python3 >/dev/null 2>&1 || return 1
+    command python3 -I -c 'import os, sys
+try: os.kill(int(sys.argv[1]), 0)
+except ProcessLookupError: sys.exit(3)
+except PermissionError: pass' "$1" 2>/dev/null
+    case $? in
+        0) return 0 ;;
+        3) return 3 ;;
+    esac
+    return 1
+}

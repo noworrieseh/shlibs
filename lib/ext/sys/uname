@@ -1,0 +1,26 @@
+shlibs.import ext.try shlibs.retvar shlibs.isvarname
+shlibs.import ext.uname.avail ext.uname.uname
+shlibs.import ext.perl.avail ext.perl.uname
+shlibs.import ext.python3.avail ext.python3.uname
+
+# ext.sys.uname s|m|n|r [OUTVAR]   the system name, machine, node name or release (what `uname -s`, `-m`, `-n` and
+# `-r` say), in OUTVAR or printed.
+#
+# Tools, cheapest first: uname.  Status 0; 1 when the tool ran and said no (OUTVAR cleared); 2 for another flag, an
+# OUTVAR that is not a name or a wrong argument count (no process is started); 3 when no tool could answer (OUTVAR
+# cleared).
+__ext_sys_uname() {
+    local __esu_o= __esu_rc
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    case $1 in s|m|n|r) ;; *) return 2 ;; esac
+    [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
+    __ext_try uname 'uname perl python3' "$1" __esu_o
+    __esu_rc=$?
+    case $__esu_rc in
+        0) shlibs.retvar "${2:-}" "$__esu_o"; return ;;
+        3) __esu_rc=1 ;;
+        1) __esu_rc=3 ;;
+    esac
+    [ -z "${2:-}" ] || eval "$2="
+    return "$__esu_rc"
+}

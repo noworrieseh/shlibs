@@ -1,0 +1,32 @@
+shlibs.import shlibs.retvar
+
+# ext.python3.readlink [-f] PATH OUTVAR   OUTVAR gets where a symbolic link points (`readlink --`), or with -f the full path with every link followed
+# (`readlink -f`) from os.path.realpath.  The topic function has checked the arguments.
+#
+# -f only for a path that exists: `readlink -f` of a path that is not there differs between the GNU and BSD tools, so
+# it is status 1 and the next tool answers.
+#
+# Status 0; 1 when python3 is missing, fails or is asked for -f of a missing path (OUTVAR cleared); 2 for a wrong
+# argument count; 3 when python3 ran and says nothing (not a link; OUTVAR cleared).
+__ext_python3_readlink() {
+    local __epl_f=0 __epl_v
+    if [ "${1:-}" = -f ]; then __epl_f=1; shift; fi
+    [ $# -eq 2 ] || return 2
+    command -v python3 >/dev/null 2>&1 || { eval "$2="; return 1; }
+    __epl_v=$(command python3 -I -W ignore -c '
+import os, sys
+f, p = sys.argv[1] == "1", sys.argv[2]
+if f:
+    if not os.path.exists(p): sys.exit(4)
+    sys.stdout.write(os.path.realpath(p) + ".")
+else:
+    try: r = os.readlink(p)
+    except OSError: sys.exit(3)
+    if not r: sys.exit(3)
+    sys.stdout.write(r + ".")' "$__epl_f" "$1" 2>/dev/null)
+    case $? in
+        0) shlibs.retvar "$2" "${__epl_v%.}" raw ;;
+        3) eval "$2="; return 3 ;;
+        *) eval "$2="; return 1 ;;
+    esac
+}

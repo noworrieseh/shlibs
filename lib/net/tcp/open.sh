@@ -1,3 +1,4 @@
+shlibs.import ext.fs.mkdir ext.fs.remove
 
 # See open.  dash has no /dev/tcp and no ztcp, so a connection is net.tcp.tool's program (nc, ncat or
 # socat) run by net.tcp.helper.open -c, between two FIFOs and a supervisor.  One shell descriptor can only be one end of a
@@ -67,7 +68,7 @@ __net_tcp_open() {
     net.tcp.tool -H "$1" "$2" __nto_cmd || return 2
     if [ -z "$__nto_dir" ]; then
         if ! cmd.mktemp --var __nto_dir -u -p "${TMPDIR:-/tmp}" shlibs-tcp.XXXXXXXXXX ||
-           ! mkdir -m 700 "$__nto_dir" 2>/dev/null; then
+           ! ext.fs.mkdir -m 700 "$__nto_dir" 2>/dev/null; then
             TCP_ERROR='could not make a temporary directory'
             return 2
         fi
@@ -78,7 +79,7 @@ __net_tcp_open() {
     if net.tcp.helper.open -c "$__nto_dir" "$__nto_v" "$@"; then
         return 0
     fi
-    rm -f "$__nto_dir.in" "$__nto_dir.out" "$__nto_dir.err" "$__nto_dir.child" "$__nto_dir.status" 2>/dev/null
-    [ ! -d "$__nto_dir" ] || rm -rf "$__nto_dir" 2>/dev/null
+    ext.fs.remove "$__nto_dir.in" "$__nto_dir.out" "$__nto_dir.err" "$__nto_dir.child" "$__nto_dir.status" 2>/dev/null
+    [ ! -d "$__nto_dir" ] || ext.fs.remove -r "$__nto_dir" 2>/dev/null
     return 1
 }

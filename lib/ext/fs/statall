@@ -1,0 +1,37 @@
+shlibs.import ext.try shlibs.retvar shlibs.isvarname
+shlibs.import ext.gnustat.avail ext.gnustat.statall ext.bsdstat.avail ext.bsdstat.statall
+shlibs.import ext.python3.avail ext.python3.statall
+
+# ext.fs.statall [-L] FILE [OUTVAR]   every field of FILE from one stat process, as one line of sixteen words, in OUTVAR or printed,
+# the same on every system:
+#   type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks
+# type is file, dir, link, fifo, socket, char, block or other; perm is four octal digits (0644); the times are seconds
+# since the epoch (btime, the birth time, is 0 where the system does not record it).  With -L a symlink is followed.  A
+# user or group name with a blank in it breaks the word count; the callers split on blanks.
+#
+# Tools: gnustat, bsdstat (only one of them is available on a system).  Status 0; 1 when stat failed (no such file;
+# OUTVAR cleared); 2 for an empty FILE, an OUTVAR that is not a name or a wrong argument count (no process is started);
+# 3 when no tool could answer.
+__ext_fs_statall() {
+    local __efa_l= __efa_o= __efa_rc
+    if [ "${1:-}" = -L ]; then
+        __efa_l=-L
+        shift
+    fi
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -n "$1" ] || return 2
+    [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
+    if [ -n "$__efa_l" ]; then
+        __ext_try statall 'gnustat bsdstat python3' -L "$1" __efa_o
+    else
+        __ext_try statall 'gnustat bsdstat python3' "$1" __efa_o
+    fi
+    __efa_rc=$?
+    case $__efa_rc in
+        0) shlibs.retvar "${2:-}" "$__efa_o"; return ;;
+        3) __efa_rc=1 ;;
+        1) __efa_rc=3 ;;
+    esac
+    [ -z "${2:-}" ] || eval "$2="
+    return "$__efa_rc"
+}

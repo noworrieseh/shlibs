@@ -1,4 +1,4 @@
-shlibs.import ext.time.try shlibs.isvarname
+shlibs.import ext.try shlibs.isvarname
 shlibs.import ext.perl.avail ext.perl.parse
 
 # ext.time.parse [-u] TEXT FORMAT [OUTVAR]   TEXT parsed with strftime(3) FORMAT by an external tool, as
@@ -15,9 +15,9 @@ __ext_time_parse() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     [ -z "${3:-}" ] || shlibs.isvarname "$3" || return 2
     if [ -n "$__etp_u" ]; then
-        __ext_time_try parse 'perl' -u "$1" "$2" "${3:-}" && return 0
+        __ext_try parse 'perl' -u "$1" "$2" "${3:-}" && return 0
     else
-        __ext_time_try parse 'perl' "$1" "$2" "${3:-}" && return 0
+        __ext_try parse 'perl' "$1" "$2" "${3:-}" && return 0
     fi
     __etp_rc=$?
     [ "$__etp_rc" = 2 ] || [ -z "${3:-}" ] || eval "$3="

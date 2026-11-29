@@ -1,11 +1,12 @@
+shlibs.import ext.fs.readlink ext.proc.comm
 
 __shlibs_parentshell() {
     local _shlibs_shell
 
     if [ -r "/proc/$PPID/exe" ]; then
-        _shlibs_shell="$(readlink -f "/proc/$PPID/exe" 2>/dev/null)"
+        ext.fs.readlink -f "/proc/$PPID/exe" _shlibs_shell
     else
-        _shlibs_shell="$(ps -p "$PPID" -o comm= 2>/dev/null | sed 's/^-//')"
+        ext.proc.comm "$PPID" _shlibs_shell
     fi
 
     [ -n "${_shlibs_shell}" ] || return 1

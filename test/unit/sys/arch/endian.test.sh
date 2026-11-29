@@ -4,6 +4,14 @@
 # __sys_arch_info_load); arch/info.test.sh tests the read-only data.map.
 __sys_arch_info_rw=1
 
+# _no_endian_tool: every tool ext.sys.endian may ask (od, hexdump, perl, python3) fails
+_no_endian_tool() {
+    od() { cat >/dev/null; return 1; }
+    hexdump() { cat >/dev/null; return 1; }
+    perl() { return 1; }
+    python3() { return 1; }
+}
+
 test_is_little_or_big() {
     run 'sys.arch.endian'
     assert_eq 0 "$RC"
@@ -59,7 +67,7 @@ test_od_big() {
 }
 
 test_unknown_is_status_1() {
-    od() { cat >/dev/null; return 1; }
+    _no_endian_tool
     __sys_arch_info_load ''
     sys.arch.endian _v
     assert_eq 1 "$?"

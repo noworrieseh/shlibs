@@ -1,0 +1,13 @@
+shlibs.import shlibs.retvar
+
+# ext.python3.uid OUTVAR   OUTVAR gets the effective user id (os.geteuid), the same as `id -u`.
+#
+# Status 0; 1 when python3 is missing or does not give a number (OUTVAR cleared); 2 for a wrong argument count.
+__ext_python3_uid() {
+    [ $# -eq 1 ] || return 2
+    local __epi_v
+    command -v python3 >/dev/null 2>&1 || { eval "$1="; return 1; }
+    __epi_v=$(command python3 -I -c 'import os; print(os.geteuid(), end="")' 2>/dev/null)
+    case $__epi_v in ''|*[!0123456789]*) eval "$1="; return 1 ;; esac
+    shlibs.retvar "$1" "$__epi_v"
+}

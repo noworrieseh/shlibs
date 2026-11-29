@@ -1,0 +1,15 @@
+shlibs.import shlibs.retvar
+
+# ext.python3.random COUNT [OUTVAR]   COUNT random bytes from os.urandom as decimal numbers one space apart.
+# COUNT is checked by ext.bytes.random.  Status 0; 1 when python3 is missing or fails (OUTVAR is then
+# empty); 2 for a wrong argument count.
+__ext_python3_random() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    local __ep3n_o=${2:-} __ep3n_s
+    if __ep3n_s=$(python3 -c 'import os, sys; print(" ".join(map(str, os.urandom(int(sys.argv[1])))))' "$1" 2>/dev/null); then
+        shlibs.retvar "$__ep3n_o" "$__ep3n_s"
+    else
+        [ -z "$__ep3n_o" ] || eval "$__ep3n_o="
+        return 1
+    fi
+}

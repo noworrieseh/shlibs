@@ -1,4 +1,6 @@
 shlibs.import str.isdigit
+shlibs.import ext.fs.mkdir ext.fs.remove ext.fs.move
+shlibs.import ext.proc.sleep ext.proc.exists
 
 # fs.file.lock LOCKDIR [TIMEOUT]
 #
@@ -21,17 +23,17 @@ __fs_file_lock() {
     __flk_i=0
     __flk_rc=1
     while :; do
-        if command mkdir -- "$1" 2>/dev/null; then
+        if ext.fs.mkdir "$1" 2>/dev/null; then
             printf '%s\n' "$$" > "$1/pid"
             __flk_rc=0
             break
         fi
         if __fs_file_lock_stale "$1"; then
-            command mv -- "$1" "$1.stale.$$" 2>/dev/null && command rm -rf -- "$1.stale.$$"
+            ext.fs.move "$1" "$1.stale.$$" 2>/dev/null && ext.fs.remove -r "$1.stale.$$"
             continue
         fi
         [ "$__flk_i" -lt "$__flk_max" ] || break
-        command sleep 0.1
+        ext.proc.sleep 0.1
         __flk_i=$((__flk_i + 1))
     done
     set -- "$__flk_rc"
@@ -45,7 +47,7 @@ __fs_file_lock_stale() {
     IFS= read -r __flk_p < "$1/pid" 2>/dev/null || [ -n "$__flk_p" ] || return 1
     str.isdigit "$__flk_p" || return 1
     kill -0 "$__flk_p" 2>/dev/null && return 1
-    command ps -p "$__flk_p" >/dev/null 2>&1 && return 1
+    ext.proc.exists "$__flk_p" && return 1
     IFS= read -r __flk_q < "$1/pid" 2>/dev/null
     [ "$__flk_q" = "$__flk_p" ]
 }

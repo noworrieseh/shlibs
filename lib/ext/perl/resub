@@ -1,0 +1,46 @@
+shlibs.import shlibs.retvar ext.text.ereguard
+
+# ext.perl.resub ERE REPL TEXT OUTVAR   OUTVAR gets TEXT with every match of ERE replaced by REPL, written as for sed: & is
+# the whole match, \1 to \9 the groups, \& and \\ the characters themselves; the same answer as ext.sed.resub.  The
+# three reach perl through the environment.
+#
+# Only for the subset on which perl and sed agree: ERE passes ext.text.ereguard and cannot match the empty string
+# (sed and perl step over an empty match after a match differently), REPL holds no other backslash sequence, and
+# ERE, REPL and TEXT are printable ASCII (and tabs) and one line.  Outside it the status is 1, so the next tool
+# answers.
+#
+# Status 0 (whether or not anything matched); 1 when perl is missing or the input is outside the subset (OUTVAR
+# cleared); 2 for an ERE perl cannot compile, an empty one or a \N for a group that does not exist (OUTVAR cleared).
+__ext_perl_resub() {
+    [ $# -eq 4 ] || return 2
+    local __epr_o __epr_rc
+    command -v perl >/dev/null 2>&1 || { eval "$4="; return 1; }
+    [ -n "$1" ] || { eval "$4="; return 2; }
+    case $2$3 in *'
+'*) eval "$4="; return 1 ;; esac
+    __ext_text_ereguard "$1" || { eval "$4="; return 1; }
+    __epr_o=$(__RX_S=$3 __RX_RE=$1 __RX_R=$2 command perl -e '
+        my ($re, $rep, $s) = @ENV{"__RX_RE", "__RX_R", "__RX_S"};
+        exit 4 if grep { /[^\t\x20-\x7e]/ } $re, $rep, $s;
+        my $r = eval { qr/$re/ }; exit 5 unless defined $r;
+        exit 4 if "" =~ $r;
+        my @parts; my $g = 0;
+        while (length $rep) {
+            if ($rep =~ s/^\\([1-9])//) { push @parts, [$1 + 0]; $g = $1 if $1 > $g }
+            elsif ($rep =~ s/^\\([&\\])//) { push @parts, $1 }
+            elsif ($rep =~ s/^&//) { push @parts, [0] }
+            elsif ($rep =~ /^\\/) { exit 4 }
+            else { $rep =~ s/^([^\\&]+)//; push @parts, $1 }
+        }
+        my $ng = do { "" =~ /(?:$re)|/; $#+ };
+        exit 5 if $g > $ng;
+        my $o = $s;
+        $s =~ s{$r}{ join "", map { ref $_ ? (defined $-[$$_[0]] ? substr($o, $-[$$_[0]], $+[$$_[0]] - $-[$$_[0]]) : "") : $_ } @parts }ge;
+        print $s, "."; exit 0' 2>/dev/null)
+    __epr_rc=$?
+    case $__epr_rc in
+        0) shlibs.retvar "$4" "${__epr_o%.}" raw ;;
+        5) eval "$4="; return 2 ;;
+        *) eval "$4="; return 1 ;;
+    esac
+}

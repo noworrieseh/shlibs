@@ -1,0 +1,25 @@
+# ext.tls: a TLS client for the lib files, answering what they ask, not what the tool is called.  Each function checks
+# its arguments, then calls ext.try, which runs ext.<tool>.<function> (tool: openssl).  A lib file never writes `s_client`
+# options: the option logic of a verified connection (name check, CA file, proxy, what this openssl can do) is in
+# ext.openssl.  Status 0 ok; 1 the tool ran and said no; 2 a bad argument (no process is started); 3 no tool could answer.
+#
+#   ext.tls.avail                                                    status 0 when a TLS client is installed
+#   ext.tls.exchange REQFILE RESPFILE ERRFILE [-k] [-C CAFILE] [-x PROXY] [-s SESSFILE] HOST PORT
+#                                       send a request file over a TLS connection, reply to RESPFILE, messages to ERRFILE
+#   ext.tls.exchangebg PIDVAR REQFILE RESPFILE ERRFILE [options] HOST PORT   the same in the background; PIDVAR is the client's pid
+#   ext.tls.connect OUTVAR [-k] [-C CAFILE] [-x PROXY] HOST PORT     OUTVAR gets the (quoted) command of a kept connection;
+#                                       status 1 when the client cannot check the host name
+#   ext.tls.watch SECONDS PREFIX FLAGFILE PID                        EXEC: the handshake watchdog (run in a subshell)
+#
+# -k does not check the certificate, -C names the CA file, -x connects through an HTTP proxy, -s is the file where a client
+# that cannot check the host name saves the session so that the caller can (it exists afterwards).
+
+shlibs.log "Entered"
+
+shlibs.import ext.tls.avail
+shlibs.import ext.tls.exchange
+shlibs.import ext.tls.exchangebg
+shlibs.import ext.tls.connect
+shlibs.import ext.tls.watch
+
+shlibs.log "Done"

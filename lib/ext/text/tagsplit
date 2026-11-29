@@ -1,0 +1,20 @@
+shlibs.import ext.try
+shlibs.import ext.tr.avail ext.tr.tagsplit
+shlibs.import ext.perl.avail ext.perl.tagsplit
+shlibs.import ext.python3.avail ext.python3.tagsplit
+
+# ext.text.tagsplit FILE   write FILE's text with every NUL and carriage return dropped, every newline turned into a blank
+# and every "<" turned into a newline, so each tag starts a line of its own (the first step of html.links).
+#
+# Tools, cheapest first: tr (two processes), perl, python3.  Status 0; 1 when FILE cannot be read or the tool failed; 2 for no FILE,
+# an empty one or more than one (no process is started); 3 when no tool could answer.
+__ext_text_tagsplit() {
+    [ $# -eq 1 ] && [ -n "$1" ] || return 2
+    [ -r "$1" ] || return 1
+    __ext_try tagsplit 'tr perl python3' "$1"
+    case $? in
+        0) return 0 ;;
+        3) return 1 ;;
+    esac
+    return 3
+}

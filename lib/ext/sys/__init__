@@ -1,0 +1,31 @@
+
+# ext.sys: facts about this machine and the user.  Each function checks its arguments, then calls ext.try, which runs the
+# tool functions ext.<tool>.<function> in order, cheapest first, until one answers (uname, id, getconf, nproc, sysctl,
+# procfs, dmidecode, kenv, od, hexdump, perl, python3).  Every function takes an optional OUTVAR (printed when empty),
+# clears it when there is no answer, and returns 2 for a bad argument without starting a process, 1 when the tool ran
+# and said no, 3 when no tool could answer.
+#
+#   ext.sys.uname s|m|n|r [OUTVAR]   uname -s, -m, -n or -r (system, machine, node name, release)
+#   ext.sys.uid [OUTVAR]             the effective user id (id -u)
+#   ext.sys.username [OUTVAR]        the effective user name (id -un)
+#   ext.sys.getconf NAME [OUTVAR]    getconf NAME
+#   ext.sys.cpus [OUTVAR]            online CPUs: getconf, nproc, sysctl hw.ncpu, /proc/cpuinfo
+#   ext.sys.dmidecode KEYWORD [OUTVAR]  dmidecode -s KEYWORD, comment lines left out (needs root)
+#   ext.sys.kenv NAME [OUTVAR]       kenv -q NAME (FreeBSD)
+#   ext.sys.endian [OUTVAR]          little or big
+#
+# Each starts a process (about 3 ms).  The lib files cache what they use (sys.arch, sys.nproc,
+# sys.vendor) or use the shell's own variables first ($EUID, $HOSTNAME, $OSTYPE).
+
+shlibs.log "Entered"
+
+shlibs.import ext.sys.uname
+shlibs.import ext.sys.uid
+shlibs.import ext.sys.username
+shlibs.import ext.sys.getconf
+shlibs.import ext.sys.cpus
+shlibs.import ext.sys.dmidecode
+shlibs.import ext.sys.kenv
+shlibs.import ext.sys.endian
+
+shlibs.log "Done"

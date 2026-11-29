@@ -1,0 +1,23 @@
+shlibs.import ext.openssl.args
+
+# ext.openssl.exchange REQUEST_FILE RESPONSE_FILE ERROR_FILE [-k] [-C CAFILE] [-x PROXY] [-s SESSFILE] HOST PORT   run `openssl
+# s_client` with REQUEST_FILE as its standard input (a file, not a pipe), the reply in RESPONSE_FILE and its messages in
+# ERROR_FILE, and wait for it.  The options are described at __ext_openssl_args (mode exchange).
+#
+# Status 0 when s_client ended well; 1 when openssl is missing; 2 for a bad option or argument or an empty file name (no
+# process is started); 3 when s_client ran and failed (the messages are in ERROR_FILE) or was not started because it cannot
+# check the name and no -s was given.
+__ext_openssl_exchange() {
+    local __eox_rq __eox_rs __eox_ef __eox_rc
+    [ $# -ge 5 ] || return 2
+    [ -n "$1" ] && [ -n "$2" ] && [ -n "$3" ] || return 2
+    command -v openssl >/dev/null 2>&1 || return 1
+    __eox_rq=$1 __eox_rs=$2 __eox_ef=$3
+    shift 3
+    __ext_openssl_args exchange "$@"
+    __eox_rc=$?
+    [ "$__eox_rc" = 0 ] || return "$__eox_rc"
+    eval "set -- $__ext_openssl_a"
+    # -quiet implies -ign_eof, so s_client still waits for the reply
+    openssl s_client "$@" <"$__eox_rq" >"$__eox_rs" 2>"$__eox_ef" || return 3
+}

@@ -78,3 +78,5 @@ for an offset that is not a multiple of COUNT, where `dd` would need `bs=1` (one
 file, NULs and high bytes, the end and repeated reads at the end, an empty file, the handle as a cursor,
 a relative path and `cd`, odd names, truncation and removal (status 3), growth (ignored), usage errors and
 bad handles. The `test_perf` budgets are estimates until the first `run.sh -v`.
+
+**Tool access:** the `dd` and `od` calls are `ext.bytes.read -j` (dd for an aligned offset, perl or python3 for any) with `ext.bytes.dump -j` (od) when none answers (lib/ext/DESIGN.md, "ext.bytes").

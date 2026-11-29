@@ -1,0 +1,16 @@
+shlibs.import ext.try
+shlibs.import ext.sort.avail ext.sort.sort
+shlibs.import ext.perl.avail ext.perl.sort
+shlibs.import ext.python3.avail ext.python3.sort
+
+# ext.text.sort   filter: the lines on standard input in byte order (LC_ALL=C), on standard output.
+#
+# Tools, cheapest first: sort, perl, python3.  Status 0; 1 when the tool failed; 3 when no tool could answer.
+__ext_text_sort() {
+    __ext_try sort 'sort perl python3'
+    case $? in
+        0) return 0 ;;
+        3) return 1 ;;
+    esac
+    return 3
+}

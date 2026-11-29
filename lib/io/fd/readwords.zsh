@@ -1,4 +1,4 @@
-shlibs.import str.isdigit
+shlibs.import str.isdigit ext.bytes.read
 
 # See readwords.  zsh: read -k COUNT takes that many characters (bytes in the C locale), NULs included,
 # since zsh variables can hold NUL; it blocks until COUNT or the end, so fewer means the end.  The
@@ -23,7 +23,7 @@ __io_fd_readwords() {
         __io_fr_got=${#__io_fr_c}
     else
         while (( __io_fr_got < __io_fr_n )); do
-            __io_fr_l=$(dd bs=$((__io_fr_n - __io_fr_got)) count=1 <&"$1" 2>/dev/null | od -An -v -tu1)
+            ext.bytes.read "$((__io_fr_n - __io_fr_got))" __io_fr_l <&"$1" || break
             __io_fr_w=(${=__io_fr_l})
             (( ${#__io_fr_w} > 0 )) || break
             __io_fr_got=$(( __io_fr_got + ${#__io_fr_w} ))

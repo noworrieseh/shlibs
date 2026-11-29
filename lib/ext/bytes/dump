@@ -1,0 +1,40 @@
+shlibs.import ext.try ext.bytes.opts shlibs.retvar shlibs.isvarname
+shlibs.import ext.od.avail ext.od.dump ext.hexdump.avail ext.hexdump.dump ext.perl.avail ext.perl.dump ext.python3.avail ext.python3.dump
+
+# ext.bytes.dump [-f FILE] [-j OFFSET] [-N LIMIT] [OUTVAR]   the bytes of FILE, or of standard input when there
+# is no -f, as decimal numbers (0 to 255, NUL bytes included) in OUTVAR or printed: whitespace between them,
+# blanks in front, a few lines of them as od prints them (`od -An -v -tu1`, in the C locale).  Split it
+# with str.words.  -j skips OFFSET bytes first (only with -f) and -N stops after LIMIT bytes; both are whole
+# numbers, and leading zeros are not octal.  -N 0 gives nothing and starts no process.
+#
+# For a file, or for input nobody else reads: od and hexdump read ahead, so on a pipe or FIFO that
+# something else still reads, -N is not exact.  Use ext.bytes.read there.  BSD od (macOS) reads and
+# discards up to -j, GNU od seeks, so a chunk far into a big file is ext.bytes.read.
+#
+# The tools are tried in this order, cheapest first (measured on macOS, ms per call: od 2.6, hexdump 2.6,
+# perl 5.2, python3 40): od, hexdump, perl, python3.  A tool that fails hands over to the next.
+#
+# Status 0; 1 when no tool answered (OUTVAR is then empty and nothing is printed); 2 for a bad option, a
+# number that is not whole, an OUTVAR that is not a name, too many arguments or -j without -f (no process
+# is started); 3 when FILE cannot be read (missing, unreadable or a directory).
+__ext_bytes_dump() {
+    local __ebo_f= __ebo_j= __ebo_n= __ebo_r __ebd_o __ebd_rc
+    __ext_bytes_opts "$@" || return 2
+    shift "$__ebo_r"
+    [ $# -le 1 ] || return 2
+    __ebd_o=${1:-}
+    [ -z "$__ebd_o" ] || shlibs.isvarname "$__ebd_o" || return 2
+    [ -z "$__ebo_j" ] || [ -n "$__ebo_f" ] || return 2
+    if [ -n "$__ebo_f" ] && { [ ! -r "$__ebo_f" ] || [ -d "$__ebo_f" ]; }; then
+        [ -z "$__ebd_o" ] || eval "$__ebd_o="
+        return 3
+    fi
+    if [ "$__ebo_n" = 0 ]; then
+        shlibs.retvar "$__ebd_o" ''
+        return 0
+    fi
+    __ext_try dump 'od hexdump perl python3' "$__ebo_f" "$__ebo_j" "$__ebo_n" "$__ebd_o" && return 0
+    __ebd_rc=$?
+    [ "$__ebd_rc" = 2 ] || [ -z "$__ebd_o" ] || eval "$__ebd_o="
+    return "$__ebd_rc"
+}

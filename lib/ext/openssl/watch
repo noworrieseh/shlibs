@@ -1,0 +1,17 @@
+
+# ext.openssl.watch SECONDS PREFIX FLAGFILE PID   REPLACES the calling (sub)shell with a sh that waits SECONDS and then looks at
+# PREFIX.err, the stderr of an `openssl s_client` connection: when it shows no sign of a handshake (a "depth=", "verify
+# return:" or "verify error:" line, what net.tls.openssl -c watches for) it creates FLAGFILE and kills PID, the helper that
+# holds the connection; when it does show one it does nothing.  Run it as `( ext.tls.watch S P F PID ) >/dev/null 2>&1 &`.
+# FLAGFILE.sleep holds the sleep's id while it waits (as ext.proc.watchdog does).  The topic function has checked the
+# arguments.
+#
+# Status 1 (and no exec) when sh is missing; 2 for an argument count other than four.
+__ext_openssl_watch() {
+    [ $# -eq 4 ] || return 2
+    command -v sh >/dev/null 2>&1 || return 1
+    exec sh -c 'sleep "$1" & echo "$!" >"$3.sleep"; wait "$!"; rm -f "$3.sleep"
+        grep -q -e "^depth=" -e "^verify return:" -e "^verify error:" "$2.err" 2>/dev/null && exit 0
+        : >"$3"; kill "$4" 2>/dev/null' \
+        shlibs-ext-handshakewatch "$1" "$2" "$3" "$4"
+}

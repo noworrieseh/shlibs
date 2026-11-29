@@ -1,0 +1,29 @@
+shlibs.import ext.try shlibs.retvar shlibs.isvarname
+shlibs.import ext.gnustat.avail ext.gnustat.stat ext.bsdstat.avail ext.bsdstat.stat
+shlibs.import ext.perl.avail ext.perl.stat
+shlibs.import ext.python3.avail ext.python3.stat
+
+# ext.fs.stat FIELD FILE [OUTVAR]   one field of stat(2) for FILE, the same on every system, in OUTVAR or printed: size, mtime, atime,
+# ctime (seconds since the epoch), mode (permission bits in octal as chmod takes them, setuid digit included, no leading
+# zeros: 644, 4755), uid, gid or nlink.  A symlink is described itself, not its target.  One stat process, with BSD (-f)
+# or GNU (-c) formats, whichever the system has (found on the first call).
+#
+# Tools: gnustat, bsdstat (only one of them is available on a system).  Status 0; 1 when stat failed (no such file;
+# OUTVAR cleared); 2 for an unknown FIELD, an empty FILE, an OUTVAR that is not a name or a wrong argument count (no
+# process is started); 3 when no tool could answer.
+__ext_fs_stat() {
+    local __efs_o= __efs_rc
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -n "$2" ] || return 2
+    [ -z "${3:-}" ] || shlibs.isvarname "$3" || return 2
+    case $1 in size|mtime|atime|ctime|mode|uid|gid|nlink) ;; *) return 2 ;; esac
+    __ext_try stat 'gnustat bsdstat perl python3' "$1" "$2" __efs_o
+    __efs_rc=$?
+    case $__efs_rc in
+        0) shlibs.retvar "${3:-}" "$__efs_o"; return ;;
+        3) __efs_rc=1 ;;
+        1) __efs_rc=3 ;;
+    esac
+    [ -z "${3:-}" ] || eval "$3="
+    return "$__efs_rc"
+}

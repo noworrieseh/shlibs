@@ -1,4 +1,4 @@
-shlibs.import data.array.isarray data.array.clear data.array.length str.words str.isdigit
+shlibs.import data.array.isarray data.array.clear data.array.length str.words str.isdigit ext.bytes.read ext.bytes.dump
 
 # fs.stream.read HANDLEVAR COUNT ARRAYVAR   the next COUNT bytes of the stream (fewer at the end) into the byte
 # array ARRAYVAR (a data.array.*, replaced), and HANDLEVAR moves past them.  COUNT is a whole number of
@@ -47,11 +47,12 @@ __fs_stream_read() {
     __fsr_n=$((__fsr_size - __fsr_off))
     [ "$__fsr_n" -le "$__fsr_c" ] || __fsr_n=$__fsr_c
     [ -f "$__fsr_file" ] && [ -r "$__fsr_file" ] || return 3
-    if [ "$((__fsr_off % __fsr_c))" -eq 0 ] && [ "$__fsr_c" -le 1048576 ]; then
-        __fsr_s=$(dd bs="$__fsr_c" skip="$((__fsr_off / __fsr_c))" count=1 <"$__fsr_file" 2>/dev/null |
-            LC_ALL=C od -An -v -tu1 -N "$__fsr_n") || return 3
+    if [ "$__fsr_c" -le 1048576 ]; then
+        # one read at the offset (dd for a multiple of COUNT, perl or python3 for any), od when none can
+        ext.bytes.read -f "$__fsr_file" -j "$__fsr_off" -N "$__fsr_n" "$__fsr_c" __fsr_s ||
+            ext.bytes.dump -f "$__fsr_file" -j "$__fsr_off" -N "$__fsr_n" __fsr_s || return 3
     else
-        __fsr_s=$(LC_ALL=C od -An -v -tu1 -j "$__fsr_off" -N "$__fsr_n" <"$__fsr_file" 2>/dev/null) || return 3
+        ext.bytes.dump -f "$__fsr_file" -j "$__fsr_off" -N "$__fsr_n" __fsr_s || return 3
     fi
     str.words "$__fsr_s" "$3" || return 3
     data.array.length "$3" __fsr_g

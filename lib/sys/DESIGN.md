@@ -93,7 +93,7 @@ read-only data.map. Each test runs in its own subshell.
   to `getconf LONG_BIT` once. It is the kernel's view, like `sys.arch.name`.
 - `sys.arch.is64`, `sys.arch.is32`: when the word size is unknown both return 1.
 - `sys.arch.endian`: classifies the `sys.arch.name` in `__sys_endian_norm`; a name it does not know falls
-  back to `printf '\001\000' | od -An -tx2` once.
+  back to `ext.sys.endian` (`printf '\001\000' | od -An -tx2`) once.
 - `sys.arch.little`, `sys.arch.big`: both return 1 when the byte order is unknown.
 - `sys.nproc`: `getconf _NPROCESSORS_ONLN`, `nproc`, `sysctl -n hw.ncpu`, then `grep -c '^processor' /proc/cpuinfo`.
 - `sys.vendor`: `apple` when the OS is Darwin; else `/sys/class/dmi/id/sys_vendor`, then `board_vendor`; else

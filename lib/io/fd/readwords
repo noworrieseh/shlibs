@@ -1,4 +1,4 @@
-shlibs.import str.isdigit
+shlibs.import str.isdigit ext.bytes.read
 
 # io.fd.readwords FD COUNT OUTVAR [GOTVAR]   read up to COUNT bytes, NULs included, from the descriptor
 # FD, as text: their decimal values (0 to 255) one space apart, on one line, in OUTVAR.  GOTVAR, when given,
@@ -10,8 +10,8 @@ shlibs.import str.isdigit
 # Status 0 when at least one byte came (or COUNT is 0: OUTVAR empty); 1 at the end, nothing read,
 # OUTVAR empty; 2 for a bad FD, COUNT or name.
 #
-# Portable default (sh, and bash or zsh above their size limits): dd bs=K count=1 makes one read(2) of
-# at most the K bytes still wanted and od prints them; on a pipe one read may return fewer, so it
+# Portable default (sh, and bash or zsh above their size limits): ext.bytes.read (dd bs=K count=1, or perl or python3, makes one
+# read(2) of at most the K bytes still wanted and od prints them); on a pipe one read may return fewer, so it
 # repeats until COUNT or a read of 0 bytes.  Never od on the descriptor itself: BSD od reads ahead
 # through stdio (it took all 100 bytes of a pipe for od -N 10, IO.md 4.4).  Usually one dd | od pair,
 # about 3 ms.  readwords.bash uses read -n up to 256 bytes, readwords.zsh read -k up to 16384.
@@ -31,7 +31,7 @@ __io_fd_readwords_dd() {
     __io_fr_n=${2#"${2%%[!0]*}"}
     __io_fr_n=${__io_fr_n:-0}
     while [ "$__io_fr_got" -lt "$__io_fr_n" ]; do
-        __io_fr_l=$(dd bs=$((__io_fr_n - __io_fr_got)) count=1 <&"$__io_fr_fd" 2>/dev/null | LC_ALL=C od -An -v -tu1)
+        ext.bytes.read "$((__io_fr_n - __io_fr_got))" __io_fr_l <&"$__io_fr_fd" || break
         set -- $__io_fr_l
         [ $# -gt 0 ] || break
         __io_fr_got=$((__io_fr_got + $#))

@@ -1,0 +1,41 @@
+
+# ext.fs: file system work done by the external tools (rm, mv, cp, mkdir, rmdir, chmod, touch, mkfifo, cat, find,
+# readlink, stat).  The callers in lib never start these themselves, so there is one place that knows the options every
+# system takes, and one place a test replaces.  Each function checks its arguments, then calls ext.try, which runs
+# ext.<tool>.<function> (a tool library per command; stat is gnustat or bsdstat, whichever the system has, and answers
+# the same on every system).  Status 0 ok; 1 the tool ran and failed; 2 a bad argument (no process is started); 3 no tool
+# could answer.
+#
+#   ext.fs.remove [-r] PATH...            rm -f / rm -rf; a path that is not there is fine
+#   ext.fs.move SOURCE DEST               mv -f
+#   ext.fs.copy [-p|-a] SOURCE DEST       cp
+#   ext.fs.mkdir [-p] [-m MODE] DIR...    mkdir
+#   ext.fs.rmdir DIR...                   rmdir
+#   ext.fs.chmod MODE FILE...             chmod
+#   ext.fs.touch FILE...                  touch
+#   ext.fs.mkfifo PATH...                 mkfifo
+#   ext.fs.cat [-x] FILE...               cat; -x replaces the calling shell
+#   ext.fs.find ARGS...                   find, arguments as find takes them
+#   ext.fs.readlink [-f] PATH [OUTVAR]    readlink
+#   ext.fs.stat FIELD FILE [OUTVAR]       size, mtime, atime, ctime, mode, uid, gid or nlink
+#   ext.fs.statall [-L] FILE [OUTVAR]     sixteen fields in one line: type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks
+#
+# Each starts a process.  The lib files use the shell's own tests ([ -e ]) and, in zsh, zstat first.
+
+shlibs.log "Entered"
+
+shlibs.import ext.fs.remove
+shlibs.import ext.fs.move
+shlibs.import ext.fs.copy
+shlibs.import ext.fs.mkdir
+shlibs.import ext.fs.rmdir
+shlibs.import ext.fs.chmod
+shlibs.import ext.fs.touch
+shlibs.import ext.fs.mkfifo
+shlibs.import ext.fs.cat
+shlibs.import ext.fs.find
+shlibs.import ext.fs.readlink
+shlibs.import ext.fs.stat
+shlibs.import ext.fs.statall
+
+shlibs.log "Done"

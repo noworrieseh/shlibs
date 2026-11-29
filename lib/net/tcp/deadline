@@ -1,5 +1,6 @@
 
 shlibs.import time.now net.tcp.sleepsecs
+shlibs.import ext.proc.sleepbg
 
 # net.tcp.deadline SECONDS [OUTVAR]   the moment SECONDS (a decimal such as 2.5) from now, in
 # milliseconds since the epoch, in OUTVAR or printed: the absolute deadline that net.tcp.exchange,
@@ -54,8 +55,7 @@ __net_tcp_limited() {
     "$@" &
     __net_tcp_lim_pid=$!
     (
-        sleep "$__net_tcp_secs" &
-        __net_tcp_lim_sleep=$!
+        ext.proc.sleepbg "$__net_tcp_secs" __net_tcp_lim_sleep
         trap 'kill "$__net_tcp_lim_sleep" 2>/dev/null; exit 0' TERM
         wait "$__net_tcp_lim_sleep"
         kill "$__net_tcp_lim_pid" 2>/dev/null

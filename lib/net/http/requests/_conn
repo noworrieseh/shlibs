@@ -1,6 +1,6 @@
 shlibs.import net.tcp.open net.tcp.close net.tcp.tool net.tcp.write io.fd.ready
 shlibs.import net.tcp.helper.open net.tcp.helper.alive net.tcp.helper.close net.tls.opensslopen
-shlibs.import net.http.requests._util
+shlibs.import net.http.requests._util ext.tls.avail
 
 # (internal to lib/net/http/requests) a session's connections, in four kinds, each kept as one record:
 #
@@ -60,7 +60,7 @@ __net_http_requests_conn_open() {
                 { eval "$__nrq_co_ev=\"failed to connect to \$__nrq_co_host:\$__nrq_co_port\""; return 1; }
             ;;
         openssl)
-            command -v openssl >/dev/null 2>&1 || { eval "$__nrq_co_ev='openssl is required for https'"; return 4; }
+            ext.tls.avail || { eval "$__nrq_co_ev='openssl is required for https'"; return 4; }
             set -- "$__nrq_co_host" "$__nrq_co_port" "$__nrq_co_p" __nrq_co_h
             [ -z "$__nrq_co_tp" ] || set -- -x "$__nrq_co_tp" "$@"
             case $__nrq_co_ver in

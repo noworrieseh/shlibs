@@ -1,3 +1,4 @@
+shlibs.import ext.fs.remove ext.fs.rmdir
 
 # fs.file.unlock LOCKDIR
 #
@@ -11,6 +12,6 @@ __fs_file_unlock() {
     IFS= read -r __ful_p < "$1/pid"
     if [ "$__ful_p" != "$$" ]; then unset __ful_p; return 1; fi
     unset __ful_p
-    command rm -f -- "$1/pid"
-    command rmdir -- "$1" 2>/dev/null
+    ext.fs.remove "$1/pid"
+    ext.fs.rmdir "$1" 2>/dev/null
 }

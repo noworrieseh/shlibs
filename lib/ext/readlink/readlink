@@ -1,0 +1,23 @@
+shlibs.import shlibs.retvar
+
+# ext.readlink.readlink [-f] PATH OUTVAR   OUTVAR gets where a symbolic link points (`readlink --`), or with -f the full path
+# with every link followed (`readlink -f`).  The topic function has checked the arguments.
+#
+# Status 0; 1 when readlink is missing (OUTVAR cleared); 2 for a wrong argument count; 3 when readlink ran and says
+# nothing (not a link, no such path; OUTVAR cleared).
+__ext_readlink_readlink() {
+    local __err_f= __err_v
+    if [ "${1:-}" = -f ]; then
+        __err_f=-f
+        shift
+    fi
+    [ $# -eq 2 ] || return 2
+    command -v readlink >/dev/null 2>&1 || { eval "$2="; return 1; }
+    if [ -n "$__err_f" ]; then
+        __err_v=$(command readlink -f -- "$1" 2>/dev/null)
+    else
+        __err_v=$(command readlink -- "$1" 2>/dev/null)
+    fi
+    [ -n "$__err_v" ] || { eval "$2="; return 3; }
+    shlibs.retvar "$2" "$__err_v"
+}

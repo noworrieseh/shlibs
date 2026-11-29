@@ -1,0 +1,13 @@
+shlibs.import shlibs.retvar
+
+# ext.python3.username OUTVAR   OUTVAR gets the name of the effective user (pwd.getpwuid of os.geteuid), the same as `id -un`.
+#
+# Status 0; 1 when python3 is missing or the user has no name (OUTVAR cleared); 2 for a wrong argument count.
+__ext_python3_username() {
+    [ $# -eq 1 ] || return 2
+    local __epn_v
+    command -v python3 >/dev/null 2>&1 || { eval "$1="; return 1; }
+    __epn_v=$(command python3 -I -c 'import os, pwd; print(pwd.getpwuid(os.geteuid()).pw_name, end="")' 2>/dev/null)
+    [ -n "$__epn_v" ] || { eval "$1="; return 1; }
+    shlibs.retvar "$1" "$__epn_v"
+}

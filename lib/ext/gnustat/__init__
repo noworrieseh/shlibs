@@ -1,0 +1,13 @@
+# ext.gnustat: stat with GNU formats (stat -c): Linux, BusyBox, GNU coreutils on any system.
+#
+#   ext.gnustat.avail          status 0 when gnustat is available
+#   ext.gnustat.stat
+#   ext.gnustat.statall
+
+shlibs.log "Entered"
+
+shlibs.import ext.gnustat.avail
+shlibs.import ext.gnustat.stat
+shlibs.import ext.gnustat.statall
+
+shlibs.log "Done"

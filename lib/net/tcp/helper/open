@@ -1,4 +1,6 @@
 shlibs.import io.fd.open io.fd.close net.tcp.sleepsecs
+shlibs.import ext.fs.remove ext.fs.mkfifo
+shlibs.import ext.proc.supervise ext.proc.sleep
 
 # net.tcp.helper.open [-c] PREFIX HANDLEVAR COMMAND...   run COMMAND as a connection: in the background,
 # its stdin read from the FIFO PREFIX.in, its stdout written to the FIFO PREFIX.out, its stderr to
@@ -34,24 +36,11 @@ __net_tcp_helper_open() {
     __nthO_p=$1 __nthO_v=$2
     shift 2
     if [ ! -p "$__nthO_p.in" ] || [ ! -p "$__nthO_p.out" ]; then
-        rm -f "$__nthO_p.in" "$__nthO_p.out"
-        mkfifo "$__nthO_p.in" "$__nthO_p.out" 2>/dev/null || return 1
+        ext.fs.remove "$__nthO_p.in" "$__nthO_p.out"
+        ext.fs.mkfifo "$__nthO_p.in" "$__nthO_p.out" 2>/dev/null || return 1
     fi
-    rm -f "$__nthO_p.child" "$__nthO_p.status" "$__nthO_p.timedout" "$__nthO_p.connto"
-    (
-        exec sh -c 'd=$1 p=$2; shift 2
-            "$@" <"$d.in" >"$d.out" 2>"$d.err" &
-            n=$!
-            printf "%s\n" "$n" >"$d.child"
-            ( while kill -0 "$p" 2>/dev/null; do sleep 2 & wait $!; done; kill "$n" 2>/dev/null ) &
-            w=$!
-            trap "kill \$n \$w 2>/dev/null; wait \$n; exit 0" TERM
-            wait "$n"
-            rc=$?
-            printf "%s\n" "$rc" >"$d.status"
-            kill "$w" 2>/dev/null
-            exit $rc' shlibs-tcp-helper "$__nthO_p" "$$" "$@"
-    ) </dev/null >/dev/null 2>&1 &
+    ext.fs.remove "$__nthO_p.child" "$__nthO_p.status" "$__nthO_p.timedout" "$__nthO_p.connto"
+    ( ext.proc.supervise "$__nthO_p" "$$" "$@" ) </dev/null >/dev/null 2>&1 &
     __nthO_pid=$!
     if ! io.fd.open __nthO_w w "$__nthO_p.in" || ! io.fd.open __nthO_r r "$__nthO_p.out"; then
         kill "$__nthO_pid" 2>/dev/null
@@ -62,7 +51,7 @@ __net_tcp_helper_open() {
     if [ "$__nthO_c" = 1 ]; then
         # a COMMAND about to fail is still alive when probed at once: wait a short, fixed time first
         net.tcp.sleepsecs 0.03 __nthO_s
-        sleep "$__nthO_s" 2>/dev/null
+        ext.proc.sleep "$__nthO_s" 2>/dev/null
         if [ -f "$__nthO_p.status" ]; then
             IFS= read -r __nthO_x <"$__nthO_p.status" 2>/dev/null
             [ "$__nthO_x" != 0 ] || __nthO_ok=1

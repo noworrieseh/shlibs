@@ -1,6 +1,6 @@
 shlibs.import data.array.isarray
 
-shlibs.import data.array.clear data.array.push str.trim str.ltrim
+shlibs.import data.array.clear data.array.push str.trim str.ltrim ext.text.tagsplit
 
 # html.links FILE ARRAY [BASEVAR]   the links in the HTML file FILE: the value of every href and src
 # attribute, in document order, into ARRAY (must exist, replaced), with the entities &amp; &lt; &gt;
@@ -48,7 +48,7 @@ __html_links() {
             [Ss][Tt][Yy][Ll][Ee]) case $__html_l_tag in */) ;; *) __html_l_skip=style ;; esac ;;
         esac
     done <<__HTML_LINKS_EOF__
-$(tr -d '\000\r' <"$1" | tr '\n<' ' \n')
+$(ext.text.tagsplit "$1")
 __HTML_LINKS_EOF__
     [ -z "$3" ] || shlibs.retvar "$3" "$__html_l_base"
     unset __html_l_seg __html_l_tag __html_l_name __html_l_skip __html_l_t __html_l_an __html_l_av

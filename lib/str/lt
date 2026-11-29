@@ -5,9 +5,10 @@
 #
 # Portable default: test(1) has no string ordering in POSIX, so this runs expr (one process); the
 # x in front keeps expr from reading the strings as numbers or operators.
+shlibs.import ext.text.lt
+
 __str_lt() {
-    [ $# -eq 2 ] || return 2
-    LC_ALL=C expr "x$1" \< "x$2" >/dev/null
+    ext.text.lt "$@"
     case $? in
         0) return 0 ;;
         1) return 1 ;;

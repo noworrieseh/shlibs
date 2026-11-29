@@ -1,0 +1,52 @@
+
+# ext.perl.mkdir [-p] [-m MODE] DIR...   what `mkdir` does: with -p the parents too and no error for a directory that is there, with -m
+# the permissions of the new directory (exactly MODE, the umask does not apply).  All DIRs are tried.  The topic
+# function has checked the arguments.
+#
+# Only an octal MODE of one to four digits (status 1 for a symbolic one, so the next tool answers).
+#
+# Status 0; 1 when perl is missing, fails or is given a MODE it does not read; 2 for no DIR; 3 when a directory
+# could not be made (without -p an existing DIR is the answer "no").
+__ext_perl_mkdir() {
+    local __epm_p=0 __epm_m=-
+    command -v perl >/dev/null 2>&1 || return 1
+    while :; do
+        case ${1:-} in
+            -p) __epm_p=1; shift ;;
+            -m) [ $# -ge 2 ] || return 2; __epm_m=$2; shift 2 ;;
+            --) shift; break ;;
+            *) break ;;
+        esac
+    done
+    [ $# -ge 1 ] || return 2
+    case $__epm_m in
+        -) ;;
+        ''|*[!01234567]*|?????*) return 1 ;;
+    esac
+    command perl -e '
+        sub mk {
+            my ($d, $p, $m) = @_;
+            (my $t = $d) =~ s{(?<=.)/+$}{};
+            if ($p) {
+                return 1 if -d $t;
+                (my $par = $t) =~ s{/*[^/]+$}{};
+                $par = "." if $par eq "" && $t !~ m{^/};
+                $par = "/" if $par eq "" ;
+                if ($par ne $t && $par ne "." && $par ne "/" && !-d $par) { mk($par, 1, "-") or return 0 }
+            }
+            mkdir($t) or return 0;
+            chmod(oct($m), $t) or return 0 if $m ne "-";
+            return 1;
+        }
+        my ($p, $m) = splice(@ARGV, 0, 2); my $bad = 0;
+        for (@ARGV) {
+            if ($p && -d $_) { next }
+            mk($_, $p, $m) or $bad = 1;
+        }
+        exit($bad ? 3 : 0)' -- "$__epm_p" "$__epm_m" "$@" 2>/dev/null
+    case $? in
+        0) return 0 ;;
+        3) return 3 ;;
+    esac
+    return 1
+}

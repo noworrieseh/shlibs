@@ -1,4 +1,4 @@
-shlibs.import net.tcp.helper.open
+shlibs.import net.tcp.helper.open ext.tls.avail ext.tls.connect
 
 # net.tls.opensslopen [-k] [-C CAFILE] [-x PROXY_HOST:PORT] HOST PORT PREFIX HANDLEVAR   a kept TLS
 # connection to HOST:PORT through openssl s_client -quiet, run as a helper (net.tcp.helper.open:
@@ -14,7 +14,7 @@ shlibs.import net.tcp.helper.open
 # than left with its name unchecked.  net.tls.openssl is the one-request form, which checks the
 # name itself on LibreSSL.
 __net_tls_opensslopen() {
-    local __ntoo_oi=$OPTIND __ntoo_o __ntoo_k=0 __ntoo_ca= __ntoo_x= __ntoo_ip=0
+    local __ntoo_oi=$OPTIND __ntoo_o __ntoo_k=0 __ntoo_ca= __ntoo_x= __ntoo_h __ntoo_p __ntoo_d __ntoo_v
     OPTIND=1
     while getopts ":kC:x:" __ntoo_o; do
         case $__ntoo_o in
@@ -28,29 +28,21 @@ __net_tls_opensslopen() {
     OPTIND=$__ntoo_oi
     [ $# -eq 4 ] || return 2
     shlibs.isvarname "$4" || return 2
-    command -v openssl >/dev/null 2>&1 || return 1
-    local __ntoo_h=$1 __ntoo_p=$2 __ntoo_d=$3 __ntoo_v=$4
-    case $__ntoo_h in
-        *[!0123456789.]*|.*|*.|*..*) ;;
-        *.*.*.*) __ntoo_ip=1 ;;
+    __ntoo_h=$1 __ntoo_p=$2 __ntoo_d=$3 __ntoo_v=$4
+    ext.tls.avail || return 1
+    local __ntoo_c
+    # the client's command, with the options of a verified connection and the name check (s_client's own)
+    set --
+    [ "$__ntoo_k" = 0 ] || set -- -k
+    [ -z "$__ntoo_ca" ] || set -- "$@" -C "$__ntoo_ca"
+    [ -z "$__ntoo_x" ] || set -- "$@" -x "$__ntoo_x"
+    ext.tls.connect __ntoo_c "$@" "$__ntoo_h" "$__ntoo_p"
+    case $? in
+        0) ;;
+        1) return 3 ;;
+        2) return 2 ;;
+        *) return 1 ;;
     esac
-    # the arguments go in the positional parameters, the one list every shell has
-    set -- s_client -quiet -connect "$__ntoo_h:$__ntoo_p"
-    [ "$__ntoo_ip" = 1 ] || set -- "$@" -servername "$__ntoo_h"
-    if [ "$__ntoo_k" = 0 ]; then
-        # LibreSSL: no -verify_hostname (one probe per connection: a kept connection is opened once)
-        case $(openssl s_client -help 2>&1) in
-            *-verify_hostname*) ;;
-            *) return 3 ;;
-        esac
-        set -- "$@" -verify_return_error
-        if [ "$__ntoo_ip" = 1 ]; then
-            set -- "$@" -verify_ip "$__ntoo_h"
-        else
-            set -- "$@" -verify_hostname "$__ntoo_h"
-        fi
-        [ -z "$__ntoo_ca" ] || set -- "$@" -CAfile "$__ntoo_ca"
-    fi
-    [ -z "$__ntoo_x" ] || set -- "$@" -proxy "$__ntoo_x"
-    net.tcp.helper.open "$__ntoo_d" "$__ntoo_v" openssl "$@"
+    eval "set -- $__ntoo_c"
+    net.tcp.helper.open "$__ntoo_d" "$__ntoo_v" "$@"
 }

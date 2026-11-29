@@ -1,3 +1,4 @@
+shlibs.import ext.proc.sleep
 
 # net.tcp.sleepsecs SECONDS [OUTVAR]   SECONDS (a decimal: 2, 0.25) as an operand this system's sleep
 # takes, in OUTVAR or printed: unchanged where sleep takes fractions (macOS, the BSDs, GNU, BusyBox),
@@ -9,7 +10,7 @@
 __net_tcp_sleepsecs() {
     case $1 in ''|*[!0123456789.]*|*.*.*|.) return 2 ;; esac
     if [ -z "${__net_tcp_fracsleep:-}" ]; then
-        if sleep 0.01 2>/dev/null; then __net_tcp_fracsleep=1; else __net_tcp_fracsleep=0; fi
+        if ext.proc.sleep 0.01 2>/dev/null; then __net_tcp_fracsleep=1; else __net_tcp_fracsleep=0; fi
     fi
     __net_tcp_ss=$1
     if [ "$__net_tcp_fracsleep" = 0 ]; then

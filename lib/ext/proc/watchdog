@@ -1,0 +1,24 @@
+shlibs.import ext.try
+shlibs.import ext.sh.avail ext.sh.watchdog
+
+# ext.proc.watchdog SECONDS FLAGFILE PID   REPLACES the calling (sub)shell with a sh that waits SECONDS, then creates
+# FLAGFILE and kills PID: the time limit of a process that outlives one call (net.tcp.watchdog.start).  Run it as
+# `( ext.proc.watchdog S F P ) &`: the subshell becomes the sh, so `$!` is the watchdog's id.  FLAGFILE.sleep
+# holds the sleep's id while it waits, so that whoever ends the watchdog early can end the sleep too
+# (net.tcp.watchdog.stop).  No trap: a caller that traps TERM passes its handler to the forked child until it
+# execs, and a TERM landing in that moment is lost with the exec, so the caller stops it with SIGKILL.  A
+# zsh subshell that ends with `exit` would run the script's zshexit hooks (fs.file.cleanup's would remove
+# the caller's temporary directory), which is why this execs.
+#
+# Tools, cheapest first: sh.  Status 2 (and no exec) for a SECONDS that is not a decimal, a PID that is not digits or an
+# argument count other than three; 3 (and no exec) when no tool could answer.  It returns only on failure.
+__ext_proc_watchdog() {
+    local __epw_rc
+    [ $# -eq 3 ] || return 2
+    case $1 in ''|*[!0123456789.]*|.*|*.|*.*.*) return 2 ;; esac
+    case $3 in ''|*[!0123456789]*) return 2 ;; esac
+    __ext_try watchdog 'sh' "$1" "$2" "$3"
+    __epw_rc=$?
+    [ "$__epw_rc" != 1 ] || __epw_rc=3
+    return "$__epw_rc"
+}

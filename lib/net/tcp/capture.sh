@@ -3,12 +3,12 @@
 # descriptor handling differs under dash, where the argument is the handle from open.sh.  The deadline
 # path execs cat so the watchdog kills the real reader, not a shell waiting for it.
 
-shlibs.import net.tcp.open
+shlibs.import net.tcp.open ext.fs.cat
 
 . "${SHLIBS_LIB}/net/tcp/capture"
 
 __net_tcp_capture_run() { # RFD FILE
-    exec cat <&"$1" >"$2"
+    ext.fs.cat -x - <&"$1" >"$2"
 }
 
 __net_tcp_capture() {

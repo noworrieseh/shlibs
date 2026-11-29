@@ -1,0 +1,23 @@
+shlibs.import ext.try
+shlibs.import ext.openssl.avail ext.openssl.exchange
+
+# ext.tls.exchange REQFILE RESPFILE ERRFILE [-k] [-C CAFILE] [-x PROXY] [-s SESSFILE] HOST PORT   send the request in REQFILE (a file,
+# not a pipe) over a TLS connection to HOST:PORT, wait for the reply and write it to RESPFILE and the client's messages to
+# ERRFILE.  Unless -k the server's certificate is checked against the system's trust store, or CAFILE (-C), and against
+# HOST (a name, or an IPv4 address); -x connects through an HTTP proxy.  A client that cannot check the host name saves the
+# session in SESSFILE (-s; removed first, there afterwards) for the caller to check; without -s such a client is refused.
+#
+# Tools, cheapest first: openssl.  Status 0 when the exchange succeeded; 1 when the client ran and failed (the reason is in
+# ERRFILE) or was refused for want of -s; 2 for a bad option or argument or an empty file name (no process is started); 3
+# when no client could answer.
+__ext_tls_exchange() {
+    local __ets_rc
+    [ $# -ge 5 ] || return 2
+    __ext_try exchange 'openssl' "$@"
+    __ets_rc=$?
+    case $__ets_rc in
+        3) return 1 ;;
+        1) return 3 ;;
+    esac
+    return "$__ets_rc"
+}

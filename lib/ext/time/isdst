@@ -1,4 +1,4 @@
-shlibs.import ext.time.try str.isdigit shlibs.isvarname
+shlibs.import ext.try str.isdigit shlibs.isvarname
 shlibs.import ext.perl.avail ext.perl.isdst ext.python3.avail ext.python3.isdst
 
 # ext.time.isdst [EPOCH [OUTVAR]]   1 when local time at EPOCH is daylight saving time, else 0, by an
@@ -16,7 +16,7 @@ __ext_time_isdst() {
     if [ -n "${1:-}" ]; then
         str.isdigit "${1#-}" || return 2
     fi
-    __ext_time_try isdst 'perl python3' "${1:-}" "${2:-}" && return 0
+    __ext_try isdst 'perl python3' "${1:-}" "${2:-}" && return 0
     __eti_rc=$?
     [ "$__eti_rc" = 2 ] || [ -z "${2:-}" ] || eval "$2="
     return "$__eti_rc"

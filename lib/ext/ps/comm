@@ -1,0 +1,16 @@
+shlibs.import shlibs.retvar
+
+# ext.ps.comm PID OUTVAR   OUTVAR gets the command name `ps -p PID -o comm=` says, without the leading hyphen of a login shell.
+# The topic function has checked PID.
+#
+# Status 0; 1 when ps is missing; 2 for a wrong argument count; 3 when ps ran and says nothing (no such process; OUTVAR
+# cleared).
+__ext_ps_comm() {
+    [ $# -eq 2 ] || return 2
+    local __epc_v
+    command -v ps >/dev/null 2>&1 || { eval "$2="; return 1; }
+    __epc_v=$(command ps -p "$1" -o comm= 2>/dev/null)
+    __epc_v=${__epc_v#-}
+    [ -n "$__epc_v" ] || { eval "$2="; return 3; }
+    shlibs.retvar "$2" "$__epc_v"
+}

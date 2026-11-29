@@ -1,0 +1,13 @@
+# ext.id: the external id command.
+#
+#   ext.id.avail          status 0 when id is available
+#   ext.id.uid
+#   ext.id.username
+
+shlibs.log "Entered"
+
+shlibs.import ext.id.avail
+shlibs.import ext.id.uid
+shlibs.import ext.id.username
+
+shlibs.log "Done"

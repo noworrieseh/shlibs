@@ -1,0 +1,26 @@
+
+# ext.python3.chmod MODE FILE...   what `chmod -- MODE FILE...` does for an octal MODE of one to four digits: every FILE (a symbolic link is
+# followed) gets exactly those permission bits.  The topic function has checked MODE.
+#
+# A symbolic MODE (u+x, a=r) is status 1, so the next tool answers.
+#
+# Status 0; 1 when python3 is missing, fails or is given a MODE it does not read; 2 for a missing FILE; 3 when a
+# file could not be changed.
+__ext_python3_chmod() {
+    [ $# -ge 2 ] || return 2
+    case $1 in ''|*[!01234567]*|?????*) return 1 ;; esac
+    command -v python3 >/dev/null 2>&1 || return 1
+    command python3 -I -W ignore -c '
+import os, sys
+m = int(sys.argv[1], 8)
+bad = False
+for f in sys.argv[2:]:
+    try: os.chmod(f, m)
+    except OSError: bad = True
+sys.exit(3 if bad else 0)' "$@" 2>/dev/null
+    case $? in
+        0) return 0 ;;
+        3) return 3 ;;
+    esac
+    return 1
+}

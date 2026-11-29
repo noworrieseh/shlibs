@@ -25,6 +25,9 @@ Code that needs a map uses `data.map.*` so it runs in every shell. Indexed array
 | `data.map.print NAME [OUTVAR]` | the map as text: a `NAME = {` line, one `    key = value` line per key in the map's own order (the order keys were added in bash3 and sh, the hash order in bash 4.3+ and zsh), then `}`; an empty map is `NAME = {}`; a value with newlines goes on under its first line, indented to where that value starts; printed, or stored in OUTVAR without the final newline |
 | `data.map.keys NAME [OUTVAR]` / `data.map.values NAME [OUTVAR]` | one per line, in no defined order |
 | `data.map.keylines NAME OUTVAR` | the keys one per line, each ended by a newline, the same in every shell (data.map.keys gives three shapes: lines, words, a zsh array), for `while IFS= read -r k` |
+| `data.map.iter NAME ITER` | start a cursor in the variable ITER over the map NAME (see "Cursors"); status 2 for a NAME that is not a map, a bad ITER, or ITER equal to NAME. Calling it again on the same ITER starts over |
+| `data.map.next ITER KEYVAR VALVAR` | the next key and value of the cursor, in the current shell (no subshell), so `data.map.iter M it; while data.map.next it k v; do ...; done` can set variables and `break`. Status 0 got one; 1 no more (the cursor is dropped, KEYVAR and VALVAR are left alone); 2 bad name or argument count, no such cursor, or the map was undeclared since `iter`. Keys that hold white space, newlines or any other text arrive intact |
+| `data.map.iterfree ITER` | drop a cursor left behind by `break`; harmless when it is already gone; one file for every shell |
 
 Status: 0 ok, 1 not found (`has`), not equal (`equals`, `istrue`, `isfalse`), name taken (`declare`, `copy`'s
 DST), read-only map (writes), 2 bad name, or a NAME that is not a map: every function but `declare` and
@@ -155,6 +158,68 @@ for `SYS_ARCHINFO`.
 - bash 3: `data.array.get` on a missing key must clear OUTVAR, or callers that reuse a variable see a stale
   value (this broke docopt).
 
+## Cursors (`data.map.iter`, `next`, `iterfree`)
+
+`keys` and `values` cannot be walked in pairs safely: keys that hold white space are split by the
+`for k in $OUTVAR` contract, the order is not defined and not the same in the three variants, and each
+key then needs a `data.map.get`. A cursor gives each key and its value in one call, intact.
+
+```sh
+data.map.iter M it
+while data.map.next it k v; do printf '%s = %s\n' "$k" "$v"; done
+```
+
+**The cursor is one variable**, `ITER="NAME POS COUNT"` (the map's name, the next position, how many
+positions there are). Names are valid identifiers, so the text splits safely on spaces; a cursor named
+`M` cannot collide with the map's own `M__tab`, `M__n` (and `iter` refuses ITER equal to NAME, which
+would overwrite a native map).
+
+| file | position means | what `iter` does |
+|---|---|---|
+| `iter`, `next` (default) | the next item id, as in `keys`: insertion order | one `eval` for `NAME__n`; nothing else is copied |
+| `iter.bash`, `next.bash` (4.3+) | an index into `ITER__keys` | copies `"${!ref[@]}"` into the array `ITER__keys`, once |
+| `iter.zsh`, `next.zsh` | the same, 1-based inside | copies `"${(@kP)1}"` (under `noksharrays`) into `ITER__keys` |
+
+**Semantics, the same in every shell:** the walk is over the keys the map had when `iter` ran. A key
+deleted before its turn is skipped; a key added afterwards is not visited; a value changed before its
+turn is read as it is then. The order is insertion order in the default and the hash order in the
+native versions (as for `keys`: not defined). `next` removes the cursor when it returns 1; after a
+`break`, `iterfree` removes it (and `ITER__keys`). Two cursors over one map are independent, so loops
+nest. `data.map.clear` followed by new keys while a cursor is open reuses the ids in the default, so
+do not do that.
+
+**Why the native `next` reads the key list and the map directly.** The first version used
+`data.array.get` and `data.map.has`, which check their arguments on every call, and was slower than the
+portable default in the same shell. A loop over 1000 entries in bash 5.3 on the owner's Mac, per
+entry, `iter` + `next` until it returns 1:
+
+| version | us per entry |
+|---|---|
+| native, through `data.array.get` and `data.map.has` | 279 |
+| native, key list and map read through namerefs (now) | 59 |
+| portable default (`bash --posix`) | 134 |
+| `data.map.keys` + `data.map.get` per key (keys without white space only) | 113 |
+
+`iter` for the same reason builds `ITER__keys` with one native assignment instead of
+`data.array.isarray`, `global`, `push` and `length`: 249 us for 50 keys became 69 (bash 5.3), 166 became
+36 (zsh). `ITER__keys` is a name `iter` owns, so an old list is unset rather than checked, and the list is a
+native array (AGENTS.md: native arrays only with a measured reason, recorded here). `next` calls
+`data.map.ismap` only for a key that is missing, to tell a deleted key (skip it) from a map that is
+gone (status 2).
+
+Figures from `test/run.sh -v data.map.iter data.map.next data.map.iterfree`, us per call
+(`iter`: 50 keys; `next`: 1000-key map; last column `iter` + `iterfree`):
+
+| shell | `iter` | `next` | `iter` + `iterfree` |
+|---|---|---|---|
+| bash 5.3 | 69 | 61 | 131 |
+| zsh 5.9 | 36 | 44 | 82 |
+| bash 3.2 (default) | 44 | 106 | 90 |
+| `sh` (dash, default) | 21 | 53 | 41 |
+
+`iterfree` costs more in bash and zsh because it checks for `ITER__keys` with `data.array.isarray`
+(a `declare -p` subshell before bash 5); it is called once, after a `break`.
+
 ## Users
 
 `lib/docopt` keeps its results in the map `DOCOPT` and its option tables in maps. `cmd.shlibs`
@@ -162,7 +227,7 @@ for `SYS_ARCHINFO`.
 
 ## Tests and benchmark
 
-`test/unit/data/map/*.test.sh` (all shells, including a hostile-key round trip that also checks that
+`test/unit/data/map/*.test.sh` (all shells, `iter`/`next` included: the same hostile keys, a delete and an add during the walk, nested cursors, a map undeclared mid-walk, `ksh_arrays` in zsh; including a hostile-key round trip that also checks that
 no key was executed; `bash3` and `sh` run them against the default files). The `sh` target runs
 `/bin/dash` against the defaults; its only skips are the zsh `ksh_arrays` case, the global-instead-of-local
 `data.map.local` case, and the invisible bare-local case above. `test/run.sh -b map`

@@ -54,7 +54,7 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   `dd`, `rm`, `mv`, `mkdir` and `sed` (cmd.cat, cmd.wc, chunked bodies, temporary files, str.rematch),
   `sleep` for time limits, and a clock for millisecond deadlines through `ext.time` (`date +%s%N`, else perl, else python3). Never `/dev/tcp`: the default files do not touch it, and bash in POSIX mode (macOS's
   /bin/sh) does not get the `.bash` ones.
-- **Fractions of a second for `sleep`.** The watchdogs sleep for decimals (`sleep 0.2`), which macOS,
+- **Fractions of a second for `sleep` (`ext.proc.sleep`).** The watchdogs sleep for decimals (`sleep 0.2`), which macOS,
   the BSDs, GNU and BusyBox take but POSIX does not require: `net.tcp.sleepsecs` rounds up to whole
   seconds where `sleep` refuses them, so a limit runs a little long but never short.
 - **The watchdog** (`__net_tcp_limited MS CMD...` in `deadline`) runs CMD in the background and a subshell

@@ -1,0 +1,20 @@
+
+# data.array.iter NAME ITER   start a cursor ITER over the array NAME: read it with data.array.next.
+#
+#   data.array.iter A it
+#   while data.array.next it i v; do ...; done
+#
+# The cursor is ONE variable, ITER="NAME POS": the array's name and the index of the next element.
+# It does not copy the array, so the same file serves every shell, and data.array.next reads the array
+# as it is at each call (see data.array.next).  Calling data.array.iter again on the same ITER starts
+# over.  data.array.next removes ITER at the end; data.array.iterfree removes one left with `break`.
+# Status 0; 2 for a bad name, the wrong number of arguments, a NAME that is not an array, or ITER
+# equal to NAME.
+shlibs.import data.array.isarray
+__data_array_iter() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    [ "$1" != "$2" ] || return 2     # a cursor cannot be named like its array
+    data.array.isarray "$1" || return 2
+    shlibs.retvar "$2" "$1 0"
+}

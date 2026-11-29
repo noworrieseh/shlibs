@@ -1,0 +1,14 @@
+shlibs.import shlibs.retvar
+
+# ext.kenv.kenv NAME OUTVAR   OUTVAR gets `kenv -q NAME` (FreeBSD).  The topic function has checked NAME.
+#
+# Status 0; 1 when kenv is missing (OUTVAR cleared); 2 for a wrong argument count; 3 when kenv ran and the name is
+# not set (OUTVAR cleared).
+__ext_kenv_kenv() {
+    [ $# -eq 2 ] || return 2
+    local __ekk_v
+    command -v kenv >/dev/null 2>&1 || { eval "$2="; return 1; }
+    __ekk_v=$(kenv -q "$1" 2>/dev/null)
+    [ -n "$__ekk_v" ] || { eval "$2="; return 3; }
+    shlibs.retvar "$2" "$__ekk_v"
+}

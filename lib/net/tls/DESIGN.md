@@ -119,7 +119,13 @@ net.http.client and net.http.requests used to have their own copies of these:
   certificate to check and an s_client without `-verify_hostname` (probed with `s_client -help` when a
   connection opens) it returns 3 rather than open a connection whose host name goes unchecked;
   net.http.requests reports that as an `SSLError` (cmd.curl's 35). `-k` connections are not affected.
-- **`handshakewatch`** looks for `depth=`, `verify return:` or `verify error:` on s_client's stderr, the
+- **No option logic here.** net.tls.openssl and net.tls.opensslopen call `ext.tls.exchange`, `ext.tls.exchangebg`
+  and `ext.tls.connect` with `-k`, `-C`, `-x` and (one request only) `-s SESSFILE`; `ext.openssl` knows the
+  `s_client` options (`-verify 10`, `-verify_return_error`, `-verify_hostname` or `-verify_ip`, `-CAfile`,
+  `-proxy`, `-ignore_unexpected_eof`) and probes `s_client -help` once per shell (`__ext_openssl_caps`).  An
+  s_client that cannot check the host name gets `-sess_out SESSFILE`; net.tls.openssl runs `_hostcheck` on
+  the saved session when the file exists.  `ext.tls.connect` returns 1 for that s_client (opensslopen's status 3).
+- **`handshakewatch`** (`ext.tls.watch`) looks for `depth=`, `verify return:` or `verify error:` on s_client's stderr, the
   signs net.tls.openssl's `-c` watches for; its process is ended with `net.tcp.watchdog.stop`.
 
 ## bash 3.2

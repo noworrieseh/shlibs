@@ -1,4 +1,4 @@
-shlibs.import ext.time.try shlibs.isvarname
+shlibs.import ext.try shlibs.isvarname
 shlibs.import ext.perl.avail ext.perl.monotonic ext.python3.avail ext.python3.monotonic
 
 # ext.time.monotonic [OUTVAR]   microseconds from a monotonic clock, by an external tool, in OUTVAR or
@@ -16,7 +16,7 @@ __ext_time_monotonic() {
     local __etm_rc
     [ $# -le 1 ] || return 2
     [ -z "${1:-}" ] || shlibs.isvarname "$1" || return 2
-    __ext_time_try monotonic 'perl python3' "${1:-}" && return 0
+    __ext_try monotonic 'perl python3' "${1:-}" && return 0
     __etm_rc=$?
     [ "$__etm_rc" = 2 ] || [ -z "${1:-}" ] || eval "$1="
     return "$__etm_rc"

@@ -1,3 +1,4 @@
+shlibs.import ext.fs.remove
 # cmd.shlibs [OPTIONS] COMMAND   the shlibs tool: the command line of the shlibs script (list, info,
 # add, remove, help, clean, export), parsed with docopt from the usage in the script's header.  The shlibs
 # script runs it when it is run as a command; no arguments prints the usage, as --help does.
@@ -63,7 +64,7 @@ __cmd_shlibs() {
         local _name
         docopt.value "<name>" _name
         if [ -e "${SHLIBS_LIB}/${_name}" ]; then
-            rm -fr "${SHLIBS_LIB}/${_name}"
+            ext.fs.remove -r "${SHLIBS_LIB}/${_name}"
             echo "Package ${_name} removed"
         else
             echo "Package ${_name} not installed"
@@ -78,7 +79,7 @@ __cmd_shlibs() {
 
     elif docopt.enabled clean; then
         echo "Clean installation ${SHLIBS_LIB}"
-        rm -fr "${SHLIBS_LIB}"
+        ext.fs.remove -r "${SHLIBS_LIB}"
 
     elif docopt.enabled export; then
         # a standalone script: SOURCE (a module or a script) for SHELL, with what it needs (shlibs.export)

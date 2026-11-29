@@ -1,0 +1,38 @@
+
+# data.map.next ITER KEYVAR VALVAR   the next key and value of the cursor ITER (data.map.iter) into
+# KEYVAR and VALVAR.  Runs in the current shell, so a loop body can set variables and `break`:
+#
+#   data.map.iter M it
+#   while data.map.next it k v; do printf '%s = %s\n' "$k" "$v"; done
+#
+# Status 0: KEYVAR and VALVAR are set.  1: no more entries (ITER is removed, KEYVAR and VALVAR are left
+# alone).  2: a bad name or argument count, an ITER that does not exist (never made, or already
+# finished or freed), or a map that has been undeclared since data.map.iter.
+# Portable default: see data.map.iter for the cursor ("NAME POS END").  An entry deleted before its
+# turn is skipped; one added after data.map.iter is not visited; clearing a map and filling it again
+# while a cursor is open reuses the ids, so do not.
+shlibs.import data.map.common
+__data_map_next() {
+    [ $# -eq 3 ] || return 2
+    shlibs.isvarname "$1" "$2" "$3" || return 2
+    local __dmn_s __dmn_m __dmn_i __dmn_n __dmn_k __dmn_v
+    eval "__dmn_s=\${$1-}"
+    [ -n "$__dmn_s" ] || return 2
+    __dmn_m=${__dmn_s%% *}; __dmn_s=${__dmn_s#* }
+    __dmn_i=${__dmn_s%% *}; __dmn_n=${__dmn_s#* }
+    # a map is its key table NAME__tab (see data.map.get)
+    eval "[ -n \"\${${__dmn_m}__tab+x}\" ]" || return 2
+    while [ "$__dmn_i" -lt "$__dmn_n" ]; do
+        if eval "[ -n \"\${${__dmn_m}__item${__dmn_i}_k+x}\" ]"; then
+            eval "__dmn_k=\$${__dmn_m}__item${__dmn_i}_k
+                  __dmn_v=\$${__dmn_m}__item${__dmn_i}_v"
+            __data_map_assign "$1" "$__dmn_m $((__dmn_i + 1)) $__dmn_n"
+            __data_map_assign "$2" "$__dmn_k"
+            __data_map_assign "$3" "$__dmn_v"
+            return 0
+        fi
+        __dmn_i=$((__dmn_i + 1))
+    done
+    eval "unset $1"
+    return 1
+}

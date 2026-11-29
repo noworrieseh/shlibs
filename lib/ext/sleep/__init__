@@ -1,0 +1,13 @@
+# ext.sleep: the external sleep command.
+#
+#   ext.sleep.avail          status 0 when sleep is available
+#   ext.sleep.sleep
+#   ext.sleep.sleepbg
+
+shlibs.log "Entered"
+
+shlibs.import ext.sleep.avail
+shlibs.import ext.sleep.sleep
+shlibs.import ext.sleep.sleepbg
+
+shlibs.log "Done"

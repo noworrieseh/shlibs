@@ -1,3 +1,5 @@
+shlibs.import ext.sys.uname
+
 # sys.hostname [OUTVAR]   the machine's host name as `uname -n` gives it (it may or may not
 # include a domain).  Status 0; 1 when it cannot be found; 2 for a bad OUTVAR.
 #
@@ -5,12 +7,7 @@
 # (see hostname.bash and hostname.zsh), which can differ from the system name.
 __sys_hostname_uname() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
-    set -- "$1" "$(command uname -n 2>/dev/null)"
-    if [ -z "$2" ]; then
-        [ -z "$1" ] || shlibs.retvar "$1" ""
-        return 1
-    fi
-    shlibs.retvar "$1" "$2"
+    ext.sys.uname n "$1"
 }
 
 __sys_hostname() { __sys_hostname_uname "$1"; }

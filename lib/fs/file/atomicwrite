@@ -4,6 +4,7 @@ shlibs.import fs.path.basename
 shlibs.import fs.path.dirname
 shlibs.import fs.file.statfield
 shlibs.import rand.rand
+shlibs.import ext.fs.chmod ext.fs.move ext.fs.remove
 
 # fs.file.atomicwrite FILE TEXT
 #
@@ -48,14 +49,14 @@ __fs_file_atomicwrite() {
 
     __faw_rc=0
     if [ -e "$__faw_f" ] && fs.file.statfield mode "$__faw_f" __faw_m; then
-        command chmod "$__faw_m" "$__faw_t" 2>/dev/null
+        ext.fs.chmod "$__faw_m" "$__faw_t" 2>/dev/null
     fi
     # >|: the file exists already (made above), and the caller may have noclobber on
     printf '%s' "$2" >| "$__faw_t" || __faw_rc=1
     if [ "$__faw_rc" = 0 ]; then
-        command mv -f -- "$__faw_t" "$__faw_f" 2>/dev/null || __faw_rc=1
+        ext.fs.move "$__faw_t" "$__faw_f" 2>/dev/null || __faw_rc=1
     fi
-    [ "$__faw_rc" = 0 ] || command rm -f -- "$__faw_t"
+    [ "$__faw_rc" = 0 ] || ext.fs.remove "$__faw_t"
     set -- "$__faw_rc"
     unset __faw_f __faw_d __faw_b __faw_i __faw_r __faw_t __faw_nc __faw_ok __faw_m __faw_rc
     return "$1"

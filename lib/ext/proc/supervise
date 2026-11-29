@@ -1,0 +1,24 @@
+shlibs.import ext.try
+shlibs.import ext.sh.avail ext.sh.supervise
+
+# ext.proc.supervise PREFIX SCRIPTPID COMMAND [ARG...]   REPLACES the calling (sub)shell with a sh that runs COMMAND with
+# its standard input from the FIFO PREFIX.in, its output to the FIFO PREFIX.out and its errors to PREFIX.err (the
+# helper of net.tcp.helper.open: nc, ncat or s_client behind two FIFOs).  Run it as
+# `( ext.proc.supervise P $$ cmd args ) </dev/null >/dev/null 2>&1 &`.  PREFIX.child gets the COMMAND's id and
+# PREFIX.status its exit status when it ends.  A second shell beside it ends COMMAND when SCRIPTPID is gone
+# (checked every 2 s: nc and s_client keep a kept-alive connection open after their input ends, and a script
+# may exit without closing).  On TERM it ends COMMAND and waits for it, so once whoever started the
+# supervisor has waited for it no one holds the FIFOs.  COMMAND opens "in" to read, then "out" to write; each
+# open waits for the other side, so the descriptors are opened in the same order.
+#
+# Tools, cheapest first: sh.  Status 2 (and no exec) for a SCRIPTPID that is not digits or fewer than three arguments;
+# 3 (and no exec) when no tool could answer.  It returns only on failure.
+__ext_proc_supervise() {
+    local __epu_rc
+    [ $# -ge 3 ] || return 2
+    case $2 in ''|*[!0123456789]*) return 2 ;; esac
+    __ext_try supervise 'sh' "$@"
+    __epu_rc=$?
+    [ "$__epu_rc" != 1 ] || __epu_rc=3
+    return "$__epu_rc"
+}

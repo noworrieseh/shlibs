@@ -1,0 +1,10 @@
+
+# ext.perl.sort   filter: the lines on standard input in byte order, on standard output; a last line without a
+# newline gets one, as `sort` does.
+#
+# Status 0; 1 when perl is missing; 3 when perl fails.
+__ext_perl_sort() {
+    command -v perl >/dev/null 2>&1 || return 1
+    command perl -e 'binmode STDIN; binmode STDOUT; my @l = <STDIN>;
+        for (@l) { $_ .= "\n" unless /\n\z/ } print sort @l' || return 3
+}

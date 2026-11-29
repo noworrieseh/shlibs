@@ -1,4 +1,4 @@
-shlibs.import data.array.isarray
+shlibs.import data.array.isarray ext.text.sort
 
 # Portable default: see declare.  POSIX has no string comparison in test(1), so this uses sort(1)
 # (one process) in the C locale; elements must not contain newlines.
@@ -12,7 +12,7 @@ __data_array_sort() {
         while [ "$__arso_i" -lt "$__arso_n" ]; do
             eval "printf '%s\\n' \"\$${1}__a_$__arso_i\""
             __arso_i=$((__arso_i + 1))
-        done | LC_ALL=C sort
+        done | ext.text.sort
     )
     while IFS= read -r __arso_v; do
         eval "${1}__a_$__arso_i=\$__arso_v"

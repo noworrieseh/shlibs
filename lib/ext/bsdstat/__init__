@@ -1,0 +1,13 @@
+# ext.bsdstat: stat with BSD formats (stat -f): macOS, FreeBSD.
+#
+#   ext.bsdstat.avail          status 0 when bsdstat is available
+#   ext.bsdstat.stat
+#   ext.bsdstat.statall
+
+shlibs.log "Entered"
+
+shlibs.import ext.bsdstat.avail
+shlibs.import ext.bsdstat.stat
+shlibs.import ext.bsdstat.statall
+
+shlibs.log "Done"

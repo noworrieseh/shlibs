@@ -1,0 +1,16 @@
+
+# ext.rm.remove [-r] PATH...   `rm -f -- PATH...`, with -r `rm -rf --`: a path that is not there is not an error.  The topic function
+# has checked the arguments.
+#
+# Status 0; 1 when rm is missing; 2 for no PATH; 3 when rm ran and failed (a path it could not delete).
+__ext_rm_remove() {
+    command -v rm >/dev/null 2>&1 || return 1
+    if [ "${1:-}" = -r ]; then
+        shift
+        [ $# -ge 1 ] || return 2
+        command rm -rf -- "$@" || return 3
+    else
+        [ $# -ge 1 ] || return 2
+        command rm -f -- "$@" || return 3
+    fi
+}

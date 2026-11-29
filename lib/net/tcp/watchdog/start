@@ -1,4 +1,6 @@
 shlibs.import net.tcp.sleepsecs str.isdigit
+shlibs.import ext.fs.remove
+shlibs.import ext.proc.watchdog
 
 # net.tcp.watchdog.start PID SECONDS FLAGFILE VAR   a watchdog for a time limit: a background process
 # that, after SECONDS (a decimal), creates FLAGFILE and kills PID (a helper's supervisor: the reads
@@ -17,10 +19,7 @@ __net_tcp_watchdog_start() {
     str.isdigit "$1" || return 2
     local __ntwS_s
     net.tcp.sleepsecs "$2" __ntwS_s || __ntwS_s=$2      # whole seconds where sleep takes no fractions
-    rm -f "$3.sleep"
-    (
-        exec sh -c 'sleep "$1" & echo "$!" >"$2.sleep"; wait "$!"; rm -f "$2.sleep"; : >"$2"; kill "$3" 2>/dev/null' \
-            shlibs-tcp-watchdog "$__ntwS_s" "$3" "$1"
-    ) >/dev/null 2>&1 &
+    ext.fs.remove "$3.sleep"
+    ( ext.proc.watchdog "$__ntwS_s" "$3" "$1" ) >/dev/null 2>&1 &
     eval "$4=\"\$! \$3.sleep\""
 }

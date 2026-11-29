@@ -1,5 +1,6 @@
 shlibs.import time.now
 shlibs.import time.format
+shlibs.import ext.fs.copy
 
 # fs.file.backup FILE [OUTVAR]
 #
@@ -17,7 +18,7 @@ __fs_file_backup() {
         __fbk_n=$1.$__fbk_t.$__fbk_i.bak
         __fbk_i=$((__fbk_i + 1))
     done
-    if command cp -p -- "$1" "$__fbk_n" 2>/dev/null; then
+    if ext.fs.copy -p "$1" "$__fbk_n" 2>/dev/null; then
         set -- "$__fbk_n" "$2"
         unset __fbk_t __fbk_n __fbk_i
         shlibs.retvar "$2" "$1"

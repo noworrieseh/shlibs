@@ -1,0 +1,10 @@
+
+# ext.perl.sleep SECONDS   wait for SECONDS (perl's four-argument select, which takes fractions).  The topic function has
+# checked the number.
+#
+# Status 0; 1 when perl is missing; 2 for a wrong argument count; 3 when perl ran and failed.
+__ext_perl_sleep() {
+    [ $# -eq 1 ] || return 2
+    command -v perl >/dev/null 2>&1 || return 1
+    command perl -e 'select(undef, undef, undef, $ARGV[0] + 0); exit 0' -- "$1" || return 3
+}

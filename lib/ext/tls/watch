@@ -1,0 +1,20 @@
+shlibs.import ext.try
+shlibs.import ext.openssl.avail ext.openssl.watch
+
+# ext.tls.watch SECONDS PREFIX FLAGFILE PID   REPLACES the calling (sub)shell with a sh that waits SECONDS and then looks at PREFIX.err,
+# the messages of a TLS client connection: when they show no sign of a handshake it creates FLAGFILE and kills PID, the
+# helper that holds the connection; when they do it does nothing (net.tls.handshakewatch).  Run it as
+# `( ext.tls.watch S P F PID ) >/dev/null 2>&1 &`.  FLAGFILE.sleep holds the sleep's id while it waits.
+#
+# Tools, cheapest first: openssl.  Status 2 (and no exec) for a SECONDS that is not a decimal, a PID that is not digits or an
+# argument count other than four; 3 (and no exec) when no tool could answer.  It returns only on failure.
+__ext_tls_watch() {
+    local __etw_rc
+    [ $# -eq 4 ] || return 2
+    case $1 in ''|*[!0123456789.]*|.*|*.|*.*.*) return 2 ;; esac
+    case $4 in ''|*[!0123456789]*) return 2 ;; esac
+    __ext_try watch 'openssl' "$@"
+    __etw_rc=$?
+    [ "$__etw_rc" != 1 ] || __etw_rc=3
+    return "$__etw_rc"
+}

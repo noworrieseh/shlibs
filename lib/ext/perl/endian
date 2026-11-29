@@ -1,0 +1,15 @@
+shlibs.import shlibs.retvar
+
+# ext.perl.endian [OUTVAR]   little or big, from perl's unpack of the bytes 1 and 0 as a native 16-bit number.
+# Status 0; 1 when perl is missing or fails (OUTVAR is then empty); 2 for more than one argument.
+__ext_perl_endian() {
+    [ $# -le 1 ] || return 2
+    local __epn_s
+    if __epn_s=$(perl -e 'print unpack("S", pack("C2", 1, 0)) == 1 ? "little" : "big"' 2>/dev/null); then
+        case $__epn_s in
+            little|big) shlibs.retvar "${1:-}" "$__epn_s"; return ;;
+        esac
+    fi
+    [ -z "${1:-}" ] || eval "$1="
+    return 1
+}

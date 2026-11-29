@@ -1,0 +1,20 @@
+shlibs.import ext.try
+shlibs.import ext.mkfifo.avail ext.mkfifo.mkfifo
+shlibs.import ext.perl.avail ext.perl.mkfifo
+shlibs.import ext.python3.avail ext.python3.mkfifo
+
+# ext.fs.mkfifo PATH...   create named pipes (`mkfifo --`; BSD and GNU both take the `--`).
+#
+# Tools, cheapest first: mkfifo.  Status 0; 1 when one could not be made (it exists, or the directory is not writable); 2
+# for no PATH (no process is started); 3 when no tool could answer.
+__ext_fs_mkfifo() {
+    local __efi_rc
+    [ $# -ge 1 ] || return 2
+    __ext_try mkfifo 'mkfifo perl python3' "$@"
+    __efi_rc=$?
+    case $__efi_rc in
+        3) return 1 ;;
+        1) return 3 ;;
+    esac
+    return "$__efi_rc"
+}

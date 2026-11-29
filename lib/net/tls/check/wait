@@ -1,4 +1,5 @@
 shlibs.import data.map.ismap data.map.get data.map.set shlibs.retvar
+shlibs.import ext.fs.remove
 
 # net.tls.check.wait CHECKS [ERRVAR]   wait for the background checks net.tls.check.start -b started in
 # CHECKS, and say whether they passed: status 0 when all did (or none was pending); 1 when one failed,
@@ -16,7 +17,7 @@ __net_tls_check_wait() {
         wait "${__ntcw_l%% *}" 2>/dev/null
         __ntcw_s= __ntcw_e=
         { IFS= read -r __ntcw_s; IFS= read -r __ntcw_e; } <"${__ntcw_l#* }" 2>/dev/null
-        rm -f "${__ntcw_l#* }"
+        ext.fs.remove "${__ntcw_l#* }"
         if [ "$__ntcw_s" != 0 ] && [ "$__ntcw_rc" = 0 ]; then
             __ntcw_rc=1
             __ntcw_msg="certificate check failed: ${__ntcw_e:-no result}"

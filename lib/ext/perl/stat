@@ -1,0 +1,24 @@
+shlibs.import shlibs.retvar
+
+# ext.perl.stat FIELD FILE OUTVAR   OUTVAR gets one field of lstat(2) for FILE (a symlink is described itself): size, mtime, atime, ctime (epoch
+# seconds), mode (octal permission bits without leading zeros, setuid digit included), uid, gid or nlink; the same
+# answer as ext.gnustat.stat and ext.bsdstat.stat.  The topic function has checked FIELD and FILE.
+#
+# Status 0; 1 when perl is missing or fails (OUTVAR cleared); 2 for a wrong argument count or an unknown FIELD;
+# 3 when there is no such file (OUTVAR cleared).
+__ext_perl_stat() {
+    [ $# -eq 3 ] || return 2
+    local __eps_v
+    case $1 in size|mtime|atime|ctime|mode|uid|gid|nlink) ;; *) return 2 ;; esac
+    command -v perl >/dev/null 2>&1 || { eval "$3="; return 1; }
+    __eps_v=$(command perl -e '
+        my ($f, $p) = @ARGV;
+        my @s = lstat($p) or exit 3;
+        my %i = (size => 7, atime => 8, mtime => 9, ctime => 10, uid => 4, gid => 5, nlink => 3);
+        print $f eq "mode" ? sprintf("%o", $s[2] & 07777) : $s[$i{$f}], "."; exit 0' -- "$1" "$2" 2>/dev/null)
+    case $? in
+        0) shlibs.retvar "$3" "${__eps_v%.}" ;;
+        3) eval "$3="; return 3 ;;
+        *) eval "$3="; return 1 ;;
+    esac
+}

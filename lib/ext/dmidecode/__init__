@@ -1,0 +1,11 @@
+# ext.dmidecode: the external dmidecode command.
+#
+#   ext.dmidecode.avail          status 0 when dmidecode is available
+#   ext.dmidecode.dmidecode
+
+shlibs.log "Entered"
+
+shlibs.import ext.dmidecode.avail
+shlibs.import ext.dmidecode.dmidecode
+
+shlibs.log "Done"

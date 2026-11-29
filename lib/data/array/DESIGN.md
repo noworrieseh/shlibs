@@ -35,6 +35,9 @@ assign; without it the result is printed (a subshell costs about 750 us, an outp
 | `data.array.repeat NAME COUNT VALUE` | NAME (an array, replaced) holds COUNT copies of VALUE; COUNT is digits only (leading zeros allowed), and one of 10 digits or more is status 2 |
 | `data.array.slice SRC START LEN DST` | the elements of SRC from START, LEN of them, into DST (an array, replaced; may be SRC). START and LEN as in `str.sub` and `${a[@]:START:LEN}`: negative START from the end, empty LEN to the end, negative LEN stops before the end, out-of-range clamped. The positions are worked out in the default file; `slice.bash` recomputes them with one arithmetic command each and uses `${SRC[@]:START:LEN}`. zsh slices from 0 too, and gets `()` for an empty slice because `"${unset[@]}"` gives one empty word there |
 | `data.array.map NAME FUNC [VALUE...]` | NAME (an array, replaced) holds FUNC applied to each VALUE, in order. FUNC is called as `FUNC VALUE OUTVAR`, the library's OUTVAR convention, and may be a public dotted name (`math.int64hex` is called as `__math_int64hex`: an alias is not expanded when the name comes from a variable) or any function. Status 1 when FUNC fails for a VALUE (NAME is left alone), 2 for a bad NAME or FUNC. To map an array, pass its elements. bash and zsh build a local array and assign it once; the default fills a working array named after NAME first, so a FUNC that maps into another array is safe |
+| `data.array.iter NAME ITER` | start a cursor in the variable ITER over the array NAME (see "Cursors"); status 2 for a NAME that is not an array, a bad ITER, or ITER equal to NAME. Calling it again on the same ITER starts over. One file for every shell |
+| `data.array.next ITER INDEXVAR VALVAR` | the index and value of the next element, in the current shell (no subshell), so `data.array.iter A it; while data.array.next it i v; do ...; done` can set variables and `break`. Status 0 got one; 1 no more (the cursor is dropped, INDEXVAR and VALVAR are left alone); 2 bad name or argument count, no such cursor, or the array was undeclared since `iter`. The array is read live (see "Cursors") |
+| `data.array.iterfree ITER` | drop a cursor left behind by `break`; harmless when it is already gone; one file for every shell |
 
 Status: 0 ok; 1 name taken (`declare`, `copy`'s DST), index out of range (`get`, `remove_at`, `insert_at`), or `pop`/`shift`/`randelement` on an empty array (OUTVAR is left
 empty); 2 bad array name, variable name or index, or a NAME that is not an array.
@@ -136,8 +139,42 @@ nothing. `get_fast` and `set_fast` check nothing.
 - **Users:** `lib/str` (`str.words` builds an `data.array.*` array), `lib/docopt/cmd` (sorts its output
   keys) and `lib/docopt/parse` (all its tables).
 
+## Cursors (`data.array.iter`, `next`, `iterfree`)
+
+`data.array.iter A it` then `while data.array.next it i v; do ...; done` walks an array in order, giving
+each index and element intact (spaces, newlines, empty strings, glob characters, `$(...)`), in the
+current shell. The counterpart for maps is in `lib/data/map/DESIGN.md` ("Cursors"); the calls match
+except that `next` gives an INDEX where the map's gives a KEY.
+
+**The cursor is one variable**, `ITER="NAME POS"`: the array's name and the index of the next element.
+Nothing is copied, so `iter` and `iterfree` are one file for every shell; only `next` has variants,
+because it reads the array: the default reads `NAME__a_n` and `NAME__a_POS` (sh), `next.bash` (3.2 on, so
+no namerefs) reads the native array with one `eval`, `next.zsh` with `${(P)...}` and the subscript POS + 1
+under `noksharrays`. The array's name is a valid identifier, so the text splits safely on the space.
+
+**The array is read live, not snapshotted** (unlike the map's cursor, which has to copy the keys of a
+native map to walk them by position): the length is looked at on every call. So an element pushed
+during the walk is visited, and an element removed or inserted before the cursor shifts the later ones
+(position 1 is whatever is at 1 now, as with a list iterator elsewhere). A value changed before its
+turn is read as it is then. Take a `data.array.copy` first to walk a fixed set. `next` returns 1 at the
+end and drops the cursor; `data.array.isarray` is asked only then, to tell the end from an array that was
+undeclared (status 2), so the common call does no check. After a `break`, `iterfree` drops the cursor.
+Two cursors over one array are independent, so loops nest.
+
+Figures from `test/run.sh -v data.array.iter data.array.next data.array.iterfree`, us per call (`next`
+on a 1000-element array; the last column is `iter` + `iterfree`):
+
+| shell | `iter` | `next` | `iter` + `iterfree` |
+|---|---|---|---|
+| bash 5.3 | 43 | 59 | 59 |
+| bash 3.2 | 59 | 49 | 66 |
+| zsh 5.9 | 35 | 38 | 49 |
+| `sh` (dash, default) | 15 | 45 | 26 |
+
+`iter` is one `data.array.isarray` call (bash 4.0 to 4.3 fork for it, see its row), once per walk.
+
 ## Tests
 
-`test/unit/data/array/*.test.sh` (all shells; they use only `data.array.*` through `_helpers.sh`). The `sh` shell
+`test/unit/data/array/*.test.sh` (all shells, `iter`/`next` included: awkward elements, a push and a remove during the walk, nested cursors, an array undeclared mid-walk, `ksh_arrays` in zsh; they use only `data.array.*` through `_helpers.sh`). The `sh` shell
 in `test/shells.conf` runs `/bin/dash` against the default files; all of them pass, with the documented
 `data.array.local` global-instead-of-local case skipped there.

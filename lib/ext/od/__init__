@@ -1,0 +1,15 @@
+# ext.od: bytes as decimal numbers from the external od command.
+#   ext.od.avail                         status 0 when od is on PATH
+#   ext.od.dump FILE OFFSET LIMIT [OUTVAR]   the bytes of a file or stdin as decimal numbers
+#   ext.od.random COUNT [OUTVAR]         random bytes from /dev/urandom
+#   ext.od.endian [OUTVAR]               little or big
+# The topic library is ext.bytes, which checks the arguments and calls these.
+
+shlibs.log "Entered"
+
+shlibs.import ext.od.avail
+shlibs.import ext.od.dump
+shlibs.import ext.od.random
+shlibs.import ext.od.endian
+
+shlibs.log "Done"

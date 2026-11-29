@@ -1,4 +1,4 @@
-shlibs.import ext.time.try str.isdigit shlibs.isvarname
+shlibs.import ext.try str.isdigit shlibs.isvarname
 shlibs.import ext.date.avail ext.date.epoch ext.perl.avail ext.perl.epoch ext.python3.avail ext.python3.epoch
 
 # ext.time.epoch YEAR MONTH DAY HOUR MINUTE SECOND [OUTVAR]   local epoch seconds for those fields, by an
@@ -19,7 +19,7 @@ __ext_time_epoch() {
     for __ete_x in "$1" "$2" "$3" "$4" "$5" "$6"; do
         str.isdigit "$__ete_x" || return 2
     done
-    __ext_time_try epoch 'date perl python3' "$@" && return 0
+    __ext_try epoch 'date perl python3' "$@" && return 0
     __ete_rc=$?
     [ "$__ete_rc" = 2 ] || [ -z "${7:-}" ] || eval "$7="
     return "$__ete_rc"

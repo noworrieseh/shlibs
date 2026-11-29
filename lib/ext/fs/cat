@@ -1,0 +1,26 @@
+shlibs.import ext.try
+shlibs.import ext.cat.avail ext.cat.cat
+shlibs.import ext.perl.avail ext.perl.cat
+shlibs.import ext.python3.avail ext.python3.cat
+
+# ext.fs.cat [-x] FILE...   write the files to standard output, one after another (`cat --`); `-` is standard input.  With -x this
+# REPLACES the calling (sub)shell with the cat, so a watchdog that kills the process kills the reader itself and not a
+# shell waiting for it (net.tcp.capture): `( ext.fs.cat -x - ) <&FD >FILE &`.
+#
+# Tools, cheapest first: cat.  Status 0; 1 when the tool failed (a file it could not read); 2 for no FILE (no process is
+# started); 3 when no tool could answer (no exec).
+__ext_fs_cat() {
+    local __efa_rc
+    if [ "${1:-}" = -x ]; then
+        [ $# -ge 2 ] || return 2
+    else
+        [ $# -ge 1 ] || return 2
+    fi
+    __ext_try cat 'cat perl python3' "$@"
+    __efa_rc=$?
+    case $__efa_rc in
+        3) return 1 ;;
+        1) return 3 ;;
+    esac
+    return "$__efa_rc"
+}

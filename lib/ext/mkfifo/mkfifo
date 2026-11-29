@@ -1,0 +1,9 @@
+
+# ext.mkfifo.mkfifo PATH...   `mkfifo -- PATH...` (BSD and GNU both take the `--`).
+#
+# Status 0; 1 when mkfifo is missing; 2 for no PATH; 3 when mkfifo ran and failed (it exists, the directory is not writable).
+__ext_mkfifo_mkfifo() {
+    [ $# -ge 1 ] || return 2
+    command -v mkfifo >/dev/null 2>&1 || return 1
+    command mkfifo -- "$@" || return 3
+}

@@ -1,0 +1,17 @@
+
+# data.map.iterfree ITER   drop the cursor ITER (data.map.iter), e.g. after leaving a loop with `break`.
+# data.map.next drops its cursor itself when it runs out of entries.  Harmless for a cursor that is
+# already gone.  One file for every shell: the native versions of data.map.iter keep the keys they
+# will visit in the array ITER__keys, which goes too.
+# Status 0; 2 for a bad name or the wrong number of arguments.
+shlibs.import data.array.isarray
+shlibs.import data.array.undeclare
+__data_map_iterfree() {
+    [ $# -eq 1 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    eval "unset $1"
+    if data.array.isarray "${1}__keys"; then
+        data.array.undeclare "${1}__keys"
+    fi
+    return 0
+}

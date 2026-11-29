@@ -1,0 +1,13 @@
+shlibs.import shlibs.retvar
+
+# ext.id.username OUTVAR   OUTVAR gets the effective user name, `id -un`.
+#
+# Status 0; 1 when id is missing or says nothing (OUTVAR cleared); 2 for a wrong argument count.
+__ext_id_username() {
+    [ $# -eq 1 ] || return 2
+    local __eiu_v
+    command -v id >/dev/null 2>&1 || { eval "$1="; return 1; }
+    __eiu_v=$(command id -un 2>/dev/null)
+    [ -n "$__eiu_v" ] || { eval "$1="; return 1; }
+    shlibs.retvar "$1" "$__eiu_v"
+}

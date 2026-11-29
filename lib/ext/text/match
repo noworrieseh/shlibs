@@ -1,0 +1,26 @@
+shlibs.import ext.try shlibs.retvar shlibs.isvarname
+shlibs.import ext.awk.avail ext.awk.match
+shlibs.import ext.perl.avail ext.perl.match
+shlibs.import ext.python3.avail ext.python3.match
+
+# ext.text.match [-i] ERE TEXT [OUTVAR]   status 0 when TEXT contains a match of the POSIX extended expression ERE (leftmost,
+# longest), 1 when it does not; OUTVAR gets the matched text (empty when there is none), printed with no newline
+# when there is no OUTVAR.  -i ignores case.  ERE is not anchored: use ^ and $.
+#
+# Tools, cheapest first: awk, perl, python3 (the last two only inside the subset on which they agree with POSIX).  Status 2 for an ERE the tool cannot compile, an OUTVAR that is not a name or a wrong
+# argument count; 3 when no tool could answer.
+__ext_text_match() {
+    local __etm_i=0 __etm_o= __etm_rc
+    case ${1:-} in -i) __etm_i=1; shift ;; esac
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "${3:-}" ] || shlibs.isvarname "$3" || return 2
+    __ext_try match 'awk perl python3' "$__etm_i" "$1" "$2" __etm_o
+    __etm_rc=$?
+    case $__etm_rc in
+        0) shlibs.retvar "${3:-}" "$__etm_o" raw; return 0 ;;
+        3) __etm_rc=1 ;;
+        1) __etm_rc=3 ;;
+    esac
+    [ -z "${3:-}" ] || eval "$3="
+    return "$__etm_rc"
+}

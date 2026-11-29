@@ -1,0 +1,45 @@
+
+# ext.python3.cat [-x] FILE...   what `cat -- FILE...` does: the bytes of each FILE in turn (`-` is standard input), the files that can be read
+# still printed when one cannot.  With -x this REPLACES the calling (sub)shell with the python3 (see ext.fs.cat).  The
+# topic function has checked the arguments.
+#
+# Status 0; 1 when python3 is missing or fails (and no exec); 2 for no FILE; 3 when a file could not be read.
+__ext_python3_cat() {
+    local __epa_x=
+    command -v python3 >/dev/null 2>&1 || return 1
+    if [ "${1:-}" = -x ]; then __epa_x=1; shift; fi
+    [ $# -ge 1 ] || return 2
+    if [ -n "$__epa_x" ]; then
+        exec python3 -I -W ignore -c '
+import sys
+bad = False
+out = sys.stdout.buffer
+for f in sys.argv[1:]:
+    try:
+        i = sys.stdin.buffer if f == "-" else open(f, "rb")
+        while True:
+            b = i.read(65536)
+            if not b: break
+            out.write(b); out.flush()
+    except OSError: bad = True
+sys.exit(1 if bad else 0)' "$@"
+    fi
+    command python3 -I -W ignore -c '
+import sys
+bad = False
+out = sys.stdout.buffer
+for f in sys.argv[1:]:
+    try:
+        i = sys.stdin.buffer if f == "-" else open(f, "rb")
+        while True:
+            b = i.read(65536)
+            if not b: break
+            out.write(b); out.flush()
+    except OSError: bad = True
+sys.exit(3 if bad else 0)' "$@" 2>/dev/null
+    case $? in
+        0) return 0 ;;
+        3) return 3 ;;
+    esac
+    return 1
+}

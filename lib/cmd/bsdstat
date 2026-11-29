@@ -1,6 +1,7 @@
 shlibs.import cmd._helpers
 shlibs.import fs.file.statfield
 shlibs.import time.format
+shlibs.import ext.fs.readlink
 
 # cmd.bsdstat [--var VAR] [-L] [-n] [-q] [-t TIMEFMT] -f FORMAT FILE...
 #
@@ -135,7 +136,7 @@ __cmd_bsdstat_render() {
             u) if [ "$__cbs_o" = S ]; then __cbs_x=$__fst_user; else __cbs_x=$__fst_uid; fi ;;
             g) if [ "$__cbs_o" = S ]; then __cbs_x=$__fst_group; else __cbs_x=$__fst_gid; fi ;;
             N) __cbs_x=$__cbs_file ;;
-            Y) if [ "$__fst_type" = link ]; then __cbs_x=$(command readlink -- "$__cbs_file"); else __cbs_x=; fi ;;
+            Y) if [ "$__fst_type" = link ]; then __cbs_x=$(ext.fs.readlink "$__cbs_file"); else __cbs_x=; fi ;;
             a|m|c|B)
                case $__cbs_c in
                    a) __cbs_x=$__fst_atime ;; m) __cbs_x=$__fst_mtime ;;

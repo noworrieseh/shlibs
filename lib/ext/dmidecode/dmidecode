@@ -1,0 +1,14 @@
+shlibs.import shlibs.retvar
+
+# ext.dmidecode.dmidecode KEYWORD OUTVAR   OUTVAR gets the first line of `dmidecode -s KEYWORD` that is not a "# ..."
+# notice.  The topic function has checked KEYWORD.  dmidecode needs root to read the tables.
+#
+# Status 0; 1 when dmidecode is missing, fails or says nothing (OUTVAR cleared); 2 for a wrong argument count.
+__ext_dmidecode_dmidecode() {
+    [ $# -eq 2 ] || return 2
+    local __edd_v
+    command -v dmidecode >/dev/null 2>&1 || { eval "$2="; return 1; }
+    __edd_v=$(dmidecode -s "$1" 2>/dev/null | sed -n '/^#/!{p;q;}')
+    [ -n "$__edd_v" ] || { eval "$2="; return 1; }
+    shlibs.retvar "$2" "$__edd_v"
+}

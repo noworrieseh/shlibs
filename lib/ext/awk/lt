@@ -1,0 +1,14 @@
+
+# ext.awk.lt A B   status 0 when A sorts before B in byte order (the C locale), 3 when it does not, 1 when awk is
+# missing, 2 when awk fails (neither answer).  The strings reach awk through the environment, each behind an x, so
+# awk compares strings and never numbers.
+__ext_awk_lt() {
+    [ $# -eq 2 ] || return 2
+    command -v awk >/dev/null 2>&1 || return 1
+    LC_ALL=C __LT_A=x$1 __LT_B=x$2 command awk 'BEGIN { exit (ENVIRON["__LT_A"] < ENVIRON["__LT_B"]) ? 0 : 1 }' 2>/dev/null
+    case $? in
+        0) return 0 ;;
+        1) return 3 ;;
+    esac
+    return 2
+}

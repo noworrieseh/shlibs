@@ -1,0 +1,12 @@
+
+# ext.python3.tagsplit FILE   write FILE's text with every NUL and carriage return dropped, every newline turned into
+# a blank and every "<" turned into a newline (see ext.tr.tagsplit).  One python3 process.
+#
+# Status 0; 1 when python3 is missing; 3 when python3 fails.
+__ext_python3_tagsplit() {
+    [ $# -eq 1 ] || return 2
+    command -v python3 >/dev/null 2>&1 || return 1
+    command python3 -I -c 'import sys
+d = sys.stdin.buffer.read().replace(b"\0", b"").replace(b"\r", b"")
+sys.stdout.buffer.write(d.replace(b"\n", b" ").replace(b"<", b"\n"))' <"$1" || return 3
+}

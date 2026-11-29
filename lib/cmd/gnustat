@@ -1,6 +1,7 @@
 shlibs.import cmd._helpers
 shlibs.import fs.file.statfield
 shlibs.import shlibs.printf str.squote
+shlibs.import ext.fs.readlink
 
 # a carriage return, for the \r escape of --printf, made once when this file is sourced
 shlibs.printf __cgs_cr '\r'
@@ -128,7 +129,7 @@ __cmd_gnustat_render() {
             W) __cgs_t=$__fst_btime ;;
             N) str.squote "$__cgs_file" __cgs_t
                if [ "$__fst_type" = link ] && [ -z "$__cgs_L" ]; then
-                   str.squote "$(command readlink -- "$__cgs_file")" __cgs_q
+                   str.squote "$(ext.fs.readlink "$__cgs_file")" __cgs_q
                    __cgs_t="$__cgs_t -> $__cgs_q"
                fi ;;
             *) printf "cmd.gnustat: format not supported on this system: %%%s\n" "$__cgs_c" >&2

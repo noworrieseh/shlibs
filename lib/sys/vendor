@@ -1,4 +1,4 @@
-shlibs.import str.lower
+shlibs.import str.lower ext.sys.uname ext.sys.uid ext.sys.dmidecode ext.sys.kenv
 
 # sys.vendor [OUTVAR]   hardware vendor in lower case, in OUTVAR or printed: "apple" on macOS;
 #   on Linux the DMI system vendor ("dell inc.", "lenovo", "qemu", ...); on FreeBSD the SMBIOS
@@ -13,7 +13,9 @@ __sys_vendor() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
     if [ -z "$__sys_vendor_v" ]; then
         __sys_vendor_rc=0
-        case ${OSTYPE:-$(uname -s 2>/dev/null)} in
+        __sys_vendor_o=${OSTYPE:-}
+        [ -n "$__sys_vendor_o" ] || ext.sys.uname s __sys_vendor_o
+        case $__sys_vendor_o in
             [Dd]arwin*) __sys_vendor_v=apple ;;
         esac
         if [ -z "$__sys_vendor_v" ] && [ -r /sys/class/dmi/id/sys_vendor ]; then
@@ -22,13 +24,11 @@ __sys_vendor() {
         if [ -z "$__sys_vendor_v" ] && [ -r /sys/class/dmi/id/board_vendor ]; then
             read -r __sys_vendor_v < /sys/class/dmi/id/board_vendor
         fi
-        if [ -z "$__sys_vendor_v" ] && [ "$(id -u 2>/dev/null)" = 0 ]; then
-            # dmidecode can print "# ..." notices before the value
-            __sys_vendor_v=$(dmidecode -s system-manufacturer 2>/dev/null | sed -n '/^#/!{p;q;}')
-        fi
         if [ -z "$__sys_vendor_v" ]; then
-            __sys_vendor_v=$(kenv -q smbios.system.maker 2>/dev/null)
+            ext.sys.uid __sys_vendor_o
+            [ "$__sys_vendor_o" != 0 ] || ext.sys.dmidecode system-manufacturer __sys_vendor_v
         fi
+        [ -n "$__sys_vendor_v" ] || ext.sys.kenv smbios.system.maker __sys_vendor_v
         case $__sys_vendor_v in
             '') __sys_vendor_v=unknown __sys_vendor_rc=1 ;;
             *[A-Z]*) str.lower "$__sys_vendor_v" __sys_vendor_v ;;

@@ -1,0 +1,34 @@
+
+# data.array.next ITER INDEXVAR VALVAR   the index and value of the next element of the cursor ITER
+# (data.array.iter) into INDEXVAR and VALVAR.  Runs in the current shell, so a loop body can set
+# variables and `break`:
+#
+#   data.array.iter A it
+#   while data.array.next it i v; do printf '%s: %s\n' "$i" "$v"; done
+#
+# Status 0: INDEXVAR and VALVAR are set.  1: no more elements (ITER is removed, INDEXVAR and VALVAR are
+# left alone).  2: a bad name or argument count, an ITER that does not exist (never made, already
+# finished or freed), or an array that has been undeclared since data.array.iter.
+#
+# The array is read live: its length is looked at on every call, so an element pushed during the walk
+# is visited, and one removed or inserted before the cursor shifts the later elements (as with a
+# list iterator in other languages).  Use data.array.copy first for a walk over a fixed set.
+# Portable default (`sh`, emulated arrays NAME__a_n, NAME__a_0 ...): see data.array.iter for the cursor.
+__data_array_next() {
+    [ $# -eq 3 ] || return 2
+    shlibs.isvarname "$1" "$2" "$3" || return 2
+    local __dan_s __dan_a __dan_i __dan_n __dan_v
+    eval "__dan_s=\${$1-}"
+    [ -n "$__dan_s" ] || return 2
+    __dan_a=${__dan_s% *}; __dan_i=${__dan_s#* }
+    eval "__dan_n=\${${__dan_a}__a_n-}"
+    [ -n "$__dan_n" ] || return 2           # the array is gone (data.array.isarray: NAME__a_n is set)
+    if [ "$__dan_i" -ge "$__dan_n" ]; then
+        eval "unset $1"
+        return 1
+    fi
+    eval "__dan_v=\$${__dan_a}__a_$__dan_i"
+    shlibs.retvar "$1" "$__dan_a $((__dan_i + 1))"
+    shlibs.retvar "$2" "$__dan_i"
+    shlibs.retvar "$3" "$__dan_v"
+}

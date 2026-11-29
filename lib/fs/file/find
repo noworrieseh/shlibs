@@ -1,6 +1,7 @@
 shlibs.import data.array.isarray
 shlibs.import data.array.clear
 shlibs.import data.array.push
+shlibs.import ext.fs.find
 
 # fs.file.find [-t f|d|l] [-n NAME] DIR ARRAY
 #
@@ -30,7 +31,7 @@ __fs_file_find() {
     set -- "$1" -mindepth 1
     [ -z "$__ffd_t" ] || set -- "$@" -type "$__ffd_t"
     [ -z "$__ffd_n" ] || set -- "$@" -name "$__ffd_n"
-    __ffd_out=$(command find "$@" -print 2>/dev/null)
+    __ffd_out=$(ext.fs.find "$@" -print 2>/dev/null)
     __ffd_rc=$?
     data.array.clear "$__ffd_v"
     if [ -n "$__ffd_out" ]; then

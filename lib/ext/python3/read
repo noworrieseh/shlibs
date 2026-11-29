@@ -1,0 +1,31 @@
+shlibs.import shlibs.retvar
+
+# ext.python3.read FILE OFFSET LIMIT COUNT [OUTVAR]   the same as ext.dd.read with python3: one os.read of
+# at most COUNT bytes (one read(2)) from standard input, or from FILE starting at byte OFFSET, keeping
+# at most LIMIT of them; decimal numbers one space apart.  The arguments are checked by ext.bytes.read.
+# Any OFFSET works.  One process, about 40 ms on macOS.
+#
+# Status 0; 1 when python3 is missing or fails (OUTVAR is then empty); 2 for a wrong argument count.
+__ext_python3_read() {
+    [ $# -ge 4 ] && [ $# -le 5 ] || return 2
+    local __ep3r_o=${5:-} __ep3r_s
+    if __ep3r_s=$(python3 -c '
+import os, sys
+f, j, l, c = sys.argv[1:5]
+if f:
+    fd = os.open(f, os.O_RDONLY)
+    if j:
+        os.lseek(fd, int(j), 0)
+else:
+    fd = 0
+b = os.read(fd, int(c))
+if l:
+    b = b[:int(l)]
+print(" ".join(map(str, b)))
+' "$1" "$2" "$3" "$4" 2>/dev/null); then
+        shlibs.retvar "$__ep3r_o" "$__ep3r_s"
+    else
+        [ -z "$__ep3r_o" ] || eval "$__ep3r_o="
+        return 1
+    fi
+}

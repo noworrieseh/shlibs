@@ -1,6 +1,6 @@
 shlibs.import data.array.local
 
-shlibs.import time.partsutc data.array.get shlibs.printf
+shlibs.import time.partsutc data.array.get shlibs.printf ext.fs.touch
 
 # fs.file.setmtime FILE EPOCH   set FILE's modification (and access) time to EPOCH seconds, as wget does
 # with a download's Last-Modified time.  Status 0; 1 when FILE does not exist or touch fails; 2 for a
@@ -19,5 +19,5 @@ __fs_file_setmtime() {
     data.array.get __fs_file_smt_p 5 __fs_file_smt_s
     shlibs.printf __fs_file_smt_t '%04d%02d%02d%02d%02d.%02d' "$__fs_file_smt_y" "$__fs_file_smt_mo" "$__fs_file_smt_d" \
         "$__fs_file_smt_h" "$__fs_file_smt_mi" "$__fs_file_smt_s"
-    TZ=UTC0 command touch -t "$__fs_file_smt_t" -- "$1" 2>/dev/null || return 1
+    ext.fs.touch -t "$__fs_file_smt_t" "$1" 2>/dev/null || return 1
 }

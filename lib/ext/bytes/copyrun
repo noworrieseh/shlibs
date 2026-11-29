@@ -1,0 +1,27 @@
+shlibs.import shlibs.isvarname
+
+# __ext_bytes_copyrun GOTVAR COMMAND [ARGS...]   run COMMAND once with standard input and output as they
+# are, which copies at most a count of bytes from the one to the other, and put the number of bytes it
+# copied in GOTVAR.  COMMAND reports the number on standard error as a last line that starts with it and
+# says "bytes" ("N bytes", as BSD, GNU and busybox dd do, and as the perl and python3 providers print);
+# the report is captured, the data goes through to the caller's standard output on a duplicate
+# (descriptor 4, which is restored afterwards, so it may be in use outside), with LC_ALL=C so that no
+# translation changes the words.  One subshell.  Not a public function: ext.dd.copy, ext.perl.copy and
+# ext.python3.copy call it.
+#
+# Status 0; 1 when the report cannot be read (GOTVAR is then empty).
+__ext_bytes_copyrun() {
+    local __ebc_v=$1 __ebc_o
+    shift
+    { __ebc_o=$(LC_ALL=C "$@" 2>&1 >&4); } 4>&1
+    __ebc_o=${__ebc_o##*'
+'}
+    case $__ebc_o in
+        *' byte'*) __ebc_o=${__ebc_o%% *} ;;
+        *) __ebc_o= ;;
+    esac
+    case $__ebc_o in
+        ''|*[!0123456789]*) eval "$__ebc_v="; return 1 ;;
+    esac
+    eval "$__ebc_v=\$__ebc_o"
+}

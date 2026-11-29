@@ -1,0 +1,20 @@
+shlibs.import ext.try
+shlibs.import ext.rmdir.avail ext.rmdir.rmdir
+shlibs.import ext.perl.avail ext.perl.rmdir
+shlibs.import ext.python3.avail ext.python3.rmdir
+
+# ext.fs.rmdir DIR...   remove empty directories (`rmdir --`).
+#
+# Tools, cheapest first: rmdir.  Status 0; 1 when one is not empty, is not there or cannot be removed; 2 for no DIR (no
+# process is started); 3 when no tool could answer.
+__ext_fs_rmdir() {
+    local __efd_rc
+    [ $# -ge 1 ] || return 2
+    __ext_try rmdir 'rmdir perl python3' "$@"
+    __efd_rc=$?
+    case $__efd_rc in
+        3) return 1 ;;
+        1) return 3 ;;
+    esac
+    return "$__efd_rc"
+}

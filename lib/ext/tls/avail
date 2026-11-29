@@ -1,0 +1,8 @@
+shlibs.import ext.try
+shlibs.import ext.openssl.avail
+
+# ext.tls.avail   status 0 when a TLS client is installed, 1 when none is.  Prints nothing and starts no process.  Tools:
+# openssl.
+__ext_tls_avail() {
+    __ext_try avail 'openssl'
+}

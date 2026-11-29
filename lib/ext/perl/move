@@ -1,0 +1,27 @@
+
+# ext.perl.move SOURCE DEST   what `mv -f -- SOURCE DEST` does when both are on one file system: rename(2), into DEST when that is a
+# directory.  The topic function has checked the arguments.
+#
+# Only a rename: when SOURCE and DEST are on different file systems perl would have to copy, and does not (the copy
+# would not keep what mv keeps), so the status is 1 and the next tool answers.
+#
+# Status 0; 1 when perl is missing, fails or cannot rename across file systems; 2 for anything but two arguments;
+# 3 when the rename failed.
+__ext_perl_move() {
+    [ $# -eq 2 ] || return 2
+    command -v perl >/dev/null 2>&1 || return 1
+    command perl -e '
+        my ($s, $d) = @ARGV;
+        my @a = lstat($s) or exit 3;
+        if (-d $d) { (my $b = $s) =~ s{/+$}{}; $b =~ s{.*/}{}; $d =~ s{/+$}{}; $d = "$d/$b" }
+        my @b = lstat($d);
+        exit 3 if @b && $a[0] == $b[0] && $a[1] == $b[1];
+        exit 0 if rename($s, $d);
+        exit 4 if $!{EXDEV};
+        exit 3' -- "$1" "$2" 2>/dev/null
+    case $? in
+        0) return 0 ;;
+        3) return 3 ;;
+    esac
+    return 1
+}

@@ -60,3 +60,5 @@ as 5, N, 5, M with the writer fast and slow, the same through `net.tcp.recvfile`
 bytes and a line on one descriptor. `io.fd.read` gets the same tests when it exists, plus those in
 IO.md section 9. Re-run `test/run.sh -b io` after changing `recv`, `io.fd.read` or `str.words`, and
 update T here if the crossover moves.
+
+**Tool access:** the `dd` and `od` calls are in `ext.bytes.read` and `ext.bytes.copy` (lib/ext/DESIGN.md, "ext.bytes"; dd, perl or python3 underneath); `test/unit/ext/external_tools.test.sh` fails when a file outside lib/ext starts any external command.

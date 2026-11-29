@@ -1,0 +1,25 @@
+shlibs.import ext.try
+shlibs.import ext.cp.avail ext.cp.copy
+shlibs.import ext.perl.avail ext.perl.copy
+shlibs.import ext.python3.avail ext.python3.copy
+
+# ext.fs.copy [-p|-a] SOURCE DEST   copy a file (`cp`), with -p keeping its mode, owner and times and with -a copying a
+# directory and what is below it, links as links.
+#
+# Tools, cheapest first: cp.  Status 0; 1 when the tool failed; 2 for another option or anything but two paths (no
+# process is started); 3 when no tool could answer.
+__ext_fs_copy() {
+    local __efc_rc
+    case ${1:-} in
+        -p|-a) [ $# -eq 3 ] || return 2 ;;
+        -*) return 2 ;;
+        *) [ $# -eq 2 ] || return 2 ;;
+    esac
+    __ext_try copy 'cp perl python3' "$@"
+    __efc_rc=$?
+    case $__efc_rc in
+        3) return 1 ;;
+        1) return 3 ;;
+    esac
+    return "$__efc_rc"
+}

@@ -1,0 +1,55 @@
+
+# ext.python3.touch [-t STAMP] FILE...   what `touch -- FILE...` does: a missing FILE is made empty, an existing one gets the current time (STAMP, read as
+# UTC, with -t: [[CC]YY]MMDDhhmm[.ss], a two-digit year from 69 to 99 is 19xx and 00 to 68 is 20xx).  All FILEs are tried.  The
+# topic function has checked the arguments.
+#
+# Status 0; 1 when python3 is missing, fails or is given a STAMP of another shape; 2 for no FILE; 3 when a file could
+# not be touched.
+__ext_python3_touch() {
+    local __ept_t=-
+    if [ "${1:-}" = -t ]; then
+        [ $# -ge 3 ] || return 2
+        __ept_t=$2
+        shift 2
+        case $__ept_t in
+            [0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789]) ;;
+            [0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789]) ;;
+            [0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789]) ;;
+            [0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789].[0123456789][0123456789]) ;;
+            [0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789].[0123456789][0123456789]) ;;
+            [0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789][0123456789].[0123456789][0123456789]) ;;
+            *) return 1 ;;
+        esac
+    fi
+    [ $# -ge 1 ] || return 2
+    command -v python3 >/dev/null 2>&1 || return 1
+    command python3 -I -W ignore -c '
+import calendar, os, sys, time
+t = sys.argv[1]
+when = None
+if t != "-":
+    main, _, sec = t.partition(".")
+    sec = int(sec) if sec else 0
+    n = len(main)
+    if n == 8: yy = time.gmtime().tm_year; mo, d, h, mi = (int(main[i:i + 2]) for i in (0, 2, 4, 6))
+    elif n == 10:
+        y = int(main[0:2]); yy = 1900 + y if y >= 69 else 2000 + y
+        mo, d, h, mi = (int(main[i:i + 2]) for i in (2, 4, 6, 8))
+    else: yy = int(main[0:4]); mo, d, h, mi = (int(main[i:i + 2]) for i in (4, 6, 8, 10))
+    if not (1 <= mo <= 12 and 1 <= d <= 31 and h <= 23 and mi <= 59 and sec <= 61): sys.exit(3)
+    try: when = calendar.timegm((yy, mo, d, h, mi, sec, 0, 0, 0))
+    except Exception: sys.exit(3)
+bad = False
+for f in sys.argv[2:]:
+    try:
+        if not os.path.exists(f):
+            with open(f, "ab"): pass
+        os.utime(f, None if when is None else (when, when))
+    except OSError: bad = True
+sys.exit(3 if bad else 0)' "$__ept_t" "$@" 2>/dev/null
+    case $? in
+        0) return 0 ;;
+        3) return 3 ;;
+    esac
+    return 1
+}

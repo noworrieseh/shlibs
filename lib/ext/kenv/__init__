@@ -1,0 +1,11 @@
+# ext.kenv: the external kenv command (FreeBSD).
+#
+#   ext.kenv.avail          status 0 when kenv is available
+#   ext.kenv.kenv
+
+shlibs.log "Entered"
+
+shlibs.import ext.kenv.avail
+shlibs.import ext.kenv.kenv
+
+shlibs.log "Done"

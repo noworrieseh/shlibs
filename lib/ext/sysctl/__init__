@@ -1,0 +1,11 @@
+# ext.sysctl: the external sysctl command.
+#
+#   ext.sysctl.avail          status 0 when sysctl is available
+#   ext.sysctl.cpus
+
+shlibs.log "Entered"
+
+shlibs.import ext.sysctl.avail
+shlibs.import ext.sysctl.cpus
+
+shlibs.log "Done"

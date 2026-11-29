@@ -1,0 +1,26 @@
+
+# ext.proc: processes, started and watched by external tools (sleep, ps, sh).  The lib files never start these
+# themselves, so one place knows how a system's sleep takes fractions and what ps prints.  Each function checks its
+# arguments, then calls ext.try, which runs ext.<tool>.<function> (tools sleep, ps, sh).  Status 0 ok; 1 the tool ran
+# and said no or failed; 2 a bad argument (no process is started); 3 no tool could answer.
+#
+#   ext.proc.sleep SECONDS               wait (a decimal where the system's sleep takes one)
+#   ext.proc.sleepbg SECONDS PIDVAR      sleep in the background; PIDVAR gets the sleep's own id
+#   ext.proc.exists PID                  status 0 when the process exists (any owner)
+#   ext.proc.comm PID [OUTVAR]           the process's command name
+#   ext.proc.watchdog SECONDS FLAGFILE PID      EXEC: after SECONDS create FLAGFILE and kill PID (run in a subshell)
+#   ext.proc.supervise PREFIX SCRIPTPID COMMAND...   EXEC: run COMMAND on two FIFOs and watch SCRIPTPID (run in a subshell)
+#
+# The two that exec replace the calling shell with a sh, so a lib file calls them as `( ext.proc.watchdog ... ) &`.
+# `kill` and `wait` are shell built-ins and stay in the lib files.
+
+shlibs.log "Entered"
+
+shlibs.import ext.proc.sleep
+shlibs.import ext.proc.sleepbg
+shlibs.import ext.proc.exists
+shlibs.import ext.proc.comm
+shlibs.import ext.proc.watchdog
+shlibs.import ext.proc.supervise
+
+shlibs.log "Done"

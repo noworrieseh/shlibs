@@ -1,3 +1,4 @@
+shlibs.import ext.fs.remove
 # Usage: cmd.curl [options] [-H HEADER]... [-d DATA]... [--data-raw DATA]...
 #                 [--data-binary DATA]... [--data-urlencode DATA]... [--] [<url>...]
 #
@@ -183,7 +184,7 @@ __cmd_curl_body() {
 }
 
 __cmd_curl_finish() { # STATUS: remove the body file, the response and the session this call made
-    [ -z "$__cmd_curl_data" ] || rm -f "$__cmd_curl_data"
+    [ -z "$__cmd_curl_data" ] || ext.fs.remove "$__cmd_curl_data"
     __cmd_curl_data=
     ! data.map.ismap __cmd_curl_resp 2>/dev/null || net.http.requests.release __cmd_curl_resp
     [ -z "$__cmd_curl_sess" ] || net.http.requests.close "$__cmd_curl_sess"

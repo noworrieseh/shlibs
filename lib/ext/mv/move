@@ -1,0 +1,10 @@
+
+# ext.mv.move SOURCE DEST   `mv -f -- SOURCE DEST`: a rename(2) when both are on one file system.  The topic function has checked
+# the arguments.
+#
+# Status 0; 1 when mv is missing; 2 for anything but two arguments; 3 when mv ran and failed.
+__ext_mv_move() {
+    [ $# -eq 2 ] || return 2
+    command -v mv >/dev/null 2>&1 || return 1
+    command mv -f -- "$1" "$2" || return 3
+}

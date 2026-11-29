@@ -1,0 +1,25 @@
+shlibs.import ext.try shlibs.retvar shlibs.isvarname
+shlibs.import ext.sed.avail ext.sed.resub
+shlibs.import ext.perl.avail ext.perl.resub
+shlibs.import ext.python3.avail ext.python3.resub
+
+# ext.text.resub ERE REPL TEXT [OUTVAR]   TEXT with every match of the POSIX extended expression ERE replaced by REPL, in OUTVAR or
+# printed.  REPL is written as for sed: & is the whole match, \1 to \9 the groups, \& and \\ the characters
+# themselves.  TEXT is treated line by line (^ and $ match at each line) and trailing newlines are lost; REPL must
+# not hold a newline, and neither ERE nor REPL may hold the byte \001.
+#
+# Tools, cheapest first: sed, perl, python3 (the last two only inside the subset on which they agree with sed).  Status 0 (whether or not anything matched); 2 for an ERE or REPL the tool does not take, an
+# OUTVAR that is not a name or fewer than three or more than four arguments; 3 when no tool could answer.
+__ext_text_resub() {
+    local __etr_o= __etr_rc
+    [ $# -ge 3 ] && [ $# -le 4 ] || return 2
+    [ -z "${4:-}" ] || shlibs.isvarname "$4" || return 2
+    __ext_try resub 'sed perl python3' "$1" "$2" "$3" __etr_o
+    __etr_rc=$?
+    case $__etr_rc in
+        0) shlibs.retvar "${4:-}" "$__etr_o"; return ;;
+        1) __etr_rc=3 ;;
+    esac
+    [ -z "${4:-}" ] || eval "$4="
+    return "$__etr_rc"
+}

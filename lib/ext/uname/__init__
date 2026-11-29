@@ -1,0 +1,11 @@
+# ext.uname: the external uname command.
+#
+#   ext.uname.avail          status 0 when uname is available
+#   ext.uname.uname
+
+shlibs.log "Entered"
+
+shlibs.import ext.uname.avail
+shlibs.import ext.uname.uname
+
+shlibs.log "Done"

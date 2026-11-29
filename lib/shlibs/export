@@ -7,6 +7,7 @@ shlibs.import data.array.length
 shlibs.import data.array.get
 shlibs.import str.squote
 shlibs.import str.replaceall
+shlibs.import ext.fs.chmod
 
 # shlibs.export SOURCE SHELL FILE
 #
@@ -266,7 +267,7 @@ $__sx_root \"\$@\"
         printf 'shlibs.export: cannot write %s\n' "$__sx_out" >&2
         return 1
     }
-    chmod +x "$__sx_out" 2>/dev/null
+    ext.fs.chmod +x "$__sx_out" 2>/dev/null
     return 0
 }
 

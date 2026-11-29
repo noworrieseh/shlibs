@@ -22,8 +22,8 @@ test_one_connection_then_verified() {
 # request needs what the shell engine lacks (a time limit, a proxy) or the shell cannot run it.  To
 # tell them apart, openssl is a function here that fails with nothing to say: "TLS connection failed"
 # is what openssl gives, "failed to connect to localhost:1" what the shell engine does
-fake_openssl() { openssl() { return 1; }; __net_tls_openssl_caps=; }
-real_openssl() { unset -f openssl; __net_tls_openssl_caps=; }
+fake_openssl() { openssl() { return 1; }; __ext_openssl_caps=; }
+real_openssl() { unset -f openssl; __ext_openssl_caps=; }
 test_default_engine() {
     if ! only_pure; then
         fake_openssl; net.http.client.fetch -k https://localhost:1/; set -- $? "$HTTP_ERROR"; real_openssl

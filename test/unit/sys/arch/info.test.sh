@@ -10,6 +10,14 @@
 # unset this first; each test runs in its own subshell, so nothing leaks between them.
 __sys_arch_info_rw=1
 
+# _no_endian_tool: every tool ext.sys.endian may ask (od, hexdump, perl, python3) fails
+_no_endian_tool() {
+    od() { cat >/dev/null; return 1; }
+    hexdump() { cat >/dev/null; return 1; }
+    perl() { return 1; }
+    python3() { return 1; }
+}
+
 test_fills_the_map() {
     sys.arch.info
     assert_eq 0 "$?"
@@ -101,7 +109,7 @@ test_copy_missing_or_bad_name_is_status_2() {
 
 test_copy_unknown_is_status_1() {
     getconf() { return 1; }
-    od() { cat >/dev/null; return 1; }
+    _no_endian_tool
     __sys_arch_info_load ''
     assert_rc 1 'sys.arch.info map info'
 }
@@ -131,7 +139,7 @@ test_rows() {
 
 test_unknown_is_status_1() {
     getconf() { return 1; }
-    od() { cat >/dev/null; return 1; }
+    _no_endian_tool
     __sys_arch_info_load ''
     assert_rc 1 'sys.arch.info'
     data.map.get SYS_ARCHINFO name _n; data.map.get SYS_ARCHINFO bits _b; data.map.get SYS_ARCHINFO endian _e
@@ -148,7 +156,7 @@ test_unknown_os_is_status_1() {
 
 test_partly_unknown_is_status_1() {
     getconf() { echo 64; }
-    od() { cat >/dev/null; return 1; }
+    _no_endian_tool
     __sys_arch_info_load i86pc
     assert_rc 1 'sys.arch.info'
     data.map.get SYS_ARCHINFO bits _b

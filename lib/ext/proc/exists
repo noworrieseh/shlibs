@@ -1,0 +1,22 @@
+shlibs.import ext.try
+shlibs.import ext.ps.avail ext.ps.exists
+shlibs.import ext.perl.avail ext.perl.exists
+shlibs.import ext.python3.avail ext.python3.exists
+
+# ext.proc.exists PID   status 0 when a process with this id exists, whoever owns it; `kill -0` cannot say that for another
+# user's process.  Prints nothing.
+#
+# Tools, cheapest first: ps.  Status 0 when it exists; 1 when there is none; 2 for an id that is not digits or an argument
+# count other than one (no process is started); 3 when no tool could answer.
+__ext_proc_exists() {
+    local __epe_rc
+    [ $# -eq 1 ] || return 2
+    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    __ext_try exists 'ps perl python3' "$1"
+    __epe_rc=$?
+    case $__epe_rc in
+        3) return 1 ;;
+        1) return 3 ;;
+    esac
+    return "$__epe_rc"
+}

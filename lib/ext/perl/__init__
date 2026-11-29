@@ -1,0 +1,54 @@
+# ext.perl: time and bytes from the external perl interpreter.
+#   ext.perl.avail                status 0 when perl is on PATH
+#   ext.perl.now_sec [OUTVAR]     seconds since the epoch
+#   ext.perl.now_millis [OUTVAR]  milliseconds since the epoch
+#   ext.perl.format [-u] EPOCH FORMAT [OUTVAR]  EPOCH formatted with strftime
+#   ext.perl.now_micro [OUTVAR]   microseconds since the epoch
+#   ext.perl.dump FILE OFFSET LIMIT [OUTVAR]      bytes as decimal numbers (see ext.bytes)
+#   ext.perl.read FILE OFFSET LIMIT COUNT [OUTVAR]  one read of at most COUNT bytes as decimal numbers
+#   ext.perl.copy COUNT GOTVAR                    one read of at most COUNT bytes, raw, to stdout
+#   ext.perl.random COUNT [OUTVAR]                random bytes
+#   ext.perl.endian [OUTVAR]                      little or big
+
+shlibs.log "Entered"
+
+shlibs.import ext.perl.avail
+shlibs.import ext.perl.now_micro
+shlibs.import ext.perl.now_millis
+shlibs.import ext.perl.now_sec
+shlibs.import ext.perl.format
+shlibs.import ext.perl.epoch
+shlibs.import ext.perl.isdst
+shlibs.import ext.perl.monotonic
+shlibs.import ext.perl.parse
+
+shlibs.import ext.perl.dump
+shlibs.import ext.perl.read
+shlibs.import ext.perl.copy
+shlibs.import ext.perl.random
+shlibs.import ext.perl.endian
+shlibs.import ext.perl.sort
+shlibs.import ext.perl.lt
+shlibs.import ext.perl.tagsplit
+shlibs.import ext.perl.groups
+shlibs.import ext.perl.resub
+shlibs.import ext.perl.match
+shlibs.import ext.perl.uname
+shlibs.import ext.perl.uid
+shlibs.import ext.perl.username
+shlibs.import ext.perl.sleep
+shlibs.import ext.perl.sleepbg
+shlibs.import ext.perl.exists
+shlibs.import ext.perl.remove
+shlibs.import ext.perl.move
+shlibs.import ext.perl.copy
+shlibs.import ext.perl.mkdir
+shlibs.import ext.perl.rmdir
+shlibs.import ext.perl.chmod
+shlibs.import ext.perl.touch
+shlibs.import ext.perl.mkfifo
+shlibs.import ext.perl.cat
+shlibs.import ext.perl.readlink
+shlibs.import ext.perl.stat
+
+shlibs.log "Done"

@@ -6,6 +6,7 @@ shlibs.import net.http.url.parse net.http.url.resolve net.http.url.pairs net.htt
 shlibs.import net.http.message.head net.http.cookie net.http.redirect net.http.proxy.pick
 shlibs.import net.http.requests._util net.http.requests._conn
 shlibs.import json.isdoc json.dump
+shlibs.import ext.fs.remove ext.fs.move
 
 # (internal to lib/net/http/requests) sessions and the request engine that every verb calls.
 #
@@ -282,7 +283,7 @@ __net_http_requests_exchange() {
                 data.map.set "$__nrq_x_resp" got 1
                 [ "${TLS_GOT:-1}" != 0 ] || data.map.set "$__nrq_x_resp" got 0
             fi
-            rm -f "$__nrq_x_req" "$__nrq_x_raw"
+            ext.fs.remove "$__nrq_x_req" "$__nrq_x_raw"
         else
             __nrq_x_rfd=${__nrq_x_conn#* }
             __nrq_x_rfd=${__nrq_x_rfd%% *}
@@ -749,7 +750,7 @@ __NRQ_EOF__
     data.map.delete "$__nrq_resp" got
     data.map.delete "$__nrq_resp" keep
     if [ -n "$__nrq_outfile" ]; then
-        if mv -f "$__nrq_bodyf" "$__nrq_outfile" 2>/dev/null; then
+        if ext.fs.move "$__nrq_bodyf" "$__nrq_outfile" 2>/dev/null; then
             data.map.set "$__nrq_resp" body "$__nrq_outfile"
             data.map.set "$__nrq_resp" _tmpbody 0
         else

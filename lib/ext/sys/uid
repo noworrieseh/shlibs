@@ -1,0 +1,23 @@
+shlibs.import ext.try shlibs.retvar shlibs.isvarname
+shlibs.import ext.id.avail ext.id.uid
+shlibs.import ext.perl.avail ext.perl.uid
+shlibs.import ext.python3.avail ext.python3.uid
+
+# ext.sys.uid [OUTVAR]   the effective user id, in OUTVAR or printed.
+#
+# Tools, cheapest first: id.  Status 0; 1 when the tool ran and said no (OUTVAR cleared); 2 for an OUTVAR that is
+# not a name or more than one argument (no process is started); 3 when no tool could answer (OUTVAR cleared).
+__ext_sys_uid() {
+    local __esi_o= __esi_rc
+    [ $# -le 1 ] || return 2
+    [ -z "${1:-}" ] || shlibs.isvarname "$1" || return 2
+    __ext_try uid 'id perl python3' __esi_o
+    __esi_rc=$?
+    case $__esi_rc in
+        0) shlibs.retvar "${1:-}" "$__esi_o"; return ;;
+        3) __esi_rc=1 ;;
+        1) __esi_rc=3 ;;
+    esac
+    [ -z "${1:-}" ] || eval "$1="
+    return "$__esi_rc"
+}

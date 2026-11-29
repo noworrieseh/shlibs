@@ -1,0 +1,25 @@
+shlibs.import ext.try
+shlibs.import ext.rm.avail ext.rm.remove
+shlibs.import ext.perl.avail ext.perl.remove
+shlibs.import ext.python3.avail ext.python3.remove
+
+# ext.fs.remove [-r] PATH...   delete files (with -r also directories and what is below them), `rm -f` or `rm -rf` with `--` before
+# the paths, so a name that starts with a hyphen is a path and a path that is not there is not an error.
+#
+# Tools, cheapest first: rm.  Status 0 when it succeeded; 1 when the tool failed (a path it could not delete); 2 for no
+# PATH or an option other than -r (no process is started); 3 when no tool could answer.
+__ext_fs_remove() {
+    local __efr_rc
+    if [ "${1:-}" = -r ]; then
+        [ $# -ge 2 ] || return 2
+    else
+        [ $# -ge 1 ] || return 2
+    fi
+    __ext_try remove 'rm perl python3' "$@"
+    __efr_rc=$?
+    case $__efr_rc in
+        3) return 1 ;;
+        1) return 3 ;;
+    esac
+    return "$__efr_rc"
+}

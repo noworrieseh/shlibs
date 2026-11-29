@@ -1,0 +1,22 @@
+
+# ext.sh.supervise PREFIX SCRIPTPID COMMAND [ARG...]   REPLACES the calling (sub)shell with a sh that runs COMMAND on the FIFOs
+# PREFIX.in, PREFIX.out and PREFIX.err and watches SCRIPTPID; see ext.proc.supervise for the details.  The topic function
+# has checked the arguments.
+#
+# Status 1 (and no exec) when sh is missing; 2 for fewer than three arguments.
+__ext_sh_supervise() {
+    [ $# -ge 3 ] || return 2
+    command -v sh >/dev/null 2>&1 || return 1
+    exec sh -c 'd=$1 p=$2; shift 2
+        "$@" <"$d.in" >"$d.out" 2>"$d.err" &
+        n=$!
+        printf "%s\n" "$n" >"$d.child"
+        ( while kill -0 "$p" 2>/dev/null; do sleep 2 & wait $!; done; kill "$n" 2>/dev/null ) &
+        w=$!
+        trap "kill \$n \$w 2>/dev/null; wait \$n; exit 0" TERM
+        wait "$n"
+        rc=$?
+        printf "%s\n" "$rc" >"$d.status"
+        kill "$w" 2>/dev/null
+        exit $rc' shlibs-ext-supervise "$@"
+}

@@ -1,4 +1,5 @@
 shlibs.import cmd.mktemp fs.file.cleanup
+shlibs.import ext.fs.mkdir
 
 # fs.file.tmpdir NAME VAR   a private directory for this process, for the files a library keeps while
 # the script runs: NAME.XXXXXXXXXX (random) in $TMPDIR (else /tmp), mode 700, made on the first call
@@ -27,7 +28,7 @@ __fs_file_tmpdir() {
         while :; do
             [ "$__fs_td_n" -lt 5 ] || return 1
             cmd.mktemp --var __fs_td_p -u -p "" "$1.XXXXXXXXXX" || return 1
-            mkdir -m 700 "$__fs_td_p" 2>/dev/null && break
+            ext.fs.mkdir -m 700 "$__fs_td_p" 2>/dev/null && break
             __fs_td_n=$((__fs_td_n + 1))
         done
         fs.file.cleanup "$__fs_td_p"

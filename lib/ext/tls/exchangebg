@@ -1,0 +1,20 @@
+shlibs.import ext.try shlibs.isvarname
+shlibs.import ext.openssl.avail ext.openssl.exchangebg
+
+# ext.tls.exchangebg PIDVAR REQFILE RESPFILE ERRFILE [options] HOST PORT   as ext.tls.exchange, in the background; PIDVAR gets the
+# client's own process id, so `kill` ends the connection and `wait` collects its status.  Call it in the shell that waits.
+#
+# Tools, cheapest first: openssl.  Status 0 when it started; 1 when the client was refused for want of -s; 2 for a bad option
+# or argument or a PIDVAR that is not a name (no process is started); 3 when no client could answer.
+__ext_tls_exchangebg() {
+    local __etb_rc
+    [ $# -ge 6 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    __ext_try exchangebg 'openssl' "$@"
+    __etb_rc=$?
+    case $__etb_rc in
+        3) return 1 ;;
+        1) return 3 ;;
+    esac
+    return "$__etb_rc"
+}

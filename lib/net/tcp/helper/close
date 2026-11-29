@@ -1,4 +1,6 @@
 shlibs.import io.fd.close net.tcp.sleepsecs
+shlibs.import ext.fs.remove
+shlibs.import ext.proc.sleep
 
 # net.tcp.helper.close [-d] HANDLE   end the connection HANDLE (net.tcp.helper.open): close its
 # descriptors, end COMMAND and the supervisor and wait for it, so the FIFOs are free for the next
@@ -25,7 +27,7 @@ __NTHC_EOF__
     if [ "$__nthC_d" = 1 ]; then
         net.tcp.sleepsecs 0.01 __nthC_s
         while [ "$__nthC_i" -lt 20 ] && [ ! -f "$__nthC_x.status" ]; do
-            sleep "$__nthC_s" 2>/dev/null
+            ext.proc.sleep "$__nthC_s" 2>/dev/null
             __nthC_i=$((__nthC_i + 1))
         done
     fi
@@ -37,8 +39,8 @@ __NTHC_EOF__
     esac
     wait "$__nthC_p" 2>/dev/null
     if [ "$__nthC_d" = 1 ]; then
-        rm -f "$__nthC_x.in" "$__nthC_x.out" "$__nthC_x.err" "$__nthC_x.child" "$__nthC_x.status" 2>/dev/null
-        [ ! -d "$__nthC_x" ] || rm -rf "$__nthC_x" 2>/dev/null
+        ext.fs.remove "$__nthC_x.in" "$__nthC_x.out" "$__nthC_x.err" "$__nthC_x.child" "$__nthC_x.status" 2>/dev/null
+        [ ! -d "$__nthC_x" ] || ext.fs.remove -r "$__nthC_x" 2>/dev/null
     fi
     return 0
 }

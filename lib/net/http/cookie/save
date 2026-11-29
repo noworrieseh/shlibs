@@ -1,4 +1,5 @@
 shlibs.import data.map.ismap data.map.get data.map.set data.map.delete data.map.keylines shlibs.printf
+shlibs.import ext.fs.remove ext.fs.move
 shlibs.printf __net_http_cookie_tab '\t'
 shlibs.printf __net_http_cookie_cr '\r'
 __net_http_cookie_nl='
@@ -39,6 +40,6 @@ __net_http_cookie_save() {
     done <<__NRQ_EOF__
 $__nhcv_keys
 __NRQ_EOF__
-    { printf '%s' "$__nhcv_out" >"$__nhcv_t"; } 2>/dev/null || { rm -f "$__nhcv_t"; return 1; }
-    mv -f "$__nhcv_t" "$2" 2>/dev/null || { rm -f "$__nhcv_t"; return 1; }
+    { printf '%s' "$__nhcv_out" >"$__nhcv_t"; } 2>/dev/null || { ext.fs.remove "$__nhcv_t"; return 1; }
+    ext.fs.move "$__nhcv_t" "$2" 2>/dev/null || { ext.fs.remove "$__nhcv_t"; return 1; }
 }

@@ -1,0 +1,11 @@
+# ext.chmod: the external chmod command.
+#
+#   ext.chmod.avail          status 0 when chmod is available
+#   ext.chmod.chmod
+
+shlibs.log "Entered"
+
+shlibs.import ext.chmod.avail
+shlibs.import ext.chmod.chmod
+
+shlibs.log "Done"

@@ -1,0 +1,9 @@
+
+# ext.rmdir.rmdir DIR...   `rmdir -- DIR...`.
+#
+# Status 0; 1 when rmdir is missing; 2 for no DIR; 3 when rmdir ran and failed (not empty, not there).
+__ext_rmdir_rmdir() {
+    [ $# -ge 1 ] || return 2
+    command -v rmdir >/dev/null 2>&1 || return 1
+    command rmdir -- "$@" || return 3
+}

@@ -5,29 +5,26 @@
 # (empty if there is none) is stored in OUTVAR, or printed when OUTVAR is left out.  Returns 1 when
 # STRING does not match (OUTVAR is set to empty), 2 for a bad OUTVAR name or a bad REGEX.
 #
-# Portable default: POSIX has no regular expressions in the shell, so this runs sed -E (two
-# processes), marking the leftmost match.  STRING must be a single line.  The .bash and
+# Portable default: POSIX has no regular expressions in the shell, so this asks ext.text.groups (sed -E, two
+# processes) for the leftmost match and takes its first group.  STRING must be a single line.  The .bash and
 # .zsh versions use the shell's own matching.
-shlibs.import shlibs.printf
-shlibs.printf __str_regex_D '\001'
-shlibs.printf __str_regex_RS '\036'
+shlibs.import shlibs.printf shlibs.retvar ext.text.groups
 shlibs.printf __str_regex_US '\037'
 
 __str_regex() {
-    local __str_regex_g __str_regex_out
-    __str_regex_out=$(printf '%s\n' "$1" | sed -E "s${__str_regex_D}$2${__str_regex_D}${__str_regex_RS}\\1${__str_regex_US}${__str_regex_D}" 2>/dev/null)
-    if [ $? -ne 0 ]; then
-        # no group 1 in the regex: mark the match without one
-        __str_regex_out=$(printf '%s\n' "$1" | sed -E "s${__str_regex_D}$2${__str_regex_D}${__str_regex_RS}${__str_regex_US}${__str_regex_D}" 2>/dev/null) || return 2
-    fi
-    case $__str_regex_out in
-        *"$__str_regex_RS"*"$__str_regex_US"*)
-            __str_regex_g=${__str_regex_out#*"$__str_regex_RS"}
+    local __str_regex_o __str_regex_g=
+    ext.text.groups "$2" "$1" __str_regex_o
+    case $? in
+        0) ;;
+        1) [ -z "$3" ] || shlibs.retvar "$3" '' || return 2
+           return 1 ;;
+        *) return 2 ;;
+    esac
+    case $__str_regex_o in
+        *"$__str_regex_US"*)
+            __str_regex_g=${__str_regex_o#*"$__str_regex_US"}
             __str_regex_g=${__str_regex_g%%"$__str_regex_US"*}
-            shlibs.retvar "$3" "$__str_regex_g"
-            return
             ;;
     esac
-    [ -z "$3" ] || shlibs.retvar "$3" '' || return 2
-    return 1
+    shlibs.retvar "$3" "$__str_regex_g"
 }

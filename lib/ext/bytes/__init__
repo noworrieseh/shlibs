@@ -1,0 +1,21 @@
+# ext.bytes: bytes as decimal numbers, answered by whichever external tool is installed.  Each tool has its
+# own library (ext.od, ext.hexdump, ext.dd, ext.perl, ext.python3) with an avail check and the same
+# function names; ext.bytes checks the arguments and calls the first available tool, in order of
+# measured cost, moving on to the next when a tool fails or cannot answer.
+#
+#   ext.bytes.dump [-f FILE] [-j OFFSET] [-N LIMIT] [OUTVAR]       the bytes of a file or stdin as numbers
+#   ext.bytes.read [-f FILE] [-j OFFSET] [-N LIMIT] COUNT [OUTVAR]  one read of at most COUNT bytes, no read-ahead
+#   ext.bytes.copy COUNT GOTVAR                                    one read of at most COUNT bytes, raw, to stdout
+#   ext.bytes.random COUNT [OUTVAR]                                random bytes
+#
+# Each starts a process (3 to 5 ms; 40 ms when only python3 can answer).  Where the shell can read bytes
+# itself (read -n in bash, read -k in zsh) the lib files do that and call these only for the rest.
+
+shlibs.log "Entered"
+
+shlibs.import ext.bytes.dump
+shlibs.import ext.bytes.read
+shlibs.import ext.bytes.copy
+shlibs.import ext.bytes.random
+
+shlibs.log "Done"

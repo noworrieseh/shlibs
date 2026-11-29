@@ -1,0 +1,36 @@
+# __ext_bytes_opts ARGS...   the options of ext.bytes.dump and ext.bytes.read, parsed once for both.  The
+# caller declares the variables it sets (dynamic scope: `local __ebo_f= __ebo_j= __ebo_n= __ebo_r`):
+#   __ebo_f  the -f FILE argument ('' when there is none)
+#   __ebo_j  the -j OFFSET number, leading zeros removed ('' when there is none)
+#   __ebo_n  the -N LIMIT number, leading zeros removed ('' when there is none)
+#   __ebo_r  how many words the options took, for `shift "$__ebo_r"`
+# Status 0, or 2 for an unknown option, a missing argument, an empty FILE or a number that is not
+# whole.  `--` ends the options.  Not a public function and no process is started.
+__ext_bytes_opts() {
+    __ebo_r=0
+    while [ $# -gt 0 ]; do
+        case $1 in
+            -f)
+                [ $# -ge 2 ] && [ -n "$2" ] || return 2
+                __ebo_f=$2 ;;
+            -j|-N)
+                [ $# -ge 2 ] || return 2
+                case $2 in ''|*[!0123456789]*) return 2 ;; esac
+                if [ "$1" = -j ]; then
+                    __ebo_j=${2#"${2%%[!0]*}"}
+                    __ebo_j=${__ebo_j:-0}
+                else
+                    __ebo_n=${2#"${2%%[!0]*}"}
+                    __ebo_n=${__ebo_n:-0}
+                fi ;;
+            --)
+                __ebo_r=$((__ebo_r + 1))
+                return 0 ;;
+            -?*) return 2 ;;
+            *) return 0 ;;
+        esac
+        shift 2
+        __ebo_r=$((__ebo_r + 2))
+    done
+    return 0
+}

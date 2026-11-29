@@ -1,3 +1,4 @@
+shlibs.import ext.sys.uid
 
 # env.uid [OUTVAR]   the effective user id of the shell.  Status 0; 2 for a bad OUTVAR.
 #
@@ -6,8 +7,7 @@
 __env_uid() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
     case ${EUID:-} in
-        ''|*[!0123456789]*) set -- "$1" "$(command id -u)" ;;
-        *) set -- "$1" "$EUID" ;;
+        ''|*[!0123456789]*) ext.sys.uid "$1"; return 0 ;;
     esac
-    shlibs.retvar "$1" "$2"
+    shlibs.retvar "$1" "$EUID"
 }

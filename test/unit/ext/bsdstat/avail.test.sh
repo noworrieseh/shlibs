@@ -1,0 +1,19 @@
+# import: ext.bsdstat.avail
+
+test_agrees_with_what_stat_takes() {
+    if stat -f '%z' /dev/null >/dev/null 2>&1; then _e=0; else _e=1; fi
+    ext.bsdstat.avail; _rc=$?
+    assert_eq "$_e" "$_rc"
+}
+
+test_missing_stat_is_status_1() {
+    mkdir -p "$TEST_DIR/empty"
+    _p=$PATH; PATH=$TEST_DIR/empty
+    ext.bsdstat.avail; _rc=$?
+    PATH=$_p
+    assert_eq 1 "$_rc"
+}
+
+test_perf() {
+    assert_perf 3000 30 'ext.bsdstat.avail'
+}

@@ -1,0 +1,13 @@
+shlibs.import shlibs.retvar
+
+# ext.perl.username OUTVAR   OUTVAR gets the name of the effective user (getpwuid of perl's $>), the same as `id -un`.
+#
+# Status 0; 1 when perl is missing or the user has no name (OUTVAR cleared); 2 for a wrong argument count.
+__ext_perl_username() {
+    [ $# -eq 1 ] || return 2
+    local __epn_v
+    command -v perl >/dev/null 2>&1 || { eval "$1="; return 1; }
+    __epn_v=$(command perl -e 'my $n = getpwuid($>); print $n if defined $n' 2>/dev/null)
+    [ -n "$__epn_v" ] || { eval "$1="; return 1; }
+    shlibs.retvar "$1" "$__epn_v"
+}

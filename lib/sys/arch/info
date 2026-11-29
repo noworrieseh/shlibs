@@ -24,7 +24,7 @@
 # sys.arch.endian and the predicates sys.arch.is64, sys.arch.is32, sys.arch.little and sys.arch.big are
 # sys.arch.info KEY.
 
-shlibs.import data.map
+shlibs.import data.map ext.sys.endian ext.sys.uname ext.sys.getconf
 
 # __sys_os_norm RAW   map a uname -s or $OSTYPE string to a sys.os name in __sys_os_n.
 # Status 0, or 1 for "unknown".
@@ -122,22 +122,18 @@ __sys_distro_norm() {
 __sys_arch_info_load() {
     if [ $# -eq 0 ]; then
         [ -n "$__sys_arch_info_ok" ] && return 0
-        __sys_arch_norm "$(uname -m 2>/dev/null)"
+        ext.sys.uname m __sys_arch_m
+        __sys_arch_norm "$__sys_arch_m"
     else
         __sys_arch_norm "$1"
     fi
-    __sys_bits_norm "$__sys_arch_n" || __sys_bits_n=$(getconf LONG_BIT 2>/dev/null)
+    __sys_bits_norm "$__sys_arch_n" || ext.sys.getconf LONG_BIT __sys_bits_n
     case $__sys_bits_n in
         32|64) ;;
         *)     __sys_bits_n=unknown ;;
     esac
     if ! __sys_endian_norm "$__sys_arch_n"; then
-        # od -t x2 reads two bytes in native order: 0001 little-endian, 0100 big-endian
-        case $(printf '\001\000' | od -An -tx2 2>/dev/null) in
-            *0001*) __sys_endian_n=little ;;
-            *0100*) __sys_endian_n=big ;;
-            *)      __sys_endian_n=unknown ;;
-        esac
+        ext.sys.endian __sys_endian_n || __sys_endian_n=unknown
     fi
     __sys_distro_norm
     if [ -z "$__sys_arch_info_made" ]; then
@@ -151,7 +147,9 @@ __sys_arch_info_load() {
     if [ $# -ge 2 ]; then
         __sys_os_norm "$2"
     else
-        __sys_os_norm "${OSTYPE:-$(uname -s 2>/dev/null)}"
+        __sys_arch_m=${OSTYPE:-}
+        [ -n "$__sys_arch_m" ] || ext.sys.uname s __sys_arch_m
+        __sys_os_norm "$__sys_arch_m"
     fi
     __sys_arch_info_os=$__sys_os_n
     data.map.set SYS_ARCHINFO os "$__sys_arch_info_os"

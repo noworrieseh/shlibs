@@ -1,0 +1,14 @@
+shlibs.import shlibs.retvar
+
+# ext.uname.uname s|m|n|r OUTVAR   OUTVAR gets what `uname -FLAG` says (system, machine, node name, release).  The
+# topic function has checked the flag.
+#
+# Status 0; 1 when uname is missing or says nothing (OUTVAR cleared); 2 for a wrong argument count.
+__ext_uname_uname() {
+    [ $# -eq 2 ] || return 2
+    local __eun_v
+    command -v uname >/dev/null 2>&1 || { eval "$2="; return 1; }
+    __eun_v=$(command uname "-$1" 2>/dev/null)
+    [ -n "$__eun_v" ] || { eval "$2="; return 1; }
+    shlibs.retvar "$2" "$__eun_v"
+}

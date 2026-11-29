@@ -1,5 +1,6 @@
 
 shlibs.import fs.path.dirname fs.path.basename
+shlibs.import ext.fs.readlink
 
 # fs.path.realpath PATH [OUTVAR]
 #
@@ -22,7 +23,7 @@ __fs_path_realpath() {
     while [ -L "$__pq_p" ]; do
         __pq_i=$((__pq_i + 1))
         if [ "$__pq_i" -gt 40 ]; then unset __pq_p __pq_i __pq_t; return 1; fi
-        __pq_t=$(command readlink -- "$__pq_p") || { unset __pq_p __pq_i __pq_t; return 1; }
+        __pq_t=$(ext.fs.readlink "$__pq_p") || { unset __pq_p __pq_i __pq_t; return 1; }
         case $__pq_t in
             /*) __pq_p=$__pq_t ;;
             *)  fs.path.dirname -- "$__pq_p" __pq_d

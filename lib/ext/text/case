@@ -1,0 +1,24 @@
+shlibs.import ext.try shlibs.retvar shlibs.isvarname
+shlibs.import ext.tr.avail ext.tr.case
+shlibs.import ext.awk.avail ext.awk.case
+
+# ext.text.case upper|lower LOCALE TEXT [OUTVAR]   TEXT with every letter converted, as the locale LOCALE (LC_ALL) knows the letters
+# (É, ß: the C locale knows only ASCII), in OUTVAR or printed; trailing newlines are kept.
+#
+# Tools, cheapest first: tr, awk (ASCII text and a locale that does not treat i specially; otherwise tr only).  Status 0; 1 when the tool failed (OUTVAR cleared); 2 for another first word, a wrong
+# argument count or an OUTVAR that is not a name (no process is started); 3 when no tool could answer.
+__ext_text_case() {
+    local __etc_o= __etc_rc
+    [ $# -ge 3 ] && [ $# -le 4 ] || return 2
+    case $1 in upper|lower) ;; *) return 2 ;; esac
+    [ -z "${4:-}" ] || shlibs.isvarname "$4" || return 2
+    __ext_try case 'tr awk' "$1" "$2" "$3" __etc_o
+    __etc_rc=$?
+    case $__etc_rc in
+        0) shlibs.retvar "${4:-}" "$__etc_o"; return ;;
+        3) __etc_rc=1 ;;
+        1) __etc_rc=3 ;;
+    esac
+    [ -z "${4:-}" ] || eval "$4="
+    return "$__etc_rc"
+}

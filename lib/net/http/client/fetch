@@ -6,6 +6,7 @@ shlibs.import net.http.url.parse net.http.url.parts net.http.url.resolve net.htt
 shlibs.import net.http.message.read net.http.message.head net.http.cookie net.http.redirect net.http.proxy.pick
 shlibs.import net.tls.engine net.tls.check.start net.tls.check.wait net.tls.check.pending io.fd.open io.fd.close
 shlibs.import data.map.global data.map.ismap data.map.clear data.map.get
+shlibs.import ext.fs.remove
 
 # module state: data.array arrays and data.map maps made once, when the module is loaded (only
 # data.array.global and data.array.local make arrays): the results, the request's -H headers, the
@@ -80,9 +81,9 @@ __net_http_client_tmp() { # VAR
 # __net_http_client_fail MESSAGE   set HTTP_ERROR, remove this request's temporary files, return 1
 __net_http_client_fail() {
     HTTP_ERROR=$1
-    [ -z "${__net_http_client_raw:-}" ] || rm -f "$__net_http_client_raw"
-    [ -z "${__net_http_client_bodyf:-}" ] || rm -f "$__net_http_client_bodyf"
-    [ -z "${__net_http_client_reqf:-}" ] || rm -f "$__net_http_client_reqf"
+    [ -z "${__net_http_client_raw:-}" ] || ext.fs.remove "$__net_http_client_raw"
+    [ -z "${__net_http_client_bodyf:-}" ] || ext.fs.remove "$__net_http_client_bodyf"
+    [ -z "${__net_http_client_reqf:-}" ] || ext.fs.remove "$__net_http_client_reqf"
     __net_http_client_raw= __net_http_client_bodyf= __net_http_client_reqf=
     return 1
 }
@@ -273,7 +274,7 @@ __HTTP_EOF__
     fi
     HTTP_BODY=$__net_http_client_bodyf
     cmd.wc --var HTTP_SIZE -c "$HTTP_BODY" || HTTP_SIZE=0
-    rm -f "$__net_http_client_raw" "$__net_http_client_reqf"
+    ext.fs.remove "$__net_http_client_raw" "$__net_http_client_reqf"
     __net_http_client_raw= __net_http_client_reqf= __net_http_client_bodyf=
     return 0
 }
@@ -352,7 +353,7 @@ __net_http_client_close() {
 
 __net_http_client_done() { # STATUS: remove the -d body file this call made
     if [ "$__net_http_client_own_data" = 1 ]; then
-        rm -f "$__net_http_client_dataf"
+        ext.fs.remove "$__net_http_client_dataf"
         __net_http_client_dataf=
     fi
     return "$1"
@@ -432,7 +433,7 @@ __net_http_client_fetch() {
     elif [ "$__net_http_client_opt_dataset" = 1 ]; then
         __net_http_client_tmp __net_http_client_dataf || return 1
         __net_http_client_own_data=1
-        printf '%s' "$__net_http_client_opt_data" >"$__net_http_client_dataf" || { rm -f "$__net_http_client_dataf"; HTTP_ERROR='could not write the request body'; return 1; }
+        printf '%s' "$__net_http_client_opt_data" >"$__net_http_client_dataf" || { ext.fs.remove "$__net_http_client_dataf"; HTTP_ERROR='could not write the request body'; return 1; }
     fi
     if [ -z "$__net_http_client_opt_method" ]; then
         if [ -n "$__net_http_client_dataf" ]; then __net_http_client_opt_method=POST; else __net_http_client_opt_method=GET; fi

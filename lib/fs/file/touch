@@ -1,3 +1,4 @@
+shlibs.import ext.fs.touch
 
 # fs.file.touch FILE...
 #
@@ -21,7 +22,7 @@ __fs_file_touch() {
     __ft_rc=0
     for __ft_f in "$@"; do
         if [ -e "$__ft_f" ]; then
-            command touch -- "$__ft_f" >/dev/null 2>&1 || __ft_rc=1
+            ext.fs.touch "$__ft_f" >/dev/null 2>&1 || __ft_rc=1
             continue
         fi
         case $__ft_f in

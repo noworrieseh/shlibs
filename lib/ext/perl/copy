@@ -1,0 +1,42 @@
+
+# ext.perl.copy [-p] SOURCE DEST   what `cp [-p] -- SOURCE DEST` does for a plain file: DEST is made with SOURCE's permission bits (less the
+# umask) or truncated, the bytes are copied, into DEST when that is a directory.  With -p the permission bits, the times
+# (to the nearest microsecond) and, where allowed, the owner are copied too.  The topic function has checked the
+# arguments.
+#
+# Not -a, not a directory or a special file as SOURCE (status 1, so the next tool answers).
+#
+# Status 0; 1 when perl is missing, fails or is asked for more than it does; 2 for a wrong argument count; 3 when
+# the copy failed.
+__ext_perl_copy() {
+    local __epc_p=0
+    case ${1:-} in
+        -p) __epc_p=1; shift ;;
+        -a) return 1 ;;
+    esac
+    [ $# -eq 2 ] || return 2
+    command -v perl >/dev/null 2>&1 || return 1
+    command perl -MFcntl -MTime::HiRes=utime -e '
+        my ($p, $s, $d) = @ARGV;
+        my @a = stat($s) or exit 3;
+        exit 4 unless -f _;
+        if (-d $d) { (my $b = $s) =~ s{/+$}{}; $b =~ s{.*/}{}; $d =~ s{/+$}{}; $d = "$d/$b" }
+        my @b = stat($d);
+        exit 3 if @b && $a[0] == $b[0] && $a[1] == $b[1];
+        open(my $in, "<", $s) or exit 3; binmode $in;
+        sysopen(my $out, $d, O_WRONLY | O_CREAT | O_TRUNC, $a[2] & 07777) or exit 3; binmode $out;
+        my $buf;
+        while (1) { my $n = sysread($in, $buf, 65536); exit 3 unless defined $n; last unless $n; syswrite($out, $buf) == $n or exit 3 }
+        close($out) or exit 3; close $in;
+        if ($p) {
+            chown($a[4], $a[5], $d);
+            chmod($a[2] & 07777, $d) or exit 3;
+            utime($a[8], $a[9], $d) or exit 3;
+        }
+        exit 0' -- "$__epc_p" "$1" "$2" 2>/dev/null
+    case $? in
+        0) return 0 ;;
+        3) return 3 ;;
+    esac
+    return 1
+}

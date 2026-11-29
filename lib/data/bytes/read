@@ -1,19 +1,20 @@
 shlibs.import data.array.isarray
 
-shlibs.import data.array.global str.words
+shlibs.import data.array.global str.words ext.bytes.dump
 
 # data.bytes.read FILE ARRAYVAR   every byte of FILE, NUL bytes included, into the byte array ARRAYVAR
 # (must exist, replaced).  Status 1 when FILE cannot be read, 2 for a bad name or not exactly two
 # arguments.  Meant for headers and small records: the bash and zsh version handles about a byte
 # per few microseconds.
 #
-# Portable default: od(1), one process.  read.bash (read.zsh sources it) reads with
+# Portable default: ext.bytes.dump (od, hexdump, perl or python3), one process.
+# read.bash (read.zsh sources it) reads with
 # read -r -d '' in the C locale, without a process: each NUL ends a piece and stands for a 0.
 __data_bytes_read() {
     data.array.isarray "$2" || return 2
     [ $# -eq 2 ] || return 2
     shlibs.isvarname "$2" || return 2
     [ -r "$1" ] && [ ! -d "$1" ] || return 1
-    __data_bytes_read_l=$(LC_ALL=C od -An -v -tu1 <"$1") || return 1
+    ext.bytes.dump -f "$1" __data_bytes_read_l || return 1
     str.words "$__data_bytes_read_l" "$2"
 }

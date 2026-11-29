@@ -1,0 +1,11 @@
+# ext.mkdir: the external mkdir command.
+#
+#   ext.mkdir.avail          status 0 when mkdir is available
+#   ext.mkdir.mkdir
+
+shlibs.log "Entered"
+
+shlibs.import ext.mkdir.avail
+shlibs.import ext.mkdir.mkdir
+
+shlibs.log "Done"

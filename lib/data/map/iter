@@ -1,0 +1,24 @@
+
+# data.map.iter NAME ITER   start a cursor ITER over the map NAME: read it with data.map.next.
+#
+#   data.map.iter M it
+#   while data.map.next it k v; do ...; done
+#
+# Portable default (the emulated map).  The cursor is ONE variable, ITER="NAME POS END": the map's
+# name, the id of the next item to look at, and the map's id count when the cursor was made.  So keys
+# added after data.map.iter are not visited, and a key deleted before its turn is skipped (the items
+# are visited in the order they were added, like data.map.keys).  Calling data.map.iter again on the
+# same ITER starts over.  data.map.next removes ITER at the end; data.map.iterfree removes one that
+# was left with `break`.
+# Status 0; 2 for a bad name, the wrong number of arguments, or a NAME that is not a map.
+shlibs.import data.map.common
+shlibs.import data.map.ismap
+__data_map_iter() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    [ "$1" != "$2" ] || return 2     # a cursor cannot be named like its map
+    data.map.ismap "$1" || return 2
+    local __dmi_n
+    eval "__dmi_n=\${${1}__n:-0}"
+    __data_map_assign "$2" "$1 0 $__dmi_n"
+}

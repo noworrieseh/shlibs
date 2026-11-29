@@ -1,3 +1,4 @@
+shlibs.import ext.proc.sleep
 # time.sleep SECONDS   sleep for SECONDS, which may have a decimal fraction and may be 0.
 # Status 0; 1 when sleep fails; 2 for a bad number or argument count.
 __time_sleep() {
@@ -5,5 +6,5 @@ __time_sleep() {
     case $1 in
         ''|*[!0123456789.]*|.*|*.|*.*.*) return 2 ;;
     esac
-    sleep "$1"
+    ext.proc.sleep "$1"
 }

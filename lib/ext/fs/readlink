@@ -1,0 +1,33 @@
+shlibs.import ext.try shlibs.retvar shlibs.isvarname
+shlibs.import ext.readlink.avail ext.readlink.readlink
+shlibs.import ext.perl.avail ext.perl.readlink
+shlibs.import ext.python3.avail ext.python3.readlink
+
+# ext.fs.readlink [-f] PATH [OUTVAR]   where a symbolic link points (`readlink --`), or with -f the full path with every link followed
+# (`readlink -f`; BSD readlink has had -f since macOS 12.3), in OUTVAR or printed.
+#
+# Tools, cheapest first: readlink.  Status 0; 1 when PATH is not a link (no -f), does not exist or readlink says nothing
+# (OUTVAR cleared); 2 for a missing PATH or an OUTVAR that is not a name (no process is started); 3 when no tool could
+# answer (OUTVAR cleared).
+__ext_fs_readlink() {
+    local __efl_f= __efl_o= __efl_rc
+    if [ "${1:-}" = -f ]; then
+        __efl_f=-f
+        shift
+    fi
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
+    if [ -n "$__efl_f" ]; then
+        __ext_try readlink 'readlink perl python3' -f "$1" __efl_o
+    else
+        __ext_try readlink 'readlink perl python3' "$1" __efl_o
+    fi
+    __efl_rc=$?
+    case $__efl_rc in
+        0) shlibs.retvar "${2:-}" "$__efl_o"; return ;;
+        3) __efl_rc=1 ;;
+        1) __efl_rc=3 ;;
+    esac
+    [ -z "${2:-}" ] || eval "$2="
+    return "$__efl_rc"
+}

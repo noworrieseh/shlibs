@@ -1,6 +1,7 @@
 shlibs.import data.array.isarray
 shlibs.import data.array.clear
 shlibs.import data.array.push
+shlibs.import ext.fs.find
 
 # fs.file.find for bash (and bash 3, zsh): see the default.  find -print0 is read from a process
 # substitution with read -d '', so names holding newlines stay whole.  find's status is not seen
@@ -26,5 +27,5 @@ __fs_file_find() {
     data.array.clear "$__ffd_v"
     while IFS= read -r -d '' __ffd_l; do
         data.array.push "$__ffd_v" "$__ffd_l"
-    done < <(command find "$@" -print0 2>/dev/null)
+    done < <(ext.fs.find "$@" -print0 2>/dev/null)
 }

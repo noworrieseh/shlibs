@@ -1,0 +1,20 @@
+shlibs.import ext.try
+shlibs.import ext.chmod.avail ext.chmod.chmod
+shlibs.import ext.perl.avail ext.perl.chmod
+shlibs.import ext.python3.avail ext.python3.chmod
+
+# ext.fs.chmod MODE FILE...   change permissions (`chmod MODE`): MODE is octal (644) or symbolic (+x, u+rw).
+#
+# Tools, cheapest first: chmod.  Status 0; 1 when the tool failed; 2 for an empty MODE or no FILE (no process is
+# started); 3 when no tool could answer.
+__ext_fs_chmod() {
+    local __efh_rc
+    [ $# -ge 2 ] && [ -n "$1" ] || return 2
+    __ext_try chmod 'chmod perl python3' "$@"
+    __efh_rc=$?
+    case $__efh_rc in
+        3) return 1 ;;
+        1) return 3 ;;
+    esac
+    return "$__efh_rc"
+}
