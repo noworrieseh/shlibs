@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
-shlibs.import ext.gnustat ext.bsdstat ext.python3
+shlibs.import ext.tool.gnustat ext.tool.bsdstat ext.tool.python3
 
 shlibs.setting ext.fs.file_info 'gnustat bsdstat python3' 'the provider order for a whole file record'
 

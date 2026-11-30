@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.mv.avail ext.mv.move
-shlibs.import ext.perl.avail ext.perl.move
-shlibs.import ext.python3.avail ext.python3.move
+shlibs.import ext.tool.mv.avail ext.tool.mv.move
+shlibs.import ext.tool.perl.avail ext.tool.perl.move
+shlibs.import ext.tool.python3.avail ext.tool.python3.move
 
 shlibs.setting ext.fs.move 'mv perl python3' 'the tool order for ext.fs.move'
 

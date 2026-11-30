@@ -1,0 +1,11 @@
+# ext.tool.touch: the external touch command.
+#
+#   ext.tool.touch.avail          status 0 when touch is available
+#   ext.tool.touch.touch
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.touch.avail
+shlibs.import ext.tool.touch.touch
+
+shlibs.log "Done"

@@ -1,0 +1,18 @@
+shlibs.import str.isdigit
+
+# ext.tool.python3.now_micro [OUTVAR]   microseconds since the epoch from python3's time.time(),
+# truncated to a whole number, in OUTVAR or printed.  One process per call (python starts slowly:
+# tens of milliseconds, the slowest of the ext providers).
+# Status 0; 1 when python3 is missing, fails, or prints something that is not a whole number (OUTVAR
+# is then empty and nothing is printed); 2 for a bad OUTVAR name.
+__ext_tool_python3_now_micro() {
+    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    local __ep3nu_v
+    if __ep3nu_v=$(python3 -c 'import time; print(int(time.time() * 1000000))' 2>/dev/null) \
+            && str.isdigit "$__ep3nu_v"; then
+        shlibs.retvar "$1" "$__ep3nu_v"
+    else
+        [ -z "$1" ] || eval "$1="
+        return 1
+    fi
+}

@@ -1,0 +1,11 @@
+# ext.tool.mv: the external mv command.
+#
+#   ext.tool.mv.avail          status 0 when mv is available
+#   ext.tool.mv.move
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.mv.avail
+shlibs.import ext.tool.mv.move
+
+shlibs.log "Done"

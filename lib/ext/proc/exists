@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.ps.avail ext.ps.exists
-shlibs.import ext.perl.avail ext.perl.exists
-shlibs.import ext.python3.avail ext.python3.exists
+shlibs.import ext.tool.ps.avail ext.tool.ps.exists
+shlibs.import ext.tool.perl.avail ext.tool.perl.exists
+shlibs.import ext.tool.python3.avail ext.tool.python3.exists
 
 shlibs.setting ext.proc.exists 'ps perl python3' 'the tool order for ext.proc.exists'
 

@@ -1,0 +1,12 @@
+# ext.tool.sysctl: system information from the sysctl command.
+#
+#   ext.tool.sysctl.avail                 status 0 when sysctl is available
+#   ext.tool.sysctl.FIELD [OUTVAR]        a system-information fact (see __aliases__)
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.sysctl.avail
+shlibs.import ext.tool.sysctl._dmi
+shlibs.aliases ext.tool.sysctl
+
+shlibs.log "Done"

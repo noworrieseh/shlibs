@@ -1,0 +1,13 @@
+# ext.tool.sh: scripts run by the external sh command (these EXEC: the calling subshell becomes the sh).
+#
+#   ext.tool.sh.avail          status 0 when sh is available
+#   ext.tool.sh.watchdog
+#   ext.tool.sh.supervise
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.sh.avail
+shlibs.import ext.tool.sh.watchdog
+shlibs.import ext.tool.sh.supervise
+
+shlibs.log "Done"

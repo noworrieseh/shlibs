@@ -43,7 +43,7 @@ test_p384_leaf() {
 # SHA-256 transcript hash (the cipher suite's): before that was fixed, every P-384 server failed here
 only_pure || return 0
 have_openssl && net_have_python || return 0
-make_certs && make_more_certs && https_server leaf384.pem leaf384.key || { fail "no test server"; return; }
+make_certs && make_more_certs && https_server leaf384.pem leaf384.key || { [ -n "${__T_SKIP:-}" ] || fail "no test server"; return; }
 net.tls.open 127.0.0.1 "$HTTPS_PORT" localhost ca.pem 0 || { fail "$TLS_ERROR"; return; }
 assert_eq 1283 "$__TLS_S_CVSCHEME" "the server's signature scheme"
 net.tls.verify; assert_eq 0 $? "$TLS_ERROR"
@@ -52,7 +52,7 @@ test_rsa_chain() {
 # RSA all the way: a sha256WithRSAEncryption chain (crypto.sig.rsa_pkcs1) and rsa_pss_rsae_sha256 (2052)
 only_pure || return 0
 have_openssl && net_have_python || return 0
-make_certs && make_more_certs && https_server rsaleaf.pem rsaleaf.key || { fail "no test server"; return; }
+make_certs && make_more_certs && https_server rsaleaf.pem rsaleaf.key || { [ -n "${__T_SKIP:-}" ] || fail "no test server"; return; }
 net.tls.open 127.0.0.1 "$HTTPS_PORT" localhost rsaca.pem 0 || { fail "$TLS_ERROR"; return; }
 assert_eq 2052 "$__TLS_S_CVSCHEME" "the server's signature scheme"
 net.tls.verify; assert_eq 0 $? "$TLS_ERROR"

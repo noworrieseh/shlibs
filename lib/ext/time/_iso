@@ -2,7 +2,7 @@ shlibs.import str.isint str.isdigit shlibs.isvarname shlibs.retvar
 
 # Internal helpers for the shlibs-owned time syntax used by ext.time.parse and ext.time.parse_iso.
 # The tools never see this text: the shell validates it, then hands plain numeric fields to each
-# ext.TOOL.parse provider.  None of these names is public.
+# ext.tool.TOOL.parse provider.  None of these names is public.
 
 # __ext_time_iso_dim YEAR MONTH   put the month length in __ext_time_iso_dim_v; status 1 for a bad month.
 # YEAR and MONTH reach here as normalized integers (no leading zeros).

@@ -1,0 +1,120 @@
+shlibs.import cmd.mktemp
+
+# ext.tool.python3.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR   start a python3 relay that listens on
+# 127.0.0.1:0 and connects to HOST:PORT, through an HTTP CONNECT proxy when PROXYHOST is set, and put its
+# pid and chosen port in PIDVAR and PORTVAR.  It writes the port on stdout as its first line, which this
+# function reads from a temporary file.  The caller owns the process.
+#
+# Status 0 when it is listening; 1 when python3 is missing; 2 for a wrong argument count; 3 when python3
+# ran but did not report a port.  The topic function has checked the arguments.
+__ext_tool_python3_forward() {
+    local __epf_out __epf_code __epf_pid __epf_port __epf_i __epf_ln
+    [ $# -eq 6 ] || return 2
+    eval "$5="; eval "$6="
+    command -v python3 >/dev/null 2>&1 || return 1
+    cmd.mktemp --var __epf_out shlibs-python.XXXXXX || return 3
+
+    __epf_code='
+import sys, socket, threading
+
+host, port = sys.argv[1], int(sys.argv[2])
+proxy_host, proxy_port = sys.argv[3], sys.argv[4]
+
+def upstream():
+    if proxy_host:
+        s = socket.create_connection((proxy_host, int(proxy_port)), 10)
+        req = ("CONNECT " + host + ":" + str(port) + " HTTP/1.1\r\n" +
+               "Host: " + host + ":" + str(port) + "\r\n\r\n").encode("ascii", "ignore")
+        s.sendall(req)
+        data = b""
+        while b"\r\n\r\n" not in data:
+            chunk = s.recv(4096)
+            if not chunk:
+                s.close()
+                return None, b""
+            data += chunk
+        head, extra = data.split(b"\r\n\r\n", 1)
+        if b" 2" not in head.split(b"\r\n", 1)[0]:
+            s.close()
+            return None, b""
+        return s, extra
+    return socket.create_connection((host, port), 10), b""
+
+def pump(src, dst):
+    try:
+        while True:
+            data = src.recv(65536)
+            if not data:
+                break
+            dst.sendall(data)
+    except OSError:
+        pass
+    finally:
+        try:
+            dst.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
+def handle(client):
+    up, extra = upstream()
+    if up is None:
+        client.close()
+        return
+    try:
+        if extra:
+            client.sendall(extra)
+        a = threading.Thread(target=pump, args=(client, up))
+        b = threading.Thread(target=pump, args=(up, client))
+        a.start()
+        b.start()
+        a.join()
+        b.join()
+    finally:
+        try:
+            client.close()
+        except OSError:
+            pass
+        try:
+            up.close()
+        except OSError:
+            pass
+
+listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+listener.bind(("127.0.0.1", 0))
+listener.listen(16)
+print(listener.getsockname()[1], flush=True)
+while True:
+    try:
+        client, _ = listener.accept()
+    except OSError:
+        break
+    handle(client)
+'
+    python3 -I -c "$__epf_code" "$1" "$2" "$3" "$4" >"$__epf_out" 2>&1 &
+    __epf_pid=$!
+
+    __epf_port= __epf_i=0
+    while [ $__epf_i -lt 200 ]; do
+        if [ -s "$__epf_out" ]; then
+            while IFS= read -r __epf_ln; do
+                [ -n "$__epf_port" ] && break
+                case $__epf_ln in
+                    ''|*[!0123456789]*) ;;
+                    *) __epf_port=$__epf_ln ;;
+                esac
+            done <"$__epf_out"
+        fi
+        [ -n "$__epf_port" ] && break
+        sleep 0.01
+        __epf_i=$((__epf_i + 1))
+    done
+    rm -f "$__epf_out"
+    if [ -z "$__epf_port" ]; then
+        kill "$__epf_pid" 2>/dev/null
+        wait "$__epf_pid" 2>/dev/null
+        return 3
+    fi
+    eval "$5=\$__epf_pid"
+    eval "$6=\$__epf_port"
+}

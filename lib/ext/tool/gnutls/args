@@ -1,0 +1,50 @@
+shlibs.import ext.tool.gnutls.add ext.tcp.avail
+
+shlibs.setting ext.tcp.forward 'socat ncat python3' 'the local relay order: any subset or permutation of socat, ncat and python3'
+
+# __ext_tool_gnutls_args [-k] [-C CAFILE] [-x PROXY] [-s SESSFILE] HOST PORT   check the TLS options and build the
+# words for _client in __ext_tool_gnutls_a, each in single quotes, so that `eval "set -- $__ext_tool_gnutls_a"`
+# gives them back.  The first word is the caller's ext.tcp.forward order: a shell setting is not inherited
+# by the _client child, so it is passed as an internal argument and assigned there.  Not a public function:
+# the helper of ext.tool.gnutls.exchange, exchangebg and connect.
+#
+#   -k       no certificate check (gnutls-cli --insecure)
+#   -C       a CA file (--x509cafile)
+#   -x       an HTTP proxy as HOST:PORT; gnutls-cli has no proxy option, so _client uses ext.tcp.forward
+#            for a local relay and connects to that, checking the name of the real HOST
+#   -s       a session file for a client that cannot check the host name: gnutls-cli can, so the file is
+#            only removed; it is not created, and the caller's own name check is skipped
+#
+# Status 0; 1 when -x is given but no TCP forwarder is installed or the proxy is not HOST:PORT (cannot
+# answer, so the next provider can try); 2 for a bad option, argument or count (no process is started).
+__ext_tool_gnutls_args() {
+    local __ega_k=0 __ega_ca= __ega_x= __ega_s= __ega_ph= __ega_pp=
+    __ext_tool_gnutls_a=
+    __ext_tool_gnutls_add "${SHLIBS_CFG_ext_tcp_forward-}"
+    while :; do
+        case ${1-} in
+            -k) __ega_k=1; shift ;;
+            -C) [ $# -ge 2 ] || return 2; __ega_ca=$2; shift 2 ;;
+            -x) [ $# -ge 2 ] || return 2; __ega_x=$2; shift 2 ;;
+            -s) [ $# -ge 2 ] || return 2; __ega_s=$2; shift 2 ;;
+            -?*) return 2 ;;
+            *) break ;;
+        esac
+    done
+    [ $# -eq 2 ] || return 2
+    [ -n "$1" ] && [ -n "$2" ] || return 2
+    if [ -n "$__ega_x" ]; then
+        __ega_ph=${__ega_x%:*}
+        __ega_pp=${__ega_x##*:}
+        case $__ega_ph in \[*\]) __ega_ph=${__ega_ph#\[}; __ega_ph=${__ega_ph%\]} ;; esac
+        [ -n "$__ega_ph" ] && [ -n "$__ega_pp" ] || return 1
+        case $__ega_pp in *[!0123456789]*) return 1 ;; esac
+        ext.tcp.avail -F || return 1
+    fi
+    [ "$__ega_k" = 0 ] || __ext_tool_gnutls_add -k
+    if [ -n "$__ega_ca" ]; then __ext_tool_gnutls_add -C; __ext_tool_gnutls_add "$__ega_ca"; fi
+    if [ -n "$__ega_x" ]; then __ext_tool_gnutls_add -x; __ext_tool_gnutls_add "$__ega_x"; fi
+    if [ -n "$__ega_s" ]; then __ext_tool_gnutls_add -s; __ext_tool_gnutls_add "$__ega_s"; fi
+    __ext_tool_gnutls_add "$1"
+    __ext_tool_gnutls_add "$2"
+}

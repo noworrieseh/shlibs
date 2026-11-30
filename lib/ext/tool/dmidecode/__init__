@@ -1,0 +1,12 @@
+# ext.tool.dmidecode: system information from the dmidecode command.
+#
+#   ext.tool.dmidecode.avail             status 0 when dmidecode is available
+#   ext.tool.dmidecode.FIELD [OUTVAR]    a system-information fact (see __aliases__)
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.dmidecode.avail
+shlibs.import ext.tool.dmidecode._dmidecode
+shlibs.aliases ext.tool.dmidecode
+
+shlibs.log "Done"

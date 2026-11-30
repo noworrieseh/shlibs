@@ -1,0 +1,15 @@
+
+# ext.tool.cat.cat [-x] FILE...   `cat -- FILE...`; `-` is standard input.  With -x this REPLACES the calling (sub)shell with the cat (see
+# ext.fs.cat).  The topic function has checked the arguments.
+#
+# Status 0; 1 when cat is missing (and no exec); 2 for no FILE; 3 when cat ran and failed.
+__ext_tool_cat_cat() {
+    command -v cat >/dev/null 2>&1 || return 1
+    if [ "${1:-}" = -x ]; then
+        shift
+        [ $# -ge 1 ] || return 2
+        exec cat -- "$@"
+    fi
+    [ $# -ge 1 ] || return 2
+    command cat -- "$@" || return 3
+}

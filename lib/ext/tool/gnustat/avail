@@ -1,0 +1,10 @@
+
+# ext.tool.gnustat.avail   status 0 when stat takes GNU formats (`stat -c`), 1 when it is missing or is the BSD stat.  The probe runs once
+# and is remembered; a missing stat is looked for on every call and starts no process.
+__ext_tool_gnustat_avail() {
+    command -v stat >/dev/null 2>&1 || return 1
+    if [ -z "${__ext_tool_gnustat_v:-}" ]; then
+        if command stat -c '%s' /dev/null >/dev/null 2>&1; then __ext_tool_gnustat_v=yes; else __ext_tool_gnustat_v=no; fi
+    fi
+    [ "$__ext_tool_gnustat_v" = yes ]
+}

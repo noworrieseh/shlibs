@@ -1,0 +1,16 @@
+shlibs.import shlibs.retvar
+
+# ext.tool.procfs.cpus OUTVAR   OUTVAR gets the number of "processor" lines in /proc/cpuinfo.  The shell reads the file
+# itself, so no process is started.
+#
+# Status 0; 1 when the file cannot be read or has no such line (OUTVAR cleared); 2 for a wrong argument count.
+__ext_tool_procfs_cpus() {
+    [ $# -eq 1 ] || return 2
+    local __epc_n=0 __epc_l
+    [ -r /proc/cpuinfo ] || { eval "$1="; return 1; }
+    while IFS= read -r __epc_l || [ -n "$__epc_l" ]; do
+        case $__epc_l in processor*) __epc_n=$((__epc_n + 1)) ;; esac
+    done < /proc/cpuinfo
+    [ "$__epc_n" -gt 0 ] || { eval "$1="; return 1; }
+    shlibs.retvar "$1" "$__epc_n"
+}

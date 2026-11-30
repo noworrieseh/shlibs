@@ -1,0 +1,4 @@
+
+# One file fact per public name; _stat holds the BSD format for each.
+STATFIELD = size mtime atime ctime mode owner_id gid nlink
+ext.tool.bsdstat.{STATFIELD} ext.tool.bsdstat._stat __ext_tool_bsdstat_stat_field {STATFIELD}

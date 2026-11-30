@@ -1,6 +1,6 @@
 shlibs.import ext.try ext.order shlibs.isvarname
-shlibs.import ext.openssl.avail ext.openssl.exchangebg
-shlibs.import ext.gnutls.avail ext.gnutls.exchangebg
+shlibs.import ext.tool.openssl.avail ext.tool.openssl.exchangebg
+shlibs.import ext.tool.gnutls.avail ext.tool.gnutls.exchangebg
 
 shlibs.setting ext.tls 'openssl gnutls' 'the TLS client order: any subset or permutation of openssl and gnutls'
 

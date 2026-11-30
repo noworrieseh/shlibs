@@ -1,0 +1,11 @@
+# ext.tool.cp: the external cp command.
+#
+#   ext.tool.cp.avail          status 0 when cp is available
+#   ext.tool.cp.fscopy
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.cp.avail
+shlibs.import ext.tool.cp.fscopy
+
+shlibs.log "Done"

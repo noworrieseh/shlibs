@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.nc.avail ext.ncat.avail ext.socat.avail ext.python3.avail
+shlibs.import ext.tool.nc.avail ext.tool.ncat.avail ext.tool.socat.avail ext.tool.python3.avail
 
 shlibs.setting ext.tcp.connect 'nc socat ncat' 'the TCP connector order: any subset or permutation of nc, ncat and socat'
 shlibs.setting ext.tcp.forward 'socat ncat python3' 'the local relay order: any subset or permutation of socat, ncat and python3'
@@ -8,7 +8,7 @@ shlibs.setting ext.tcp.forward 'socat ncat python3' 'the local relay order: any 
 # Prints nothing and starts no process.  Without -F the tools are exactly the setting ext.tcp.connect
 # (SHLIBS_CFG_ext_tcp_connect), nc, socat, ncat by default; -F uses ext.tcp.forward
 # (SHLIBS_CFG_ext_tcp_forward), socat, ncat, python3 by default.  ext.order checks that each name in
-# the setting has an ext.TOOL.avail provider; no other list is used.  -H changes nothing here; it is
+# the setting has an ext.tool.TOOL.avail provider; no other list is used.  -H changes nothing here; it is
 # accepted so a caller can pass the same options as to ext.tcp.connect.  Status 2 for a bad option
 # (-T included), setting or extra argument.
 __ext_tcp_avail() {

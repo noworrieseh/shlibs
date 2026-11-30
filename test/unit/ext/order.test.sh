@@ -1,6 +1,6 @@
 # import: ext.order
-# import: ext.openssl.avail
-# import: ext.gnutls.avail
+# import: ext.tool.openssl.avail
+# import: ext.tool.gnutls.avail
 
 test_a_valid_order_is_returned() {
     ext.order 'gnutls openssl' 'openssl gnutls' v

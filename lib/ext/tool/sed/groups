@@ -1,0 +1,48 @@
+shlibs.import shlibs.printf shlibs.retvar
+shlibs.printf __ext_tool_sed_groups_D '\001'     # the s delimiter
+shlibs.printf __ext_tool_sed_groups_RS '\036'
+shlibs.printf __ext_tool_sed_groups_US '\037'
+
+# ext.tool.sed.groups ERE TEXT OUTVAR   OUTVAR gets the whole leftmost match and its capture groups 1 to 9, as fields
+# separated by the byte \037 (field 0 is the whole match, a group that took part in no match is empty), from
+# `sed -E`.  TEXT is one line and does not hold the bytes \001, \036 or \037; ERE does not hold \001.
+#
+# sed must be told how many groups to print.  The number of ( in ERE is an upper bound (some are escaped or in
+# brackets), so it is lowered until sed accepts the \N references.  POSIX sed knows \1 to \9, so at most nine
+# groups come back.
+#
+# Status 0 for a match; 1 when sed is missing (OUTVAR cleared); 2 for an ERE sed does not take (OUTVAR cleared);
+# 3 for no match (OUTVAR cleared).
+__ext_tool_sed_groups() {
+    [ $# -eq 3 ] || return 2
+    local __esg_g=0 __esg_t=$1 __esg_i __esg_rep __esg_o
+    command -v sed >/dev/null 2>&1 || { eval "$3="; return 1; }
+    while :; do
+        case $__esg_t in
+            *'('*) __esg_t=${__esg_t#*'('}; __esg_g=$((__esg_g + 1)) ;;
+            *) break ;;
+        esac
+    done
+    [ "$__esg_g" -le 9 ] || __esg_g=9
+    while :; do
+        __esg_rep="${__ext_tool_sed_groups_RS}&"
+        __esg_i=1
+        while [ "$__esg_i" -le "$__esg_g" ]; do
+            __esg_rep="$__esg_rep$__ext_tool_sed_groups_US\\$__esg_i"
+            __esg_i=$((__esg_i + 1))
+        done
+        __esg_rep=$__esg_rep$__ext_tool_sed_groups_RS
+        if __esg_o=$(printf '%s\n' "$2" | sed -E "s${__ext_tool_sed_groups_D}$1${__ext_tool_sed_groups_D}${__esg_rep}${__ext_tool_sed_groups_D}" 2>/dev/null); then
+            break
+        fi
+        [ "$__esg_g" -gt 0 ] || { eval "$3="; return 2; }
+        __esg_g=$((__esg_g - 1))
+    done
+    case $__esg_o in
+        *"$__ext_tool_sed_groups_RS"*"$__ext_tool_sed_groups_RS"*) ;;
+        *) eval "$3="; return 3 ;;
+    esac
+    __esg_o=${__esg_o#*"$__ext_tool_sed_groups_RS"}
+    __esg_o=${__esg_o%%"$__ext_tool_sed_groups_RS"*}
+    shlibs.retvar "$3" "$__esg_o" raw
+}

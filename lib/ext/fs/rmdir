@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.rmdir.avail ext.rmdir.rmdir
-shlibs.import ext.perl.avail ext.perl.rmdir
-shlibs.import ext.python3.avail ext.python3.rmdir
+shlibs.import ext.tool.rmdir.avail ext.tool.rmdir.rmdir
+shlibs.import ext.tool.perl.avail ext.tool.perl.rmdir
+shlibs.import ext.tool.python3.avail ext.tool.python3.rmdir
 
 shlibs.setting ext.fs.rmdir 'rmdir perl python3' 'the tool order for ext.fs.rmdir'
 

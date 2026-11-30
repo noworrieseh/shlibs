@@ -65,7 +65,7 @@ test_errors() {
 # -T shell: one kept connection, its certificate checked in the background
 test_bash_tls_one_connection() {
     [ "$TEST_SHELL" = bash ] && have_openssl || return 0
-    make_certs && https_server leaf.pem leaf.key || { fail 'no https server'; return; }
+    make_certs && https_server leaf.pem leaf.key || { [ -n "${__T_SKIP:-}" ] || fail 'no https server'; return; }
     net.http.client.crawl -l 0 -p -n -c 1 -P out "https://localhost:$HTTPS_PORT/site/sub/" -- -T shell -C ca.pem
     assert_eq 0 $? "$HTTP_CRAWL_FAILED failed"
     assert_eq 'robots.txt sub/deep.html sub/deeper.txt sub/index.html ' "$(files out)" "moved into place after the check"
@@ -73,7 +73,7 @@ test_bash_tls_one_connection() {
 }
 test_bash_tls_bad_certificate() {
     [ "$TEST_SHELL" = bash ] && have_openssl || return 0
-    make_certs && https_server leaf.pem leaf.key || { fail 'no https server'; return; }
+    make_certs && https_server leaf.pem leaf.key || { [ -n "${__T_SKIP:-}" ] || fail 'no https server'; return; }
     run "net.http.client.crawl -l 0 -p -v t -P out 'https://localhost:$HTTPS_PORT/site/sub/' -- -T shell -C other.pem"
     assert_eq 1 "$RC"; assert_contains "$ERR" 'nothing from the connection is saved'
     assert_eq '' "$(files out)" "no file kept"
@@ -83,7 +83,7 @@ test_bash_tls_bad_certificate() {
 # is per CA bundle): a good crawl, then the same server with a CA that did not sign it
 test_bash_tls_checked_chain_is_per_ca() {
     [ "$TEST_SHELL" = bash ] && have_openssl || return 0
-    make_certs && https_server leaf.pem leaf.key || { fail 'no https server'; return; }
+    make_certs && https_server leaf.pem leaf.key || { [ -n "${__T_SKIP:-}" ] || fail 'no https server'; return; }
     net.http.client.crawl -l 0 -p -P good "https://localhost:$HTTPS_PORT/site/sub/" -- -T shell -C ca.pem
     assert_eq 0 $? "$HTTP_CRAWL_FAILED failed"
     net.http.client.crawl -l 0 -p -P bad "https://localhost:$HTTPS_PORT/site/sub/" -- -T shell -C other.pem 2>/dev/null

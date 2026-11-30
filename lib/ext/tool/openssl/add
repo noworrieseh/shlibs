@@ -1,0 +1,8 @@
+shlibs.import str.squote
+
+# __ext_tool_openssl_add WORD   append WORD, in single quotes, to __ext_tool_openssl_a.  Not a public function: a helper of
+# __ext_tool_openssl_args.
+__ext_tool_openssl_add() {
+    str.squote "$1" __ext_tool_openssl_q
+    __ext_tool_openssl_a="$__ext_tool_openssl_a $__ext_tool_openssl_q"
+}

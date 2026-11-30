@@ -1,0 +1,11 @@
+# ext.tool.rmdir: the external rmdir command.
+#
+#   ext.tool.rmdir.avail          status 0 when rmdir is available
+#   ext.tool.rmdir.rmdir
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.rmdir.avail
+shlibs.import ext.tool.rmdir.rmdir
+
+shlibs.log "Done"

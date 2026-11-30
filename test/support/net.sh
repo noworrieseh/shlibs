@@ -4,10 +4,17 @@
 #                             MODE: exchange, delayed_response, read_exact, stall, capture_request
 #                             (the request is then in $NET_CAPTURE)
 #   http_server               start test/support/http_server.py, port in HTTP_PORT
-#   https_server CERT KEY     the same over TLS 1.3, keep-alive, port in HTTPS_PORT
+#   https_server CERT KEY     the same over TLS 1.3 (skipped where python3 has no TLS 1.3), keep-alive, port in HTTPS_PORT
 #   servers_stop              stop them (call it from teardown)
 
 net_have_python() { command -v python3 >/dev/null 2>&1; }
+
+# net_have_tls13: status 0 when python3's ssl can serve TLS 1.3.  These servers and the shell TLS engine
+# speak TLS 1.3; python3 linked against an older OpenSSL/LibreSSL cannot set that minimum version.
+net_have_tls13() {
+    net_have_python || return 1
+    python3 -c 'import ssl; c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.minimum_version = ssl.TLSVersion.TLSv1_3' >/dev/null 2>&1
+}
 
 net_fixture() {
     NET_PORTFILE=$TEST_DIR/net.port
@@ -46,8 +53,13 @@ http_server() {
     return 1
 }
 
-# https_server CERT KEY: test/support/http_server.py over TLS 1.3 with keep-alive, port in HTTPS_PORT
+# https_server CERT KEY: test/support/http_server.py over TLS 1.3 with keep-alive, port in HTTPS_PORT;
+# skipped when python3's ssl cannot do TLS 1.3
 https_server() {
+    if ! net_have_tls13; then
+        skip_on "$TEST_SHELL" "python3's ssl has no TLS 1.3"
+        return 1
+    fi
     HTTPS_PORTFILE=$TEST_DIR/https.port
     rm -f "$HTTPS_PORTFILE"
     python3 -u "$TEST_ROOT/test/support/http_server.py" --tls "$1" "$2" >"$HTTPS_PORTFILE" 2>/dev/null &

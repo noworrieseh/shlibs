@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
-shlibs.import ext.readlink.avail ext.readlink.readlink
-shlibs.import ext.perl.avail ext.perl.readlink
-shlibs.import ext.python3.avail ext.python3.readlink
+shlibs.import ext.tool.readlink.avail ext.tool.readlink.readlink
+shlibs.import ext.tool.perl.avail ext.tool.perl.readlink
+shlibs.import ext.tool.python3.avail ext.tool.python3.readlink
 
 shlibs.setting ext.fs.readlink 'readlink perl python3' 'the tool order for ext.fs.readlink'
 

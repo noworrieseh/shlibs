@@ -1,4 +1,0 @@
-
-# System-information questions system_profiler can answer on macOS.
-FIELD = bios_vendor bios_version bios_revision firmware_revision system_manufacturer system_product_name system_version system_serial_number system_uuid baseboard_manufacturer baseboard_serial_number chassis_manufacturer chassis_type chassis_serial_number processor_version processor_frequency
-ext.system_profiler.{FIELD} ext.system_profiler._dmi __ext_system_profiler_dmi {FIELD}

@@ -1,0 +1,19 @@
+shlibs.import str.isdigit
+
+# ext.tool.perl.now_micro [OUTVAR]   microseconds since the epoch from perl's Time::HiRes, in OUTVAR or
+# printed.  One process per call.  Time::HiRes has been a core module since perl 5.8, so no install
+# is needed.  The value (about 1.8e15) is below 2**53, so the double arithmetic is exact to the
+# microsecond.
+# Status 0; 1 when perl is missing, fails, or prints something that is not a whole number (OUTVAR is
+# then empty and nothing is printed); 2 for a bad OUTVAR name.
+__ext_tool_perl_now_micro() {
+    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    local __epnu_v
+    if __epnu_v=$(perl -MTime::HiRes=time -e 'printf "%d", time * 1000000' 2>/dev/null) \
+            && str.isdigit "$__epnu_v"; then
+        shlibs.retvar "$1" "$__epnu_v"
+    else
+        [ -z "$1" ] || eval "$1="
+        return 1
+    fi
+}

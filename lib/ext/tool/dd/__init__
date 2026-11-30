@@ -1,0 +1,13 @@
+# ext.tool.dd: reading an exact number of bytes from a descriptor or a file with the external dd command.
+#   ext.tool.dd.avail                                      status 0 when dd is on PATH
+#   ext.tool.dd.read FILE OFFSET LIMIT COUNT [OUTVAR]      one read of at most COUNT bytes as decimal numbers
+#   ext.tool.dd.copy COUNT GOTVAR                          one read of at most COUNT bytes, raw, to stdout
+# The topic library is ext.bytes, which checks the arguments and calls these.
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.dd.avail
+shlibs.import ext.tool.dd.read
+shlibs.import ext.tool.dd.copy
+
+shlibs.log "Done"

@@ -1,6 +1,6 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.openssl.avail ext.openssl.watch
-shlibs.import ext.gnutls.avail ext.gnutls.watch
+shlibs.import ext.tool.openssl.avail ext.tool.openssl.watch
+shlibs.import ext.tool.gnutls.avail ext.tool.gnutls.watch
 
 shlibs.setting ext.tls 'openssl gnutls' 'the TLS client order: any subset or permutation of openssl and gnutls'
 

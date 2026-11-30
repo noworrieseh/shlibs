@@ -1,0 +1,13 @@
+
+# ext.tool.expr.lt A B   status 0 when A sorts before B in byte order (LC_ALL=C), 3 when it does not, 1 when expr is missing,
+# 2 when expr fails (neither answer).  The x in front keeps expr from reading the strings as numbers or operators.
+__ext_tool_expr_lt() {
+    [ $# -eq 2 ] || return 2
+    command -v expr >/dev/null 2>&1 || return 1
+    LC_ALL=C expr "x$1" \< "x$2" >/dev/null
+    case $? in
+        0) return 0 ;;
+        1) return 3 ;;
+    esac
+    return 2
+}

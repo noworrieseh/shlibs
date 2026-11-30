@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.touch.avail ext.touch.touch
-shlibs.import ext.perl.avail ext.perl.touch
-shlibs.import ext.python3.avail ext.python3.touch
+shlibs.import ext.tool.touch.avail ext.tool.touch.touch
+shlibs.import ext.tool.perl.avail ext.tool.perl.touch
+shlibs.import ext.tool.python3.avail ext.tool.python3.touch
 
 shlibs.setting ext.fs.touch 'touch perl python3' 'the tool order for ext.fs.touch'
 

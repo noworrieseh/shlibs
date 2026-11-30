@@ -1,0 +1,9 @@
+
+# ext.tool.python3.sleep SECONDS   wait for SECONDS (time.sleep, which takes fractions).  The topic function has checked the number.
+#
+# Status 0; 1 when python3 is missing; 2 for a wrong argument count; 3 when python3 ran and failed.
+__ext_tool_python3_sleep() {
+    [ $# -eq 1 ] || return 2
+    command -v python3 >/dev/null 2>&1 || return 1
+    command python3 -I -c 'import sys, time; time.sleep(float(sys.argv[1]))' "$1" || return 3
+}

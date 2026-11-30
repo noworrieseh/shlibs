@@ -1,0 +1,12 @@
+
+# ext.tool.python3.avail   status 0 when the external python3 interpreter can be found on PATH, 1 when it
+# cannot.  Prints nothing.  `command -v` is a builtin in every supported shell, so this starts no
+# process.
+#
+# It only looks the command up; it does not run it.  On macOS /usr/bin/python3 exists even without the
+# Command Line Tools (it is a stub that offers to install them and then fails), so this can say 0 for
+# a python3 that does not work.  ext.time.now_sec copes by moving on when ext.tool.python3.now_sec fails.
+__ext_tool_python3_avail() {
+    command -v python3 >/dev/null 2>&1 && return 0
+    return 1    # dash's `command -v` says 127 for a missing command
+}

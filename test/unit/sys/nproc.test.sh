@@ -30,7 +30,7 @@ test_no_method_gives_1_status_1() {
     nproc()   { return 1; }
     sysctl()  { return 1; }
     grep()    { return 1; }
-    __ext_procfs_avail() { return 1; }
+    __ext_tool_procfs_avail() { return 1; }
     mkdir -p "$TEST_DIR/bin"
     printf '#!/bin/sh\nexit 1\n' > "$TEST_DIR/bin/python3"
     chmod +x "$TEST_DIR/bin/python3"

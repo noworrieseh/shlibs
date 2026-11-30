@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
-shlibs.import ext.sysctl ext.ioreg ext.system_profiler ext.sysfs ext.dmidecode ext.kenv
+shlibs.import ext.tool.sysctl ext.tool.ioreg ext.tool.system_profiler ext.tool.sysfs ext.tool.dmidecode ext.tool.kenv
 
 # One setting per system-information question.  The default is the cheapest provider that can answer
 # that field: sysfs is read by the shell, sysctl and kenv are one process, system_profiler and

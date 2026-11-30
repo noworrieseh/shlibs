@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order shlibs.isvarname
-shlibs.import ext.socat.avail ext.socat.forward
-shlibs.import ext.ncat.avail ext.ncat.forward
-shlibs.import ext.python3.avail ext.python3.forward
+shlibs.import ext.tool.socat.avail ext.tool.socat.forward
+shlibs.import ext.tool.ncat.avail ext.tool.ncat.forward
+shlibs.import ext.tool.python3.avail ext.tool.python3.forward
 
 shlibs.setting ext.tcp.forward 'socat ncat python3' 'the local relay order: any subset or permutation of socat, ncat and python3'
 
@@ -9,7 +9,7 @@ shlibs.setting ext.tcp.forward 'socat ncat python3' 'the local relay order: any 
 # relays to HOST:PORT, through the HTTP proxy PROXY when -x is given, and put the listener's pid and chosen
 # port in PIDVAR and PORTVAR.  The caller owns the process: `kill "$PIDVAR"` ends the forwarder.  The tools are
 # exactly the setting ext.tcp.forward (SHLIBS_CFG_ext_tcp_forward), socat, ncat, python3 by default.
-# ext.order checks that each name in the setting has an ext.TOOL.avail provider; no other list is used.
+# ext.order checks that each name in the setting has an ext.tool.TOOL.avail provider; no other list is used.
 #
 # PROXY is HOST:PORT (an IPv6 host may be in []).  Without -x the listener connects straight to HOST:PORT.
 # Status 0 when the forwarder has started and is listening; 1 when a tool ran and failed; 2 for a bad

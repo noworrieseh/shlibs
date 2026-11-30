@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.find
+shlibs.import ext.tool.find
 
 shlibs.setting ext.fs.paths 'find' 'the provider order for listing paths below a directory'
 

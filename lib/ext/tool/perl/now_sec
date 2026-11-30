@@ -1,0 +1,16 @@
+shlibs.import str.isdigit
+
+# ext.tool.perl.now_sec [OUTVAR]   seconds since the epoch from perl's time(), in OUTVAR or printed.  One
+# process per call; the core `time` needs no module, so this works with a minimal perl.
+# Status 0; 1 when perl is missing, fails, or prints something that is not a whole number (OUTVAR is
+# then empty and nothing is printed); 2 for a bad OUTVAR name.
+__ext_tool_perl_now_sec() {
+    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    local __epns_v
+    if __epns_v=$(perl -e 'print time' 2>/dev/null) && str.isdigit "$__epns_v"; then
+        shlibs.retvar "$1" "$__epns_v"
+    else
+        [ -z "$1" ] || eval "$1="
+        return 1
+    fi
+}

@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.rm.avail ext.rm.remove
-shlibs.import ext.perl.avail ext.perl.remove
-shlibs.import ext.python3.avail ext.python3.remove
+shlibs.import ext.tool.rm.avail ext.tool.rm.remove
+shlibs.import ext.tool.perl.avail ext.tool.perl.remove
+shlibs.import ext.tool.python3.avail ext.tool.python3.remove
 
 shlibs.setting ext.fs.remove 'rm perl python3' 'the tool order for ext.fs.remove'
 

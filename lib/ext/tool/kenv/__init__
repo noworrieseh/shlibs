@@ -1,0 +1,12 @@
+# ext.tool.kenv: system information from the kenv command (FreeBSD).
+#
+#   ext.tool.kenv.avail                  status 0 when kenv is available
+#   ext.tool.kenv.FIELD [OUTVAR]         an SMBIOS fact (see __aliases__)
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.kenv.avail
+shlibs.import ext.tool.kenv._kenv
+shlibs.aliases ext.tool.kenv
+
+shlibs.log "Done"

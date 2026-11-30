@@ -79,7 +79,7 @@ test_errors() {
 # the shell TLS engine: one kept connection, its certificate checked in the background (-B)
 test_tls_one_connection() {
     [ "$TEST_SHELL" = bash ] && have_openssl || return 0
-    make_certs && https_server leaf.pem leaf.key || { fail 'no https server'; return; }
+    make_certs && https_server leaf.pem leaf.key || { [ -n "${__T_SKIP:-}" ] || fail 'no https server'; return; }
     net.http.requests.crawl -l 0 -p -n -c 1 -P out "https://localhost:$HTTPS_PORT/site/sub/" R -- -E shell -C ca.pem
     r failures; assert_eq 0 $? "$v"
     assert_eq 'robots.txt sub/deep.html sub/deeper.txt sub/index.html ' "$(files out)" "moved into place after the check"
@@ -88,7 +88,7 @@ test_tls_one_connection() {
 }
 test_tls_bad_certificate() {
     [ "$TEST_SHELL" = bash ] && have_openssl || return 0
-    make_certs && https_server leaf.pem leaf.key || { fail 'no https server'; return; }
+    make_certs && https_server leaf.pem leaf.key || { [ -n "${__T_SKIP:-}" ] || fail 'no https server'; return; }
     run "net.http.requests.crawl -l 0 -p -v t -P out 'https://localhost:$HTTPS_PORT/site/sub/' R -- -E shell -C other.pem"
     assert_eq 1 "$RC"; assert_contains "$ERR" 'nothing from the connection is saved'
     assert_eq '' "$(files out)" "no file kept"

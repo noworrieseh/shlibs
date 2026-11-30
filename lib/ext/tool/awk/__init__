@@ -1,0 +1,13 @@
+# ext.tool.awk: the external awk command.  Each function has the name of its topic function in ext.text.
+#
+#   ext.tool.awk.avail          status 0 when awk is on PATH
+#   ext.tool.awk.match
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.awk.avail
+shlibs.import ext.tool.awk.match
+shlibs.import ext.tool.awk.lt
+shlibs.import ext.tool.awk.case
+
+shlibs.log "Done"

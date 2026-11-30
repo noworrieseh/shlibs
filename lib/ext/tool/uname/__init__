@@ -1,0 +1,13 @@
+# ext.tool.uname: the external uname command.  Public names answer a question (ext.tool.uname.system_name,
+# ext.tool.uname.machine, ...); only _uname knows the uname flag for each one (see __aliases__).
+#
+#   ext.tool.uname.avail                  status 0 when uname is available
+#   ext.tool.uname.FIELD [OUTVAR]         a uname fact (see __aliases__)
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.uname.avail
+shlibs.import ext.tool.uname._uname
+shlibs.aliases ext.tool.uname
+
+shlibs.log "Done"

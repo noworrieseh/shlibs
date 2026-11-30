@@ -1,0 +1,9 @@
+
+# ext.tool.ps.exists PID   status 0 when `ps -p PID` finds the process, whoever owns it.  The topic function has checked PID.
+#
+# Status 0; 1 when ps is missing; 2 for a wrong argument count; 3 when ps ran and there is no such process.
+__ext_tool_ps_exists() {
+    [ $# -eq 1 ] || return 2
+    command -v ps >/dev/null 2>&1 || return 1
+    command ps -p "$1" >/dev/null 2>&1 || return 3
+}

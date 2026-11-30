@@ -1,6 +1,6 @@
 shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
-shlibs.import ext.ps.avail ext.ps.comm
-shlibs.import ext.procfs.avail ext.procfs.comm
+shlibs.import ext.tool.ps.avail ext.tool.ps.comm
+shlibs.import ext.tool.procfs.avail ext.tool.procfs.comm
 
 shlibs.setting ext.proc.comm 'procfs ps' 'the tool order for ext.proc.comm'
 

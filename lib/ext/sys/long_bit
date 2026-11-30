@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
-shlibs.import ext.getconf.avail ext.getconf.long_bit ext.python3.avail ext.python3.long_bit
+shlibs.import ext.tool.getconf.avail ext.tool.getconf.long_bit ext.tool.python3.avail ext.tool.python3.long_bit
 
 shlibs.setting ext.sys.long_bit 'getconf python3' 'the provider order for LONG_BIT'
 

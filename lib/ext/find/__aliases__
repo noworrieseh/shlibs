@@ -1,3 +1,0 @@
-
-# The one question this tool answers: the paths below a directory.  _find knows the find options.
-ext.find.paths ext.find._find __ext_find_paths

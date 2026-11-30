@@ -43,7 +43,7 @@ test_bad_arguments() { assert_rc 2 "net.tls.openssl a 1 req"; assert_rc 2 "net.t
 # 127.0.0.1) and a leaf for another name (o.pem, other.test) on a second server
 need_https() {
     have_openssl_server && net_have_python && make_certs || { skip_on "$TEST_SHELL" "openssl and python3 are needed" && return 0; }
-    https_server leaf.pem leaf.key || { fail 'no https server'; return 0; }
+    https_server leaf.pem leaf.key || { [ -n "${__T_SKIP:-}" ] || fail 'no https server'; return 0; }
     P1=$HTTPS_PORT
     printf 'GET /final HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >req2
     return 1
@@ -94,29 +94,29 @@ test_connect_time_limit() {
 # -ignore_unexpected_eof, which this OpenSSL needs for the test server
 test_hostcheck_in_shell() {
     need_https && return 0
-    case $(openssl s_client -help 2>&1) in *-ignore_unexpected_eof*) __ext_openssl_caps=:eof: ;; *) __ext_openssl_caps=: ;; esac
+    case $(openssl s_client -help 2>&1) in *-ignore_unexpected_eof*) __ext_tool_openssl_caps=:eof: ;; *) __ext_tool_openssl_caps=: ;; esac
     net.tls.openssl -C ca.pem -e err localhost "$P1" req2 resp2; assert_eq 0 $? "$err"; assert_eq final "$(body)"
     net.tls.openssl -C ca.pem -e err 127.0.0.1 "$P1" req2 resp2; assert_eq 0 $? "an IP address: $err"
-    other_server || { fail 'no second server'; __ext_openssl_caps=; return; }
+    other_server || { fail 'no second server'; __ext_tool_openssl_caps=; return; }
     net.tls.openssl -C ca.pem -e err localhost "$P2" req2 resp2; assert_eq 1 $?
     assert_eq 'certificate verification failed: certificate hostname does not match' "$err"
     assert_eq '' "$(cat resp2)" "nothing kept from a connection to the wrong host"
     net.tls.openssl -C other.pem -e err localhost "$P1" req2 resp2; assert_eq 1 $? "the chain is still s_client's to check"
     other_stop
-    __ext_openssl_caps=
+    __ext_tool_openssl_caps=
 }
 # macOS's /usr/bin/openssl is LibreSSL: no -verify_hostname, and no check at all without -verify
 test_libressl() {
     case $(/usr/bin/openssl version 2>/dev/null) in LibreSSL*) ;; *) skip_on "$TEST_SHELL" "/usr/bin/openssl is not LibreSSL" && return 0 ;; esac
     need_https && return 0
     other_server || { fail 'no second server'; return; }
-    __t_path=$PATH; PATH=/usr/bin:$PATH; __ext_openssl_caps=
+    __t_path=$PATH; PATH=/usr/bin:$PATH; __ext_tool_openssl_caps=
     net.tls.openssl -C ca.pem -e err localhost "$P1" req2 resp2; assert_eq 0 $? "$err"; assert_eq final "$(body)"
     net.tls.openssl -C other.pem -e err localhost "$P1" req2 resp2; assert_eq 1 $? "the wrong CA"
     assert_contains "$err" 'certificate verification failed: '
     net.tls.openssl -C ca.pem -e err localhost "$P2" req2 resp2; assert_eq 1 $? "the wrong host"
     assert_eq 'certificate verification failed: certificate hostname does not match' "$err"
-    PATH=$__t_path; __ext_openssl_caps=
+    PATH=$__t_path; __ext_tool_openssl_caps=
     other_stop
 }
 

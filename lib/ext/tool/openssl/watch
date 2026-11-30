@@ -1,0 +1,18 @@
+
+# ext.tool.openssl.watch SECONDS PREFIX FLAGFILE PID   REPLACES the calling (sub)shell with a sh that waits SECONDS and then looks at
+# PREFIX.err, the stderr of a TLS connection opened by ext.tls.connect: when it shows no sign of a handshake it creates
+# FLAGFILE and kills PID, the helper that holds the connection; when it does show one it does nothing.  Both clients'
+# signs are accepted ("depth=", "verify return:" or "verify error:" from s_client, "Certificate type:", "Handshake was
+# completed" or "Fatal error" from gnutls-cli's log), because ext.tls.watch cannot tell which tool opened the connection.
+# Run it as `( ext.tls.watch S P F PID ) >/dev/null 2>&1 &`.  FLAGFILE.sleep holds the sleep's id while it waits (as
+# ext.proc.watchdog does).  The topic function has checked the arguments.
+#
+# Status 1 (and no exec) when sh is missing; 2 for an argument count other than four.
+__ext_tool_openssl_watch() {
+    [ $# -eq 4 ] || return 2
+    command -v sh >/dev/null 2>&1 || return 1
+    exec sh -c 'sleep "$1" & echo "$!" >"$3.sleep"; wait "$!"; rm -f "$3.sleep"
+        grep -q -e "^depth=" -e "^verify return:" -e "^verify error:" -e "^- Certificate type:" -e "^- Handshake was completed" -e "^\*\*\* Fatal error" "$2.err" 2>/dev/null && exit 0
+        : >"$3"; kill "$4" 2>/dev/null' \
+        shlibs-ext-handshakewatch "$1" "$2" "$3" "$4"
+}

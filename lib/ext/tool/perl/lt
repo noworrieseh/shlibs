@@ -1,0 +1,13 @@
+
+# ext.tool.perl.lt A B   status 0 when A sorts before B in byte order, 3 when it does not, 1 when perl is missing, 2 when
+# perl fails (neither answer).
+__ext_tool_perl_lt() {
+    [ $# -eq 2 ] || return 2
+    command -v perl >/dev/null 2>&1 || return 1
+    command perl -e 'exit($ARGV[0] lt $ARGV[1] ? 0 : 1)' -- "$1" "$2" 2>/dev/null
+    case $? in
+        0) return 0 ;;
+        1) return 3 ;;
+    esac
+    return 2
+}

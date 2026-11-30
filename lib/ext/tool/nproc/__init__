@@ -1,0 +1,11 @@
+# ext.tool.nproc: the external nproc command.
+#
+#   ext.tool.nproc.avail          status 0 when nproc is available
+#   ext.tool.nproc.cpus
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.nproc.avail
+shlibs.import ext.tool.nproc.cpus
+
+shlibs.log "Done"

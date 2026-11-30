@@ -1,0 +1,24 @@
+shlibs.import shlibs.retvar
+
+# ext.tool.awk.match IGNORECASE ERE TEXT OUTVAR   OUTVAR gets the text of the leftmost, longest match of the POSIX extended
+# expression ERE in TEXT; IGNORECASE is 1 to compare lower-cased copies (the matched text is still TEXT's own).
+# TEXT and ERE reach awk through the environment, so awk reads no backslash escapes in them.
+#
+# Status 0 for a match; 1 when awk is missing (OUTVAR cleared); 2 for an ERE awk cannot compile (OUTVAR cleared);
+# 3 for no match (OUTVAR cleared).
+__ext_tool_awk_match() {
+    [ $# -eq 4 ] || return 2
+    local __eam_o __eam_rc
+    command -v awk >/dev/null 2>&1 || { eval "$4="; return 1; }
+    __eam_o=$(__RX_S=$3 __RX_RE=$2 __RX_I=$1 command awk 'BEGIN {
+        s = ENVIRON["__RX_S"]; re = ENVIRON["__RX_RE"]; t = s
+        if (ENVIRON["__RX_I"] == 1) { t = tolower(s); re = tolower(re) }
+        if (match(t, re)) { printf "%s.", substr(s, RSTART, RLENGTH); exit 0 }
+        printf "."; exit 1 }' 2>/dev/null)
+    __eam_rc=$?
+    case $__eam_rc in
+        0) shlibs.retvar "$4" "${__eam_o%.}" raw ;;
+        1) eval "$4="; return 3 ;;
+        *) eval "$4="; return 2 ;;
+    esac
+}

@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
-shlibs.import ext.od.avail ext.od.endian ext.hexdump.avail ext.hexdump.endian ext.perl.avail ext.perl.endian ext.python3.avail ext.python3.endian
+shlibs.import ext.tool.od.avail ext.tool.od.endian ext.tool.hexdump.avail ext.tool.hexdump.endian ext.tool.perl.avail ext.tool.perl.endian ext.tool.python3.avail ext.tool.python3.endian
 
 shlibs.setting ext.sys.endian 'od hexdump perl python3' 'the tool order for ext.sys.endian'
 

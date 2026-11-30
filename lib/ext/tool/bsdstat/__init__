@@ -1,0 +1,14 @@
+# ext.tool.bsdstat: stat with BSD formats (stat -f): macOS, FreeBSD.
+#
+#   ext.tool.bsdstat.avail               status 0 when bsdstat is available
+#   ext.tool.bsdstat.FIELD [OUTVAR]      one file fact (see __aliases__)
+#   ext.tool.bsdstat.file_info [-L] FILE [OUTVAR]  all fields from one stat process
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.bsdstat.avail
+shlibs.import ext.tool.bsdstat._stat
+shlibs.import ext.tool.bsdstat.file_info
+shlibs.aliases ext.tool.bsdstat
+
+shlibs.log "Done"

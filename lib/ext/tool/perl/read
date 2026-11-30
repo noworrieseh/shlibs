@@ -1,0 +1,27 @@
+shlibs.import shlibs.retvar
+
+# ext.tool.perl.read FILE OFFSET LIMIT COUNT [OUTVAR]   the same as ext.tool.dd.read with perl: one sysread of at most
+# COUNT bytes (one read(2), so nothing past them is taken from a pipe or socket) from standard input, or
+# from FILE starting at byte OFFSET, keeping at most LIMIT of them; decimal numbers one space apart.  The
+# arguments are checked by ext.bytes.read.  Any OFFSET works (dd answers only multiples of COUNT).  One
+# process, about 5 ms on macOS.
+#
+# Status 0; 1 when perl is missing or fails (OUTVAR is then empty); 2 for a wrong argument count.
+__ext_tool_perl_read() {
+    [ $# -ge 4 ] && [ $# -le 5 ] || return 2
+    local __epr_o=${5:-} __epr_s
+    if __epr_s=$(perl -e '
+        my ($f, $j, $l, $c) = @ARGV;
+        my $in;
+        if (length $f) { sysopen($in, $f, 0) or exit 3; sysseek($in, $j, 0) if length $j }
+        else { $in = \*STDIN }
+        defined(sysread($in, my $b, $c)) or exit 3;
+        $b = substr($b, 0, $l) if length $l;
+        print join(" ", unpack("C*", $b)), "\n";
+    ' -- "$1" "$2" "$3" "$4" 2>/dev/null); then
+        shlibs.retvar "$__epr_o" "$__epr_s"
+    else
+        [ -z "$__epr_o" ] || eval "$__epr_o="
+        return 1
+    fi
+}

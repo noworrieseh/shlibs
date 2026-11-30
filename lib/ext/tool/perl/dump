@@ -1,0 +1,27 @@
+shlibs.import shlibs.retvar
+
+# ext.tool.perl.dump FILE OFFSET LIMIT [OUTVAR]   the same as ext.tool.od.dump with perl: the bytes of FILE (standard
+# input when FILE is empty), from byte OFFSET on, at most LIMIT of them (each empty when not wanted), as
+# decimal numbers one space apart.  The arguments are checked by ext.bytes.dump.  perl seeks, so any
+# OFFSET is cheap.  One process, about 5 ms on macOS.
+#
+# Status 0; 1 when perl is missing or fails (OUTVAR is then empty); 2 for a wrong argument count.
+__ext_tool_perl_dump() {
+    [ $# -ge 3 ] && [ $# -le 4 ] || return 2
+    local __epd_o=${4:-} __epd_s
+    if __epd_s=$(perl -e '
+        my ($f, $j, $n) = @ARGV;
+        my $in;
+        if (length $f) { open($in, "<:raw", $f) or exit 3; seek($in, $j, 0) if length $j }
+        else { $in = \*STDIN; binmode $in }
+        my $b = "";
+        if (length $n) { defined(read($in, $b, $n)) or exit 3 }
+        else { local $/; $b = <$in>; $b = "" unless defined $b }
+        print join(" ", unpack("C*", $b)), "\n";
+    ' -- "$1" "$2" "$3" 2>/dev/null); then
+        shlibs.retvar "$__epd_o" "$__epd_s"
+    else
+        [ -z "$__epd_o" ] || eval "$__epd_o="
+        return 1
+    fi
+}

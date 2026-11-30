@@ -1,0 +1,15 @@
+# ext.tool.hexdump: bytes as decimal numbers from the external hexdump command.
+#   ext.tool.hexdump.avail                         status 0 when hexdump is on PATH
+#   ext.tool.hexdump.dump FILE OFFSET LIMIT [OUTVAR]   the bytes of a file or stdin as decimal numbers
+#   ext.tool.hexdump.random COUNT [OUTVAR]         random bytes from /dev/urandom
+#   ext.tool.hexdump.endian [OUTVAR]               little or big
+# The topic library is ext.bytes.
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.hexdump.avail
+shlibs.import ext.tool.hexdump.dump
+shlibs.import ext.tool.hexdump.random
+shlibs.import ext.tool.hexdump.endian
+
+shlibs.log "Done"

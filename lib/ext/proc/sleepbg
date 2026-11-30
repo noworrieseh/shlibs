@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order shlibs.isvarname
-shlibs.import ext.sleep.avail ext.sleep.sleepbg
-shlibs.import ext.perl.avail ext.perl.sleepbg
-shlibs.import ext.python3.avail ext.python3.sleepbg
+shlibs.import ext.tool.sleep.avail ext.tool.sleep.sleepbg
+shlibs.import ext.tool.perl.avail ext.tool.perl.sleepbg
+shlibs.import ext.tool.python3.avail ext.tool.python3.sleepbg
 
 shlibs.setting ext.proc.sleepbg 'sleep perl python3' 'the tool order for ext.proc.sleepbg'
 

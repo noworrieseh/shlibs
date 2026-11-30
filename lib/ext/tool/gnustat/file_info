@@ -1,0 +1,32 @@
+shlibs.import shlibs.isvarname shlibs.retvar
+
+# ext.tool.gnustat.file_info [-L] FILE OUTVAR   OUTVAR gets every field of FILE from one GNU stat process, as one line
+# of sixteen words: type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks
+# (see ext.fs.file_info).  The topic function has checked FILE.
+#
+# Status 0; 1 when stat is missing or not the GNU one (OUTVAR cleared); 2 for a wrong argument count; 3 when stat ran and
+# failed (no such file; OUTVAR cleared).
+__ext_tool_gnustat_file_info() {
+    local __egl_l= __egl_o __egl_t __egl_p __egl_m
+    local __egl_1 __egl_2 __egl_3 __egl_4 __egl_5 __egl_6 __egl_7 __egl_8 __egl_9 __egl_10 __egl_11 __egl_12 __egl_13 __egl_14 __egl_15
+    if [ "${1:-}" = -L ]; then
+        __egl_l=-L
+        shift
+    fi
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    ext.tool.gnustat.avail || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    __egl_o=$(command stat $__egl_l -c '%f %s %X %Y %Z %W %u %g %U %G %h %i %d %o %b' -- "$1" 2>/dev/null) || __egl_o=
+    [ -n "$__egl_o" ] || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 3; }
+    read -r __egl_1 __egl_2 __egl_3 __egl_4 __egl_5 __egl_6 __egl_7 __egl_8 __egl_9 __egl_10 __egl_11 __egl_12 __egl_13 __egl_14 __egl_15 <<__EXT_GNUSTAT_STATALL_EOF__
+$__egl_o
+__EXT_GNUSTAT_STATALL_EOF__
+    __egl_m=$((0x$__egl_1))
+    case $(( (__egl_m >> 12) & 15 )) in
+        1) __egl_t=fifo ;; 2) __egl_t=char ;; 4) __egl_t=dir ;; 6) __egl_t=block ;;
+        8) __egl_t=file ;; 10) __egl_t=link ;; 12) __egl_t=socket ;; *) __egl_t=other ;;
+    esac
+    __egl_p=$(( (__egl_m >> 9) & 7 ))$(( (__egl_m >> 6) & 7 ))$(( (__egl_m >> 3) & 7 ))$(( __egl_m & 7 ))
+    case $__egl_6 in ''|-) __egl_6=0 ;; esac
+    shlibs.retvar "${2:-}" "$__egl_t $__egl_p $__egl_2 $__egl_3 $__egl_4 $__egl_5 $__egl_6 $__egl_7 $__egl_8 $__egl_9 $__egl_10 $__egl_11 $__egl_12 $__egl_13 $__egl_14 $__egl_15"
+}

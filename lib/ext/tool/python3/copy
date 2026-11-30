@@ -1,0 +1,26 @@
+shlibs.import ext.bytes.copyrun
+
+# ext.tool.python3.copy COUNT GOTVAR   one read of at most COUNT bytes from standard input (the caller redirects it:
+# ext.tool.python3.copy 4096 got <&"$fd" >>"$file"), written raw, NULs included, to standard output, and the number of
+# bytes that came in GOTVAR (0 at the end of the data).  COUNT is a whole number above 0, checked by
+# ext.bytes.copy, the one caller.  python3's os.read makes one read(2), so nothing past COUNT bytes is taken
+# from a pipe, FIFO or socket.  The count is reported on standard error and read by ext.bytes.copyrun.  One
+# python3 and one subshell per call, about 40 ms on macOS.
+#
+# Status 0; 1 when python3 is missing or its report cannot be read (GOTVAR is then empty); 2 for a wrong
+# argument count.
+__ext_tool_python3_copy() {
+    [ $# -eq 2 ] || return 2
+    if ! command -v python3 >/dev/null 2>&1; then
+        eval "$2="
+        return 1
+    fi
+    __ext_bytes_copyrun "$2" python3 -I -c '
+import os, sys
+b = os.read(0, int(sys.argv[1]))
+n = 0
+while n < len(b):
+    n += os.write(1, b[n:])
+sys.stderr.write("%d bytes\n" % len(b))
+' "$1"
+}

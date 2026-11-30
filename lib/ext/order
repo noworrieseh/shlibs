@@ -2,7 +2,7 @@ shlibs.import shlibs.isvarname shlibs.retvar
 
 # ext.order VALUE [ALLOWED] OUTVAR   validate VALUE as a space-separated list of tool names and put it
 # in OUTVAR.  With ALLOWED, every name must be in that (space-separated) list.  Without ALLOWED, every
-# name must be safe to eval and have the provider alias ext.TOOL.avail that the caller imported: that way
+# name must be safe to eval and have the provider alias ext.tool.TOOL.avail that the caller imported: that way
 # a setting is the only tool list, with no literal copy of it in the caller.  In both forms an empty
 # list, an empty or unknown name, a repeated name or an extra separator is a bad value.  Status 0 when
 # OUTVAR holds the list; 2 for a bad argument or OUTVAR name (OUTVAR is cleared).
@@ -29,7 +29,7 @@ __ext_order() {
         if [ -n "$__eo_allowed" ]; then
             case " $__eo_allowed " in *" $__eo_tool "*) ;; *) return 2 ;; esac
         else
-            eval "command -v ext.${__eo_tool}.avail >/dev/null 2>&1" || return 2
+            eval "command -v ext.tool.${__eo_tool}.avail >/dev/null 2>&1" || return 2
         fi
         case " $__eo_seen " in *" $__eo_tool "*) return 2 ;; esac
         __eo_seen=" $__eo_seen$__eo_tool "

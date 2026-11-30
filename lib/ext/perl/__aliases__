@@ -1,6 +1,0 @@
-
-# The semantic questions this interpreter answers: uname fields and stat fields.
-SYSFIELD = system_name machine node_name release
-ext.perl.{SYSFIELD} ext.perl._uname __ext_perl_uname_field {SYSFIELD}
-STATFIELD = size mtime atime ctime mode owner_id gid nlink
-ext.perl.{STATFIELD} ext.perl._stat __ext_perl_stat_field {STATFIELD}

@@ -1,0 +1,64 @@
+shlibs.import ext.tool.openssl.probe ext.tool.openssl.add
+
+# __ext_tool_openssl_args MODE [-k] [-C CAFILE] [-x PROXY] [-s SESSFILE] HOST PORT   build the s_client words for a connection in
+# __ext_tool_openssl_a, each in single quotes, so that `eval "set -- $__ext_tool_openssl_a"` gives them back.  Not a public function: the
+# helper of ext.tool.openssl.exchange, exchangebg and connect, which is where the option logic of the TLS clients lives.
+#
+#   MODE exchange   one request and one reply: -quiet -connect, -servername (not for an IPv4 address), -ignore_unexpected_eof
+#                   where it exists, and unless -k: -verify 10 -verify_return_error, the name check (-verify_ip or
+#                   -verify_hostname) and -CAfile.  An s_client that cannot check the name gets -sess_out SESSFILE instead
+#                   (SESSFILE is removed first and exists afterwards when the connection was made): the caller checks the name on
+#                   the saved session.
+#   MODE connect    a kept connection: the same without -verify 10 and -ignore_unexpected_eof; the name must be checked by
+#                   s_client itself.
+#   -x PROXY        connect through an HTTP proxy (CONNECT).
+#
+# Status 0; 2 for a bad option or argument; 3 when the name is to be checked, s_client cannot do it and there is no SESSFILE
+# (MODE connect never has one).
+__ext_tool_openssl_args() {
+    local __eoa_m=$1 __eoa_k=0 __eoa_ca= __eoa_x= __eoa_s= __eoa_ip=0 __eoa_h __eoa_p
+    shift
+    while :; do
+        case ${1:-} in
+            -k) __eoa_k=1; shift ;;
+            -C) [ $# -ge 2 ] || return 2; __eoa_ca=$2; shift 2 ;;
+            -x) [ $# -ge 2 ] || return 2; __eoa_x=$2; shift 2 ;;
+            -s) [ $# -ge 2 ] || return 2; __eoa_s=$2; shift 2 ;;
+            -?*) return 2 ;;
+            *) break ;;
+        esac
+    done
+    [ $# -eq 2 ] || return 2
+    __eoa_h=$1 __eoa_p=$2
+    __ext_tool_openssl_probe
+    case $__eoa_h in
+        *[!0123456789.]*|.*|*.|*..*) ;;
+        *.*.*.*) __eoa_ip=1 ;;
+    esac
+    __ext_tool_openssl_a=
+    __ext_tool_openssl_add -quiet; __ext_tool_openssl_add -connect; __ext_tool_openssl_add "$__eoa_h:$__eoa_p"
+    if [ "$__eoa_ip" = 0 ]; then __ext_tool_openssl_add -servername; __ext_tool_openssl_add "$__eoa_h"; fi
+    if [ "$__eoa_m" = exchange ]; then
+        case $__ext_tool_openssl_caps in *:eof:*) __ext_tool_openssl_add -ignore_unexpected_eof ;; esac
+    fi
+    if [ "$__eoa_k" = 0 ]; then
+        # -verify turns the check on (LibreSSL's s_client checks nothing without it, -verify_return_error or not);
+        # -verify_return_error makes a failed check end the handshake
+        if [ "$__eoa_m" = exchange ]; then __ext_tool_openssl_add -verify; __ext_tool_openssl_add 10; fi
+        __ext_tool_openssl_add -verify_return_error
+        case $__eoa_ip$__ext_tool_openssl_caps in
+            1*:vip:*) __ext_tool_openssl_add -verify_ip; __ext_tool_openssl_add "$__eoa_h" ;;
+            0*:vh:*) __ext_tool_openssl_add -verify_hostname; __ext_tool_openssl_add "$__eoa_h" ;;
+            *)  # this s_client cannot check the name
+                if [ "$__eoa_m" = exchange ] && [ -n "$__eoa_s" ]; then
+                    command rm -f -- "$__eoa_s"
+                    __ext_tool_openssl_add -sess_out; __ext_tool_openssl_add "$__eoa_s"
+                else
+                    return 3
+                fi ;;
+        esac
+        if [ -n "$__eoa_ca" ]; then __ext_tool_openssl_add -CAfile; __ext_tool_openssl_add "$__eoa_ca"; fi
+    fi
+    if [ -n "$__eoa_x" ]; then __ext_tool_openssl_add -proxy; __ext_tool_openssl_add "$__eoa_x"; fi
+    return 0
+}

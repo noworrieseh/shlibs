@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
-shlibs.import ext.sed.avail ext.sed.resub
-shlibs.import ext.perl.avail ext.perl.resub
-shlibs.import ext.python3.avail ext.python3.resub
+shlibs.import ext.tool.sed.avail ext.tool.sed.resub
+shlibs.import ext.tool.perl.avail ext.tool.perl.resub
+shlibs.import ext.tool.python3.avail ext.tool.python3.resub
 
 shlibs.setting ext.text.resub 'sed perl python3' 'the tool order for ext.text.resub'
 

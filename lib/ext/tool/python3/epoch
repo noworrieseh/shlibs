@@ -1,0 +1,29 @@
+shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+
+# ext.tool.python3.epoch YEAR MONTH DAY HOUR MINUTE SECOND [OUTVAR]   local epoch seconds for those fields,
+# from python3's time.mktime, in OUTVAR or printed.  Every field is a non-negative whole number (the
+# caller has checked the ranges).  One process per call (about 30 ms on macOS: the slowest provider).
+# The fields reach python3 in the environment.  mktime raises OverflowError for years the C library
+# cannot represent (before 1900 on macOS); the call then fails and the next tool answers.
+#
+# Status 0; 1 when python3 is missing or fails (OUTVAR is then empty and nothing is printed); 2 for a
+# bad field, argument count or OUTVAR name.
+__ext_tool_python3_epoch() {
+    local __ep3e_o __ep3e_x __ep3e_v
+    [ $# -ge 6 ] && [ $# -le 7 ] || return 2
+    __ep3e_o=${7:-}
+    [ -z "$__ep3e_o" ] || shlibs.isvarname "$__ep3e_o" || return 2
+    for __ep3e_x in "$1" "$2" "$3" "$4" "$5" "$6"; do
+        str.isdigit "$__ep3e_x" || return 2
+    done
+    if __ep3e_v=$(TE_Y=$1 TE_M=$2 TE_D=$3 TE_H=$4 TE_MI=$5 TE_S=$6 python3 -c '
+import os, time
+e = lambda k: int(os.environ[k])
+print(int(time.mktime((e("TE_Y"), e("TE_M"), e("TE_D"), e("TE_H"), e("TE_MI"), e("TE_S"), 0, 0, -1))))
+' 2>/dev/null) && str.isdigit "${__ep3e_v#-}"; then
+        shlibs.retvar "$__ep3e_o" "$__ep3e_v"
+    else
+        [ -z "$__ep3e_o" ] || eval "$__ep3e_o="
+        return 1
+    fi
+}

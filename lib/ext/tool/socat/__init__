@@ -1,0 +1,12 @@
+# ext.tool.socat: the external socat command as a TCP connector.
+#   ext.tool.socat.avail                                status 0 when socat is on PATH
+#   ext.tool.socat.connect [-c SECS] [-H] HOST PORT [OUTVAR]  the command that connects (see ext.tool.socat.connect)
+#   ext.tool.socat.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR  start a local relay (see ext.tcp)
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.socat.avail
+shlibs.import ext.tool.socat.connect
+shlibs.import ext.tool.socat.forward
+
+shlibs.log "Done"

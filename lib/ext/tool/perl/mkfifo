@@ -1,0 +1,14 @@
+
+# ext.tool.perl.mkfifo PATH...   what `mkfifo -- PATH...` does: a named pipe with the mode 0666 less the umask, all PATHs tried.
+#
+# Status 0; 1 when perl is missing or fails; 2 for no PATH; 3 when a pipe could not be made.
+__ext_tool_perl_mkfifo() {
+    [ $# -ge 1 ] || return 2
+    command -v perl >/dev/null 2>&1 || return 1
+    command perl -MPOSIX=mkfifo -e 'my $bad = 0; for (@ARGV) { mkfifo($_, 0666) or $bad = 1 } exit($bad ? 3 : 0)' -- "$@" 2>/dev/null
+    case $? in
+        0) return 0 ;;
+        3) return 3 ;;
+    esac
+    return 1
+}

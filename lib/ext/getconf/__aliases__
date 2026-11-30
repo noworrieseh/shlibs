@@ -1,3 +1,0 @@
-
-# The only sysconf question a topic asks by name.  The internal _getconf file knows the getconf variable.
-ext.getconf.long_bit ext.getconf._getconf __ext_getconf_getconf LONG_BIT

@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.sh.avail ext.sh.watchdog
+shlibs.import ext.tool.sh.avail ext.tool.sh.watchdog
 
 shlibs.setting ext.proc.watchdog 'sh' 'the tool order for ext.proc.watchdog'
 

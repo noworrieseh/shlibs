@@ -1,0 +1,13 @@
+# ext.tool.tr: the external tr command.  Each function has the name of its topic function in ext.text.
+#
+#   ext.tool.tr.avail          status 0 when tr is on PATH
+#   ext.tool.tr.case
+#   ext.tool.tr.tagsplit
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.tr.avail
+shlibs.import ext.tool.tr.case
+shlibs.import ext.tool.tr.tagsplit
+
+shlibs.log "Done"

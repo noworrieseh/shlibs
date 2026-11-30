@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.cp.avail ext.cp.fscopy
-shlibs.import ext.perl.avail ext.perl.fscopy
-shlibs.import ext.python3.avail ext.python3.fscopy
+shlibs.import ext.tool.cp.avail ext.tool.cp.fscopy
+shlibs.import ext.tool.perl.avail ext.tool.perl.fscopy
+shlibs.import ext.tool.python3.avail ext.tool.python3.fscopy
 
 shlibs.setting ext.fs.copy 'cp perl python3' 'the tool order for ext.fs.copy'
 

@@ -1,0 +1,12 @@
+# ext.tool.procfs: the /proc file system, read by the shell itself.
+#
+#   ext.tool.procfs.avail          status 0 when procfs is available
+#   ext.tool.procfs.cpus
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.procfs.avail
+shlibs.import ext.tool.procfs.cpus
+shlibs.import ext.tool.procfs.comm
+
+shlibs.log "Done"

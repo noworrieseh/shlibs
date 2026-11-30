@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
-shlibs.import ext.od.avail ext.od.random ext.hexdump.avail ext.hexdump.random ext.perl.avail ext.perl.random ext.python3.avail ext.python3.random
+shlibs.import ext.tool.od.avail ext.tool.od.random ext.tool.hexdump.avail ext.tool.hexdump.random ext.tool.perl.avail ext.tool.perl.random ext.tool.python3.avail ext.tool.python3.random
 
 shlibs.setting ext.bytes.random 'od hexdump perl python3' 'the tool order for ext.bytes.random'
 

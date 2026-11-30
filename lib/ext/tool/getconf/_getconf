@@ -1,0 +1,16 @@
+shlibs.import shlibs.isvarname shlibs.retvar
+
+# ext.tool.getconf.FIELD OUTVAR   OUTVAR gets what `getconf NAME` says for the NAME the public alias
+# supplies (ext.tool.getconf.long_bit).  The topic function has checked the question.
+#
+# Status 0; 1 when getconf is missing, does not know NAME or says nothing (OUTVAR cleared); 2 for a wrong
+# argument count.
+__ext_tool_getconf_getconf() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    local __egg_v
+    command -v getconf >/dev/null 2>&1 || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    __egg_v=$(getconf "$1" 2>/dev/null)
+    [ -n "$__egg_v" ] || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    shlibs.retvar "${2:-}" "$__egg_v"
+}

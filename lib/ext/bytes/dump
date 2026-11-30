@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order ext.bytes.opts shlibs.retvar shlibs.isvarname
-shlibs.import ext.od.avail ext.od.dump ext.hexdump.avail ext.hexdump.dump ext.perl.avail ext.perl.dump ext.python3.avail ext.python3.dump
+shlibs.import ext.tool.od.avail ext.tool.od.dump ext.tool.hexdump.avail ext.tool.hexdump.dump ext.tool.perl.avail ext.tool.perl.dump ext.tool.python3.avail ext.tool.python3.dump
 
 shlibs.setting ext.bytes.dump 'od hexdump perl python3' 'the tool order for ext.bytes.dump'
 

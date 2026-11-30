@@ -1,6 +1,6 @@
 # Callers use the topic functions (ext.fs.remove, ext.text.groups, ext.tcp.connect, ...), never a tool library's
-# function (ext.rm.remove, ext.perl.dump, ext.nc.connect, ...).  A tool library is a directory of lib/ext with an avail
-# file that is not a topic.  Only lib/ext itself, where the topic functions live, calls them.
+# function (ext.tool.rm.remove, ext.tool.perl.dump, ext.tool.nc.connect, ...).  A tool library is a directory of
+# lib/ext/tool with an avail file.  Only lib/ext itself, where the topic functions live, calls them.
 
 # The topics of lib/ext (a topic may have an avail of its own, as ext.tcp does).
 _topics=' bytes time tcp fs proc sys text tls '
@@ -9,10 +9,9 @@ _topics=' bytes time tcp fs proc sys text tls '
 _allowed=''
 
 _toollibs() {
-    (cd "$TEST_ROOT/lib/ext" && for _d in */; do
+    (cd "$TEST_ROOT/lib/ext/tool" && for _d in */; do
         _d=${_d%/}
         [ -f "$_d/avail" ] || continue
-        case "$_topics" in *" $_d "*) continue ;; esac
         printf '%s\n' "$_d"
     done)
 }
@@ -20,7 +19,7 @@ _toollibs() {
 _offenders() {
     _alt=$(_toollibs | tr '\n' '|'); _alt=${_alt%|}
     [ -n "$_alt" ] || return 0
-    (cd "$TEST_ROOT" && grep -rnIE "ext\.($_alt)\.[A-Za-z_]+" lib --exclude='*.md' --exclude-dir=ext 2>/dev/null) |
+    (cd "$TEST_ROOT" && grep -rnIE "ext\.tool\.($_alt)\.[A-Za-z_]+" lib --exclude='*.md' --exclude-dir=ext 2>/dev/null) |
         grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' | cut -d: -f1 | sort -u
 }
 

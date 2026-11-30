@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order shlibs.isvarname
-shlibs.import ext.date.avail ext.date.now_micro ext.perl.avail ext.perl.now_micro ext.python3.avail ext.python3.now_micro
+shlibs.import ext.tool.date.avail ext.tool.date.now_micro ext.tool.perl.avail ext.tool.perl.now_micro ext.tool.python3.avail ext.tool.python3.now_micro
 
 shlibs.setting ext.time.now_micro 'date perl python3' 'the tool order for ext.time.now_micro'
 

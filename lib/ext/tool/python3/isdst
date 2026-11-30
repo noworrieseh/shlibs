@@ -1,0 +1,28 @@
+shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+
+# ext.tool.python3.isdst [EPOCH [OUTVAR]]   1 when local time at EPOCH is daylight saving time, else 0, from
+# python3's time.localtime().tm_isdst, in OUTVAR or printed.  An empty or missing EPOCH means the
+# current time.  One process per call (about 30 ms on macOS).  The epoch reaches python3 in the
+# environment.
+#
+# Status 0; 1 when python3 is missing or fails (OUTVAR is then empty and nothing is printed); 2 for a
+# bad EPOCH or OUTVAR name.
+__ext_tool_python3_isdst() {
+    local __ep3i_o=${2:-} __ep3i_v
+    [ -z "$__ep3i_o" ] || shlibs.isvarname "$__ep3i_o" || return 2
+    if [ -n "${1:-}" ]; then
+        str.isdigit "${1#-}" || return 2
+    fi
+    if __ep3i_v=$(TI_EPOCH=${1:-} python3 -c '
+import os, time
+e = os.environ["TI_EPOCH"]
+t = time.localtime(int(e)) if e else time.localtime()
+print(1 if t.tm_isdst > 0 else 0)
+' 2>/dev/null); then
+        case $__ep3i_v in
+            0|1) shlibs.retvar "$__ep3i_o" "$__ep3i_v"; return ;;
+        esac
+    fi
+    [ -z "$__ep3i_o" ] || eval "$__ep3i_o="
+    return 1
+}

@@ -1,0 +1,21 @@
+# ext.tool.openssl: the external openssl command as a TLS client (openssl s_client).  The option logic lives here: which
+# s_client options this openssl has is probed once per shell (one `s_client -help`), and the options of a verified
+# connection are built from it.
+#
+#   ext.tool.openssl.avail         status 0 when openssl is on PATH
+#   ext.tool.openssl.exchange REQFILE RESPFILE ERRFILE [options] HOST PORT          one request and reply, waited for
+#   ext.tool.openssl.exchangebg PIDVAR REQFILE RESPFILE ERRFILE [options] HOST PORT  the same in the background
+#   ext.tool.openssl.connect OUTVAR [options] HOST PORT                             the command of a kept connection
+#   ext.tool.openssl.watch SECONDS PREFIX FLAGFILE PID                              EXEC: the handshake watchdog
+#
+# Helpers (not public): __ext_tool_openssl_probe, __ext_tool_openssl_args, __ext_tool_openssl_add.  Callers use the topic ext.tls.
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.openssl.avail
+shlibs.import ext.tool.openssl.exchange
+shlibs.import ext.tool.openssl.exchangebg
+shlibs.import ext.tool.openssl.connect
+shlibs.import ext.tool.openssl.watch
+
+shlibs.log "Done"

@@ -1,0 +1,11 @@
+
+# ext.tool.perl.sleepbg SECONDS PIDVAR   start a perl that waits for SECONDS in the background of the calling shell and put its own
+# process id in PIDVAR (see ext.tool.sleep.sleepbg).  The topic function has checked both arguments.
+#
+# Status 0; 1 when perl is missing; 2 for a wrong argument count.
+__ext_tool_perl_sleepbg() {
+    [ $# -eq 2 ] || return 2
+    command -v perl >/dev/null 2>&1 || return 1
+    command perl -e 'select(undef, undef, undef, $ARGV[0] + 0)' -- "$1" &
+    eval "$2=\$!"
+}

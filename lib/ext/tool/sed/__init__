@@ -1,0 +1,13 @@
+# ext.tool.sed: the external sed command.  Each function has the name of its topic function in ext.text.
+#
+#   ext.tool.sed.avail          status 0 when sed is on PATH
+#   ext.tool.sed.groups
+#   ext.tool.sed.resub
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.sed.avail
+shlibs.import ext.tool.sed.groups
+shlibs.import ext.tool.sed.resub
+
+shlibs.log "Done"

@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
-shlibs.import ext.id.avail ext.id.username
-shlibs.import ext.perl.avail ext.perl.username
-shlibs.import ext.python3.avail ext.python3.username
+shlibs.import ext.tool.id.avail ext.tool.id.username
+shlibs.import ext.tool.perl.avail ext.tool.perl.username
+shlibs.import ext.tool.python3.avail ext.tool.python3.username
 
 shlibs.setting ext.sys.username 'id perl python3' 'the tool order for ext.sys.username'
 

@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
-shlibs.import ext.gnustat ext.bsdstat ext.perl ext.python3
+shlibs.import ext.tool.gnustat ext.tool.bsdstat ext.tool.perl ext.tool.python3
 
 # One file fact per question, each with its own tool order.  The default is the same for every fact: the
 # GNU stat, BSD stat and the two interpreters give the same answers for these fields.

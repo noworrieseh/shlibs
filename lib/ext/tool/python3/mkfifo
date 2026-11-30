@@ -1,0 +1,20 @@
+
+# ext.tool.python3.mkfifo PATH...   what `mkfifo -- PATH...` does: a named pipe with the mode 0666 less the umask, all PATHs tried.
+#
+# Status 0; 1 when python3 is missing or fails; 2 for no PATH; 3 when a pipe could not be made.
+__ext_tool_python3_mkfifo() {
+    [ $# -ge 1 ] || return 2
+    command -v python3 >/dev/null 2>&1 || return 1
+    command python3 -I -W ignore -c '
+import os, sys
+bad = False
+for p in sys.argv[1:]:
+    try: os.mkfifo(p, 0o666)
+    except OSError: bad = True
+sys.exit(3 if bad else 0)' "$@" 2>/dev/null
+    case $? in
+        0) return 0 ;;
+        3) return 3 ;;
+    esac
+    return 1
+}

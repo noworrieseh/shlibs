@@ -1,0 +1,9 @@
+
+# ext.tool.chmod.chmod MODE FILE...   `chmod -- MODE FILE...`.  The topic function has checked MODE.
+#
+# Status 0; 1 when chmod is missing; 2 for a missing FILE; 3 when chmod ran and failed.
+__ext_tool_chmod_chmod() {
+    [ $# -ge 2 ] || return 2
+    command -v chmod >/dev/null 2>&1 || return 1
+    command chmod -- "$@" || return 3
+}

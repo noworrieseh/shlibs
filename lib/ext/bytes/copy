@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order shlibs.isvarname
-shlibs.import ext.dd.avail ext.dd.copy ext.perl.avail ext.perl.copy ext.python3.avail ext.python3.copy
+shlibs.import ext.tool.dd.avail ext.tool.dd.copy ext.tool.perl.avail ext.tool.perl.copy ext.tool.python3.avail ext.tool.python3.copy
 
 shlibs.setting ext.bytes.copy 'dd perl python3' 'the tool order for ext.bytes.copy'
 

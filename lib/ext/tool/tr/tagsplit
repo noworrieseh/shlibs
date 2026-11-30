@@ -1,0 +1,10 @@
+
+# ext.tool.tr.tagsplit FILE   write FILE's text with every NUL and carriage return dropped, every newline turned into a
+# blank and every "<" turned into a newline, so each tag starts a line of its own.  Two `tr` processes.
+#
+# Status 0; 1 when tr is missing; 3 when tr fails (output may be partial).
+__ext_tool_tr_tagsplit() {
+    [ $# -eq 1 ] || return 2
+    command -v tr >/dev/null 2>&1 || return 1
+    command tr -d '\000\r' <"$1" | command tr '\n<' ' \n' || return 3
+}

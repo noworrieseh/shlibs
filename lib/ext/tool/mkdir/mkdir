@@ -1,0 +1,24 @@
+
+# ext.tool.mkdir.mkdir [-p] [-m MODE] DIR...   `mkdir`, with -p the parents too and no error for a directory that is there, with -m the
+# permissions of the new directory.  The topic function has checked the arguments.
+#
+# Status 0; 1 when mkdir is missing; 2 for no DIR; 3 when mkdir ran and failed (without -p an existing DIR is the answer
+# "no": it is how fs.file.lock and fs.file.tmpdir claim a name).
+__ext_tool_mkdir_mkdir() {
+    local __emm_p= __emm_m=
+    command -v mkdir >/dev/null 2>&1 || return 1
+    while :; do
+        case ${1:-} in
+            -p) __emm_p=-p; shift ;;
+            -m) __emm_m=$2; shift 2 ;;
+            --) shift; break ;;
+            *) break ;;
+        esac
+    done
+    [ $# -ge 1 ] || return 2
+    if [ -n "$__emm_m" ]; then
+        if [ -n "$__emm_p" ]; then command mkdir -p -m "$__emm_m" -- "$@" || return 3; else command mkdir -m "$__emm_m" -- "$@" || return 3; fi
+    else
+        if [ -n "$__emm_p" ]; then command mkdir -p -- "$@" || return 3; else command mkdir -- "$@" || return 3; fi
+    fi
+}

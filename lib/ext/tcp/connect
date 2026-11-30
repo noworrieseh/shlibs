@@ -1,6 +1,6 @@
 shlibs.import ext.try ext.order shlibs.isvarname
-shlibs.import ext.nc.avail ext.ncat.avail ext.socat.avail
-shlibs.import ext.nc.connect ext.ncat.connect ext.socat.connect
+shlibs.import ext.tool.nc.avail ext.tool.ncat.avail ext.tool.socat.avail
+shlibs.import ext.tool.nc.connect ext.tool.ncat.connect ext.tool.socat.connect
 
 shlibs.setting ext.tcp.connect 'nc socat ncat' 'the TCP connector order: any subset or permutation of nc, ncat and socat'
 shlibs.setting ext.tcp.connect_h 'ncat socat nc' 'the TCP connector order for a kept connection (-H), where ncat must come before socat and nc'
@@ -15,7 +15,7 @@ shlibs.setting ext.tcp.connect_h 'ncat socat nc' 'the TCP connector order for a 
 #
 # The order is exactly the setting ext.tcp.connect (SHLIBS_CFG_ext_tcp_connect), nc, socat, ncat by
 # default, or ext.tcp.connect_h (SHLIBS_CFG_ext_tcp_connect_h), ncat, socat, nc by default, with -H.
-# ext.order checks that each name in the setting has an ext.TOOL.avail provider; no other list is
+# ext.order checks that each name in the setting has an ext.tool.TOOL.avail provider; no other list is
 # used.  The orders by cost are in lib/ext/DESIGN.md.
 #
 # Status 0; 1 when no tool is installed (OUTVAR is then empty and nothing is printed); 2 for a bad option

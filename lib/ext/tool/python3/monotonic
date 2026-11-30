@@ -1,0 +1,21 @@
+shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+
+# ext.tool.python3.monotonic [OUTVAR]   microseconds from python3's CLOCK_MONOTONIC, in OUTVAR or printed.
+# Python 3.7+ on Unix has clock_gettime_ns(CLOCK_MONOTONIC), the same clock ext.tool.perl.monotonic reads;
+# elsewhere monotonic_ns() is the fallback.  The value has no fixed epoch but never goes backwards: compare
+# readings from the same tool, never with a wall-clock time.  One process per call (about 30 ms on macOS).
+#
+# Status 0; 1 when python3 is missing (or older than 3.7, which has neither clock_gettime_ns nor
+# monotonic_ns) or prints something that is not a whole number (OUTVAR is then empty and nothing is
+# printed); 2 for a bad OUTVAR name.
+__ext_tool_python3_monotonic() {
+    [ -z "${1:-}" ] || shlibs.isvarname "$1" || return 2
+    local __ep3m_v
+    if __ep3m_v=$(python3 -c 'import time; print((time.clock_gettime_ns(time.CLOCK_MONOTONIC) if hasattr(time, "CLOCK_MONOTONIC") else time.monotonic_ns()) // 1000)' 2>/dev/null) &&
+            str.isdigit "$__ep3m_v"; then
+        shlibs.retvar "${1:-}" "$__ep3m_v"
+    else
+        [ -z "${1:-}" ] || eval "$1="
+        return 1
+    fi
+}

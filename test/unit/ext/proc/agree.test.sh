@@ -1,17 +1,17 @@
 
-# import: ext.ps.exists
-# import: ext.perl.exists
-# import: ext.python3.exists
-# import: ext.ps.comm
-# import: ext.procfs.comm
-# import: ext.sleep.sleep
-# import: ext.perl.sleep
-# import: ext.python3.sleep
+# import: ext.tool.ps.exists
+# import: ext.tool.perl.exists
+# import: ext.tool.python3.exists
+# import: ext.tool.ps.comm
+# import: ext.tool.procfs.comm
+# import: ext.tool.sleep.sleep
+# import: ext.tool.perl.sleep
+# import: ext.tool.python3.sleep
 
 # The providers of a process question agree wherever they answer (status 0 or 3); status 1 is a decline.
 
 _have() { command -v "$1" >/dev/null 2>&1; }
-_call() { _cc=ext.$1.$2; shift 2; eval "$_cc \"\$@\""; }
+_call() { _cc=ext.tool.$1.$2; shift 2; eval "$_cc \"\$@\""; }
 
 test_exists_agrees_for_live_dead_and_foreign_processes() {
     local _pid _t _rc _ref _n
@@ -20,7 +20,7 @@ test_exists_agrees_for_live_dead_and_foreign_processes() {
         _ref=
         for _t in ps perl python3; do
             _call "$_t" exists "$_pid" 2>/dev/null; _rc=$?
-            [ "$_rc" != 127 ] || fail "ext.$_t.exists not found"
+            [ "$_rc" != 127 ] || fail "ext.tool.$_t.exists not found"
             case $_rc in 0|3) ;; *) continue ;; esac
             [ -z "$_ref" ] && { _ref=$_rc; continue; }
             [ "$_rc" = "$_ref" ] || fail "exists $_pid ($_t): $_ref vs $_rc"
@@ -44,6 +44,6 @@ test_comm_agrees_for_this_process_and_a_sleeper() {
 test_sleep_all_return_status_0() {
     local _t
     for _t in sleep perl python3; do
-        _call "$_t" sleep 0.01 2>/dev/null || fail "ext.$_t.sleep 0.01: $?"
+        _call "$_t" sleep 0.01 2>/dev/null || fail "ext.tool.$_t.sleep 0.01: $?"
     done
 }

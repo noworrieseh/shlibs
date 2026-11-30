@@ -1,5 +1,5 @@
 # ext.bytes: bytes as decimal numbers, answered by whichever external tool is installed.  Each tool has its
-# own library (ext.od, ext.hexdump, ext.dd, ext.perl, ext.python3) with an avail check and the same
+# own library (ext.tool.od, ext.tool.hexdump, ext.tool.dd, ext.tool.perl, ext.tool.python3) with an avail check and the same
 # function names; ext.bytes checks the arguments, validates the order from a setting per function
 # (ext.bytes.dump, ext.bytes.read, ...; SHLIBS_CFG_ext_bytes_*) and calls the first available tool,
 # moving on to the next when a tool fails or cannot answer.

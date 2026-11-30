@@ -1,0 +1,33 @@
+shlibs.import shlibs.retvar ext.text.ereguard
+
+# ext.tool.perl.match IGNORECASE ERE TEXT OUTVAR   OUTVAR gets the text of the leftmost match of ERE in TEXT; IGNORECASE is 1
+# to ignore case (the matched text is still TEXT's own); the same answer as ext.tool.awk.match.  ERE and TEXT reach perl
+# through the environment.
+#
+# Only for the subset on which perl and POSIX agree: ERE passes ext.text.ereguard, and ERE and TEXT are printable
+# ASCII (and tabs) and TEXT is one line.  Outside it the status is 1, so the next tool answers.
+#
+# Status 0 for a match; 1 when perl is missing or the input is outside the subset (OUTVAR cleared); 2 for an ERE
+# perl cannot compile or an empty one (OUTVAR cleared); 3 for no match (OUTVAR cleared).
+__ext_tool_perl_match() {
+    [ $# -eq 4 ] || return 2
+    local __epm_o __epm_rc
+    command -v perl >/dev/null 2>&1 || { eval "$4="; return 1; }
+    [ -n "$2" ] || { eval "$4="; return 2; }
+    case $3 in *'
+'*) eval "$4="; return 1 ;; esac
+    __ext_text_ereguard "$2" || { eval "$4="; return 1; }
+    __epm_o=$(__RX_S=$3 __RX_RE=$2 __RX_I=$1 command perl -e '
+        my ($re, $s, $i) = @ENV{"__RX_RE", "__RX_S", "__RX_I"};
+        exit 4 if $re =~ /[^\t\x20-\x7e]/ || $s =~ /[^\t\x20-\x7e]/;
+        my $r = eval { $i eq "1" ? qr/$re/i : qr/$re/ }; exit 5 unless defined $r;
+        exit 3 unless $s =~ $r;
+        print substr($s, $-[0], $+[0] - $-[0]), "."; exit 0' 2>/dev/null)
+    __epm_rc=$?
+    case $__epm_rc in
+        0) shlibs.retvar "$4" "${__epm_o%.}" raw ;;
+        3) eval "$4="; return 3 ;;
+        5) eval "$4="; return 2 ;;
+        *) eval "$4="; return 1 ;;
+    esac
+}

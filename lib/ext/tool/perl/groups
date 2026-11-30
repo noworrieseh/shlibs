@@ -1,0 +1,35 @@
+shlibs.import shlibs.retvar ext.text.ereguard
+
+# ext.tool.perl.groups ERE TEXT OUTVAR   OUTVAR gets the whole leftmost match of ERE in TEXT and its capture groups 1 to 9,
+# as fields separated by the byte \037 (a group that took part in no match is empty); the same answer as
+# ext.tool.sed.groups.  ERE and TEXT reach perl through the environment.
+#
+# Only for the subset on which perl and POSIX agree: ERE passes ext.text.ereguard, and ERE and TEXT are printable
+# ASCII (and tabs) and TEXT is one line.  Outside it the status is 1, so the next tool answers.
+#
+# Status 0 for a match; 1 when perl is missing or the input is outside the subset (OUTVAR cleared); 2 for an ERE
+# perl cannot compile or an empty one (OUTVAR cleared); 3 for no match (OUTVAR cleared).
+__ext_tool_perl_groups() {
+    [ $# -eq 3 ] || return 2
+    local __epg_o __epg_rc
+    command -v perl >/dev/null 2>&1 || { eval "$3="; return 1; }
+    [ -n "$1" ] || { eval "$3="; return 2; }
+    case $2 in *'
+'*) eval "$3="; return 1 ;; esac
+    __ext_text_ereguard "$1" || { eval "$3="; return 1; }
+    __epg_o=$(__RX_S=$2 __RX_RE=$1 command perl -e '
+        my ($re, $s) = @ENV{"__RX_RE", "__RX_S"};
+        exit 4 if $re =~ /[^\t\x20-\x7e]/ || $s =~ /[^\t\x20-\x7e]/;
+        my $r = eval { qr/$re/ }; exit 5 unless defined $r;
+        exit 3 unless $s =~ $r;
+        my $n = $#+; $n = 9 if $n > 9;
+        my @f = map { defined $-[$_] ? substr($s, $-[$_], $+[$_] - $-[$_]) : "" } 0 .. $n;
+        print join("\037", @f), "."; exit 0' 2>/dev/null)
+    __epg_rc=$?
+    case $__epg_rc in
+        0) shlibs.retvar "$3" "${__epg_o%.}" raw ;;
+        3) eval "$3="; return 3 ;;
+        5) eval "$3="; return 2 ;;
+        *) eval "$3="; return 1 ;;
+    esac
+}

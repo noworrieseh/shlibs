@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.sh.avail ext.sh.supervise
+shlibs.import ext.tool.sh.avail ext.tool.sh.supervise
 
 shlibs.setting ext.proc.supervise 'sh' 'the tool order for ext.proc.supervise'
 

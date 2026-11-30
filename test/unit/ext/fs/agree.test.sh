@@ -1,37 +1,37 @@
 
-# import: ext.rm.remove
-# import: ext.mv.move
-# import: ext.cp.fscopy
-# import: ext.mkdir.mkdir
-# import: ext.rmdir.rmdir
-# import: ext.chmod.chmod
-# import: ext.touch.touch
-# import: ext.mkfifo.mkfifo
-# import: ext.readlink.readlink
-# import: ext.perl.remove
-# import: ext.perl.move
-# import: ext.perl.fscopy
-# import: ext.perl.mkdir
-# import: ext.perl.rmdir
-# import: ext.perl.chmod
-# import: ext.perl.touch
-# import: ext.perl.mkfifo
-# import: ext.perl.readlink
-# import: ext.python3.remove
-# import: ext.python3.move
-# import: ext.python3.fscopy
-# import: ext.python3.mkdir
-# import: ext.python3.rmdir
-# import: ext.python3.chmod
-# import: ext.python3.touch
-# import: ext.python3.mkfifo
-# import: ext.python3.readlink
+# import: ext.tool.rm.remove
+# import: ext.tool.mv.move
+# import: ext.tool.cp.fscopy
+# import: ext.tool.mkdir.mkdir
+# import: ext.tool.rmdir.rmdir
+# import: ext.tool.chmod.chmod
+# import: ext.tool.touch.touch
+# import: ext.tool.mkfifo.mkfifo
+# import: ext.tool.readlink.readlink
+# import: ext.tool.perl.remove
+# import: ext.tool.perl.move
+# import: ext.tool.perl.fscopy
+# import: ext.tool.perl.mkdir
+# import: ext.tool.perl.rmdir
+# import: ext.tool.perl.chmod
+# import: ext.tool.perl.touch
+# import: ext.tool.perl.mkfifo
+# import: ext.tool.perl.readlink
+# import: ext.tool.python3.remove
+# import: ext.tool.python3.move
+# import: ext.tool.python3.fscopy
+# import: ext.tool.python3.mkdir
+# import: ext.tool.python3.rmdir
+# import: ext.tool.python3.chmod
+# import: ext.tool.python3.touch
+# import: ext.tool.python3.mkfifo
+# import: ext.tool.python3.readlink
 
 # The real tool and the perl and python3 fallbacks leave the same files behind and answer the same status, wherever a
 # fallback answers at all (a fallback that declines with status 1 is not compared).  Each scenario runs in a fresh tree.
 
 _have() { command -v "$1" >/dev/null 2>&1; }
-_call() { _cc=ext.$1.$2; shift 2; eval "$_cc \"\$@\""; }
+_call() { _cc=ext.tool.$1.$2; shift 2; eval "$_cc \"\$@\""; }
 
 # _tree: what is under the current directory: type, mode, contents or link target.
 _tree() {
@@ -54,13 +54,13 @@ _agree() {
     shift 2
     _fresh; umask 022
     _out=$(_call "$_real" "$_f" "$@" 2>/dev/null); _ref_rc=$?; _ref_out=$_out
-    [ "$_ref_rc" != 127 ] || fail "ext.$_real.$_f not found"
+    [ "$_ref_rc" != 127 ] || fail "ext.tool.$_real.$_f not found"
     _ref_tree=$(_tree)
     for _t in perl python3; do
         _have "$_t" || continue
         _fresh; umask 022
         _out=$(_call "$_t" "$_f" "$@" 2>/dev/null); _rc=$?
-        [ "$_rc" != 127 ] || fail "ext.$_t.$_f not found"
+        [ "$_rc" != 127 ] || fail "ext.tool.$_t.$_f not found"
         [ "$_rc" = 1 ] && continue
         _tr=$(_tree)
         [ "$_rc" = "$_ref_rc" ] || fail "$_f $* ($_t): status $_ref_rc vs $_rc"

@@ -1,0 +1,4 @@
+
+# System-information questions ioreg can answer.
+FIELD = system_serial_number system_uuid baseboard_product_name baseboard_serial_number chassis_serial_number
+ext.tool.ioreg.{FIELD} ext.tool.ioreg._dmi __ext_tool_ioreg_dmi {FIELD}

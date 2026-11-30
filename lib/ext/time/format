@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order str.isdigit shlibs.retvar shlibs.isvarname
-shlibs.import ext.date.avail ext.date.format ext.perl.avail ext.perl.format ext.python3.avail ext.python3.format
+shlibs.import ext.tool.date.avail ext.tool.date.format ext.tool.perl.avail ext.tool.perl.format ext.tool.python3.avail ext.tool.python3.format
 
 shlibs.setting ext.time.format 'date perl python3' 'the tool order for ext.time.format'
 

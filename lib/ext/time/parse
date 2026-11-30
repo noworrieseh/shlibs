@@ -1,6 +1,6 @@
 shlibs.import ext.try ext.order shlibs.isvarname
 shlibs.import ext.time._iso
-shlibs.import ext.date.avail ext.date.parse ext.perl.avail ext.perl.parse ext.python3.avail ext.python3.parse
+shlibs.import ext.tool.date.avail ext.tool.date.parse ext.tool.perl.avail ext.tool.perl.parse ext.tool.python3.avail ext.tool.python3.parse
 
 shlibs.setting ext.time.parse 'date perl python3' 'the tool order for ext.time.parse'
 
@@ -9,7 +9,7 @@ shlibs.setting ext.time.parse 'date perl python3' 'the tool order for ext.time.p
 # others two; Y/m/d are required, H must come with M and S only with H and M.  No locale, timezone,
 # width or conversion specifier crosses this boundary.  -u reads the fields as UTC, otherwise local.
 #
-# The shell validates TEXT and FORMAT and hands plain numeric fields to ext.TOOL.parse.  The tools in
+# The shell validates TEXT and FORMAT and hands plain numeric fields to ext.tool.TOOL.parse.  The tools in
 # ext.time.parse's setting (SHLIBS_CFG_ext_time_parse), date, perl, python3 by default, each answer the
 # same fields question with their own flags hidden in lib/ext/TOOL/parse.  No tool sees FORMAT.
 #

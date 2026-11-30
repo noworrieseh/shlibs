@@ -1,0 +1,13 @@
+shlibs.import shlibs.retvar
+
+# ext.tool.perl.uid OUTVAR   OUTVAR gets the effective user id (perl's $>), the same as `id -u`.
+#
+# Status 0; 1 when perl is missing or does not give a number (OUTVAR cleared); 2 for a wrong argument count.
+__ext_tool_perl_uid() {
+    [ $# -eq 1 ] || return 2
+    local __epi_v
+    command -v perl >/dev/null 2>&1 || { eval "$1="; return 1; }
+    __epi_v=$(command perl -e 'print $>' 2>/dev/null)
+    case $__epi_v in ''|*[!0123456789]*) eval "$1="; return 1 ;; esac
+    shlibs.retvar "$1" "$__epi_v"
+}

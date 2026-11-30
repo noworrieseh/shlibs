@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
-shlibs.import ext.sed.avail ext.sed.groups
-shlibs.import ext.perl.avail ext.perl.groups
-shlibs.import ext.python3.avail ext.python3.groups
+shlibs.import ext.tool.sed.avail ext.tool.sed.groups
+shlibs.import ext.tool.perl.avail ext.tool.perl.groups
+shlibs.import ext.tool.python3.avail ext.tool.python3.groups
 
 shlibs.setting ext.text.groups 'sed perl python3' 'the tool order for ext.text.groups'
 

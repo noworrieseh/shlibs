@@ -1,0 +1,22 @@
+shlibs.import shlibs.retvar shlibs.isvarname ext.tool.openssl.args
+
+# ext.tool.openssl.connect OUTVAR [-k] [-C CAFILE] [-x PROXY] HOST PORT   OUTVAR gets the command that opens a kept TLS connection to
+# HOST:PORT, as words each in single quotes (`eval "set -- $OUTVAR"` gives them back; the first is `openssl`), for a lib
+# file that hands the command to a supervisor (net.tcp.helper.open runs it in a sh of its own, where no ext function is
+# there).  The options are described at __ext_tool_openssl_args (mode connect): the name is checked by s_client itself.
+#
+# Status 0; 1 when openssl is missing (OUTVAR cleared); 2 for a bad option or argument or an OUTVAR that is not a name; 3
+# when the name is to be checked and this s_client cannot do it (LibreSSL's, as macOS's /usr/bin/openssl is, has no
+# -verify_hostname or -verify_ip; OUTVAR cleared).
+__ext_tool_openssl_connect() {
+    local __eoc_v __eoc_rc
+    [ $# -ge 3 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    __eoc_v=$1
+    shift
+    command -v openssl >/dev/null 2>&1 || { eval "$__eoc_v="; return 1; }
+    __ext_tool_openssl_args connect "$@"
+    __eoc_rc=$?
+    [ "$__eoc_rc" = 0 ] || { eval "$__eoc_v="; return "$__eoc_rc"; }
+    shlibs.retvar "$__eoc_v" "openssl 's_client'$__ext_tool_openssl_a"
+}

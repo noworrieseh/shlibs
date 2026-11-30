@@ -1,0 +1,9 @@
+shlibs.import ext.tool.od.dump
+
+# ext.tool.od.random COUNT [OUTVAR]   COUNT random bytes from /dev/urandom as decimal numbers, as ext.tool.od.dump
+# prints them.  COUNT is a whole number above 0, checked by ext.bytes.random.  Status as ext.tool.od.dump (1 when
+# od is missing or /dev/urandom cannot be read).
+__ext_tool_od_random() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    __ext_tool_od_dump /dev/urandom '' "$1" "${2:-}"
+}

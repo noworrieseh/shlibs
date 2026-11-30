@@ -1,0 +1,11 @@
+
+# ext.tool.python3.sleepbg SECONDS PIDVAR   start a python3 that waits for SECONDS in the background of the calling shell and put its
+# own process id in PIDVAR (see ext.tool.sleep.sleepbg).  The topic function has checked both arguments.
+#
+# Status 0; 1 when python3 is missing; 2 for a wrong argument count.
+__ext_tool_python3_sleepbg() {
+    [ $# -eq 2 ] || return 2
+    command -v python3 >/dev/null 2>&1 || return 1
+    command python3 -I -c 'import sys, time; time.sleep(float(sys.argv[1]))' "$1" &
+    eval "$2=\$!"
+}

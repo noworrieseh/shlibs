@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.chmod.avail ext.chmod.chmod
-shlibs.import ext.perl.avail ext.perl.chmod
-shlibs.import ext.python3.avail ext.python3.chmod
+shlibs.import ext.tool.chmod.avail ext.tool.chmod.chmod
+shlibs.import ext.tool.perl.avail ext.tool.perl.chmod
+shlibs.import ext.tool.python3.avail ext.tool.python3.chmod
 
 shlibs.setting ext.fs.chmod 'chmod perl python3' 'the tool order for ext.fs.chmod'
 

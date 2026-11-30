@@ -1,0 +1,6 @@
+
+# ext.tool.ioreg.avail   status 0 when ioreg is on PATH, else 1; no process, no output.
+__ext_tool_ioreg_avail() {
+    command -v ioreg >/dev/null 2>&1 && return 0
+    return 1    # dash's `command -v` says 127 for a missing command
+}

@@ -1,6 +1,6 @@
 # Every external command goes through lib/ext: no file in lib outside lib/ext starts one of the tools below
 # as a command (rm, mv, sed, sleep, openssl, od, ...).  Topics: ext.fs, ext.proc, ext.sys, ext.text, ext.bytes,
-# ext.time, ext.tcp, ext.openssl.  The allow-list is empty; the second test fails when a listed file no
+# ext.time, ext.tcp, ext.tool.openssl.  The allow-list is empty; the second test fails when a listed file no
 # longer needs to be listed.  Builtins (kill, wait, read, printf, command -v) are not external.
 
 # Files that still start one of the tools.  Remove an entry when its file is clean.
@@ -56,7 +56,7 @@ test_no_file_outside_lib_ext_starts_an_external_tool() {
         printf '  %s:\n' "$_f"
         _lines "$_f" | sed 's/^/    /'
     done)
-    [ -z "$_bad" ] || fail "an external tool started outside lib/ext (use the ext.fs, ext.proc, ext.sys, ext.text, ext.bytes, ext.time, ext.tcp or ext.openssl function for it):
+    [ -z "$_bad" ] || fail "an external tool started outside lib/ext (use the ext.fs, ext.proc, ext.sys, ext.text, ext.bytes, ext.time, ext.tcp or ext.tool.openssl function for it):
 $_bad"
 }
 

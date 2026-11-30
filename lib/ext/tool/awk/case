@@ -1,0 +1,28 @@
+shlibs.import shlibs.retvar
+
+# ext.tool.awk.case upper|lower LOCALE TEXT OUTVAR   OUTVAR gets TEXT with its letters converted by awk's toupper or tolower, the
+# same answer as ext.tool.tr.case; trailing newlines are kept.  TEXT reaches awk through the environment.
+#
+# Only for the subset on which awk and tr agree: TEXT is ASCII (tab and newline allowed) and LOCALE is not one of
+# the languages whose letters i and I change differently (tr, az, lt).  awk runs in the C locale.  Outside the
+# subset the status is 1, so the next tool answers (a non-ASCII letter needs the locale, which only tr applies).
+#
+# Status 0; 1 when awk is missing or the input is outside the subset (OUTVAR cleared); 2 for another first word;
+# 3 when awk fails (OUTVAR cleared).
+__ext_tool_awk_case() {
+    [ $# -eq 4 ] || return 2
+    local __eac_v __eac_rc
+    case $1 in upper|lower) ;; *) return 2 ;; esac
+    command -v awk >/dev/null 2>&1 || { eval "$4="; return 1; }
+    case $2 in tr|tr_*|tr.*|tr@*|az|az_*|az.*|az@*|lt|lt_*|lt.*|lt@*) eval "$4="; return 1 ;; esac
+    __eac_v=$(LC_ALL=C __CS_S=$3 __CS_F=$1 command awk 'BEGIN {
+        s = ENVIRON["__CS_S"]
+        if (s ~ /[^\n\t -~]/) exit 4
+        printf "%s.", (ENVIRON["__CS_F"] == "upper") ? toupper(s) : tolower(s) }' 2>/dev/null)
+    __eac_rc=$?
+    case $__eac_rc in
+        0) shlibs.retvar "$4" "${__eac_v%.}" raw ;;
+        4) eval "$4="; return 1 ;;
+        *) eval "$4="; return 3 ;;
+    esac
+}

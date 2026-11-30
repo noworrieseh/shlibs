@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order shlibs.isvarname
-shlibs.import ext.date.avail ext.date.now_sec ext.perl.avail ext.perl.now_sec ext.python3.avail ext.python3.now_sec
+shlibs.import ext.tool.date.avail ext.tool.date.now_sec ext.tool.perl.avail ext.tool.perl.now_sec ext.tool.python3.avail ext.tool.python3.now_sec
 
 shlibs.setting ext.time.now_sec 'date perl python3' 'the tool order for ext.time.now_sec (and the ext.time.now alias)'
 

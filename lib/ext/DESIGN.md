@@ -1,28 +1,28 @@
-# lib/ext: external tools
+# lib/ext: external tools and the APIs over them
 
-Libraries that call a program outside the shell (`date`, `perl`, `python3`, `nc`, `ncat`, `socat`, `od`, `hexdump`,
-`dd`, `openssl`, `gnutls-cli`) and turn its answer into a shlibs result.  One library per tool, named for the tool:
-`ext.date`, `ext.perl`, `ext.python3`, `ext.nc`, `ext.ncat`, `ext.socat`, `ext.od`, `ext.hexdump`, `ext.dd`.  A topic
-library answers one question by asking whichever tool is installed and gives the same answers: `ext.time` for time,
-`ext.tcp` for a connector command, `ext.bytes` for bytes as numbers.  Callers use the topic library, never a tool
-library.
+`lib/ext/tool/` holds the libraries that call a program outside the shell (`date`, `perl`, `python3`, `nc`,
+`ncat`, `socat`, `od`, `hexdump`, `dd`, `openssl`, `gnutls-cli`) and turn its answer into a shlibs result: one
+library per tool, named for the tool (`ext.tool.date`, `ext.tool.perl`, `ext.tool.nc`, ...).  `lib/ext/` itself holds
+only the general-purpose APIs: a topic library answers one question by asking whichever tool is installed and gives
+the same answers — `ext.time` for time, `ext.tcp` for a connector command, `ext.bytes` for bytes as numbers, and
+`ext.fs`, `ext.proc`, `ext.sys`, `ext.text`, `ext.tls`.  Callers use the topic library, never a tool library.
 
 **A public API in `lib/ext` names the answer, never the tool's flag, keyword or raw argument vector.**  A caller asks
 `ext.sys.system_name`, `ext.sys.long_bit`, `ext.sys.system_product_name`, `ext.fs.mtime` or
 `ext.fs.paths -t f DIR`; it never writes `ext.sys.uname s`, `ext.sys.getconf LONG_BIT`,
 `ext.sys.dmidecode system-product-name`, `ext.fs.stat mtime FILE` or a `find` expression.  Tool libraries expose the
-same semantic names (`ext.uname.system_name`, `ext.getconf.long_bit`,
-`ext.dmidecode.system_product_name`, `ext.gnustat.mtime`).  Only a file whose name starts with `_` knows that the
+same semantic names (`ext.tool.uname.system_name`, `ext.tool.getconf.long_bit`,
+`ext.tool.dmidecode.system_product_name`, `ext.tool.gnustat.mtime`).  Only a file whose name starts with `_` knows that the
 question is answered by `uname -s`, `getconf LONG_BIT`, `dmidecode -s system-product-name` or `stat -c %Y`.  Where
 many questions share one helper, the public names are rows of that library's `__aliases__` table:
 
 ```
-# lib/ext/uname/__aliases__
+# lib/ext/tool/uname/__aliases__
 FIELD = system_name machine node_name release
-ext.uname.{FIELD} ext.uname._uname __ext_uname_field {FIELD}
+ext.tool.uname.{FIELD} ext.tool.uname._uname __ext_tool_uname_field {FIELD}
 ```
 
-The loader makes `ext.uname.system_name` an alias for `__ext_uname_field system_name`, so even a caller of a tool
+The loader makes `ext.tool.uname.system_name` an alias for `__ext_tool_uname_field system_name`, so even a caller of a tool
 library asks a question and never supplies a flag.  The topic library does the same with its own table
 (`lib/ext/sys/__aliases__`, `lib/ext/fs/__aliases__`).
 
@@ -33,22 +33,22 @@ library asks a question and never supplies a flag.  The topic library does the s
 function is there) and `lib/server.sh` (a standalone test server).
 
 A helper that only computes a value is not an ext interface: it belongs with the computation (`lib/m` for
-arithmetic) and ext calls it when it needs to shape a tool's argument.  For example `ext.nc.connect` and
-`ext.ncat.connect` use `m.ceil` to round a fractional connect limit up to `-w` in whole seconds.
+arithmetic) and ext calls it when it needs to shape a tool's argument.  For example `ext.tool.nc.connect` and
+`ext.tool.ncat.connect` use `m.ceil` to round a fractional connect limit up to `-w` in whole seconds.
 
 **Layering, for every topic:**
 
 1. Callers use topic functions only, named for the question they answer (`ext.fs.remove`, `ext.bytes.dump`), never
    for a tool.  `test/unit/ext/topic_functions_only.test.sh` fails when a file outside lib/ext calls a tool
    library's function.
-2. A tool has its own library `lib/ext/<tool>/` with `__init__`, `avail` (`command -v`) and public functions named
-   for the question (`ext.od.dump`, `ext.uname.system_name`).  A function whose tool syntax is private lives in a
+2. A tool has its own library `lib/ext/tool/<tool>/` with `__init__`, `avail` (`command -v`) and public functions named
+   for the question (`ext.tool.od.dump`, `ext.tool.uname.system_name`).  A function whose tool syntax is private lives in a
    `_` file and is exported by an `__aliases__` row.  A tool function checks its arguments and OUTVAR name.
 3. A topic function checks and normalises its arguments, validates the configured tool order with `ext.order`
    (status 2, no process started) and calls `ext.try FUNCTION "$TOOLS" ARGS`.  Providers are a fallback chain for
    a machine where the first tool is missing; the default is cheapest first, and they must give the same answers,
    so a tool function returns 1 for input outside the subset where they agree.
-4. `ext.try` (lib/ext/try) is the one loop: a tool is used when `ext.TOOL.avail` passes; 0 ends the search, 1
+4. `ext.try` (lib/ext/try) is the one loop: a tool is used when `ext.tool.TOOL.avail` passes; 0 ends the search, 1
    ("cannot answer") goes on to the next tool, 2 (bad argument) and 3 (the tool ran and the answer is no or it
    failed) are returned at once.  Status 1 when no tool answered.
 5. Every library has `__init__` (the loader sources that name); `test/unit/ext/init.test.sh` checks that it lists
@@ -66,7 +66,7 @@ gnutls, while `SHLIBS_CFG_ext_tls='gnutls openssl'` prefers it and keeps openssl
 script can use `shlibs.set ext.tls gnutls`, or `local SHLIBS_CFG_ext_tls=gnutls` for one function's
 calls.  No tool outside the setting is tried, and there is no `-T TOOL` option: the setting is how a
 caller chooses a tool.  `ext.order` takes an optional ALLOWED whitelist; the `ext.tcp` wrappers call it
-without one, so each name in the setting must be a safe token with an `ext.TOOL.avail` provider that the
+without one, so each name in the setting must be a safe token with an `ext.tool.TOOL.avail` provider that the
 wrapper imported.  That is validation only, not a fallback chain.  `shlibs.settings ext` lists the
 declared orders.
 
@@ -89,7 +89,7 @@ of `ext.time.now_sec`, sharing that question's setting.
 | `ext.tls` | `ext.tls`: openssl gnutls (all of `exchange`, `exchangebg`, `connect`, `watch`, `avail`; each tool's option logic is in its own library, including openssl's once-per-shell probe) |
 
 The DMI questions are the full `dmidecode -s` family, with underscores in the semantic names and the `-s`
-keyword confined to `lib/ext/dmidecode/_dmidecode`:
+keyword confined to `lib/ext/tool/dmidecode/_dmidecode`:
 
 | question | default providers |
 |---|---|
@@ -107,8 +107,8 @@ keyword confined to `lib/ext/dmidecode/_dmidecode`:
 | `chassis_type` | system_profiler sysctl dmidecode |
 | `processor_version`, `processor_frequency` | sysctl system_profiler dmidecode |
 
-`ext.sysfs` reads `/sys/class/dmi/id` with the shell; `ext.kenv` reads FreeBSD SMBIOS variables; `ext.dmidecode`
-needs root; `ext.sysctl`, `ext.ioreg` and `ext.system_profiler` are the macOS providers from `dmidecode-mac.sh`.
+`ext.tool.sysfs` reads `/sys/class/dmi/id` with the shell; `ext.tool.kenv` reads FreeBSD SMBIOS variables; `ext.tool.dmidecode`
+needs root; `ext.tool.sysctl`, `ext.tool.ioreg` and `ext.tool.system_profiler` are the macOS providers from `dmidecode-mac.sh`.
 No provider returns a literal `unavailable`: a field that is not on the machine is status 1 or 3 with OUTVAR
 cleared.  `sys.vendor` asks `ext.sys.system_manufacturer`, not a keyword.
 
@@ -118,7 +118,7 @@ The default order is `openssl gnutls`, from the setting `ext.tls` (`SHLIBS_CFG_e
 is the more complete client (its own `-proxy`, and `-verify_hostname`/`-verify_ip` on OpenSSL 3), and its messages
 are what `net.tls` parses.  Setting `ext.tls=gnutls` uses only gnutls; `ext.tls='gnutls openssl'` prefers it but
 keeps openssl as fallback.  gnutls answers when openssl is missing or declines in the default order.
-`ext.gnutls` maps the same topic options onto `gnutls-cli`: `-k` is `--insecure`, `-C` is `--x509cafile`,
+`ext.tool.gnutls` maps the same topic options onto `gnutls-cli`: `-k` is `--insecure`, `-C` is `--x509cafile`,
 and gnutls-cli checks the host name itself, so `-s SESSFILE` is only removed (no file is written and the
 caller's session-based name check is skipped).  gnutls-cli has no proxy option: for `-x` the shared client
 script asks `ext.tcp.forward` for a local relay and connects to that port with `--sni-hostname`/
@@ -145,33 +145,21 @@ turns that into 3, and a tool's 3 into 1.  The perl and python3 fallbacks of ext
 same answer as the tool: an input outside that subset is status 1, so the next provider answers (perl `move` declines across
 file systems, `fscopy` declines `-a` and non-regular sources, `mkdir` and `chmod` take octal modes only, `readlink -f` declines a
 path that is not there, python3 `long_bit` answers only a sysconf LONG_BIT value). The agreement tests (`agree.test.sh` in
-`test/unit/ext/{text,fs,sys,proc}`) compare every provider with the tool.  Helper files that are not public functions (`ext.openssl`'s `probe`, `args`
-and `add`, `ext.gnutls`'s `args` and `add`, `ext.bytes`'s `opts` and `copyrun`, and the `_uname`, `_getconf`, `_stat`,
+`test/unit/ext/{text,fs,sys,proc}`) compare every provider with the tool.  Helper files that are not public functions (`ext.tool.openssl`'s `probe`, `args`
+and `add`, `ext.tool.gnutls`'s `args` and `add`, `ext.bytes`'s `opts` and `copyrun`, and the `_uname`, `_getconf`, `_stat`,
 `_dmi`, `_dmidecode`, `_kenv` and `_find` files behind alias tables) are exempt in `test/unit/ext/init.test.sh`.
 
 Prefer lib/time where the shell has its own clock: every `ext` call starts a process (about 2 ms for `date`,
 4 ms for `perl`, 28 ms for `python3`, measured on macOS).
 
-## Convention for a tool library
+## Tool libraries
 
-| name | meaning |
-|---|---|
-| `ext.TOOL.avail` | status 0 when the tool is on `PATH`, else 1; prints nothing, starts no process (`command -v`) |
-| `ext.TOOL.QUESTION [ARGS] [OUTVAR]` | the same semantic name and arguments in every tool library that can answer it; an `__aliases__` row may point to a private `_file` that owns the tool syntax |
-
-`avail` only looks the command up; it does not run it.  So `avail` can be true for a tool that does
-not work (the macOS `/usr/bin/python3` stub without the Command Line Tools), and a topic library must
-treat a failing `FUNC` as "this tool cannot answer".
-
-Every `FUNC` returns status 0 on success, 1 when the tool is missing, fails or prints something that
-is not the expected value (OUTVAR is then set empty, and nothing is printed), and 2 for a bad argument or
-OUTVAR name.  OUTVAR is optional; without it the value is printed.
-
-**The default order of the providers is by measured cost, cheapest first, and only among providers that
-give the same answers.**  It is the default of a setting, so a caller can change the order without editing
-the library.  A provider that disagrees on some input is not added until it is shown to agree (see `parse`,
-below).  Where the tools differ for a reason other than cost (a half-closing connector, `-H` of
-`ext.tcp.connect`), the reason is written next to the order.
+The libraries that run the programs themselves live in `lib/ext/tool/` and are named
+`ext.tool.TOOL` (`ext.tool.date`, `ext.tool.perl`, ...); `lib/ext/tool/DESIGN.md` describes their
+convention and lists them.  The topics in `lib/ext/` call them, never the other way round.  A tool order
+is by measured cost, cheapest first, among providers that agree on the answer; it is a setting, so a
+caller can change it without editing a library.  Where tools differ for a reason other than cost (a
+half-closing connector, `-H` of `ext.tcp.connect`), the reason is written next to the order.
 
 ## ext.time
 
@@ -182,12 +170,12 @@ below).  Where the tools differ for a reason other than cost (a half-closing con
 | `ext.time.format [-u] EPOCH FORMAT [OUTVAR]` | EPOCH (empty: now) formatted with strftime(3); `-u` is UTC | date, perl, python3 |
 | `ext.time.epoch YEAR MONTH DAY HOUR MINUTE SECOND [OUTVAR]` | local epoch seconds for those fields; fields are non-negative whole numbers, ranges are the caller's | date, perl, python3 |
 | `ext.time.isdst [EPOCH [OUTVAR]]` | 1 when local time at EPOCH (empty: now) is daylight saving time, else 0 | perl, python3 (date has no field) |
-| `ext.time.monotonic [OUTVAR]` | microseconds from a monotonic clock, no fixed epoch: compare two readings from the same tool | perl, python3 (POSIX `date` has none) |
+| `ext.time.monotonic [OUTVAR]` | microseconds from a monotonic clock, no fixed epoch: on Unix both tools read CLOCK_MONOTONIC; where python3 falls back to `monotonic_ns()`, compare two readings from the same tool | perl, python3 (POSIX `date` has none) |
 | `ext.time.parse [-u] TEXT FORMAT [OUTVAR]` | TEXT parsed with the shlibs-owned `%Y %m %d %H %M %S` subset, as epoch seconds; local time, or UTC with `-u` | date, perl, python3 |
 | `ext.time.parse_iso TEXT [OUTVAR]` | TEXT parsed with the shlibs-owned ISO profile (`YYYY-MM-DD`, optional time and zone), as epoch seconds; no zone means UTC | date, perl, python3 |
 
 `ext.try` (`__ext_try FUNCTION "$TOOLS" ARGS...`, lib/ext/try) is the shared loop behind every question,
-including the `now_sec`, `now_millis` and `now_micro` questions: a tool is used when `ext.TOOL.avail` passes,
+including the `now_sec`, `now_millis` and `now_micro` questions: a tool is used when `ext.tool.TOOL.avail` passes,
 status 0 ends the search (the later tools are never started), 1 goes on, 2 and 3 are returned at once.  The
 names are built and called with `eval` (a dotted name cannot be called directly in dash, and an alias only
 exists for code read after it is made).  The `eval` costs microseconds against a process of 2 ms or more.  The
@@ -196,7 +184,7 @@ wrappers validate their arguments and the setting (status 2, no process) and cle
 `ext.time.parse` and `ext.time.parse_iso` define their syntax in shlibs, not in a tool.  The shell
 accepts only `%Y`, `%m`, `%d`, `%H`, `%M`, `%S`, `%%` and literals (fixed two- or four-digit widths) or
 the documented ISO profile, checks the date and time, and passes plain numeric fields to
-`ext.TOOL.parse Y M D H MI S UTC [OUTVAR]`.  Each provider hides its own flags: `date -d`/`-j -f`,
+`ext.tool.TOOL.parse Y M D H MI S UTC [OUTVAR]`.  Each provider hides its own flags: `date -d`/`-j -f`,
 `Time::Local::timelocal`/`timegm`, or `time.mktime`/`calendar.timegm`.  That is what lets all three tools
 answer the same question; perl's old `Time::Piece` format dialect, GNU date's free-form `-d`, BSD
 date's `-j -f` field defaults and python3's `strptime` strictness are not public APIs.  An explicit ISO
@@ -224,21 +212,21 @@ A failing `date -d` on BSD costs about 2 ms.  Python3 is the slowest everywhere,
 
 | library | `avail` | notes |
 |---|---|---|
-| `ext.date` | `command -v date` | `now_sec` `date +%s`; `now_millis`, `now_micro` `date +%s%N` cut to 13 and 16 digits (GNU and macOS both have `%N`; `%3N` and `%6N` are GNU only); `format` `-d @EPOCH` (GNU) then `-r EPOCH` (BSD); `epoch` local only; `parse` `-d` (GNU) then `-j -f` (BSD), with `-u` for UTC |
-| `ext.perl` | `command -v perl` | core `time`; `Time::HiRes` for millis, micro and monotonic; `POSIX::strftime` (format), `Time::Local` (`timelocal`, `timegm` for epoch and parse) |
-| `ext.python3` | `command -v python3` | `time`, `time.monotonic`, `time.strftime`, `time.mktime`, `calendar.timegm` |
+| `ext.tool.date` | `command -v date` | `now_sec` `date +%s`; `now_millis`, `now_micro` `date +%s%N` cut to 13 and 16 digits (GNU and macOS both have `%N`; `%3N` and `%6N` are GNU only); `format` `-d @EPOCH` (GNU) then `-r EPOCH` (BSD); `epoch` local only; `parse` `-d` (GNU) then `-j -f` (BSD), with `-u` for UTC |
+| `ext.tool.perl` | `command -v perl` | core `time`; `Time::HiRes` for millis, micro and monotonic; `POSIX::strftime` (format), `Time::Local` (`timelocal`, `timegm` for epoch and parse) |
+| `ext.tool.python3` | `command -v python3` | `time`, `time.clock_gettime_ns(CLOCK_MONOTONIC)` with `time.monotonic_ns()` where that is absent, `time.strftime`, `time.mktime`, `calendar.timegm` |
 
 ## Files
 
 Every file is the portable default (no extension); nothing here needs a per-shell variant.
-`lib/ext/TOOL/__init__` imports the library's modules.  Each wrapper in `lib/ext/time`
+`lib/ext/tool/TOOL/__init__` imports the library's modules.  Each wrapper in `lib/ext/time`
 imports the `avail` and the function of the tools it uses, by name.  `lib/ext/time/_iso` is an internal
 helper (not a public function) holding the shell-side validation and field contract for `parse` and
 `parse_iso`.
 
 ## ext.tcp
 
-Connector programs (`nc`, `ncat`, `socat`) have their own libraries, `ext.nc`, `ext.ncat` and `ext.socat`, and a
+Connector programs (`nc`, `ncat`, `socat`) have their own libraries, `ext.tool.nc`, `ext.tool.ncat` and `ext.tool.socat`, and a
 topic library, `ext.tcp`, that picks one.  They differ from the time tools in one way: nothing is run.  A
 connector is started by the caller, often in the background between two FIFOs (`net.tcp.helper.open`), so
 the function returns the command line, as words quoted with `str.quote` for `eval "set -- $CMD"`.  Status 1
@@ -246,12 +234,12 @@ therefore means only "the tool is not installed", never "the tool failed".
 
 | function | meaning |
 |---|---|
-| `ext.nc.avail`, `ext.ncat.avail`, `ext.socat.avail` | status 0 when the tool is on `PATH` (`command -v`, no process) |
-| `ext.nc.connect`, `ext.ncat.connect`, `ext.socat.connect [-c SECONDS] [-H] HOST PORT [OUTVAR]` | the command that connects to HOST:PORT with that tool, in OUTVAR or printed; each tool builds its own command |
+| `ext.tool.nc.avail`, `ext.tool.ncat.avail`, `ext.tool.socat.avail` | status 0 when the tool is on `PATH` (`command -v`, no process) |
+| `ext.tool.nc.connect`, `ext.tool.ncat.connect`, `ext.tool.socat.connect [-c SECONDS] [-H] HOST PORT [OUTVAR]` | the command that connects to HOST:PORT with that tool, in OUTVAR or printed; each tool builds its own command |
 | `ext.tcp.avail [-F] [-H]` | status 0 when a connector (or, with `-F`, a forwarder) in the configured order is installed |
 | `ext.tcp.connect [-c SECONDS] [-H] HOST PORT [OUTVAR]` | the command from the first usable tool in `ext.tcp.connect` or, with `-H`, `ext.tcp.connect_h` |
 | `ext.tcp.forward [-x PROXY] HOST PORT PIDVAR PORTVAR` | start a local relay from the first usable tool in `ext.tcp.forward` and return its pid and port |
-| `ext.socat.forward`, `ext.ncat.forward`, `ext.python3.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR` | the tool implementations of that one call |
+| `ext.tool.socat.forward`, `ext.tool.ncat.forward`, `ext.tool.python3.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR` | the tool implementations of that one call |
 
 Each tool's `connect` file owns its option parsing and command shape.  `ext.tcp.connect` only checks the
 topic's arguments and setting, adds `-H`/`-c` to the call and asks `ext.try` for the first tool that can
@@ -286,7 +274,7 @@ command then starts with `netcat`.
 `ext.tcp.forward [-x PROXY] HOST PORT PIDVAR PORTVAR` is the other kind of TCP tool call: it
 **starts** a `127.0.0.1` listener on a free port and relays to `HOST:PORT`, through an HTTP `CONNECT` proxy
 when `-x PROXY` (`HOST:PORT`, IPv6 host in `[]`) is given.  It returns the process id and the chosen port;
-the caller owns the process and stops it with `kill "$PIDVAR"`.  This is what `ext.gnutls` uses for `-x`,
+the caller owns the process and stops it with `kill "$PIDVAR"`.  This is what `ext.tool.gnutls` uses for `-x`,
 since `gnutls-cli` has no proxy option.  The order is exactly the setting `ext.tcp.forward`
 (`SHLIBS_CFG_ext_tcp_forward`, default `socat ncat python3`); `ext.tcp.avail -F` checks the same order.
 Status 0 means it is listening, 2 is a bad option (including `-T`), argument or setting (no process),
@@ -313,8 +301,8 @@ caller can hand to any client.  A tool that cannot run that contract returns 1 a
 Not in lib/ext: `net.tcp.helper.*` and the watchdogs, which run any command and are process management.  The scan
 test `test/unit/ext/external_tcp_tools.test.sh` fails when a file outside lib/ext starts `nc`, `ncat`, `socat` or
 `netcat` as a command (an empty allow-list).  The tests of the new libraries use stubs on `PATH`, since nothing
-is run: `test/unit/ext/{nc,ncat,socat}/{avail,connect,forward}.test.sh` (where a forwarder exists),
-`test/unit/ext/python3/forward.test.sh` and `test/unit/ext/tcp/`.
+is run: `test/unit/ext/tool/{nc,ncat,socat}/{avail,connect,forward}.test.sh` (where a forwarder exists),
+`test/unit/ext/tool/python3/forward.test.sh` and `test/unit/ext/tcp/`.
 
 ## ext.fs
 
@@ -325,8 +313,8 @@ BSD stat flavours and the two interpreters answer the same questions, and only a
 `%s`, `%Y`, `%z`, `st_size` or the `lstat` indexes.  `ext.fs.file_info [-L] FILE [OUTVAR]` gives the whole record
 in sixteen words (`type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks`), the
 answer of one stat process; `ext.fs.paths [-t f|d|l] [-n GLOB] [-0] DIR` lists the paths below DIR.  No caller
-writes a stat field format or a `find` expression.  The providers call the file's uid `owner_id`: `ext.perl.uid`
-and `ext.python3.uid` already answer the different question of the effective user id, so `ext.fs.uid` maps to
+writes a stat field format or a `find` expression.  The providers call the file's uid `owner_id`: `ext.tool.perl.uid`
+and `ext.tool.python3.uid` already answer the different question of the effective user id, so `ext.fs.uid` maps to
 `owner_id` before calling `ext.try`.  `fs.file.statfield` and `fs.file.find` call these, and `cmd.stat` formats
 `file_info` for its own stat syntaxes.  A bad field name, option or setting is status 2 with no process.
 
@@ -358,17 +346,17 @@ want an answer, not a tool, so the library is named for the question, like `ext.
 
 | tool library | `dump` | `read` | `copy` | `random` | `endian` (now `ext.sys.endian`, same providers) | cost (macOS, ms/call) |
 |---|---|---|---|---|---|---|
-| `ext.od` | yes | no | no | yes | yes | 2.6 |
-| `ext.hexdump` | yes | no | no | yes | yes | 2.6 |
-| `ext.dd` | no | yes (aligned offset only) | yes | no | no | 3.3 with od, 2.6 copy |
-| `ext.perl` | yes | yes | yes | yes | yes | 5.2 |
-| `ext.python3` | yes | yes | yes | yes | yes | 40 |
+| `ext.tool.od` | yes | no | no | yes | yes | 2.6 |
+| `ext.tool.hexdump` | yes | no | no | yes | yes | 2.6 |
+| `ext.tool.dd` | no | yes (aligned offset only) | yes | no | no | 3.3 with od, 2.6 copy |
+| `ext.tool.perl` | yes | yes | yes | yes | yes | 5.2 |
+| `ext.tool.python3` | yes | yes | yes | yes | yes | 40 |
 
 The defaults are the measured cost, cheapest first: `dump`, `random`, `endian` try od, hexdump, perl,
 python3; `read` and `copy` try dd, perl, python3.  Each order is a setting (`ext.bytes.dump`, etc.).  The shared
 loop `ext.try`: a provider that fails or cannot answer (status 1) hands over to the next, status 2 is returned
 at once.  A bad setting is status 2 before any process starts.  `ext.fs.copy` has its own tool function name, `fscopy`
-(`ext.cp.fscopy`, `ext.perl.fscopy`, `ext.python3.fscopy`), so `copy` means the one-read byte copier in every
+(`ext.tool.cp.fscopy`, `ext.tool.perl.fscopy`, `ext.tool.python3.fscopy`), so `copy` means the one-read byte copier in every
 tool library and a tool library never needs two functions with the same name.
 
 **Who may answer is a rule, not a preference.**  `read` and `copy` promise one `read(2)`.  od, hexdump (and `head -c`) read
@@ -378,8 +366,8 @@ reads and discards: 140 ms to reach 8 MB), so for `-j OFF` it answers only an OF
 perl and python3 seek to any offset.  `fs.stream.read` calls `ext.bytes.read` first and `ext.bytes.dump -j` (od) when nothing can
 answer.
 
-The tool functions are positional and unchecked (`ext.od.dump FILE OFFSET LIMIT [OUTVAR]`, `ext.dd.read FILE OFFSET LIMIT COUNT [OUTVAR]`,
-`ext.dd.copy COUNT GOTVAR`, `ext.od.random COUNT [OUTVAR]`, `ext.od.endian [OUTVAR]`, empty words for what is not wanted): the topic
+The tool functions are positional and unchecked (`ext.tool.od.dump FILE OFFSET LIMIT [OUTVAR]`, `ext.tool.dd.read FILE OFFSET LIMIT COUNT [OUTVAR]`,
+`ext.tool.dd.copy COUNT GOTVAR`, `ext.tool.od.random COUNT [OUTVAR]`, `ext.tool.od.endian [OUTVAR]`, empty words for what is not wanted): the topic
 function parses the options once (`__ext_bytes_opts`), checks the numbers, strips leading zeros (od reads `010` as octal) and tests that a
 FILE is readable, so a missing file is status 3 from the topic whatever the provider would say.  Status: 0; 1 no provider answered
 (OUTVAR cleared); 2 bad argument (no process started); 3 FILE unreadable (`dump` and `read`).  `-N 0` on `dump` and a COUNT of 0 on `random`
@@ -417,15 +405,15 @@ Costs: od 3.1, hexdump 3.4, xxd -p 3.0 (hex; the conversion loop makes it lose, 
 - Before 1900 BSD `date` and python3 fail on macOS (status 1), so `epoch` and `format` fall through to perl.  GNU
   date refuses a time inside a DST gap and also falls through.  The three tools agree on DST gaps and overlaps.
 - `date -r N` is BSD (GNU's takes a file), so `-r` is tried only when no file with that name exists.
-- date and perl follow `LC_TIME`, python3 did not until `locale.setlocale` is called (`ext.python3.format` calls it).
-- `ext/python` is an earlier, unfinished directory (`now_sec`, `now_millis`, unused) and is not part of this design.
-- A directory given to `ext.od.dump` is not an error (od exits 0); `ext.bytes.dump` and `.read` check the file first (status 3).
+- date and perl follow `LC_TIME`, python3 did not until `locale.setlocale` is called (`ext.tool.python3.format` calls it).
+- `ext.tool.python` is an earlier, unfinished directory (`now_sec`, `now_millis`, unused) and is not part of this design.
+- A directory given to `ext.tool.od.dump` is not an error (od exits 0); `ext.bytes.dump` and `.read` check the file first (status 3).
 
 ## Tests
 
-`test/unit/ext/<tool>/<function>.test.sh` for each tool function (also `od`, `dd`, `gnutls`; `external_tools.test.sh` is the scan) and `test/unit/ext/<topic>/<function>.test.sh` for
+`test/unit/ext/tool/<tool>/<function>.test.sh` for each tool function (also `od`, `dd`, `gnutls`; `external_tools.test.sh` is the scan) and `test/unit/ext/<topic>/<function>.test.sh` for
 each wrapper (order, fall-through, status 2 with no process started, OUTVAR cleared, perf).  `test/unit/ext/tool_settings.test.sh` lists every declared order and checks that a bad value is status 2 for every wrapper; `test/unit/ext/order.test.sh` tests the validator and `test/unit/ext/try.test.sh` the
-loop.  `test/unit/ext/{nc,ncat,socat}/` and `test/unit/ext/tcp/` cover the connectors and forwarders, and `external_{time,tcp}_tools.test.sh` plus the generic `external_tools.test.sh` are scans.  The
+loop.  `test/unit/ext/tool/{nc,ncat,socat}/` and `test/unit/ext/tcp/` cover the connectors and forwarders, and `external_{time,tcp}_tools.test.sh` plus the generic `external_tools.test.sh` are scans.  The
 tests that need a particular tool missing, failing or answering differently put stub scripts in `$TEST_DIR/bin`
 and set `PATH` to that directory, calling the functions directly (the framework's `run` needs `cat`) and
 restoring `PATH` before asserting.  The tests of the real tools return early when the tool is not installed.

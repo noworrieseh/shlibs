@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.tr.avail ext.tr.tagsplit
-shlibs.import ext.perl.avail ext.perl.tagsplit
-shlibs.import ext.python3.avail ext.python3.tagsplit
+shlibs.import ext.tool.tr.avail ext.tool.tr.tagsplit
+shlibs.import ext.tool.perl.avail ext.tool.perl.tagsplit
+shlibs.import ext.tool.python3.avail ext.tool.python3.tagsplit
 
 shlibs.setting ext.text.tagsplit 'tr perl python3' 'the tool order for ext.text.tagsplit'
 

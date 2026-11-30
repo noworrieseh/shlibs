@@ -1,0 +1,11 @@
+
+# ext.tool.sleep.sleepbg SECONDS PIDVAR   start `sleep SECONDS` in the background of the calling shell and put its own
+# process id in PIDVAR.  The topic function has checked both arguments.
+#
+# Status 0; 1 when sleep is missing; 2 for a wrong argument count.
+__ext_tool_sleep_sleepbg() {
+    [ $# -eq 2 ] || return 2
+    command -v sleep >/dev/null 2>&1 || return 1
+    sleep "$1" &
+    eval "$2=\$!"
+}

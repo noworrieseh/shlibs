@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order ext.bytes.opts shlibs.isvarname
-shlibs.import ext.dd.avail ext.dd.read ext.perl.avail ext.perl.read ext.python3.avail ext.python3.read
+shlibs.import ext.tool.dd.avail ext.tool.dd.read ext.tool.perl.avail ext.tool.perl.read ext.tool.python3.avail ext.tool.python3.read
 
 shlibs.setting ext.bytes.read 'dd perl python3' 'the tool order for ext.bytes.read'
 

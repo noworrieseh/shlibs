@@ -1,8 +1,8 @@
 
-# ext.try FUNCTION "TOOL TOOL ..." ARGS...   run ext.TOOL.FUNCTION ARGS for each TOOL in the list, in order, until one
+# ext.try FUNCTION "TOOL TOOL ..." ARGS...   run ext.tool.TOOL.FUNCTION ARGS for each TOOL in the list, in order, until one
 # answers: the one loop behind every topic function of lib/ext (ext.time, ext.bytes, ext.fs, ...).
 #
-# A tool is used when ext.TOOL.avail passes.  What its function returns:
+# A tool is used when ext.tool.TOOL.avail passes.  What its function returns:
 #   0  it answered: the search ends, the later tools are never started
 #   1  it cannot answer (missing, input outside the subset where the tools agree): go on to the next tool
 #   2  a bad argument: returned at once
@@ -19,8 +19,8 @@ __ext_try() {
         __ex_t=${__ex_l%% *}
         __ex_l=${__ex_l#"$__ex_t"}
         __ex_l=${__ex_l# }
-        eval "ext.${__ex_t}.avail" || continue
-        eval "ext.${__ex_t}.${__ex_f} \"\$@\""
+        eval "ext.tool.${__ex_t}.avail" || continue
+        eval "ext.tool.${__ex_t}.${__ex_f} \"\$@\""
         __ex_rc=$?
         case $__ex_rc in
             0|2|3) return "$__ex_rc" ;;

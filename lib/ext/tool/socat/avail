@@ -1,0 +1,7 @@
+
+# ext.tool.socat.avail   status 0 when the external socat command can be found on PATH, 1 when it cannot.
+# Prints nothing.  `command -v` is a builtin in every supported shell, so this starts no process.
+__ext_tool_socat_avail() {
+    command -v socat >/dev/null 2>&1 && return 0
+    return 1    # dash's `command -v` says 127 for a missing command
+}

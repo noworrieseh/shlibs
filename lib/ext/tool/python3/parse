@@ -1,0 +1,32 @@
+shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+
+# ext.tool.python3.parse YEAR MONTH DAY HOUR MINUTE SECOND UTC [OUTVAR]   epoch seconds for those fields,
+# from python3, in OUTVAR or printed.  UTC is 1 for a UTC reading (calendar.timegm) and 0 for local time
+# (time.mktime).  The fields are plain non-negative whole numbers (ext.time validates them and their
+# ranges).  One process per call (about 30 ms on macOS: the slowest provider); the fields reach python3
+# in the environment.  time.mktime raises OverflowError for years the C library cannot represent, so
+# that call fails and the next tool answers.
+#
+# Status 0; 1 when python3 is missing or fails (OUTVAR is then empty and nothing is printed); 2 for a
+# bad field, UTC flag, argument count or OUTVAR name.
+__ext_tool_python3_parse() {
+    local __ep3p_o __ep3p_x __ep3p_v
+    [ $# -ge 7 ] && [ $# -le 8 ] || return 2
+    __ep3p_o=${8:-}
+    [ -z "$__ep3p_o" ] || shlibs.isvarname "$__ep3p_o" || return 2
+    for __ep3p_x in "$1" "$2" "$3" "$4" "$5" "$6" "$7"; do
+        str.isdigit "$__ep3p_x" || return 2
+    done
+    case $7 in 0|1) ;; *) return 2 ;; esac
+    if __ep3p_v=$(TE_Y=$1 TE_M=$2 TE_D=$3 TE_H=$4 TE_MI=$5 TE_S=$6 TE_U=$7 python3 -c '
+import os, time, calendar
+e = lambda k: int(os.environ[k])
+t = (e("TE_Y"), e("TE_M"), e("TE_D"), e("TE_H"), e("TE_MI"), e("TE_S"), 0, 0, -1)
+print(int(calendar.timegm(t) if os.environ["TE_U"] == "1" else time.mktime(t)))
+' 2>/dev/null) && str.isdigit "${__ep3p_v#-}"; then
+        shlibs.retvar "$__ep3p_o" "$__ep3p_v"
+    else
+        [ -z "$__ep3p_o" ] || eval "$__ep3p_o="
+        return 1
+    fi
+}

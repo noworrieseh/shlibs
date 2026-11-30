@@ -1,7 +1,0 @@
-
-# ext.rm.avail   status 0 when the external rm command can be found on PATH, 1 when it cannot.  Prints nothing and
-# starts no process (`command -v` is a builtin in every supported shell).
-__ext_rm_avail() {
-    command -v rm >/dev/null 2>&1 && return 0
-    return 1    # dash's `command -v` says 127 for a missing command
-}

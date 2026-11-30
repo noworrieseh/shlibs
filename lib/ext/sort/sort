@@ -1,8 +1,0 @@
-
-# ext.sort.sort   filter: the lines on standard input in byte order (LC_ALL=C), on standard output.
-#
-# Status 0; 1 when sort is missing; 3 when sort fails.
-__ext_sort_sort() {
-    command -v sort >/dev/null 2>&1 || return 1
-    LC_ALL=C sort || return 3
-}

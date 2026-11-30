@@ -1,6 +1,6 @@
 shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
-shlibs.import ext.getconf.avail ext.getconf.cpus ext.nproc.avail ext.nproc.cpus ext.sysctl.avail ext.sysctl.cpus ext.procfs.avail ext.procfs.cpus
-shlibs.import ext.python3.avail ext.python3.cpus
+shlibs.import ext.tool.getconf.avail ext.tool.getconf.cpus ext.tool.nproc.avail ext.tool.nproc.cpus ext.tool.sysctl.avail ext.tool.sysctl.cpus ext.tool.procfs.avail ext.tool.procfs.cpus
+shlibs.import ext.tool.python3.avail ext.tool.python3.cpus
 
 shlibs.setting ext.sys.cpus 'getconf nproc sysctl procfs python3' 'the tool order for ext.sys.cpus'
 

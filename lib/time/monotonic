@@ -5,7 +5,9 @@ shlibs.import ext.time.monotonic
 # platform or the tools (perl, python3) cannot provide a monotonic clock; 2 for a bad OUTVAR name.
 #
 # There is no shell-native monotonic clock, so this is ext.time.monotonic (perl's
-# clock_gettime(CLOCK_MONOTONIC), else python3's time.monotonic_ns()), one process per call.  time.now is the cheaper wall-clock reading when monotonicity is not needed.
+# clock_gettime(CLOCK_MONOTONIC), else python3's clock_gettime_ns(CLOCK_MONOTONIC) where available,
+# falling back to time.monotonic_ns()), one process per call.  time.now is the cheaper wall-clock
+# reading when monotonicity is not needed.
 __time_monotonic() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
     ext.time.monotonic "$1" || return 1

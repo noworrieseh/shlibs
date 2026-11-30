@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
-shlibs.import ext.uname.avail ext.uname.system_name ext.uname.machine ext.uname.node_name ext.uname.release
-shlibs.import ext.perl.avail ext.perl.system_name ext.perl.machine ext.perl.node_name ext.perl.release
-shlibs.import ext.python3.avail ext.python3.system_name ext.python3.machine ext.python3.node_name ext.python3.release
+shlibs.import ext.tool.uname.avail ext.tool.uname.system_name ext.tool.uname.machine ext.tool.uname.node_name ext.tool.uname.release
+shlibs.import ext.tool.perl.avail ext.tool.perl.system_name ext.tool.perl.machine ext.tool.perl.node_name ext.tool.perl.release
+shlibs.import ext.tool.python3.avail ext.tool.python3.system_name ext.tool.python3.machine ext.tool.python3.node_name ext.tool.python3.release
 
 # Ask a uname question by name, never with a uname flag.  Each question has its own tool order; the defaults
 # are the same because the three providers answer the same four questions.

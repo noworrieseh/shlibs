@@ -1,0 +1,35 @@
+
+# ext.tool.python3.move SOURCE DEST   what `mv -f -- SOURCE DEST` does: rename(2), into DEST when that is a directory; across file systems
+# shutil.move copies (keeping times and permission bits) and deletes the original.  The topic function has checked the
+# arguments.
+#
+# Across file systems only when nothing is at the destination yet (status 1 otherwise, so the next tool answers).
+#
+# Status 0; 1 when python3 is missing, fails or declines; 2 for anything but two arguments; 3 when the move failed.
+__ext_tool_python3_move() {
+    [ $# -eq 2 ] || return 2
+    command -v python3 >/dev/null 2>&1 || return 1
+    command python3 -I -W ignore -c '
+import errno, os, shutil, sys
+s, d = sys.argv[1:3]
+try: a = os.lstat(s)
+except OSError: sys.exit(3)
+if os.path.isdir(d):
+    d = os.path.join(d.rstrip("/") or "/", os.path.basename(s.rstrip("/")))
+try:
+    b = os.lstat(d)
+    if (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino): sys.exit(3)
+except OSError: b = None
+try:
+    os.rename(s, d)
+except OSError as e:
+    if e.errno != errno.EXDEV: sys.exit(3)
+    if b is not None: sys.exit(4)
+    try: shutil.move(s, d)
+    except Exception: sys.exit(3)' "$1" "$2" 2>/dev/null
+    case $? in
+        0) return 0 ;;
+        3) return 3 ;;
+    esac
+    return 1
+}

@@ -1,0 +1,12 @@
+# ext.tool.sysfs: the /sys file system, read by the shell itself.
+#
+#   ext.tool.sysfs.avail                 status 0 when /sys/class/dmi/id exists
+#   ext.tool.sysfs.FIELD [OUTVAR]        a DMI fact read from /sys/class/dmi/id (see __aliases__)
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.sysfs.avail
+shlibs.import ext.tool.sysfs._dmidecode
+shlibs.aliases ext.tool.sysfs
+
+shlibs.log "Done"

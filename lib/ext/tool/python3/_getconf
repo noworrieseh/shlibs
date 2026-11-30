@@ -1,0 +1,24 @@
+shlibs.import shlibs.isvarname shlibs.retvar
+
+# ext.tool.python3.FIELD OUTVAR   OUTVAR gets the number os.sysconf gives for the NAME the public alias
+# supplies (ext.tool.python3.long_bit), the same answer as `getconf NAME` for a sysconf variable.
+#
+# Only for those names, and only for a value that is not negative (getconf prints "undefined" for -1).  Any other
+# name (LONG_BIT, PATH_MAX, ...) is status 1, so the next tool answers.
+#
+# Status 0; 1 when python3 is missing or cannot answer (OUTVAR cleared); 2 for a wrong argument count.
+__ext_tool_python3_getconf() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    local __epg_v
+    command -v python3 >/dev/null 2>&1 || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    __epg_v=$(command python3 -I -c 'import os, sys
+n = sys.argv[1].lstrip("_")
+k = "SC_" + n
+if k not in os.sysconf_names: sys.exit(1)
+v = os.sysconf(k)
+if v < 0: sys.exit(1)
+print(v, end="")' "$1" 2>/dev/null)
+    case $__epg_v in ''|*[!0123456789]*) [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1 ;; esac
+    shlibs.retvar "${2:-}" "$__epg_v"
+}

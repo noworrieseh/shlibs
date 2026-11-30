@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
-shlibs.import ext.awk.avail ext.awk.match
-shlibs.import ext.perl.avail ext.perl.match
-shlibs.import ext.python3.avail ext.python3.match
+shlibs.import ext.tool.awk.avail ext.tool.awk.match
+shlibs.import ext.tool.perl.avail ext.tool.perl.match
+shlibs.import ext.tool.python3.avail ext.tool.python3.match
 
 shlibs.setting ext.text.match 'awk perl python3' 'the tool order for ext.text.match'
 

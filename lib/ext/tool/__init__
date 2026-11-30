@@ -1,0 +1,51 @@
+# ext.tool: the external commands themselves, one library per tool (ext.tool.date, ext.tool.perl, ...).
+# Callers in lib use a topic library (ext.time, ext.tcp, ext.fs, ...) rather than a tool library; see
+# lib/ext/tool/DESIGN.md.  Importing the whole namespace loads every tool's functions.
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.awk
+shlibs.import ext.tool.bsdstat
+shlibs.import ext.tool.cat
+shlibs.import ext.tool.chmod
+shlibs.import ext.tool.cp
+shlibs.import ext.tool.date
+shlibs.import ext.tool.dd
+shlibs.import ext.tool.dmidecode
+shlibs.import ext.tool.expr
+shlibs.import ext.tool.find
+shlibs.import ext.tool.getconf
+shlibs.import ext.tool.gnustat
+shlibs.import ext.tool.gnutls
+shlibs.import ext.tool.hexdump
+shlibs.import ext.tool.id
+shlibs.import ext.tool.ioreg
+shlibs.import ext.tool.kenv
+shlibs.import ext.tool.mkdir
+shlibs.import ext.tool.mkfifo
+shlibs.import ext.tool.mv
+shlibs.import ext.tool.nc
+shlibs.import ext.tool.ncat
+shlibs.import ext.tool.nproc
+shlibs.import ext.tool.od
+shlibs.import ext.tool.openssl
+shlibs.import ext.tool.perl
+shlibs.import ext.tool.procfs
+shlibs.import ext.tool.ps
+shlibs.import ext.tool.python3
+shlibs.import ext.tool.readlink
+shlibs.import ext.tool.rm
+shlibs.import ext.tool.rmdir
+shlibs.import ext.tool.sed
+shlibs.import ext.tool.sh
+shlibs.import ext.tool.sleep
+shlibs.import ext.tool.socat
+shlibs.import ext.tool.sort
+shlibs.import ext.tool.sysctl
+shlibs.import ext.tool.sysfs
+shlibs.import ext.tool.system_profiler
+shlibs.import ext.tool.touch
+shlibs.import ext.tool.tr
+shlibs.import ext.tool.uname
+
+shlibs.log "Done"

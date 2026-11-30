@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order str.isdigit shlibs.isvarname
-shlibs.import ext.perl.avail ext.perl.isdst ext.python3.avail ext.python3.isdst
+shlibs.import ext.tool.perl.avail ext.tool.perl.isdst ext.tool.python3.avail ext.tool.python3.isdst
 
 shlibs.setting ext.time.isdst 'perl python3' 'the tool order for ext.time.isdst'
 

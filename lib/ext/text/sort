@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.sort.avail ext.sort.sort
-shlibs.import ext.perl.avail ext.perl.sort
-shlibs.import ext.python3.avail ext.python3.sort
+shlibs.import ext.tool.sort.avail ext.tool.sort.sort
+shlibs.import ext.tool.perl.avail ext.tool.perl.sort
+shlibs.import ext.tool.python3.avail ext.tool.python3.sort
 
 shlibs.setting ext.text.sort 'sort perl python3' 'the tool order for ext.text.sort'
 

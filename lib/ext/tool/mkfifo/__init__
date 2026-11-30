@@ -1,0 +1,11 @@
+# ext.tool.mkfifo: the external mkfifo command.
+#
+#   ext.tool.mkfifo.avail          status 0 when mkfifo is available
+#   ext.tool.mkfifo.mkfifo
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.mkfifo.avail
+shlibs.import ext.tool.mkfifo.mkfifo
+
+shlibs.log "Done"

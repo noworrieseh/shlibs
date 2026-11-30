@@ -2,7 +2,8 @@
 # the tests skip without them.
 #
 #   rq_server             start test/support/requests_server.py (keep-alive), port in RQ_PORT
-#   rq_https_server       the same over TLS 1.3 with the test CA's leaf (make_certs: ca.pem), port in RQ_TLS_PORT
+#   rq_https_server       the same over TLS 1.3 (skipped where python3 has no TLS 1.3) with the test CA's leaf
+#                         (make_certs: ca.pem), port in RQ_TLS_PORT
 #   rq_stop               stop them (call it from teardown)
 #   rq_need               status 0 (and the test is skipped) when python3 is missing: `rq_need && return 0`
 #   RQ_NL                 a newline
@@ -34,7 +35,13 @@ __rq_start() { # PORTFILE PIDVAR PORTVAR ARGS...
 # TMPDIR is the test's directory, so this library's temporary directory goes with it (in zsh a test's
 # subshell ends without running the zshexit hook that fs.file.cleanup uses)
 rq_server() { TMPDIR=$TEST_DIR; export TMPDIR; __rq_start "$TEST_DIR/rq.port" RQ_PID RQ_PORT; }
-rq_https_server() { make_certs && __rq_start "$TEST_DIR/rqs.port" RQ_TLS_PID RQ_TLS_PORT --tls leaf.pem leaf.key; }
+rq_https_server() {
+    if ! net_have_tls13; then
+        skip_on "$TEST_SHELL" "python3's ssl has no TLS 1.3"
+        return 1
+    fi
+    make_certs && __rq_start "$TEST_DIR/rqs.port" RQ_TLS_PID RQ_TLS_PORT --tls leaf.pem leaf.key
+}
 rq_stop() {
     [ -z "${RQ_PID:-}" ] || { kill "$RQ_PID" 2>/dev/null; wait "$RQ_PID" 2>/dev/null; RQ_PID=; }
     [ -z "${RQ_TLS_PID:-}" ] || { kill "$RQ_TLS_PID" 2>/dev/null; wait "$RQ_TLS_PID" 2>/dev/null; RQ_TLS_PID=; }

@@ -1,32 +1,32 @@
-# import: ext.sed.groups
-# import: ext.sed.resub
-# import: ext.awk.match
-# import: ext.awk.lt
-# import: ext.expr.lt
-# import: ext.perl.groups
-# import: ext.perl.resub
-# import: ext.perl.match
-# import: ext.perl.lt
-# import: ext.perl.sort
-# import: ext.perl.tagsplit
-# import: ext.python3.groups
-# import: ext.python3.resub
-# import: ext.python3.match
-# import: ext.python3.lt
-# import: ext.python3.sort
-# import: ext.python3.tagsplit
-# import: ext.sort.sort
-# import: ext.tr.tagsplit
-# import: ext.tr.case
-# import: ext.awk.case
+# import: ext.tool.sed.groups
+# import: ext.tool.sed.resub
+# import: ext.tool.awk.match
+# import: ext.tool.awk.lt
+# import: ext.tool.expr.lt
+# import: ext.tool.perl.groups
+# import: ext.tool.perl.resub
+# import: ext.tool.perl.match
+# import: ext.tool.perl.lt
+# import: ext.tool.perl.sort
+# import: ext.tool.perl.tagsplit
+# import: ext.tool.python3.groups
+# import: ext.tool.python3.resub
+# import: ext.tool.python3.match
+# import: ext.tool.python3.lt
+# import: ext.tool.python3.sort
+# import: ext.tool.python3.tagsplit
+# import: ext.tool.sort.sort
+# import: ext.tool.tr.tagsplit
+# import: ext.tool.tr.case
+# import: ext.tool.awk.case
 
 # Every installed provider of a topic function gives the same answer wherever it answers at all (status 0 or 3);
 # a provider that declines (status 1 or 2) is not compared.  The first provider in each list is the reference.
 
 _have() { command -v "$1" >/dev/null 2>&1; }
 
-# _call TOOL FUNCTION ARGS...: ext.TOOL.FUNCTION ARGS.  The name is an alias, so it is expanded by eval.
-_call() { _cc=ext.$1.$2; shift 2; eval "$_cc \"\$@\""; }
+# _call TOOL FUNCTION ARGS...: ext.tool.TOOL.FUNCTION ARGS.  The name is an alias, so it is expanded by eval.
+_call() { _cc=ext.tool.$1.$2; shift 2; eval "$_cc \"\$@\""; }
 
 # _cmp LABEL REFERENCE-RESULT RESULT: fail when the two differ.
 _cmp() { [ "$2" = "$3" ] || fail "$1: expected [$2] got [$3]"; }
@@ -124,13 +124,13 @@ test_lt_agree() {
 
 test_sort_agree() {
     _in=$(printf 'b\nB\na\n10\n9\n\n a\nab\na b\nZ\nz\n~\n!\n')
-    _ref=$(printf '%s\n' "$_in" | ext.sort.sort)
+    _ref=$(printf '%s\n' "$_in" | ext.tool.sort.sort)
     for _t in perl python3; do
         _have "$_t" || continue
         _o=$(printf '%s\n' "$_in" | _call "$_t" sort)
         _cmp "sort ($_t)" "$_ref" "$_o"
     done
-    _ref=$(printf 'x\nb\nA' | ext.sort.sort)
+    _ref=$(printf 'x\nb\nA' | ext.tool.sort.sort)
     for _t in perl python3; do
         _have "$_t" || continue
         _o=$(printf 'x\nb\nA' | _call "$_t" sort)
@@ -140,7 +140,7 @@ test_sort_agree() {
 
 test_tagsplit_agree() {
     printf '<a href="x">one</a>\r\n<b>\ttwo\n</b>\000<p>' > "$TEST_DIR/h"
-    _ref=$(ext.tr.tagsplit "$TEST_DIR/h"; echo .)
+    _ref=$(ext.tool.tr.tagsplit "$TEST_DIR/h"; echo .)
     for _t in perl python3; do
         _have "$_t" || continue
         _o=$(_call "$_t" tagsplit "$TEST_DIR/h"; echo .)

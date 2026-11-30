@@ -17,10 +17,10 @@ shlibs.import ext.proc.sleepbg ext.tls.avail ext.tls.exchange ext.tls.exchangebg
 # or argument.  One file for every shell: openssl is the process (with the __net_tcp_limited watchdog
 # for -d).
 #
-# When openssl is missing, ext.tls uses ext.gnutls: gnutls-cli checks the host name itself, streams its messages to
+# When openssl is missing, ext.tls uses ext.tool.gnutls: gnutls-cli checks the host name itself, streams its messages to
 # stderr from a log FIFO, and uses ext.tcp.forward for -x.  The messages below accept both clients' signs of a handshake.
 #
-# Which openssl (ext.openssl builds the options): what s_client can do is probed once per shell (one s_client -help): OpenSSL 3 reports a
+# Which openssl (ext.tool.openssl builds the options): what s_client can do is probed once per shell (one s_client -help): OpenSSL 3 reports a
 # server that closes without close_notify as an error, so -ignore_unexpected_eof is passed where it
 # exists (the response is still checked by lib/net/http/client: a short body is an error there).  An s_client
 # without -verify_hostname or -verify_ip (LibreSSL, as macOS's /usr/bin/openssl is) checks the chain

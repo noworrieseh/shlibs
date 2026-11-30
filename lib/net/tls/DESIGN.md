@@ -120,13 +120,13 @@ net.http.client and net.http.requests used to have their own copies of these:
   connection opens) it returns 3 rather than open a connection whose host name goes unchecked;
   net.http.requests reports that as an `SSLError` (cmd.curl's 35). `-k` connections are not affected.
 - **No option logic here.** net.tls.openssl and net.tls.opensslopen call `ext.tls.exchange`, `ext.tls.exchangebg`
-  and `ext.tls.connect` with `-k`, `-C`, `-x` and (one request only) `-s SESSFILE`; `ext.openssl` knows the
+  and `ext.tls.connect` with `-k`, `-C`, `-x` and (one request only) `-s SESSFILE`; `ext.tool.openssl` knows the
   `s_client` options (`-verify 10`, `-verify_return_error`, `-verify_hostname` or `-verify_ip`, `-CAfile`,
-  `-proxy`, `-ignore_unexpected_eof`) and probes `s_client -help` once per shell (`__ext_openssl_caps`).  An
+  `-proxy`, `-ignore_unexpected_eof`) and probes `s_client -help` once per shell (`__ext_tool_openssl_caps`).  An
   s_client that cannot check the host name gets `-sess_out SESSFILE`; net.tls.openssl runs `_hostcheck` on
   the saved session when the file exists.  `ext.tls.connect` returns 1 for that s_client (opensslopen's status 3).
   In the default client order (`SHLIBS_CFG_ext_tls='openssl gnutls'`, or `shlibs.set ext.tls ...`), `ext.tls` falls
-  through from openssl to `ext.gnutls` when openssl is absent or declines; setting `ext.tls=gnutls` pins gnutls
+  through from openssl to `ext.tool.gnutls` when openssl is absent or declines; setting `ext.tls=gnutls` pins gnutls
   for every `ext.tls` call.  gnutls-cli checks the name itself (so it removes SESSFILE without writing one),
   and `-x` uses a local relay from `ext.tcp.forward` (its default order is socat, ncat, python3, changed with
   `SHLIBS_CFG_ext_tcp_forward`).  The error and watchdog patterns accept both clients' messages.

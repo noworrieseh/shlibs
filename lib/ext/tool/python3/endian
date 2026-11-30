@@ -1,0 +1,15 @@
+shlibs.import shlibs.retvar
+
+# ext.tool.python3.endian [OUTVAR]   little or big, from python3's sys.byteorder.  Status 0; 1 when python3 is
+# missing or fails (OUTVAR is then empty); 2 for more than one argument.
+__ext_tool_python3_endian() {
+    [ $# -le 1 ] || return 2
+    local __ep3e_s
+    if __ep3e_s=$(python3 -c 'import sys; print(sys.byteorder)' 2>/dev/null); then
+        case $__ep3e_s in
+            little|big) shlibs.retvar "${1:-}" "$__ep3e_s"; return ;;
+        esac
+    fi
+    [ -z "${1:-}" ] || eval "$1="
+    return 1
+}

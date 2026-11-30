@@ -1,0 +1,11 @@
+# ext.tool.readlink: the external readlink command.
+#
+#   ext.tool.readlink.avail          status 0 when readlink is available
+#   ext.tool.readlink.readlink
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.readlink.avail
+shlibs.import ext.tool.readlink.readlink
+
+shlibs.log "Done"

@@ -1,0 +1,11 @@
+# ext.tool.rm: the external rm command.
+#
+#   ext.tool.rm.avail          status 0 when rm is available
+#   ext.tool.rm.remove
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.rm.avail
+shlibs.import ext.tool.rm.remove
+
+shlibs.log "Done"

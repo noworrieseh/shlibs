@@ -1,0 +1,11 @@
+# ext.tool.cat: the external cat command.
+#
+#   ext.tool.cat.avail          status 0 when cat is available
+#   ext.tool.cat.cat
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.cat.avail
+shlibs.import ext.tool.cat.cat
+
+shlibs.log "Done"

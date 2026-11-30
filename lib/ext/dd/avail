@@ -1,7 +1,0 @@
-
-# ext.dd.avail   status 0 when the external dd command can be found on PATH, 1 when it cannot.  Prints
-# nothing.  `command -v` is a builtin in every supported shell, so this starts no process.
-__ext_dd_avail() {
-    command -v dd >/dev/null 2>&1 && return 0
-    return 1    # dash's `command -v` says 127 for a missing command
-}

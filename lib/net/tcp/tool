@@ -15,8 +15,8 @@ shlibs.setting net.tcp.tool auto 'the program that makes TCP connections where t
 #
 # POSIX sh has no sockets, so this is what lib/net connects with there (net.tcp.exchange, net.http.requests),
 # and in every shell where a time limit needs a process.  The commands themselves, and what each
-# program needs, are built by lib/ext (ext.tcp.connect, ext.nc.connect, ext.ncat.connect,
-# ext.socat.connect): see lib/ext/DESIGN.md.  This function is the setting and the error message.
+# program needs, are built by lib/ext (ext.tcp.connect, ext.tool.nc.connect, ext.tool.ncat.connect,
+# ext.tool.socat.connect): see lib/ext/DESIGN.md.  This function is the setting and the error message.
 __net_tcp_tool() {
     local __net_tcp_tl_oi=$OPTIND __net_tcp_tl_ct= __net_tcp_tl_h= __net_tcp_tl_t= __net_tcp_tl_opt
     OPTIND=1

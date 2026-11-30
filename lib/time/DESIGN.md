@@ -127,9 +127,10 @@ helpers; only `parseutc` and `formatutc` call them directly outside their own mo
   It has no months.
 - `time.tzname` and `time.isdst` take `[EPOCH] [OUTVAR]`; with one argument that argument is an
   EPOCH, not an OUTVAR.  With no EPOCH they use the current time.
-- `time.monotonic` uses perl's `CLOCK_MONOTONIC` and is only meaningful for comparing readings in
-  one process tree.  `time.sleep` is the platform `sleep`, so a fraction needs a platform that
-  supports one.
+- `time.monotonic` uses perl's `CLOCK_MONOTONIC`, with python3's `clock_gettime_ns(CLOCK_MONOTONIC)`
+  (or `monotonic_ns()` where that is absent) as fallback; on Unix both read the same clock.  It is only
+  meaningful for comparing readings from that clock.  `time.sleep` is the platform `sleep`, so a fraction
+  needs a platform that supports one.
 
 ## Gotchas
 

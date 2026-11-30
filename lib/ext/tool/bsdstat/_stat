@@ -1,0 +1,25 @@
+shlibs.import shlibs.isvarname shlibs.retvar ext.tool.bsdstat.avail
+
+# ext.tool.bsdstat.FIELD FILE OUTVAR   OUTVAR gets one file fact with BSD formats (stat -f): size, mtime, atime,
+# ctime (epoch seconds), mode (octal permission bits without leading zeros), uid, gid or nlink.  A symlink is
+# described itself.  The public names come from lib/ext/tool/bsdstat/__aliases__; only this file knows each format.
+#
+# Status 0; 1 when stat is missing or not the BSD one (OUTVAR cleared); 2 for a wrong argument count or an
+# unknown FIELD; 3 when stat ran and failed (no such file; OUTVAR cleared).
+__ext_tool_bsdstat_stat_field() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ $# -eq 2 ] || [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    local __ebs_f __ebs_o
+    ext.tool.bsdstat.avail || { [ -z "${3:-}" ] || shlibs.retvar "$3" ''; return 1; }
+    case $1 in
+        size) __ebs_f=%z ;; mtime) __ebs_f=%m ;; atime) __ebs_f=%a ;; ctime) __ebs_f=%c ;;
+        mode) __ebs_f=%Mp%Lp ;; owner_id) __ebs_f=%u ;; gid) __ebs_f=%g ;; nlink) __ebs_f=%l ;;
+        *) return 2 ;;
+    esac
+    __ebs_o=$(command stat -f "$__ebs_f" -- "$2" 2>/dev/null) || __ebs_o=
+    [ -n "$__ebs_o" ] || { [ -z "${3:-}" ] || shlibs.retvar "$3" ''; return 3; }
+    if [ "$1" = mode ]; then
+        while :; do case $__ebs_o in 0?*) __ebs_o=${__ebs_o#0} ;; *) break ;; esac; done
+    fi
+    shlibs.retvar "${3:-}" "$__ebs_o"
+}

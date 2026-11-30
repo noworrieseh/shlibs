@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.cat.avail ext.cat.cat
-shlibs.import ext.perl.avail ext.perl.cat
-shlibs.import ext.python3.avail ext.python3.cat
+shlibs.import ext.tool.cat.avail ext.tool.cat.cat
+shlibs.import ext.tool.perl.avail ext.tool.perl.cat
+shlibs.import ext.tool.python3.avail ext.tool.python3.cat
 
 shlibs.setting ext.fs.cat 'cat perl python3' 'the tool order for ext.fs.cat'
 

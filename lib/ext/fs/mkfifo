@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.mkfifo.avail ext.mkfifo.mkfifo
-shlibs.import ext.perl.avail ext.perl.mkfifo
-shlibs.import ext.python3.avail ext.python3.mkfifo
+shlibs.import ext.tool.mkfifo.avail ext.tool.mkfifo.mkfifo
+shlibs.import ext.tool.perl.avail ext.tool.perl.mkfifo
+shlibs.import ext.tool.python3.avail ext.tool.python3.mkfifo
 
 shlibs.setting ext.fs.mkfifo 'mkfifo perl python3' 'the tool order for ext.fs.mkfifo'
 

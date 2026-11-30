@@ -1,0 +1,20 @@
+shlibs.import shlibs.retvar
+
+# ext.tool.perl.random COUNT [OUTVAR]   COUNT random bytes from /dev/urandom as decimal numbers one space apart.
+# COUNT is checked by ext.bytes.random.  Status 0; 1 when perl is missing or fails or /dev/urandom cannot be
+# read (OUTVAR is then empty); 2 for a wrong argument count.
+__ext_tool_perl_random() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    local __epn_o=${2:-} __epn_s
+    if __epn_s=$(perl -e '
+        open(my $r, "<:raw", "/dev/urandom") or exit 3;
+        my $b = "";
+        defined(read($r, $b, $ARGV[0])) or exit 3;
+        print join(" ", unpack("C*", $b)), "\n";
+    ' -- "$1" 2>/dev/null); then
+        shlibs.retvar "$__epn_o" "$__epn_s"
+    else
+        [ -z "$__epn_o" ] || eval "$__epn_o="
+        return 1
+    fi
+}

@@ -1,0 +1,13 @@
+
+# ext.tool.python3.sort   filter: the lines on standard input in byte order, on standard output; a last line without a
+# newline gets one, as `sort` does.
+#
+# Status 0; 1 when python3 is missing; 3 when python3 fails.
+__ext_tool_python3_sort() {
+    command -v python3 >/dev/null 2>&1 || return 1
+    command python3 -I -c 'import sys
+d = sys.stdin.buffer.read().split(b"\n")
+if d and d[-1] == b"": d.pop()
+d.sort()
+if d: sys.stdout.buffer.write(b"\n".join(d) + b"\n")' || return 3
+}

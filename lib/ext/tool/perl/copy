@@ -1,0 +1,30 @@
+shlibs.import ext.bytes.copyrun
+
+# ext.tool.perl.copy COUNT GOTVAR   one read of at most COUNT bytes from standard input (the caller redirects it:
+# ext.tool.perl.copy 4096 got <&"$fd" >>"$file"), written raw, NULs included, to standard output, and the number of
+# bytes that came in GOTVAR (0 at the end of the data).  COUNT is a whole number above 0, checked by
+# ext.bytes.copy, the one caller.  perl's sysread makes one read(2), so nothing past COUNT bytes is taken from
+# a pipe, FIFO or socket.  The count is reported on standard error and read by ext.bytes.copyrun.  One perl
+# and one subshell per call, about 5 ms on macOS.
+#
+# Status 0; 1 when perl is missing or its report cannot be read (GOTVAR is then empty); 2 for a wrong
+# argument count.
+__ext_tool_perl_copy() {
+    [ $# -eq 2 ] || return 2
+    if ! command -v perl >/dev/null 2>&1; then
+        eval "$2="
+        return 1
+    fi
+    __ext_bytes_copyrun "$2" perl -e '
+        my $n = sysread(STDIN, my $b, $ARGV[0]);
+        exit 3 unless defined $n;
+        my $o = 0;
+        while ($o < $n) {
+            my $w = syswrite(STDOUT, $b, $n - $o, $o);
+            exit 3 unless defined $w;
+            $o += $w;
+        }
+        print STDERR "$n bytes\n";
+        exit 0;
+    ' "$1"
+}

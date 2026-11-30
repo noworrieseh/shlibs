@@ -1,6 +1,6 @@
 shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
-shlibs.import ext.tr.avail ext.tr.case
-shlibs.import ext.awk.avail ext.awk.case
+shlibs.import ext.tool.tr.avail ext.tool.tr.case
+shlibs.import ext.tool.awk.avail ext.tool.awk.case
 
 shlibs.setting ext.text.case 'tr awk' 'the tool order for ext.text.case'
 

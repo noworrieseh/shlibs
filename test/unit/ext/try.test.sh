@@ -1,12 +1,12 @@
 # import: ext.try
-# import: ext.date.format
-# import: ext.perl.format
-# import: ext.python3.format
-# import: ext.date.avail
-# import: ext.perl.avail
-# import: ext.python3.avail
+# import: ext.tool.date.format
+# import: ext.tool.perl.format
+# import: ext.tool.python3.format
+# import: ext.tool.date.avail
+# import: ext.tool.perl.avail
+# import: ext.tool.python3.avail
 
-# ext.try is the loop behind the ext.time functions; it is tested here through ext.TOOL.format,
+# ext.try is the loop behind the ext.time functions; it is tested here through ext.tool.TOOL.format,
 # which every tool library has.  The stubs print D, P or Y and leave a file when they run.
 
 # _stub_tool NAME BODY: an executable $TEST_DIR/bin/NAME that runs BODY.  Call it before PATH is
@@ -77,7 +77,7 @@ test_arguments_with_spaces_arrive_unchanged() {
     assert_eq '-u|-d|@1700000000|+%Y  %m|' "$(cat "$TEST_DIR/args")"
 }
 
-# (a tool function that returns 3 first appears with ext.sed.groups; its test covers the stop on 3)
+# (a tool function that returns 3 first appears with ext.tool.sed.groups; its test covers the stop on 3)
 
 test_status_1_goes_on_to_the_next_tool() {
     _stub_tool date 'exit 1'

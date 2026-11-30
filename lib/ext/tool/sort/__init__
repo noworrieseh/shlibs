@@ -1,0 +1,11 @@
+# ext.tool.sort: the external sort command.  Each function has the name of its topic function in ext.text.
+#
+#   ext.tool.sort.avail          status 0 when sort is on PATH
+#   ext.tool.sort.sort
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.sort.avail
+shlibs.import ext.tool.sort.sort
+
+shlibs.log "Done"

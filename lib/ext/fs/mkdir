@@ -1,7 +1,7 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.mkdir.avail ext.mkdir.mkdir
-shlibs.import ext.perl.avail ext.perl.mkdir
-shlibs.import ext.python3.avail ext.python3.mkdir
+shlibs.import ext.tool.mkdir.avail ext.tool.mkdir.mkdir
+shlibs.import ext.tool.perl.avail ext.tool.perl.mkdir
+shlibs.import ext.tool.python3.avail ext.tool.python3.mkdir
 
 shlibs.setting ext.fs.mkdir 'mkdir perl python3' 'the tool order for ext.fs.mkdir'
 

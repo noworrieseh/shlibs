@@ -1,8 +1,8 @@
 shlibs.import ext.try ext.order
-shlibs.import ext.expr.avail ext.expr.lt
-shlibs.import ext.awk.avail ext.awk.lt
-shlibs.import ext.perl.avail ext.perl.lt
-shlibs.import ext.python3.avail ext.python3.lt
+shlibs.import ext.tool.expr.avail ext.tool.expr.lt
+shlibs.import ext.tool.awk.avail ext.tool.awk.lt
+shlibs.import ext.tool.perl.avail ext.tool.perl.lt
+shlibs.import ext.tool.python3.avail ext.tool.python3.lt
 
 shlibs.setting ext.text.lt 'expr awk perl python3' 'the tool order for ext.text.lt'
 

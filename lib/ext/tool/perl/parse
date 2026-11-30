@@ -1,0 +1,33 @@
+shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+
+# ext.tool.perl.parse YEAR MONTH DAY HOUR MINUTE SECOND UTC [OUTVAR]   epoch seconds for those fields, from
+# perl's Time::Local, in OUTVAR or printed.  UTC is 1 for a UTC reading (timegm) and 0 for local time
+# (timelocal).  The fields are plain non-negative whole numbers (ext.time validates them and their
+# ranges).  One process per call; the fields reach perl in the environment.  Years before 1900 work,
+# which is why perl answers when date cannot.
+#
+# Status 0; 1 when perl is missing or fails (OUTVAR is then empty and nothing is printed); 2 for a bad
+# field, UTC flag, argument count or OUTVAR name.
+__ext_tool_perl_parse() {
+    local __epp_o __epp_x __epp_v
+    [ $# -ge 7 ] && [ $# -le 8 ] || return 2
+    __epp_o=${8:-}
+    [ -z "$__epp_o" ] || shlibs.isvarname "$__epp_o" || return 2
+    for __epp_x in "$1" "$2" "$3" "$4" "$5" "$6" "$7"; do
+        str.isdigit "$__epp_x" || return 2
+    done
+    case $7 in 0|1) ;; *) return 2 ;; esac
+    if __epp_v=$(TE_Y=$1 TE_M=$2 TE_D=$3 TE_H=$4 TE_MI=$5 TE_S=$6 TE_U=$7 perl -MTime::Local=timelocal,timegm -e '
+        my ($y, $u) = @ENV{qw(TE_Y TE_U)};
+        $y -= 1900 if $y < 1000;
+        my @t = ($ENV{TE_S}, $ENV{TE_MI}, $ENV{TE_H}, $ENV{TE_D}, $ENV{TE_M} - 1, $y);
+        my $e = eval { $u ? timegm(@t) : timelocal(@t) };
+        exit 1 unless defined $e;
+        print $e;
+    ' 2>/dev/null) && str.isdigit "${__epp_v#-}"; then
+        shlibs.retvar "$__epp_o" "$__epp_v"
+    else
+        [ -z "$__epp_o" ] || eval "$__epp_o="
+        return 1
+    fi
+}

@@ -1,0 +1,8 @@
+shlibs.import ext.tool.hexdump.dump
+
+# ext.tool.hexdump.random COUNT [OUTVAR]   COUNT random bytes from /dev/urandom as ext.tool.hexdump.dump prints them.
+# Status as ext.tool.hexdump.dump.
+__ext_tool_hexdump_random() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    __ext_tool_hexdump_dump /dev/urandom '' "$1" "${2:-}"
+}

@@ -1,0 +1,14 @@
+# ext.tool.gnustat: stat with GNU formats (stat -c): Linux, BusyBox, GNU coreutils on any system.
+#
+#   ext.tool.gnustat.avail               status 0 when gnustat is available
+#   ext.tool.gnustat.FIELD [OUTVAR]      one file fact (see __aliases__)
+#   ext.tool.gnustat.file_info [-L] FILE [OUTVAR]  all fields from one stat process
+
+shlibs.log "Entered"
+
+shlibs.import ext.tool.gnustat.avail
+shlibs.import ext.tool.gnustat._stat
+shlibs.import ext.tool.gnustat.file_info
+shlibs.aliases ext.tool.gnustat
+
+shlibs.log "Done"

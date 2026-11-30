@@ -1,4 +1,0 @@
-
-# The SMBIOS questions FreeBSD kenv can answer.
-FIELD = bios_vendor bios_version bios_release_date system_manufacturer system_product_name system_version system_serial_number system_uuid baseboard_manufacturer baseboard_product_name baseboard_version baseboard_serial_number baseboard_asset_tag chassis_manufacturer chassis_version chassis_serial_number chassis_asset_tag
-ext.kenv.{FIELD} ext.kenv._kenv __ext_kenv_dmi {FIELD}

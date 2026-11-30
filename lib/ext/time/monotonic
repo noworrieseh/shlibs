@@ -1,5 +1,5 @@
 shlibs.import ext.try ext.order shlibs.isvarname
-shlibs.import ext.perl.avail ext.perl.monotonic ext.python3.avail ext.python3.monotonic
+shlibs.import ext.tool.perl.avail ext.tool.perl.monotonic ext.tool.python3.avail ext.tool.python3.monotonic
 
 shlibs.setting ext.time.monotonic 'perl python3' 'the tool order for ext.time.monotonic'
 
@@ -8,9 +8,10 @@ shlibs.setting ext.time.monotonic 'perl python3' 'the tool order for ext.time.mo
 #
 # The tools are tried in the order of the setting ext.time.monotonic (SHLIBS_CFG_ext_time_monotonic),
 # perl, python3 by default (measured, see time.md).  date has no monotonic clock (POSIX has none), so
-# it is not a provider.  The two tools count from different zero points, so two readings are comparable
-# only when the same tool gave both.  That holds while the first tool keeps answering; if perl answered
-# once and fails later, python3's reading is not comparable with the earlier one.
+# it is not a provider.  On Unix both tools read CLOCK_MONOTONIC, so their readings share a zero point;
+# where python3 falls back to monotonic_ns(), compare two readings only when the same tool gave both.
+# That holds while the first tool keeps answering; if perl answered once and fails later, a fallback
+# python3 reading is not comparable with the earlier one.
 #
 # Status 0; 1 when no tool answered (OUTVAR is then empty and nothing is printed); 2 for a bad OUTVAR
 # name or setting, which costs no process.
