@@ -34,6 +34,19 @@ test_status_2_and_no_process_for_bad_arguments() {
     ! _ran sleep || fail "sleep was started for a bad argument"
 }
 
+test_the_setting_chooses_the_tool_order() {
+    _stub_tool sleep 'exit 1'
+    _stub_tool perl 'exit 0'
+    rm -f "$TEST_DIR/bin/sleep.ran" "$TEST_DIR/bin/perl.ran"
+    local SHLIBS_CFG_ext_proc_sleep='perl sleep'
+    _p=$PATH; PATH=$TEST_DIR/bin
+    ext.proc.sleep 0; _rc=$?
+    PATH=$_p
+    assert_eq 0 "$_rc"
+    _ran perl || fail 'perl was not tried'
+    ! _ran sleep || fail 'sleep was tried before perl'
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

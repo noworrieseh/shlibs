@@ -1,7 +1,27 @@
-shlibs.import ext.time.now
+shlibs.import ext.try ext.order shlibs.isvarname
+shlibs.import ext.date.avail ext.date.now_sec ext.perl.avail ext.perl.now_sec ext.python3.avail ext.python3.now_sec
+
+shlibs.setting ext.time.now_sec 'date perl python3' 'the tool order for ext.time.now_sec (and the ext.time.now alias)'
 
 # ext.time.now_sec [OUTVAR]   seconds since the epoch from an external tool, in OUTVAR or printed.
-# Not a function: the alias is ext.time.now with the precision filled in (ext.time.now sec [OUTVAR]),
-# so a call costs no extra function call.  See ext.time.now for the order the tools are tried in and
-# the status codes.
-SHLIBS_ALIAS='__ext_time_now sec'
+# ext.time.now is an alias of this function.
+#
+# The tools are tried in the order of the setting ext.time.now_sec (SHLIBS_CFG_ext_time_now_sec), date,
+# perl, python3 by default (measured, see time.md).  A tool is used when its avail check passes and its
+# now_sec succeeds; when either fails the next tool is tried, so a tool that is installed but broken (the
+# macOS python3 stub without the Command Line Tools) does not stop the answer.  A tool that answers ends
+# the search: the later ones are never started.
+#
+# Status 0; 1 when no tool gave a number (OUTVAR is then empty and nothing is printed); 2 for a bad
+# OUTVAR name, extra argument or setting, which costs no process.  One process per call, one more for
+# each tool that fails first.
+__ext_time_now_sec() {
+    local __etns_rc __etns_tools
+    [ $# -le 1 ] || return 2
+    [ -z "${1:-}" ] || shlibs.isvarname "$1" || return 2
+    ext.order "${SHLIBS_CFG_ext_time_now_sec-}" 'date perl python3' __etns_tools || return 2
+    __ext_try now_sec "$__etns_tools" "${1:-}" && return 0
+    __etns_rc=$?
+    [ "$__etns_rc" = 2 ] || [ -z "${1:-}" ] || eval "$1="
+    return "$__etns_rc"
+}

@@ -1,0 +1,40 @@
+shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
+shlibs.import ext.uname.avail ext.uname.system_name ext.uname.machine ext.uname.node_name ext.uname.release
+shlibs.import ext.perl.avail ext.perl.system_name ext.perl.machine ext.perl.node_name ext.perl.release
+shlibs.import ext.python3.avail ext.python3.system_name ext.python3.machine ext.python3.node_name ext.python3.release
+
+# Ask a uname question by name, never with a uname flag.  Each question has its own tool order; the defaults
+# are the same because the three providers answer the same four questions.
+shlibs.setting ext.sys.system_name 'uname perl python3' 'the provider order for the system name'
+shlibs.setting ext.sys.machine 'uname perl python3' 'the provider order for the machine type'
+shlibs.setting ext.sys.node_name 'uname perl python3' 'the provider order for the node name'
+shlibs.setting ext.sys.release 'uname perl python3' 'the provider order for the kernel release'
+
+# ext.sys.FIELD [OUTVAR]   one uname fact (system_name, machine, node_name or release), in OUTVAR or printed.
+# The public names come from lib/ext/sys/__aliases__; this file asks each provider the same question and uses
+# the setting for that question.  A bad setting is status 2 and starts no process.
+#
+# Status 0; 1 when a provider ran and said no (OUTVAR cleared); 2 for a bad OUTVAR name or argument count;
+# 3 when no provider could answer (OUTVAR cleared).
+__ext_sys_uname_field() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    local __esu_o= __esu_order= __esu_rc __esu_tools=
+    case $1 in
+        system_name) __esu_tools=$SHLIBS_CFG_ext_sys_system_name ;;
+        machine)     __esu_tools=$SHLIBS_CFG_ext_sys_machine ;;
+        node_name)   __esu_tools=$SHLIBS_CFG_ext_sys_node_name ;;
+        release)     __esu_tools=$SHLIBS_CFG_ext_sys_release ;;
+        *) return 2 ;;
+    esac
+    ext.order "$__esu_tools" __esu_order || return 2
+    __ext_try "$1" "$__esu_order" __esu_o
+    __esu_rc=$?
+    case $__esu_rc in
+        0) shlibs.retvar "${2:-}" "$__esu_o"; return ;;
+        3) __esu_rc=1 ;;
+        1) __esu_rc=3 ;;
+    esac
+    [ -z "${2:-}" ] || eval "$2="
+    return "$__esu_rc"
+}

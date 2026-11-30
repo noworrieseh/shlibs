@@ -1,16 +1,20 @@
-shlibs.import ext.try
+shlibs.import ext.try ext.order
 shlibs.import ext.mkfifo.avail ext.mkfifo.mkfifo
 shlibs.import ext.perl.avail ext.perl.mkfifo
 shlibs.import ext.python3.avail ext.python3.mkfifo
 
+shlibs.setting ext.fs.mkfifo 'mkfifo perl python3' 'the tool order for ext.fs.mkfifo'
+
 # ext.fs.mkfifo PATH...   create named pipes (`mkfifo --`; BSD and GNU both take the `--`).
 #
-# Tools, cheapest first: mkfifo.  Status 0; 1 when one could not be made (it exists, or the directory is not writable); 2
-# for no PATH (no process is started); 3 when no tool could answer.
+# The tools are tried in the order of the setting ext.fs.mkfifo (SHLIBS_CFG_ext_fs_mkfifo), mkfifo,
+# perl, python3 by default.  Status 0; 1 when one could not be made (it exists, or the directory is not
+# writable); 2 for no PATH or a bad setting (no process is started); 3 when no tool could answer.
 __ext_fs_mkfifo() {
-    local __efi_rc
+    local __efi_rc __efi_tools
     [ $# -ge 1 ] || return 2
-    __ext_try mkfifo 'mkfifo perl python3' "$@"
+    ext.order "${SHLIBS_CFG_ext_fs_mkfifo-}" 'mkfifo perl python3' __efi_tools || return 2
+    __ext_try mkfifo "$__efi_tools" "$@"
     __efi_rc=$?
     case $__efi_rc in
         3) return 1 ;;

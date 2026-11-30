@@ -1,0 +1,64 @@
+shlibs.import cmd.mktemp rand.random str.quote
+
+# ext.ncat.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR   start
+#   ncat -v --listen 127.0.0.1 PORT --sh-exec 'ncat HOST PORT'
+# or, with a proxy,
+#   ncat -v --listen 127.0.0.1 PORT --sh-exec 'ncat --proxy PROXYHOST:PROXYPORT --proxy-type http HOST PORT'
+# and put its pid and listening port in PIDVAR and PORTVAR.  ncat reports its port in -v output but cannot
+# discover an ephemeral one, so a high port is chosen here and tried again if it is already taken.
+#
+# Status 0 when it is listening; 1 when ncat is missing; 2 for a wrong argument count; 3 when ncat ran but
+# never reported that it is listening.  The topic function has checked the arguments.
+__ext_ncat_forward() {
+    local __enf_hq __enf_pq __enf_proxy __enf_pxq __enf_inner __enf_try __enf_port __enf_log
+    local __enf_pid __enf_found __enf_i __enf_ln
+    [ $# -eq 6 ] || return 2
+    eval "$5="; eval "$6="
+    command -v ncat >/dev/null 2>&1 || return 1
+    str.quote "$1" __enf_hq
+    str.quote "$2" __enf_pq
+    if [ -n "$4" ]; then
+        case $3 in
+            *:*) __enf_proxy=[$3]:$4 ;;
+            *) __enf_proxy=$3:$4 ;;
+        esac
+        str.quote "$__enf_proxy" __enf_pxq
+        __enf_inner="ncat --proxy $__enf_pxq --proxy-type http $__enf_hq $__enf_pq"
+    else
+        __enf_inner="ncat $__enf_hq $__enf_pq"
+    fi
+
+    __enf_try=0
+    while [ $__enf_try -lt 10 ]; do
+        rand.random 49152 65535 __enf_port || return 3
+        cmd.mktemp --var __enf_log shlibs-ncat.XXXXXX || return 3
+        ncat -v --listen 127.0.0.1 "$__enf_port" --sh-exec "$__enf_inner" >/dev/null 2>"$__enf_log" &
+        __enf_pid=$!
+
+        __enf_found= __enf_i=0
+        while [ $__enf_i -lt 200 ]; do
+            if [ -s "$__enf_log" ]; then
+                while IFS= read -r __enf_ln; do
+                    case $__enf_ln in
+                        *"Listening on 127.0.0.1:$__enf_port"*) __enf_found=1 ;;
+                    esac
+                done <"$__enf_log"
+            fi
+            [ -n "$__enf_found" ] && break
+            kill -0 "$__enf_pid" 2>/dev/null || break
+            sleep 0.01
+            __enf_i=$((__enf_i + 1))
+        done
+        rm -f "$__enf_log"
+        if [ -n "$__enf_found" ]; then
+            eval "$5=\$__enf_pid"
+            eval "$6=\$__enf_port"
+            return 0
+        fi
+        kill "$__enf_pid" 2>/dev/null
+        wait "$__enf_pid" 2>/dev/null
+        __enf_try=$((__enf_try + 1))
+    done
+    eval "$5="; eval "$6="
+    return 3
+}

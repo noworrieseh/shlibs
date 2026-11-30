@@ -1,5 +1,7 @@
-shlibs.import ext.try ext.bytes.opts shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order ext.bytes.opts shlibs.retvar shlibs.isvarname
 shlibs.import ext.od.avail ext.od.dump ext.hexdump.avail ext.hexdump.dump ext.perl.avail ext.perl.dump ext.python3.avail ext.python3.dump
+
+shlibs.setting ext.bytes.dump 'od hexdump perl python3' 'the tool order for ext.bytes.dump'
 
 # ext.bytes.dump [-f FILE] [-j OFFSET] [-N LIMIT] [OUTVAR]   the bytes of FILE, or of standard input when there
 # is no -f, as decimal numbers (0 to 255, NUL bytes included) in OUTVAR or printed: whitespace between them,
@@ -11,14 +13,15 @@ shlibs.import ext.od.avail ext.od.dump ext.hexdump.avail ext.hexdump.dump ext.pe
 # something else still reads, -N is not exact.  Use ext.bytes.read there.  BSD od (macOS) reads and
 # discards up to -j, GNU od seeks, so a chunk far into a big file is ext.bytes.read.
 #
-# The tools are tried in this order, cheapest first (measured on macOS, ms per call: od 2.6, hexdump 2.6,
-# perl 5.2, python3 40): od, hexdump, perl, python3.  A tool that fails hands over to the next.
+# The tools are tried in the order of the setting ext.bytes.dump (SHLIBS_CFG_ext_bytes_dump), od,
+# hexdump, perl, python3 by default (measured on macOS, ms per call: od 2.6, hexdump 2.6, perl 5.2,
+# python3 40).  A tool that fails hands over to the next.
 #
 # Status 0; 1 when no tool answered (OUTVAR is then empty and nothing is printed); 2 for a bad option, a
-# number that is not whole, an OUTVAR that is not a name, too many arguments or -j without -f (no process
-# is started); 3 when FILE cannot be read (missing, unreadable or a directory).
+# number that is not whole, an OUTVAR that is not a name, too many arguments, a bad setting or -j without
+# -f (no process is started); 3 when FILE cannot be read (missing, unreadable or a directory).
 __ext_bytes_dump() {
-    local __ebo_f= __ebo_j= __ebo_n= __ebo_r __ebd_o __ebd_rc
+    local __ebo_f= __ebo_j= __ebo_n= __ebo_r __ebd_o __ebd_rc __ebd_tools
     __ext_bytes_opts "$@" || return 2
     shift "$__ebo_r"
     [ $# -le 1 ] || return 2
@@ -33,7 +36,8 @@ __ext_bytes_dump() {
         shlibs.retvar "$__ebd_o" ''
         return 0
     fi
-    __ext_try dump 'od hexdump perl python3' "$__ebo_f" "$__ebo_j" "$__ebo_n" "$__ebd_o" && return 0
+    ext.order "${SHLIBS_CFG_ext_bytes_dump-}" 'od hexdump perl python3' __ebd_tools || return 2
+    __ext_try dump "$__ebd_tools" "$__ebo_f" "$__ebo_j" "$__ebo_n" "$__ebd_o" && return 0
     __ebd_rc=$?
     [ "$__ebd_rc" = 2 ] || [ -z "$__ebd_o" ] || eval "$__ebd_o="
     return "$__ebd_rc"

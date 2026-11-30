@@ -1,22 +1,26 @@
-shlibs.import ext.try
+shlibs.import ext.try ext.order
 shlibs.import ext.cat.avail ext.cat.cat
 shlibs.import ext.perl.avail ext.perl.cat
 shlibs.import ext.python3.avail ext.python3.cat
+
+shlibs.setting ext.fs.cat 'cat perl python3' 'the tool order for ext.fs.cat'
 
 # ext.fs.cat [-x] FILE...   write the files to standard output, one after another (`cat --`); `-` is standard input.  With -x this
 # REPLACES the calling (sub)shell with the cat, so a watchdog that kills the process kills the reader itself and not a
 # shell waiting for it (net.tcp.capture): `( ext.fs.cat -x - ) <&FD >FILE &`.
 #
-# Tools, cheapest first: cat.  Status 0; 1 when the tool failed (a file it could not read); 2 for no FILE (no process is
-# started); 3 when no tool could answer (no exec).
+# The tools are tried in the order of the setting ext.fs.cat (SHLIBS_CFG_ext_fs_cat), cat, perl,
+# python3 by default.  Status 0; 1 when the tool failed (a file it could not read); 2 for no FILE or a
+# bad setting (no process is started); 3 when no tool could answer (no exec).
 __ext_fs_cat() {
-    local __efa_rc
+    local __efa_rc __efa_tools
     if [ "${1:-}" = -x ]; then
         [ $# -ge 2 ] || return 2
     else
         [ $# -ge 1 ] || return 2
     fi
-    __ext_try cat 'cat perl python3' "$@"
+    ext.order "${SHLIBS_CFG_ext_fs_cat-}" 'cat perl python3' __efa_tools || return 2
+    __ext_try cat "$__efa_tools" "$@"
     __efa_rc=$?
     case $__efa_rc in
         3) return 1 ;;

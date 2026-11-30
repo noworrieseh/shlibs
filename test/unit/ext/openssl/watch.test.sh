@@ -16,7 +16,8 @@ test_no_sign_of_a_handshake_creates_the_flag_and_kills_the_pid() {
 }
 
 test_a_handshake_line_does_nothing() {
-    for _l in 'depth=0 CN = x' 'verify return:1' 'verify error:num=18'; do
+    for _l in 'depth=0 CN = x' 'verify return:1' 'verify error:num=18' \
+              '- Certificate type: X.509' '- Handshake was completed' '*** Fatal error: Error in the certificate.'; do
         sleep 30 &
         _victim=$!
         t_track "$_victim"

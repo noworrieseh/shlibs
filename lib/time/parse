@@ -1,11 +1,11 @@
 shlibs.import ext.time.parse
 
-# time.parse STRING FORMAT [OUTVAR]   parse STRING with strftime(3) FORMAT, in local time.
-# The result is epoch seconds in OUTVAR or printed.  Status 0; 1 when STRING does not match
-# FORMAT; 2 for a bad OUTVAR name.
+# time.parse STRING FORMAT [OUTVAR]   parse STRING with the shlibs-owned %Y %m %d %H %M %S subset,
+# in local time.  The result is epoch seconds in OUTVAR or printed.  Status 0; 1 when STRING does not
+# match FORMAT; 2 for an unsupported FORMAT or a bad OUTVAR name.
 #
-# Portable default: ext.time.parse (perl's Time::Piece parses the fields and Time::Local turns them
-# into a local epoch), one process per call.  Time::Piece's own epoch is UTC, so parseutc passes -u.
+# Portable default: ext.time.parse validates the fields in the shell and asks date, perl or python3
+# to turn them into an epoch, one process per call.  parseutc passes -u.
 #
 # __time_parse_impl STRING FORMAT OUTVAR UTC   the shared implementation.
 

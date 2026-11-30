@@ -1,0 +1,4 @@
+
+# One file fact per question.  The internal _stat file runs the configured tool chain for the field.
+STATFIELD = size mtime atime ctime mode uid gid nlink
+ext.fs.{STATFIELD} ext.fs._stat __ext_fs_stat_field {STATFIELD}

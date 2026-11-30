@@ -1,20 +1,24 @@
-shlibs.import ext.try
+shlibs.import ext.try ext.order
 shlibs.import ext.sleep.avail ext.sleep.sleep
 shlibs.import ext.perl.avail ext.perl.sleep
 shlibs.import ext.python3.avail ext.python3.sleep
 
+shlibs.setting ext.proc.sleep 'sleep perl python3' 'the tool order for ext.proc.sleep'
+
 # ext.proc.sleep SECONDS   wait for SECONDS, which may have a decimal fraction where the system's sleep takes one (macOS,
 # the BSDs, GNU, BusyBox; net.tcp.sleepsecs rounds up for the rest) and may be 0.
 #
-# Tools, cheapest first: sleep.  Status 0; 1 when the tool failed (a fraction it does not take); 2 for a bad number or
-# argument count (no process is started); 3 when no tool could answer.
+# The tools are tried in the order of the setting ext.proc.sleep (SHLIBS_CFG_ext_proc_sleep), sleep,
+# perl, python3 by default.  Status 0; 1 when the tool failed (a fraction it does not take); 2 for a
+# bad number, argument count or setting (no process is started); 3 when no tool could answer.
 __ext_proc_sleep() {
-    local __eps_rc
+    local __eps_rc __eps_tools
     [ $# -eq 1 ] || return 2
     case $1 in
         ''|*[!0123456789.]*|.*|*.|*.*.*) return 2 ;;
     esac
-    __ext_try sleep 'sleep perl python3' "$1"
+    ext.order "${SHLIBS_CFG_ext_proc_sleep-}" 'sleep perl python3' __eps_tools || return 2
+    __ext_try sleep "$__eps_tools" "$1"
     __eps_rc=$?
     case $__eps_rc in
         3) return 1 ;;

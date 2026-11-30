@@ -1,5 +1,11 @@
 # import: ext.text.lt
 
+_stub() {
+    mkdir -p "$TEST_DIR/bin"
+    printf '#!/bin/sh\n%s\n' "$2" > "$TEST_DIR/bin/$1"
+    chmod +x "$TEST_DIR/bin/$1"
+}
+
 test_byte_order() {
     ext.text.lt B a; assert_eq 0 $?
     ext.text.lt a B; assert_eq 1 $?
@@ -16,6 +22,17 @@ test_no_tool_is_status_3() {
     ext.text.lt a b; _rc=$?
     PATH=$_p
     assert_eq 3 "$_rc"
+}
+
+test_the_setting_chooses_the_tool_order() {
+    _stub expr 'exit 1'
+    _stub awk 'exit 0'
+    _p=$PATH; PATH=$TEST_DIR/bin
+    ext.text.lt a b; _default=$?
+    local SHLIBS_CFG_ext_text_lt='awk expr'
+    ext.text.lt a b; _set=$?
+    PATH=$_p
+    assert_eq 10 "$_default$_set"
 }
 
 test_perf() {

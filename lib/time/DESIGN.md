@@ -15,7 +15,7 @@ functions that take an `EPOCH` print or store the result in an optional final `O
 | `time.stamp FORMAT [OUTVAR]` | the current local time, strftime(3) plus `%f` (microseconds) and `%1f`-`%9f`; no process in bash 4.2+ and zsh, one `ext.time.format` process where there is no other clock (the fraction comes from its `%N`; zeros when the tool has none) |
 | `time.format EPOCH FORMAT [OUTVAR]` | EPOCH formatted with strftime(3), local time |
 | `time.formatutc EPOCH FORMAT [OUTVAR]` | the same in UTC |
-| `time.parse STRING FORMAT [OUTVAR]` | parse STRING with strftime(3) FORMAT in local time |
+| `time.parse STRING FORMAT [OUTVAR]` | parse STRING with the shlibs-owned `%Y %m %d %H %M %S` subset in local time |
 | `time.parseutc STRING FORMAT [OUTVAR]` | the same, interpreting the fields as UTC |
 | `time.iso8601 EPOCH [OUTVAR]` | `YYYY-MM-DDTHH:MM:SSZ`, UTC |
 | `time.parseiso STRING [OUTVAR]` | parse an ISO 8601 date/time; UTC when there is no zone |
@@ -73,8 +73,8 @@ value, and 2 for a usage error such as a bad number or variable name.
 | `stamp.bash` | bash 4.2+ | `printf %()T`, bash 5's `EPOCHREALTIME` for the fraction (4.2-4.4: zeros); caches the last second's text per FORMAT and `TZ` (the conversion costs 100-200 us on macOS with `TZ` unset) |
 | `stamp.zsh` | zsh | `strftime` and `epochtime` from `zsh/datetime`, nanoseconds; the same cache |
 | `date` (no extension) | every shell | a thin wrapper over `time.format '' FORMAT`; the old `date.bash` and `date.zsh` are gone |
-| `parse` (no extension) | every shell | `ext.time.parse` (perl `Time::Piece` plus `Time::Local`), one process |
-| `parseutc` (no extension) | every shell | `Time::Piece->epoch`, one process |
+| `parse` (no extension) | every shell | `ext.time.parse`: shlibs-owned `%Y %m %d %H %M %S` subset, then one `date`, perl or python3 process |
+| `parseutc` (no extension) | every shell | the same wrapper with the UTC flag on `ext.time.parse`, one process |
 | `parseiso`, `iso8601`, `partsutc` | every shell | pure shell, no processes; `partsutc` also holds the civil-calendar helpers |
 | `parts`, `epochutc`, `add_days`, `add_months`, `add_years` | every shell | shell code on top of `format`/`epoch`/`partsutc`; the `add_*` functions call `epoch`, so one perl process per call |
 | `epoch` (no extension) | every shell | `ext.time.epoch`: one process, `date`, else perl `Time::Local`, else python3; where `date` and python3 cannot do a year (before 1900 on macOS) perl answers |
@@ -99,13 +99,14 @@ helpers; only `parseutc` and `formatutc` call them directly outside their own mo
   `format.bash` sends negative epochs to perl.  The empty epoch is a separate "now" flag and still
   uses the builtin.
 - zsh's `strftime` writes its own newline when it prints.  `format.zsh` does not add another one.
-- `time.parse` uses `Time::Piece->strptime` for the fields, then `Time::Local::timelocal` for local
-  time.  `Time::Local` year handling is awkward: years 0 to 99 mean 2000 to 2099, years 100 to 999
-  get 1900 added, and years 1000 and up are full years.  The implementation passes `year - 1900`
-  below 1000 and the full year otherwise.  The platform `strptime` behind `Time::Piece` does not
-  parse years before 1900, so `time.parse` is limited there.  `time.epoch` bypasses `Time::Piece`
-  and calls `Time::Local` directly, so it handles the full 1 to 9999 range.  `time.parseutc` uses
-  `Time::Piece->epoch`.
+- `time.parse` and `time.parseutc` ask `ext.time.parse`, which defines the format language itself:
+  `%Y %m %d %H %M %S`, `%%` and literals, with fixed widths and no locale, zone or conversion
+  specifiers.  The shell validates the fields and hands them to the provider as numbers, so no tool's
+  `strptime` dialect reaches the caller.  The provider converts them with `date -d`/`-j -f`, perl's
+  `Time::Local::timelocal`/`timegm`, or python3's `time.mktime`/`calendar.timegm` (the same three
+  providers as `time.epoch`, cheapest first).  Years 1 to 9999 are possible when perl or python3
+  answers; GNU date cannot do the oldest years and hands over.  `time.parseiso` stays pure shell and
+  handles the full range without a process.
 - `time.parseiso` accepts only the extended date form and these time forms: `HH:MM`, `HH:MM:SS`,
   optional `.fraction` after the seconds, and an optional `Z`, `+HH:MM`, `-HH:MM`, `+HHMM` or
   `-HHMM` zone.  A date and time may be separated by `T` or a space.  Fractions are dropped, so the
@@ -143,7 +144,7 @@ helpers; only `parseutc` and `formatutc` call them directly outside their own mo
   and of what calls it (`time.seconds`, `now_ms`, `now_ns`, `rel`, `net.tcp.deadline`) have a budget of 25 ms in
   `bash3` and `sh`, the cost of one `date` process.
 - The portable default runs one external process for an arbitrary `time.format` epoch, for
-  `time.parse`/`time.parseutc` (perl only), for `time.epoch`, and for `time.isdst`/`time.monotonic`.  All of them
+  `time.parse`/`time.parseutc` (date, perl or python3), for `time.epoch`, and for `time.isdst`/`time.monotonic`.  All of them
   go through lib/ext (`ext.time.*`): nothing in lib outside lib/ext starts `date`, `perl` or `python3` for a time.  These are
   not hot-path functions; use the output-variable form when the result is not going to a pipe.
 - The civil-calendar helpers use POSIX shell arithmetic and floor division for negative day counts.
@@ -152,10 +153,10 @@ helpers; only `parseutc` and `formatutc` call them directly outside their own mo
 - Local calendar arithmetic is not a full timezone library.  Around a DST change a wall-clock time
   may be ambiguous or may not exist; the platform's conversion decides.  `time.add_days` keeps the
   wall clock, but it cannot guarantee a unique epoch for every local time.
-- `time.parse` depends on the platform's `Time::Piece`/`strptime`; a format that the C library does
-  not support will return 1, and this platform's `strptime` rejects years before 1900.  Use
-  `time.epoch`/`time.epochutc` for old calendar fields, and `time.parseiso` for old ISO 8601 text;
-  `parseiso` supports years 1 to 9999.
+- `time.parse` accepts only the documented shlibs subset; an unsupported specifier returns 2, while
+  text that does not match or names an impossible date returns 1, neither starting a process.  Use
+  `time.epoch`/`time.epochutc` for raw calendar fields and `time.parseiso` for ISO 8601 text;
+  `parseiso` supports years 1 to 9999 with no external process.
 - `time.format` and `time.parse` never `eval` caller-supplied text; format and data travel through
   variables or environment variables.
 

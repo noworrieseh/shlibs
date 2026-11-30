@@ -1,0 +1,29 @@
+shlibs.import shlibs.isvarname shlibs.retvar
+
+# ext.python3.FIELD FILE OUTVAR   OUTVAR gets one file fact from python3's os.lstat (a symlink is described
+# itself): size, mtime, atime, ctime (epoch seconds), mode (octal permission bits without leading zeros,
+# setuid digit included), owner_id, gid or nlink.  `owner_id` is the file's uid; `ext.python3.uid` is the
+# effective user id.  The public names come from lib/ext/python3/__aliases__.
+#
+# Status 0; 1 when python3 is missing or fails (OUTVAR cleared); 2 for a wrong argument count or unknown FIELD;
+# 3 when there is no such file (OUTVAR cleared).
+__ext_python3_stat_field() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ $# -eq 2 ] || [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    local __eps_v
+    case $1 in size|mtime|atime|ctime|mode|owner_id|gid|nlink) ;; *) return 2 ;; esac
+    command -v python3 >/dev/null 2>&1 || { [ -z "${3:-}" ] || shlibs.retvar "$3" ''; return 1; }
+    __eps_v=$(command python3 -I -W ignore -c '
+import os, sys
+f, p = sys.argv[1:3]
+try: s = os.lstat(p)
+except OSError: sys.exit(3)
+v = {"size": s.st_size, "atime": int(s.st_atime), "mtime": int(s.st_mtime), "ctime": int(s.st_ctime),
+     "owner_id": s.st_uid, "gid": s.st_gid, "nlink": s.st_nlink, "mode": "%o" % (s.st_mode & 0o7777)}[f]
+sys.stdout.write("%s." % v)' "$1" "$2" 2>/dev/null)
+    case $? in
+        0) shlibs.retvar "${3:-}" "${__eps_v%.}" ;;
+        3) [ -z "${3:-}" ] || shlibs.retvar "$3" ''; return 3 ;;
+        *) [ -z "${3:-}" ] || shlibs.retvar "$3" ''; return 1 ;;
+    esac
+}

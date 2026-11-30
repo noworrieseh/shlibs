@@ -1,0 +1,12 @@
+# ext.ioreg: system information from ioreg.
+#
+#   ext.ioreg.avail                  status 0 when ioreg is available
+#   ext.ioreg.FIELD [OUTVAR]         a system-information fact (see __aliases__)
+
+shlibs.log "Entered"
+
+shlibs.import ext.ioreg.avail
+shlibs.import ext.ioreg._dmi
+shlibs.aliases ext.ioreg
+
+shlibs.log "Done"

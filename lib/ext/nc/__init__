@@ -1,6 +1,6 @@
 # ext.nc: the external nc command as a TCP connector.
 #   ext.nc.avail                                status 0 when nc is on PATH
-#   ext.nc.connect [-c SECS] HOST PORT [OUTVAR]  the command that connects (see ext.tcp)
+#   ext.nc.connect [-c SECS] [-H] HOST PORT [OUTVAR]  the command that connects (see ext.nc.connect)
 
 shlibs.log "Entered"
 

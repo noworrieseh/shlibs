@@ -1,0 +1,38 @@
+shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
+shlibs.import ext.gnustat ext.bsdstat ext.python3
+
+shlibs.setting ext.fs.file_info 'gnustat bsdstat python3' 'the provider order for a whole file record'
+
+# ext.fs.file_info [-L] FILE [OUTVAR]   every field of FILE from one stat-like operation, as one line of sixteen
+# words, in OUTVAR or printed, the same on every system:
+#   type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks
+# type is file, dir, link, fifo, socket, char, block or other; perm is four octal digits (0644); the times are
+# seconds since the epoch (btime is 0 where the system does not record it).  With -L a symlink is followed.
+# A user or group name with a blank breaks the word count; the callers split on blanks.
+#
+# Status 0; 1 when a provider ran and failed (OUTVAR cleared); 2 for an empty FILE, bad OUTVAR name, wrong
+# argument count or bad setting (no process is started); 3 when no provider could answer.
+__ext_fs_file_info() {
+    local __efa_l= __efa_o= __efa_order= __efa_rc __efa_tools=$SHLIBS_CFG_ext_fs_file_info
+    if [ "${1:-}" = -L ]; then
+        __efa_l=-L
+        shift
+    fi
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -n "$1" ] || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    ext.order "$__efa_tools" __efa_order || return 2
+    if [ -n "$__efa_l" ]; then
+        __ext_try file_info "$__efa_order" -L "$1" __efa_o
+    else
+        __ext_try file_info "$__efa_order" "$1" __efa_o
+    fi
+    __efa_rc=$?
+    case $__efa_rc in
+        0) shlibs.retvar "${2:-}" "$__efa_o"; return ;;
+        3) __efa_rc=1 ;;
+        1) __efa_rc=3 ;;
+    esac
+    [ -z "${2:-}" ] || eval "$2="
+    return "$__efa_rc"
+}

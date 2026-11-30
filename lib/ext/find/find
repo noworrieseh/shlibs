@@ -1,9 +1,0 @@
-
-# ext.find.find ARGS...   `find ARGS`, as find takes them.
-#
-# Status 0; 1 when find is missing; 2 for no argument; 3 when find ran and failed (it could not read a directory).
-__ext_find_find() {
-    [ $# -ge 1 ] || return 2
-    command -v find >/dev/null 2>&1 || return 1
-    command find "$@" || return 3
-}

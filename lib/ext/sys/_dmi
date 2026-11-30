@@ -1,0 +1,84 @@
+shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
+shlibs.import ext.sysctl ext.ioreg ext.system_profiler ext.sysfs ext.dmidecode ext.kenv
+
+# One setting per system-information question.  The default is the cheapest provider that can answer
+# that field: sysfs is read by the shell, sysctl and kenv are one process, system_profiler and
+# dmidecode are slower.  A missing provider is skipped by ext.try.
+shlibs.setting ext.sys.bios_vendor 'system_profiler sysfs kenv dmidecode' 'the provider order for the BIOS vendor'
+shlibs.setting ext.sys.bios_version 'system_profiler sysfs kenv dmidecode' 'the provider order for the BIOS version'
+shlibs.setting ext.sys.bios_release_date 'sysfs kenv dmidecode' 'the provider order for the BIOS release date'
+shlibs.setting ext.sys.bios_revision 'system_profiler dmidecode' 'the provider order for the BIOS revision'
+shlibs.setting ext.sys.firmware_revision 'system_profiler dmidecode' 'the provider order for the firmware revision'
+shlibs.setting ext.sys.system_manufacturer 'system_profiler sysfs kenv dmidecode' 'the provider order for the system manufacturer'
+shlibs.setting ext.sys.system_product_name 'system_profiler sysfs kenv dmidecode' 'the provider order for the system product name'
+shlibs.setting ext.sys.system_version 'system_profiler sysctl sysfs kenv dmidecode' 'the provider order for the system version'
+shlibs.setting ext.sys.system_serial_number 'system_profiler ioreg sysfs kenv dmidecode' 'the provider order for the system serial number'
+shlibs.setting ext.sys.system_uuid 'system_profiler ioreg sysfs kenv dmidecode' 'the provider order for the system UUID'
+shlibs.setting ext.sys.system_sku_number 'dmidecode' 'the provider order for the system SKU number'
+shlibs.setting ext.sys.system_family 'sysctl dmidecode' 'the provider order for the system family'
+shlibs.setting ext.sys.baseboard_manufacturer 'system_profiler sysfs kenv dmidecode' 'the provider order for the baseboard manufacturer'
+shlibs.setting ext.sys.baseboard_product_name 'ioreg sysctl sysfs kenv dmidecode' 'the provider order for the baseboard product name'
+shlibs.setting ext.sys.baseboard_version 'sysfs kenv dmidecode' 'the provider order for the baseboard version'
+shlibs.setting ext.sys.baseboard_serial_number 'ioreg system_profiler sysfs kenv dmidecode' 'the provider order for the baseboard serial number'
+shlibs.setting ext.sys.baseboard_asset_tag 'sysfs kenv dmidecode' 'the provider order for the baseboard asset tag'
+shlibs.setting ext.sys.chassis_manufacturer 'system_profiler sysfs kenv dmidecode' 'the provider order for the chassis manufacturer'
+shlibs.setting ext.sys.chassis_type 'system_profiler sysctl dmidecode' 'the provider order for the chassis type'
+shlibs.setting ext.sys.chassis_version 'sysctl sysfs kenv dmidecode' 'the provider order for the chassis version'
+shlibs.setting ext.sys.chassis_serial_number 'system_profiler ioreg sysfs kenv dmidecode' 'the provider order for the chassis serial number'
+shlibs.setting ext.sys.chassis_asset_tag 'sysfs kenv dmidecode' 'the provider order for the chassis asset tag'
+shlibs.setting ext.sys.processor_family 'sysctl dmidecode' 'the provider order for the processor family'
+shlibs.setting ext.sys.processor_manufacturer 'sysctl dmidecode' 'the provider order for the processor manufacturer'
+shlibs.setting ext.sys.processor_version 'sysctl system_profiler dmidecode' 'the provider order for the processor version'
+shlibs.setting ext.sys.processor_frequency 'sysctl system_profiler dmidecode' 'the provider order for the processor frequency'
+
+# ext.sys.FIELD [OUTVAR]   one system-information fact, for every FIELD in
+# lib/ext/sys/__aliases__: the BIOS, system, baseboard, chassis and processor facts that dmidecode
+# lists.  The answer is the first provider in the setting ext.sys.FIELD that can give it; a field
+# with no exact answer on this machine is status 3, not a literal "unavailable".
+#
+# Status 0; 1 when a provider ran and said no (OUTVAR cleared); 2 for a bad OUTVAR name, wrong
+# argument count or bad setting (no process is started); 3 when no provider could answer.
+__ext_sys_dmi_field() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    local __esd_o= __esd_order= __esd_rc __esd_tools=
+    case $1 in
+        bios_vendor)          __esd_tools=$SHLIBS_CFG_ext_sys_bios_vendor ;;
+        bios_version)         __esd_tools=$SHLIBS_CFG_ext_sys_bios_version ;;
+        bios_release_date)    __esd_tools=$SHLIBS_CFG_ext_sys_bios_release_date ;;
+        bios_revision)        __esd_tools=$SHLIBS_CFG_ext_sys_bios_revision ;;
+        firmware_revision)    __esd_tools=$SHLIBS_CFG_ext_sys_firmware_revision ;;
+        system_manufacturer)  __esd_tools=$SHLIBS_CFG_ext_sys_system_manufacturer ;;
+        system_product_name)  __esd_tools=$SHLIBS_CFG_ext_sys_system_product_name ;;
+        system_version)       __esd_tools=$SHLIBS_CFG_ext_sys_system_version ;;
+        system_serial_number) __esd_tools=$SHLIBS_CFG_ext_sys_system_serial_number ;;
+        system_uuid)          __esd_tools=$SHLIBS_CFG_ext_sys_system_uuid ;;
+        system_sku_number)    __esd_tools=$SHLIBS_CFG_ext_sys_system_sku_number ;;
+        system_family)        __esd_tools=$SHLIBS_CFG_ext_sys_system_family ;;
+        baseboard_manufacturer)   __esd_tools=$SHLIBS_CFG_ext_sys_baseboard_manufacturer ;;
+        baseboard_product_name)   __esd_tools=$SHLIBS_CFG_ext_sys_baseboard_product_name ;;
+        baseboard_version)        __esd_tools=$SHLIBS_CFG_ext_sys_baseboard_version ;;
+        baseboard_serial_number)  __esd_tools=$SHLIBS_CFG_ext_sys_baseboard_serial_number ;;
+        baseboard_asset_tag)      __esd_tools=$SHLIBS_CFG_ext_sys_baseboard_asset_tag ;;
+        chassis_manufacturer)     __esd_tools=$SHLIBS_CFG_ext_sys_chassis_manufacturer ;;
+        chassis_type)             __esd_tools=$SHLIBS_CFG_ext_sys_chassis_type ;;
+        chassis_version)          __esd_tools=$SHLIBS_CFG_ext_sys_chassis_version ;;
+        chassis_serial_number)    __esd_tools=$SHLIBS_CFG_ext_sys_chassis_serial_number ;;
+        chassis_asset_tag)        __esd_tools=$SHLIBS_CFG_ext_sys_chassis_asset_tag ;;
+        processor_family)         __esd_tools=$SHLIBS_CFG_ext_sys_processor_family ;;
+        processor_manufacturer)   __esd_tools=$SHLIBS_CFG_ext_sys_processor_manufacturer ;;
+        processor_version)        __esd_tools=$SHLIBS_CFG_ext_sys_processor_version ;;
+        processor_frequency)      __esd_tools=$SHLIBS_CFG_ext_sys_processor_frequency ;;
+        *) return 2 ;;
+    esac
+    ext.order "$__esd_tools" __esd_order || return 2
+    __ext_try "$1" "$__esd_order" __esd_o
+    __esd_rc=$?
+    case $__esd_rc in
+        0) shlibs.retvar "${2:-}" "$__esd_o"; return ;;
+        3) __esd_rc=1 ;;
+        1) __esd_rc=3 ;;
+    esac
+    [ -z "${2:-}" ] || eval "$2="
+    return "$__esd_rc"
+}

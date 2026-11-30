@@ -1,21 +1,25 @@
-shlibs.import ext.try
+shlibs.import ext.try ext.order
 shlibs.import ext.touch.avail ext.touch.touch
 shlibs.import ext.perl.avail ext.perl.touch
 shlibs.import ext.python3.avail ext.python3.touch
 
+shlibs.setting ext.fs.touch 'touch perl python3' 'the tool order for ext.fs.touch'
+
 # ext.fs.touch [-t STAMP] FILE...   create empty files and set the modification time of existing ones to now (`touch --`); with -t
 # to STAMP, [[CC]YY]MMDDhhmm[.ss] read as UTC (TZ=UTC0).
 #
-# Tools, cheapest first: touch.  Status 0; 1 when the tool failed; 2 for no FILE or a -t without a stamp (no process is
-# started); 3 when no tool could answer.
+# The tools are tried in the order of the setting ext.fs.touch (SHLIBS_CFG_ext_fs_touch), touch, perl,
+# python3 by default.  Status 0; 1 when the tool failed; 2 for no FILE, a -t without a stamp or a bad
+# setting (no process is started); 3 when no tool could answer.
 __ext_fs_touch() {
-    local __eft_rc
+    local __eft_rc __eft_tools
     if [ "${1:-}" = -t ]; then
         [ $# -ge 3 ] || return 2
     else
         [ $# -ge 1 ] || return 2
     fi
-    __ext_try touch 'touch perl python3' "$@"
+    ext.order "${SHLIBS_CFG_ext_fs_touch-}" 'touch perl python3' __eft_tools || return 2
+    __ext_try touch "$__eft_tools" "$@"
     __eft_rc=$?
     case $__eft_rc in
         3) return 1 ;;

@@ -41,6 +41,17 @@ test_the_time_limit_is_whole_seconds_rounded_up() {
     assert_eq 'nc -w 7 h 80' "$e"
 }
 
+# ext.tcp.connect passes -H to every tool; nc needs no change (it keeps reading after input ends)
+test_half_close_option_changes_nothing() {
+    _stub_tool nc 'exit 0'
+    _p=$PATH; PATH=$TEST_DIR/bin
+    ext.nc.connect -H h 80 a
+    ext.nc.connect -H -c 2.5 h 80 b
+    PATH=$_p
+    assert_eq 'nc h 80' "$a"
+    assert_eq 'nc -w 3 h 80' "$b"
+}
+
 test_words_are_quoted_for_eval() {
     _stub_tool nc 'exit 0'
     _p=$PATH; PATH=$TEST_DIR/bin

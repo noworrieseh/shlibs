@@ -1,16 +1,21 @@
-shlibs.import ext.try shlibs.isvarname
+shlibs.import ext.try ext.order shlibs.isvarname
 shlibs.import ext.openssl.avail ext.openssl.exchangebg
+shlibs.import ext.gnutls.avail ext.gnutls.exchangebg
+
+shlibs.setting ext.tls 'openssl gnutls' 'the TLS client order: any subset or permutation of openssl and gnutls'
 
 # ext.tls.exchangebg PIDVAR REQFILE RESPFILE ERRFILE [options] HOST PORT   as ext.tls.exchange, in the background; PIDVAR gets the
 # client's own process id, so `kill` ends the connection and `wait` collects its status.  Call it in the shell that waits.
 #
-# Tools, cheapest first: openssl.  Status 0 when it started; 1 when the client was refused for want of -s; 2 for a bad option
-# or argument or a PIDVAR that is not a name (no process is started); 3 when no client could answer.
+# The clients are tried in the order of the setting ext.tls (SHLIBS_CFG_ext_tls), openssl then gnutls by default.  Status 0
+# when it started; 1 when the client was refused for want of -s; 2 for a bad option, argument, setting or PIDVAR that is not
+# a name (no process is started); 3 when no client could answer.
 __ext_tls_exchangebg() {
-    local __etb_rc
+    local __etb_tools __etb_rc
     [ $# -ge 6 ] || return 2
     shlibs.isvarname "$1" || return 2
-    __ext_try exchangebg 'openssl' "$@"
+    ext.order "${SHLIBS_CFG_ext_tls-}" 'openssl gnutls' __etb_tools || return 2
+    __ext_try exchangebg "$__etb_tools" "$@"
     __etb_rc=$?
     case $__etb_rc in
         3) return 1 ;;

@@ -1,7 +1,8 @@
 # ext.text: text work answered by whichever external tool is installed.  Each tool has its own library (ext.sed,
-# ext.awk, ext.tr, ext.sort, ext.expr, ext.perl, ext.python3) with an avail check and the same function names; the functions below check
-# their arguments and call the first available tool through ext.try.  Status 0 ok; 1 no / failed; 2 bad argument
-# (no process is started); 3 no tool could answer.
+# ext.awk, ext.tr, ext.sort, ext.expr, ext.perl, ext.python3) with an avail check and the same function names; the functions
+# below check their arguments, validate the order from a setting per function (ext.text.groups, ext.text.sort, ...;
+# SHLIBS_CFG_ext_text_*) and call the first available tool through ext.try.  Status 0 ok; 1 no / failed; 2 bad argument
+# or setting (no process is started); 3 no tool could answer.
 #
 #   ext.text.groups ERE TEXT [OUTVAR]          the match and its groups, fields separated by \037 (str.regex, str.rematch)
 #   ext.text.resub ERE REPL TEXT [OUTVAR]      replace every match (str.resub)

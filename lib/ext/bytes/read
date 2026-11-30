@@ -1,5 +1,7 @@
-shlibs.import ext.try ext.bytes.opts shlibs.isvarname
+shlibs.import ext.try ext.order ext.bytes.opts shlibs.isvarname
 shlibs.import ext.dd.avail ext.dd.read ext.perl.avail ext.perl.read ext.python3.avail ext.python3.read
+
+shlibs.setting ext.bytes.read 'dd perl python3' 'the tool order for ext.bytes.read'
 
 # ext.bytes.read [-f FILE] [-j OFFSET] [-N LIMIT] COUNT [OUTVAR]   one read of at most COUNT bytes, as decimal
 # numbers in the form ext.bytes.dump gives them, in OUTVAR or printed.  The bytes come from standard
@@ -12,14 +14,15 @@ shlibs.import ext.dd.avail ext.dd.read ext.perl.avail ext.perl.read ext.python3.
 # dd, perl and python3 are, and only they keep that promise.  dd skips whole blocks, so it answers an
 # OFFSET that is a multiple of COUNT and hands anything else on to perl or python3 (status 1).
 #
-# The tools are tried in this order, cheapest first (macOS, ms per call: dd with od 3.3, perl 5.2,
-# python3 40): dd, perl, python3.
+# The tools are tried in the order of the setting ext.bytes.read (SHLIBS_CFG_ext_bytes_read), dd, perl,
+# python3 by default (macOS, ms per call: dd with od 3.3, perl 5.2, python3 40).
 #
 # Status 0; 1 when no tool answered (OUTVAR is then empty and nothing is printed); 2 for a bad option, a
-# number that is not whole, a COUNT or LIMIT of 0, an OUTVAR that is not a name, a wrong argument count or
-# -j without -f (no process is started); 3 when FILE cannot be read (missing, unreadable or a directory).
+# number that is not whole, a COUNT or LIMIT of 0, an OUTVAR that is not a name, a wrong argument count,
+# a bad setting or -j without -f (no process is started); 3 when FILE cannot be read (missing, unreadable
+# or a directory).
 __ext_bytes_read() {
-    local __ebo_f= __ebo_j= __ebo_n= __ebo_r __ebr_o __ebr_c __ebr_rc
+    local __ebo_f= __ebo_j= __ebo_n= __ebo_r __ebr_o __ebr_c __ebr_rc __ebr_tools
     __ext_bytes_opts "$@" || return 2
     shift "$__ebo_r"
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
@@ -34,7 +37,8 @@ __ext_bytes_read() {
         [ -z "$__ebr_o" ] || eval "$__ebr_o="
         return 3
     fi
-    __ext_try read 'dd perl python3' "$__ebo_f" "$__ebo_j" "$__ebo_n" "$__ebr_c" "$__ebr_o" && return 0
+    ext.order "${SHLIBS_CFG_ext_bytes_read-}" 'dd perl python3' __ebr_tools || return 2
+    __ext_try read "$__ebr_tools" "$__ebo_f" "$__ebo_j" "$__ebo_n" "$__ebr_c" "$__ebr_o" && return 0
     __ebr_rc=$?
     [ "$__ebr_rc" = 2 ] || [ -z "$__ebr_o" ] || eval "$__ebr_o="
     return "$__ebr_rc"

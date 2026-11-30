@@ -1,0 +1,41 @@
+shlibs.import shlibs.isvarname shlibs.retvar
+
+# ext.sysctl.FIELD OUTVAR   OUTVAR gets a system-information fact from sysctl, the same question as
+# ext.dmidecode.FIELD.  The public names come from lib/ext/sysctl/__aliases__; only this file knows
+# the sysctl keys and the formatting.  A fact sysctl cannot give is status 1, so another provider
+# answers.
+#
+# Status 0; 1 when sysctl cannot answer (OUTVAR cleared); 2 for a wrong argument count or unknown FIELD.
+__ext_sysctl_dmi() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    local __esd_k= __esd_k2= __esd_v=
+    case $1 in
+        system_version|system_family|baseboard_product_name|chassis_version) __esd_k=hw.model ;;
+        chassis_type) __esd_k=hw.model ;;
+        processor_family) __esd_k=machdep.cpu.brand_string __esd_k2=hw.machine ;;
+        processor_manufacturer) __esd_k=machdep.cpu.vendor ;;
+        processor_version) __esd_k=machdep.cpu.brand_string ;;
+        processor_frequency) __esd_k=hw.cpufrequency ;;
+        *) return 2 ;;
+    esac
+    command -v sysctl >/dev/null 2>&1 || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    if [ -n "$__esd_k" ]; then
+        __esd_v=$(command sysctl -n "$__esd_k" 2>/dev/null)
+    fi
+    if [ -z "$__esd_v" ] && [ -n "$__esd_k2" ]; then
+        __esd_v=$(command sysctl -n "$__esd_k2" 2>/dev/null)
+    fi
+    if [ "$1" = processor_manufacturer ] && [ -z "$__esd_v" ]; then
+        [ "$(command sysctl -n hw.cputype 2>/dev/null)" = 16777228 ] && __esd_v=Apple
+    fi
+    if [ "$1" = processor_frequency ]; then
+        case $__esd_v in
+            ''|*[!0123456789]*) [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1 ;;
+        esac
+        [ "$__esd_v" -gt 0 ] || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+        __esd_v=$(awk -v hz="$__esd_v" 'BEGIN { printf "%.2f GHz", hz / 1000000000 }')
+    fi
+    [ -n "$__esd_v" ] || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    shlibs.retvar "${2:-}" "$__esd_v"
+}

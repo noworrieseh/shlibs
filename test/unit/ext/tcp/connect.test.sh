@@ -37,30 +37,43 @@ test_half_close_prefers_ncat_then_socat_then_nc() {
     assert_eq nc "${_c%% *}"
 }
 
-test_an_explicit_tool_is_honoured_even_with_half_close() {
-    _first -H -T nc; assert_eq nc "$_w"
-    _first -T socat; assert_eq socat "$_w"
+test_the_setting_names_the_tool_even_with_half_close() {
+    local SHLIBS_CFG_ext_tcp_connect=nc SHLIBS_CFG_ext_tcp_connect_h=nc
+    _first; assert_eq nc "$_w"
+    _first -H; assert_eq 'nc h 80' "$_c"
+    SHLIBS_CFG_ext_tcp_connect_h=ncat
+    _first -H; assert_eq 'ncat h 80' "$_c"
+    SHLIBS_CFG_ext_tcp_connect_h=socat
+    _first -H; assert_eq 'socat -t 1 - TCP:h:80' "$_c"
 }
 
-test_an_explicit_tool_that_is_missing_is_status_1() {
-    _stub_tool nc 'exit 0'
+test_the_setting_does_not_fall_back_to_a_default_tool() {
+    _stub_all
+    local SHLIBS_CFG_ext_tcp_connect=socat
+    rm -f "$TEST_DIR/bin/socat"
     v=stale
     _p=$PATH; PATH=$TEST_DIR/bin
-    ext.tcp.connect -T socat h 80 v; _a=$?
+    ext.tcp.connect h 80 v; _a=$?
     PATH=$_p
-    assert_eq 1 "$_a"
+    assert_eq 1 "$_a" 'nc and ncat are installed but not configured'
     assert_empty "$v"
 }
 
 test_half_close_reaches_socat() {
-    _first -H -T socat; assert_eq 'socat -t 1 - TCP:h:80' "$_c"
-    _first -H -c 3 -T socat; assert_eq 'socat -t 1 - TCP:h:80,connect-timeout=3' "$_c"
-    _first -H -T ncat; assert_eq 'ncat h 80' "$_c"
+    local SHLIBS_CFG_ext_tcp_connect_h=socat
+    _first -H; assert_eq 'socat -t 1 - TCP:h:80' "$_c"
+    _first -H -c 3; assert_eq 'socat -t 1 - TCP:h:80,connect-timeout=3' "$_c"
+    SHLIBS_CFG_ext_tcp_connect_h=ncat
+    _first -H; assert_eq 'ncat h 80' "$_c"
 }
 
 test_the_time_limit_reaches_the_tool() {
+    local SHLIBS_CFG_ext_tcp_connect='nc socat ncat'
     _first -c 2.5; assert_eq 'nc -w 3 h 80' "$_c"
-    _first -c 2.5 -T socat; assert_eq 'socat -t 86400 - TCP:h:80,connect-timeout=2.5' "$_c"
+    SHLIBS_CFG_ext_tcp_connect=socat
+    _first -c 2.5; assert_eq 'socat -t 86400 - TCP:h:80,connect-timeout=2.5' "$_c"
+    local SHLIBS_CFG_ext_tcp_connect_h=socat
+    _first -H -c 3; assert_eq 'socat -t 1 - TCP:h:80,connect-timeout=3' "$_c"
 }
 
 test_printed_without_outvar() {
@@ -84,14 +97,17 @@ test_none_installed() {
 
 test_bad_arguments_are_status_2() {
     _stub_all
+    local SHLIBS_CFG_ext_tcp_connect='nc socat ncat'
     _p=$PATH; PATH=$TEST_DIR/bin
     ext.tcp.connect h; _a=$?
-    ext.tcp.connect -T telnet h 80 v; _b=$?
+    ext.tcp.connect -T socat h 80 v; _b=$?
     ext.tcp.connect -c x h 80 v; _c=$?
     ext.tcp.connect h 80 'bad name'; _d=$?
     ext.tcp.connect -z h 80 v; _e=$?
+    SHLIBS_CFG_ext_tcp_connect='nc bogus'
+    ext.tcp.connect h 80 v; _f=$?
     PATH=$_p
-    assert_eq 22222 "$_a$_b$_c$_d$_e"
+    assert_eq 222222 "$_a$_b$_c$_d$_e$_f"
 }
 
 # ---- performance ------------------------------------------------------------

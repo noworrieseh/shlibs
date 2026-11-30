@@ -1,19 +1,23 @@
-shlibs.import ext.try shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
 shlibs.import ext.getconf.avail ext.getconf.cpus ext.nproc.avail ext.nproc.cpus ext.sysctl.avail ext.sysctl.cpus ext.procfs.avail ext.procfs.cpus
 shlibs.import ext.python3.avail ext.python3.cpus
+
+shlibs.setting ext.sys.cpus 'getconf nproc sysctl procfs python3' 'the tool order for ext.sys.cpus'
 
 # ext.sys.cpus [OUTVAR]   the number of online CPUs, in OUTVAR or printed.  A tool that gives no positive number hands
 # over to the next.  nproc honours CPU affinity and getconf does not, so in a CPU-limited Linux container the answers
 # differ; getconf comes first for speed.
 #
-# Tools, cheapest first: getconf, nproc, sysctl, procfs (/proc/cpuinfo).  Status 0; 1 when a tool ran and said no
-# (OUTVAR cleared); 2 for an OUTVAR that is not a name or more than one argument (no process is started); 3 when no
-# tool gave a positive number (OUTVAR cleared and nothing printed).
+# The tools are tried in the order of the setting ext.sys.cpus (SHLIBS_CFG_ext_sys_cpus), getconf, nproc,
+# sysctl, procfs, python3 by default.  Status 0; 1 when a tool ran and said no (OUTVAR cleared); 2 for an
+# OUTVAR that is not a name, more than one argument or a bad setting (no process is started); 3 when no tool
+# gave a positive number (OUTVAR cleared and nothing printed).
 __ext_sys_cpus() {
-    local __esc_o= __esc_rc
+    local __esc_o= __esc_rc __esc_tools
     [ $# -le 1 ] || return 2
     [ -z "${1:-}" ] || shlibs.isvarname "$1" || return 2
-    __ext_try cpus 'getconf nproc sysctl procfs python3' __esc_o
+    ext.order "${SHLIBS_CFG_ext_sys_cpus-}" 'getconf nproc sysctl procfs python3' __esc_tools || return 2
+    __ext_try cpus "$__esc_tools" __esc_o
     __esc_rc=$?
     case $__esc_rc in
         0) shlibs.retvar "${1:-}" "$__esc_o"; return ;;

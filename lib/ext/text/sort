@@ -1,13 +1,19 @@
-shlibs.import ext.try
+shlibs.import ext.try ext.order
 shlibs.import ext.sort.avail ext.sort.sort
 shlibs.import ext.perl.avail ext.perl.sort
 shlibs.import ext.python3.avail ext.python3.sort
 
+shlibs.setting ext.text.sort 'sort perl python3' 'the tool order for ext.text.sort'
+
 # ext.text.sort   filter: the lines on standard input in byte order (LC_ALL=C), on standard output.
 #
-# Tools, cheapest first: sort, perl, python3.  Status 0; 1 when the tool failed; 3 when no tool could answer.
+# The tools are tried in the order of the setting ext.text.sort (SHLIBS_CFG_ext_text_sort), sort, perl,
+# python3 by default.  Status 0; 1 when the tool failed; 2 for a bad setting (no process is started); 3
+# when no tool could answer.
 __ext_text_sort() {
-    __ext_try sort 'sort perl python3'
+    local __ets_tools
+    ext.order "${SHLIBS_CFG_ext_text_sort-}" 'sort perl python3' __ets_tools || return 2
+    __ext_try sort "$__ets_tools"
     case $? in
         0) return 0 ;;
         3) return 1 ;;

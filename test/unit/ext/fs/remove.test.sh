@@ -47,6 +47,20 @@ test_status_2_and_no_process_for_bad_arguments() {
     ! _ran rm || fail "rm was started for a bad argument"
 }
 
+test_the_setting_chooses_the_tool_order() {
+    : > "$TEST_DIR/f"
+    _stub_tool rm 'exit 1'
+    _stub_tool perl 'exit 0'
+    rm -f "$TEST_DIR/bin/rm.ran" "$TEST_DIR/bin/perl.ran"
+    local SHLIBS_CFG_ext_fs_remove='perl rm'
+    _p=$PATH; PATH=$TEST_DIR/bin
+    ext.fs.remove "$TEST_DIR/f"; _rc=$?
+    PATH=$_p
+    assert_eq 0 "$_rc"
+    _ran perl || fail 'perl was not tried'
+    ! _ran rm || fail 'rm was tried before perl'
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

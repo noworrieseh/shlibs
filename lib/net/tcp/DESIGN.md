@@ -42,7 +42,9 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   `net.tcp.tool`: `auto` (the default: the first of `nc`, `ncat`, `socat` installed) or one of them
   (`shlibs.set net.tcp.tool socat`, or `SHLIBS_CFG_net_tcp_tool=socat`). The command for each program is
   built by lib/ext (`ext.tcp.connect`, `ext.nc.connect`, `ext.ncat.connect`, `ext.socat.connect`: see its
-  DESIGN.md); `net.tcp.tool` is the setting and the error message.  Tested with GNU netcat 0.7.1, the
+  DESIGN.md); `net.tcp.tool` is the setting and the error message.  An explicit program replaces the
+  `ext.tcp.connect` and `ext.tcp.connect_h` settings for that call, including with `-H`; lib/ext has no
+  `-T` option.  Tested with GNU netcat 0.7.1, the
   BSD `nc` of macOS, Nmap's `ncat` 7.99 and `socat` 1.8.1 (test/unit/net/tcp/tool.test.sh runs each one
   installed; cmd.curl's and net.http.requests' tests too). Each reads the reply after its input ends, until
   the server closes, except `socat`, which closes 0.5 s after its input ends and loses a slower reply

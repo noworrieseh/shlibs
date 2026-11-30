@@ -1,31 +1,34 @@
 
-# ext.sys: facts about this machine and the user.  Each function checks its arguments, then calls ext.try, which runs the
-# tool functions ext.<tool>.<function> in order, cheapest first, until one answers (uname, id, getconf, nproc, sysctl,
-# procfs, dmidecode, kenv, od, hexdump, perl, python3).  Every function takes an optional OUTVAR (printed when empty),
-# clears it when there is no answer, and returns 2 for a bad argument without starting a process, 1 when the tool ran
-# and said no, 3 when no tool could answer.
+# ext.sys: facts about this machine and the user.  Every public function asks a question by name; no caller
+# writes a tool flag, getconf variable, dmidecode keyword or kenv variable.  The internal _uname and _dmi files
+# own the tool syntax and read the setting for that one question (SHLIBS_CFG_ext_sys_*).  ext.try runs the
+# providers until one answers.  Status 0 ok; 1 a provider said no; 2 bad argument/setting (no process);
+# 3 no provider could answer.
 #
-#   ext.sys.uname s|m|n|r [OUTVAR]   uname -s, -m, -n or -r (system, machine, node name, release)
+#   ext.sys.system_name [OUTVAR]     the OS name from uname
+#   ext.sys.machine [OUTVAR]         the machine type from uname
+#   ext.sys.node_name [OUTVAR]       the node/host name from uname
+#   ext.sys.release [OUTVAR]         the kernel release from uname
+#   ext.sys.long_bit [OUTVAR]        LONG_BIT
+#   ext.sys.bios_vendor [OUTVAR]     BIOS and system information (26 DMI fields, see __aliases__)
+#   ...                              system_product_name, system_manufacturer, processor_version, ...
 #   ext.sys.uid [OUTVAR]             the effective user id (id -u)
 #   ext.sys.username [OUTVAR]        the effective user name (id -un)
-#   ext.sys.getconf NAME [OUTVAR]    getconf NAME
 #   ext.sys.cpus [OUTVAR]            online CPUs: getconf, nproc, sysctl hw.ncpu, /proc/cpuinfo
-#   ext.sys.dmidecode KEYWORD [OUTVAR]  dmidecode -s KEYWORD, comment lines left out (needs root)
-#   ext.sys.kenv NAME [OUTVAR]       kenv -q NAME (FreeBSD)
 #   ext.sys.endian [OUTVAR]          little or big
 #
-# Each starts a process (about 3 ms).  The lib files cache what they use (sys.arch, sys.nproc,
-# sys.vendor) or use the shell's own variables first ($EUID, $HOSTNAME, $OSTYPE).
+# Each starts a process.  The lib files cache what they use (sys.arch, sys.nproc, sys.vendor) or use the
+# shell's own variables first ($EUID, $HOSTNAME, $OSTYPE).
 
 shlibs.log "Entered"
 
-shlibs.import ext.sys.uname
+shlibs.import ext.sys._uname
+shlibs.import ext.sys.long_bit
+shlibs.import ext.sys._dmi
 shlibs.import ext.sys.uid
 shlibs.import ext.sys.username
-shlibs.import ext.sys.getconf
 shlibs.import ext.sys.cpus
-shlibs.import ext.sys.dmidecode
-shlibs.import ext.sys.kenv
 shlibs.import ext.sys.endian
+shlibs.aliases ext.sys
 
 shlibs.log "Done"

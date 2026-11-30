@@ -6,8 +6,9 @@ shlibs.import str.isint ext.time.epoch
 # of range or do not exist locally; 2 for a bad field or OUTVAR name.
 #
 # The epoch comes from ext.time.epoch (date, else perl, else python3, one process per call).  It does
-# not go through time.parse: the platform strptime behind Time::Piece does not parse years before
-# 1900, while ext.perl.epoch can with Time::Local's negative "years since 1900".
+# not go through time.parse: parse takes text in a fixed shlibs format subset, while these raw fields
+# go straight to the provider; perl can also convert years before 1900 with Time::Local's negative
+# "years since 1900".
 __time_epoch() {
     [ $# -ge 3 ] || return 2
     [ $# -le 7 ] || return 2

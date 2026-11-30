@@ -1,0 +1,38 @@
+shlibs.import shlibs.isvarname shlibs.retvar
+
+# ext.kenv.FIELD OUTVAR   OUTVAR gets a system-information fact from a FreeBSD SMBIOS kenv variable,
+# the same question as ext.dmidecode.FIELD.  The public names come from lib/ext/kenv/__aliases__;
+# only this file knows the kenv variable names.  kenv is missing on other systems, and an unset
+# variable is status 3, so another provider answers.
+#
+# Status 0; 1 when kenv is missing (OUTVAR cleared); 2 for a wrong argument count or unknown FIELD;
+# 3 when kenv ran and the variable is not set (OUTVAR cleared).
+__ext_kenv_dmi() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    local __ekk_k __ekk_v
+    case $1 in
+        bios_vendor) __ekk_k=smbios.bios.vendor ;;
+        bios_version) __ekk_k=smbios.bios.version ;;
+        bios_release_date) __ekk_k=smbios.bios.reldate ;;
+        system_manufacturer) __ekk_k=smbios.system.maker ;;
+        system_product_name) __ekk_k=smbios.system.product ;;
+        system_version) __ekk_k=smbios.system.version ;;
+        system_serial_number) __ekk_k=smbios.system.serial ;;
+        system_uuid) __ekk_k=smbios.system.uuid ;;
+        baseboard_manufacturer) __ekk_k=smbios.planar.maker ;;
+        baseboard_product_name) __ekk_k=smbios.planar.product ;;
+        baseboard_version) __ekk_k=smbios.planar.version ;;
+        baseboard_serial_number) __ekk_k=smbios.planar.serial ;;
+        baseboard_asset_tag) __ekk_k=smbios.planar.asset_tag ;;
+        chassis_manufacturer) __ekk_k=smbios.chassis.maker ;;
+        chassis_version) __ekk_k=smbios.chassis.version ;;
+        chassis_serial_number) __ekk_k=smbios.chassis.serial ;;
+        chassis_asset_tag) __ekk_k=smbios.chassis.tag ;;
+        *) return 2 ;;
+    esac
+    command -v kenv >/dev/null 2>&1 || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    __ekk_v=$(kenv -q "$__ekk_k" 2>/dev/null)
+    [ -n "$__ekk_v" ] || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 3; }
+    shlibs.retvar "${2:-}" "$__ekk_v"
+}

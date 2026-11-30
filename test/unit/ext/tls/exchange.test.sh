@@ -1,3 +1,4 @@
+# import: ext.tls.avail
 # import: ext.tls.exchange
 # import: ext.tls.exchangebg
 # import: ext.tls.connect
@@ -29,6 +30,35 @@ test_connect_gives_1_for_a_client_that_cannot_check_the_name() {
     ext.tls.connect v h 1; _rc=$?
     PATH=$_p; __ext_openssl_caps=
     assert_eq 1 "$_rc"; assert_eq '' "$v"
+}
+
+test_gnutls_answers_when_openssl_is_absent() {
+    mkdir -p "$TEST_DIR/bin"
+    printf '#!/bin/sh\necho "$@" >&2\ncat\n' > "$TEST_DIR/bin/gnutls-cli"; chmod +x "$TEST_DIR/bin/gnutls-cli"
+    # the client script needs these on PATH; no openssl here, so ext.try falls through to gnutls
+    for _c in sh cat mkfifo rm; do ln -s "$(command -v "$_c")" "$TEST_DIR/bin/$_c" 2>/dev/null; done
+    : > "$TEST_DIR/rq"; v=old
+    _p=$PATH; PATH=$TEST_DIR/bin
+    ext.tls.exchange "$TEST_DIR/rq" "$TEST_DIR/rs" "$TEST_DIR/ef" -k h 1; _a=$?
+    ext.tls.connect v -k h 1; _b=$?
+    ext.tls.avail; _c=$?
+    PATH=$_p
+    assert_eq 0 "$_a"; assert_eq 0 "$_b"; assert_eq 0 "$_c"
+    assert_contains "$v" '_client'
+}
+
+test_the_setting_chooses_the_client_order() {
+    mkdir -p "$TEST_DIR/bin"
+    printf '#!/bin/sh\nexit 0\n' > "$TEST_DIR/bin/gnutls-cli"; chmod +x "$TEST_DIR/bin/gnutls-cli"
+    _p=$PATH; PATH=$TEST_DIR/bin
+    local SHLIBS_CFG_ext_tls=gnutls
+    ext.tls.avail; _a=$?
+    SHLIBS_CFG_ext_tls=openssl
+    ext.tls.avail; _b=$?
+    SHLIBS_CFG_ext_tls='gnutls bad'
+    ext.tls.avail; _c=$?
+    PATH=$_p
+    assert_eq 012 "$_a$_b$_c"
 }
 
 test_perf() {

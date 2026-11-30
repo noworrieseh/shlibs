@@ -151,6 +151,21 @@ test_status_1_without_any_tool() {
     assert_eq '' "$v"
 }
 
+test_the_setting_chooses_the_tool_order() {
+    : > "$TEST_DIR/f"
+    _stub_tool od 'echo started > "$0.ran"; exit 1'
+    _stub_tool perl 'echo started > "$0.ran"; echo 1 2 3'
+    rm -f "$TEST_DIR/bin/od.ran" "$TEST_DIR/bin/perl.ran"
+    local SHLIBS_CFG_ext_bytes_dump='perl od'
+    _p=$PATH; PATH=$TEST_DIR/bin
+    ext.bytes.dump -f "$TEST_DIR/f" v; _rc=$?
+    PATH=$_p
+    assert_eq 0 "$_rc"
+    assert_eq '1 2 3' "$(_norm "$v")"
+    [ -e "$TEST_DIR/bin/perl.ran" ] || fail 'perl was not tried'
+    [ ! -e "$TEST_DIR/bin/od.ran" ] || fail 'od was tried before perl'
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

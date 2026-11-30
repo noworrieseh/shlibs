@@ -1,5 +1,8 @@
-shlibs.import ext.try
+shlibs.import ext.try ext.order
 shlibs.import ext.openssl.avail ext.openssl.exchange
+shlibs.import ext.gnutls.avail ext.gnutls.exchange
+
+shlibs.setting ext.tls 'openssl gnutls' 'the TLS client order: any subset or permutation of openssl and gnutls'
 
 # ext.tls.exchange REQFILE RESPFILE ERRFILE [-k] [-C CAFILE] [-x PROXY] [-s SESSFILE] HOST PORT   send the request in REQFILE (a file,
 # not a pipe) over a TLS connection to HOST:PORT, wait for the reply and write it to RESPFILE and the client's messages to
@@ -7,13 +10,16 @@ shlibs.import ext.openssl.avail ext.openssl.exchange
 # HOST (a name, or an IPv4 address); -x connects through an HTTP proxy.  A client that cannot check the host name saves the
 # session in SESSFILE (-s; removed first, there afterwards) for the caller to check; without -s such a client is refused.
 #
-# Tools, cheapest first: openssl.  Status 0 when the exchange succeeded; 1 when the client ran and failed (the reason is in
-# ERRFILE) or was refused for want of -s; 2 for a bad option or argument or an empty file name (no process is started); 3
+# The clients are tried in the order of the setting ext.tls (SHLIBS_CFG_ext_tls), openssl then gnutls by default
+# (gnutls-cli writes its messages to a log file and needs a forwarder for -x; the tool function returns 1 for a proxy it
+# cannot bridge).  Status 0 when the exchange succeeded; 1 when the client ran and failed (the reason is in
+# ERRFILE) or was refused for want of -s; 2 for a bad option, argument, setting or empty file name (no process is started); 3
 # when no client could answer.
 __ext_tls_exchange() {
-    local __ets_rc
+    local __ets_tools __ets_rc
     [ $# -ge 5 ] || return 2
-    __ext_try exchange 'openssl' "$@"
+    ext.order "${SHLIBS_CFG_ext_tls-}" 'openssl gnutls' __ets_tools || return 2
+    __ext_try exchange "$__ets_tools" "$@"
     __ets_rc=$?
     case $__ets_rc in
         3) return 1 ;;

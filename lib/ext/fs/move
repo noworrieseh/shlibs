@@ -1,17 +1,21 @@
-shlibs.import ext.try
+shlibs.import ext.try ext.order
 shlibs.import ext.mv.avail ext.mv.move
 shlibs.import ext.perl.avail ext.perl.move
 shlibs.import ext.python3.avail ext.python3.move
 
+shlibs.setting ext.fs.move 'mv perl python3' 'the tool order for ext.fs.move'
+
 # ext.fs.move SOURCE DEST   rename SOURCE to DEST, replacing DEST (`mv -f --`).  When both are on one file system this is a
 # rename(2), the atomic step of a write-then-move.
 #
-# Tools, cheapest first: mv.  Status 0; 1 when the tool failed; 2 for anything but two arguments (no process is
-# started); 3 when no tool could answer.
+# The tools are tried in the order of the setting ext.fs.move (SHLIBS_CFG_ext_fs_move), mv, perl,
+# python3 by default.  Status 0; 1 when the tool failed; 2 for anything but two arguments or a bad
+# setting (no process is started); 3 when no tool could answer.
 __ext_fs_move() {
-    local __efm_rc
+    local __efm_rc __efm_tools
     [ $# -eq 2 ] || return 2
-    __ext_try move 'mv perl python3' "$@"
+    ext.order "${SHLIBS_CFG_ext_fs_move-}" 'mv perl python3' __efm_tools || return 2
+    __ext_try move "$__efm_tools" "$@"
     __efm_rc=$?
     case $__efm_rc in
         3) return 1 ;;

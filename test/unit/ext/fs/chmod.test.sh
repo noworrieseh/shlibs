@@ -1,5 +1,5 @@
 # import: ext.fs.chmod
-# import: ext.fs.stat
+# import: ext.fs
 
 # _stub_tool NAME BODY: an executable $TEST_DIR/bin/NAME that leaves a mark when it is started.
 _stub_tool() {
@@ -12,18 +12,18 @@ _ran() { [ -e "$TEST_DIR/bin/$1.ran" ]; }
 test_octal_and_symbolic_modes() {
     : > "$TEST_DIR/f"
     ext.fs.chmod 640 "$TEST_DIR/f"; _a=$?
-    ext.fs.stat mode "$TEST_DIR/f" _m
+    ext.fs.mode "$TEST_DIR/f" _m
     assert_eq 0 "$_a"
     assert_eq 640 "$_m"
     ext.fs.chmod u+x "$TEST_DIR/f"
-    ext.fs.stat mode "$TEST_DIR/f" _m
+    ext.fs.mode "$TEST_DIR/f" _m
     assert_eq 740 "$_m"
 }
 
 test_a_symbolic_mode_that_starts_with_a_hyphen() {
     : > "$TEST_DIR/f"; chmod 755 "$TEST_DIR/f"
     ext.fs.chmod -x "$TEST_DIR/f"
-    ext.fs.stat mode "$TEST_DIR/f" _m
+    ext.fs.mode "$TEST_DIR/f" _m
     assert_eq 644 "$_m"
 }
 

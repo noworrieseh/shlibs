@@ -1,8 +1,10 @@
 
 # ext.proc: processes, started and watched by external tools (sleep, ps, sh).  The lib files never start these
 # themselves, so one place knows how a system's sleep takes fractions and what ps prints.  Each function checks its
-# arguments, then calls ext.try, which runs ext.<tool>.<function> (tools sleep, ps, sh).  Status 0 ok; 1 the tool ran
-# and said no or failed; 2 a bad argument (no process is started); 3 no tool could answer.
+# arguments, validates the order from a setting per function (ext.proc.sleep, ext.proc.comm, ...;
+# SHLIBS_CFG_ext_proc_*) and calls ext.try, which runs ext.<tool>.<function> (tools sleep, ps, sh).  Status 0
+# ok; 1 the tool ran and said no or failed; 2 a bad argument or setting (no process is started); 3 no tool
+# could answer.
 #
 #   ext.proc.sleep SECONDS               wait (a decimal where the system's sleep takes one)
 #   ext.proc.sleepbg SECONDS PIDVAR      sleep in the background; PIDVAR gets the sleep's own id

@@ -1,11 +1,12 @@
-# ext.dmidecode: the external dmidecode command.
+# ext.dmidecode: system information from the dmidecode command.
 #
-#   ext.dmidecode.avail          status 0 when dmidecode is available
-#   ext.dmidecode.dmidecode
+#   ext.dmidecode.avail             status 0 when dmidecode is available
+#   ext.dmidecode.FIELD [OUTVAR]    a system-information fact (see __aliases__)
 
 shlibs.log "Entered"
 
 shlibs.import ext.dmidecode.avail
-shlibs.import ext.dmidecode.dmidecode
+shlibs.import ext.dmidecode._dmidecode
+shlibs.aliases ext.dmidecode
 
 shlibs.log "Done"

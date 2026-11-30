@@ -1,0 +1,7 @@
+
+# The semantic questions this interpreter answers: uname fields, getconf's LONG_BIT and stat fields.
+SYSFIELD = system_name machine node_name release
+ext.python3.{SYSFIELD} ext.python3._uname __ext_python3_uname_field {SYSFIELD}
+ext.python3.long_bit ext.python3._getconf __ext_python3_getconf LONG_BIT
+STATFIELD = size mtime atime ctime mode owner_id gid nlink
+ext.python3.{STATFIELD} ext.python3._stat __ext_python3_stat_field {STATFIELD}

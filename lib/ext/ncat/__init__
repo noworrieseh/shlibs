@@ -1,10 +1,12 @@
 # ext.ncat: the external ncat command as a TCP connector.
 #   ext.ncat.avail                                status 0 when ncat is on PATH
-#   ext.ncat.connect [-c SECS] HOST PORT [OUTVAR]  the command that connects (see ext.tcp)
+#   ext.ncat.connect [-c SECS] [-H] HOST PORT [OUTVAR]  the command that connects (see ext.ncat.connect)
+#   ext.ncat.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR  start a local relay (see ext.tcp)
 
 shlibs.log "Entered"
 
 shlibs.import ext.ncat.avail
 shlibs.import ext.ncat.connect
+shlibs.import ext.ncat.forward
 
 shlibs.log "Done"

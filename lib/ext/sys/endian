@@ -1,18 +1,22 @@
-shlibs.import ext.try shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
 shlibs.import ext.od.avail ext.od.endian ext.hexdump.avail ext.hexdump.endian ext.perl.avail ext.perl.endian ext.python3.avail ext.python3.endian
+
+shlibs.setting ext.sys.endian 'od hexdump perl python3' 'the tool order for ext.sys.endian'
 
 # ext.sys.endian [OUTVAR]   the byte order of this machine, little or big, in OUTVAR or printed.  od and
 # hexdump read two bytes in native order, perl unpacks them and python3 says sys.byteorder; the tools
-# agree.  The tools are tried in this order (macOS, ms per call: od 2.6, hexdump 2.6, perl 5.1,
-# python3 40): od, hexdump, perl, python3.
+# agree.  The tools are tried in the order of the setting ext.sys.endian (SHLIBS_CFG_ext_sys_endian),
+# od, hexdump, perl, python3 by default (macOS, ms per call: od 2.6, hexdump 2.6, perl 5.1, python3 40).
 #
-# Status 0; 1 when a tool ran and said no (OUTVAR cleared); 2 for an OUTVAR that is not a name or more than one
-# argument (no process is started); 3 when no tool answered (OUTVAR cleared and nothing printed).
+# Status 0; 1 when a tool ran and said no (OUTVAR cleared); 2 for an OUTVAR that is not a name, more than
+# one argument or a bad setting (no process is started); 3 when no tool answered (OUTVAR cleared and
+# nothing printed).
 __ext_sys_endian() {
-    local __ese_o= __ese_rc
+    local __ese_o= __ese_rc __ese_tools
     [ $# -le 1 ] || return 2
     [ -z "${1:-}" ] || shlibs.isvarname "$1" || return 2
-    __ext_try endian 'od hexdump perl python3' __ese_o
+    ext.order "${SHLIBS_CFG_ext_sys_endian-}" 'od hexdump perl python3' __ese_tools || return 2
+    __ext_try endian "$__ese_tools" __ese_o
     __ese_rc=$?
     case $__ese_rc in
         0) shlibs.retvar "${1:-}" "$__ese_o"; return ;;

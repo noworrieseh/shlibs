@@ -1,18 +1,23 @@
-shlibs.import ext.try shlibs.isvarname
+shlibs.import ext.try ext.order shlibs.isvarname
 shlibs.import ext.openssl.avail ext.openssl.connect
+shlibs.import ext.gnutls.avail ext.gnutls.connect
+
+shlibs.setting ext.tls 'openssl gnutls' 'the TLS client order: any subset or permutation of openssl and gnutls'
 
 # ext.tls.connect OUTVAR [-k] [-C CAFILE] [-x PROXY] HOST PORT   OUTVAR gets the command that opens a kept TLS connection to
 # HOST:PORT, as words each in single quotes: `eval "set -- $OUTVAR"` gives them back, and net.tcp.helper.open takes them.  The
 # client checks the host name itself.
 #
-# Tools, cheapest first: openssl.  Status 0; 1 when the certificate is to be checked and the client cannot check the host name
-# (OUTVAR cleared); 2 for a bad option or argument or an OUTVAR that is not a name (no process is started); 3 when no client
-# could answer (OUTVAR cleared).
+# The clients are tried in the order of the setting ext.tls (SHLIBS_CFG_ext_tls), openssl then gnutls by default (its
+# command starts the shared client script, which streams the handshake messages to stderr for ext.tls.watch).  Status 0;
+# 1 when the certificate is to be checked and the client cannot check the host name (OUTVAR cleared); 2 for a bad option,
+# argument, setting or OUTVAR that is not a name (no process is started); 3 when no client could answer (OUTVAR cleared).
 __ext_tls_connect() {
-    local __etc_rc
+    local __etc_tools __etc_rc
     [ $# -ge 3 ] || return 2
     shlibs.isvarname "$1" || return 2
-    __ext_try connect 'openssl' "$@"
+    ext.order "${SHLIBS_CFG_ext_tls-}" 'openssl gnutls' __etc_tools || return 2
+    __ext_try connect "$__etc_tools" "$@"
     __etc_rc=$?
     case $__etc_rc in
         3) __etc_rc=1 ;;

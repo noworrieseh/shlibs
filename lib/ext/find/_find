@@ -1,0 +1,23 @@
+
+# ext.find.paths DIR TYPE NAME NULL   print the paths below DIR, at any depth, with no raw find expression
+# exposed to the caller.  TYPE is empty or f, d or l; NAME is empty or a find -name glob; NULL is -0 for
+# NUL-separated output, otherwise one path per line.  The topic function has checked the arguments.
+#
+# Status 0; 1 when find is missing; 2 for a wrong argument count, unknown TYPE or NULL; 3 when find ran and
+# failed (it could not read a directory).
+__ext_find_paths() {
+    [ $# -eq 4 ] || return 2
+    local __efp_d=$1 __efp_t=$2 __efp_n=$3 __efp_z=$4
+    case $__efp_t in ''|f|d|l) ;; *) return 2 ;; esac
+    case $__efp_z in ''|-0) ;; *) return 2 ;; esac
+    command -v find >/dev/null 2>&1 || return 1
+    set -- "$__efp_d" -mindepth 1
+    [ -z "$__efp_t" ] || set -- "$@" -type "$__efp_t"
+    [ -z "$__efp_n" ] || set -- "$@" -name "$__efp_n"
+    if [ "$__efp_z" = -0 ]; then
+        set -- "$@" -print0
+    else
+        set -- "$@" -print
+    fi
+    command find "$@" || return 3
+}

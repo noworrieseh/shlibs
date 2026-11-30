@@ -1,19 +1,23 @@
-shlibs.import ext.try shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
 shlibs.import ext.ps.avail ext.ps.comm
 shlibs.import ext.procfs.avail ext.procfs.comm
+
+shlibs.setting ext.proc.comm 'procfs ps' 'the tool order for ext.proc.comm'
 
 # ext.proc.comm PID [OUTVAR]   the command name of a process, in OUTVAR or printed; the leading hyphen of a login shell ("-bash") is
 # dropped.
 #
-# Tools, cheapest first: ps.  Status 0; 1 when there is no such process (OUTVAR cleared); 2 for an id that is not
-# digits, an OUTVAR that is not a name or a wrong argument count (no process is started); 3 when no tool could answer
-# (OUTVAR cleared).
+# The tools are tried in the order of the setting ext.proc.comm (SHLIBS_CFG_ext_proc_comm), procfs, ps by
+# default.  Status 0; 1 when there is no such process (OUTVAR cleared); 2 for an id that is not digits,
+# an OUTVAR that is not a name, a wrong argument count or a bad setting (no process is started); 3 when no
+# tool could answer (OUTVAR cleared).
 __ext_proc_comm() {
-    local __epm_o= __epm_rc
+    local __epm_o= __epm_rc __epm_tools
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     case $1 in ''|*[!0123456789]*) return 2 ;; esac
     [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
-    __ext_try comm 'procfs ps' "$1" __epm_o
+    ext.order "${SHLIBS_CFG_ext_proc_comm-}" 'procfs ps' __epm_tools || return 2
+    __ext_try comm "$__epm_tools" "$1" __epm_o
     __epm_rc=$?
     case $__epm_rc in
         0) shlibs.retvar "${2:-}" "$__epm_o"; return ;;

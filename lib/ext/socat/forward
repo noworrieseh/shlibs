@@ -1,0 +1,57 @@
+shlibs.import cmd.mktemp
+
+# ext.socat.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR   start
+#   socat -d -d TCP-LISTEN:0,bind=127.0.0.1,reuseaddr,fork TCP:HOST:PORT
+# or, with a proxy,
+#   socat -d -d TCP-LISTEN:0,bind=127.0.0.1,reuseaddr,fork PROXY:PROXYHOST:HOST:PORT,proxyport=PROXYPORT
+# and put its pid and the listening port (read from socat's debug output) in PIDVAR and PORTVAR.  The
+# caller owns the process.  The topic function has checked the arguments.
+#
+# Status 0 when it is listening; 1 when socat is missing; 2 for a wrong argument count; 3 when socat
+# ran but did not report a port.
+__ext_socat_forward() {
+    local __esf_log __esf_left __esf_right __esf_h __esf_pid __esf_port __esf_i __esf_ln __esf_rest
+    [ $# -eq 6 ] || return 2
+    eval "$5="; eval "$6="
+    command -v socat >/dev/null 2>&1 || return 1
+    cmd.mktemp --var __esf_log shlibs-socat.XXXXXX || return 3
+
+    __esf_left='TCP-LISTEN:0,bind=127.0.0.1,reuseaddr,fork'
+    case $1 in
+        *:*) __esf_h=[$1] ;;
+        *) __esf_h=$1 ;;
+    esac
+    if [ -n "$4" ]; then
+        __esf_right="PROXY:$3:$__esf_h:$2,proxyport=$4"
+    else
+        __esf_right="TCP:$__esf_h:$2"
+    fi
+    socat -d -d "$__esf_left" "$__esf_right" >/dev/null 2>"$__esf_log" &
+    __esf_pid=$!
+
+    __esf_port= __esf_i=0
+    while [ $__esf_i -lt 200 ]; do
+        if [ -s "$__esf_log" ]; then
+            while IFS= read -r __esf_ln; do
+                [ -z "$__esf_port" ] || break
+                case $__esf_ln in
+                    *' 127.0.0.1:'*)
+                        __esf_rest=${__esf_ln##*' 127.0.0.1:'}
+                        __esf_port=${__esf_rest%%[!0123456789]*}
+                        ;;
+                esac
+            done <"$__esf_log"
+        fi
+        [ -n "$__esf_port" ] && break
+        sleep 0.01
+        __esf_i=$((__esf_i + 1))
+    done
+    rm -f "$__esf_log"
+    if [ -z "$__esf_port" ]; then
+        kill "$__esf_pid" 2>/dev/null
+        wait "$__esf_pid" 2>/dev/null
+        return 3
+    fi
+    eval "$5=\$__esf_pid"
+    eval "$6=\$__esf_port"
+}

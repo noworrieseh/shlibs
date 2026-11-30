@@ -1,0 +1,25 @@
+shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
+shlibs.import ext.getconf.avail ext.getconf.long_bit ext.python3.avail ext.python3.long_bit
+
+shlibs.setting ext.sys.long_bit 'getconf python3' 'the provider order for LONG_BIT'
+
+# ext.sys.long_bit [OUTVAR]   the number of bits in a long, as `getconf LONG_BIT` gives it, in OUTVAR or
+# printed.  The tool libraries know the question; a caller never writes LONG_BIT or a getconf option.
+#
+# Status 0; 1 when a provider ran and said no (OUTVAR cleared); 2 for a bad OUTVAR name, wrong argument count
+# or bad setting (no process is started); 3 when no provider could answer.
+__ext_sys_long_bit() {
+    [ $# -le 1 ] || return 2
+    [ $# -eq 0 ] || [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    local __esl_o= __esl_order= __esl_rc __esl_tools=$SHLIBS_CFG_ext_sys_long_bit
+    ext.order "$__esl_tools" __esl_order || return 2
+    __ext_try long_bit "$__esl_order" __esl_o
+    __esl_rc=$?
+    case $__esl_rc in
+        0) shlibs.retvar "${1:-}" "$__esl_o"; return ;;
+        3) __esl_rc=1 ;;
+        1) __esl_rc=3 ;;
+    esac
+    [ -z "${1:-}" ] || eval "$1="
+    return "$__esl_rc"
+}

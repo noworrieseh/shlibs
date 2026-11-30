@@ -1,6 +1,5 @@
 
-# ext.sysctl.avail   status 0 when the external sysctl command can be found on PATH, 1 when it cannot.  Prints nothing and
-# starts no process (`command -v` is a builtin in every supported shell).
+# ext.sysctl.avail   status 0 when sysctl is on PATH, else 1; no process, no output.
 __ext_sysctl_avail() {
     command -v sysctl >/dev/null 2>&1 && return 0
     return 1    # dash's `command -v` says 127 for a missing command

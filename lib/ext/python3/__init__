@@ -10,6 +10,7 @@
 #   ext.python3.fscopy [-p] SOURCE DEST               cp a plain file (ext.fs.copy)
 #   ext.python3.random COUNT [OUTVAR]                random bytes
 #   ext.python3.endian [OUTVAR]                      little or big
+#   ext.python3.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR   start a local relay (see ext.tcp)
 
 shlibs.log "Entered"
 
@@ -19,6 +20,7 @@ shlibs.import ext.python3.now_millis
 shlibs.import ext.python3.now_sec
 shlibs.import ext.python3.format
 shlibs.import ext.python3.epoch
+shlibs.import ext.python3.parse
 shlibs.import ext.python3.isdst
 shlibs.import ext.python3.monotonic
 
@@ -33,10 +35,10 @@ shlibs.import ext.python3.tagsplit
 shlibs.import ext.python3.groups
 shlibs.import ext.python3.resub
 shlibs.import ext.python3.match
-shlibs.import ext.python3.uname
+shlibs.import ext.python3._uname
 shlibs.import ext.python3.uid
 shlibs.import ext.python3.username
-shlibs.import ext.python3.getconf
+shlibs.import ext.python3._getconf
 shlibs.import ext.python3.cpus
 shlibs.import ext.python3.sleep
 shlibs.import ext.python3.sleepbg
@@ -51,7 +53,9 @@ shlibs.import ext.python3.touch
 shlibs.import ext.python3.mkfifo
 shlibs.import ext.python3.cat
 shlibs.import ext.python3.readlink
-shlibs.import ext.python3.stat
-shlibs.import ext.python3.statall
+shlibs.import ext.python3._stat
+shlibs.import ext.python3.file_info
+shlibs.import ext.python3.forward
+shlibs.aliases ext.python3
 
 shlibs.log "Done"

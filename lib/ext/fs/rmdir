@@ -1,16 +1,20 @@
-shlibs.import ext.try
+shlibs.import ext.try ext.order
 shlibs.import ext.rmdir.avail ext.rmdir.rmdir
 shlibs.import ext.perl.avail ext.perl.rmdir
 shlibs.import ext.python3.avail ext.python3.rmdir
 
+shlibs.setting ext.fs.rmdir 'rmdir perl python3' 'the tool order for ext.fs.rmdir'
+
 # ext.fs.rmdir DIR...   remove empty directories (`rmdir --`).
 #
-# Tools, cheapest first: rmdir.  Status 0; 1 when one is not empty, is not there or cannot be removed; 2 for no DIR (no
-# process is started); 3 when no tool could answer.
+# The tools are tried in the order of the setting ext.fs.rmdir (SHLIBS_CFG_ext_fs_rmdir), rmdir, perl,
+# python3 by default.  Status 0; 1 when one is not empty, is not there or cannot be removed; 2 for no
+# DIR or a bad setting (no process is started); 3 when no tool could answer.
 __ext_fs_rmdir() {
-    local __efd_rc
+    local __efd_rc __efd_tools
     [ $# -ge 1 ] || return 2
-    __ext_try rmdir 'rmdir perl python3' "$@"
+    ext.order "${SHLIBS_CFG_ext_fs_rmdir-}" 'rmdir perl python3' __efd_tools || return 2
+    __ext_try rmdir "$__efd_tools" "$@"
     __efd_rc=$?
     case $__efd_rc in
         3) return 1 ;;

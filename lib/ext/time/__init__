@@ -1,13 +1,14 @@
 # ext.time: time questions answered by whichever external tool is installed.  Each tool has its own
 # library (ext.date, ext.python3, ext.perl) with an avail check (ext.date.avail ...) and the same
-# function names; ext.time calls the first available one, in the order date, python3, perl, and
-# moves on to the next when a tool fails.
+# function names; ext.time validates the order from a setting per function (ext.time.now_sec,
+# ext.time.format, ...; SHLIBS_CFG_ext_time_*) and calls the first available tool, moving on when one
+# fails.
 #
-#   ext.time.now [PRECISION [OUTVAR]]   time since the epoch; PRECISION is sec (default), millis or micro
+#   ext.time.now [OUTVAR]          an alias of ext.time.now_sec
 #   ext.time.now_sec [OUTVAR]      seconds since the epoch
 #   ext.time.now_millis [OUTVAR]   milliseconds since the epoch
 #   ext.time.now_micro [OUTVAR]    microseconds since the epoch
-#   ext.time.epoch, format, parse, isdst, monotonic   conversions and the monotonic clock (see each file)
+#   ext.time.epoch, format, parse, parse_iso, isdst, monotonic   conversions and the monotonic clock (see each file)
 #
 # These start a process per call.  For the clock inside the shell, use lib/time (time.seconds,
 # time.now), which reads a shell variable where the shell has one.
@@ -21,6 +22,7 @@ shlibs.import ext.time.now_sec
 shlibs.import ext.time.epoch
 shlibs.import ext.time.format
 shlibs.import ext.time.parse
+shlibs.import ext.time.parse_iso
 shlibs.import ext.time.isdst
 shlibs.import ext.time.monotonic
 

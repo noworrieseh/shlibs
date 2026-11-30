@@ -1,0 +1,269 @@
+shlibs.import str.isint str.isdigit shlibs.isvarname shlibs.retvar
+
+# Internal helpers for the shlibs-owned time syntax used by ext.time.parse and ext.time.parse_iso.
+# The tools never see this text: the shell validates it, then hands plain numeric fields to each
+# ext.TOOL.parse provider.  None of these names is public.
+
+# __ext_time_iso_dim YEAR MONTH   put the month length in __ext_time_iso_dim_v; status 1 for a bad month.
+# YEAR and MONTH reach here as normalized integers (no leading zeros).
+__ext_time_iso_dim() {
+    case $2 in
+        1|3|5|7|8|10|12) __ext_time_iso_dim_v=31 ;;
+        4|6|9|11) __ext_time_iso_dim_v=30 ;;
+        2)
+            if [ $(($1 % 4)) -eq 0 ] && { [ $(($1 % 100)) -ne 0 ] || [ $(($1 % 400)) -eq 0 ]; }; then
+                __ext_time_iso_dim_v=29
+            else
+                __ext_time_iso_dim_v=28
+            fi
+            ;;
+        *) return 1 ;;
+    esac
+}
+
+# __ext_time_iso_parts TEXT YVAR MVAR DVAR HOURVAR MINVAR SECVAR OFFVAR
+# Validate the shlibs-owned ISO profile and put the fields, with the zone as seconds east of UTC, in
+# the named variables.  Accepted: YYYY-MM-DD, then optionally T or space, HH:MM or HH:MM:SS with an
+# optional .fraction on the seconds, then optionally Z, +HH:MM, -HH:MM, +HHMM or -HHMM.  Fractions
+# are dropped.  A date without a zone is UTC.  Status 0; 1 for invalid text; 2 for a bad OUTVAR name.
+# All output variables are cleared on every failure.
+__ext_time_iso_parts() {
+    [ $# -eq 8 ] || return 2
+    shlibs.isvarname "$2" "$3" "$4" "$5" "$6" "$7" "$8" || return 2
+    shlibs.retvar "$2" '' || return 2
+    shlibs.retvar "$3" '' || return 2
+    shlibs.retvar "$4" '' || return 2
+    shlibs.retvar "$5" '' || return 2
+    shlibs.retvar "$6" '' || return 2
+    shlibs.retvar "$7" '' || return 2
+    shlibs.retvar "$8" '' || return 2
+    local __eti_text=$1 __eti_date __eti_rest __eti_time __eti_zone __eti_md
+    local __eti_y= __eti_m= __eti_d= __eti_h=0 __eti_mi=0 __eti_s=00 __eti_off=0
+    local __eti_t= __eti_frac= __eti_sign= __eti_z= __eti_zh= __eti_zm=
+    [ -n "$__eti_text" ] || return 1
+    case $__eti_text in
+        *[Tt]*) __eti_date=${__eti_text%%[Tt]*}; __eti_rest=${__eti_text#*[Tt]} ;;
+        *' '*)  __eti_date=${__eti_text%% *}; __eti_rest=${__eti_text#* } ;;
+        *)      __eti_date=$__eti_text; __eti_rest= ;;
+    esac
+    case $__eti_date in
+        [0123456789][0123456789][0123456789][0123456789]-[0123456789][0123456789]-[0123456789][0123456789]) ;;
+        *) return 1 ;;
+    esac
+    __eti_y=${__eti_date%%-*}
+    __eti_md=${__eti_date#*-}
+    __eti_m=${__eti_md%%-*}
+    __eti_d=${__eti_md#*-}
+    str.isint "$__eti_y" __eti_y || return 1
+    str.isint "$__eti_m" __eti_m || return 1
+    str.isint "$__eti_d" __eti_d || return 1
+    [ "$__eti_y" -ge 1 ] && [ "$__eti_y" -le 9999 ] || return 1
+    [ "$__eti_m" -ge 1 ] && [ "$__eti_m" -le 12 ] || return 1
+    __ext_time_iso_dim "$__eti_y" "$__eti_m" || return 1
+    [ "$__eti_d" -ge 1 ] && [ "$__eti_d" -le "$__ext_time_iso_dim_v" ] || return 1
+
+    if [ -n "$__eti_rest" ]; then
+        case $__eti_rest in
+            *Z|*z) __eti_zone=Z; __eti_time=${__eti_rest%?} ;;
+            *+*)   __eti_zone=+${__eti_rest##*+}; __eti_time=${__eti_rest%%+*} ;;
+            *-*)   __eti_zone=-${__eti_rest##*-}; __eti_time=${__eti_rest%%-*} ;;
+            *)     __eti_zone=; __eti_time=$__eti_rest ;;
+        esac
+        case $__eti_time in
+            [0123456789][0123456789]:[0123456789][0123456789])
+                __eti_h=${__eti_time%%:*}
+                __eti_mi=${__eti_time#*:}
+                ;;
+            [0123456789][0123456789]:[0123456789][0123456789]:*)
+                __eti_h=${__eti_time%%:*}
+                __eti_t=${__eti_time#*:}
+                __eti_mi=${__eti_t%%:*}
+                __eti_s=${__eti_t#*:}
+                ;;
+            *) return 1 ;;
+        esac
+        case $__eti_s in
+            *.*)
+                __eti_frac=${__eti_s#*.}
+                __eti_s=${__eti_s%%.*}
+                str.isdigit "$__eti_frac" || return 1
+                ;;
+        esac
+        case $__eti_s in
+            [0123456789][0123456789]) ;;
+            *) return 1 ;;
+        esac
+        str.isint "$__eti_h" __eti_h || return 1
+        str.isint "$__eti_mi" __eti_mi || return 1
+        str.isint "$__eti_s" __eti_s || return 1
+        [ "$__eti_h" -le 23 ] && [ "$__eti_mi" -le 59 ] && [ "$__eti_s" -le 59 ] || return 1
+        case $__eti_zone in
+            ''|Z) __eti_off=0 ;;
+            [+-]*)
+                __eti_sign=${__eti_zone%"${__eti_zone#?}"}
+                __eti_z=${__eti_zone#?}
+                case $__eti_z in
+                    [0123456789][0123456789]:[0123456789][0123456789])
+                        __eti_zh=${__eti_z%%:*}
+                        __eti_zm=${__eti_z#*:}
+                        ;;
+                    [0123456789][0123456789][0123456789][0123456789])
+                        __eti_zh=${__eti_z%??}
+                        __eti_zm=${__eti_z#??}
+                        ;;
+                    *) return 1 ;;
+                esac
+                str.isint "$__eti_zh" __eti_zh || return 1
+                str.isint "$__eti_zm" __eti_zm || return 1
+                [ "$__eti_zh" -le 23 ] && [ "$__eti_zm" -le 59 ] || return 1
+                __eti_off=$((__eti_zh * 3600 + __eti_zm * 60))
+                [ "$__eti_sign" = - ] && __eti_off=$(( -__eti_off ))
+                ;;
+            *) return 1 ;;
+        esac
+    fi
+    shlibs.retvar "$2" "$__eti_y" || return 2
+    shlibs.retvar "$3" "$__eti_m" || return 2
+    shlibs.retvar "$4" "$__eti_d" || return 2
+    shlibs.retvar "$5" "$__eti_h" || return 2
+    shlibs.retvar "$6" "$__eti_mi" || return 2
+    shlibs.retvar "$7" "$__eti_s" || return 2
+    shlibs.retvar "$8" "$__eti_off" || return 2
+}
+
+# __ext_time_format_parts TEXT FORMAT YVAR MVAR DVAR HOURVAR MINVAR SECVAR
+# The shlibs-owned FORMAT subset for ext.time.parse: %Y %m %d %H %M %S, %% and literal characters.
+# Directive widths are fixed (%Y four digits, the rest two); locale, timezone, width and conversion
+# specifiers are not accepted, so no tool's strptime dialect leaks into the public API.  Y/m/d are
+# required; H must come with M, and S only with H and M.  Status 0; 1 when TEXT does not match
+# FORMAT or names a bad date or time; 2 for an unsupported or ambiguous FORMAT or a bad OUTVAR name.
+# All output variables are cleared on every failure.
+__ext_time_format_parts() {
+    [ $# -eq 8 ] || return 2
+    shlibs.isvarname "$3" "$4" "$5" "$6" "$7" "$8" || return 2
+    shlibs.retvar "$3" '' || return 2
+    shlibs.retvar "$4" '' || return 2
+    shlibs.retvar "$5" '' || return 2
+    shlibs.retvar "$6" '' || return 2
+    shlibs.retvar "$7" '' || return 2
+    shlibs.retvar "$8" '' || return 2
+    local __etf_text=$1 __etf_fmt=$2 __etf_c __etf_dir __etf_n __etf_val
+    local __etf_rest __etf_i __etf_first
+    local __etf_check=$__etf_fmt __etf_vc
+    local __etf_vy=0 __etf_vm=0 __etf_vd=0 __etf_vh=0 __etf_vmi=0 __etf_vs=0
+    local __etf_y= __etf_m= __etf_d= __etf_h= __etf_mi= __etf_s=
+    local __etf_sy=0 __etf_sm=0 __etf_sd=0 __etf_sh=0 __etf_smi=0 __etf_ss=0
+    # Check FORMAT before looking at TEXT: an unsupported directive, a repeated directive or a partial
+    # time is a usage error (2) even when an earlier literal would not match the text.
+    while [ -n "$__etf_check" ]; do
+        case $__etf_check in
+            %?*)
+                __etf_vc=${__etf_check#%}
+                __etf_vc=${__etf_vc%"${__etf_vc#?}"}
+                __etf_check=${__etf_check#??}
+                case $__etf_vc in
+                    %) ;;
+                    Y) [ "$__etf_vy" = 0 ] || return 2; __etf_vy=1 ;;
+                    m) [ "$__etf_vm" = 0 ] || return 2; __etf_vm=1 ;;
+                    d) [ "$__etf_vd" = 0 ] || return 2; __etf_vd=1 ;;
+                    H) [ "$__etf_vh" = 0 ] || return 2; __etf_vh=1 ;;
+                    M) [ "$__etf_vmi" = 0 ] || return 2; __etf_vmi=1 ;;
+                    S) [ "$__etf_vs" = 0 ] || return 2; __etf_vs=1 ;;
+                    *) return 2 ;;
+                esac
+                ;;
+            %*) return 2 ;;
+            *) __etf_check=${__etf_check#?} ;;
+        esac
+    done
+    [ "$__etf_vy$__etf_vm$__etf_vd" = 111 ] || return 2
+    if [ "$__etf_vh" = 1 ] || [ "$__etf_vmi" = 1 ]; then
+        [ "$__etf_vh$__etf_vmi" = 11 ] || return 2
+    fi
+    [ "$__etf_vs" = 0 ] || [ "$__etf_vh" = 1 ] || return 2
+    while [ -n "$__etf_fmt" ]; do
+        case $__etf_fmt in
+            %?*)
+                __etf_dir=${__etf_fmt#%}
+                __etf_dir=${__etf_dir%"${__etf_dir#?}"}
+                __etf_fmt=${__etf_fmt#??}
+                if [ "$__etf_dir" = % ]; then
+                    __etf_first=${__etf_text%"${__etf_text#?}"}
+                    [ "$__etf_first" = % ] || return 1
+                    __etf_text=${__etf_text#?}
+                    continue
+                fi
+                case $__etf_dir in
+                    Y) __etf_n=4 ;;
+                    m|d|H|M|S) __etf_n=2 ;;
+                    *) return 2 ;;
+                esac
+                case $__etf_dir in
+                    Y) [ "$__etf_sy" = 0 ] || return 2; __etf_sy=1 ;;
+                    m) [ "$__etf_sm" = 0 ] || return 2; __etf_sm=1 ;;
+                    d) [ "$__etf_sd" = 0 ] || return 2; __etf_sd=1 ;;
+                    H) [ "$__etf_sh" = 0 ] || return 2; __etf_sh=1 ;;
+                    M) [ "$__etf_smi" = 0 ] || return 2; __etf_smi=1 ;;
+                    S) [ "$__etf_ss" = 0 ] || return 2; __etf_ss=1 ;;
+                esac
+                __etf_val= __etf_rest=$__etf_text __etf_i=0
+                while [ "$__etf_i" -lt "$__etf_n" ]; do
+                    __etf_c=${__etf_rest%"${__etf_rest#?}"}
+                    case $__etf_c in
+                        [0123456789])
+                            __etf_val=$__etf_val$__etf_c
+                            __etf_rest=${__etf_rest#?}
+                            ;;
+                        *) return 1 ;;
+                    esac
+                    __etf_i=$((__etf_i + 1))
+                done
+                __etf_text=$__etf_rest
+                case $__etf_dir in
+                    Y) __etf_y=$__etf_val ;;
+                    m) __etf_m=$__etf_val ;;
+                    d) __etf_d=$__etf_val ;;
+                    H) __etf_h=$__etf_val ;;
+                    M) __etf_mi=$__etf_val ;;
+                    S) __etf_s=$__etf_val ;;
+                esac
+                ;;
+            %*) return 2 ;;
+            *)
+                __etf_c=${__etf_fmt%"${__etf_fmt#?}"}
+                __etf_fmt=${__etf_fmt#?}
+                __etf_first=${__etf_text%"${__etf_text#?}"}
+                [ "$__etf_first" = "$__etf_c" ] || return 1
+                __etf_text=${__etf_text#?}
+                ;;
+        esac
+    done
+    [ -z "$__etf_text" ] || return 1
+    [ "$__etf_sy$__etf_sm$__etf_sd" = 111 ] || return 2
+    if [ "$__etf_sh" = 1 ] || [ "$__etf_smi" = 1 ]; then
+        [ "$__etf_sh$__etf_smi" = 11 ] || return 2
+    fi
+    if [ "$__etf_ss" = 1 ]; then
+        [ "$__etf_sh" = 1 ] || return 2
+    fi
+    [ -n "$__etf_h" ] || __etf_h=0
+    [ -n "$__etf_mi" ] || __etf_mi=0
+    [ -n "$__etf_s" ] || __etf_s=0
+    str.isint "$__etf_y" __etf_y || return 1
+    str.isint "$__etf_m" __etf_m || return 1
+    str.isint "$__etf_d" __etf_d || return 1
+    str.isint "$__etf_h" __etf_h || return 1
+    str.isint "$__etf_mi" __etf_mi || return 1
+    str.isint "$__etf_s" __etf_s || return 1
+    [ "$__etf_y" -ge 1 ] && [ "$__etf_y" -le 9999 ] || return 1
+    [ "$__etf_m" -ge 1 ] && [ "$__etf_m" -le 12 ] || return 1
+    __ext_time_iso_dim "$__etf_y" "$__etf_m" || return 1
+    [ "$__etf_d" -ge 1 ] && [ "$__etf_d" -le "$__ext_time_iso_dim_v" ] || return 1
+    [ "$__etf_h" -le 23 ] && [ "$__etf_mi" -le 59 ] && [ "$__etf_s" -le 59 ] || return 1
+    shlibs.retvar "$3" "$__etf_y" || return 2
+    shlibs.retvar "$4" "$__etf_m" || return 2
+    shlibs.retvar "$5" "$__etf_d" || return 2
+    shlibs.retvar "$6" "$__etf_h" || return 2
+    shlibs.retvar "$7" "$__etf_mi" || return 2
+    shlibs.retvar "$8" "$__etf_s" || return 2
+}

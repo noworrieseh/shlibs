@@ -8,7 +8,8 @@ shlibs.setting net.tcp.tool auto 'the program that makes TCP connections where t
 # (a decimal).  -H is for a caller that keeps the connection open for reading after the program's
 # input ends (net.tcp.open in sh, between two FIFOs): auto then avoids GNU nc, which resets instead of
 # closing cleanly.  The program is the setting net.tcp.tool: auto (the first of nc, ncat and socat that
-# is installed, in the order ext.tcp.connect gives), or one of them, which -H does not override.
+# is installed, in the order ext.tcp.connect gives), or one of them, which -H does not override because
+# it replaces the ext.tcp.connect and ext.tcp.connect_h settings for this call.
 # Status 1 when it is not installed, with the reason in TCP_ERROR ("nc, ncat or socat is required",
 # "ncat is required"); 2 for a bad option, setting or argument.
 #
@@ -40,8 +41,13 @@ __net_tcp_tool() {
         *) return 2 ;;
     esac
     TCP_ERROR=
+    # An explicit program replaces the ext.tcp.connect order for this call, including with -H.  lib/ext
+    # has no -T option; these settings are the only tool lists it reads.
+    if [ -n "$__net_tcp_tl_t" ]; then
+        local SHLIBS_CFG_ext_tcp_connect=$__net_tcp_tl_t
+        local SHLIBS_CFG_ext_tcp_connect_h=$__net_tcp_tl_t
+    fi
     set -- "$1" "$2" "$3"
-    [ -z "$__net_tcp_tl_t" ] || set -- -T "$__net_tcp_tl_t" "$@"
     [ -z "$__net_tcp_tl_h" ] || set -- -H "$@"
     [ -z "$__net_tcp_tl_ct" ] || set -- -c "$__net_tcp_tl_ct" "$@"
     ext.tcp.connect "$@"

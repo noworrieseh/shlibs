@@ -1,7 +1,8 @@
 # ext.bytes: bytes as decimal numbers, answered by whichever external tool is installed.  Each tool has its
 # own library (ext.od, ext.hexdump, ext.dd, ext.perl, ext.python3) with an avail check and the same
-# function names; ext.bytes checks the arguments and calls the first available tool, in order of
-# measured cost, moving on to the next when a tool fails or cannot answer.
+# function names; ext.bytes checks the arguments, validates the order from a setting per function
+# (ext.bytes.dump, ext.bytes.read, ...; SHLIBS_CFG_ext_bytes_*) and calls the first available tool,
+# moving on to the next when a tool fails or cannot answer.
 #
 #   ext.bytes.dump [-f FILE] [-j OFFSET] [-N LIMIT] [OUTVAR]       the bytes of a file or stdin as numbers
 #   ext.bytes.read [-f FILE] [-j OFFSET] [-N LIMIT] COUNT [OUTVAR]  one read of at most COUNT bytes, no read-ahead

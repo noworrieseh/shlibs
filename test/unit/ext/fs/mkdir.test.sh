@@ -1,5 +1,5 @@
 # import: ext.fs.mkdir
-# import: ext.fs.stat
+# import: ext.fs
 
 # _stub_tool NAME BODY: an executable $TEST_DIR/bin/NAME that leaves a mark when it is started.
 _stub_tool() {
@@ -25,13 +25,13 @@ test_p_makes_parents_and_an_existing_one_is_fine() {
 
 test_m_sets_the_mode() {
     ext.fs.mkdir -m 700 "$TEST_DIR/m"
-    ext.fs.stat mode "$TEST_DIR/m" _m
+    ext.fs.mode "$TEST_DIR/m" _m
     assert_eq 700 "$_m"
 }
 
 test_p_and_m_together() {
     ext.fs.mkdir -p -m 750 "$TEST_DIR/pm/x"
-    ext.fs.stat mode "$TEST_DIR/pm/x" _m
+    ext.fs.mode "$TEST_DIR/pm/x" _m
     assert_eq 750 "$_m"
 }
 

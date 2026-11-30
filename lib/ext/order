@@ -1,0 +1,40 @@
+shlibs.import shlibs.isvarname shlibs.retvar
+
+# ext.order VALUE [ALLOWED] OUTVAR   validate VALUE as a space-separated list of tool names and put it
+# in OUTVAR.  With ALLOWED, every name must be in that (space-separated) list.  Without ALLOWED, every
+# name must be safe to eval and have the provider alias ext.TOOL.avail that the caller imported: that way
+# a setting is the only tool list, with no literal copy of it in the caller.  In both forms an empty
+# list, an empty or unknown name, a repeated name or an extra separator is a bad value.  Status 0 when
+# OUTVAR holds the list; 2 for a bad argument or OUTVAR name (OUTVAR is cleared).
+# A setting is read with a plain expansion by its caller and handed here before the list is passed to
+# ext.try; ext.try calls tools with eval, so a configured name must be checked first.
+__ext_order() {
+    [ $# -eq 2 ] || [ $# -eq 3 ] || return 2
+    local __eo_allowed= __eo_out=
+    if [ $# -eq 3 ]; then
+        __eo_allowed=$2 __eo_out=$3
+    else
+        __eo_out=$2
+    fi
+    shlibs.isvarname "$__eo_out" || return 2
+    local __eo_rest=$1 __eo_tool __eo_seen= __eo_order=
+    eval "$__eo_out="
+    [ -n "$__eo_rest" ] || return 2
+    while [ -n "$__eo_rest" ]; do
+        __eo_tool=${__eo_rest%% *}
+        __eo_rest=${__eo_rest#"$__eo_tool"}
+        __eo_rest=${__eo_rest# }
+        [ -n "$__eo_tool" ] || return 2
+        case $__eo_tool in *[!abcdefghijklmnopqrstuvwxyz0123456789_]*) return 2 ;; esac
+        if [ -n "$__eo_allowed" ]; then
+            case " $__eo_allowed " in *" $__eo_tool "*) ;; *) return 2 ;; esac
+        else
+            eval "command -v ext.${__eo_tool}.avail >/dev/null 2>&1" || return 2
+        fi
+        case " $__eo_seen " in *" $__eo_tool "*) return 2 ;; esac
+        __eo_seen=" $__eo_seen$__eo_tool "
+        [ -z "$__eo_order" ] || __eo_order="$__eo_order "
+        __eo_order="$__eo_order$__eo_tool"
+    done
+    shlibs.retvar "$__eo_out" "$__eo_order"
+}

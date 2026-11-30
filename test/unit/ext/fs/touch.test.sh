@@ -1,5 +1,5 @@
 # import: ext.fs.touch
-# import: ext.fs.stat
+# import: ext.fs
 
 # _stub_tool NAME BODY: an executable $TEST_DIR/bin/NAME that leaves a mark when it is started.
 _stub_tool() {
@@ -14,9 +14,9 @@ test_creates_a_file_and_updates_an_old_one() {
     assert_eq 0 "$_rc"
     [ -f "$TEST_DIR/n" ] || fail "no file"
     touch -t 200001010000 "$TEST_DIR/n"
-    ext.fs.stat mtime "$TEST_DIR/n" _a
+    ext.fs.mtime "$TEST_DIR/n" _a
     ext.fs.touch "$TEST_DIR/n"
-    ext.fs.stat mtime "$TEST_DIR/n" _b
+    ext.fs.mtime "$TEST_DIR/n" _b
     [ "$_b" -gt "$_a" ] || fail "mtime not updated"
 }
 

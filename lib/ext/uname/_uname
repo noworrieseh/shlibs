@@ -1,0 +1,24 @@
+shlibs.import shlibs.isvarname shlibs.retvar
+
+# ext.uname.FIELD OUTVAR   OUTVAR gets one fact from `uname`: system_name (-s), machine (-m),
+# node_name (-n) or release (-r).  The public names come from lib/ext/uname/__aliases__; the
+# alias supplies FIELD, so a caller asks the question and never writes a uname flag.
+#
+# Status 0; 1 when uname is missing or says nothing (OUTVAR cleared); 2 for a wrong argument count
+# or an unknown FIELD.
+__ext_uname_field() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    local __euf_v __euf_f
+    case $1 in
+        system_name) __euf_f=s ;;
+        machine) __euf_f=m ;;
+        node_name) __euf_f=n ;;
+        release) __euf_f=r ;;
+        *) return 2 ;;
+    esac
+    command -v uname >/dev/null 2>&1 || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    __euf_v=$(command uname "-$__euf_f" 2>/dev/null)
+    [ -n "$__euf_v" ] || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    shlibs.retvar "${2:-}" "$__euf_v"
+}

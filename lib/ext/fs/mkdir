@@ -1,16 +1,19 @@
-shlibs.import ext.try
+shlibs.import ext.try ext.order
 shlibs.import ext.mkdir.avail ext.mkdir.mkdir
 shlibs.import ext.perl.avail ext.perl.mkdir
 shlibs.import ext.python3.avail ext.python3.mkdir
+
+shlibs.setting ext.fs.mkdir 'mkdir perl python3' 'the tool order for ext.fs.mkdir'
 
 # ext.fs.mkdir [-p] [-m MODE] DIR...   create directories (`mkdir`), with -p the parents too and no error when a directory is there,
 # with -m MODE the permissions of the new directory.  Without -p an existing DIR is an error, which is how
 # fs.file.lock and fs.file.tmpdir claim a name.
 #
-# Tools, cheapest first: mkdir.  Status 0; 1 when the tool failed; 2 for no DIR, an empty MODE or another option (no
-# process is started); 3 when no tool could answer.
+# The tools are tried in the order of the setting ext.fs.mkdir (SHLIBS_CFG_ext_fs_mkdir), mkdir, perl,
+# python3 by default.  Status 0; 1 when the tool failed; 2 for no DIR, an empty MODE, another option or
+# a bad setting (no process is started); 3 when no tool could answer.
 __ext_fs_mkdir() {
-    local __efm_p= __efm_m= __efm_rc
+    local __efm_p= __efm_m= __efm_rc __efm_tools
     while :; do
         case ${1:-} in
             -p) __efm_p=-p; shift ;;
@@ -21,10 +24,11 @@ __ext_fs_mkdir() {
         esac
     done
     [ $# -ge 1 ] || return 2
+    ext.order "${SHLIBS_CFG_ext_fs_mkdir-}" 'mkdir perl python3' __efm_tools || return 2
     if [ -n "$__efm_m" ]; then
-        if [ -n "$__efm_p" ]; then __ext_try mkdir 'mkdir perl python3' -p -m "$__efm_m" -- "$@"; else __ext_try mkdir 'mkdir perl python3' -m "$__efm_m" -- "$@"; fi
+        if [ -n "$__efm_p" ]; then __ext_try mkdir "$__efm_tools" -p -m "$__efm_m" -- "$@"; else __ext_try mkdir "$__efm_tools" -m "$__efm_m" -- "$@"; fi
     else
-        if [ -n "$__efm_p" ]; then __ext_try mkdir 'mkdir perl python3' -p -- "$@"; else __ext_try mkdir 'mkdir perl python3' -- "$@"; fi
+        if [ -n "$__efm_p" ]; then __ext_try mkdir "$__efm_tools" -p -- "$@"; else __ext_try mkdir "$__efm_tools" -- "$@"; fi
     fi
     __efm_rc=$?
     case $__efm_rc in

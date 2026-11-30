@@ -135,9 +135,22 @@ test_every_tool_fails() {
     assert_empty "$v"
 }
 
+test_the_setting_chooses_the_tool_order() {
+    _stub_tool date 'echo 1000000000001000000'
+    _stub_tool perl 'echo 1000000000000003'
+    _stub_tool python3 'exit 1'
+    local SHLIBS_CFG_ext_time_now_micro='perl date python3'
+    _p=$PATH; PATH=$TEST_DIR/bin
+    ext.time.now_micro v; _rc=$?
+    PATH=$_p
+    assert_eq 0 "$_rc"
+    assert_eq 1000000000000003 "$v"
+}
+
 test_bad_variable_name() {
     assert_rc 2 'ext.time.now_micro 1bad'
     assert_rc 2 'ext.time.now_micro "a-b"'
+    assert_rc 2 'ext.time.now_micro a b'
 }
 
 # ---- performance ------------------------------------------------------------

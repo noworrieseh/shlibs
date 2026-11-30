@@ -1,15 +1,14 @@
 
-# import: ext.uname.uname
-# import: ext.perl.uname
-# import: ext.python3.uname
+# import: ext.uname
+# import: ext.perl
+# import: ext.python3
+# import: ext.getconf
 # import: ext.id.uid
 # import: ext.id.username
 # import: ext.perl.uid
 # import: ext.perl.username
 # import: ext.python3.uid
 # import: ext.python3.username
-# import: ext.getconf.getconf
-# import: ext.python3.getconf
 # import: ext.getconf.cpus
 # import: ext.nproc.cpus
 # import: ext.sysctl.cpus
@@ -37,11 +36,17 @@ _agree() {
     [ "$_have_ref" = 1 ] || fail "$_f $*: no tool answered"
 }
 
-test_uname() { local _fl; for _fl in s m n r; do _agree uname 'uname perl python3' "$_fl"; done; }
+test_system_fields() {
+    _agree system_name 'uname perl python3'
+    _agree machine 'uname perl python3'
+    _agree node_name 'uname perl python3'
+    _agree release 'uname perl python3'
+}
 test_uid()   { _agree uid 'id perl python3'; }
 test_username() { _agree username 'id perl python3'; }
-test_getconf() {
-    local _n
-    for _n in PAGESIZE PAGE_SIZE _NPROCESSORS_ONLN ARG_MAX CLK_TCK OPEN_MAX; do _agree getconf 'getconf python3' "$_n"; done
-}
+test_long_bit() { _agree long_bit 'getconf python3'; }
 test_cpus() { _agree cpus 'getconf nproc sysctl procfs python3'; }
+
+test_perf() {
+    assert_perf 12000 30 'ext.uname.system_name t'
+}

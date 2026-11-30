@@ -3,6 +3,7 @@
 #   ext.perl.now_sec [OUTVAR]     seconds since the epoch
 #   ext.perl.now_millis [OUTVAR]  milliseconds since the epoch
 #   ext.perl.format [-u] EPOCH FORMAT [OUTVAR]  EPOCH formatted with strftime
+#   ext.perl.parse Y M D H MI S UTC [OUTVAR]    epoch seconds for validated fields (see ext.time.parse)
 #   ext.perl.now_micro [OUTVAR]   microseconds since the epoch
 #   ext.perl.dump FILE OFFSET LIMIT [OUTVAR]      bytes as decimal numbers (see ext.bytes)
 #   ext.perl.read FILE OFFSET LIMIT COUNT [OUTVAR]  one read of at most COUNT bytes as decimal numbers
@@ -34,7 +35,7 @@ shlibs.import ext.perl.tagsplit
 shlibs.import ext.perl.groups
 shlibs.import ext.perl.resub
 shlibs.import ext.perl.match
-shlibs.import ext.perl.uname
+shlibs.import ext.perl._uname
 shlibs.import ext.perl.uid
 shlibs.import ext.perl.username
 shlibs.import ext.perl.sleep
@@ -50,6 +51,7 @@ shlibs.import ext.perl.touch
 shlibs.import ext.perl.mkfifo
 shlibs.import ext.perl.cat
 shlibs.import ext.perl.readlink
-shlibs.import ext.perl.stat
+shlibs.import ext.perl._stat
+shlibs.aliases ext.perl
 
 shlibs.log "Done"

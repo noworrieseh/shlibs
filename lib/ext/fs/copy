@@ -1,21 +1,25 @@
-shlibs.import ext.try
+shlibs.import ext.try ext.order
 shlibs.import ext.cp.avail ext.cp.fscopy
 shlibs.import ext.perl.avail ext.perl.fscopy
 shlibs.import ext.python3.avail ext.python3.fscopy
 
+shlibs.setting ext.fs.copy 'cp perl python3' 'the tool order for ext.fs.copy'
+
 # ext.fs.copy [-p|-a] SOURCE DEST   copy a file (`cp`), with -p keeping its mode, owner and times and with -a copying a
 # directory and what is below it, links as links.
 #
-# Tools, cheapest first: cp.  Status 0; 1 when the tool failed; 2 for another option or anything but two paths (no
-# process is started); 3 when no tool could answer.
+# The tools are tried in the order of the setting ext.fs.copy (SHLIBS_CFG_ext_fs_copy), cp, perl,
+# python3 by default.  Status 0; 1 when the tool failed; 2 for another option, anything but two paths
+# or a bad setting (no process is started); 3 when no tool could answer.
 __ext_fs_copy() {
-    local __efc_rc
+    local __efc_rc __efc_tools
     case ${1:-} in
         -p|-a) [ $# -eq 3 ] || return 2 ;;
         -*) return 2 ;;
         *) [ $# -eq 2 ] || return 2 ;;
     esac
-    __ext_try fscopy 'cp perl python3' "$@"
+    ext.order "${SHLIBS_CFG_ext_fs_copy-}" 'cp perl python3' __efc_tools || return 2
+    __ext_try fscopy "$__efc_tools" "$@"
     __efc_rc=$?
     case $__efc_rc in
         3) return 1 ;;

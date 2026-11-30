@@ -1,0 +1,49 @@
+shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
+shlibs.import ext.gnustat ext.bsdstat ext.perl ext.python3
+
+# One file fact per question, each with its own tool order.  The default is the same for every fact: the
+# GNU stat, BSD stat and the two interpreters give the same answers for these fields.
+shlibs.setting ext.fs.size 'gnustat bsdstat perl python3' 'the provider order for a file size'
+shlibs.setting ext.fs.mtime 'gnustat bsdstat perl python3' 'the provider order for a file modification time'
+shlibs.setting ext.fs.atime 'gnustat bsdstat perl python3' 'the provider order for a file access time'
+shlibs.setting ext.fs.ctime 'gnustat bsdstat perl python3' 'the provider order for a file status-change time'
+shlibs.setting ext.fs.mode 'gnustat bsdstat perl python3' 'the provider order for file permission bits'
+shlibs.setting ext.fs.uid 'gnustat bsdstat perl python3' 'the provider order for a file owner id'
+shlibs.setting ext.fs.gid 'gnustat bsdstat perl python3' 'the provider order for a file group id'
+shlibs.setting ext.fs.nlink 'gnustat bsdstat perl python3' 'the provider order for a file link count'
+
+# ext.fs.FIELD FILE [OUTVAR]   one fact about FILE (size, mtime, atime, ctime, mode, uid, gid or nlink), in
+# OUTVAR or printed.  A symlink is described itself.  The public names come from lib/ext/fs/__aliases__; this
+# file asks every provider the same question and uses that question's setting.
+#
+# Status 0; 1 when a provider ran and failed (OUTVAR cleared); 2 for an empty FILE, bad OUTVAR name, wrong
+# argument count or bad setting (no process is started); 3 when no provider could answer.
+__ext_fs_stat_field() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -n "$2" ] || return 2
+    [ $# -eq 2 ] || [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    local __efs_o= __efs_order= __efs_q=$1 __efs_rc __efs_tools=
+    case $1 in
+        size)  __efs_tools=$SHLIBS_CFG_ext_fs_size ;;
+        mtime) __efs_tools=$SHLIBS_CFG_ext_fs_mtime ;;
+        atime) __efs_tools=$SHLIBS_CFG_ext_fs_atime ;;
+        ctime) __efs_tools=$SHLIBS_CFG_ext_fs_ctime ;;
+        mode)  __efs_tools=$SHLIBS_CFG_ext_fs_mode ;;
+        uid)   __efs_tools=$SHLIBS_CFG_ext_fs_uid ;;
+        gid)   __efs_tools=$SHLIBS_CFG_ext_fs_gid ;;
+        nlink) __efs_tools=$SHLIBS_CFG_ext_fs_nlink ;;
+        *) return 2 ;;
+    esac
+    # The providers call this question owner_id: perl and python3 already use uid for the effective user id.
+    [ "$__efs_q" != uid ] || __efs_q=owner_id
+    ext.order "$__efs_tools" __efs_order || return 2
+    __ext_try "$__efs_q" "$__efs_order" "$2" __efs_o
+    __efs_rc=$?
+    case $__efs_rc in
+        0) shlibs.retvar "${3:-}" "$__efs_o"; return ;;
+        3) __efs_rc=1 ;;
+        1) __efs_rc=3 ;;
+    esac
+    [ -z "${3:-}" ] || eval "$3="
+    return "$__efs_rc"
+}

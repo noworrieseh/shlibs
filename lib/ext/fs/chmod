@@ -1,16 +1,20 @@
-shlibs.import ext.try
+shlibs.import ext.try ext.order
 shlibs.import ext.chmod.avail ext.chmod.chmod
 shlibs.import ext.perl.avail ext.perl.chmod
 shlibs.import ext.python3.avail ext.python3.chmod
 
+shlibs.setting ext.fs.chmod 'chmod perl python3' 'the tool order for ext.fs.chmod'
+
 # ext.fs.chmod MODE FILE...   change permissions (`chmod MODE`): MODE is octal (644) or symbolic (+x, u+rw).
 #
-# Tools, cheapest first: chmod.  Status 0; 1 when the tool failed; 2 for an empty MODE or no FILE (no process is
-# started); 3 when no tool could answer.
+# The tools are tried in the order of the setting ext.fs.chmod (SHLIBS_CFG_ext_fs_chmod), chmod, perl,
+# python3 by default.  Status 0; 1 when the tool failed; 2 for an empty MODE, no FILE or a bad setting
+# (no process is started); 3 when no tool could answer.
 __ext_fs_chmod() {
-    local __efh_rc
+    local __efh_rc __efh_tools
     [ $# -ge 2 ] && [ -n "$1" ] || return 2
-    __ext_try chmod 'chmod perl python3' "$@"
+    ext.order "${SHLIBS_CFG_ext_fs_chmod-}" 'chmod perl python3' __efh_tools || return 2
+    __ext_try chmod "$__efh_tools" "$@"
     __efh_rc=$?
     case $__efh_rc in
         3) return 1 ;;

@@ -1,0 +1,25 @@
+shlibs.import shlibs.isvarname shlibs.retvar ext.gnustat.avail
+
+# ext.gnustat.FIELD FILE OUTVAR   OUTVAR gets one file fact with GNU formats (stat -c): size, mtime, atime,
+# ctime (epoch seconds), mode (octal permission bits without leading zeros), uid, gid or nlink.  A symlink is
+# described itself.  The public names come from lib/ext/gnustat/__aliases__; only this file knows each format.
+#
+# Status 0; 1 when stat is missing or not the GNU one (OUTVAR cleared); 2 for a wrong argument count or an
+# unknown FIELD; 3 when stat ran and failed (no such file; OUTVAR cleared).
+__ext_gnustat_stat_field() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ $# -eq 2 ] || [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    local __egs_f __egs_o
+    ext.gnustat.avail || { [ -z "${3:-}" ] || shlibs.retvar "$3" ''; return 1; }
+    case $1 in
+        size) __egs_f=%s ;; mtime) __egs_f=%Y ;; atime) __egs_f=%X ;; ctime) __egs_f=%Z ;;
+        mode) __egs_f=%a ;; owner_id) __egs_f=%u ;; gid) __egs_f=%g ;; nlink) __egs_f=%h ;;
+        *) return 2 ;;
+    esac
+    __egs_o=$(command stat -c "$__egs_f" -- "$2" 2>/dev/null) || __egs_o=
+    [ -n "$__egs_o" ] || { [ -z "${3:-}" ] || shlibs.retvar "$3" ''; return 3; }
+    if [ "$1" = mode ]; then
+        while :; do case $__egs_o in 0?*) __egs_o=${__egs_o#0} ;; *) break ;; esac; done
+    fi
+    shlibs.retvar "${3:-}" "$__egs_o"
+}

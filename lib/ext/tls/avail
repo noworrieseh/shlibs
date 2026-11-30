@@ -1,8 +1,13 @@
-shlibs.import ext.try
-shlibs.import ext.openssl.avail
+shlibs.import ext.try ext.order
+shlibs.import ext.openssl.avail ext.gnutls.avail
 
-# ext.tls.avail   status 0 when a TLS client is installed, 1 when none is.  Prints nothing and starts no process.  Tools:
-# openssl.
+shlibs.setting ext.tls 'openssl gnutls' 'the TLS client order: any subset or permutation of openssl and gnutls'
+
+# ext.tls.avail   status 0 when a TLS client in the configured order is installed, 1 when none is.
+# Prints nothing and starts no process.  The order is the setting ext.tls (SHLIBS_CFG_ext_tls); a bad
+# setting value is status 2.
 __ext_tls_avail() {
-    __ext_try avail 'openssl'
+    local __eta_tools
+    ext.order "${SHLIBS_CFG_ext_tls-}" 'openssl gnutls' __eta_tools || return 2
+    __ext_try avail "$__eta_tools"
 }

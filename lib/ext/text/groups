@@ -1,22 +1,27 @@
-shlibs.import ext.try shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
 shlibs.import ext.sed.avail ext.sed.groups
 shlibs.import ext.perl.avail ext.perl.groups
 shlibs.import ext.python3.avail ext.python3.groups
+
+shlibs.setting ext.text.groups 'sed perl python3' 'the tool order for ext.text.groups'
 
 # ext.text.groups ERE TEXT [OUTVAR]   match TEXT (one line) against the POSIX extended expression ERE (leftmost, longest) and
 # give the whole match and its capture groups 1 to 9 as fields separated by the byte \037, in OUTVAR or printed:
 # field 0 is the match, field N the Nth group, empty for a group that took part in no match.  Split it with
 # str.split on \037.  TEXT must not hold the bytes \001, \036 or \037, and ERE must not hold \001.
 #
-# Tools, cheapest first: sed, perl, python3 (the last two only inside the subset on which they agree with POSIX).  Status 0 for a match; 1 for no match (OUTVAR cleared); 2 for an ERE the tool does
-# not take, an empty ERE, an OUTVAR that is not a name or a wrong argument count (no process is started when the
+# The tools are tried in the order of the setting ext.text.groups (SHLIBS_CFG_ext_text_groups), sed,
+# perl, python3 by default (the last two only inside the subset on which they agree with POSIX).  Status 0
+# for a match; 1 for no match (OUTVAR cleared); 2 for an ERE the tool does not take, an empty ERE, an
+# OUTVAR that is not a name, a wrong argument count or a bad setting (no process is started when the
 # arguments are wrong); 3 when no tool could answer.
 __ext_text_groups() {
-    local __etg_o= __etg_rc
+    local __etg_o= __etg_rc __etg_tools
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     [ -n "$1" ] || return 2
     [ -z "${3:-}" ] || shlibs.isvarname "$3" || return 2
-    __ext_try groups 'sed perl python3' "$1" "$2" __etg_o
+    ext.order "${SHLIBS_CFG_ext_text_groups-}" 'sed perl python3' __etg_tools || return 2
+    __ext_try groups "$__etg_tools" "$1" "$2" __etg_o
     __etg_rc=$?
     case $__etg_rc in
         0) shlibs.retvar "${3:-}" "$__etg_o"; return ;;

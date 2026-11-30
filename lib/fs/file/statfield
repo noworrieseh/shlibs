@@ -1,4 +1,4 @@
-shlibs.import ext.fs.stat ext.fs.statall
+shlibs.import shlibs.isvarname ext.fs.size ext.fs.mtime ext.fs.atime ext.fs.ctime ext.fs.mode ext.fs.uid ext.fs.gid ext.fs.nlink ext.fs.file_info
 
 # fs.file.statfield FIELD FILE [OUTVAR]
 #
@@ -8,13 +8,22 @@ shlibs.import ext.fs.stat ext.fs.statall
 # This is what fs.file.size, fs.file.mtime and fs.file.mode use; cmd.stat takes the system's own stat syntax.
 # Status 0; 1 when FILE does not exist; 2 for an unknown FIELD or a bad OUTVAR.
 #
-# Default (bash, sh): one stat process through ext.fs.stat, which knows the BSD (-f) and GNU (-c) formats.
-# zsh: zstat, no process (statfield.zsh).  Temporaries start with __fsf_ and are unset before the
-# result is stored.
+# Default (bash, sh): one stat process through one of the ext.fs field functions.  zsh: zstat, no
+# process (statfield.zsh).  Temporaries start with __fsf_ and are unset before the result is stored.
 __fs_file_statfield() {
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
     if [ -z "$2" ] || { [ ! -e "$2" ] && [ ! -L "$2" ]; }; then return 1; fi
-    ext.fs.stat "$1" "$2" "$3"
+    case $1 in
+        size)  ext.fs.size "$2" "$3" ;;
+        mtime) ext.fs.mtime "$2" "$3" ;;
+        atime) ext.fs.atime "$2" "$3" ;;
+        ctime) ext.fs.ctime "$2" "$3" ;;
+        mode)  ext.fs.mode "$2" "$3" ;;
+        uid)   ext.fs.uid "$2" "$3" ;;
+        gid)   ext.fs.gid "$2" "$3" ;;
+        nlink) ext.fs.nlink "$2" "$3" ;;
+        *) return 2 ;;
+    esac
 }
 
 # __fs_file_statall FILE [L]   every field of FILE in __fst_*, from one stat process: type (file, dir,
@@ -26,9 +35,9 @@ __fs_file_statall() {
     [ -n "$1" ] || return 1
     [ -e "$1" ] || [ -L "$1" ] || return 1
     if [ -n "$2" ]; then
-        ext.fs.statall -L "$1" __fst_o || return 1
+        ext.fs.file_info -L "$1" __fst_o || return 1
     else
-        ext.fs.statall "$1" __fst_o || return 1
+        ext.fs.file_info "$1" __fst_o || return 1
     fi
     set -f
     set -- $__fst_o

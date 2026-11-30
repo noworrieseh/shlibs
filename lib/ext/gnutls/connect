@@ -1,0 +1,31 @@
+shlibs.import shlibs.isvarname shlibs.retvar ext.gnutls.args
+
+# ext.gnutls.connect OUTVAR [-k] [-C CAFILE] [-x PROXY] [-s SESSFILE] HOST PORT   OUTVAR gets the command
+# that opens a kept TLS connection to HOST:PORT, as words each in single quotes (`eval "set -- $OUTVAR"`
+# gives them back).  It starts the shared client script, which runs gnutls-cli with its messages streaming
+# to stderr (where net.tcp.helper.open puts PREFIX.err, what ext.gnutls.watch reads).  -x uses a local
+# forwarder from ext.tcp.forward.  gnutls-cli checks the host name itself, so -s only removes the file.
+#
+# Status 0; 1 when gnutls-cli or a TCP forwarder (for -x) is missing or the proxy is not HOST:PORT (OUTVAR
+# cleared); 2 for a bad option, argument or OUTVAR name.
+__ext_gnutls_connect() {
+    local __egc_v __egc_rc __egc_a
+    [ $# -ge 3 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    __egc_v=$1
+    shift
+    command -v gnutls-cli >/dev/null 2>&1 || { eval "$__egc_v="; return 1; }
+    __ext_gnutls_args "$@"
+    __egc_rc=$?
+    if [ "$__egc_rc" != 0 ]; then
+        eval "$__egc_v="
+        return "$__egc_rc"
+    fi
+    __egc_a=$__ext_gnutls_a
+    __ext_gnutls_a=
+    __ext_gnutls_add sh
+    __ext_gnutls_add "$SHLIBS_LIB/ext/gnutls/_client"
+    __ext_gnutls_add connect
+    __ext_gnutls_a="$__ext_gnutls_a$__egc_a"
+    shlibs.retvar "$__egc_v" "$__ext_gnutls_a"
+}

@@ -1,5 +1,5 @@
 # import: ext.fs.copy
-# import: ext.fs.stat
+# import: ext.fs
 
 # _stub_tool NAME BODY: an executable $TEST_DIR/bin/NAME that leaves a mark when it is started.
 _stub_tool() {
@@ -19,7 +19,7 @@ test_copies_a_file() {
 test_p_keeps_the_mode() {
     printf data > "$TEST_DIR/s"; chmod 640 "$TEST_DIR/s"
     ext.fs.copy -p "$TEST_DIR/s" "$TEST_DIR/d"
-    ext.fs.stat mode "$TEST_DIR/d" _m
+    ext.fs.mode "$TEST_DIR/d" _m
     assert_eq 640 "$_m"
 }
 

@@ -1,11 +1,12 @@
 # ext.sysfs: the /sys file system, read by the shell itself.
 #
-#   ext.sysfs.avail          status 0 when /sys/class/dmi/id exists
-#   ext.sysfs.dmidecode      the DMI strings `dmidecode -s` gives, from /sys/class/dmi/id
+#   ext.sysfs.avail                 status 0 when /sys/class/dmi/id exists
+#   ext.sysfs.FIELD [OUTVAR]        a DMI fact read from /sys/class/dmi/id (see __aliases__)
 
 shlibs.log "Entered"
 
 shlibs.import ext.sysfs.avail
-shlibs.import ext.sysfs.dmidecode
+shlibs.import ext.sysfs._dmidecode
+shlibs.aliases ext.sysfs
 
 shlibs.log "Done"

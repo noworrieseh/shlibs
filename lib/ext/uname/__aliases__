@@ -1,0 +1,4 @@
+
+# One uname question per public name.  The internal _uname file knows which uname flag answers it.
+FIELD = system_name machine node_name release
+ext.uname.{FIELD} ext.uname._uname __ext_uname_field {FIELD}

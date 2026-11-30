@@ -14,78 +14,80 @@ _tz() { _tz_old=${TZ-}; _tz_had=${TZ+x}; TZ=$1; export TZ; }
 _tz_restore() { if [ -n "$_tz_had" ]; then TZ=$_tz_old; else unset TZ; fi; }
 _US='EST5EDT,M3.2.0,M11.1.0'
 
-# The real perl is used when it is installed; the tests that need it return early otherwise.
 _have() { command -v perl >/dev/null 2>&1; }
 
-test_parses_local_time() {
+test_local_time_and_dst() {
     _have || return 0
-    _tz "$_US"; ext.perl.parse '2023-11-14 22:13:20' '%Y-%m-%d %H:%M:%S' v; _rc=$?; _tz_restore
-    assert_eq 0 "$_rc"
+    _tz "$_US"
+    ext.perl.parse 2023 11 14 22 13 20 0 v; _a=$?
+    ext.perl.parse 2024 7 1 0 0 0 0 w; _b=$?
+    _tz_restore
+    assert_eq 0 "$_a"
+    assert_eq 0 "$_b"
     assert_eq 1700018000 "$v"
+    assert_eq 1719806400 "$w"
 }
 
-test_parses_utc_with_the_flag() {
+test_utc_zone_leap_day_and_epoch_zero() {
     _have || return 0
-    _tz "$_US"; ext.perl.parse -u '2023-11-14 22:13:20' '%Y-%m-%d %H:%M:%S' v; _rc=$?; _tz_restore
-    assert_eq 0 "$_rc"
-    assert_eq 1700000000 "$v"
+    _tz "$_US"
+    ext.perl.parse 1970 1 1 0 0 0 1 a
+    ext.perl.parse 2024 2 29 12 0 0 1 b
+    ext.perl.parse 2023 11 14 22 13 20 1 c
+    _tz_restore
+    assert_eq 0 "$a"
+    assert_eq 1709208000 "$b"
+    assert_eq 1700000000 "$c"
 }
 
-test_a_date_without_a_time() {
+test_years_before_1900() {
     _have || return 0
-    _tz UTC0; ext.perl.parse -u '2023-11-14' '%Y-%m-%d' v; _tz_restore
-    assert_eq 1699920000 "$v"
+    ext.perl.parse 1900 1 1 0 0 0 1 a
+    ext.perl.parse 0999 1 1 0 0 0 1 b
+    assert_eq -2208988800 "$a"
+    assert_eq -30641760000 "$b"
 }
 
 test_printed_without_a_variable() {
     _have || return 0
-    _o=$(ext.perl.parse -u '2023-11-14 22:13:20' '%Y-%m-%d %H:%M:%S'); _rc=$?
+    _o=$(ext.perl.parse 2023 11 14 22 13 20 1); _rc=$?
     assert_eq 0 "$_rc"
     assert_eq 1700000000 "$_o"
 }
 
-# Text that does not match is status 1 (perl's Time::Piece tolerates trailing text and normalizes Feb 30).
-test_text_that_does_not_match() {
-    _have || return 0
-    v=stale
-    ext.perl.parse x '%Y-%m-%d' v; assert_eq 1 "$?"
-    assert_empty "$v"
-    ext.perl.parse '2023-13-01' '%Y-%m-%d' v; assert_eq 1 "$?"
-}
-
-test_the_arguments_reach_perl_in_the_environment() {
-    _stub_tool perl "echo \"\$TPP_S|\$TPP_F|\$TPP_U\" > '$TEST_DIR/env'; echo 1234567890"
+test_fields_reach_perl_in_the_environment() {
+    _stub_tool perl "echo \"\$TE_Y|\$TE_M|\$TE_D|\$TE_H|\$TE_MI|\$TE_S|\$TE_U\" > '$TEST_DIR/env'; echo 1234567890"
     _p=$PATH; PATH=$TEST_DIR/bin
-    ext.perl.parse -u '2023 $x `y`' '%Y $f' v; _rc=$?
-    ext.perl.parse 'a' 'b' w
+    ext.perl.parse 2023 11 14 22 13 20 1 v; _rc=$?
     PATH=$_p
     assert_eq 0 "$_rc"
     assert_eq 1234567890 "$v"
-    assert_eq 'a|b|0' "$(cat "$TEST_DIR/env")"
+    assert_eq '2023|11|14|22|13|20|1' "$(cat "$TEST_DIR/env")"
 }
 
-test_bad_variable_name_or_argument_count() {
-    ext.perl.parse a b 1bad; assert_eq 2 "$?"
-    ext.perl.parse a; assert_eq 2 "$?"
+test_bad_fields_flag_variable_or_count() {
+    v=stale
+    ext.perl.parse x 1 1 0 0 0 0 v; assert_eq 2 "$?"
+    ext.perl.parse 2023 1 1 -1 0 0 0 v; assert_eq 2 "$?"
+    ext.perl.parse 2023 1 1 0 0 0 2 v; assert_eq 2 "$?"
+    ext.perl.parse 2023 1 1 0 0 0 0 1bad; assert_eq 2 "$?"
+    ext.perl.parse 2023 1 1 0 0 0; assert_eq 2 "$?"
     ext.perl.parse; assert_eq 2 "$?"
 }
 
-test_failing_tool() {
+test_failing_missing_and_non_numeric_tool() {
     _stub_tool perl 'exit 1'
     v=stale
     _p=$PATH; PATH=$TEST_DIR/bin
-    ext.perl.parse -u '2023-11-14' '%Y-%m-%d' v; _rc=$?
+    ext.perl.parse 2023 11 14 22 13 20 1 v; _a=$?
+    PATH=/nonexistent
+    ext.perl.parse 2023 11 14 22 13 20 1 v; _b=$?
     PATH=$_p
-    assert_eq 1 "$_rc"
-    assert_empty "$v"
-}
-
-test_missing_tool() {
-    v=stale
-    _p=$PATH; PATH=/nonexistent
-    ext.perl.parse -u '2023-11-14' '%Y-%m-%d' v; _rc=$?
+    printf '#!/bin/sh\necho hello\n' > "$TEST_DIR/bin/perl"; chmod +x "$TEST_DIR/bin/perl"
+    _p=$PATH; PATH=$TEST_DIR/bin
+    ext.perl.parse 2023 11 14 22 13 20 1 v; _c=$?
     PATH=$_p
-    assert_eq 1 "$_rc"
+    assert_eq 111 "$_a$_b$_c"
     assert_empty "$v"
 }
 
@@ -93,5 +95,5 @@ test_missing_tool() {
 
 test_perf() {
     _have || return 0
-    assert_perf 60000 20 "ext.perl.parse -u '2023-11-14' '%Y-%m-%d' t"
+    assert_perf 60000 20 'ext.perl.parse 2023 11 14 22 13 20 1 t'
 }

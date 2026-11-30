@@ -1,18 +1,23 @@
-shlibs.import ext.try shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
 shlibs.import ext.tr.avail ext.tr.case
 shlibs.import ext.awk.avail ext.awk.case
+
+shlibs.setting ext.text.case 'tr awk' 'the tool order for ext.text.case'
 
 # ext.text.case upper|lower LOCALE TEXT [OUTVAR]   TEXT with every letter converted, as the locale LOCALE (LC_ALL) knows the letters
 # (É, ß: the C locale knows only ASCII), in OUTVAR or printed; trailing newlines are kept.
 #
-# Tools, cheapest first: tr, awk (ASCII text and a locale that does not treat i specially; otherwise tr only).  Status 0; 1 when the tool failed (OUTVAR cleared); 2 for another first word, a wrong
-# argument count or an OUTVAR that is not a name (no process is started); 3 when no tool could answer.
+# The tools are tried in the order of the setting ext.text.case (SHLIBS_CFG_ext_text_case), tr, awk by
+# default (ASCII text and a locale that does not treat i specially; otherwise tr only).  Status 0; 1 when
+# the tool failed (OUTVAR cleared); 2 for another first word, a wrong argument count, an OUTVAR that is
+# not a name or a bad setting (no process is started); 3 when no tool could answer.
 __ext_text_case() {
-    local __etc_o= __etc_rc
+    local __etc_o= __etc_rc __etc_tools
     [ $# -ge 3 ] && [ $# -le 4 ] || return 2
     case $1 in upper|lower) ;; *) return 2 ;; esac
     [ -z "${4:-}" ] || shlibs.isvarname "$4" || return 2
-    __ext_try case 'tr awk' "$1" "$2" "$3" __etc_o
+    ext.order "${SHLIBS_CFG_ext_text_case-}" 'tr awk' __etc_tools || return 2
+    __ext_try case "$__etc_tools" "$1" "$2" "$3" __etc_o
     __etc_rc=$?
     case $__etc_rc in
         0) shlibs.retvar "${4:-}" "$__etc_o"; return ;;

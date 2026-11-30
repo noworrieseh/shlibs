@@ -1,18 +1,21 @@
-shlibs.import ext.try shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
 shlibs.import ext.od.avail ext.od.random ext.hexdump.avail ext.hexdump.random ext.perl.avail ext.perl.random ext.python3.avail ext.python3.random
+
+shlibs.setting ext.bytes.random 'od hexdump perl python3' 'the tool order for ext.bytes.random'
 
 # ext.bytes.random COUNT [OUTVAR]   COUNT random bytes, suitable for keys and nonces, as decimal numbers in the
 # form ext.bytes.dump gives them, in OUTVAR or printed.  COUNT is a whole number; leading zeros are not
 # octal, and 0 gives nothing and starts no process.  The bytes come from /dev/urandom (python3 asks
 # os.urandom).
 #
-# The tools are tried in this order, cheapest first (macOS, ms per call: od 2.6, hexdump 2.6, perl 5.2,
-# python3 40): od, hexdump, perl, python3.
+# The tools are tried in the order of the setting ext.bytes.random (SHLIBS_CFG_ext_bytes_random), od,
+# hexdump, perl, python3 by default (macOS, ms per call: od 2.6, hexdump 2.6, perl 5.2, python3 40).
 #
 # Status 0; 1 when no tool answered (OUTVAR is then empty and nothing is printed); 2 for a COUNT that is not
-# a whole number, an OUTVAR that is not a name or a wrong argument count (no process is started).
+# a whole number, an OUTVAR that is not a name, a bad setting or a wrong argument count (no process is
+# started).
 __ext_bytes_random() {
-    local __ebn_o __ebn_c __ebn_rc
+    local __ebn_o __ebn_c __ebn_rc __ebn_tools
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     __ebn_o=${2:-}
     [ -z "$__ebn_o" ] || shlibs.isvarname "$__ebn_o" || return 2
@@ -22,7 +25,8 @@ __ext_bytes_random() {
         shlibs.retvar "$__ebn_o" ''
         return 0
     fi
-    __ext_try random 'od hexdump perl python3' "$__ebn_c" "$__ebn_o" && return 0
+    ext.order "${SHLIBS_CFG_ext_bytes_random-}" 'od hexdump perl python3' __ebn_tools || return 2
+    __ext_try random "$__ebn_tools" "$__ebn_c" "$__ebn_o" && return 0
     __ebn_rc=$?
     [ "$__ebn_rc" = 2 ] || [ -z "$__ebn_o" ] || eval "$__ebn_o="
     return "$__ebn_rc"

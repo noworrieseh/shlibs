@@ -17,6 +17,9 @@ shlibs.import ext.proc.sleepbg ext.tls.avail ext.tls.exchange ext.tls.exchangebg
 # or argument.  One file for every shell: openssl is the process (with the __net_tcp_limited watchdog
 # for -d).
 #
+# When openssl is missing, ext.tls uses ext.gnutls: gnutls-cli checks the host name itself, streams its messages to
+# stderr from a log FIFO, and uses ext.tcp.forward for -x.  The messages below accept both clients' signs of a handshake.
+#
 # Which openssl (ext.openssl builds the options): what s_client can do is probed once per shell (one s_client -help): OpenSSL 3 reports a
 # server that closes without close_notify as an error, so -ignore_unexpected_eof is passed where it
 # exists (the response is still checked by lib/net/http/client: a short body is an error there).  An s_client
@@ -42,11 +45,14 @@ __net_tls_openssl_run() {
         ext.proc.sleepbg "$__net_tcp_secs" __net_tls_openssl_sl
         trap 'kill "$__net_tls_openssl_sl" 2>/dev/null; exit 0' TERM
         wait "$__net_tls_openssl_sl"
-        # connected: data arrived, or s_client showed the certificate ("depth=", "verify return:" and
-        # "verify error:" lines; not "verify depth is", which -verify prints before connecting)
+        # connected: data arrived, or the client showed the certificate ("depth=", "verify return:" and
+        # "verify error:" from s_client; "Certificate type:" or "Handshake was completed" from gnutls-cli;
+        # not "verify depth is", which -verify prints before connecting)
         [ ! -s "$__net_tls_openssl_rs" ] || exit 0
         while IFS= read -r __net_tls_openssl_l; do
-            case $__net_tls_openssl_l in depth=*|'verify return:'*|'verify error:'*) exit 0 ;; esac
+            case $__net_tls_openssl_l in
+                depth=*|'verify return:'*|'verify error:'*|'- Certificate type:'*|'- Handshake was completed'*) exit 0 ;;
+            esac
         done <"$__net_tls_openssl_ef"
         kill "$__net_tls_openssl_pid" 2>/dev/null && : >"$__net_tls_openssl_ef.timeout"
     ) 2>/dev/null &
@@ -76,9 +82,12 @@ __net_tls_openssl_why() {
             'verify error:num='*)
                 # "verify error:num=20:unable to get local issuer certificate": the first one
                 [ -n "$__net_tls_openssl_v" ] || __net_tls_openssl_v=${__net_tls_openssl_l#verify error:num=*:} ;;
+            *'Error in the certificate.'*|*'certificate is NOT trusted'*|*'PKI verification of server certificate failed'*)
+                # gnutls-cli's failure; it checks the host name as well as the chain
+                [ -n "$__net_tls_openssl_v" ] || __net_tls_openssl_v='certificate validation failed' ;;
             *'Connection refused'*|*'connect:errno='*|*"Can't assign requested address"*|*'No route to host'*|\
             *'Network is unreachable'*|*'Operation timed out'*|*'getaddrinfo'*|*'gethostbyname'*|\
-            *'nodename nor servname'*|*'Name or service not known'*|*'BIO_lookup'*)
+            *'nodename nor servname'*|*'Name or service not known'*|*'BIO_lookup'*|*'Could not connect'*)
                 __net_tls_openssl_c=1 ;;
         esac
     done <"$__net_tls_openssl_ef" 2>/dev/null

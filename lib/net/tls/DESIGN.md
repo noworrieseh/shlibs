@@ -34,9 +34,9 @@ default https engine of `net.http.client.fetch` (`-T shell`), `net.http.requests
 `$SSL_CERT_FILE`, then the usual system paths), since the engine has no trust store of its own.
 `net.tls.openssl` is the openssl transport (lib/net/tcp/DESIGN.md, "Which openssl"); `_hostcheck` is its
 host-name check for an s_client without `-verify_hostname` (LibreSSL), on lib/crypto/x509. In sh,
-`available.sh` says yes when `nc`, `ncat` or `socat` is installed (or the configured
-`net.tcp.tool` is): the engine itself never calls openssl or a connector directly, it uses
-`net.tcp.open`; only the test servers use openssl.
+`available.sh` says yes when a connector in `ext.tcp.connect` is installed (or the one named by
+`net.tcp.tool`, which replaces that order for the check): the engine itself never calls openssl or a
+connector directly, it uses `net.tcp.open`; only the test servers use openssl.
 
 Supported: TLS 1.3 only, the `TLS_AES_128_GCM_SHA256` cipher suite, the X25519 key share, SNI, and the
 server's ECDSA or RSA signatures; HTTP/1.1 keep-alive through `net.tls.exchange`. No session resumption,
@@ -125,8 +125,14 @@ net.http.client and net.http.requests used to have their own copies of these:
   `-proxy`, `-ignore_unexpected_eof`) and probes `s_client -help` once per shell (`__ext_openssl_caps`).  An
   s_client that cannot check the host name gets `-sess_out SESSFILE`; net.tls.openssl runs `_hostcheck` on
   the saved session when the file exists.  `ext.tls.connect` returns 1 for that s_client (opensslopen's status 3).
-- **`handshakewatch`** (`ext.tls.watch`) looks for `depth=`, `verify return:` or `verify error:` on s_client's stderr, the
-  signs net.tls.openssl's `-c` watches for; its process is ended with `net.tcp.watchdog.stop`.
+  In the default client order (`SHLIBS_CFG_ext_tls='openssl gnutls'`, or `shlibs.set ext.tls ...`), `ext.tls` falls
+  through from openssl to `ext.gnutls` when openssl is absent or declines; setting `ext.tls=gnutls` pins gnutls
+  for every `ext.tls` call.  gnutls-cli checks the name itself (so it removes SESSFILE without writing one),
+  and `-x` uses a local relay from `ext.tcp.forward` (its default order is socat, ncat, python3, changed with
+  `SHLIBS_CFG_ext_tcp_forward`).  The error and watchdog patterns accept both clients' messages.
+- **`handshakewatch`** (`ext.tls.watch`) looks for `depth=`, `verify return:` or `verify error:` on s_client's stderr,
+  or `Certificate type:` / `Handshake was completed` / `Fatal error` in gnutls-cli's log, the signs
+  net.tls.openssl's `-c` watches for; its process is ended with `net.tcp.watchdog.stop`.
 
 ## bash 3.2
 

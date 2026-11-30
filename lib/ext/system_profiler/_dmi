@@ -1,0 +1,62 @@
+shlibs.import shlibs.isvarname shlibs.retvar
+
+# __ext_system_profiler_value DATASET LABEL OUTVAR   the value of LABEL in one system_profiler data
+# type, in OUTVAR.  Internal helper for the public ext.system_profiler.FIELD aliases below.
+__ext_system_profiler_value() {
+    [ $# -eq 3 ] || return 2
+    shlibs.isvarname "$3" || return 2
+    command -v system_profiler >/dev/null 2>&1 || { eval "$3="; return 1; }
+    local __esp_v
+    __esp_v=$(command system_profiler "$1" 2>/dev/null | awk -v k="$2" '
+        { line = $0; p = index(line, ":"); if (!p) next
+          key = substr(line, 1, p - 1); sub(/^[ \t]+/, "", key); sub(/[ \t]+$/, "", key)
+          if (key == k) { v = substr(line, p + 1); sub(/^[ \t]+/, "", v); print v; exit }
+        }')
+    [ -n "$__esp_v" ] || { eval "$3="; return 1; }
+    eval "$3=\$__esp_v"
+}
+
+# ext.system_profiler.FIELD OUTVAR   OUTVAR gets a system-information fact from system_profiler, the
+# same question as ext.dmidecode.FIELD.  The public names come from __aliases__; only this file knows
+# the data types and labels.  A fact macOS does not expose is status 1, not a literal "unavailable".
+#
+# Status 0; 1 when system_profiler cannot answer (OUTVAR cleared); 2 for a wrong argument count or
+# unknown FIELD.
+__ext_system_profiler_dmi() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    local __esv_v=
+    case $1 in
+        bios_vendor|system_manufacturer|baseboard_manufacturer|chassis_manufacturer)
+            __esv_v='Apple Inc.' ;;
+        bios_version|bios_revision)
+            __ext_system_profiler_value SPHardwareDataType 'System Firmware Version' __esv_v || __esv_v= ;;
+        firmware_revision)
+            __ext_system_profiler_value SPSoftwareDataType 'OS Loader Version' __esv_v ||
+                __ext_system_profiler_value SPHardwareDataType 'System Firmware Version' __esv_v || __esv_v= ;;
+        system_product_name)
+            __ext_system_profiler_value SPHardwareDataType 'Model Name' __esv_v || __esv_v= ;;
+        system_version)
+            __ext_system_profiler_value SPHardwareDataType 'Model Identifier' __esv_v || __esv_v= ;;
+        system_serial_number|baseboard_serial_number|chassis_serial_number)
+            __ext_system_profiler_value SPHardwareDataType 'Serial Number (system)' __esv_v || __esv_v= ;;
+        system_uuid)
+            __ext_system_profiler_value SPHardwareDataType 'Hardware UUID' __esv_v || __esv_v= ;;
+        chassis_type)
+            __ext_system_profiler_value SPHardwareDataType 'Model Name' __esv_v || __esv_v=
+            case $__esv_v in
+                *MacBook*|*PowerBook*|*iBook*) __esv_v=Notebook ;;
+                *'Mac mini'*|*'Mac Studio'*|*'Mac Pro'*|*iMac*) __esv_v=Desktop ;;
+                *) __esv_v= ;;
+            esac ;;
+        processor_version)
+            __ext_system_profiler_value SPHardwareDataType 'Chip' __esv_v ||
+                __ext_system_profiler_value SPHardwareDataType 'Processor Name' __esv_v || __esv_v= ;;
+        processor_frequency)
+            __ext_system_profiler_value SPHardwareDataType 'Processor Speed' __esv_v || __esv_v= ;;
+        *) return 2 ;;
+    esac
+    command -v system_profiler >/dev/null 2>&1 || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    [ -n "$__esv_v" ] || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    shlibs.retvar "${2:-}" "$__esv_v"
+}

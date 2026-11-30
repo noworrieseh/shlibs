@@ -1,5 +1,7 @@
-shlibs.import ext.try
+shlibs.import ext.try ext.order
 shlibs.import ext.sh.avail ext.sh.supervise
+
+shlibs.setting ext.proc.supervise 'sh' 'the tool order for ext.proc.supervise'
 
 # ext.proc.supervise PREFIX SCRIPTPID COMMAND [ARG...]   REPLACES the calling (sub)shell with a sh that runs COMMAND with
 # its standard input from the FIFO PREFIX.in, its output to the FIFO PREFIX.out and its errors to PREFIX.err (the
@@ -11,13 +13,15 @@ shlibs.import ext.sh.avail ext.sh.supervise
 # supervisor has waited for it no one holds the FIFOs.  COMMAND opens "in" to read, then "out" to write; each
 # open waits for the other side, so the descriptors are opened in the same order.
 #
-# Tools, cheapest first: sh.  Status 2 (and no exec) for a SCRIPTPID that is not digits or fewer than three arguments;
-# 3 (and no exec) when no tool could answer.  It returns only on failure.
+# The only tool in the setting ext.proc.supervise (SHLIBS_CFG_ext_proc_supervise) is sh by default.  Status 2
+# (and no exec) for a SCRIPTPID that is not digits, fewer than three arguments or a bad setting; 3 (and no
+# exec) when no tool could answer.  It returns only on failure.
 __ext_proc_supervise() {
-    local __epu_rc
+    local __epu_rc __epu_tools
     [ $# -ge 3 ] || return 2
     case $2 in ''|*[!0123456789]*) return 2 ;; esac
-    __ext_try supervise 'sh' "$@"
+    ext.order "${SHLIBS_CFG_ext_proc_supervise-}" 'sh' __epu_tools || return 2
+    __ext_try supervise "$__epu_tools" "$@"
     __epu_rc=$?
     [ "$__epu_rc" != 1 ] || __epu_rc=3
     return "$__epu_rc"

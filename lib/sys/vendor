@@ -1,34 +1,26 @@
-shlibs.import str.lower ext.sys.uname ext.sys.uid ext.sys.dmidecode ext.sys.kenv
+shlibs.import str.lower ext.sys.system_name ext.sys.system_manufacturer ext.sys.baseboard_manufacturer
 
-# sys.vendor [OUTVAR]   hardware vendor in lower case, in OUTVAR or printed: "apple" on macOS;
-#   on Linux the DMI system vendor ("dell inc.", "lenovo", "qemu", ...); on FreeBSD the SMBIOS
-#   maker; else "unknown".
+# sys.vendor [OUTVAR]   hardware vendor in lower case, in OUTVAR or printed: "apple" on macOS; on Linux
+# the DMI system vendor ("dell inc.", "lenovo", "qemu", ...); on FreeBSD the SMBIOS maker; else "unknown".
 # Status 0; 1 for "unknown"; 2 for a bad OUTVAR name.
 #
-# Sources, first that answers: $OSTYPE or uname -s (Darwin is apple); /sys/class/dmi/id/sys_vendor,
-# then board_vendor (read with the read builtin, no root needed); dmidecode when root; kenv on
-# FreeBSD. A virtual machine reports its hypervisor's DMI vendor. The answer is cached in
-# __sys_vendor_v; it is lowered with str.lower (no process for ASCII).
+# Sources, first that answers: $OSTYPE or the system name (Darwin is apple), then the semantic
+# system_manufacturer question (sysfs, kenv and dmidecode know how to answer it), then the baseboard maker.
+# A virtual machine reports its hypervisor's DMI vendor.  The answer is cached in __sys_vendor_v; it is
+# lowered with str.lower (no process for ASCII).
 __sys_vendor() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
     if [ -z "$__sys_vendor_v" ]; then
         __sys_vendor_rc=0
         __sys_vendor_o=${OSTYPE:-}
-        [ -n "$__sys_vendor_o" ] || ext.sys.uname s __sys_vendor_o
+        [ -n "$__sys_vendor_o" ] || ext.sys.system_name __sys_vendor_o
         case $__sys_vendor_o in
             [Dd]arwin*) __sys_vendor_v=apple ;;
         esac
-        if [ -z "$__sys_vendor_v" ] && [ -r /sys/class/dmi/id/sys_vendor ]; then
-            read -r __sys_vendor_v < /sys/class/dmi/id/sys_vendor
-        fi
-        if [ -z "$__sys_vendor_v" ] && [ -r /sys/class/dmi/id/board_vendor ]; then
-            read -r __sys_vendor_v < /sys/class/dmi/id/board_vendor
-        fi
         if [ -z "$__sys_vendor_v" ]; then
-            ext.sys.uid __sys_vendor_o
-            [ "$__sys_vendor_o" != 0 ] || ext.sys.dmidecode system-manufacturer __sys_vendor_v
+            ext.sys.system_manufacturer __sys_vendor_v ||
+                ext.sys.baseboard_manufacturer __sys_vendor_v
         fi
-        [ -n "$__sys_vendor_v" ] || ext.sys.kenv smbios.system.maker __sys_vendor_v
         case $__sys_vendor_v in
             '') __sys_vendor_v=unknown __sys_vendor_rc=1 ;;
             *[A-Z]*) str.lower "$__sys_vendor_v" __sys_vendor_v ;;

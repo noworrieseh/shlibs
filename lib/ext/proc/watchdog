@@ -1,5 +1,7 @@
-shlibs.import ext.try
+shlibs.import ext.try ext.order
 shlibs.import ext.sh.avail ext.sh.watchdog
+
+shlibs.setting ext.proc.watchdog 'sh' 'the tool order for ext.proc.watchdog'
 
 # ext.proc.watchdog SECONDS FLAGFILE PID   REPLACES the calling (sub)shell with a sh that waits SECONDS, then creates
 # FLAGFILE and kills PID: the time limit of a process that outlives one call (net.tcp.watchdog.start).  Run it as
@@ -10,14 +12,16 @@ shlibs.import ext.sh.avail ext.sh.watchdog
 # zsh subshell that ends with `exit` would run the script's zshexit hooks (fs.file.cleanup's would remove
 # the caller's temporary directory), which is why this execs.
 #
-# Tools, cheapest first: sh.  Status 2 (and no exec) for a SECONDS that is not a decimal, a PID that is not digits or an
-# argument count other than three; 3 (and no exec) when no tool could answer.  It returns only on failure.
+# The only tool in the setting ext.proc.watchdog (SHLIBS_CFG_ext_proc_watchdog) is sh by default.  Status 2
+# (and no exec) for a SECONDS that is not a decimal, a PID that is not digits, an argument count other than
+# three or a bad setting; 3 (and no exec) when no tool could answer.  It returns only on failure.
 __ext_proc_watchdog() {
-    local __epw_rc
+    local __epw_rc __epw_tools
     [ $# -eq 3 ] || return 2
     case $1 in ''|*[!0123456789.]*|.*|*.|*.*.*) return 2 ;; esac
     case $3 in ''|*[!0123456789]*) return 2 ;; esac
-    __ext_try watchdog 'sh' "$1" "$2" "$3"
+    ext.order "${SHLIBS_CFG_ext_proc_watchdog-}" 'sh' __epw_tools || return 2
+    __ext_try watchdog "$__epw_tools" "$1" "$2" "$3"
     __epw_rc=$?
     [ "$__epw_rc" != 1 ] || __epw_rc=3
     return "$__epw_rc"

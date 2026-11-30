@@ -1,7 +1,9 @@
 # ext.tls: a TLS client for the lib files, answering what they ask, not what the tool is called.  Each function checks
-# its arguments, then calls ext.try, which runs ext.<tool>.<function> (tool: openssl).  A lib file never writes `s_client`
-# options: the option logic of a verified connection (name check, CA file, proxy, what this openssl can do) is in
-# ext.openssl.  Status 0 ok; 1 the tool ran and said no; 2 a bad argument (no process is started); 3 no tool could answer.
+# its arguments and validates the order from the setting ext.tls (SHLIBS_CFG_ext_tls: openssl gnutls by
+# default), then calls ext.try, which runs ext.<tool>.<function>.  A lib file never
+# writes `s_client` or gnutls-cli options: the option logic of a verified connection (name check, CA file, proxy,
+# what this client can do) is in ext.openssl or ext.gnutls.  Status 0 ok; 1 the tool ran and said no; 2 a bad
+# argument (no process is started); 3 no tool could answer.
 #
 #   ext.tls.avail                                                    status 0 when a TLS client is installed
 #   ext.tls.exchange REQFILE RESPFILE ERRFILE [-k] [-C CAFILE] [-x PROXY] [-s SESSFILE] HOST PORT

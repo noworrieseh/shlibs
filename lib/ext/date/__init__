@@ -6,5 +6,6 @@ shlibs.import ext.date.now_millis
 shlibs.import ext.date.now_sec
 shlibs.import ext.date.format
 shlibs.import ext.date.epoch
+shlibs.import ext.date.parse
 
 shlibs.log "Done"

@@ -1,0 +1,38 @@
+shlibs.import ext.try ext.order shlibs.isvarname shlibs.retvar
+shlibs.import ext.time._iso
+shlibs.import ext.date.avail ext.date.parse ext.perl.avail ext.perl.parse ext.python3.avail ext.python3.parse
+
+shlibs.setting ext.time.parse_iso 'date perl python3' 'the tool order for ext.time.parse_iso'
+
+# ext.time.parse_iso TEXT [OUTVAR]   parse the shlibs-owned ISO profile as epoch seconds in OUTVAR or
+# printed.  Accepted: YYYY-MM-DD, optionally followed by T or space, HH:MM or HH:MM:SS with an optional
+# .fraction, then optionally Z, +HH:MM, -HH:MM, +HHMM or -HHMM.  Fractions are dropped.  A date without
+# a zone is UTC; a zone is applied after the tool reads the fields as UTC.  No tool sees this syntax:
+# the shell validates it and passes plain numeric fields to ext.TOOL.parse.
+#
+# Status 0; 1 when TEXT is invalid or no tool answered (OUTVAR is then empty and nothing is printed);
+# 2 for a bad OUTVAR name or a bad setting, which starts no process.
+__ext_time_parse_iso() {
+    local __etpi_rc __etpi_tools __etpi_e=
+    local __etpi_y= __etpi_m= __etpi_d= __etpi_h= __etpi_mi= __etpi_s= __etpi_off=
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
+    __ext_time_iso_parts "$1" __etpi_y __etpi_m __etpi_d __etpi_h __etpi_mi __etpi_s __etpi_off || {
+        __etpi_rc=$?
+        [ -z "${2:-}" ] || eval "$2="
+        return "$__etpi_rc"
+    }
+    ext.order "${SHLIBS_CFG_ext_time_parse_iso-}" 'date perl python3' __etpi_tools || {
+        [ -z "${2:-}" ] || eval "$2="
+        return 2
+    }
+    if __ext_try parse "$__etpi_tools" "$__etpi_y" "$__etpi_m" "$__etpi_d" \
+        "$__etpi_h" "$__etpi_mi" "$__etpi_s" 1 __etpi_e; then
+        __etpi_e=$((__etpi_e - __etpi_off))
+        shlibs.retvar "${2:-}" "$__etpi_e"
+        return 0
+    fi
+    __etpi_rc=$?
+    [ "$__etpi_rc" = 2 ] || [ -z "${2:-}" ] || eval "$2="
+    return "$__etpi_rc"
+}

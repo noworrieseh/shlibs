@@ -1,13 +1,14 @@
 # ext.getconf: the external getconf command.
 #
-#   ext.getconf.avail          status 0 when getconf is available
-#   ext.getconf.getconf
-#   ext.getconf.cpus
+#   ext.getconf.avail               status 0 when getconf is available
+#   ext.getconf.long_bit [OUTVAR]   the value of getconf LONG_BIT (see __aliases__)
+#   ext.getconf.cpus [OUTVAR]       online CPUs
 
 shlibs.log "Entered"
 
 shlibs.import ext.getconf.avail
-shlibs.import ext.getconf.getconf
+shlibs.import ext.getconf._getconf
 shlibs.import ext.getconf.cpus
+shlibs.aliases ext.getconf
 
 shlibs.log "Done"

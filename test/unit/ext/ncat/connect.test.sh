@@ -41,6 +41,17 @@ test_the_time_limit_is_whole_seconds_rounded_up() {
     assert_eq 'ncat -w 7 h 80' "$e"
 }
 
+# ext.tcp.connect passes -H to every tool; ncat needs no change (it keeps reading after input ends)
+test_half_close_option_changes_nothing() {
+    _stub_tool ncat 'exit 0'
+    _p=$PATH; PATH=$TEST_DIR/bin
+    ext.ncat.connect -H h 80 a
+    ext.ncat.connect -H -c 2.5 h 80 b
+    PATH=$_p
+    assert_eq 'ncat h 80' "$a"
+    assert_eq 'ncat -w 3 h 80' "$b"
+}
+
 test_words_are_quoted_for_eval() {
     _stub_tool ncat 'exit 0'
     _p=$PATH; PATH=$TEST_DIR/bin

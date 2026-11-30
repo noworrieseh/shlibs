@@ -1,0 +1,38 @@
+shlibs.import ext.try ext.order
+shlibs.import ext.find
+
+shlibs.setting ext.fs.paths 'find' 'the provider order for listing paths below a directory'
+
+# ext.fs.paths [-t f|d|l] [-n NAME] [-0] DIR   print the paths below DIR, at any depth (DIR itself not
+# included), in the order find gives them.  -t keeps only regular files (f), directories (d) or symlinks
+# (l); -n keeps only names matching the glob NAME; -0 separates paths with NUL instead of newlines.
+# Symlinks are not followed.  A caller asks for paths; it never writes a find expression or action.
+#
+# Status 0; 1 when find ran and could not read a directory; 2 for a bad option, no DIR or a bad setting
+# (no process is started); 3 when no provider could answer.
+__ext_fs_paths() {
+    local __efp_n= __efp_order= __efp_t= __efp_z= __efp_rc __efp_tools=$SHLIBS_CFG_ext_fs_paths
+    while :; do
+        case ${1:-} in
+            -t) [ $# -ge 2 ] || return 2
+                case $2 in f|d|l) __efp_t=$2 ;; *) return 2 ;; esac
+                shift 2 ;;
+            -n) [ $# -ge 2 ] || return 2
+                __efp_n=$2
+                shift 2 ;;
+            -0) __efp_z=-0; shift ;;
+            --) shift; break ;;
+            -?*) return 2 ;;
+            *) break ;;
+        esac
+    done
+    [ $# -eq 1 ] && [ -n "$1" ] || return 2
+    ext.order "$__efp_tools" __efp_order || return 2
+    __ext_try paths "$__efp_order" "$1" "$__efp_t" "$__efp_n" "$__efp_z"
+    __efp_rc=$?
+    case $__efp_rc in
+        3) return 1 ;;
+        1) return 3 ;;
+    esac
+    return "$__efp_rc"
+}

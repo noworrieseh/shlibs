@@ -1,7 +1,7 @@
 shlibs.import data.array.isarray
 shlibs.import data.array.clear
 shlibs.import data.array.append
-shlibs.import ext.fs.find
+shlibs.import ext.fs.paths
 
 # fs.file.find [-t f|d|l] [-n NAME] DIR ARRAY
 #
@@ -16,6 +16,7 @@ shlibs.import ext.fs.find
 __fs_file_find() {
     __ffd_t=
     __ffd_n=
+    __ffd_dir=
     while :; do
         case $1 in
             -t) case $2 in f|d|l) __ffd_t=$2 ;; *) unset __ffd_t __ffd_n; return 2 ;; esac; shift 2 ;;
@@ -28,10 +29,12 @@ __fs_file_find() {
     data.array.isarray "$2" || { unset __ffd_t __ffd_n; return 2; }
     [ -n "$1" ] && [ -d "$1" ] || { unset __ffd_t __ffd_n; return 1; }
     __ffd_v=$2
-    set -- "$1" -mindepth 1
-    [ -z "$__ffd_t" ] || set -- "$@" -type "$__ffd_t"
-    [ -z "$__ffd_n" ] || set -- "$@" -name "$__ffd_n"
-    __ffd_out=$(ext.fs.find "$@" -print 2>/dev/null)
+    __ffd_dir=$1
+    set --
+    [ -z "$__ffd_t" ] || set -- "$@" -t "$__ffd_t"
+    [ -z "$__ffd_n" ] || set -- "$@" -n "$__ffd_n"
+    set -- "$@" "$__ffd_dir"
+    __ffd_out=$(ext.fs.paths "$@" 2>/dev/null)
     __ffd_rc=$?
     data.array.clear "$__ffd_v"
     if [ -n "$__ffd_out" ]; then
@@ -42,6 +45,6 @@ $__ffd_out
 __FILE_FIND_EOF__
     fi
     set -- "$__ffd_rc"
-    unset __ffd_t __ffd_n __ffd_v __ffd_out __ffd_rc __ffd_l
+    unset __ffd_t __ffd_n __ffd_v __ffd_dir __ffd_out __ffd_rc __ffd_l
     [ "$1" = 0 ] || return 1
 }

@@ -1,30 +1,32 @@
-shlibs.import ext.tcp.build shlibs.isvarname
+shlibs.import ext.try ext.order shlibs.isvarname
+shlibs.import ext.nc.avail ext.ncat.avail ext.socat.avail
+shlibs.import ext.nc.connect ext.ncat.connect ext.socat.connect
 
-# ext.tcp.connect [-c SECONDS] [-H] [-T TOOL] HOST PORT [OUTVAR]   the command that connects to HOST:PORT,
-# from the first usable of nc, ncat and socat, in OUTVAR or printed, as words quoted for eval:
-# eval "set -- $CMD", then "$@".  See ext.tcp.build for what each tool gets.  Nothing is run.
+shlibs.setting ext.tcp.connect 'nc socat ncat' 'the TCP connector order: any subset or permutation of nc, ncat and socat'
+shlibs.setting ext.tcp.connect_h 'ncat socat nc' 'the TCP connector order for a kept connection (-H), where ncat must come before socat and nc'
+
+# ext.tcp.connect [-c SECONDS] [-H] HOST PORT [OUTVAR]   the command that connects to HOST:PORT,
+# in OUTVAR or printed, as words quoted for eval: eval "set -- $CMD", then "$@".  ext.try asks each
+# tool in the configured order for its own command; nothing is run.
 #   -c SECONDS   a time limit for connecting (a decimal)
 #   -H           the connection is kept open for reading after the program's input ends, between two
-#                FIFOs (net.tcp.helper.open): the program must then close its write side cleanly
-#                when its input ends.  GNU nc does not (it resets, losing a last reply), so it goes last.
-#   -T TOOL      use TOOL (nc, ncat or socat) and no other: an explicit choice, honoured even with -H
+#                FIFOs (net.tcp.helper.open).  GNU nc resets there and loses a last reply, so it goes
+#                last in the default -H order.  Each tool's connect file says what it does with -H.
 #
-# The order without -H is by measured cost of starting each (lib/ext/DESIGN.md, "ext.tcp"): nc, then socat, then
-# ncat (about 4-6 ms, 6 ms and 18 ms on macOS).  With -H it is ncat, socat, then nc, which is not by cost:
-# socat is faster than ncat, but it closes its output only after -t seconds once the server has closed with
-# its input still open, which a helper has (-H gives it -t 1, see ext.tcp.build), so ncat, which ends at
-# once, stays first.  A tool that is not installed is skipped.
+# The order is exactly the setting ext.tcp.connect (SHLIBS_CFG_ext_tcp_connect), nc, socat, ncat by
+# default, or ext.tcp.connect_h (SHLIBS_CFG_ext_tcp_connect_h), ncat, socat, nc by default, with -H.
+# ext.order checks that each name in the setting has an ext.TOOL.avail provider; no other list is
+# used.  The orders by cost are in lib/ext/DESIGN.md.
 #
-# Status 0; 1 when no tool is installed (OUTVAR is then empty and nothing is printed); 2 for a bad option,
-# SECONDS, TOOL or OUTVAR name, or a wrong argument count, which costs no process.
+# Status 0; 1 when no tool is installed (OUTVAR is then empty and nothing is printed); 2 for a bad option
+# (-T included), SECONDS, setting, OUTVAR name or argument count, which costs no process.
 __ext_tcp_connect() {
-    local __etc_oi=$OPTIND __etc_opt __etc_ct= __etc_h= __etc_t= __etc_x __etc_rc=1
+    local __etc_oi=$OPTIND __etc_opt __etc_ct= __etc_h= __etc_x __etc_out=${3:-} __etc_rc
     OPTIND=1
-    while getopts ":c:HT:" __etc_opt; do
+    while getopts ":c:H" __etc_opt; do
         case $__etc_opt in
             c) __etc_ct=$OPTARG ;;
             H) __etc_h=1 ;;
-            T) __etc_t=$OPTARG ;;
             *) OPTIND=$__etc_oi; return 2 ;;
         esac
     done
@@ -32,36 +34,21 @@ __ext_tcp_connect() {
     OPTIND=$__etc_oi
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     [ -z "${3:-}" ] || shlibs.isvarname "$3" || return 2
-    case $__etc_t in
-        ''|nc|ncat|socat) ;;
-        *) return 2 ;;
-    esac
-    if [ -n "$__etc_t" ]; then
-        __etc_x=$__etc_t
-    elif [ -n "$__etc_h" ]; then
-        __etc_x='ncat socat nc'
+    if [ -n "$__etc_h" ]; then
+        ext.order "$SHLIBS_CFG_ext_tcp_connect_h" __etc_x || return 2
     else
-        __etc_x='nc socat ncat'
+        ext.order "$SHLIBS_CFG_ext_tcp_connect" __etc_x || return 2
     fi
-    while [ -n "$__etc_x" ]; do
-        __etc_t=${__etc_x%% *}
-        __etc_x=${__etc_x#"$__etc_t"}
-        __etc_x=${__etc_x# }
-        if [ -n "$__etc_ct" ]; then
-            if [ -n "$__etc_h" ]; then
-                __ext_tcp_build "$__etc_t" -H -c "$__etc_ct" "$@"
-            else
-                __ext_tcp_build "$__etc_t" -c "$__etc_ct" "$@"
-            fi
-        else
-            if [ -n "$__etc_h" ]; then
-                __ext_tcp_build "$__etc_t" -H "$@"
-            else
-                __ext_tcp_build "$__etc_t" "$@"
-            fi
-        fi
-        __etc_rc=$?
-        [ "$__etc_rc" = 1 ] || return "$__etc_rc"
-    done
-    return 1
+    if [ -n "$__etc_ct" ]; then
+        set -- -c "$__etc_ct" "$@"
+    fi
+    if [ -n "$__etc_h" ]; then
+        set -- -H "$@"
+    fi
+    __ext_try connect "$__etc_x" "$@"
+    __etc_rc=$?
+    if [ "$__etc_rc" = 1 ] && [ -n "$__etc_out" ]; then
+        eval "$__etc_out="
+    fi
+    return "$__etc_rc"
 }

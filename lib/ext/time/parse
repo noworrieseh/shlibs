@@ -1,24 +1,38 @@
-shlibs.import ext.try shlibs.isvarname
-shlibs.import ext.perl.avail ext.perl.parse
+shlibs.import ext.try ext.order shlibs.isvarname
+shlibs.import ext.time._iso
+shlibs.import ext.date.avail ext.date.parse ext.perl.avail ext.perl.parse ext.python3.avail ext.python3.parse
 
-# ext.time.parse [-u] TEXT FORMAT [OUTVAR]   TEXT parsed with strftime(3) FORMAT by an external tool, as
-# epoch seconds in OUTVAR or printed.  The fields are read as local time, or as UTC with -u.
+shlibs.setting ext.time.parse 'date perl python3' 'the tool order for ext.time.parse'
+
+# ext.time.parse [-u] TEXT FORMAT [OUTVAR]   parse TEXT as epoch seconds in OUTVAR or printed, with a
+# shlibs-owned FORMAT subset: %Y %m %d %H %M %S, %% and literal characters.  %Y is four digits, the
+# others two; Y/m/d are required, H must come with M and S only with H and M.  No locale, timezone,
+# width or conversion specifier crosses this boundary.  -u reads the fields as UTC, otherwise local.
 #
-# perl is the only provider (see ext.perl.parse for why date and python3 are not): the tool list is
-# one word, and a provider is added by adding it to that list and importing it above.
+# The shell validates TEXT and FORMAT and hands plain numeric fields to ext.TOOL.parse.  The tools in
+# ext.time.parse's setting (SHLIBS_CFG_ext_time_parse), date, perl, python3 by default, each answer the
+# same fields question with their own flags hidden in lib/ext/TOOL/parse.  No tool sees FORMAT.
 #
-# Status 0; 1 when TEXT does not match FORMAT or no tool answered (OUTVAR is then empty and nothing is
-# printed); 2 for a bad OUTVAR name or argument count, which costs no process.
+# Status 0; 1 when TEXT does not match FORMAT, names an impossible date/time, or no tool answered
+# (OUTVAR is then empty and nothing is printed); 2 for a bad OUTVAR name, an unsupported or ambiguous
+# FORMAT, an argument count or a bad setting, none of which starts a process.
 __ext_time_parse() {
-    local __etp_u= __etp_rc
+    local __etp_u=0 __etp_rc __etp_tools
+    local __etp_y= __etp_m= __etp_d= __etp_h= __etp_mi= __etp_s=
     if [ "${1:-}" = -u ]; then __etp_u=1; shift; fi
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     [ -z "${3:-}" ] || shlibs.isvarname "$3" || return 2
-    if [ -n "$__etp_u" ]; then
-        __ext_try parse 'perl' -u "$1" "$2" "${3:-}" && return 0
-    else
-        __ext_try parse 'perl' "$1" "$2" "${3:-}" && return 0
-    fi
+    __ext_time_format_parts "$1" "$2" __etp_y __etp_m __etp_d __etp_h __etp_mi __etp_s || {
+        __etp_rc=$?
+        [ -z "${3:-}" ] || eval "$3="
+        return "$__etp_rc"
+    }
+    ext.order "${SHLIBS_CFG_ext_time_parse-}" 'date perl python3' __etp_tools || {
+        [ -z "${3:-}" ] || eval "$3="
+        return 2
+    }
+    __ext_try parse "$__etp_tools" "$__etp_y" "$__etp_m" "$__etp_d" \
+        "$__etp_h" "$__etp_mi" "$__etp_s" "$__etp_u" "${3:-}" && return 0
     __etp_rc=$?
     [ "$__etp_rc" = 2 ] || [ -z "${3:-}" ] || eval "$3="
     return "$__etp_rc"

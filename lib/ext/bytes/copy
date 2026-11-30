@@ -1,5 +1,7 @@
-shlibs.import ext.try shlibs.isvarname
+shlibs.import ext.try ext.order shlibs.isvarname
 shlibs.import ext.dd.avail ext.dd.copy ext.perl.avail ext.perl.copy ext.python3.avail ext.python3.copy
+
+shlibs.setting ext.bytes.copy 'dd perl python3' 'the tool order for ext.bytes.copy'
 
 # ext.bytes.copy COUNT GOTVAR   one read of at most COUNT bytes from standard input (the caller redirects
 # it: ext.bytes.copy 4096 got <&"$fd" >>"$file"), written raw, NULs included, to standard output, and the
@@ -7,19 +9,21 @@ shlibs.import ext.dd.avail ext.dd.copy ext.perl.avail ext.perl.copy ext.python3.
 # output is the data.  COUNT is a whole number above 0; leading zeros are not octal.  One read(2), so
 # nothing past COUNT bytes is taken from a pipe, FIFO or socket.
 #
-# The tools are tried in this order, cheapest first (macOS, ms per call: dd 2.6, perl 5.3, python3 40):
-# dd, perl, python3.  Each reports its count on standard error ("N bytes"); see ext.bytes.copyrun.
+# The tools are tried in the order of the setting ext.bytes.copy (SHLIBS_CFG_ext_bytes_copy), dd, perl,
+# python3 by default (macOS, ms per call: dd 2.6, perl 5.3, python3 40).  Each reports its count on
+# standard error ("N bytes"); see ext.bytes.copyrun.
 #
 # Status 0; 1 when no tool answered (GOTVAR is then empty); 2 for a COUNT that is not above 0, a GOTVAR
-# that is not a name or a wrong argument count (no process is started).
+# that is not a name, a bad setting or a wrong argument count (no process is started).
 __ext_bytes_copy() {
-    local __ebk_c __ebk_rc
+    local __ebk_c __ebk_rc __ebk_tools
     [ $# -eq 2 ] || return 2
     case $1 in ''|*[!0123456789]*) return 2 ;; esac
     shlibs.isvarname "$2" || return 2
     __ebk_c=${1#"${1%%[!0]*}"}
     [ -n "$__ebk_c" ] || return 2
-    __ext_try copy 'dd perl python3' "$__ebk_c" "$2" && return 0
+    ext.order "${SHLIBS_CFG_ext_bytes_copy-}" 'dd perl python3' __ebk_tools || return 2
+    __ext_try copy "$__ebk_tools" "$__ebk_c" "$2" && return 0
     __ebk_rc=$?
     [ "$__ebk_rc" = 2 ] || eval "$2="
     return "$__ebk_rc"

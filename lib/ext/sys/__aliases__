@@ -1,0 +1,8 @@
+
+# One uname fact per question.  _uname asks each tool for that same question and uses its own setting.
+FIELD = system_name machine node_name release
+ext.sys.{FIELD} ext.sys._uname __ext_sys_uname_field {FIELD}
+
+# One system-information fact per question, from dmidecode, sysfs, kenv or the macOS tools.
+DMI = bios_vendor bios_version bios_release_date bios_revision firmware_revision system_manufacturer system_product_name system_version system_serial_number system_uuid system_sku_number system_family baseboard_manufacturer baseboard_product_name baseboard_version baseboard_serial_number baseboard_asset_tag chassis_manufacturer chassis_type chassis_version chassis_serial_number chassis_asset_tag processor_family processor_manufacturer processor_version processor_frequency
+ext.sys.{DMI} ext.sys._dmi __ext_sys_dmi_field {DMI}

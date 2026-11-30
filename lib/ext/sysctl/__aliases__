@@ -1,0 +1,4 @@
+
+# System-information questions sysctl can answer.
+FIELD = system_version system_family baseboard_product_name chassis_type chassis_version processor_family processor_manufacturer processor_version processor_frequency
+ext.sysctl.{FIELD} ext.sysctl._dmi __ext_sysctl_dmi {FIELD}

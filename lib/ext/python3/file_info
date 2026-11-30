@@ -1,0 +1,38 @@
+shlibs.import shlibs.isvarname shlibs.retvar
+
+# ext.python3.file_info [-L] FILE OUTVAR   OUTVAR gets every field of FILE as one line of sixteen words, from
+# os.lstat (os.stat with -L): type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks
+# the same answer as ext.gnustat.file_info and ext.bsdstat.file_info (see ext.fs.file_info).  The topic function has checked
+# FILE.
+#
+# Only where python3 knows the birth time (st_birthtime: macOS, FreeBSD) and the owner and group have names; anywhere
+# else the status is 1, so a tool that can give the real answer does.  Times are whole seconds.
+#
+# Status 0; 1 when python3 is missing or cannot give every field (OUTVAR cleared); 2 for a wrong argument count;
+# 3 when there is no such file (OUTVAR cleared).
+__ext_python3_file_info() {
+    local __epl_l=0 __epl_v
+    if [ "${1:-}" = -L ]; then __epl_l=1; shift; fi
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    command -v python3 >/dev/null 2>&1 || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    __epl_v=$(command python3 -I -W ignore -c '
+import grp, os, pwd, stat, sys
+l, p = sys.argv[1] == "1", sys.argv[2]
+try: s = os.stat(p) if l else os.lstat(p)
+except OSError: sys.exit(3)
+if not hasattr(s, "st_birthtime"): sys.exit(4)
+try: u = pwd.getpwuid(s.st_uid).pw_name; g = grp.getgrgid(s.st_gid).gr_name
+except KeyError: sys.exit(4)
+m = s.st_mode
+t = ("fifo" if stat.S_ISFIFO(m) else "char" if stat.S_ISCHR(m) else "dir" if stat.S_ISDIR(m) else "block" if stat.S_ISBLK(m)
+     else "file" if stat.S_ISREG(m) else "link" if stat.S_ISLNK(m) else "socket" if stat.S_ISSOCK(m) else "other")
+perm = "%d%d%d%d" % ((m >> 9) & 7, (m >> 6) & 7, (m >> 3) & 7, m & 7)
+w = (s.st_size, int(s.st_atime), int(s.st_mtime), int(s.st_ctime), int(s.st_birthtime), s.st_uid, s.st_gid)
+sys.stdout.write("%s %s %d %d %d %d %d %d %d %s %s %d %d %d %d %d." % (t, perm, *w, u, g, s.st_nlink, s.st_ino, s.st_dev, s.st_blksize, s.st_blocks))' "$__epl_l" "$1" 2>/dev/null)
+    case $? in
+        0) shlibs.retvar "${2:-}" "${__epl_v%.}" ;;
+        3) [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 3 ;;
+        *) [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1 ;;
+    esac
+}

@@ -1,7 +1,40 @@
-shlibs.import ext.tcp.build
+shlibs.import str.quote shlibs.retvar shlibs.isvarname
 
-# ext.socat.connect [-c SECONDS] HOST PORT [OUTVAR]   the command that connects to HOST:PORT with socat, as
-# words quoted for eval, in OUTVAR or printed.  Not a function: the alias is ext.tcp.build with the tool
-# filled in, so a call costs no extra function call.  Nothing is run.  See ext.tcp.build for the
-# command each tool gets and the status codes (1 when socat is not installed).
-SHLIBS_ALIAS='__ext_tcp_build socat'
+# ext.socat.connect [-c SECONDS] [-H] HOST PORT [OUTVAR]   the command that connects to HOST:PORT with
+# socat, as words quoted for eval, in OUTVAR or printed.  The command has -t 86400 so socat does not
+# close 0.5 s after its input ends and lose a slower reply; -H gives it -t 1 instead, because a caller
+# that keeps its input open between FIFOs would otherwise wait a day for end of file.  -c becomes
+# ,connect-timeout=SECONDS (decimals kept); an IPv6 HOST goes in brackets.  Nothing is run.  Status 0;
+# 1 when socat is not installed (OUTVAR is cleared and nothing is printed); 2 for a bad option,
+# SECONDS, OUTVAR name or argument count.
+__ext_socat_connect() {
+    local __esc_oi=$OPTIND __esc_opt __esc_ct= __esc_h= __esc_a
+    OPTIND=1
+    while getopts ":c:H" __esc_opt; do
+        case $__esc_opt in
+            c) __esc_ct=$OPTARG ;;
+            H) __esc_h=1 ;;
+            *) OPTIND=$__esc_oi; return 2 ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+    OPTIND=$__esc_oi
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    [ -z "${3:-}" ] || shlibs.isvarname "$3" || return 2
+    case $__esc_ct in
+        '') ;;
+        *[!0123456789.]*|*.*.*|.) return 2 ;;
+    esac
+    if ! command -v socat >/dev/null 2>&1; then
+        [ -z "${3:-}" ] || eval "$3="
+        return 1
+    fi
+    case $1 in *:*) __esc_a="TCP:[$1]:$2" ;; *) __esc_a="TCP:$1:$2" ;; esac
+    [ -z "$__esc_ct" ] || __esc_a="$__esc_a,connect-timeout=$__esc_ct"
+    str.quote "$__esc_a" __esc_a
+    if [ -n "$__esc_h" ]; then
+        shlibs.retvar "${3:-}" "socat -t 1 - $__esc_a"
+    else
+        shlibs.retvar "${3:-}" "socat -t 86400 - $__esc_a"
+    fi
+}

@@ -1,23 +1,27 @@
-shlibs.import ext.try shlibs.isvarname
+shlibs.import ext.try ext.order shlibs.isvarname
 shlibs.import ext.sleep.avail ext.sleep.sleepbg
 shlibs.import ext.perl.avail ext.perl.sleepbg
 shlibs.import ext.python3.avail ext.python3.sleepbg
+
+shlibs.setting ext.proc.sleepbg 'sleep perl python3' 'the tool order for ext.proc.sleepbg'
 
 # ext.proc.sleepbg SECONDS PIDVAR   start a `sleep SECONDS` in the background and put its process id in PIDVAR.  The id is the
 # sleep's own, not a subshell's, so `kill` ends the wait and `wait` collects it: the building block of the time limits in
 # lib/net, which wait for the sleep and kill the thing they watch when it ends, or kill the sleep when the thing finished
 # first.  Call it in the shell that waits (ext.try calls the tool in the same shell, so the job is the caller's).
 #
-# Tools, cheapest first: sleep.  Status 0; 2 for a bad number, a PIDVAR that is not a name or a wrong argument count
-# (no process is started); 3 when no tool could answer.
+# The tools are tried in the order of the setting ext.proc.sleepbg (SHLIBS_CFG_ext_proc_sleepbg), sleep,
+# perl, python3 by default.  Status 0; 2 for a bad number, a PIDVAR that is not a name, a wrong argument
+# count or a bad setting (no process is started); 3 when no tool could answer.
 __ext_proc_sleepbg() {
-    local __epb_rc
+    local __epb_rc __epb_tools
     [ $# -eq 2 ] || return 2
     shlibs.isvarname "$2" || return 2
     case $1 in
         ''|*[!0123456789.]*|.*|*.|*.*.*) return 2 ;;
     esac
-    __ext_try sleepbg 'sleep perl python3' "$1" "$2"
+    ext.order "${SHLIBS_CFG_ext_proc_sleepbg-}" 'sleep perl python3' __epb_tools || return 2
+    __ext_try sleepbg "$__epb_tools" "$1" "$2"
     __epb_rc=$?
     [ "$__epb_rc" != 1 ] || __epb_rc=3
     return "$__epb_rc"

@@ -1,0 +1,12 @@
+# ext.system_profiler: system information from system_profiler.
+#
+#   ext.system_profiler.avail        status 0 when system_profiler is available
+#   ext.system_profiler.FIELD [OUTVAR]  a system-information fact (see __aliases__)
+
+shlibs.log "Entered"
+
+shlibs.import ext.system_profiler.avail
+shlibs.import ext.system_profiler._dmi
+shlibs.aliases ext.system_profiler
+
+shlibs.log "Done"

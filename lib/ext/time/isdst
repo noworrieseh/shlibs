@@ -1,22 +1,26 @@
-shlibs.import ext.try str.isdigit shlibs.isvarname
+shlibs.import ext.try ext.order str.isdigit shlibs.isvarname
 shlibs.import ext.perl.avail ext.perl.isdst ext.python3.avail ext.python3.isdst
+
+shlibs.setting ext.time.isdst 'perl python3' 'the tool order for ext.time.isdst'
 
 # ext.time.isdst [EPOCH [OUTVAR]]   1 when local time at EPOCH is daylight saving time, else 0, by an
 # external tool, in OUTVAR or printed.  An empty or missing EPOCH means the current time.
 #
-# The tools are tried in this order, cheapest first (measured, see time.md): perl, python3.  date has
-# no field for it, so it is not a provider.  A tool that answers ends the search.
+# The tools are tried in the order of the setting ext.time.isdst (SHLIBS_CFG_ext_time_isdst), perl,
+# python3 by default (measured, see time.md).  date has no field for it, so it is not a provider.  A
+# tool that answers ends the search.
 #
-# Status 0; 1 when no tool answered (OUTVAR is then empty and nothing is printed); 2 for a bad EPOCH or
-# OUTVAR name, which costs no process.
+# Status 0; 1 when no tool answered (OUTVAR is then empty and nothing is printed); 2 for a bad EPOCH,
+# setting or OUTVAR name, which costs no process.
 __ext_time_isdst() {
-    local __eti_rc
+    local __eti_rc __eti_tools
     [ $# -le 2 ] || return 2
     [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
     if [ -n "${1:-}" ]; then
         str.isdigit "${1#-}" || return 2
     fi
-    __ext_try isdst 'perl python3' "${1:-}" "${2:-}" && return 0
+    ext.order "${SHLIBS_CFG_ext_time_isdst-}" 'perl python3' __eti_tools || return 2
+    __ext_try isdst "$__eti_tools" "${1:-}" "${2:-}" && return 0
     __eti_rc=$?
     [ "$__eti_rc" = 2 ] || [ -z "${2:-}" ] || eval "$2="
     return "$__eti_rc"
