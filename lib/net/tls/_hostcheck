@@ -2,9 +2,9 @@ shlibs.import data.array.local
 shlibs.import data.bytes.b64dec data.array.slice data.map.ismap data.map.global crypto.asn1.der_read
 shlibs.import crypto.x509.parse crypto.x509.hostmatch
 
-# (internal to lib/net/tls) the host-name check of net.tls.openssl for an openssl whose s_client has no
-# -verify_hostname or -verify_ip (LibreSSL, as macOS's /usr/bin/openssl is).  net.tls.openssl imports
-# this file only then: it loads lib/crypto/x509.
+# (internal to lib/net/tls) the host-name check of net.tls.ext for a client whose s_client has no
+# name-check option (as macOS's system client does).  net.tls.ext imports this file only then: it
+# loads lib/crypto/x509.
 #
 # __net_tls_hostcheck SESSION_FILE HOST   status 0 when the peer certificate in SESSION_FILE (what
 # s_client -sess_out wrote for the same connection: a PEM "SSL SESSION PARAMETERS" block, the DER

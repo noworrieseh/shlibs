@@ -1,6 +1,6 @@
 # ext.tool.gnutls: the external gnutls-cli command as a TLS client.  The option logic of a verified connection
 # (host-name check, CA file, HTTP proxy through ext.tcp.forward) is here; callers use the topic
-# ext.tls, which tries openssl first and this library when openssl cannot answer.
+# ext.tls, which tries its first configured client and this library when that client cannot answer.
 #
 #   ext.tool.gnutls.avail                                   status 0 when gnutls-cli is on PATH
 #   ext.tool.gnutls.exchange REQFILE RESPFILE ERRFILE [options] HOST PORT       one request and reply, waited for

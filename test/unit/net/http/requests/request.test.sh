@@ -62,9 +62,9 @@ test_body_cut_short_and_bad_chunks() {
     net.http.requests.request GET "$(rq_u /informational)" '' r; body; assert_eq 'after hints' "$v"
     net.http.requests.request GET "$(rq_u /no-content)" '' r; g status_code; assert_eq 204 "$v"; g size; assert_eq 0 "$v"
 }
-test_https_openssl_one_connection() {
+test_https_ext_one_connection() {
     need_https && return 0
-    net.http.requests.session S -E openssl -C ca.pem
+    net.http.requests.session S -E ext -C ca.pem
     rq_o session S; net.http.requests.get "$(rq_s /conns)" O r; assert_eq 0 $?; body; assert_eq 1 "$v"
     rq_o session S data z=9; net.http.requests.post "$(rq_s /echo)" O r; body; assert_contains "$v" body=z=9
     rq_o session S; net.http.requests.get "$(rq_s /cookie/set)" O r
@@ -84,6 +84,28 @@ test_https_shell_engine_keeps_the_connection() {
     rq_o session S; net.http.requests.get "$(rq_s /chunked)" O r; body; assert_eq chunked-body "$v"
     rq_o session S; net.http.requests.get "$(rq_s /conns)" O r; body; assert_eq 1 "$v" "one handshake for three requests"
     rq_o session S timeout 1; net.http.requests.get "$(rq_s /)" O r; assert_eq 1 $?; g error_type; assert_eq ValueError "$v" "the shell engine has no time limits: a request it cannot make"
+}
+# an https proxy is a local ext.tcp.forward relay: CONNECT for the shell engine keeps one TLS
+# connection, with the real host as its server name, and ends the relay when the session closes
+test_https_shell_engine_through_proxy() {
+    need_https && return 0
+    rq_connect_proxy || { fail 'no CONNECT proxy fixture'; return; }
+    net.http.requests.session S -E shell -C ca.pem -x "http://127.0.0.1:$RQ_PROXY_PORT"
+    rq_o session S; net.http.requests.get "$(rq_s /)" O r; assert_eq 0 $?
+    body; assert_eq 'hello from bashcurl tests' "$v"
+    rq_o session S; net.http.requests.get "$(rq_s /conns)" O r; assert_eq 0 $?
+    body; assert_eq 1 "$v" "one handshake through the relay"
+    net.http.requests.close S
+    assert_empty "$__net_http_requests_tls_relay" "the relay ends with the connection"
+}
+# a proxy with no relay tool is a reported failure, never a silent move to the ext engine
+test_https_shell_engine_proxy_without_a_relay() {
+    need_https && return 0
+    local SHLIBS_CFG_ext_tcp_forward=bogus
+    rq_o proxy 'http://127.0.0.1:1' verify ca.pem engine shell
+    net.http.requests.get "$(rq_s /)" O r; assert_eq 1 $?
+    g error_type; assert_eq ConnectionError "$v"
+    g error; assert_contains "$v" 'proxy relay'
 }
 # allheaders: every response's status line and headers, redirects included, each block ended by an
 # empty line (curl -D)
@@ -106,17 +128,17 @@ test_verbose_trace() {
     assert_contains "$ERR" '* connected to 127.0.0.1'
     run "net.http.requests.get '$(rq_u /)' '' r"; assert_empty "$ERR" "no trace without -v"
 }
-# -c: a connect time limit.  Over openssl, against a server that accepts and never answers, the
+# -c: a connect time limit.  Over ext, against a server that accepts and never answers, the
 # handshake does not start: ConnectTimeout.  Over plain http it is the connect program's (nc -w)
 test_connect_timeout() {
     rq_need && return 0
     rq_o connect_timeout 3; net.http.requests.get "$(rq_u /)" O r; assert_eq 0 $?; body; assert_eq 'hello from bashcurl tests' "$v"
     have_openssl || return 0
     net_fixture stall || { fail 'no fixture'; return; }
-    rq_o verify false connect_timeout 0.5 engine openssl; net.http.requests.get "https://127.0.0.1:$NET_PORT/" O r; assert_eq 1 $?
+    rq_o verify false connect_timeout 0.5 engine ext; net.http.requests.get "https://127.0.0.1:$NET_PORT/" O r; assert_eq 1 $?
     g error_type; assert_eq ConnectTimeout "$v"
     rq_o verify false connect_timeout 0.5; net.http.requests.get "https://127.0.0.1:$NET_PORT/" O r; assert_eq 1 $?
-    g error_type; assert_eq ValueError "$v" 'the default engine, shell, has no time limits: refused, not moved to openssl'
+    g error_type; assert_eq ValueError "$v" 'the default engine, shell, has no time limits: refused, not moved to ext'
     servers_stop
 }
 # a time limit makes every shell use the helper (net.tcp.tool's program between FIFOs): each one installed

@@ -2,9 +2,9 @@
 
 An HTTP/1.1 client in shell code over lib/net/tcp, from bashcurl's `bash_http.sh`. One file per function,
 for every shell: the transport is `net.tcp.exchange` (http), and for https the shell TLS engine in
-lib/net/tls (`-T shell`, the default where it can run) or `net.tls.openssl` (`-T openssl`). `cmd.curl`
-and `cmd.wget` (lib/cmd) are built on it. It is the client shlibs is migrating away from, to
-net.http.requests (lib/net/http/requests); the parts both use are in lib/net/http (`net.http.url`,
+lib/net/tls (`-T shell`, the default where it can run) or `net.tls.ext` (`-T ext`). It is the
+client shlibs migrated away from: `cmd.curl` and `cmd.wget` (lib/cmd) now use net.http.requests
+(lib/net/http/requests). The parts both clients use are in lib/net/http (`net.http.url`,
 `net.http.date`, `net.http.robots`; lib/net/http/DESIGN.md).
 
 | function | meaning |
@@ -19,7 +19,7 @@ net.http.requests (lib/net/http/requests); the parts both use are in lib/net/htt
 
 `net.http.client.fetch` options: `-X METHOD`, `-H HEADER` (repeatable), `-d DATA`, `-f FILE`, `-u USER:PASS`,
 `-A AGENT`, `-L`, `-M MAXREDIRS`, `-k`, `-C CAFILE`, `-x PROXY`, `-c CONNECT_SECONDS`, `-m MAX_SECONDS`,
-`-b COOKIES|FILE`, `-j JARFILE`, `-T shell|openssl`, `-K` (keep the connection: the shell engine over https), `-v`.
+`-b COOKIES|FILE`, `-j JARFILE`, `-T shell|ext`, `-K` (keep the connection: the shell engine over https), `-v`.
 
 Results, kept until the next call: `HTTP_STATUS`, `HTTP_URL` (after redirects), `HTTP_HEADERS` (array:
 status line, then header lines), `HTTP_ALLHEADERS` (every response's, each followed by an empty
@@ -41,7 +41,7 @@ Status: 0 a response arrived, whatever its HTTP status; 1 none did (`HTTP_ERROR`
   whole chain.
 - **Proxies** come from `net.http.proxy.pick -a`: `-x`, else `$http_proxy`/`$https_proxy`/`$all_proxy`
   (and upper-case forms), with `$no_proxy` exceptions for both, as curl. http goes through as
-  absolute-form requests; https uses CONNECT (openssl `-proxy`).
+  absolute-form requests; https uses CONNECT through `ext.tls` with its configured client.
 - **Cookies**: a `net.http.cookie` jar for each fetch, loaded from the `-b` Netscape file and the `-j` jar
   (when they exist); `-b name=value; ...` goes to the first host only. The cookies servers set are stored
   by RFC 6265's rules (a Domain the host is not in is refused, Expires is honoured: both new with the
@@ -50,20 +50,20 @@ Status: 0 a response arrived, whatever its HTTP status; 1 none did (`HTTP_ERROR`
 - **The TLS engine.** `-T shell` is lib/net/tls; it has no system trust store, so without `-C` or `-k` it
   trusts the bundle `net.tls.cabundle` finds (`$SSL_CERT_FILE`, then the usual system paths), and it does
   not support `-x`, `-c` or `-m`, because lib/net/tls has no time limits; a verified fetch of example.com
-  takes about 5.6 s (lib/net/tls/DESIGN.md). `-T openssl` is `openssl s_client` (lib/net/tcp/DESIGN.md, "Which openssl") with the system's trust
+  takes about 5.6 s (lib/net/tls/DESIGN.md). `-T ext` is `ext.tls` (lib/ext/DESIGN.md) with the external client's trust
   store. With no `-T`, each https request picks: the shell engine when `net.tls.available` (bash, 3.2
   included, zsh and dash/sh with a TCP connector), no proxy applies, there is no `-c` or `-m`, and a CA
-  bundle is given, found or not needed (`-k`); openssl otherwise (`net.tls.engine`). In sh that means the shell engine by
-  default for a plain fetch with a connector, and openssl for a time limit or a proxy. An explicit
+  bundle is given, found or not needed (`-k`); ext otherwise (`net.tls.engine`). In sh that means the shell engine by
+  default for a plain fetch with a connector, and ext for a time limit or a proxy. An explicit
   `-T shell` that cannot do the request fails and says why.
 
 Tests: `test/unit/net/http/client` (the server in `test/support/http_server.py`; the https tests need openssl
 for the server). These run under sh too, including the shell-engine cases when a connector is installed;
-openssl is the other transport. The `sh` performance budgets are in the tests' `case $TEST_SHELL`
+ext is the other transport. The `sh` performance budgets are in the tests' `case $TEST_SHELL`
 branches.
 
 - **Keep-alive is for the bash engine** (`-K`): its handshake costs about 0.5 to 1.7 s and its
-  certificate check up to about 4 s (lib/net/tls/DESIGN.md), against milliseconds for openssl, and a
+  certificate check up to about 4 s (lib/net/tls/DESIGN.md), against milliseconds for ext, and a
   request on a kept connection tens of milliseconds. The kept connection is keyed by host, port, CA and
   `-k`; it is replaced when the server answers `Connection: close`, and once, for a method other
   than POST or PATCH, when the server closed it while it was idle. Each new connection's certificate
@@ -72,14 +72,14 @@ branches.
   signature checked. This is `net.tls.check` with the module's CHECKS map, which lasts as long as the
   shell and is keyed by CA bundle and chain: a chain that passed with one `-C` is checked in full again
   with another.
-  openssl and plain http still send `Connection: close` (one `s_client` or `/dev/tcp` per request).
+  ext and plain http still send `Connection: close` (one helper connection or `/dev/tcp` per request).
 
-## Crawling (`net.http.client.crawl`, for `wget -r` and `--mirror`)
+## Crawling (`net.http.client.crawl`, the older `wget -r` and `--mirror` adapter)
 
 `net.http.client.crawl [OPTIONS] URL [-- FETCH_OPTION...]` is `net.http.crawl` (lib/net/http/DESIGN.md:
 the walk, wget's layout, `-N`, robots.txt) with a fetcher that runs `net.http.client.fetch -K` and the
 FETCH_OPTIONs, and puts the results in `HTTP_CRAWL_SAVED`, `HTTP_CRAWL_KEPT`, `HTTP_CRAWL_ERRORS`,
-`HTTP_CRAWL_FAILED` and the array `HTTP_CRAWL_FAILURES`, which `cmd.wget` turns into wget's statuses.
+`HTTP_CRAWL_FAILED` and the array `HTTP_CRAWL_FAILURES`, which callers can turn into wget's statuses.
 robots.txt is read for `-A`'s agent, else Wget's. With the shell engine every fetch uses one connection,
 and the files that arrive while its certificate check is pending are moved into place after
 `net.http.client.verify` passes. The crawl tests' site, over loopback with a P-256 test CA: about 2 s

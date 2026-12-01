@@ -19,10 +19,11 @@ shlibs.import net.http.cookie.load net.http.cookie.set net.http.header.load data
 #                 none): ConnectTimeout when it runs out.  Like -t, it rules out the shell TLS engine and
 #                 the shell's own sockets (see request)
 #   -M N          follow at most N redirects (max_redirects=, default 30)
-#   -E ENGINE     TLS engine: shell (lib/net/tls, TLS 1.3 in shell code, bash and zsh: no proxies or
-#                 time limits; without -C or -k it trusts net.tls.cabundle's bundle; its certificate check
-#                 is paid once per connection) or openssl (openssl s_client).  Default: shell; a request
-#                 it cannot do (a proxy, a time limit) is refused, not moved to openssl
+#   -E ENGINE     TLS engine: shell (lib/net/tls, TLS 1.3 in shell code, bash, zsh and sh: no time
+#                 limits; an https proxy uses a local relay; without -C or -k it trusts net.tls.cabundle's
+#                 bundle; its certificate check
+#                 is paid once per connection) or ext (ext.tls).  Default: shell; a request it
+#                 cannot do (a time limit) is refused, not moved to ext
 #   -n            ignore $http_proxy, $https_proxy, $no_proxy ... (trust_env=False);  -N  use them (default)
 #   -b COOKIES    cookies sent to every host: "name=value; ..." or the name of a map (cookies=); or a
 #                 Netscape cookie file (curl -b FILE: a readable file, and no "=" in the name), loaded
@@ -87,7 +88,7 @@ __net_http_requests_session() {
             v) data.map.set "$__nrq_se_name" verbose 1 ;;
             V) data.map.set "$__nrq_se_name" verbose 0 ;;
             M) case $OPTARG in ''|*[!0123456789]*) __nrq_se_bad=1; break ;; esac; data.map.set "$__nrq_se_name" max_redirects "$OPTARG" ;;
-            E) case $OPTARG in openssl|shell) data.map.set "$__nrq_se_name" engine "$OPTARG" ;; *) __nrq_se_bad=1; break ;; esac ;;
+            E) case $OPTARG in ext|shell) data.map.set "$__nrq_se_name" engine "$OPTARG" ;; *) __nrq_se_bad=1; break ;; esac ;;
             n) data.map.set "$__nrq_se_name" trust_env 0 ;;
             N) data.map.set "$__nrq_se_name" trust_env 1 ;;
             b)

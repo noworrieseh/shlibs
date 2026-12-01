@@ -1,19 +1,19 @@
 shlibs.import net.tcp.helper.open ext.tls.avail ext.tls.connect
 
-# net.tls.opensslopen [-k] [-C CAFILE] [-x PROXY_HOST:PORT] HOST PORT PREFIX HANDLEVAR   a kept TLS
-# connection to HOST:PORT through openssl s_client -quiet, run as a helper (net.tcp.helper.open:
+# net.tls.extopen [-k] [-C CAFILE] [-x PROXY_HOST:PORT] HOST PORT PREFIX HANDLEVAR   a kept TLS
+# connection to HOST:PORT through ext.tls, run as a helper (net.tcp.helper.open:
 # HANDLEVAR gets "RFD WFD PID PREFIX"; write requests on WFD, read responses on RFD, end it with
 # net.tcp.helper.close).  The server name is sent (not for an IPv4 address); the certificate is
-# checked by openssl (-verify_return_error, and -verify_hostname or -verify_ip) against its trust
+# checked by the external client against its trust
 # store or CAFILE, unless -k; -x connects through an HTTP proxy (CONNECT).  The handshake happens
-# when the first request is written: a failed connect or check shows as no response, with openssl's
-# reasons in PREFIX.err.  s_client has no connect time limit: net.tls.handshakewatch is one.  Status
-# 1 when openssl is not installed or the helper cannot start, 2 for bad arguments, 3 when the
-# certificate is to be checked and this s_client cannot check the host name (LibreSSL's, as macOS's
-# /usr/bin/openssl is, has no -verify_hostname or -verify_ip): a kept connection is refused rather
-# than left with its name unchecked.  net.tls.openssl is the one-request form, which checks the
-# name itself on LibreSSL.
-__net_tls_opensslopen() {
+# when the first request is written: a failed connect or check shows as no response, with the client's
+# reasons in PREFIX.err.  An external client has no connect time limit: net.tls.handshakewatch is one.
+# Status
+# 1 when no external TLS client is installed or the helper cannot start, 2 for bad arguments, 3
+# when the certificate is to be checked and this client cannot check the host name (as macOS's system
+# client does): a kept connection is refused rather than left with its name unchecked.  net.tls.ext
+# is the one-request form, which checks the name itself in shell code.
+__net_tls_extopen() {
     local __ntoo_oi=$OPTIND __ntoo_o __ntoo_k=0 __ntoo_ca= __ntoo_x= __ntoo_h __ntoo_p __ntoo_d __ntoo_v
     OPTIND=1
     while getopts ":kC:x:" __ntoo_o; do

@@ -1,4 +1,4 @@
-# import: net.tls.opensslopen
+# import: net.tls.extopen
 # import: net.tcp.helper
 # import: net.tcp.write
 # import: fs.file.tmpdir
@@ -12,7 +12,7 @@ req() { printf 'GET %s HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n
 test_kept_connection() {
     need && return 0
     TMPDIR=$TEST_DIR; fs.file.tmpdir o d
-    net.tls.opensslopen -C ca.pem localhost "$HTTPS_PORT" "$d/s" H; assert_eq 0 $?
+    net.tls.extopen -C ca.pem localhost "$HTTPS_PORT" "$d/s" H; assert_eq 0 $?
     read -r R W P X <<EOT
 $H
 EOT
@@ -22,7 +22,7 @@ EOT
 test_bad_certificate_gives_nothing() {
     need && return 0
     TMPDIR=$TEST_DIR; fs.file.tmpdir o d
-    net.tls.opensslopen -C other.pem localhost "$HTTPS_PORT" "$d/s" H
+    net.tls.extopen -C other.pem localhost "$HTTPS_PORT" "$d/s" H
     read -r R W P X <<EOT
 $H
 EOT
@@ -31,11 +31,11 @@ EOT
     assert_eq '' "$l" "no response"
     assert_contains "$(cat "$d/s.err")" 'verif'
 }
-test_bad() { assert_rc 2 'net.tls.opensslopen h 1 p'; assert_rc 2 'net.tls.opensslopen -q h 1 p H'; }
+test_bad() { assert_rc 2 'net.tls.extopen h 1 p'; assert_rc 2 'net.tls.extopen -q h 1 p H'; }
 
 test_perf() {
     command -v openssl >/dev/null 2>&1 || return 0
     TMPDIR=$TEST_DIR; fs.file.tmpdir o d
-    assert_perf 80000 3 "net.tls.opensslopen -k 127.0.0.1 1 '$d/p' H; net.tcp.helper.close \"\$H\"" 'a helper started and ended'
+    assert_perf 80000 3 "net.tls.extopen -k 127.0.0.1 1 '$d/p' H; net.tcp.helper.close \"\$H\"" 'a helper started and ended'
     H=
 }

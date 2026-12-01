@@ -2,7 +2,7 @@
 # The TLS 1.3 session behind net.tls.open, net.tls.exchange, net.tls.verify, net.tls.close and net.tls.isopen (and
 # net.tls.fetch): see session.bash (bash 3.2 and later), session.zsh and session.sh (dash/sh).  This
 # default file is used by the other shells, where the engine does not run: the functions fail with status
-# 2 (net.tls.close does nothing, net.tls.isopen is false).  Use the openssl transport there.
+# 2 (net.tls.close does nothing, net.tls.isopen is false).  Use the ext transport there.
 __net_tls_stub() { TLS_ERROR='the shell TLS engine is not available in this shell'; return 2; }
 __net_tls_open() { __net_tls_stub; }
 __net_tls_exchange() { __net_tls_stub; }

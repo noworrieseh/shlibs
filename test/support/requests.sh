@@ -1,9 +1,10 @@
-# (not a test) helpers for the lib/net/http/requests tests; they use python3 (and openssl for https), and
+# (not a test) helpers for the lib/net/http/requests tests; they use python3 (and an external TLS client for https), and
 # the tests skip without them.
 #
 #   rq_server             start test/support/requests_server.py (keep-alive), port in RQ_PORT
 #   rq_https_server       the same over TLS 1.3 (skipped where python3 has no TLS 1.3) with the test CA's leaf
 #                         (make_certs: ca.pem), port in RQ_TLS_PORT
+#   rq_connect_proxy      a one-CONNECT proxy for HTTPS, port in RQ_PROXY_PORT
 #   rq_stop               stop them (call it from teardown)
 #   rq_need               status 0 (and the test is skipped) when python3 is missing: `rq_need && return 0`
 #   RQ_NL                 a newline
@@ -42,9 +43,28 @@ rq_https_server() {
     fi
     make_certs && __rq_start "$TEST_DIR/rqs.port" RQ_TLS_PID RQ_TLS_PORT --tls leaf.pem leaf.key
 }
+# rq_connect_proxy         start a one-CONNECT proxy, port in RQ_PROXY_PORT (for shell TLS through
+#                         ext.tcp.forward); the HTTPS server must already be running
+rq_connect_proxy() {
+    rm -f "$TEST_DIR/rqp.port"
+    python3 -u "$TEST_ROOT/test/support/net_fixture.py" connect_proxy "$TEST_DIR/rqp.port" >/dev/null 2>&1 &
+    RQ_PROXY_PID=$!
+    t_track "$!"
+    __rq_n=0
+    while [ "$__rq_n" -lt 200 ]; do
+        if [ -s "$TEST_DIR/rqp.port" ]; then
+            RQ_PROXY_PORT=$(head -1 "$TEST_DIR/rqp.port")
+            return 0
+        fi
+        sleep 0.02
+        __rq_n=$((__rq_n + 1))
+    done
+    return 1
+}
 rq_stop() {
     [ -z "${RQ_PID:-}" ] || { kill "$RQ_PID" 2>/dev/null; wait "$RQ_PID" 2>/dev/null; RQ_PID=; }
     [ -z "${RQ_TLS_PID:-}" ] || { kill "$RQ_TLS_PID" 2>/dev/null; wait "$RQ_TLS_PID" 2>/dev/null; RQ_TLS_PID=; }
+    [ -z "${RQ_PROXY_PID:-}" ] || { kill "$RQ_PROXY_PID" 2>/dev/null; wait "$RQ_PROXY_PID" 2>/dev/null; RQ_PROXY_PID=; }
     return 0
 }
 rq_need() { net_have_python && return 1; skip_on "$TEST_SHELL" "python3 is needed for the test server"; return 0; }

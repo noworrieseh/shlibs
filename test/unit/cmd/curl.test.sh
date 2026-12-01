@@ -225,12 +225,12 @@ test_each_connect_program() {
 
 # ---- https ------------------------------------------------------------------
 # Each test runs with every engine the shell has (engines): the shell TLS engine (lib/net/tls, bash
-# with 3.2 included, zsh and dash/sh) and openssl (every shell), and once with no --tls, the default.
+# with 3.2 included, zsh and dash/sh) and ext (the external TLS client, every shell), and once with no --tls, the default.
 # The server is test/support/http_server.py over TLS 1.3, which closes
 # without a TLS close_notify, with the test CA's leaf for localhost and 127.0.0.1 (make_certs); a
 # second server has a leaf for another name, other.test (other_server).
 shell_tls() { case $TEST_SHELL in bash|bash3|zsh|sh) return 0 ;; *) return 1 ;; esac; }
-engines() { if shell_tls; then echo 'shell openssl'; else echo openssl; fi; }
+engines() { if shell_tls; then echo 'shell ext'; else echo ext; fi; }
 need_https() {
     have_openssl || { skip_on "$TEST_SHELL" "openssl is needed for the test server"; return 0; }
     net_have_python || { skip_on "$TEST_SHELL" "python3 is needed for the test server"; return 0; }
@@ -297,6 +297,15 @@ test_https_ca_bundle_from_the_environment() {
     CURL_CA_BUNDLE=/nonexistent; run "cmd.curl '$(s /final)'"; unset CURL_CA_BUNDLE
     assert_eq 77 "$RC"; assert_contains "$ERR" 'cannot read the CA bundle /nonexistent'
 }
+# HTTPS --proxy: the shell engine relays CONNECT through ext.tcp.forward, as an external client does
+# itself, so a proxy no longer needs --tls ext
+test_https_shell_engine_through_proxy() {
+    shell_tls || return 0
+    need_https && return 0
+    net_fixture connect_proxy || { fail 'no CONNECT proxy fixture'; return; }
+    run "cmd.curl -sS --cacert ca.pem --proxy 'http://127.0.0.1:$NET_PORT' '$(s /final)'"
+    assert_eq 0 "$RC" "$ERR"; assert_eq final "$OUTL"
+}
 # redirects, -w, -i, -I, -D, -f, -o, a POST, a cookie and a jar over HTTPS
 test_https_requests() {
     need_https && return 0
@@ -314,23 +323,23 @@ test_https_requests() {
         run "cmd.curl --tls $e --cacert ca.pem '$(s /chunked)'"; assert_eq chunked-body "$OUTL" "$e: chunked"
     done
 }
-# time limits: openssl keeps them (curl's 28 when one runs out); the shell engine has none, so the
+# time limits: ext keeps them (curl's 28 when one runs out); the shell engine has none, so the
 # default, the shell engine, refuses them (43), as --tls shell does
 test_https_time_limits() {
     need_https && return 0
-    run "cmd.curl --tls openssl --connect-timeout 3 --max-time 5 --cacert ca.pem '$(s /final)'"; assert_eq 0 "$RC" "$ERR"; assert_eq final "$OUTL"
-    run "cmd.curl --tls openssl --max-time 0.2 --cacert ca.pem '$(s /delay)'"; assert_eq 28 "$RC"; assert_contains "$ERR" 'no response within 0.2 seconds'
-    run "cmd.curl --connect-timeout 3 --max-time 5 --cacert ca.pem '$(s /final)'"; assert_eq 43 "$RC" "the default engine, shell: time limits need --tls openssl"
+    run "cmd.curl --tls ext --connect-timeout 3 --max-time 5 --cacert ca.pem '$(s /final)'"; assert_eq 0 "$RC" "$ERR"; assert_eq final "$OUTL"
+    run "cmd.curl --tls ext --max-time 0.2 --cacert ca.pem '$(s /delay)'"; assert_eq 28 "$RC"; assert_contains "$ERR" 'no response within 0.2 seconds'
+    run "cmd.curl --connect-timeout 3 --max-time 5 --cacert ca.pem '$(s /final)'"; assert_eq 43 "$RC" "the default engine, shell: time limits need --tls ext"
     assert_contains "$ERR" 'timeouts are not supported by the shell TLS engine'
     if shell_tls; then
         run "cmd.curl --tls shell --max-time 5 --cacert ca.pem '$(s /final)'"; assert_eq 43 "$RC" 'a request the client cannot make'; assert_contains "$ERR" 'timeouts are not supported by the shell TLS engine'
     fi
 }
-# a connect time limit over openssl, against a server that accepts and never answers: curl's 28
+# a connect time limit over ext, against a server that accepts and never answers: curl's 28
 test_https_connect_timeout() {
     net_have_python && have_openssl || { skip_on "$TEST_SHELL" "openssl and python3 are needed" && return 0; }
     net_fixture stall || { fail 'no fixture'; return; }
-    run "cmd.curl -k --tls openssl --connect-timeout 0.5 'https://127.0.0.1:$NET_PORT/'"
+    run "cmd.curl -k --tls ext --connect-timeout 0.5 'https://127.0.0.1:$NET_PORT/'"
     assert_eq 28 "$RC"; assert_contains "$ERR" 'timed out after 0.5 seconds'
 }
 test_https_refused() {
@@ -338,33 +347,33 @@ test_https_refused() {
         run "cmd.curl -sS -k --tls $e https://127.0.0.1:1/"; assert_eq 7 "$RC" "$e"; assert_contains "$ERR" 'failed to connect to 127.0.0.1:1' "$e"
     done
 }
-# macOS's /usr/bin/openssl is LibreSSL: its s_client has no -verify_hostname, so a kept connection
-# (net.tls.opensslopen, which net.http.requests uses) cannot check the certificate's host name.  It is
+# macOS's system TLS client is LibreSSL: it has no -verify_hostname, so a kept connection
+# (net.tls.extopen, which net.http.requests uses) cannot check the certificate's host name.  It is
 # refused (curl's 35) rather than left unchecked; -k, which checks nothing, still works.
 test_https_libressl() {
     case $(/usr/bin/openssl version 2>/dev/null) in LibreSSL*) ;; *) skip_on "$TEST_SHELL" "/usr/bin/openssl is not LibreSSL" && return 0 ;; esac
     need_https && return 0
     __t_path=$PATH; PATH=/usr/bin:$PATH
-    run "cmd.curl -sS --tls openssl --cacert ca.pem '$(s /final)'"; set -- "$RC" "$ERR"
-    run "cmd.curl -sS --tls openssl -k '$(s /final)'"; set -- "$@" "$RC" "$OUTL"
+    run "cmd.curl -sS --tls ext --cacert ca.pem '$(s /final)'"; set -- "$RC" "$ERR"
+    run "cmd.curl -sS --tls ext -k '$(s /final)'"; set -- "$@" "$RC" "$OUTL"
     PATH=$__t_path
     assert_eq 35 "$1" 'refused'; assert_contains "$2" 'cannot check the host name'
     assert_eq 0 "$3" '-k'; assert_eq final "$4"
 }
-# no openssl: https needs it where the shell engine does not run (sh), or when asked for; elsewhere
+# no ext TLS client: https needs one where the shell engine does not run (sh), or when asked for; elsewhere
 # the default is the shell engine.  PATH is a directory of everything in /usr/bin but openssl, and /bin
-test_https_without_openssl() {
+test_https_without_ext() {
     need_https && return 0
     mkdir nossl && ln -s /usr/bin/* nossl/ 2>/dev/null; rm -f nossl/openssl
     __t_path=$PATH; PATH=$PWD/nossl:/bin
-    run "cmd.curl -sS --tls openssl -k '$(s /final)'"; set -- "$RC" "$ERR"
+    run "cmd.curl -sS --tls ext -k '$(s /final)'"; set -- "$RC" "$ERR"
     run "cmd.curl -sS --cacert ca.pem '$(s /final)'"; set -- "$@" "$RC" "$ERR" "$OUTL"
     PATH=$__t_path
-    assert_eq 4 "$1" "--tls openssl: curl's 4, not built in"; assert_contains "$2" 'openssl is required for https'
+    assert_eq 4 "$1" "--tls ext: curl's 4, not built in"; assert_contains "$2" 'the ext TLS engine is required for https'
     if shell_tls; then
         assert_eq 0 "$3" "the default, the shell engine: $4"; assert_eq final "$5"
     else
-        assert_eq 4 "$3" "the default, openssl"; assert_contains "$4" 'openssl is required for https'
+        assert_eq 4 "$3" "the default, ext"; assert_contains "$4" 'the ext TLS engine is required for https'
     fi
 }
 test_https_shell_engine_elsewhere() {

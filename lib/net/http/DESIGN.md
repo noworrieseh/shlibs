@@ -13,13 +13,13 @@ The HTTP library: two clients and the parts they share. Nothing here depends on 
 | `net.http.date` | HTTP dates: `format` (epoch seconds to IMF-fixdate), `parse` (any of the three forms to epoch seconds) | `lib/net/http/date/DESIGN.md` |
 | `net.http.robots` | robots.txt: `parse` (the rules for a user agent), `allow` (whether they allow a path) | `lib/net/http/robots/DESIGN.md` |
 | `net.http.crawl` | wget `-r` for any client: the walk, with a fetcher function making the requests (below) | here |
-| `net.http.client` | the curl-style client: `fetch`, `get`, `crawl`, results in `HTTP_*`; `cmd.wget` uses it | `lib/net/http/client/DESIGN.md` |
-| `net.http.requests` | the client designed after Python's requests: sessions that keep their connections, request options and responses as maps; `cmd.curl` uses it | `lib/net/http/requests/DESIGN.md` |
+| `net.http.client` | the curl-style client: `fetch`, `get`, `crawl`, results in `HTTP_*`; kept for its own callers | `lib/net/http/client/DESIGN.md` |
+| `net.http.requests` | the client designed after Python's requests: sessions that keep their connections, request options and responses as maps; `cmd.curl` and `cmd.wget` use it | `lib/net/http/requests/DESIGN.md` |
 
 Below them, in lib/net/tcp and lib/net/tls: exact reads (`net.tcp.recvfile`), writes that survive a closed
 peer (`net.tcp.write`), connections through a helper program between FIFOs (`net.tcp.helper`), time-limit
 watchdogs (`net.tcp.watchdog`, `net.tls.handshakewatch`), the default TLS engine (`net.tls.engine`), kept
-s_client connections (`net.tls.opensslopen`) and background certificate checks with a chain cache
+external TLS client connections (`net.tls.extopen`) and background certificate checks with a chain cache
 (`net.tls.check`); in lib/io, descriptors (`io.fd`); and in lib/fs, a private directory per process
 (`fs.file.tmpdir`).
 
@@ -34,8 +34,8 @@ helpers that lived beside `net.http.fetch` (`parseurl`, `parseparts`, `resolve`,
 client became `net.http.client.*`, and `net.requests` became `net.http.requests`. No compatibility aliases
 were kept for the old names.
 
-net.http.requests then got what net.http.client has that cmd.curl and cmd.wget use (every response's
-headers, cookie files, a connect time limit, background certificate checks, a `-v` trace, crawling). The
+net.http.requests then got what net.http.client has (every response's headers, cookie files, a connect
+time limit, background certificate checks, a `-v` trace, crawling). The
 third step took the client-neutral parts out of both clients into the packages above, so the two clients
 are now option parsing, their results (`HTTP_*` globals or response maps) and their connection handling
 on top of one implementation of the protocol: one response reader, one cookie jar, one set of redirect
@@ -45,9 +45,10 @@ The fourth step moved `cmd.curl` onto net.http.requests, whose request options b
 keyword arguments; the flag form is gone) with `error_cause` beside `error_type`, so curl maps the
 client's error kinds to its exit statuses instead of reading messages.
 
-Still to do: move `cmd.wget` onto net.http.requests (crawling through `net.http.requests.crawl`), then
-retire net.http.client; LibreSSL's s_client for kept connections (net.tls.opensslopen refuses it when the
-certificate is checked); `net.http.url.parts` still reports its error through `HTTP_ERROR`.
+The fifth step moved `cmd.wget` onto net.http.requests, crawling through `net.http.requests.crawl`.
+
+Still to do: retire net.http.client; A kept connection whose client cannot check the host name (net.tls.extopen refuses
+it when the certificate is checked); `net.http.url.parts` still reports its error through `HTTP_ERROR`.
 
 ## Crawling (`net.http.crawl`)
 

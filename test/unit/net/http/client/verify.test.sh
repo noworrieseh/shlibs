@@ -18,16 +18,16 @@ test_one_connection_then_verified() {
     get -C ca.pem "https://localhost:$HTTPS_PORT/conns"; assert_eq 1 "$(cmd.cat "$HTTP_BODY")" "one connection"
     net.http.client.verify; assert_eq 0 $? "$HTTP_ERROR"; assert_eq 0 "$HTTP_UNVERIFIED"
 }
-# no -T: the shell engine where it can do the request (one kept connection with -K), openssl when the
+# no -T: the shell engine where it can do the request (one kept connection with -K), ext when the
 # request needs what the shell engine lacks (a time limit, a proxy) or the shell cannot run it.  To
 # tell them apart, openssl is a function here that fails with nothing to say: "TLS connection failed"
-# is what openssl gives, "failed to connect to localhost:1" what the shell engine does
+# is what the ext client gives, "failed to connect to localhost:1" what the shell engine does
 fake_openssl() { openssl() { return 1; }; __ext_tool_openssl_caps=; }
 real_openssl() { unset -f openssl; __ext_tool_openssl_caps=; }
 test_default_engine() {
     if ! only_pure; then
         fake_openssl; net.http.client.fetch -k https://localhost:1/; set -- $? "$HTTP_ERROR"; real_openssl
-        assert_eq 1 "$1"; assert_eq 'TLS connection failed' "$2" "openssl where the shell engine cannot run"
+        assert_eq 1 "$1"; assert_eq 'TLS connection failed' "$2" "ext where the shell engine cannot run"
         return 0
     fi
     ka_ready || return 0
@@ -41,8 +41,8 @@ test_default_engine() {
     net.http.client.fetch -k -x http://127.0.0.1:1 https://localhost:1/; set -- "$@" "$HTTP_ERROR"
     real_openssl
     assert_eq 'failed to connect to localhost:1' "$1" "the shell engine"
-    assert_eq 'TLS connection failed' "$2" "a time limit: openssl"
-    assert_eq 'TLS connection failed' "$3" "a proxy: openssl"
+    assert_eq 'TLS connection failed' "$2" "a time limit: ext"
+    assert_eq 'TLS connection failed' "$3" "a proxy: ext"
 }
 test_reconnects_after_close() {
     only_pure || return 0

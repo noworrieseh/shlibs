@@ -7,10 +7,10 @@
 | `net.tls.verify [-s]` | check the chain for SNI against CA_BUNDLE (`crypto.x509.verify_chain`) and the CertificateVerify signature; `-s` the signature only (a chain already checked) |
 | `net.tls.close` | close_notify and close |
 | `net.tls.isopen` | status 0 while a connection is open |
-| `net.tls.engine [-k] [-C CAFILE] [-x] [-t] ENGINEVAR [CAVAR]` | the default engine for an https request: shell when it can do it (no proxy, no time limit, a CA bundle given, found or not needed), else openssl; CAVAR the bundle the shell engine trusts |
+| `net.tls.engine [-k] [-C CAFILE] [-x] [-t] ENGINEVAR [CAVAR]` | the default engine for an https request: shell when it can do it (no proxy, no time limit, a CA bundle given, found or not needed), else ext; CAVAR the bundle the shell engine trusts |
 | `net.tls.check.start [-b] CHECKS CAFILE` / `.wait CHECKS [ERRVAR]` / `.pending CHECKS` / `.kill CHECKS` | check the open connection's certificate, in the background with `-b`, remembering the chains checked in CHECKS (a map the caller made): a known chain costs only `net.tls.verify -s` |
-| `net.tls.opensslopen [-k] [-C CAFILE] [-x PROXY] HOST PORT PREFIX HANDLEVAR` | a kept connection through `openssl s_client -quiet`, as a `net.tcp.helper` connection |
-| `net.tls.handshakewatch HANDLE SECONDS FLAGFILE VAR` | the connect time limit of such a connection: kill it when, at the limit, s_client has shown no sign of a handshake |
+| `net.tls.extopen [-k] [-C CAFILE] [-x PROXY] HOST PORT PREFIX HANDLEVAR` | a kept connection through `ext.tls`, as a `net.tcp.helper` connection |
+| `net.tls.handshakewatch HANDLE SECONDS FLAGFILE VAR` | the connect time limit of such a connection: kill it when, at the limit, the external client has shown no sign of a handshake |
 | `net.tls.fetch HOST PORT SNI REQUEST_FILE RESPONSE_FILE [CA_BUNDLE] [INSECURE]` | one connection: open, the request, everything until the server closes, close, verify; RESPONSE_FILE only when the check passes (the response is streamed to `RESPONSE_FILE.part.PID`, mode 600, and moved into place after the check; every failure removes it) |
 
 Status 0 ok, 1 failure (`TLS_ERROR`), 2 usage, or a shell with no port (the default `session` file has
@@ -25,18 +25,24 @@ shells' own syntax.
 
 It is bashcurl's `tls_bash.sh` (`tb_` became `__net_tls_`, `TB_ERR` `TLS_ERROR`), on lib/net
 (`net.tcp.open`, `net.tcp.recv`, `net.tcp.close`) and lib/crypto. It is "the shell TLS engine": the
-default https engine of `net.http.client.fetch` (`-T shell`), `net.http.requests` (`-E shell`), `cmd.curl` and
-`cmd.wget` (`--tls=shell`) wherever it can do the request; everywhere else https goes through openssl
-(`net.tls.openssl`). Two small functions, which load nothing else, serve that choice:
+default https engine of `net.http.requests` (`-E shell`, as used by `cmd.curl` and `cmd.wget`), and what
+`net.http.client.fetch` chooses where it can do the request; that older client uses ext
+(`net.tls.ext`) elsewhere. With no `--tls`, both commands use the shell engine: an https proxy is
+a local `ext.tcp.forward` relay for it, while a time limit still needs `--tls ext`. Two small
+functions, which load nothing else, serve that choice:
 `net.tls.available` (status 0 in bash and zsh, and in sh with a TCP connector;
 `available.bash`, `available.zsh`, `available.sh`, and a default that says no) and
 `net.tls.cabundle VAR [FILE...]` (the first readable CA bundle: each FILE,
 `$SSL_CERT_FILE`, then the usual system paths), since the engine has no trust store of its own.
-`net.tls.openssl` is the openssl transport (lib/net/tcp/DESIGN.md, "Which openssl"); `_hostcheck` is its
-host-name check for an s_client without `-verify_hostname` (LibreSSL), on lib/crypto/x509. In sh,
+`net.tls.ext` is the external TLS transport (lib/net/tcp/DESIGN.md, "Which external client"); `_hostcheck` is its
+host-name check for a client without a name-check option, on lib/crypto/x509. In sh,
 `available.sh` says yes when a connector in `ext.tcp.connect` is installed (or the one named by
-`net.tcp.tool`, which replaces that order for the check): the engine itself never calls openssl or a
-connector directly, it uses `net.tcp.open`; only the test servers use openssl.
+`net.tcp.tool`, which replaces that order for the check): the engine itself never calls an external TLS client or a
+connector directly, it uses `net.tcp.open`; only the test servers use openssl. The external
+transport's implementation is `__net_tls_extengine`, with `SHLIBS_ALIAS` pointing `net.tls.ext` at
+it: `__net_tls_ext` is already the ClientHello extension helper in the session files, and importing
+the transport must not overwrite it (in zsh that sent a ClientHello the server rejected with a TLS
+alert before ServerHello).
 
 Supported: TLS 1.3 only, the `TLS_AES_128_GCM_SHA256` cipher suite, the X25519 key share, SNI, and the
 server's ECDSA or RSA signatures; HTTP/1.1 keep-alive through `net.tls.exchange`. No session resumption,
@@ -68,8 +74,8 @@ P-256 and P-384, RSA-PSS and RSA PKCS#1 with SHA-256.
   keeps what the check needs; `net.http.client.fetch -K` runs `net.tls.verify` in a background subshell (on another
   core: it is CPU work) while requests go on, and `net.http.client.verify` waits for it. A subshell gets a copy
   of the session; `__net_tls_detach` closes its copy of the socket first, so the parent's close is the
-  only one. Nothing from the connection is to be trusted before the check passes: `net.http.client.crawl`
-  stages the files and moves them into place after it.
+  only one. Nothing from the connection is to be trusted before the check passes: both crawlers stage
+  the files and move them into place after it.
 - **CertificateVerify is signed over the SHA-256 transcript hash for every scheme.** RFC 8446 4.4.3:
   the signed content holds Transcript-Hash, the cipher suite's hash (SHA-256: the client offers only
   TLS_AES_128_GCM_SHA256); the signature scheme only says how that content is hashed and signed. The
@@ -114,17 +120,16 @@ net.http.client and net.http.requests used to have their own copies of these:
   `__net_tls_detach`, writes "STATUS\nMESSAGE" to a file in `fs.file.tmpdir shlibs-tls`, and is listed
   in CHECKS's `jobs` ("PID FILE" per line) until `wait`. The engine is imported on the first `start`, not
   when the file loads (it is large).
-- **`opensslopen`** passes `-verify_hostname`/`-verify_ip`, which LibreSSL's s_client lacks; net.tls.openssl
-  (one request) has the LibreSSL checks, this kept form needs OpenSSL's s_client first in PATH. With a
-  certificate to check and an s_client without `-verify_hostname` (probed with `s_client -help` when a
-  connection opens) it returns 3 rather than open a connection whose host name goes unchecked;
+- **`extopen`** needs a client that checks the host name itself: with a certificate to check and a
+  client that cannot (probed when a connection opens, `s_client -help` for openssl), it returns 3
+  rather than open a connection whose host name goes unchecked;
   net.http.requests reports that as an `SSLError` (cmd.curl's 35). `-k` connections are not affected.
-- **No option logic here.** net.tls.openssl and net.tls.opensslopen call `ext.tls.exchange`, `ext.tls.exchangebg`
+- **No option logic here.** net.tls.ext and net.tls.extopen call `ext.tls.exchange`, `ext.tls.exchangebg`
   and `ext.tls.connect` with `-k`, `-C`, `-x` and (one request only) `-s SESSFILE`; `ext.tool.openssl` knows the
   `s_client` options (`-verify 10`, `-verify_return_error`, `-verify_hostname` or `-verify_ip`, `-CAfile`,
-  `-proxy`, `-ignore_unexpected_eof`) and probes `s_client -help` once per shell (`__ext_tool_openssl_caps`).  An
-  s_client that cannot check the host name gets `-sess_out SESSFILE`; net.tls.openssl runs `_hostcheck` on
-  the saved session when the file exists.  `ext.tls.connect` returns 1 for that s_client (opensslopen's status 3).
+  `-proxy`, `-ignore_unexpected_eof`) and probes `s_client -help` once per shell (`__ext_tool_openssl_caps`).
+  A client that cannot check the host name gets `-sess_out SESSFILE`; net.tls.ext runs `_hostcheck` on
+  the saved session when the file exists.  `ext.tls.connect` returns 1 for that s_client (extopen's status 3).
   In the default client order (`SHLIBS_CFG_ext_tls='openssl gnutls'`, or `shlibs.set ext.tls ...`), `ext.tls` falls
   through from openssl to `ext.tool.gnutls` when openssl is absent or declines; setting `ext.tls=gnutls` pins gnutls
   for every `ext.tls` call.  gnutls-cli checks the name itself (so it removes SESSFILE without writing one),
@@ -132,7 +137,7 @@ net.http.client and net.http.requests used to have their own copies of these:
   `SHLIBS_CFG_ext_tcp_forward`).  The error and watchdog patterns accept both clients' messages.
 - **`handshakewatch`** (`ext.tls.watch`) looks for `depth=`, `verify return:` or `verify error:` on s_client's stderr,
   or `Certificate type:` / `Handshake was completed` / `Fatal error` in gnutls-cli's log, the signs
-  net.tls.openssl's `-c` watches for; its process is ended with `net.tcp.watchdog.stop`.
+  net.tls.ext's `-c` watches for; its process is ended with `net.tcp.watchdog.stop`.
 
 ## bash 3.2
 

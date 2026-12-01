@@ -4,7 +4,7 @@ shlibs.import ext.proc.sleepbg
 
 # net.tcp.deadline SECONDS [OUTVAR]   the moment SECONDS (a decimal such as 2.5) from now, in
 # milliseconds since the epoch, in OUTVAR or printed: the absolute deadline that net.tcp.exchange,
-# net.tls.openssl and net.tcp.capture take with -d, so that one time limit can cover several steps (an
+# net.tls.ext and net.tcp.capture take with -d, so that one time limit can cover several steps (an
 # HTTP fetch and its redirects).  An empty SECONDS, or 0, gives 0, meaning "no deadline".  Status 2
 # for a SECONDS that is not a number or a bad OUTVAR name.
 #

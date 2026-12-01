@@ -47,7 +47,7 @@ set file times) and `mktemp -d` outside zsh (no shell can make a directory witho
 | `cmd.gnustat [--var VAR] [-L] -c FMT \| --format=FMT \| --printf=FMT FILE...` | GNU syntax everywhere. Native: the real stat. Elsewhere: `%a %A %f %F %s %b %B %o %u %U %g %G %h %i %d %n %N %X %Y %Z %W %%` | as bsdstat | |
 | `cmd.shlibs [OPTIONS] COMMAND` | the `shlibs` tool (`list`, `info`, `add`, `remove`, `help`, `clean`, `export SOURCE SHELL FILE`, `-c SCRIPT`), parsed with docopt. `export` is `shlibs.export` (lib/shlibs/DESIGN.md, "Standalone scripts"). `-c` runs SCRIPT with `eval` after importing every `lib.func` it names, because an alias made by `shlibs.import` on a line is too late for the rest of that line (`shlibs -c 'shlibs.import sys; sys.arch.name'`) | one file | |
 | `cmd.curl [OPTIONS] URL` | a small curl on `net.http.requests`: `-X -H -d --data-raw --data-binary --data-urlencode -o -O -D -w -i -I -L -u -A -k --cacert -b -c --proxy --connect-timeout --max-time --tls -f -s -S -v`, parsed with docopt (below) | one file | |
-| `cmd.wget [OPTIONS] URL` | a small wget on `net.http.client.fetch`: `-O -P -q -S -U --header --no-check-certificate --ca-certificate -T --max-time --max-redirect --proxy --tls -N`; recursive and mirroring on `net.http.client.crawl`: `-r -l -m -np -nH --cut-dirs -e robots=off`, parsed with docopt (below) | one file | |
+| `cmd.wget [OPTIONS] URL` | a small wget on `net.http.requests`: `-O -P -q -S -U --header --no-check-certificate --ca-certificate -T --max-time --max-redirect --proxy --tls -N`; recursive and mirroring on `net.http.requests.crawl`: `-r -l -m -np -nH --cut-dirs -e robots=off`, parsed with docopt (below) | one file | |
 
 Status 0 ok; 1 as the command has it (a FILE that cannot be read, no match, nothing created); 2 a bad or
 unsupported option or argument. A FILE that cannot be read does not stop the others, as with the commands.
@@ -55,15 +55,15 @@ unsupported option or argument. A FILE that cannot be read does not stop the oth
 curl 8.7.1): 2 a usage error (an unknown option, a missing or blank value, a time limit that is not a
 non-negative number, no URL), 26 a data file it cannot read (`-d @f`), then by net.http.requests'
 `error_type` and `error_cause`: 1 an unsupported protocol (`InvalidSchema`), 3 a bad URL, 4 no TLS
-engine (no openssl, or no shell engine in this shell), 6 a host that does not resolve (`resolve`, where
+engine (no ext TLS client, or no shell engine in this shell), 6 a host that does not resolve (`resolve`, where
 something says so), 7 no connection, 28 a time limit, 35 a TLS handshake that failed, 43 a value the
 client refuses that curl would send (a header with a line break, a method with whitespace), 47 too many
 redirects, 52 an empty reply, 56 a failure while receiving, 60 a certificate that does not verify, 77 a
 CA bundle that cannot be read (only when https needs it), 22 for `-f` and a status of 400 or more, 23
 for output it cannot write. `wget`'s: 3 a file that could not be written, 4 a network failure, 5 a
 certificate that could not be verified, 7 a malformed response, 8 an HTTP error, and with `-r`/`-m` the
-lowest of those, as wget does; it tells the kind of failure from net.http.client's `HTTP_ERROR` messages
-(`net.http.client.crawl` keeps them in `HTTP_CRAWL_FAILURES`).
+lowest of those, as wget does; it tells the kind of failure from the response map's `error`, `error_type`
+and `error_cause` (net.http.requests), or from the `failures` lines of net.http.crawl's result map.
 
 ## BSD and GNU differences followed
 
@@ -114,17 +114,17 @@ name, the same on every system and with no process in zsh, use `fs.file.statfiel
 - **`curl` and `wget` keep no state between calls**, as the binaries they emulate: `cmd.curl` and
   `cmd.wget` are wrappers that declare every variable of the call `local` (the helpers see them through
   the shells' dynamic scope), make the docopt maps (`__cmd_curl_args`, `_TYPE`, `_NAMES`) and their
-  arrays (wget's `-H` headers, curl's body bytes, curl's formats and request options) with
-  `data.map.local`/`data.array.local`, run `__cmd_curl_main`/`__cmd_wget_main`, and undeclare them before
-  returning, because those are globals in bash 3.2 and sh. curl's response map and its session (made
-  only for `-b FILE` or `-c`) are released and closed before it returns. What remains after a wget call
-  is net.http.client's own state (its `HTTP_*` results), not wget's. The usage text (`__cmd_curl_doc`) is a
+  arrays (wget's `-H` headers and session options, curl's body bytes, curl's formats and request
+  options) with `data.map.local`/`data.array.local`, run `__cmd_curl_main`/`__cmd_wget_main`, and
+  undeclare them before returning, because those are globals in bash 3.2 and sh. The response map and
+  any session (curl's for `-b FILE` or `-c`, wget's crawl's) are released and closed before the call
+  returns, as is wget's crawl-result map. The usage text (`__cmd_curl_doc`, `__cmd_wget_doc`) is a
   constant read when the file is sourced. `test_no_state_between_calls` checks it.
 - **`curl` is an adapter on `net.http.requests`.** It knows curl's options and the client's documented
   option keys (lib/net/http/requests/request), nothing of the client's internals:
   - **Formats** (`__cmd_curl_formats`, docopt.validation): only what the curl binary checks while it
     reads its options, so `cmd.curl` refuses nothing curl accepts: blank values (`-X ''`, `-o ''`, `-D ''`;
-    `-w ''` is allowed), time limits (`unumber`), `--tls` (`enum:shell|openssl`), the data files of `-d @f`,
+    `-w ''` is allowed), time limits (`unumber`), `--tls` (`enum:shell|ext`), the data files of `-d @f`,
     `--data-binary @f` and `--data-urlencode n@f` (`fn:` checks; status 3 becomes curl's 26), and
     pathnames for `--cacert`, `-b` (`'glob:*=*' file`: a cookie string, or a file read when it exists)
     and `-c`. A CA bundle is opened only when https needs it (77 then), an output file only when it is
@@ -167,25 +167,26 @@ name, the same on every system and with no process in zsh, use `fs.file.statfiel
   other letter is status 2. `--header` and `-e` are lists. An `-l` given with `-m` wins wherever it is
   (in wget the later one wins). New with docopt: attached values (`-Ofile`), bundles (`-qO file`),
   options after the URL, unique long-option prefixes.
-- **`--tls ENGINE`** in `curl` is net.http.requests' `engine`, in `wget` `net.http.client.fetch -T`: `shell` (lib/net/tls, in bash 3.2
-  included, zsh and dash/sh) or `openssl`. With no `--tls`, curl uses the shell engine (net.http.requests'
-  default), which has no proxies or time limits: `--proxy`, `--max-time` or `--connect-timeout` over
-  https need `--tls openssl` (otherwise 43). wget's net.http.client.fetch picks per request: the shell
-  engine where it can do it (including sh with a TCP connector), openssl otherwise
-  (lib/net/http/client/DESIGN.md). Without `--cacert`, `curl` takes `$CURL_CA_BUNDLE` as the CA bundle with either engine, as curl does
-  (an unreadable one is an error); the shell engine has no trust store, so without either the bundle
-  comes from `net.tls.cabundle` (`$SSL_CERT_FILE`, then the usual places), and openssl uses its own. `wget --tls=shell` with no
-  bundle anywhere is status 2; the old name `bash` is gone (status 2, unsupported TLS engine).
+- **`--tls ENGINE`** in both commands is net.http.requests' `engine`: `shell` (lib/net/tls, in bash 3.2
+  included, zsh and dash/sh) or `ext`. With no `--tls`, both use the shell engine. An https proxy
+  is passed to `ext.tls`'s CONNECT with that engine, and a local `ext.tcp.forward` relay (HTTP CONNECT)
+  with the shell engine; a time limit is not possible for the shell engine, so `--max-time` or
+  `--connect-timeout` with https needs `--tls ext` (otherwise curl 43, wget 1). Plain http through a proxy works with
+  either engine.
+  Without `--cacert`/`--ca-certificate`, requests takes `$REQUESTS_CA_BUNDLE` or `$CURL_CA_BUNDLE` as
+  the CA bundle with either engine; the shell engine has no trust store, so without either the bundle
+  comes from `net.tls.cabundle` (`$SSL_CERT_FILE`, then the usual places), and ext uses the external client's own.
+  The old name `bash` is gone (status 2, unsupported TLS engine).
 - **`curl` and `wget` in /bin/sh** need external programs, as lib/net does there: `nc`, `ncat` or `socat`
-  (the setting `net.tcp.tool`) for the TCP stream; `openssl` is only needed for `-T openssl` or the
+  (the setting `net.tcp.tool`) for the TCP stream; an external TLS client is only needed for `-T ext` or the
   test server, not for the shell TLS engine. lib/net/tcp/DESIGN.md, "What /bin/sh needs".
 - **dash details in the front ends.** `cmd.shlibs` uses `[ $# -gt 0 ]` rather than `(( $# ))`: dash has
   no arithmetic command and would try to run the count as a command. Writes to a destination that may
   not exist (`-o`, `-D`, `-c`, wget's `-O`) run in a subshell with `2>/dev/null` *before* `>FILE`, so
   dash reports a status instead of ending the script. The loader compares a link with the real
   `shlibs` script by file identity (`-ef`), so `ln -s shlibs wc` dispatches to `cmd.wc` in dash too.
-- **`curl` and `wget` are thin**: all HTTP work is lib/net/http/requests' (curl) or lib/net/http/client's (wget). `wget -r` and `-m` only map their options
-  onto `net.http.client.crawl` (see lib/net/http/client/DESIGN.md); `-O` and `-S` are refused with them. A saved file gets
+- **`curl` and `wget` are thin**: all HTTP work is lib/net/http/requests'. `wget -r` and `-m` only map their options
+  onto `net.http.requests.crawl` (see lib/net/http/requests/DESIGN.md); `-O` and `-S` are refused with them. A saved file gets
   the server's `Last-Modified` time, with or without `-N`, as wget does.
 
 Tests: `test/unit/cmd` (the links in `shlibs.test.sh`; `head`, `tail`, `grep` and `stat` share the fixtures

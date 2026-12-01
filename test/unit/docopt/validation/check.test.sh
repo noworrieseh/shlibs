@@ -17,7 +17,7 @@ Options:
 setup() {
     data.map.global S
     docopt.validation.add S --max-time unumber
-    docopt.validation.add S --tls 'enum:shell|openssl'
+    docopt.validation.add S --tls 'enum:shell|ext'
     docopt.validation.add S --cookie 'glob:*=*' file
     docopt.validation.add S --output outfile
     docopt.validation.add S --input infile
@@ -36,7 +36,7 @@ parse() { docopt.parse --var A "$DOC" "$@"; }
 
 test_valid_values() {
     : > in.txt
-    parse -m 2.5 -t openssl -b 'a=1' -o out.txt -i in.txt -d x -d @in.txt -X GET -v in.txt
+    parse -m 2.5 -t ext -b 'a=1' -o out.txt -i in.txt -d x -d @in.txt -X GET -v in.txt
     for k in --max-time --tls --cookie --output --input --data --request --verbose '<file>'; do
         docopt.validation.check S A "$k" msg; assert_eq 0 $? "$k: $msg"
     done
@@ -48,7 +48,7 @@ test_a_value_that_does_not_match_is_1() {
     parse -m -1
     docopt.validation.check S A --max-time msg; assert_eq 1 $? 'negative'
     parse -t gnutls
-    docopt.validation.check S A --tls msg; assert_eq 1 $?; assert_eq 'expected one of shell, openssl: gnutls' "$msg"
+    docopt.validation.check S A --tls msg; assert_eq 1 $?; assert_eq 'expected one of shell, ext: gnutls' "$msg"
     parse -X ''
     docopt.validation.check S A --request msg; assert_eq 1 $?; assert_eq 'blank argument where content is expected' "$msg"
 }

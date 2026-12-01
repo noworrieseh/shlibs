@@ -2,10 +2,10 @@ shlibs.import net.tcp.sleepsecs str.isdigit
 shlibs.import ext.fs.remove
 shlibs.import ext.tls.watch
 
-# net.tls.handshakewatch HANDLE SECONDS FLAGFILE VAR   the connect time limit of an s_client connection
-# (net.tls.opensslopen), which has none of its own: a background process looks at its stderr
-# (PREFIX.err) after SECONDS, and when it shows no sign of a handshake (a "depth=", "verify return:"
-# or "verify error:" line, what net.tls.openssl -c watches for) it creates FLAGFILE and kills the
+# net.tls.handshakewatch HANDLE SECONDS FLAGFILE VAR   the connect time limit of an external-client
+# connection (net.tls.extopen), which has none of its own: a background process looks at the client's
+# output (PREFIX.err for s_client) after SECONDS, and when it shows no sign of a handshake (a "depth=", "verify return:"
+# or "verify error:" line, what net.tls.ext -c watches for) it creates FLAGFILE and kills the
 # helper.  VAR gets its handle (as net.tcp.watchdog.start's); net.tcp.watchdog.stop ends it once the
 # response is in.  Status 0; 2
 # for bad arguments.

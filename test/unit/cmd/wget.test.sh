@@ -28,8 +28,8 @@ test_no_state_between_calls() {
     for v in __cmd_wget_url __cmd_wget_agent __cmd_wget_n __cmd_wget_i __cmd_wget_h __cmd_wget_rc; do
         eval "[ -z \"\${$v+x}\" ]" || fail "$v is still set"
     done
-    for m in __cmd_wget_args __cmd_wget_args_TYPE; do run "data.map.ismap $m"; assert_ne 0 "$RC" "$m is gone"; done
-    for a in __cmd_wget_hdrs __cmd_wget_args_NAMES; do run "data.array.isarray $a"; assert_ne 0 "$RC" "$a is gone"; done
+    for m in __cmd_wget_args __cmd_wget_args_TYPE __cmd_wget_opts __cmd_wget_res; do run "data.map.ismap $m"; assert_ne 0 "$RC" "$m is gone"; done
+    for a in __cmd_wget_hdrs __cmd_wget_args_NAMES __cmd_wget_so; do run "data.array.isarray $a"; assert_ne 0 "$RC" "$a is gone"; done
 }
 test_help_and_version() { run "cmd.wget --help"; assert_eq 0 "$RC"; assert_contains "$OUT" 'Usage: cmd.wget'; run "cmd.wget --version"; assert_contains "$OUT" 'cmd.wget 1.0'; }
 # a header or user agent holding a carriage return or a newline is refused before anything is sent
@@ -55,7 +55,7 @@ test_directory_prefix() { need && return 0; cmd.wget -q -P a/b/c "$(u /final)"; 
 test_redirects() {
     need && return 0
     cmd.wget -q "$(u /redirect)"; assert_eq final "$(cat final)"
-    run "cmd.wget --max-redirect=2 '$(u /redirect/loop)'"; assert_eq 1 "$RC"; assert_contains "$ERR" 'too many redirects'
+    run "cmd.wget --max-redirect=2 '$(u /redirect/loop)'"; assert_eq 1 "$RC"; assert_contains "$ERR" 'exceeded 2 redirects'   # net.http.requests' message
 }
 test_http_error_status() { need && return 0; run "cmd.wget '$(u /status/404)'"; assert_eq 8 "$RC"; assert_eq 'not found' "$(cat 404)"; }
 test_quiet_and_server_response() {
@@ -129,7 +129,7 @@ test_argument_validation() {
 # -T and --max-time: /delay answers after 0.5 s
 test_timeouts() {
     need && return 0
-    run "cmd.wget --max-time=0.2 '$(u /delay)'"; assert_eq 4 "$RC"; assert_contains "$ERR" 'maximum time exceeded'
+    run "cmd.wget --max-time=0.2 '$(u /delay)'"; assert_eq 4 "$RC"; assert_contains "$ERR" 'no response within 0.2 seconds'   # net.http.requests' message
     cmd.wget -q -T 3 --max-time 5 "$(u /delay)"; assert_eq 0 $?; assert_eq delayed "$(cat delay)"
     run "cmd.wget --timeout=x http://a/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'nonnegative numbers'
     run "cmd.wget --max-time=-1 http://a/"; assert_eq 2 "$RC"
@@ -147,7 +147,7 @@ test_robots_on() {
     case $(files out) in *private*) fail 'robots.txt was not obeyed' ;; esac
     assert_contains "$(files out)" 'robots.txt'
 }
-# HTTPS with the openssl engine (secondary to the shell engine, below): --ca-certificate, a wrong CA, --no-check-certificate
+# HTTPS with the ext engine (secondary to the shell engine, below): --ca-certificate, a wrong CA, --no-check-certificate
 need_https() {
     have_openssl || { skip_on "$TEST_SHELL" "openssl is needed for the test server"; return 0; }
     net_have_python || { skip_on "$TEST_SHELL" "python3 is needed for the test server"; return 0; }
@@ -157,13 +157,13 @@ need_https() {
 }
 s() { printf 'https://localhost:%s%s' "$HTTPS_PORT" "$1"; }
 # test/support/http_server.py closes without a TLS close_notify (OpenSSL 3's s_client called that an
-# error until net.tls.openssl passed -ignore_unexpected_eof)
-test_https_openssl() {
+# error until net.tls.ext passed -ignore_unexpected_eof)
+test_https_ext() {
     need_https && return 0
-    cmd.wget -q --tls=openssl --ca-certificate=ca.pem -O a "$(s /final)"; assert_eq 0 $?; assert_eq final "$(cat a)"
-    run "cmd.wget -q --tls openssl --ca-certificate other.pem -O b '$(s /final)'"; assert_eq 5 "$RC" "a CA that did not sign the server's certificate"
-    cmd.wget -q --tls=openssl --no-check-certificate -O c "$(s /final)"; assert_eq 0 $?; assert_eq final "$(cat c)"
-    cmd.wget -q --tls=openssl -O d "$(s /final)"; assert_eq 5 $? "--tls=openssl, no CA bundle: the system's, which does not have the test CA"
+    cmd.wget -q --tls=ext --ca-certificate=ca.pem -O a "$(s /final)"; assert_eq 0 $?; assert_eq final "$(cat a)"
+    run "cmd.wget -q --tls ext --ca-certificate other.pem -O b '$(s /final)'"; assert_eq 5 "$RC" "a CA that did not sign the server's certificate"
+    cmd.wget -q --tls=ext --no-check-certificate -O c "$(s /final)"; assert_eq 0 $?; assert_eq final "$(cat c)"
+    cmd.wget -q --tls=ext -O d "$(s /final)"; assert_eq 5 $? "--tls=ext, no CA bundle: the system's, which does not have the test CA"
 }
 # --tls=shell (lib/net/tls, TLS 1.3 in shell code): the main HTTPS engine, and the default where it runs.
 # It runs in bash (3.2 included), zsh and dash/sh; the other shells say so.  One server and one set of
@@ -172,7 +172,7 @@ shell_tls() { case $TEST_SHELL in bash|bash3|zsh|sh) return 0 ;; *) return 1 ;; 
 test_shell_tls_other_shells() {
     shell_tls && return 0
     run "cmd.wget --tls=shell --no-check-certificate https://localhost:1/"
-    assert_eq 1 "$RC"; assert_contains "$ERR" 'the shell TLS engine is not available in this shell'
+    assert_eq 4 "$RC" "no TLS engine: a network failure"; assert_contains "$ERR" 'the shell TLS engine is not available in this shell'
 }
 test_shell_tls_ca_certificate() {
     shell_tls || return 0
@@ -204,7 +204,7 @@ test_shell_tls_single_document() {
     assert_eq 0 "$RC"; assert_contains "$ERR" 'not modified on server'
     run "cmd.wget -q --tls=shell --ca-certificate=ca.pem '$(s /status/404)'"; assert_eq 8 "$RC"
 }
-# -m over HTTPS: wget passes the engine and the CA bundle on to net.http.client.crawl
+# -m over HTTPS: wget passes the engine and the CA bundle on to net.http.requests.crawl
 test_shell_tls_mirror() {
     shell_tls || return 0
     need_https && return 0
@@ -212,6 +212,17 @@ test_shell_tls_mirror() {
     assert_eq 0 "$RC"; assert_eq 'deep.html deeper.txt index.html robots.txt ' "$(files out)"
     run "cmd.wget -q -m -np --tls=shell --ca-certificate=other.pem -P bad '$(s /site/sub/)'"
     assert_eq 5 "$RC" "the wrong CA"
+}
+
+# HTTPS --proxy: the shell engine relays CONNECT through ext.tcp.forward, as an external client does
+# itself, so a proxy no longer needs --tls ext
+test_shell_tls_through_proxy() {
+    shell_tls || return 0
+    need_https && return 0
+    net_fixture connect_proxy || { fail 'no CONNECT proxy fixture'; return; }
+    cmd.wget -q --ca-certificate=ca.pem --proxy="http://127.0.0.1:$NET_PORT" -O a "$(s /final)"
+    assert_eq 0 $?
+    assert_eq final "$(cat a)"
 }
 
 # wget's statuses: 3 a file that cannot be written, 4 a network failure, 7 a malformed response, 1
@@ -231,6 +242,25 @@ test_exit_statuses() {
     run "cmd.wget -q '$(u /malformed-status)'"; assert_eq 7 "$RC" "a malformed status line"
     run "cmd.wget -q '$(u /bad-chunk)'"; assert_eq 7 "$RC" "a malformed chunked body"
     run "cmd.wget -q -r -l 1 -np -P /nonexistent/dir '$(u /site/)'"; assert_eq 3 "$RC" "-r: nothing can be saved, and a 404 (8): 3 wins"
+}
+# the HTTPS tests below are skipped where python3 has no TLS 1.3; check the error-kind mapping here too
+test_error_kind_statuses() {
+    __cmd_wget_status SSLError verify 'certificate has expired'; assert_eq 5 "$__cmd_wget_code"
+    __cmd_wget_status SSLError '' 'the shell TLS engine found no CA bundle: give a CA file (-C) or -k'; assert_eq 5 "$__cmd_wget_code"
+    __cmd_wget_status SSLError handshake 'malformed ServerHello'; assert_eq 4 "$__cmd_wget_code" 'a handshake error is a network failure'
+    __cmd_wget_status ConnectionError recv 'malformed response: bad status line'; assert_eq 7 "$__cmd_wget_code"
+    __cmd_wget_status ConnectionError connect 'failed to connect to 127.0.0.1:1'; assert_eq 4 "$__cmd_wget_code"
+    __cmd_wget_status Timeout '' 'no response within 0.2 seconds from 127.0.0.1:1'; assert_eq 4 "$__cmd_wget_code"
+    __cmd_wget_status OSError cafile 'cannot read the CA bundle x'; assert_eq 5 "$__cmd_wget_code"
+    __cmd_wget_status InvalidURL '' 'invalid URL: nope'; assert_eq 1 "$__cmd_wget_code"
+    __cmd_wget_status TooManyRedirects '' 'exceeded 2 redirects'; assert_eq 1 "$__cmd_wget_code"
+    unset __cmd_wget_code __cmd_wget_lc
+}
+# the shell engine is the default: an HTTPS proxy uses ext.tcp.forward, but a time limit still needs
+# --tls ext, as in curl
+test_https_time_limit_needs_ext() {
+    run "cmd.wget --max-time=0.2 https://example.invalid/"
+    assert_eq 1 "$RC"; assert_contains "$ERR" 'timeouts are not supported by the shell TLS engine'
 }
 # a crawl with a 404 and a certificate failure: 5 beats 8 (the lowest wins)
 test_shell_tls_mirror_status_precedence() {

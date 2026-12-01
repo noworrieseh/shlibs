@@ -18,10 +18,22 @@ shlibs.import ext.fs.remove ext.fs.move
 # NAME__hdr (its headers: a net.http.header map), NAME__ck (its cookie jar: a net.http.cookie jar) and
 # NAME__tls (its certificate checks: net.tls.check's CHECKS).
 # A request without -s runs on a session of its own, closed before it returns, as requests.get()
-# does.  The one global is __net_http_requests_tls_owner: lib/net/tls has a single connection for the
-# whole shell, and this says which session's connection it is, so another session never sends on it.
+# does.  The globals are __net_http_requests_tls_owner: lib/net/tls has a single connection for the
+# whole shell, and this says which session's connection it is, so another session never sends on it;
+# and __net_http_requests_tls_relay: the ext.tcp.forward process doing CONNECT for that connection.
 
 __net_http_requests_tls_owner=${__net_http_requests_tls_owner-}
+__net_http_requests_tls_relay=${__net_http_requests_tls_relay-}
+
+# __net_http_requests_tlsrelay_stop   end the local proxy relay of the current shell TLS connection.
+# It belongs to the connection, so it is stopped wherever that connection is dropped or replaced.
+__net_http_requests_tlsrelay_stop() {
+    if [ -n "$__net_http_requests_tls_relay" ]; then
+        kill "$__net_http_requests_tls_relay" 2>/dev/null
+        wait "$__net_http_requests_tls_relay" 2>/dev/null
+    fi
+    __net_http_requests_tls_relay=
+}
 
 __net_http_requests_newsession() {
     data.map.global "$1" || return 1
@@ -38,7 +50,7 @@ __net_http_requests_newsession() {
     data.map.set "$1" error ''           # why net.http.requests.verify failed
     data.map.set "$1" max_redirects 30
     data.map.set "$1" trust_env 1
-    data.map.set "$1" engine shell         # the shell TLS engine; openssl only when asked for (-E, engine)
+    data.map.set "$1" engine shell         # the shell TLS engine; ext only when asked for (-E, engine)
     data.map.set "$1" auth ''
     data.map.set "$1" proxy_http ''
     data.map.set "$1" proxy_https ''
@@ -54,7 +66,13 @@ __net_http_requests_newsession() {
 __net_http_requests_dropconn() {
     local __nrq_dc_f
     case $3 in
-        tls\ *) [ "$__net_http_requests_tls_owner" != "$1|$2" ] || { __net_http_requests_conn_close "$3"; __net_http_requests_tls_owner=; } ;;
+        tls\ *)
+            if [ "$__net_http_requests_tls_owner" = "$1|$2" ]; then
+                __net_http_requests_conn_close "$3"
+                __net_http_requests_tlsrelay_stop
+                __net_http_requests_tls_owner=
+            fi
+            ;;
         *)
             __net_http_requests_conn_close "$3"
             data.map.get "$1" _free __nrq_dc_f
@@ -100,7 +118,7 @@ __NRQ_EOF__
 # __net_http_requests_fail RESP TYPE MESSAGE [CAUSE]   record why a request failed: requests' exception
 # name (ConnectionError, Timeout, ConnectTimeout, SSLError, TooManyRedirects, InvalidURL, InvalidSchema,
 # InvalidProxyURL, InvalidHeader, ValueError, TypeError, OSError), the message, and the finer cause
-# one exception covers (resolve, connect, unavailable, empty, recv, handshake, verify, cafile); status 1
+# one exception covers (resolve, connect, unavailable, proxy, empty, recv, handshake, verify, cafile); status 1
 __net_http_requests_fail() {
     data.map.set "$1" error_type "$2"
     data.map.set "$1" error "$3"
@@ -147,47 +165,72 @@ __NRQ_EOF__
     return 0
 }
 
-# __net_http_requests_tlsopen SESSION KEY HOST PORT VERIFY CONNVAR ERRTYPEVAR ERRVAR   a connection through
-# the shell TLS engine (lib/net/tls, imported here on first use, so its functions are called
-# by their __net_tls_ names).  Its certificate is checked once per connection with net.tls.check.start
-# on the session's CHECKS (SESSION__tls): before the first request, or with the session's -B in the
-# background (net.http.requests.verify waits for it); a chain the session has checked already costs
-# only its signature.
+# __net_http_requests_tlsopen SESSION KEY HOST PORT VERIFY PROXY CONNVAR ERRTYPEVAR ERRVAR   a
+# connection through the shell TLS engine (lib/net/tls, imported here on first use, so its functions
+# are called by their __net_tls_ names).  PROXY is host:port of an HTTP proxy: the engine has no
+# CONNECT of its own, so ext.tcp.forward (imported only when needed) starts a local relay and the TLS
+# handshake goes to that port with HOST as its server name.  The relay is owned by this connection and
+# ends with it.  Its certificate is checked once per connection with net.tls.check.start on the
+# session's CHECKS (SESSION__tls): before the first request, or with the session's -B in the background
+# (net.http.requests.verify waits for it); a chain the session has checked already costs only its
+# signature.
 __net_http_requests_tlsopen() {
     local __nrq_to_ca= __nrq_to_k=0 __nrq_to_bg
+    local __nrq_to_proxy=$6 __nrq_to_pid= __nrq_to_rport= __nrq_to_host=$3 __nrq_to_port=$4
     if ! net.tls.available; then
-        eval "$7=ConnectionError $8='the shell TLS engine is not available in this shell'"
+        eval "$8=ConnectionError $9='the shell TLS engine is not available in this shell'"
         __nrq_x_cause=unavailable          # (a local of __net_http_requests_exchange, its caller)
         return 1
     fi
     shlibs.import net.tls 2>/dev/null
     case $5 in
         0) __nrq_to_k=1 ;;
-        1) eval "$7=SSLError $8='the shell TLS engine found no CA bundle: give a CA file (-C) or -k'"; return 1 ;;
+        1) eval "$8=SSLError $9='the shell TLS engine found no CA bundle: give a CA file (-C) or -k'"; return 1 ;;
         *) __nrq_to_ca=$5 ;;
     esac
-    [ -z "$__net_http_requests_tls_owner" ] || __net_tls_close
-    __net_http_requests_tls_owner=
-    if ! __net_tls_open "$3" "$4" "$3" "$__nrq_to_ca" "$__nrq_to_k" 2>/dev/null; then
-        eval "$7=ConnectionError $8=\"\${TLS_ERROR:-TLS connection to \$3:\$4 failed}\""
+    if [ -n "$__nrq_to_proxy" ]; then
+        shlibs.import ext.tcp.forward || {
+            eval "$8=ConnectionError $9='ext.tcp.forward is needed for a proxy with the shell TLS engine'"
+            __nrq_x_cause=proxy
+            return 1
+        }
+        if ! __ext_tcp_forward -x "$__nrq_to_proxy" "$3" "$4" __nrq_to_pid __nrq_to_rport; then
+            eval "$8=ConnectionError $9=\"could not start a proxy relay through \$__nrq_to_proxy (ext.tcp.forward: socat, ncat or python3)\""
+            __nrq_x_cause=proxy
+            return 1
+        fi
+        __nrq_to_host=127.0.0.1 __nrq_to_port=$__nrq_to_rport
+    fi
+    # lib/net/tls has one connection: end the old one (and its relay) before opening another
+    [ -z "$__net_http_requests_tls_owner" ] || { __net_tls_close; __net_http_requests_tls_owner=; }
+    __net_http_requests_tlsrelay_stop
+    if ! __net_tls_open "$__nrq_to_host" "$__nrq_to_port" "$3" "$__nrq_to_ca" "$__nrq_to_k" 2>/dev/null; then
+        if [ -n "$__nrq_to_pid" ]; then
+            kill "$__nrq_to_pid" 2>/dev/null
+            wait "$__nrq_to_pid" 2>/dev/null
+        fi
+        eval "$8=ConnectionError $9=\"\${TLS_ERROR:-TLS connection to \$3:\$4 failed}\""
         return 1
     fi
+    __net_http_requests_tls_relay=$__nrq_to_pid
     if [ "$__nrq_to_k" = 0 ]; then
         data.map.get "$1" background __nrq_to_bg
         if [ "$__nrq_to_bg" = 1 ]; then
             net.tls.check.start -b "${1}__tls" "$__nrq_to_ca" || {
                 __net_tls_close
-                eval "$7=SSLError $8='could not start the certificate check'"
+                __net_http_requests_tlsrelay_stop
+                eval "$8=SSLError $9='could not start the certificate check'"
                 return 1
             }
         elif ! net.tls.check.start "${1}__tls" "$__nrq_to_ca"; then
             __net_tls_close
-            eval "$7=SSLError $8=\"\${TLS_ERROR:-certificate check failed}\""
+            __net_http_requests_tlsrelay_stop
+            eval "$8=SSLError $9=\"\${TLS_ERROR:-certificate check failed}\""
             return 1
         fi
     fi
     __net_http_requests_tls_owner="$1|$2"
-    eval "$6='tls 0 0 0 -'"
+    eval "$7='tls 0 0 0 -'"
 }
 
 # __net_http_requests_exchange SESSION KEY KIND HOST PORT VERIFY TLSPROXY TIMEOUT METHOD HEAD BODY BODYFILE
@@ -220,9 +263,10 @@ __net_http_requests_exchange() {
         if [ -z "$__nrq_x_conn" ]; then
             if [ "$__nrq_x_kind" = tls ]; then
                 __net_http_requests_tlsopen "$__nrq_x_s" "$__nrq_x_key" "$__nrq_x_host" "$__nrq_x_port" "$__nrq_x_ver" \
-                    __nrq_x_conn __nrq_x_et __nrq_x_err || {
+                    "$__nrq_x_tp" __nrq_x_conn __nrq_x_et __nrq_x_err || {
                         case $__nrq_x_cause:$__nrq_x_et in
                             unavailable:*) __nrq_x_d=unavailable ;;
+                            proxy:*) __nrq_x_d=proxy ;;
                             *:SSLError) __nrq_x_d=verify ;;
                             *) __nrq_x_d=connect ;;
                         esac
@@ -253,10 +297,10 @@ __net_http_requests_exchange() {
             fi
             __nrq_x_fresh=1
             [ "$__nrq_x_vb" != 1 ] || printf '* connected to %s:%s (%s)\n' "$__nrq_x_host" "$__nrq_x_port" "${__nrq_x_conn%% *}" >&2
-            # an openssl connection with a connect time limit: a watchdog ends it when, at the limit,
-            # s_client has shown no sign of a handshake (see _conn)
+            # an ext connection with a connect time limit: a watchdog ends it when, at the limit,
+            # the client has shown no sign of a handshake (see _conn)
             case $__nrq_x_ct:$__nrq_x_conn in
-                ?*:openssl\ *) net.tls.handshakewatch "${__nrq_x_conn#* }" "$__nrq_x_ct" "${__nrq_x_conn#* * * * }.connto" __nrq_x_cw ;;
+                ?*:ext\ *) net.tls.handshakewatch "${__nrq_x_conn#* }" "$__nrq_x_ct" "${__nrq_x_conn#* * * * }.connto" __nrq_x_cw ;;
             esac
             data.map.set "$__nrq_x_s" "conn:$__nrq_x_key" "$__nrq_x_conn"
             data.map.get "$__nrq_x_s" conns __nrq_x_list
@@ -327,7 +371,7 @@ __net_http_requests_exchange() {
         fi
         data.map.get "$__nrq_x_resp" got __nrq_x_got
         if [ "$__nrq_x_fresh" = 1 ] && [ "$__nrq_x_got" = 0 ]; then
-            # nothing ever came on a new connection: it did not connect (openssl says why; a helper
+            # nothing ever came on a new connection: it did not connect (the client says why; a helper
             # that gave up after the connect time limit, nc -w, is a ConnectTimeout).  The shell's own
             # socket (kind tcp) had connected already: there, nothing at all is an empty reply.
             __nrq_x_err="failed to connect to $__nrq_x_host:$__nrq_x_port" __nrq_x_cause=connect
@@ -341,7 +385,7 @@ __net_http_requests_exchange() {
                 fi
             fi
             case $__nrq_x_conn in
-                openssl\ *)
+                ext\ *)
                     if [ -s "${__nrq_x_conn#* * * * }.err" ]; then
                         __nrq_x_d=
                         while IFS= read -r __nrq_x_raw; do
@@ -456,8 +500,8 @@ __net_http_requests_main() {
                     str.lower "$__nrq_ov" __nrq_oengine
                     __nrq_oengine_set=1
                     case $__nrq_oengine in
-                        shell|openssl) ;;
-                        *) __nrq_bad="unsupported TLS engine: $__nrq_ov (shell or openssl)" ;;
+                        shell|ext) ;;
+                        *) __nrq_bad="unsupported TLS engine: $__nrq_ov (shell or ext)" ;;
                     esac
                     ;;
                 max_redirects)
@@ -648,15 +692,15 @@ __net_http_requests_main_run() {
             net.http.proxy.pick https "$__nrq_host" "$__nrq_pp" "$__nrq_trust" __nrq_hp ||
                 { __net_http_requests_fail "$__nrq_resp" InvalidProxyURL "only http:// proxies are supported: $__nrq_pp"; return 1; }
             __nrq_target=$__nrq_path __nrq_chost=$__nrq_host __nrq_cport=$__nrq_port __nrq_tproxy=$__nrq_hp
-            # the engine: shell (the default) or openssl, as asked, never chosen for the request: what
-            # the shell engine cannot do (a proxy, a time limit) is refused, not handed to openssl.
+            # the engine: shell (the default) or ext, as asked, never chosen for the request: what
+            # the shell engine still cannot do (a time limit) is refused, not handed to ext.  An https
+            # proxy is a local ext.tcp.forward relay for it (CONNECT), as with an external client's CONNECT.
             # verify=1 (the system's trust store) becomes the bundle net.tls.cabundle finds, for the
             # shell engine, which has no trust store of its own
-            __nrq_kind=openssl
+            __nrq_kind=ext
             if [ "$__nrq_engine" = shell ]; then
                 __nrq_kind=tls
-                [ -z "$__nrq_hp" ] || { __net_http_requests_fail "$__nrq_resp" ValueError 'proxies are not supported by the shell TLS engine (engine openssl has them)'; return 1; }
-                [ -z "$__nrq_to$__nrq_ct" ] || { __net_http_requests_fail "$__nrq_resp" ValueError 'timeouts are not supported by the shell TLS engine (engine openssl has them)'; return 1; }
+                [ -z "$__nrq_to$__nrq_ct" ] || { __net_http_requests_fail "$__nrq_resp" ValueError 'timeouts are not supported by the shell TLS engine (engine ext has them)'; return 1; }
                 [ "$__nrq_ver" != 1 ] || ! net.tls.available || net.tls.cabundle __nrq_ver || :
             fi
         else

@@ -261,7 +261,7 @@ arrays and other syntax dash cannot parse. The sh-specific fixes are in the shar
   stderr redirected first. A failed redirection then gives the documented status instead of ending
   the script (the same rule as `lib/net/http/requests/save.sh`).
 - `curl` and `wget` run both HTTPS engines in sh: the shell TLS engine uses the portable crypto and
-  the TCP FIFO handle, and `openssl s_client` remains the other transport. Plain HTTP needs `nc`,
+  the TCP FIFO handle, and `ext.tls` with an external client remains the other transport. Plain HTTP needs `nc`,
   `ncat` or `socat`.
 
 All `cmd` tests run under `sh`, including the network and shell-TLS cases; the network tests skip
@@ -291,8 +291,8 @@ Most `lib/net` defaults were already POSIX: they use `data.array.*`, `data.map.*
 - `net.tls` is a real shell TLS 1.3 engine in dash too: `session.sh`, `fetch.sh` and `available.sh`
   use the TCP handle and the portable crypto defaults; no openssl call is in the engine. `available.sh`
   says yes when a TCP connector is installed. Plain HTTP, https with `-T shell`, `net.http.requests` and
-  `cmd.curl`/`cmd.wget --tls=shell` all work under sh; `openssl s_client` remains the other https
-  transport.
+  `cmd.curl`/`cmd.wget --tls=shell` all work under sh; `ext.tls` with an external client remains the
+  other https transport.
 - `net.http.requests` uses `net.tcp.open`'s sh handle directly for `tcp` connections (`__net_tcp_sh_open_at`
   with the session's FIFO slot), and still uses its `nc`/`ncat`/`socat` helper for time limits.
   `__net_http_requests_fdready` returns 1 in dash (it cannot tell), so a dropped kept connection is retried

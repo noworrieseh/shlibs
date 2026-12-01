@@ -7,7 +7,6 @@
 
 - `format` always writes RFC 9110's IMF-fixdate, in English and GMT, from `time.partsutc` (no `date`
   process); `parse` reads all three forms RFC 9110 allows a recipient to accept, through `time.epochutc`.
-- Callers: net.http.client.crawl and `cmd.wget` (`-N`, Last-Modified), net.http.requests (cookie
-  `Expires`).
+- Callers: both crawlers and `cmd.wget` (`-N`, Last-Modified), net.http.requests (cookie `Expires`).
 
 Tests: `test/unit/net/http/date`.

@@ -36,9 +36,8 @@ shlibs.import net.http.requests._core
 #   max_redirects    a non-negative integer, over the session's (Session.max_redirects, default 30)
 #   trust_env        true or false, over the session's (Session.trust_env): the environment's proxies
 #                    and CA bundle
-#   engine           shell or openssl, over the session's (default shell).  The shell TLS engine has
-#                    no proxies or time limits: such a request on it is refused (ValueError), not moved
-#                    to openssl
+#   engine           shell or ext, over the session's (default shell).  The shell TLS engine has
+#                    no time limits: such a request on it is refused (ValueError), not moved to ext
 #   output           save the body in this file rather than a temporary one
 #   trace            true: on stderr, "> " the request, "< " each response's status line and headers,
 #                    "* " connections, redirects and reconnects (curl -v)
@@ -57,8 +56,8 @@ shlibs.import net.http.requests._core
 #                 TooManyRedirects, InvalidURL, InvalidSchema, InvalidProxyURL, OSError (requests'
 #                 exceptions); for a refused option or value (status 2) InvalidHeader, ValueError or
 #                 TypeError (an unknown key)
-#   error_cause   the finer reason one exception covers: resolve, connect, unavailable (no openssl, or
-#                 no shell TLS engine in this shell), empty, recv (ConnectionError),
+#   error_cause   the finer reason one exception covers: resolve, connect, unavailable (no ext TLS
+#                 client, or no shell TLS engine in this shell), proxy, empty, recv (ConnectionError),
 #                 handshake, verify (SSLError), cafile (OSError: a CA bundle that cannot be read)
 #   request_method  the method of the last request (a 303 turns POST into GET)
 #

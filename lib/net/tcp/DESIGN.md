@@ -14,11 +14,11 @@ that talks to a server. Adapted from bashcurl's `bash_net.sh`, which was bash-on
 | `net.tcp.exchange [-c CT] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | connect, send the file REQ, save the whole reply in RESP | default `net.tcp.tool`'s program; `.bash` `/dev/tcp` (a coproc worker when there are limits); `.zsh` `ztcp`, or `net.tcp.tool`'s program when there are limits |
 | `net.tcp.recvfile FD COUNT FILE` | append exactly COUNT bytes from FD to FILE, nothing past them (HTTP bodies) | one default: `io.fd.copy FD COUNT GOT >>FILE` (lib/io: `read -n` in bash up to 4 KB, `read -k` in zsh, `dd` 64 KB at a time above and in sh); status 1 unless GOT is COUNT |
 | `net.tcp.write FD TEXT [FILE]` | TEXT, then FILE's bytes, to FD in one subshell that ignores SIGPIPE: a closed peer is status 1, not the end of the script | every shell |
-| `net.tcp.helper.open [-c] PREFIX HANDLEVAR COMMAND...` / `.alive HANDLE` / `.close [-d] HANDLE` | a connection through a helper program (nc, ncat, socat, openssl s_client) between the FIFOs PREFIX.in and PREFIX.out: "RFD WFD PID PREFIX"; `-c` checks that it connected, `close -d` drains and removes the files. net.tcp.open in sh is this | every shell (`io.fd`) |
+| `net.tcp.helper.open [-c] PREFIX HANDLEVAR COMMAND...` / `.alive HANDLE` / `.close [-d] HANDLE` | a connection through a helper program (nc, ncat, socat, an external TLS client) between the FIFOs PREFIX.in and PREFIX.out: "RFD WFD PID PREFIX"; `-c` checks that it connected, `close -d` drains and removes the files. net.tcp.open in sh is this | every shell (`io.fd`) |
 | `net.tcp.watchdog.start PID SECONDS FLAGFILE VAR` / `.stop HANDLE` | after SECONDS, create FLAGFILE and kill PID (a helper's supervisor); VAR gets a handle, "WATCHPID SLEEPPIDFILE" | every shell |
 | `net.tcp.tool [-c SECS] [-H] HOST PORT OUTVAR` | the command that connects (stdin to the connection, the connection to stdout), as quoted words for `eval "set -- $OUTVAR"`; `-H` for a caller that keeps reading after its input ends (prefers a tool that half-closes); `TCP_ERROR` when none is installed | default only: the setting `net.tcp.tool` (below) around `ext.tcp.connect`, which builds the command for `nc`, `ncat` or `socat` |
 | `net.tcp.sleepsecs SECONDS [OUTVAR]` | SECONDS as an operand this system's `sleep` takes: unchanged, or rounded up to whole seconds where `sleep` takes no fractions | default only (one `sleep 0.01`, once per shell) |
-| `net.tls.openssl [-k] [-C CA] [-x PROXY] [-c SECS] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | the same over TLS | default only: `openssl s_client` |
+| `net.tls.ext [-k] [-C CA] [-x PROXY] [-c SECS] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | the same over TLS | default only: `ext.tls` |
 
 Status 0 ok; 1 the network operation failed (ERRVAR, from `-e`, gets the message); 2 bad options,
 arguments, descriptor or name, or a missing connector. In sh, `open` puts an opaque handle in FDVAR
@@ -27,7 +27,7 @@ rather than a number (below); the other `.sh` functions and the shell TLS engine
 Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exceeded`,
 `failed writing TCP request`, `failed while exchanging TCP data`, `socket read failed`, `nc, ncat or socat is required`
 (or `ncat is required` ... when the setting names one),
-`openssl is required for https`, `certificate verification failed: REASON`, `TLS connection failed`.
+`the ext TLS engine is required for https`, `certificate verification failed: REASON`, `TLS connection failed`.
 
 ## Decisions
 
@@ -52,7 +52,7 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   rounded up. Callers run the command with `eval "set -- $CMD"` and `"$@"`, so one rule serves
   `net.tcp.exchange` and net.http.requests' helpers.
 - **What /bin/sh needs**, all outside the shell: one of `nc`, `ncat`, `socat` for plain http and for the
-  shell TLS engine's byte stream (`openssl s_client` remains the other https transport); `cat`, `wc`,
+  shell TLS engine's byte stream (an external TLS client through `ext.tls` remains the other https transport); `cat`, `wc`,
   `dd`, `rm`, `mv`, `mkdir` and `sed` (cmd.cat, cmd.wc, chunked bodies, temporary files, str.rematch),
   `sleep` for time limits, and a clock for millisecond deadlines through `ext.time` (`date +%s%N`, else perl, else python3). Never `/dev/tcp`: the default files do not touch it, and bash in POSIX mode (macOS's
   /bin/sh) does not get the `.bash` ones.
@@ -66,7 +66,7 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   Pass function names (`__cmd_cat`), not aliases: aliases do not expand from `"$@"`.
 - **Shared internal helpers (an allowed exception to calling `__` functions).** `deadline` also
   defines `__net_tcp_now_ms`, `__net_tcp_secs_to_ms`, `__net_tcp_ms_to_secs` and `__net_tcp_limited`,
-  and the other network modules call them directly: `net.tls.openssl` (the watchdog for `-d`),
+  and the other network modules call them directly: `net.tls.ext` (the watchdog for `-d`),
   `net.http.client.fetch`, `cmd.curl` and `cmd.wget` (seconds to milliseconds). They pass results in fixed
   variables and take function names as commands, so they are not public API. A module that uses them
   imports `net.tcp.deadline` (directly, or through `net.http.client`). Rename them only together with those callers.
@@ -81,13 +81,14 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   the bytes already there and prints only COUNT, so a TLS header read swallowed the record behind it and
   the next read waited forever (the dash `net.tls` and `curl`/`wget` hangs, 2026-11). bash and zsh use
   `read`, where a short `read -d ''` means a NUL.
-- **TLS uses openssl.** `net.tls.openssl` passes `-servername` unless HOST is an IPv4 address, and checks
-  the certificate with `-verify 10 -verify_return_error` plus `-verify_hostname` or `-verify_ip` (`-k`
-  turns this off). The request file is s_client's stdin (`<REQ`, no pipe or subshell: it used to be
-  `{ cmd.cat REQ; :; } | openssl ...`); `-quiet` implies `-ign_eof`, so the end of the request does not
-  close the connection before the reply. The shell TLS 1.3 engine is lib/net/tls.
-- **Which openssl.** What `s_client` can do is probed once per shell (`s_client -help`), and the code
-  follows it; tested with OpenSSL 3.3, 3.5, 3.6 and LibreSSL 3.3 (macOS's /usr/bin/openssl):
+- **TLS uses ext.tls.** The external client is given the server name unless HOST is an IPv4 address,
+  and checks the certificate with the client's verification options (`-k` turns this off). The request
+  file is the client's stdin (`<REQ`, no pipe or subshell: it used to be
+  `{ cmd.cat REQ; :; } | openssl ...`); for openssl, `-quiet` implies `-ign_eof`, so the end of the
+  request does not close the connection before the reply. The shell TLS 1.3 engine is lib/net/tls.
+- **Which external client.** The client order is the setting `ext.tls`; each client's options are
+  probed once per shell (`s_client -help` for openssl), and the code follows it; tested with OpenSSL
+  3.3, 3.5, 3.6 and LibreSSL 3.3 (macOS's /usr/bin/openssl):
   - OpenSSL 3 calls a server that closes without close_notify (common, and what test/support/http_server.py
     does) an error after the whole response: `-ignore_unexpected_eof` where it exists. A cut-off body is
     still caught by lib/net/http/client, which checks the response's framing. LibreSSL and OpenSSL 1.1 do not
@@ -98,17 +99,18 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
     certificate in its `[3]` field; `net.tls._hostcheck` (imported only then: it loads lib/crypto/x509)
     parses it with `crypto.x509.parse` and checks it with `crypto.x509.hostmatch`, and RESPONSE_FILE is
     emptied when it does not match. About 60 ms in bash and 250 ms in sh.
-  - **Messages** come from s_client's stderr: its first `verify error:num=N:REASON` (unless `-k`, where
-    s_client reports and goes on) is `certificate verification failed: REASON`; a refused or unreachable
-    host is `failed to connect to H:P`; else `TLS connection failed`.
-  - **`-c`**: s_client has no connect time limit. With `-c`, a watchdog kills it when, at the limit, it has
+  - **Messages** come from the external client's stderr (s_client's first `verify error:num=N:REASON`,
+    unless `-k`, where it reports and goes on, or gnutls-cli's `certificate is NOT trusted`): a
+    verification error is `certificate verification failed: REASON`; a refused or unreachable host is
+    `failed to connect to H:P`; else `TLS connection failed`.
+  - **`-c`**: an external client has no connect time limit. With `-c`, a watchdog kills it when, at the limit, it has
     shown no sign of a handshake (a `depth=`, `verify return:` or `verify error:` line, or data);
     `connection timed out`. `-d` covers the whole exchange, as before.
 
 ## Helper connections (`net.tcp.helper`)
 
 The one implementation of a connection through a program between two FIFOs: net.tcp.open in sh, and
-net.http.requests' `nc` and `openssl` connections (net.tls.opensslopen) are all `net.tcp.helper.open`.
+net.http.requests' `nc` and `ext` connections (net.tls.extopen) are all `net.tcp.helper.open`.
 
 - **The supervisor** is a small `sh` (`$0` `shlibs-tcp-helper`, so test/orphans.sh knows it) that runs
   COMMAND with its stdin and stdout on the FIFOs and its stderr in PREFIX.err, writes COMMAND's pid to

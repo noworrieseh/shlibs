@@ -1,7 +1,7 @@
 shlibs.import ext.fs.mkdir
 # Usage: cmd.wget [options] [--header STRING]... [-e COMMAND]... [-n LETTERS]... [--] [<url>...]
 #
-# Download files with the shlibs HTTP client (lib/net/http/client).  Its status is what wget's would be:
+# Download files with the shlibs HTTP client (lib/net/http/requests).  Its status is what wget's would be:
 # 0 ok, 1 failure, 2 usage error, 3 file I/O error, 4 network failure, 5 certificate verification
 # failure, 7 protocol error, 8 an HTTP status of 400 or more (a single document is still saved).
 #
@@ -19,8 +19,8 @@ shlibs.import ext.fs.mkdir
 #   --max-time SECONDS          Time limit for the whole transfer
 #   --max-redirect NUM          Follow at most NUM redirects [default: 20]
 #   --proxy URL                 Send requests through an HTTP proxy
-#   --tls ENGINE                TLS engine: shell (TLS 1.3 in shell code) or openssl; by default
-#                               shell where it can do the request, openssl otherwise
+#   --tls ENGINE                TLS engine: shell (TLS 1.3 in shell code, the default) or ext;
+#                               a time limit over https needs ext (a proxy works with both)
 #   -N, --timestamping          Only download files newer than the local copy
 #   -r, --recursive             Download recursively (links on the same host)
 #   -l, --level NUM             Maximum recursion depth (5 if not given; inf or 0: no limit)
@@ -33,24 +33,24 @@ shlibs.import ext.fs.mkdir
 #   -h, --help                  Show this help
 #   --version                   Show the version
 #
-# The shell TLS engine uses $SSL_CERT_FILE or a common system CA bundle, unless a CA bundle is
-# given or certificates are not checked.  Without -O, the final URL's last path part is saved in
-# the current directory (index.html for none); with -r, each file is saved as host/path under it.
+# Without --ca-certificate or --no-check-certificate, $REQUESTS_CA_BUNDLE or $CURL_CA_BUNDLE is the
+# CA bundle; without them too, the shell TLS engine uses $SSL_CERT_FILE or a common system CA bundle,
+# and ext the external client's trust store.  Without -O, the final URL's last path part is saved in the
+# current directory (index.html for none); with -r, each file is saved as host/path under it.
 
-shlibs.import net.http.client net.http.url.parts data.array cmd.cat cmd._helpers fs.file.mtime fs.file.setmtime
-shlibs.import net.tls.available net.tls.cabundle
-shlibs.import data.map.get data.map.equals data.map.istrue str.lower
+shlibs.import net.http.requests data.array cmd.cat cmd._helpers
+shlibs.import net.http.url.parts net.http.date.format net.http.date.parse fs.file.mtime fs.file.setmtime
+shlibs.import net.tcp.deadline
+shlibs.import data.map.get data.map.set data.map.equals data.map.istrue data.map.ismap str.lower
 shlibs.import docopt data.map.local data.map.undeclare data.array.local data.array.undeclare
 
-# cmd.wget [OPTIONS] URL   a small wget, on net.http.client.fetch (from bashcurl's bashwget).  Redirects are
-# followed; the body is saved under the final URL's last path part (index.html for none) in the
-# current directory, or where -O and -P say, with the server's Last-Modified time.  With -r or -m it
-# mirrors instead, with net.http.client.crawl: URL and what it links to on the same host, into host/path
-# directories.  Messages go to stderr as "cmd.wget: ..." (a usage error is docopt's message:
-# "docopt: ...").  The status is wget's: 0 ok, 1 another failure, 2 a usage error, 3 a file that could
-# not be written, 4 a network failure (connecting, a time limit, the connection or the TLS handshake),
-# 5 a certificate that could not be verified, 7 a malformed HTTP response, 8 an HTTP status of 400 or more; with -r or -m, of the statuses other than 0 and 1 the
-# lowest wins, as in wget.
+# cmd.wget [OPTIONS] URL   a small wget, on net.http.requests (from bashcurl).  Messages go to stderr
+# as "cmd.wget: ..." (a usage error is docopt's message: "docopt: ...").  Exit statuses are wget's:
+# 2 for a usage error, 3 for a file that could not be written, 4 for a network failure (including a
+# time limit or a TLS handshake that failed), 5 for a certificate that could not be verified, 7 for a
+# malformed HTTP response, 8 for an HTTP status of 400 or more, 1 for anything else; with -r or -m,
+# of the statuses other than 0 and 1 the lowest wins, as in wget.  The kind of failure comes from
+# the response map's error, error_type and error_cause (lib/net/http/requests).
 #
 # The options are parsed by docopt from the usage text below, which is also what --help prints
 # (docopt.read of this file, once, when it is sourced).  docopt.repeat is last here, as in wget: an
@@ -66,28 +66,61 @@ docopt.read "$SHLIBS_LIB/cmd/wget" __cmd_wget_doc
 
 __cmd_wget_usage() { printf '%s\n' "$__cmd_wget_doc"; }
 
-# __cmd_wget_code REASON   wget's status for a failure reason (an HTTP_ERROR, or a message of this file
-# or net.http.client.crawl) in __cmd_wget_code: 5 a certificate that could not be verified, 4 a network
-# failure (a malformed TLS handshake included), 3 a file that could not be written, 7 a malformed HTTP
-# response, 1 anything else.  The reasons are the messages of lib/net/http/client, lib/net/tcp, lib/net/tls and
-# lib/crypto/x509; the order of the patterns matters ("malformed ServerHello" is 4, not 7).
+# __cmd_wget_code REASON   wget's status for a failure reason (a response's error, or a line of
+# net.http.crawl's failures): 5 a certificate that could not be verified, 4 a network failure, 3 a
+# file that could not be written, 7 a malformed HTTP response, 1 anything else.  The order of the
+# patterns matters: a certificate failure is not a malformed response, and a malformed response is
+# not a broken connection even though net.http.requests reports both as ConnectionError.
 __cmd_wget_code() {
     str.lower "$1" __cmd_wget_lc
     case $__cmd_wget_lc in
         *certificate*|*'ca bundle'*|*'pem certificates'*) __cmd_wget_code=5 ;;
-        *'failed to connect'*|*'connection timed out'*|*'maximum time exceeded'*|*'tcp data'*|*'tcp request'*|\
-        *'socket read failed'*|*'empty response'*|*'tls connection'*|*'connection closed'*|*handshake*|\
-        *serverhello*|*clienthello*|*changecipherspec*|*finished*|*'key share'*|*'unsupported cipher'*|\
-        *'unsupported group'*|*'application data'*) __cmd_wget_code=4 ;;
-        *'cannot write'*|*'cannot create directory'*|*'failed writing response output'*) __cmd_wget_code=3 ;;
         *malformed*|*'could not parse the response'*|*'length mismatch'*|*transfer-encoding*|*content-length*|\
         *'bad chunk size'*) __cmd_wget_code=7 ;;
+        *'cannot write'*|*'cannot create directory'*|*'failed writing response output'*) __cmd_wget_code=3 ;;
+        *'failed to connect'*|*'connection timed out'*|*'maximum time exceeded'*|*'no response within'*|\
+        *'timed out after'*|*'empty reply'*|*'empty response'*|*'shell tls engine is not available'*|\
+        *'tls connection'*|*'connection closed'*|*handshake*|*serverhello*|*clienthello*|\
+        *changecipherspec*|*finished*|*'key share'*|*'unsupported cipher'*|*'unsupported group'*|\
+        *'application data'*|*'tcp data'*|*'tcp request'*|*'socket read failed'*|\
+        *'failed writing the request'*) __cmd_wget_code=4 ;;
         *) __cmd_wget_code=1 ;;
+    esac
+}
+
+# __cmd_wget_status ERROR_TYPE ERROR_CAUSE REASON   wget's status for a failed request, in
+# __cmd_wget_code: the error type and cause net.http.requests gives decide, with the reason used for
+# the malformed responses it reports as ConnectionError and for a shell engine without a CA bundle
+# (an SSLError with no cause).
+__cmd_wget_status() {
+    str.lower "$3" __cmd_wget_lc
+    case $1:$2 in
+        SSLError:verify|SSLError:cafile|OSError:cafile) __cmd_wget_code=5 ;;
+        SSLError:*)
+            case $__cmd_wget_lc in
+                *certificate*|*'ca bundle'*|*'pem certificates'*) __cmd_wget_code=5 ;;
+                *) __cmd_wget_code=4 ;;
+            esac ;;
+        ConnectionError:*|ConnectTimeout:*|Timeout:*)
+            case $__cmd_wget_lc in
+                *malformed*|*'could not parse the response'*|*'length mismatch'*|\
+                *transfer-encoding*|*content-length*|*'bad chunk size'*) __cmd_wget_code=7 ;;
+                *) __cmd_wget_code=4 ;;
+            esac ;;
+        InvalidURL:*|InvalidSchema:*|TooManyRedirects:*|InvalidHeader:*|InvalidProxyURL:*|\
+        ValueError:*|TypeError:*) __cmd_wget_code=1 ;;
+        OSError:*) __cmd_wget_code=3 ;;
+        *) __cmd_wget_code "$3" ;;
     esac
 }
 
 __cmd_wget_msg() { [ "$__cmd_wget_quiet" = 1 ] || printf 'cmd.wget: %s\n' "$*" >&2; }
 __cmd_wget_die() { printf 'cmd.wget: %s\n' "$*" >&2; return 2; }
+# finish: release the response of this call (its map and body file), then return STATUS
+__cmd_wget_finish() {
+    ! data.map.ismap __cmd_wget_resp 2>/dev/null || net.http.requests.release __cmd_wget_resp
+    return "$1"
+}
 
 # __cmd_wget_opt KEY OUTVAR   the value of option KEY in OUTVAR (empty when not given); status 2 for
 # an empty value (wget's options need a value)
@@ -129,15 +162,26 @@ __cmd_wget_execute() {
 }
 # -n LETTERS: each letter one option, as in wget
 __cmd_wget_no() {
-    __cmd_wget_nl=$1
-    while [ -n "$__cmd_wget_nl" ]; do
-        case $__cmd_wget_nl in
+    __cmd_wget_letters=$1
+    while [ -n "$__cmd_wget_letters" ]; do
+        case $__cmd_wget_letters in
             H*) __cmd_wget_nh=1 ;;
             p*) __cmd_wget_np=1 ;;
             *) __cmd_wget_die "unsupported option: -n$1"; return ;;
         esac
-        __cmd_wget_nl=${__cmd_wget_nl#?}
+        __cmd_wget_letters=${__cmd_wget_letters#?}
     done
+}
+
+# __cmd_wget_dump   the response's status line and headers, with wget's CRLF, on stderr
+__cmd_wget_dump() {
+    data.map.get __cmd_wget_resp allheaders __cmd_wget_h
+    while IFS= read -r __cmd_wget_l; do
+        printf '%s\r\n' "$__cmd_wget_l" >&2
+    done <<__WGET_RESP_EOF__
+${__cmd_wget_h%"
+"}
+__WGET_RESP_EOF__
 }
 
 __cmd_wget_main() {
@@ -181,7 +225,7 @@ __cmd_wget_main() {
     fi
     case $__cmd_wget_max in *[!0123456789]*) __cmd_wget_die 'max-redirect must be a nonnegative integer'; return ;; esac
     case $__cmd_wget_cut in *[!0123456789]*) __cmd_wget_die 'cut-dirs must be a nonnegative integer'; return ;; esac
-    case $__cmd_wget_engine in ''|openssl|shell) ;; *) __cmd_wget_die "unsupported TLS engine: $__cmd_wget_engine (use shell or openssl)"; return ;; esac
+    case $__cmd_wget_engine in ''|ext|shell) ;; *) __cmd_wget_die "unsupported TLS engine: $__cmd_wget_engine (use shell or ext)"; return ;; esac
     case $__cmd_wget_lv in
         '') ;;
         inf) __cmd_wget_level=0 ;;
@@ -202,31 +246,50 @@ __cmd_wget_main() {
     for __cmd_wget_v in "$__cmd_wget_ct" "$__cmd_wget_mt"; do
         [ -z "$__cmd_wget_v" ] || __net_tcp_secs_to_ms "$__cmd_wget_v" || { __cmd_wget_die 'timeouts must be nonnegative numbers'; return; }
     done
-    # --tls=shell has no trust store: a CA bundle is needed (by default net.http.client.fetch finds one, or uses openssl)
-    if [ "$__cmd_wget_engine" = shell ] && [ "$__cmd_wget_insecure" = 0 ] && [ -z "$__cmd_wget_cacert" ] && net.tls.available; then
-        net.tls.cabundle __cmd_wget_cacert || { __cmd_wget_die 'the shell TLS engine needs a PEM CA bundle; use --ca-certificate FILE or --no-check-certificate'; return; }
-    fi
     if [ "$__cmd_wget_rec" = 1 ]; then
         [ "$__cmd_wget_outset" = 0 ] || { __cmd_wget_die '-O cannot be used with -r or -m'; return; }
         [ "$__cmd_wget_server" = 0 ] || { __cmd_wget_die '-S cannot be used with -r or -m'; return; }
-        set --
-    else
-        set -- -L -M "$__cmd_wget_max" -A "$__cmd_wget_agent"
     fi
-    [ -z "$__cmd_wget_engine" ] || set -- "$@" -T "$__cmd_wget_engine"
-    [ "$__cmd_wget_insecure" = 0 ] || set -- "$@" -k
-    [ -z "$__cmd_wget_cacert" ] || set -- "$@" -C "$__cmd_wget_cacert"
-    [ -z "$__cmd_wget_ct" ] || set -- "$@" -c "$__cmd_wget_ct"
-    [ -z "$__cmd_wget_mt" ] || set -- "$@" -m "$__cmd_wget_mt"
-    [ -z "$__cmd_wget_proxy" ] || set -- "$@" -x "$__cmd_wget_proxy"
+
+    # the request's options (net.http.requests.get) and the session's flags (net.http.requests.crawl)
+    [ -z "$__cmd_wget_engine" ] || data.array.append __cmd_wget_so -E "$__cmd_wget_engine"
+    data.array.append __cmd_wget_so -M "$__cmd_wget_max"
+    [ "$__cmd_wget_insecure" = 0 ] || data.array.append __cmd_wget_so -k
+    if [ "$__cmd_wget_insecure" = 0 ] && [ -n "$__cmd_wget_cacert" ]; then
+        data.array.append __cmd_wget_so -C "$__cmd_wget_cacert"
+    fi
+    [ -z "$__cmd_wget_ct" ] || data.array.append __cmd_wget_so -c "$__cmd_wget_ct"
+    [ -z "$__cmd_wget_mt" ] || data.array.append __cmd_wget_so -t "$__cmd_wget_mt"
+    [ -z "$__cmd_wget_proxy" ] || data.array.append __cmd_wget_so -x "$__cmd_wget_proxy"
+    data.array.append __cmd_wget_so -H "User-Agent: $__cmd_wget_agent"
     data.array.length __cmd_wget_hdrs __cmd_wget_n
     __cmd_wget_i=0
     while [ "$__cmd_wget_i" -lt "$__cmd_wget_n" ]; do
         data.array.get __cmd_wget_hdrs "$__cmd_wget_i" __cmd_wget_h
-        set -- "$@" -H "$__cmd_wget_h"
+        data.array.append __cmd_wget_so -H "$__cmd_wget_h"
         __cmd_wget_i=$((__cmd_wget_i + 1))
     done
-    [ "$__cmd_wget_rec" = 0 ] || { __cmd_wget_mirror "$@"; return; }
+    [ "$__cmd_wget_rec" = 0 ] || { __cmd_wget_mirror; return; }
+
+    data.map.set __cmd_wget_opts allow_redirects true
+    data.map.set __cmd_wget_opts max_redirects "$__cmd_wget_max"
+    [ -z "$__cmd_wget_engine" ] || data.map.set __cmd_wget_opts engine "$__cmd_wget_engine"
+    if [ "$__cmd_wget_insecure" = 1 ]; then
+        data.map.set __cmd_wget_opts verify false
+    elif [ -n "$__cmd_wget_cacert" ]; then
+        data.map.set __cmd_wget_opts verify "$__cmd_wget_cacert"
+    fi
+    [ -z "$__cmd_wget_ct" ] || data.map.set __cmd_wget_opts connect_timeout "$__cmd_wget_ct"
+    [ -z "$__cmd_wget_mt" ] || data.map.set __cmd_wget_opts timeout "$__cmd_wget_mt"
+    [ -z "$__cmd_wget_proxy" ] || data.map.set __cmd_wget_opts proxy "$__cmd_wget_proxy"
+    __cmd_wget_hdrt="User-Agent: $__cmd_wget_agent$__cmd_wget_nl"
+    __cmd_wget_i=0
+    while [ "$__cmd_wget_i" -lt "$__cmd_wget_n" ]; do
+        data.array.get __cmd_wget_hdrs "$__cmd_wget_i" __cmd_wget_h
+        __cmd_wget_hdrt="$__cmd_wget_hdrt$__cmd_wget_h$__cmd_wget_nl"
+        __cmd_wget_i=$((__cmd_wget_i + 1))
+    done
+
     # -N: If-Modified-Since with the time of the file the URL would be saved as
     __cmd_wget_pre=
     if [ "$__cmd_wget_ts" = 1 ] && [ "$__cmd_wget_out" != - ] && net.http.url.parts "${__cmd_wget_url%%\#*}" __cmd_wget_scheme __cmd_wget_host __cmd_wget_port __cmd_wget_path __cmd_wget_hosthdr; then
@@ -240,31 +303,31 @@ __cmd_wget_main() {
         esac
         if [ -f "$__cmd_wget_pre" ] && fs.file.mtime "$__cmd_wget_pre" __cmd_wget_t; then
             net.http.date.format "$__cmd_wget_t" __cmd_wget_t
-            set -- "$@" -H "If-Modified-Since: $__cmd_wget_t"
+            __cmd_wget_hdrt="${__cmd_wget_hdrt}If-Modified-Since: $__cmd_wget_t$__cmd_wget_nl"
         fi
     fi
-    net.http.client.fetch "$@" "$__cmd_wget_url"
-    case $? in
-        0) ;;
-        2) __cmd_wget_die 'invalid arguments'; return ;;
-        *) __cmd_wget_msg "$HTTP_ERROR"; __cmd_wget_code "$HTTP_ERROR"; net.http.client.cleanup; return "$__cmd_wget_code" ;;
-    esac
-    if [ "$HTTP_STATUS" = 304 ] && [ -n "$__cmd_wget_pre" ]; then
+    data.map.set __cmd_wget_opts headers "$__cmd_wget_hdrt"
+
+    net.http.requests.get "$__cmd_wget_url" __cmd_wget_opts __cmd_wget_resp
+    if [ $? -ne 0 ]; then
+        data.map.get __cmd_wget_resp error __cmd_wget_e
+        data.map.get __cmd_wget_resp error_type __cmd_wget_t
+        data.map.get __cmd_wget_resp error_cause __cmd_wget_cause
+        __cmd_wget_status "$__cmd_wget_t" "$__cmd_wget_cause" "${__cmd_wget_e:-request failed}"
+        __cmd_wget_msg "${__cmd_wget_e:-request failed}"
+        __cmd_wget_finish "$__cmd_wget_code"
+        return
+    fi
+    data.map.get __cmd_wget_resp status_code __cmd_wget_status
+    if [ "$__cmd_wget_status" = 304 ] && [ -n "$__cmd_wget_pre" ]; then
         __cmd_wget_msg "'$__cmd_wget_pre' not modified on server; not retrieving"
-        net.http.client.cleanup
+        __cmd_wget_finish 0
         return 0
     fi
-    if [ "$__cmd_wget_server" = 1 ]; then
-        data.array.length HTTP_ALLHEADERS __cmd_wget_n
-        __cmd_wget_i=0
-        while [ "$__cmd_wget_i" -lt "$__cmd_wget_n" ]; do
-            data.array.get HTTP_ALLHEADERS "$__cmd_wget_i" __cmd_wget_h
-            printf '%s\r\n' "$__cmd_wget_h" >&2
-            __cmd_wget_i=$((__cmd_wget_i + 1))
-        done
-    fi
+    [ "$__cmd_wget_server" = 0 ] || __cmd_wget_dump
     # where to save: the final URL's last path part
-    net.http.url.parts "${HTTP_URL%%\#*}" __cmd_wget_scheme __cmd_wget_host __cmd_wget_port __cmd_wget_path __cmd_wget_hosthdr || { __cmd_wget_msg 'could not determine output filename'; net.http.client.cleanup; return 1; }
+    data.map.get __cmd_wget_resp url __cmd_wget_final
+    net.http.url.parts "${__cmd_wget_final%%\#*}" __cmd_wget_scheme __cmd_wget_host __cmd_wget_port __cmd_wget_path __cmd_wget_hosthdr || { __cmd_wget_msg 'could not determine output filename'; __cmd_wget_finish 1; return; }
     __cmd_wget_name=${__cmd_wget_path%%\?*}
     __cmd_wget_name=${__cmd_wget_name##*/}
     [ -n "$__cmd_wget_name" ] || __cmd_wget_name=index.html
@@ -277,85 +340,108 @@ __cmd_wget_main() {
     else
         __cmd_wget_dest=${__cmd_wget_prefix%/}/$__cmd_wget_name
     fi
+    data.map.get __cmd_wget_resp body __cmd_wget_bodyf
+    data.map.get __cmd_wget_resp size __cmd_wget_size
     if [ "$__cmd_wget_dest" = - ]; then
-        cmd.cat "$HTTP_BODY" || { __cmd_wget_msg 'failed writing response output'; net.http.client.cleanup; return 3; }
+        cmd.cat "$__cmd_wget_bodyf" || { __cmd_wget_msg 'failed writing response output'; __cmd_wget_finish 3; return; }
     else
         __cmd_wget_dir=${__cmd_wget_dest%/*}
         [ "$__cmd_wget_dir" != "$__cmd_wget_dest" ] || __cmd_wget_dir=.
         if [ -n "$__cmd_wget_dir" ] && [ ! -d "$__cmd_wget_dir" ]; then
-            ext.fs.mkdir -p "$__cmd_wget_dir" || { __cmd_wget_msg "cannot create directory $__cmd_wget_dir"; net.http.client.cleanup; return 3; }
+            ext.fs.mkdir -p "$__cmd_wget_dir" || { __cmd_wget_msg "cannot create directory $__cmd_wget_dir"; __cmd_wget_finish 3; return; }
         fi
         # stderr first, in a subshell: dash ends on a failed output redirection in the main shell.
-        ( cmd.cat "$HTTP_BODY" ) 2>/dev/null >"$__cmd_wget_dest" || { __cmd_wget_msg "cannot write $__cmd_wget_dest"; net.http.client.cleanup; return 3; }
-        if net.http.client.header last-modified __cmd_wget_t && net.http.date.parse "$__cmd_wget_t" __cmd_wget_t; then
+        ( cmd.cat "$__cmd_wget_bodyf" ) 2>/dev/null >"$__cmd_wget_dest" || { __cmd_wget_msg "cannot write $__cmd_wget_dest"; __cmd_wget_finish 3; return; }
+        if net.http.requests.header __cmd_wget_resp last-modified __cmd_wget_t && net.http.date.parse "$__cmd_wget_t" __cmd_wget_t; then
             fs.file.setmtime "$__cmd_wget_dest" "$__cmd_wget_t"
         fi
-        __cmd_wget_msg "'$__cmd_wget_dest' saved [$HTTP_SIZE]"
+        __cmd_wget_msg "'$__cmd_wget_dest' saved [$__cmd_wget_size]"
     fi
-    __cmd_wget_status=$HTTP_STATUS
-    net.http.client.cleanup
+    __cmd_wget_finish "$__cmd_wget_status"
     [ "$__cmd_wget_status" -lt 400 ] || return 8
     return 0
 }
 
-# __cmd_wget_mirror FETCH_OPTION...   -r and -m: net.http.client.crawl from __cmd_wget_url.  Status as wget's: 0 ok,
-# else the lowest of the statuses other than 0 and 1 (3 file, 4 network, 5 certificate, 7 protocol,
-# 8 HTTP error), else 1.
+# __cmd_wget_mirror   -r and -m: net.http.requests.crawl from __cmd_wget_url, with the options of
+# this call as the session's.  Status as wget's: 0 ok, else the lowest of the statuses other than 0
+# and 1 (3 file, 4 network, 5 certificate, 7 protocol, 8 HTTP error), else 1.
 __cmd_wget_mirror() {
-    set -- -l "$__cmd_wget_level" -P "$__cmd_wget_prefix" -c "$__cmd_wget_cut" -A "$__cmd_wget_agent" \
-        "$__cmd_wget_url" -- "$@"
-    [ "$__cmd_wget_quiet" = 1 ] || set -- -v cmd.wget "$@"
-    [ "$__cmd_wget_ts" = 0 ] || set -- -N "$@"
-    [ "$__cmd_wget_np" = 0 ] || set -- -p "$@"
-    [ "$__cmd_wget_nh" = 0 ] || set -- -n "$@"
-    [ "$__cmd_wget_robots" = 1 ] || set -- -R "$@"
-    net.http.client.crawl "$@"
+    set --
+    [ "$__cmd_wget_quiet" = 1 ] || set -- -v cmd.wget
+    set -- "$@" -l "$__cmd_wget_level" -P "$__cmd_wget_prefix" -c "$__cmd_wget_cut" -A "$__cmd_wget_agent"
+    [ "$__cmd_wget_ts" = 0 ] || set -- "$@" -N
+    [ "$__cmd_wget_np" = 0 ] || set -- "$@" -p
+    [ "$__cmd_wget_nh" = 0 ] || set -- "$@" -n
+    [ "$__cmd_wget_robots" = 1 ] || set -- "$@" -R
+    set -- "$@" "$__cmd_wget_url" __cmd_wget_res
+    data.array.length __cmd_wget_so __cmd_wget_n
+    if [ "$__cmd_wget_n" -gt 0 ]; then
+        set -- "$@" --
+        __cmd_wget_i=0
+        while [ "$__cmd_wget_i" -lt "$__cmd_wget_n" ]; do
+            data.array.get __cmd_wget_so "$__cmd_wget_i" __cmd_wget_h
+            set -- "$@" "$__cmd_wget_h"
+            __cmd_wget_i=$((__cmd_wget_i + 1))
+        done
+    fi
+    net.http.requests.crawl "$@"
     case $? in
         0) ;;
         2) return 2 ;;
         *)
             # wget's rule: of the statuses other than 0 and 1, the lowest wins (8 for HTTP errors)
             __cmd_wget_best=
-            [ "$HTTP_CRAWL_ERRORS" = 0 ] || __cmd_wget_best=8
-            data.array.length HTTP_CRAWL_FAILURES __cmd_wget_n
-            __cmd_wget_i=0
-            while [ "$__cmd_wget_i" -lt "$__cmd_wget_n" ]; do
-                data.array.get HTTP_CRAWL_FAILURES "$__cmd_wget_i" __cmd_wget_r
-                __cmd_wget_i=$((__cmd_wget_i + 1))
+            data.map.get __cmd_wget_res errors __cmd_wget_e
+            [ "$__cmd_wget_e" = 0 ] || __cmd_wget_best=8
+            data.map.get __cmd_wget_res failures __cmd_wget_fails
+            while IFS= read -r __cmd_wget_r; do
+                [ -n "$__cmd_wget_r" ] || continue
                 __cmd_wget_code "$__cmd_wget_r"
                 [ "$__cmd_wget_code" != 1 ] || continue
                 [ -n "$__cmd_wget_best" ] && [ "$__cmd_wget_best" -le "$__cmd_wget_code" ] || __cmd_wget_best=$__cmd_wget_code
-            done
+            done <<__WGET_FAILS_EOF__
+$__cmd_wget_fails
+__WGET_FAILS_EOF__
             return "${__cmd_wget_best:-1}" ;;
     esac
-    __cmd_wget_msg "downloaded $HTTP_CRAWL_SAVED files, $HTTP_CRAWL_KEPT not modified"
+    data.map.get __cmd_wget_res saved __cmd_wget_e
+    data.map.get __cmd_wget_res kept __cmd_wget_t
+    __cmd_wget_msg "downloaded $__cmd_wget_e files, $__cmd_wget_t not modified"
     return 0
 }
 
 # cmd.wget keeps nothing between calls, as the binary it emulates: its variables are locals of
 # this function (the helpers below see them: shells scope dynamically), and its maps and arrays (the
-# docopt results, the -H headers) are made here and removed before it returns.  In bash 3.2 and sh
-# data.map.local and data.array.local make globals, which the undeclares remove.
+# docopt results, the request's options, the crawl's results and the -H headers) are made here and
+# removed before it returns.  In bash 3.2 and sh data.map.local and data.array.local make globals,
+# which the undeclares remove.
 __cmd_wget() {
-    local __cmd_wget_agent __cmd_wget_best __cmd_wget_cacert __cmd_wget_code __cmd_wget_ct __cmd_wget_cut
-    local __cmd_wget_dest __cmd_wget_dir __cmd_wget_ei __cmd_wget_ek __cmd_wget_en __cmd_wget_engine __cmd_wget_ev
-    local __cmd_wget_h __cmd_wget_host __cmd_wget_hosthdr __cmd_wget_i __cmd_wget_insecure __cmd_wget_lc
-    local __cmd_wget_level __cmd_wget_lv __cmd_wget_max __cmd_wget_mt __cmd_wget_n __cmd_wget_name
-    local __cmd_wget_nh __cmd_wget_nl __cmd_wget_np __cmd_wget_out __cmd_wget_outset __cmd_wget_path
-    local __cmd_wget_port __cmd_wget_pre __cmd_wget_prefix __cmd_wget_proxy __cmd_wget_quiet __cmd_wget_r
-    local __cmd_wget_rec __cmd_wget_robots __cmd_wget_scheme __cmd_wget_server __cmd_wget_status
-    local __cmd_wget_t __cmd_wget_ts __cmd_wget_url __cmd_wget_v __cmd_wget_rc
-    local __cmd_wget_cr   # a carriage return, to refuse header and agent values that hold one
+    local __cmd_wget_agent __cmd_wget_best __cmd_wget_bodyf __cmd_wget_cacert __cmd_wget_cause
+    local __cmd_wget_code __cmd_wget_ct __cmd_wget_cr __cmd_wget_cut __cmd_wget_dest __cmd_wget_dir
+    local __cmd_wget_e __cmd_wget_ei __cmd_wget_ek __cmd_wget_en __cmd_wget_engine
+    local __cmd_wget_ev __cmd_wget_fails __cmd_wget_final __cmd_wget_h __cmd_wget_host __cmd_wget_hdrt
+    local __cmd_wget_hosthdr __cmd_wget_i __cmd_wget_insecure __cmd_wget_lc __cmd_wget_level
+    local __cmd_wget_letters __cmd_wget_lv __cmd_wget_max __cmd_wget_mt __cmd_wget_n __cmd_wget_name __cmd_wget_nh
+    local __cmd_wget_nl __cmd_wget_np __cmd_wget_out __cmd_wget_outset __cmd_wget_path
+    local __cmd_wget_port __cmd_wget_pre __cmd_wget_prefix __cmd_wget_proxy __cmd_wget_quiet
+    local __cmd_wget_r __cmd_wget_rc __cmd_wget_rec __cmd_wget_robots __cmd_wget_scheme
+    local __cmd_wget_server __cmd_wget_size __cmd_wget_status __cmd_wget_t __cmd_wget_ts
+    local __cmd_wget_url __cmd_wget_v
+    # a carriage return, to refuse header and agent values that hold one; and a newline for headers
     eval "__cmd_wget_cr=\$'\\r'" 2>/dev/null
     [ "${#__cmd_wget_cr}" = 1 ] || __cmd_wget_cr=$(printf '\r')
-    data.array.local __cmd_wget_hdrs __cmd_wget_args_NAMES
-    data.map.local __cmd_wget_args
-    data.map.local __cmd_wget_args_TYPE
+    __cmd_wget_nl='
+'
+    data.array.local __cmd_wget_hdrs __cmd_wget_args_NAMES __cmd_wget_so
+    data.map.local __cmd_wget_args __cmd_wget_args_TYPE __cmd_wget_opts __cmd_wget_res
     __cmd_wget_main "$@"
     __cmd_wget_rc=$?
     data.map.undeclare __cmd_wget_args 2>/dev/null
     data.map.undeclare __cmd_wget_args_TYPE 2>/dev/null
+    data.map.undeclare __cmd_wget_opts 2>/dev/null
+    data.map.undeclare __cmd_wget_res 2>/dev/null
     data.array.undeclare __cmd_wget_hdrs 2>/dev/null
     data.array.undeclare __cmd_wget_args_NAMES 2>/dev/null
+    data.array.undeclare __cmd_wget_so 2>/dev/null
     return "$__cmd_wget_rc"
 }

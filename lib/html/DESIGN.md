@@ -1,6 +1,6 @@
 # lib/html: what a crawler needs from HTML
 
-Not an HTML parser: just enough to find a page's links, for `net.http.client.crawl` (wget's `-r` and `--mirror`).
+Not an HTML parser: just enough to find a page's links, for `net.http.crawl` (wget's `-r` and `--mirror`).
 One file per function, for every shell.
 
 | function | meaning |

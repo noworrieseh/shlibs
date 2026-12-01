@@ -31,8 +31,8 @@ shlibs.import ext.fs.remove
 #   --proxy URL              Send requests through an HTTP proxy
 #   --connect-timeout SECS   Time limit for connecting
 #   --max-time SECS          Time limit for the whole transfer
-#   --tls ENGINE             TLS engine: shell (TLS 1.3 in shell code, the default) or openssl;
-#                            proxies and time limits over https need openssl
+#   --tls ENGINE             TLS engine: shell (TLS 1.3 in shell code, the default) or ext;
+#                            a time limit over https needs ext (a proxy works with both)
 #   -f, --fail               Status 22 for an HTTP status of 400 or more
 #   -s, --silent             No error messages (except usage errors)
 #   -S, --show-error         Show errors even with --silent
@@ -41,7 +41,7 @@ shlibs.import ext.fs.remove
 #   --version                Show the version
 #
 # Without --cacert or -k, $CURL_CA_BUNDLE is the CA bundle (either engine); without it too, the
-# shell TLS engine uses $SSL_CERT_FILE or a common system CA bundle, and openssl its own trust store.
+# shell TLS engine uses $SSL_CERT_FILE or a common system CA bundle, and ext the external client's trust store.
 
 shlibs.import net.http.requests data.array io.fd.open io.fd.close io.fd.readwords data.bytes.write data.bytes.valid data.bytes.fromstr cmd.cat cmd.mktemp shlibs.printf
 shlibs.import cmd._helpers str.words
@@ -52,7 +52,7 @@ shlibs.import docopt docopt.validation data.map.local data.map.undeclare data.ar
 # "cmd.curl: ..." (a usage error is docopt's message: "docopt: ...").  Its exit statuses are the curl
 # binary's (lib/cmd/DESIGN.md): 2 for a usage error, 26 for a data file it cannot read, then the
 # request's error kind as libcurl numbers it (1 unsupported protocol, 3 bad URL, 4 no TLS engine
-# (no openssl, or no shell engine in this shell), 6 host not found, 7
+# (no ext TLS client, or no shell engine in this shell), 6 host not found, 7
 # no connection, 28 a time limit, 35 TLS handshake, 43 a value the client refuses, 47 too many
 # redirects, 52 empty reply, 56 receive failure, 60 certificate, 77 CA bundle), 22 for -f and a status
 # of 400 or more, 23 for output it cannot write.
@@ -243,7 +243,7 @@ __cmd_curl_formats() {
     docopt.validation.add __cmd_curl_spec --dump-header str
     docopt.validation.add __cmd_curl_spec --max-time unumber
     docopt.validation.add __cmd_curl_spec --connect-timeout unumber
-    docopt.validation.add __cmd_curl_spec --tls 'enum:shell|openssl'
+    docopt.validation.add __cmd_curl_spec --tls 'enum:shell|ext'
     docopt.validation.add __cmd_curl_spec --cacert file
     docopt.validation.add __cmd_curl_spec --cookie 'glob:*=*' file       # a cookie string, or a file read when it exists
     docopt.validation.add __cmd_curl_spec --cookie-jar file

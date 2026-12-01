@@ -1,6 +1,6 @@
 
 # TLS: the shell TLS engine, a TLS 1.3 client in shell code (bash 4.3+ and zsh; see DESIGN.md), and
-# net.tls.openssl (openssl).
+# net.tls.ext (the external TLS client through ext.tls).
 
 shlibs.log "Entered"
 shlibs.import net.tls.available
@@ -12,9 +12,9 @@ shlibs.import net.tls.verify
 shlibs.import net.tls.close
 shlibs.import net.tls.isopen
 shlibs.import net.tls.fetch
-shlibs.import net.tls.openssl
+shlibs.import net.tls.ext
 shlibs.import net.tls.engine
 shlibs.import net.tls.check
-shlibs.import net.tls.opensslopen
+shlibs.import net.tls.extopen
 shlibs.import net.tls.handshakewatch
 shlibs.log "Done"

@@ -107,7 +107,7 @@ change, and update it in the same change. This file only holds what applies to e
 | cmd | pure shell versions of standard commands with the commands' own options (`cmd.cat`, `cmd.wc`, `cmd.head`, `cmd.tail`, `cmd.grep`, `cmd.touch`, `cmd.mktemp`, `cmd.which`, `cmd.curl`, `cmd.wget`; `cmd.stat`, `cmd.bsdstat`, `cmd.gnustat` translate stat syntaxes; `cmd.shlibs`: the `shlibs` tool). Not wrappers: an unsupported option gives status 2, a binary runs only where POSIX sh is the sole limitation; `--var VAR` first stores the output; internal helpers in `cmd._helpers` | `lib/cmd/DESIGN.md` |
 | regex | POSIX ERE matching in every shell (`regex.match`, `regex.escape`, `regex.frombre`): `[[ =~ ]]` in bash and zsh, awk in sh for now | `lib/regex/DESIGN.md` |
 | version | version numbers: validate (`version.isvalid`, `version.issemver`), compare (`version.compare`, `version.atleast`, `eq` `lt` `ge` ...), npm-style ranges (`version.satisfies`), parts, `normalize`, `bump`, `sort`, `max`, and `version.extract` from `--version` text | `lib/version/DESIGN.md` |
-| net.tcp | TCP connections and TCP/TLS exchanges (`/dev/tcp`, `ztcp`, `nc`; sh uses a two-FIFO handle from `nc`/`ncat`/`socat`; `net.tls.openssl`: `openssl s_client`) | `lib/net/tcp/DESIGN.md` |
+| net.tcp | TCP connections and TCP/TLS exchanges (`/dev/tcp`, `ztcp`, `nc`; sh uses a two-FIFO handle from `nc`/`ncat`/`socat`; `net.tls.ext`: `ext.tls` and an external TLS client) | `lib/net/tcp/DESIGN.md` |
 | net.http | HTTP, the parts both clients share: `net.http.url` (parse, parts, resolve, pairs), `net.http.header`, `net.http.message` (read a response, write a request head), `net.http.cookie` (jar, RFC 6265, Netscape files), `net.http.redirect`, `net.http.proxy`, `net.http.date`, `net.http.robots`, `net.http.crawl` (wget `-r` with a fetcher function); the two clients below | `lib/net/http/DESIGN.md` |
 | net.http.client | curl-style HTTP/1.1 client: `net.http.client.fetch`, redirects, cookies, proxies; `net.http.client.crawl` (wget `-r`); being replaced by net.http.requests | `lib/net/http/client/DESIGN.md` |
 | net.http.requests | requests-shaped HTTP/1.1 client: a response map with a body file, kept-alive sessions, redirects, cookies, proxies and forms/JSON; helpers over FIFOs where the shell has no sockets | `lib/net/http/requests/DESIGN.md` |
@@ -294,6 +294,10 @@ test/run.sh -o net          # the same -k first, then the tests (only when nothi
 Run it after any change, in every shell of `test/shells.conf` (`bash` is `/opt/homebrew/bin/bash`,
 5.x; `bash3` is `/bin/bash`, 3.2; `zsh`; `sh` is `/bin/dash`). It exits non-zero only on a real
 failure.
+
+- **HTTPS tests need a TLS 1.3-capable python3.** The `python3` first on PATH here is Apple's LibreSSL
+  build and cannot serve TLS 1.3, so those tests skip. `/opt/homebrew/bin/python3` has OpenSSL 3 and
+  works: run `PATH=/opt/homebrew/bin:$PATH test/run.sh ...` to exercise them.
 
 - **A full run leaves out the heavy tests:** `test/run.sh -X shlibs.export -X cmd.wget -X cmd.curl`.
   These three build and run bundles or drive whole HTTP(S) clients and dominate a run (cmd.curl alone

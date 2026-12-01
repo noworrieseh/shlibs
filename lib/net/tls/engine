@@ -1,15 +1,15 @@
 shlibs.import net.tls.available net.tls.cabundle
 
 # net.tls.engine [-k] [-C CAFILE] [-x] [-t] ENGINEVAR [CAVAR]   the TLS engine an https request should
-# use, "shell" (lib/net/tls) or "openssl" (s_client), in ENGINEVAR: shell when this shell can run it
+# use, "shell" (lib/net/tls) or "ext" (ext.tls), in ENGINEVAR: shell when this shell can run it
 # (net.tls.available) and it can do the request: no proxy (-x says there is one), no time limit (-t),
 # and a CA bundle to check against: CAFILE (-C), one net.tls.cabundle finds, or none needed (-k).
 # CAVAR gets the bundle the shell engine is to trust (CAFILE or the one found; empty with -k or for
-# openssl, which has the system's trust store).  The rule net.http.client and net.http.requests share
+# ext, which uses the external client's trust store).  The rule net.http.client and net.http.requests share
 # for their default; an engine the caller was told to use is the caller's to check.  Status 0; 2 for
 # a bad option or name.
 __net_tls_engine() {
-    local __ntle_oi=$OPTIND __ntle_o __ntle_k=0 __ntle_ca= __ntle_x=0 __ntle_t=0 __ntle_e=openssl __ntle_f=
+    local __ntle_oi=$OPTIND __ntle_o __ntle_k=0 __ntle_ca= __ntle_x=0 __ntle_t=0 __ntle_e=ext __ntle_f=
     OPTIND=1
     while getopts ":kC:xt" __ntle_o; do
         case $__ntle_o in

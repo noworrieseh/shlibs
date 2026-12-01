@@ -2,7 +2,8 @@
 #
 #   net_fixture MODE          start test/support/net_fixture.py MODE (one connection), port in NET_PORT;
 #                             MODE: exchange, delayed_response, read_exact, stall, capture_request
-#                             (the request is then in $NET_CAPTURE)
+#                             (the request is then in $NET_CAPTURE), connect_proxy (one HTTP CONNECT,
+#                             then a byte pump, for tests of proxy relays)
 #   http_server               start test/support/http_server.py, port in HTTP_PORT
 #   https_server CERT KEY     the same over TLS 1.3 (skipped where python3 has no TLS 1.3), keep-alive, port in HTTPS_PORT
 #   servers_stop              stop them (call it from teardown)
@@ -11,6 +12,7 @@ net_have_python() { command -v python3 >/dev/null 2>&1; }
 
 # net_have_tls13: status 0 when python3's ssl can serve TLS 1.3.  These servers and the shell TLS engine
 # speak TLS 1.3; python3 linked against an older OpenSSL/LibreSSL cannot set that minimum version.
+# On this Mac, /opt/homebrew/bin/python3 works; the first python3 on PATH (LibreSSL) does not.
 net_have_tls13() {
     net_have_python || return 1
     python3 -c 'import ssl; c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.minimum_version = ssl.TLSVersion.TLSv1_3' >/dev/null 2>&1

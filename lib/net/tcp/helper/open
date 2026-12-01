@@ -5,8 +5,8 @@ shlibs.import ext.proc.supervise ext.proc.sleep
 # net.tcp.helper.open [-c] PREFIX HANDLEVAR COMMAND...   run COMMAND as a connection: in the background,
 # its stdin read from the FIFO PREFIX.in, its stdout written to the FIFO PREFIX.out, its stderr to
 # PREFIX.err, so the shell writes requests and reads responses on two descriptors as it would on a
-# socket.  For a program that connects (nc, ncat, socat from net.tcp.tool; openssl s_client from
-# net.tls.opensslopen) where the shell has no sockets (net.tcp.open in sh is this), or where a time
+# socket.  For a program that connects (nc, ncat, socat from net.tcp.tool; the external TLS client
+# from net.tls.extopen) where the shell has no sockets (net.tcp.open in sh is this), or where a time
 # limit needs a process to kill.  HANDLEVAR gets "RFD WFD PID PREFIX": read the connection on RFD,
 # write it on WFD (net.tcp.write); PID is the supervisor's (net.tcp.helper.alive, net.tcp.watchdog.start);
 # net.tcp.helper.close ends it.  PREFIX is the last field, so it may hold spaces; its directory must

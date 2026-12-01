@@ -6,7 +6,7 @@
 | `net.http.robots.allow ARRAY PATH` | status 0 when those rules allow PATH (longest match, Allow wins ties, `*` and `$`) |
 
 - The group is picked by the agent's product token (case-insensitive), else the `*` group.
-- Caller: net.http.client.crawl, which fetches robots.txt first and checks each URL's path before it is
-  fetched.
+- Callers: both crawlers (`net.http.client.crawl` and `net.http.requests.crawl`), which fetch robots.txt
+  first and check each URL's path before it is fetched.
 
 Tests: `test/unit/net/http/robots`.

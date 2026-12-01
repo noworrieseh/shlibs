@@ -3,7 +3,7 @@
 An experiment: net.http.client again, shaped like [requests](https://requests.readthedocs.io/) rather than
 curl. The difference that matters is the **session**: it keeps its connections open between requests
 (HTTP/1.1 keep-alive), in every shell and over every transport, so a script that makes many requests to
-a host pays for one connect, and one TLS handshake. net.http.client (lib/net/http/client) is unchanged, and nothing uses this yet: it is the client the rest of shlibs is to move to.
+a host pays for one connect, and one TLS handshake. net.http.client (lib/net/http/client) is unchanged; cmd.curl and cmd.wget use this one.
 
 ```sh
 shlibs.import net.http.requests data.map.get json
@@ -54,7 +54,7 @@ whitespace, an unknown engine) is status 2 with `error_type` (`ValueError`, `Inv
 `error`, before anything is sent. With `verify` true and `trust_env`, `$REQUESTS_CA_BUNDLE` or
 `$CURL_CA_BUNDLE` is the CA bundle, as in requests; a bundle that cannot be read fails only when an
 https request needs it (`OSError`, cause `cafile`). Session options are still flags: `-H`, `-a`,
-`-k`/`-K`, `-C`, `-x`, `-t`, `-c`, `-M MAXREDIRS`, `-E shell|openssl`, `-n`/`-N` (trust_env), `-b`
+`-k`/`-K`, `-C`, `-x`, `-t`, `-c`, `-M MAXREDIRS`, `-E shell|ext`, `-n`/`-N` (trust_env), `-b`
 (also a Netscape cookie file), `-j FILE` (the jar kept in a cookie file), `-B` (certificate checks in
 the background), `-v`/`-V` (the header comment of `session`). PARAMS, DATA, HEADERS, PROXY and COOKIES
 take either text or the name of a data.map map, as requests takes a string or a dict.
@@ -68,11 +68,12 @@ the request failed. `error_type` is the name of the exception requests would rai
 other than http and https), `InvalidProxyURL`, `OSError`; `InvalidHeader`, `ValueError`, `TypeError`
 for a refused option; `HTTPError` from `raiseforstatus`). `error_cause` is the finer reason one
 exception covers, which requests does not split and a caller such as curl needs (its 6 and 7, 35 and
-60): `resolve`, `connect`, `empty`, `recv` for `ConnectionError`; `handshake`, `verify` for `SSLError`;
-`cafile` for `OSError`. `resolve` is known only where something says so (openssl's message): the
-shell's own sockets (bash `/dev/tcp`, zsh `ztcp`) fail the same way for a name that does not resolve
-and a refused connection, so both are `connect` there. Status 0 when a response arrived, whatever its
-code; 1 when none did; 2 for a refused option or value.
+60): `resolve`, `connect`, `empty`, `recv`, `unavailable`, `proxy` for `ConnectionError`; `handshake`,
+`verify` for `SSLError`; `cafile` for `OSError`. `proxy` is a failed HTTPS relay; `unavailable` is a shell
+that cannot run the engine or find a TCP tool. `resolve` is known only where something says so
+(the external client's message): the shell's own sockets (bash `/dev/tcp`, zsh `ztcp`) fail the same way for a name
+that does not resolve and a refused connection, so both are `connect` there. Status 0 when a response
+arrived, whatever its code; 1 when none did; 2 for a refused option or value.
 
 ## Files
 
@@ -90,8 +91,8 @@ reader (`net.http.message.read`) and the request head (`net.http.message.head`),
 (`net.http.header`), query and form encoding (`net.http.url.pairs`), the cookie jar and cookie files
 (`net.http.cookie`: a session's jar is `SESSION__ck`), redirect rules (`net.http.redirect`, requests'
 set), the proxy choice (`net.http.proxy.pick`), the background
-certificate checks and the chain cache (`net.tls.check`, on the session's `SESSION__tls`), kept s_client
-connections (`net.tls.opensslopen`) and their connect limit (`net.tls.handshakewatch`), exact reads
+certificate checks and the chain cache (`net.tls.check`, on the session's `SESSION__tls`), kept external-client
+connections (`net.tls.extopen`) and their connect limit (`net.tls.handshakewatch`), exact reads
 (`net.tcp.recvfile`), writes that survive a closed peer (`net.tcp.write`), helper connections between
 FIFOs (`net.tcp.helper`), time-limit watchdogs (`net.tcp.watchdog`), descriptors (`io.fd`) and the
 process's private directory (`fs.file.tmpdir shlibs-requests`). Their DESIGN.md files say how each works
@@ -113,10 +114,10 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
 |---|---|---|
 | `tcp` | http, no time limit, every shell | `net.tcp.open`: `/dev/tcp` in bash (3.2 included), `ztcp` in zsh, a two-FIFO handle in sh |
 | `nc` | http with a time limit in every shell | `net.tcp.tool`'s program (`nc`, `ncat` or `socat`, the setting `net.tcp.tool`) between two FIFOs |
-| `openssl` | https with `-E openssl` (`engine openssl`): the only engine with proxies and time limits | `openssl s_client -quiet` between two FIFOs; the certificate is checked by openssl at connect |
-| `tls` | https by default (`-E shell`, `engine shell`; bash, zsh and sh; no proxy, no time limit: such a request is refused, ValueError; a CA bundle given, found by `net.tls.cabundle` or not needed) | lib/net/tls, the shell TLS engine: one connection for the whole shell; its certificate is checked once per connection, before the first request or, with `-B`, in the background |
+| `ext` | https with `-E ext` (`engine ext`): the engine with time limits | `ext.tls` with an external client between two FIFOs; the client checks the certificate at connect; a CONNECT proxy is passed to it |
+| `tls` | https by default (`-E shell`, `engine shell`; bash, zsh and sh; no time limit: such a request is refused, ValueError; a CA bundle given, found by `net.tls.cabundle` or not needed) | lib/net/tls, the shell TLS engine: one connection for the whole shell; a proxy is a local `ext.tcp.forward` relay doing CONNECT; its certificate is checked once per connection, before the first request or, with `-B`, in the background |
 
-- **Why a helper process between FIFOs.** One `openssl s_client` per connection (net.http.client starts one
+- **Why a helper process between FIFOs.** One external TLS client per connection (net.http.client starts one
   per request) and `nc` where the shell has no sockets, run by `net.tcp.helper.open` (its DESIGN: the
   supervisor that ends the helper with the script, the order the FIFOs are opened in).
 - **FIFO slots.** A connection's files are `DIR/SESSION.SLOT.in`, `.out`, `.err`, `.timedout` and `.connto`, in
@@ -152,16 +153,16 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   socket operation). A shell's own `read` on a socket cannot be interrupted portably, so a request with a
   time limit goes through `net.tcp.tool`'s program, and a watchdog kills the helper when the time is up; the reads end, the
   flag file it leaves says Timeout, and the connection is dropped. The shell TLS engine has no time
-  limits (lib/net/tls): an https request with one needs `engine openssl`; on the default engine it is
-  refused (ValueError), never moved to openssl.
+  limits (lib/net/tls): an https request with one needs `engine ext`; on the default engine it is
+  refused (ValueError), never moved to ext.
 - **The connect time limit** (`-c`, requests' connect timeout) also needs a process, so it rules out the
   shell's own sockets and the shell TLS engine, as `-t` does. For `nc` connections it is `net.tcp.tool -c`:
   `nc -w` and `ncat -w` (whole seconds, rounded up) or socat's `connect-timeout=`; a new connection that
   gives nothing back after at least that long is a ConnectTimeout. The BSD and GNU `nc` also close a
   connection idle for that long (net.tcp.tool's header), so a slow server needs a generous `-c` there.
-  `openssl s_client` has no limit of its own: a watchdog looks at its stderr when the time is up, and
+  An external TLS client has no limit of its own: a watchdog looks at its stderr when the time is up, and
   without a sign of a handshake (a `depth=`, `verify return:` or `verify error:` line, what
-  net.tls.openssl watches for) it kills the helper and leaves `PREFIX.connto`: ConnectTimeout.
+  net.tls.ext watches for) it kills the helper and leaves `PREFIX.connto`: ConnectTimeout.
 - **Certificate checks of the shell TLS engine** take seconds in shell code (lib/net/tls/DESIGN.md).
   Each session keeps the chains it has checked (`_chains`, "|CA|CHAIN|" per chain: a chain counts as
   checked only against the same CA bundle), and a new connection with a known chain only has its
@@ -189,7 +190,8 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   `requests.get` does. Reuse is what `-s` is for.
 - **Sessions are three global maps** (`NAME`, `NAME__hdr`, `NAME__ck`); nothing else is global except
   `__net_http_requests_tls_owner`, which mirrors lib/net/tls's own single connection: it says which session's
-  connection that is, so another session never sends on it (it reconnects instead).
+  connection that is, so another session never sends on it (it reconnects instead), and
+  `__net_http_requests_tls_relay`, the proxy relay process owned by that one connection.
 - **Headers** are a map keyed by the lower-case name, so `-H 'accept: x'` replaces the session's `Accept`;
   `-H 'Name:'` removes one (requests' `None`). Defaults: `User-Agent: shlibs-requests/1.0`, `Accept: */*`,
   `Connection: keep-alive`. No `Accept-Encoding`: nothing here would decompress.
@@ -214,7 +216,7 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   a cookie that matches subdomains with a leading dot, and leaves out cookies set for every host
   (session `-b`: they have no domain). `-j FILE` saves after every response with a Set-Cookie header, as
   net.http.client's `-j` did, so the file is current even when the script stops early.
-- **Crawling** (`crawl`): net.http.client.crawl's walk (wget's layout, breadth first, redirects queued as
+- **Crawling** (`crawl`): net.http.crawl's walk (wget's layout, breadth first, redirects queued as
   links, `-N` with If-Modified-Since, robots.txt through net.http.robots) on a session: `-s SESSION`, or
   one of its own made with `-B` and the SESSION_OPTIONs, closed at the end. Every request is a GET with
   `-R`. A 2xx response with `unverified=1` is written to `DIR/.shlibs-crawl.PID` and moved into place after
@@ -223,8 +225,12 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   net.http.client.crawl's `HTTP_CRAWL_*`. robots.txt is read for `-A`'s agent, else the session's
   User-Agent.
 - **Proxies**: `-x` or `$http_proxy`/`$https_proxy`/`$all_proxy` (and upper case) unless `$no_proxy` matches,
-  as requests' `trust_env`. http goes through as absolute-form requests on a kept connection to the proxy;
-  https through `openssl -proxy` (CONNECT). Only `http://` proxies.
+  as requests' `trust_env`. http goes through as absolute-form requests on a kept connection to the proxy.
+  https CONNECT is passed to `ext.tls` with that engine, and a local `ext.tcp.forward` relay with the shell
+  engine: the relay is started before the handshake, its port is the connect target, and the real host
+  stays the TLS server name; it ends when the TLS connection is dropped, replaced or the session closes.
+  `ext.tcp.forward` is imported only for a proxied https request (socat, ncat or python3, in that order by
+  default), so a request without a proxy does not pay for it. Only `http://` proxies.
 - **What is shared with net.http.client** (the client-neutral parts of lib/net/http): `net.http.url.parse`, `net.http.url.resolve` (redirects) and
   `net.http.date.parse` (cookie expiry), and lib/net/tcp's `__net_tcp_*` time helpers.
 - **JSON responses**: `net.http.requests.json` reads the body file with `json.read`; json.read logs its
@@ -243,7 +249,7 @@ silicon); net.http.client.fetch for comparison:
 | http: net.http.client.fetch | 17 | 18 | 36 | 53 |
 | http: net.http.requests.get, no session | 8 | 10 | 35 | 67 |
 | http: net.http.requests.get with a session, kept connection | 7 | 5 | 28 | 37 |
-| https (openssl): net.http.client.fetch | 32 | 32 | 33 | 40 |
+| https (ext): net.http.client.fetch | 32 | 32 | 33 | 40 |
 | https: net.http.requests.get, no session | 29 | 28 | 54 | 70 |
 | https: net.http.requests.get with a session, kept connection | 7 | 5 | 28 | 42 |
 
@@ -252,23 +258,26 @@ without a session over https 52 ms in bash 5. What went: `cmd.mktemp` for each b
 `dd` for each body read in bash and zsh (3 to 5 ms; `_readn`), and per connection a `mkdir`, an `rm -rf`
 and the `mkfifo` (FIFO slots). In bash 3.2 and sh most of what is left is the portable map and, in sh,
 the `dd` per body; there a request without a session over https still costs more than net.http.client
-(starting the `openssl` helper, its supervisor and the FIFOs, against one `s_client` run). The first
+(starting the `ext` helper, its supervisor and the FIFOs, against one external client run). The first
 request on a connection adds the connect: nothing to speak of for `tcp`, a few milliseconds for the
-`nc` or `openssl` helper (plus openssl's handshake), and with the shell engine its handshake and the
+`nc` or `ext` helper (plus the client's handshake), and with the shell engine its handshake and the
 certificate check (about 2 s, then about 50 ms a request on the kept connection; lib/net/tls/DESIGN.md).
 
 ## Tests
 
 `test/unit/net/http/requests`, against `test/support/requests_server.py` (test/support/http_server.py's handler
 with keep-alive for plain HTTP too, and the paths these tests need), started by `test/support/requests.sh`.
-The tests skip without python3; the https ones need openssl, and the shell engine ones bash or zsh. The
-accessor tests use a canned response map (`_canned.sh`), `net.http.requests.json`'s included; `-j` with a
-document and a reference is checked against `/echo` in `request.test.sh`. `/conns` (connections the server accepted)
-shows the reuse. `crawl.test.sh` uses test/support/http_server.py's `/site/` tree, as net.http.client's
-crawl tests do; its shell-engine cases and `verify.test.sh`'s background checks run in bash (and zsh for
-verify) only, because a full certificate check in shell code takes seconds. `request.test.sh`'s connect
-time limit over openssl uses net_fixture.py's `stall` (accepts, never answers). All the tests run under `sh` too: plain HTTP uses the `nc` helper (socket opens are
-status 2 there) and https uses openssl. The `sh` files above are covered by the same tests; their
+The tests skip without python3; the https ones need openssl, and the shell engine ones bash (3.2
+included), zsh or sh with a TCP connector. The accessor tests use a canned response map (`_canned.sh`),
+`net.http.requests.json`'s included; `-j` with a document and a reference is checked against `/echo` in
+`request.test.sh`. `/conns` (connections the server accepted) shows the reuse. `crawl.test.sh` uses
+test/support/http_server.py's `/site/` tree, as net.http.client's crawl tests do; its shell-engine cases and
+`verify.test.sh`'s background checks run in bash (and zsh for verify) only, because a full certificate check
+in shell code takes seconds. `request.test.sh`'s connect time limit over ext uses net_fixture.py's
+`stall` (accepts, never answers); its HTTPS proxy test uses that fixture's `connect_proxy` mode and checks
+one TLS connection through the relay, that closing the session ends the relay, and that a shell with no
+relay tool fails instead of moving to ext. All the tests run under `sh` too: plain HTTP uses the `nc`
+helper (socket opens are status 2 there). The `sh` files above are covered by the same tests; their
 `test_perf` budgets have a `sh` branch where the portable map or `dd` is slower.
 
 ## Bugs found in other libraries (not changed here)

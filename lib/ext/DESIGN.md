@@ -274,8 +274,9 @@ command then starts with `netcat`.
 `ext.tcp.forward [-x PROXY] HOST PORT PIDVAR PORTVAR` is the other kind of TCP tool call: it
 **starts** a `127.0.0.1` listener on a free port and relays to `HOST:PORT`, through an HTTP `CONNECT` proxy
 when `-x PROXY` (`HOST:PORT`, IPv6 host in `[]`) is given.  It returns the process id and the chosen port;
-the caller owns the process and stops it with `kill "$PIDVAR"`.  This is what `ext.tool.gnutls` uses for `-x`,
-since `gnutls-cli` has no proxy option.  The order is exactly the setting `ext.tcp.forward`
+the caller owns the process and stops it with `kill "$PIDVAR"`.  `ext.tool.gnutls` uses it for `-x`, since
+`gnutls-cli` has no proxy option, and so does the shell TLS engine of `net.http.requests` for an https
+proxy, since lib/net/tls has no CONNECT.  The order is exactly the setting `ext.tcp.forward`
 (`SHLIBS_CFG_ext_tcp_forward`, default `socat ncat python3`); `ext.tcp.avail -F` checks the same order.
 Status 0 means it is listening, 2 is a bad option (including `-T`), argument or setting (no process),
 1 is a tool that ran and failed, and 3 is no tool that can do it.

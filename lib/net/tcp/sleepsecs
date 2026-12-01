@@ -5,7 +5,7 @@ shlibs.import ext.proc.sleep
 # rounded up to whole seconds where it does not (POSIX sleep only has to take whole ones), so a time
 # limit is never cut short.  Which it is is found once per shell, with one sleep 0.01; call it in the
 # shell that keeps the answer, not in a subshell that then sleeps.  Status 2 for a SECONDS that is
-# not a decimal.  lib/net's watchdogs (__net_tcp_limited, net.tls.openssl -c, net.http.requests' time
+# not a decimal.  lib/net's watchdogs (__net_tcp_limited, net.tls.ext -c, net.http.requests' time
 # limits) sleep with it.
 __net_tcp_sleepsecs() {
     case $1 in ''|*[!0123456789.]*|*.*.*|.) return 2 ;; esac

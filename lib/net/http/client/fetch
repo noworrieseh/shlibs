@@ -1,5 +1,5 @@
 
-shlibs.import data.array data.map str.lower str.base64enc net.tcp.deadline net.tcp.exchange net.tls.openssl
+shlibs.import data.array data.map str.lower str.base64enc net.tcp.deadline net.tcp.exchange net.tls.ext
 shlibs.import net.tls.available net.tls.cabundle
 shlibs.import cmd.cat cmd.wc cmd.mktemp shlibs.printf time.now str.upper str.trim
 shlibs.import net.http.url.parse net.http.url.parts net.http.url.resolve net.http.client.cleanup net.http.client.header
@@ -33,7 +33,7 @@ unset __shlibs_arr
 #   HTTP_ERROR       why the call failed
 # Status 0 when a response arrived (whatever its HTTP status), 1 when it did not (HTTP_ERROR), 2
 # for a bad option or option value (HTTP_ERROR says which, e.g. "unsupported TLS engine: x (use
-# shell or openssl)"; -T is case-insensitive).
+# shell or ext)"; -T is case-insensitive).
 #
 # Options:
 #   -X METHOD     the method (default GET, or POST when there is a body)
@@ -50,9 +50,9 @@ unset __shlibs_arr
 #   -b COOKIES    cookies to send: "name=value; ..." or a Netscape cookie file
 #   -j FILE       a Netscape cookie jar: cookies the server sets are saved there
 #   -T ENGINE     the TLS engine: shell (lib/net/tls, TLS 1.3 in shell code, bash and zsh: no -x,
-#                 -c or -m; without -C or -k it trusts net.tls.cabundle's bundle) or openssl (openssl
-#                 s_client).  Default: shell where it can do the request (this shell runs it, no proxy,
-#                 no -c or -m, a CA bundle given, found or not needed), openssl otherwise
+#                 -c or -m; without -C or -k it trusts net.tls.cabundle's bundle) or ext (ext.tls).
+#                 Default: shell where it can do the request (this shell runs it, no proxy, no -c or
+#                 -m, a CA bundle given, found or not needed), ext otherwise
 #   -K            keep the connection for the next net.http.client.fetch -K (with the shell engine, over https; the
 #                 other transports close it): each new connection's certificate is checked in a
 #                 background subshell, so a response may arrive before its check ends.
@@ -60,7 +60,7 @@ unset __shlibs_arr
 #                 the responses, and net.http.client.close when done
 #   -v            show the request and the response status on stderr
 #
-# One file for every shell: the transport is net.tcp.exchange or net.tls.openssl, which save the whole
+# One file for every shell: the transport is net.tcp.exchange or net.tls.ext, which save the whole
 # response in a file; net.http.message.read reads it (the framing rules net.http.requests uses too).
 # Cookies are a net.http.cookie jar, loaded from -b FILE or -j JAR and saved to JAR; proxies come from
 # net.http.proxy.pick -a (curl's NO_PROXY), the default engine from net.tls.engine, redirects follow
@@ -254,7 +254,7 @@ __HTTP_EOF__
         [ "$__net_http_client_opt_insecure" = 0 ] || set -- "$@" -k
         [ -z "$__net_http_client_opt_ca" ] || set -- "$@" -C "$__net_http_client_opt_ca"
         [ -z "$__net_http_client_proxy" ] || set -- "$@" -x "$__net_http_client_proxy"
-        net.tls.openssl "$@" "$__net_http_client_u_host" "$__net_http_client_u_port" "$__net_http_client_reqf" "$__net_http_client_raw" || {
+        net.tls.ext "$@" "$__net_http_client_u_host" "$__net_http_client_u_port" "$__net_http_client_reqf" "$__net_http_client_raw" || {
             __net_http_client_fail "${__net_http_client_neterr:-TLS connection to $__net_http_client_u_host:$__net_http_client_u_port failed}"
             return 1
         }
@@ -397,8 +397,8 @@ __net_http_client_fetch() {
     [ $# -eq 1 ] || { HTTP_ERROR='exactly one URL is needed'; return 2; }
     str.lower "$__net_http_client_opt_engine" __net_http_client_opt_engine
     case $__net_http_client_opt_engine in
-        ''|openssl|shell) ;;
-        *) HTTP_ERROR="unsupported TLS engine: $__net_http_client_opt_engine (use shell or openssl)"; return 2 ;;
+        ''|ext|shell) ;;
+        *) HTTP_ERROR="unsupported TLS engine: $__net_http_client_opt_engine (use shell or ext)"; return 2 ;;
     esac
     case $__net_http_client_opt_max in ''|*[!0123456789]*) HTTP_ERROR='the redirect limit must be a nonnegative integer'; return 2 ;; esac
     for __net_http_client_v in "$__net_http_client_opt_ct" "$__net_http_client_opt_mt"; do
