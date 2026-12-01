@@ -45,6 +45,11 @@ test_replaces_output() {
     data.array.length O n; assert_eq 16 "$n"
 }
 
+test_stdin() {
+    data.array.local O
+    assert_out 900150983cd24fb0d6963f7d28e17f72 "printf abc | (fs.file.md5 - O; data.bytes.tohex O)"
+}
+
 test_perf() {
     data.array.local O
     head -c 100 /dev/urandom >f

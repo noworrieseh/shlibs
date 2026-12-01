@@ -1,0 +1,41 @@
+shlibs.import data.array.isarray
+shlibs.import fs.stream.open fs.stream.read fs.stream.close io.each io.fd.read
+shlibs.import crypto.hash.sha1.init crypto.hash.sha1.update crypto.hash.sha1.final
+
+# fs.file.sha1 FILE OUTARRAY   the SHA-1 digest of FILE (20 bytes) into the byte array OUTARRAY (a
+# data.array, replaced).  FILE is a readable regular file, or - for standard input.  A regular file
+# is read 8 KB at a time through fs.stream so memory stays one chunk whatever the size; stdin is read
+# 8 KB at a time through io.fd.read.  Status 0; 1 when FILE cannot be opened or read as a regular file
+# (or - cannot be read); 2 for a bad OUTARRAY; 3 when a regular FILE shrank or went away while it was
+# read (OUTARRAY is left alone: the digest would be of something that never existed).  Bytes appended
+# after the start of a regular file are not hashed (fs.stream reads the size it saw at open).
+#
+# Pure shell, so slow: SHA-1 is for formats that name it (git object ids) and old checksums, not
+# security; use sha1sum or shasum where there is one.
+# Every shell; the speed is the hash's (crypto.hash.sha1.* in each shell).
+__fs_file_sha1() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    data.array.isarray "$2" || return 2
+    local __ffs1_h __ffs1_st __ffs1_rc
+    crypto.hash.sha1.init __ffs1_st
+    if [ "$1" = - ]; then
+        io.each io.fd.read 0 8192 crypto.hash.sha1.update __ffs1_st
+        __ffs1_rc=$?
+        case $__ffs1_rc in
+            0) ;;
+            *) return 1 ;;
+        esac
+    else
+        fs.stream.open __ffs1_h "$1" || return 1
+        io.each fs.stream.read __ffs1_h 8192 crypto.hash.sha1.update __ffs1_st
+        __ffs1_rc=$?
+        fs.stream.close __ffs1_h
+        case $__ffs1_rc in
+            0) ;;
+            3) return 3 ;;
+            *) return 2 ;;
+        esac
+    fi
+    crypto.hash.sha1.final __ffs1_st "$2"
+}

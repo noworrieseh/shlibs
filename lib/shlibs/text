@@ -1,0 +1,41 @@
+
+# shlibs.text NAME [OUTVAR]   the text of a package or module, by name
+#
+# NAME is a dotted name as shlibs.import takes it.  For a module (cmd.curl) it is the text of its
+# default file, or of the file for this shell when there is no default; for a package (net.tls) the
+# text of its __init__.  Every line ends with a newline.  Printed as it is, or stored in OUTVAR.
+#
+# For code that reads a library file as data rather than sourcing it (docopt.read -m takes the usage
+# text of cmd.curl from it), so that it need not know where the library is stored, or whether it is
+# stored in files at all: in a standalone script made by `shlibs export` the text comes from the
+# bundle (shlibs.bundled).
+# Status 0; 1 when the library has no such text (OUTVAR is not set); 2 for a name that is not a dotted
+# name, no NAME or a bad OUTVAR.
+__shlibs_text() {
+    [ -n "${1-}" ] || return 2
+    [ -z "${2-}" ] || shlibs.isvarname "$2" || return 2
+
+    local __st_rel __st_f __st_k __st_l __st_t= __st_nl='
+'
+    __shlibs_name_path "$1" __st_rel || return 2
+    # a bundle carries its files as text and has no library on disk
+    if shlibs.bundled "$SHLIBS_LIB/$__st_rel" __st_t || shlibs.bundled "$SHLIBS_LIB/$__st_rel/__init__" __st_t; then
+        :
+    else
+        __shlibs_find "$1" __st_f __st_k || return 1
+        case $__st_k in
+            package) __st_f=$SHLIBS_LIB/$__st_f/__init__ ;;
+            *)
+                __st_f=$SHLIBS_LIB/$__st_f
+                [ -f "$__st_f" ] || __st_f=$__st_f.$SHLIBS_SHELL_INT
+                ;;
+        esac
+        [ -f "$__st_f" ] && [ -r "$__st_f" ] || return 1
+        # builtins only: no process for a text this small
+        __st_t=
+        while IFS= read -r __st_l || [ -n "$__st_l" ]; do
+            __st_t=$__st_t$__st_l$__st_nl
+        done < "$__st_f"
+    fi
+    shlibs.retvar "${2-}" "$__st_t" 1
+}

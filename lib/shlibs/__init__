@@ -8,12 +8,17 @@ shlibs.import shlibs.hasfunc
 shlibs.import shlibs.install
 shlibs.import shlibs.import
 shlibs.import shlibs.base   # right after import: a variant file starts from its base with it
+shlibs.import shlibs.exists   # loaded by the bootstrap: lib/log asks it
 shlibs.import shlibs.map
 shlibs.import shlibs.register
 shlibs.import shlibs.hasmodule
 shlibs.import shlibs.retvar
 shlibs.import shlibs.bundled   # after retvar; docopt.read asks it for files a bundle carries
 shlibs.import shlibs._aliases  # after bundled: the loader's fallback for names a library's _aliases table declares
+shlibs.import shlibs.text   # after bundled, retvar and exists: the text of a module or package by name
+shlibs.import shlibs.list
+shlibs.import shlibs.remove
+shlibs.import shlibs.clean
 shlibs.import shlibs.aliases
 shlibs.import shlibs.printf   # after retvar: str and others store formatted text with it
 shlibs.import shlibs.compat

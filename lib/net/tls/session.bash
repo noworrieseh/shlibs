@@ -12,7 +12,7 @@
 shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.array.repeat data.array.local data.array.concat crypto.hash.sha256.bytes crypto.hash.hmac.bytes crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
 shlibs.import crypto.x509.verify_chain crypto.x509.parse crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss crypto.hash.sha384.bytes
 shlibs.import data.map.local data.map.get data.bytes.tohex net.tcp.open net.tcp.close net.tcp.recv str.lower
-shlibs.import fs.stream.open fs.stream.read fs.stream.close
+shlibs.import fs.stream.open fs.stream.read fs.stream.close io.each
 shlibs.import net.tls._proxyconnect
 
 # __net_tls_sendbytes FD ARRAY   write a byte array to the descriptor
@@ -541,24 +541,30 @@ __net_tls_drain() {
   done
 }
 
+# __net_tls_sendfile_piece PIECE   io.each's callback for __net_tls_sendfile: one chunk of the file as
+# one application data record.  Its own TLS_ERROR says why it failed (io.each only reports status 4).
+__net_tls_sendfile_piece() {
+  data.array.local _tsp_rec
+  __net_tls_record_encrypt __TLS_S_CKEY __TLS_S_CIV "$__TLS_S_CSEQ" "$1" 23 _tsp_rec ||
+    { TLS_ERROR='failed encrypting application data'; return 1; }
+  __net_tls_sendbytes "$__TLS_S_FD" _tsp_rec ||
+    { TLS_ERROR='failed writing application data'; __TLS_S_EOF=1; return 1; }
+  __TLS_S_CSEQ=$((__TLS_S_CSEQ + 1))
+}
+
 # __net_tls_sendfile FILE   send the bytes of FILE as application data records, 16 KB read at a time
-# with fs.stream; status 1 with TLS_ERROR when FILE cannot be read or the connection fails
+# with fs.stream and io.each; status 1 with TLS_ERROR when FILE cannot be read or the connection fails
 __net_tls_sendfile() {
   local _tsf_h _tsf_rc
-  data.array.local _tsf_piece _tsf_rec
   fs.stream.open _tsf_h "$1" || { TLS_ERROR="cannot read $1"; return 1; }
-  while :; do
-    fs.stream.read _tsf_h 16384 _tsf_piece
-    _tsf_rc=$?
-    (( _tsf_rc == 0 )) || break
-    __net_tls_record_encrypt __TLS_S_CKEY __TLS_S_CIV "$__TLS_S_CSEQ" _tsf_piece 23 _tsf_rec ||
-      { fs.stream.close _tsf_h; TLS_ERROR='failed encrypting application data'; return 1; }
-    __net_tls_sendbytes "$__TLS_S_FD" _tsf_rec ||
-      { fs.stream.close _tsf_h; TLS_ERROR='failed writing application data'; __TLS_S_EOF=1; return 1; }
-    __TLS_S_CSEQ=$((__TLS_S_CSEQ + 1))
-  done
+  io.each fs.stream.read _tsf_h 16384 __net_tls_sendfile_piece
+  _tsf_rc=$?
   fs.stream.close _tsf_h
-  (( _tsf_rc == 1 )) || { TLS_ERROR="cannot read $1"; return 1; }
+  case $_tsf_rc in
+    0) return 0 ;;
+    4) return 1 ;;                                 # the callback failed and set TLS_ERROR
+    *) TLS_ERROR="cannot read $1"; return 1 ;;    # the reader failed (2, 3)
+  esac
 }
 
 # __net_tls_exchange_impl REQUEST_FILE RESPONSE_FILE HEAD   see exchange

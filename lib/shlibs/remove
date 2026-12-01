@@ -1,0 +1,29 @@
+
+# shlibs.remove NAME   remove a package or a module from the library
+#
+# NAME is a dotted name as shlibs.import takes it.  A package (net.tls) is removed with everything
+# below it; a module (str.sub) with all its variant files.  It is found in the library or, failing
+# that, in its deprecated area.  Modules already imported stay loaded in this shell.
+# Status 0 when it was removed; 1 when the library does not hold NAME; 2 for a name that is not a
+# dotted name; 3 when the files could not be deleted.
+__shlibs_remove() {
+    local __sr_rel __sr_kind __sr_s __sr_rc
+    __shlibs_find "${1-}" __sr_rel __sr_kind
+    __sr_rc=$?
+    case $__sr_rc in
+        0) ;;
+        2) return 2 ;;
+        *) return 1 ;;
+    esac
+    # not an alias: the module is imported here, after this function was parsed
+    shlibs.import ext.fs.remove || return 3
+    if [ "$__sr_kind" = package ]; then
+        __ext_fs_remove -r "$SHLIBS_LIB/$__sr_rel" || return 3
+    else
+        for __sr_s in '' .sh .bash .zsh; do
+            [ -e "$SHLIBS_LIB/$__sr_rel$__sr_s" ] || continue
+            __ext_fs_remove "$SHLIBS_LIB/$__sr_rel$__sr_s" || return 3
+        done
+    fi
+    return 0
+}

@@ -1,0 +1,64 @@
+
+# shlibs.exists NAME [KINDVAR]   does the library hold NAME, and as what?
+#
+# NAME is a dotted name as shlibs.import takes it: a package (net.tls, a directory of the library) or a
+# module (str.sub, a file) in any variant (FUNC, FUNC.sh, FUNC.bash, FUNC.zsh), in the library or in
+# its deprecated area.  A module that only has a variant for another shell counts: this asks what the
+# library holds, not what this shell would load.
+# Status 0 when it holds NAME; KINDVAR then has package or module.  1 when it does not (KINDVAR is set
+# empty).  2 for a name that is not a dotted name (letters, digits, _ and single dots) or a bad KINDVAR.
+#
+# The one question code outside the loader may ask about what the library holds, so that it need not
+# look at the library's files itself.  Loaded by the bootstrap (lib/log asks it), so it needs nothing
+# else: no shlibs.isvarname, no shlibs.retvar.
+
+# __shlibs_name_path NAME VAR   NAME as a path below the library: net.tls is net/tls.  Status 1 when
+# NAME is not a dotted name.
+__shlibs_name_path() {
+    case $1 in
+        ''|.*|*.|*..*|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.]*) return 1 ;;
+    esac
+    local __snp_rest=$1. __snp_p=
+    while [ -n "$__snp_rest" ]; do
+        __snp_p=$__snp_p${__snp_p:+/}${__snp_rest%%.*}
+        __snp_rest=${__snp_rest#*.}
+    done
+    eval "$2=\$__snp_p"
+}
+
+# __shlibs_find NAME RELVAR KINDVAR   look NAME up: RELVAR gets its path below the library (the
+# deprecated area's included: deprecated/str/sub), KINDVAR package or module, both empty when there is
+# no such thing.  Status 0 found, 1 not found, 2 not a dotted name.
+__shlibs_find() {
+    local __sf_rel __sf_pre __sf_s __sf_k=
+    __shlibs_name_path "$1" __sf_rel || return 2
+    for __sf_pre in '' deprecated/; do
+        if [ -d "${SHLIBS_LIB}/${__sf_pre}${__sf_rel}" ]; then
+            __sf_k=package
+            break
+        fi
+        for __sf_s in '' ".${SHLIBS_SHELL_INT}" .bash .zsh .sh; do
+            if [ -f "${SHLIBS_LIB}/${__sf_pre}${__sf_rel}${__sf_s}" ]; then
+                __sf_k=module
+                break 2
+            fi
+        done
+    done
+    if [ -z "$__sf_k" ]; then
+        eval "$2= $3="
+        return 1
+    fi
+    eval "$2=\$__sf_pre\$__sf_rel $3=\$__sf_k"
+}
+
+__shlibs_exists() {
+    case ${2-} in
+        [0-9]*|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*) return 2 ;;
+    esac
+    local __se_rel __se_kind __se_rc
+    __shlibs_find "${1-}" __se_rel __se_kind
+    __se_rc=$?
+    [ "$__se_rc" -ne 2 ] || return 2
+    [ -z "${2-}" ] || eval "$2=\$__se_kind"
+    return "$__se_rc"
+}

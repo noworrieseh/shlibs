@@ -9,6 +9,7 @@ shlibs.import cmd.curl
 shlibs.import cmd.grep
 shlibs.import cmd.head
 shlibs.import cmd.mktemp
+shlibs.import cmd.md5sum
 shlibs.import cmd.shlibs   # imports docopt
 shlibs.import cmd.stat        # imports cmd.bsdstat and cmd.gnustat
 shlibs.import cmd.tail

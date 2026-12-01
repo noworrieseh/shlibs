@@ -1,0 +1,292 @@
+# Usage: cmd.md5sum [options] [--] [<file>...]
+#
+# Print or check MD5 checksums.
+#
+# Options:
+#   -b, --binary            Read in binary mode (default; print * before name)
+#   -t, --text              Read in text mode (print space before name)
+#   -c, --check             Read checksums from FILEs and check them
+#   -q, --quiet             In check mode, only print failures
+#   --status                In check mode, print nothing; status shows success
+#   --strict                In check mode, exit non-zero for badly formatted lines
+#   -w, --warn              In check mode, warn about badly formatted lines
+#       --ignore-missing    In check mode, ignore missing files
+#   -z, --zero              End each output line with NUL, not newline
+#       --tag               Print BSD-style output: MD5 (FILE) = HEX
+#   -h, --help              Show this help
+#       --version           Show the version
+
+shlibs.import cmd._helpers
+shlibs.import docopt docopt.validation data.map.local data.map.undeclare data.map.istrue data.map.get
+shlibs.import data.array.local data.array.undeclare
+shlibs.import io.fd.open io.fd.close
+shlibs.import fs.file.md5 data.bytes.tohex
+
+docopt.read "$SHLIBS_LIB/cmd/md5sum" __cmd_md5sum_doc
+
+__cmd_md5sum_err() {
+    printf 'cmd.md5sum: %s\n' "$*" >&2
+}
+
+# __cmd_md5sum_one PATH HEXVAR   hash one PATH (- for stdin) and put the 32-hex digest in HEXVAR.
+# Status 0 ok; 1 cannot read.
+__cmd_md5sum_one() {
+    local __cm5_path=$1 __cm5_hexvar=$2 __cm5_rc
+    [ -n "$__cm5_hexvar" ] || return 2
+    shlibs.isvarname "$__cm5_hexvar" || return 2
+    data.array.local __cm5_dig
+    fs.file.md5 "$__cm5_path" __cm5_dig
+    __cm5_rc=$?
+    case $__cm5_rc in
+        0) ;;
+        *)
+            __cmd_md5sum_err "$__cm5_path: No such file or directory"
+            return 1
+            ;;
+    esac
+    data.bytes.tohex __cm5_dig "$__cm5_hexvar"
+}
+
+__cmd_md5sum_emit() {
+    if [ -n "$__cmd_md5sum_v" ]; then
+        __cmd_md5sum_out=$__cmd_md5sum_out$1
+    else
+        printf '%s' "$1"
+    fi
+}
+
+__cmd_md5sum_emitline() {
+    __cmd_md5sum_emit "$1"
+    if [ -n "$__cmd_md5sum_zero" ]; then
+        if [ -n "$__cmd_md5sum_v" ]; then
+            : # NUL cannot be stored in a shell variable
+        else
+            printf '\000'
+        fi
+    else
+        __cmd_md5sum_emit "$__cmd_md5sum_nl"
+    fi
+}
+
+__cmd_md5sum_hashfiles() {
+    local __cm5_f __cm5_hex __cm5_line __cm5_i=0 __cm5_n
+    data.map.get __cmd_md5sum_args '<file>,#' __cm5_n
+    [ -n "$__cm5_n" ] || __cm5_n=0
+    if [ "$__cm5_n" -eq 0 ]; then
+        set -- -
+    else
+        set --
+        while [ "$__cm5_i" -lt "$__cm5_n" ]; do
+            data.map.get __cmd_md5sum_args "<file>,$__cm5_i" __cm5_f
+            set -- "$@" "$__cm5_f"
+            __cm5_i=$((__cm5_i + 1))
+        done
+    fi
+    for __cm5_f in "$@"; do
+        if __cmd_md5sum_one "$__cm5_f" __cm5_hex; then
+            if [ -n "$__cmd_md5sum_tag" ]; then
+                __cm5_line="MD5 ($__cm5_f) = $__cm5_hex"
+            elif [ "$__cmd_md5sum_mode" = binary ]; then
+                __cm5_line="$__cm5_hex *$__cm5_f"
+            else
+                __cm5_line="$__cm5_hex  $__cm5_f"
+            fi
+            __cmd_md5sum_emitline "$__cm5_line"
+        else
+            __cmd_md5sum_rc=1
+        fi
+    done
+}
+
+# Parse one check line: sets __cm5_want, __cm5_cpath, __cm5_okfmt (1 ok, 0 bad)
+__cmd_md5sum_parseline() {
+    local __cm5_line=$1 __cm5_rest
+    __cm5_want=
+    __cm5_cpath=
+    __cm5_okfmt=0
+    case $__cm5_line in
+        'MD5 ('*') = '*)
+            __cm5_cpath=${__cm5_line#MD5 \(}
+            __cm5_cpath=${__cm5_cpath%%\) = *}
+            __cm5_want=${__cm5_line##* = }
+            ;;
+        *)
+            __cm5_want=${__cm5_line%%[ 	]*}
+            __cm5_rest=${__cm5_line#"${__cm5_want}"}
+            case $__cm5_rest in
+                ' *'*) __cm5_cpath=${__cm5_rest# \*} ;;
+                '  '*) __cm5_cpath=${__cm5_rest#  } ;;
+                *) return 0 ;;
+            esac
+            ;;
+    esac
+    case $__cm5_want in ''|*[!0-9a-fA-F]*) return 0 ;; esac
+    [ ${#__cm5_want} -eq 32 ] || return 0
+    [ -n "$__cm5_cpath" ] || return 0
+    __cm5_okfmt=1
+}
+
+__cmd_md5sum_checkfd() {
+    local __cm5_fd=$1 __cm5_line __cm5_want __cm5_cpath __cm5_okfmt __cm5_got __cm5_wl
+    while IFS= read -r __cm5_line <&"$__cm5_fd" || [ -n "$__cm5_line" ]; do
+        case $__cm5_line in *"$(printf '\r')") __cm5_line=${__cm5_line%?} ;; esac
+        [ -n "$__cm5_line" ] || continue
+        case $__cm5_line in \#*) continue ;; esac
+        __cmd_md5sum_parseline "$__cm5_line"
+        if [ "$__cm5_okfmt" != 1 ]; then
+            __cmd_md5sum_bad=$((__cmd_md5sum_bad + 1))
+            [ -z "$__cmd_md5sum_warn" ] && [ -z "$__cmd_md5sum_strict" ] || __cmd_md5sum_rc=1
+            continue
+        fi
+        if [ ! -e "$__cm5_cpath" ] && [ ! -L "$__cm5_cpath" ]; then
+            if [ -n "$__cmd_md5sum_ignore_missing" ]; then
+                continue
+            fi
+            __cmd_md5sum_rc=1
+            [ -n "$__cmd_md5sum_status" ] || __cmd_md5sum_emitline "$__cm5_cpath: FAILED open or read"
+            continue
+        fi
+        if __cmd_md5sum_one "$__cm5_cpath" __cm5_got; then
+            __cm5_wl=$(printf '%s' "$__cm5_want" | tr 'ABCDEF' 'abcdef')
+            if [ "$__cm5_got" = "$__cm5_wl" ]; then
+                if [ -z "$__cmd_md5sum_quiet" ] && [ -z "$__cmd_md5sum_status" ]; then
+                    __cmd_md5sum_emitline "$__cm5_cpath: OK"
+                fi
+            else
+                __cmd_md5sum_rc=1
+                [ -n "$__cmd_md5sum_status" ] || __cmd_md5sum_emitline "$__cm5_cpath: FAILED"
+            fi
+        else
+            __cmd_md5sum_rc=1
+            [ -n "$__cmd_md5sum_status" ] || printf '%s: FAILED open or read\n' "$__cm5_cpath" >&2
+        fi
+    done
+}
+
+__cmd_md5sum_checkfiles() {
+    local __cm5_f __cm5_i=0 __cm5_n __cm5_cfd
+    data.map.get __cmd_md5sum_args '<file>,#' __cm5_n
+    [ -n "$__cm5_n" ] || __cm5_n=0
+    if [ "$__cm5_n" -eq 0 ]; then
+        set -- -
+    else
+        set --
+        while [ "$__cm5_i" -lt "$__cm5_n" ]; do
+            data.map.get __cmd_md5sum_args "<file>,$__cm5_i" __cm5_f
+            set -- "$@" "$__cm5_f"
+            __cm5_i=$((__cm5_i + 1))
+        done
+    fi
+    __cmd_md5sum_bad=0
+    for __cm5_f in "$@"; do
+        if [ "$__cm5_f" = - ]; then
+            __cmd_md5sum_checkfd 0
+        else
+            if [ ! -r "$__cm5_f" ] || [ -d "$__cm5_f" ]; then
+                __cmd_md5sum_err "$__cm5_f: No such file or directory"
+                __cmd_md5sum_rc=1
+                continue
+            fi
+            io.fd.open __cm5_cfd r "$__cm5_f" || {
+                __cmd_md5sum_err "$__cm5_f: No such file or directory"
+                __cmd_md5sum_rc=1
+                continue
+            }
+            __cmd_md5sum_checkfd "$__cm5_cfd"
+            io.fd.close "$__cm5_cfd"
+        fi
+    done
+    if [ "$__cmd_md5sum_bad" -gt 0 ]; then
+        if [ "$__cmd_md5sum_bad" -eq 1 ]; then
+            __cmd_md5sum_err "WARNING: 1 line is improperly formatted"
+        else
+            __cmd_md5sum_err "WARNING: $__cmd_md5sum_bad lines are improperly formatted"
+        fi
+    fi
+}
+
+__cmd_md5sum_main() {
+    __cmd_md5sum_v=$__cmd_md5sum_var
+    __cmd_md5sum_out=
+    __cmd_md5sum_rc=0
+    __cmd_md5sum_nl='
+'
+    __cmd_md5sum_mode=text
+    __cmd_md5sum_tag=
+    __cmd_md5sum_check=
+    __cmd_md5sum_quiet=
+    __cmd_md5sum_status=
+    __cmd_md5sum_warn=
+    __cmd_md5sum_strict=
+    __cmd_md5sum_ignore_missing=
+    __cmd_md5sum_zero=
+    __cmd_md5sum_bad=0
+
+    local SHLIBS_CFG_docopt_repeat=last DOCOPT_NO_HELP=1 DOCOPT_OPTIONS_FIRST=0
+    docopt.parse --var __cmd_md5sum_args "$__cmd_md5sum_doc" "$@" || { __cmd_md5sum_rc=2; __cmd_md5sum_finish; return; }
+
+    if data.map.istrue __cmd_md5sum_args --help; then
+        docopt.usage "$__cmd_md5sum_doc"
+        __cmd_md5sum_rc=0; __cmd_md5sum_finish; return
+    fi
+    if data.map.istrue __cmd_md5sum_args --version; then
+        printf 'cmd.md5sum 1.0 (shlibs)\n'
+        __cmd_md5sum_rc=0; __cmd_md5sum_finish; return
+    fi
+
+    data.map.istrue __cmd_md5sum_args --binary && __cmd_md5sum_mode=binary
+    data.map.istrue __cmd_md5sum_args --text && __cmd_md5sum_mode=text
+    data.map.istrue __cmd_md5sum_args --tag && __cmd_md5sum_tag=1
+    data.map.istrue __cmd_md5sum_args --check && __cmd_md5sum_check=1
+    data.map.istrue __cmd_md5sum_args --quiet && __cmd_md5sum_quiet=1
+    data.map.istrue __cmd_md5sum_args --status && __cmd_md5sum_status=1
+    data.map.istrue __cmd_md5sum_args --warn && __cmd_md5sum_warn=1
+    data.map.istrue __cmd_md5sum_args --strict && __cmd_md5sum_strict=1
+    data.map.istrue __cmd_md5sum_args --ignore-missing && __cmd_md5sum_ignore_missing=1
+    data.map.istrue __cmd_md5sum_args --zero && __cmd_md5sum_zero=1
+
+    if [ -n "$__cmd_md5sum_check" ]; then
+        __cmd_md5sum_checkfiles
+    else
+        __cmd_md5sum_hashfiles
+    fi
+
+    __cmd_md5sum_finish
+}
+
+__cmd_md5sum_finish() {
+    if [ -n "$__cmd_md5sum_v" ]; then
+        set -- "$__cmd_md5sum_v" "$__cmd_md5sum_out" "$__cmd_md5sum_rc"
+    else
+        set -- '' '' "$__cmd_md5sum_rc"
+    fi
+    __cmd_md5sum_clean
+    [ -z "$1" ] || shlibs.retvar "$1" "$2" raw || return
+    return "$3"
+}
+
+__cmd_md5sum_clean() {
+    unset __cmd_md5sum_v __cmd_md5sum_out __cmd_md5sum_rc __cmd_md5sum_nl __cmd_md5sum_mode \
+          __cmd_md5sum_tag __cmd_md5sum_check __cmd_md5sum_quiet __cmd_md5sum_status __cmd_md5sum_warn \
+          __cmd_md5sum_strict __cmd_md5sum_ignore_missing __cmd_md5sum_zero __cmd_md5sum_bad
+}
+
+# cmd.md5sum keeps no state between calls.  Maps and arrays are locals and undeclared before return.
+__cmd_md5sum() {
+    local __cmd_md5sum_var __cmd_md5sum_v __cmd_md5sum_out __cmd_md5sum_rc __cmd_md5sum_nl __cmd_md5sum_mode
+    local __cmd_md5sum_tag __cmd_md5sum_check __cmd_md5sum_quiet __cmd_md5sum_status __cmd_md5sum_warn
+    local __cmd_md5sum_strict __cmd_md5sum_ignore_missing __cmd_md5sum_zero __cmd_md5sum_bad
+    local __cmd_md5sum_args_NAMES
+    __cmd_takevar "$@" || return 2
+    shift "$__cmd_shift"
+    __cmd_md5sum_var=$__cmd_var
+    data.array.local __cmd_md5sum_args_NAMES
+    data.map.local __cmd_md5sum_args
+    data.map.local __cmd_md5sum_args_TYPE
+    __cmd_md5sum_main "$@"
+    __cmd_md5sum_rc=$?
+    data.map.undeclare __cmd_md5sum_args 2>/dev/null
+    data.map.undeclare __cmd_md5sum_args_TYPE 2>/dev/null
+    data.array.undeclare __cmd_md5sum_args_NAMES 2>/dev/null
+    return "$__cmd_md5sum_rc"
+}

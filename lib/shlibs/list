@@ -1,0 +1,20 @@
+
+# shlibs.list [OUTVAR]   the libraries the library holds
+#
+# The top-level directories of the library, one name per line: data, str, net, ...  Printed one per
+# line, or stored in OUTVAR as the same lines without the last newline.  Status 0; 2 for a bad OUTVAR.
+__shlibs_list() {
+    [ -z "${1-}" ] || shlibs.isvarname "$1" || return 2
+    local __sl_d __sl_t= __sl_nl='
+'
+    for __sl_d in "${SHLIBS_LIB}"/*/; do
+        [ -d "$__sl_d" ] || continue
+        __sl_d=${__sl_d%/}
+        __sl_t=$__sl_t${__sl_d##*/}$__sl_nl
+    done
+    if [ -n "${1-}" ]; then
+        shlibs.retvar "$1" "${__sl_t%"$__sl_nl"}"
+    else
+        printf '%s' "$__sl_t"
+    fi
+}

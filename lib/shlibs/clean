@@ -1,0 +1,17 @@
+
+# shlibs.clean   delete the installed library
+#
+# Everything under SHLIBS_LIB: the libraries shlibs.install copied there, or the whole tree when the
+# library is a checkout, so it asks for no more than the shlibs command does (`shlibs clean`).  Only
+# this one library is touched, never another source (SHLIBS_SOURCES).  A library that is not there is
+# clean already.
+# Status 0; 2 when SHLIBS_LIB is empty or the root directory (nothing is deleted); 3 when the files
+# could not be deleted.
+__shlibs_clean() {
+    case ${SHLIBS_LIB-} in
+        ''|/) return 2 ;;
+    esac
+    [ -e "$SHLIBS_LIB" ] || return 0
+    shlibs.import ext.fs.remove || return 3
+    __ext_fs_remove -r "$SHLIBS_LIB" || return 3
+}

@@ -189,8 +189,9 @@ __shlibs_log() {
 }
 alias shlibs.log=__shlibs_log
 __shlibs_bootstrapped="${__shlibs_bootstrapped}shlibs.log "
-# base: variant files loaded during the bootstrap (lib/log) start from their base with it
-for module in install import base; do
+# base: variant files loaded during the bootstrap (lib/log) start from their base with it;
+# exists: lib/log asks whether a name is a package
+for module in install import base exists; do
         shlibs_load $module
 done
 
