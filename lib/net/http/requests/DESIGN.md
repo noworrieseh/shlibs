@@ -68,8 +68,8 @@ the request failed. `error_type` is the name of the exception requests would rai
 other than http and https), `InvalidProxyURL`, `OSError`; `InvalidHeader`, `ValueError`, `TypeError`
 for a refused option; `HTTPError` from `raiseforstatus`). `error_cause` is the finer reason one
 exception covers, which requests does not split and a caller such as curl needs (its 6 and 7, 35 and
-60): `resolve`, `connect`, `empty`, `recv`, `unavailable`, `proxy` for `ConnectionError`; `handshake`,
-`verify` for `SSLError`; `cafile` for `OSError`. `proxy` is a failed HTTPS relay; `unavailable` is a shell
+60): `resolve`, `connect`, `empty`, `recv`, `unavailable` for `ConnectionError`; `handshake`,
+`verify` for `SSLError`; `cafile` for `OSError`. `unavailable` is a shell
 that cannot run the engine or find a TCP tool. `resolve` is known only where something says so
 (the external client's message): the shell's own sockets (bash `/dev/tcp`, zsh `ztcp`) fail the same way for a name
 that does not resolve and a refused connection, so both are `connect` there. Status 0 when a response
@@ -115,7 +115,7 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
 | `tcp` | http, no time limit, every shell | `net.tcp.open`: `/dev/tcp` in bash (3.2 included), `ztcp` in zsh, a two-FIFO handle in sh |
 | `nc` | http with a time limit in every shell | `net.tcp.tool`'s program (`nc`, `ncat` or `socat`, the setting `net.tcp.tool`) between two FIFOs |
 | `ext` | https with `-E ext` (`engine ext`): the engine with time limits | `ext.tls` with an external client between two FIFOs; the client checks the certificate at connect; a CONNECT proxy is passed to it |
-| `tls` | https by default (`-E shell`, `engine shell`; bash, zsh and sh; no time limit: such a request is refused, ValueError; a CA bundle given, found by `net.tls.cabundle` or not needed) | lib/net/tls, the shell TLS engine: one connection for the whole shell; a proxy is a local `ext.tcp.forward` relay doing CONNECT; its certificate is checked once per connection, before the first request or, with `-B`, in the background |
+| `tls` | https by default (`-E shell`, `engine shell`; bash, zsh and sh; no time limit: such a request is refused, ValueError; a CA bundle given, found by `net.tls.cabundle` or not needed) | lib/net/tls, the shell TLS engine: one connection for the whole shell; a proxy is a CONNECT the engine makes itself (`net.tls.open`'s PROXY); its certificate is checked once per connection, before the first request or, with `-B`, in the background |
 
 - **Why a helper process between FIFOs.** One external TLS client per connection (net.http.client starts one
   per request) and `nc` where the shell has no sockets, run by `net.tcp.helper.open` (its DESIGN: the
@@ -190,8 +190,7 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   `requests.get` does. Reuse is what `-s` is for.
 - **Sessions are three global maps** (`NAME`, `NAME__hdr`, `NAME__ck`); nothing else is global except
   `__net_http_requests_tls_owner`, which mirrors lib/net/tls's own single connection: it says which session's
-  connection that is, so another session never sends on it (it reconnects instead), and
-  `__net_http_requests_tls_relay`, the proxy relay process owned by that one connection.
+  connection that is, so another session never sends on it (it reconnects instead).
 - **Headers** are a map keyed by the lower-case name, so `-H 'accept: x'` replaces the session's `Accept`;
   `-H 'Name:'` removes one (requests' `None`). Defaults: `User-Agent: shlibs-requests/1.0`, `Accept: */*`,
   `Connection: keep-alive`. No `Accept-Encoding`: nothing here would decompress.
@@ -226,11 +225,11 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   User-Agent.
 - **Proxies**: `-x` or `$http_proxy`/`$https_proxy`/`$all_proxy` (and upper case) unless `$no_proxy` matches,
   as requests' `trust_env`. http goes through as absolute-form requests on a kept connection to the proxy.
-  https CONNECT is passed to `ext.tls` with that engine, and a local `ext.tcp.forward` relay with the shell
-  engine: the relay is started before the handshake, its port is the connect target, and the real host
-  stays the TLS server name; it ends when the TLS connection is dropped, replaced or the session closes.
-  `ext.tcp.forward` is imported only for a proxied https request (socat, ncat or python3, in that order by
-  default), so a request without a proxy does not pay for it. Only `http://` proxies.
+  https CONNECT is passed to `ext.tls` with that engine, and made by the engine itself with the shell
+  engine (`net.tls.open`'s PROXY argument: a CONNECT on the connection to the proxy, then the handshake
+  inside the tunnel, with the real host as the TLS server name; lib/net/tls/DESIGN.md, "Through an HTTP
+  proxy"). Until that change the shell engine used a local `ext.tcp.forward` relay (socat, ncat or
+  python3) started per connection; nothing but the shell is needed now. Only `http://` proxies.
 - **What is shared with net.http.client** (the client-neutral parts of lib/net/http): `net.http.url.parse`, `net.http.url.resolve` (redirects) and
   `net.http.date.parse` (cookie expiry), and lib/net/tcp's `__net_tcp_*` time helpers.
 - **JSON responses**: `net.http.requests.json` reads the body file with `json.read`; json.read logs its
@@ -274,9 +273,9 @@ included), zsh or sh with a TCP connector. The accessor tests use a canned respo
 test/support/http_server.py's `/site/` tree, as net.http.client's crawl tests do; its shell-engine cases and
 `verify.test.sh`'s background checks run in bash (and zsh for verify) only, because a full certificate check
 in shell code takes seconds. `request.test.sh`'s connect time limit over ext uses net_fixture.py's
-`stall` (accepts, never answers); its HTTPS proxy test uses that fixture's `connect_proxy` mode and checks
-one TLS connection through the relay, that closing the session ends the relay, and that a shell with no
-relay tool fails instead of moving to ext. All the tests run under `sh` too: plain HTTP uses the `nc`
+`stall` (accepts, never answers); its HTTPS proxy tests use that fixture's `connect_proxy` mode and check
+one TLS connection through the tunnel, and that a proxy that cannot be reached fails with a
+`ConnectionError` naming the proxy instead of moving to ext. All the tests run under `sh` too: plain HTTP uses the `nc`
 helper (socket opens are status 2 there). The `sh` files above are covered by the same tests; their
 `test_perf` budgets have a `sh` branch where the portable map or `dd` is slower.
 

@@ -214,8 +214,8 @@ test_shell_tls_mirror() {
     assert_eq 5 "$RC" "the wrong CA"
 }
 
-# HTTPS --proxy: the shell engine relays CONNECT through ext.tcp.forward, as an external client does
-# itself, so a proxy no longer needs --tls ext
+# HTTPS --proxy: the shell engine makes the CONNECT itself, as an external client does, so a proxy
+# needs no --tls ext and no relay tool
 test_shell_tls_through_proxy() {
     shell_tls || return 0
     need_https && return 0

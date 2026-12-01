@@ -2,7 +2,7 @@
 
 | function | meaning |
 |---|---|
-| `net.tls.open HOST PORT SNI [CA_BUNDLE] [INSECURE]` | connect and do the handshake; the connection stays open (one at a time). No certificate check |
+| `net.tls.open HOST PORT SNI [CA_BUNDLE] [INSECURE] [PROXY]` | connect and do the handshake; the connection stays open (one at a time). No certificate check. With PROXY (`host:port` of an HTTP proxy) the connection is to the proxy, which is asked for a tunnel to HOST:PORT first ("Through an HTTP proxy" below) |
 | `net.tls.exchange REQUEST_FILE RESPONSE_FILE [HEAD]` | send an HTTP request on it and save exactly one response (framed by Content-Length, chunked, or the close); `TLS_REUSABLE`, `TLS_GOT`. Both are streamed: the request is read 16 KB at a time (`fs.stream`), the response written as it is parsed, so neither is ever in memory whole (see Decisions) |
 | `net.tls.verify [-s]` | check the chain for SNI against CA_BUNDLE (`crypto.x509.verify_chain`) and the CertificateVerify signature; `-s` the signature only (a chain already checked) |
 | `net.tls.close` | close_notify and close |
@@ -28,7 +28,7 @@ It is bashcurl's `tls_bash.sh` (`tb_` became `__net_tls_`, `TB_ERR` `TLS_ERROR`)
 default https engine of `net.http.requests` (`-E shell`, as used by `cmd.curl` and `cmd.wget`), and what
 `net.http.client.fetch` chooses where it can do the request; that older client uses ext
 (`net.tls.ext`) elsewhere. With no `--tls`, both commands use the shell engine: an https proxy is
-a local `ext.tcp.forward` relay for it, while a time limit still needs `--tls ext`. Two small
+a CONNECT the engine makes itself (`net.tls.open`'s PROXY, below), while a time limit still needs `--tls ext`. Two small
 functions, which load nothing else, serve that choice:
 `net.tls.available` (status 0 in bash and zsh, and in sh with a TCP connector;
 `available.bash`, `available.zsh`, `available.sh`, and a default that says no) and
@@ -102,6 +102,29 @@ P-256 and P-384, RSA-PSS and RSA PKCS#1 with SHA-256.
   a second connection to the same server failed with "CertificateVerify signature failed".
 - **No time limits**: the handshake cannot be made to stop at a deadline without a watchdog process per
   record, so lib/net/http/client refuses `-c`, `-m` and `-x` with this engine.
+
+- **Through an HTTP proxy** (`net.tls.open`'s PROXY, `_proxyconnect`). An https request through an
+  `http://` proxy is a plain TCP connection to the proxy, a `CONNECT HOST:PORT` and, after a 2xx reply, the
+  TLS handshake on the same descriptor: the tunnel is a byte pipe, so nothing in the handshake, the
+  record layer or `net.tls.exchange` knows it is there. The proxy sees ciphertext only; SNI and the
+  certificate check (`net.tls.verify`) are the server's, never the proxy's (a test opens through the
+  fixture proxy with a CA bundle and verifies). It replaces the local `ext.tcp.forward` relay
+  (socat, ncat or python3 started per connection) that `net.http.requests` used to start for the shell
+  engine, so a proxied request needs nothing beyond what the engine needs already (in sh, the TCP
+  connector). `_proxyconnect` is one default file in POSIX syntax for all three sessions, on
+  `net.tcp.send` and `net.tcp.recv` only, which take a descriptor in bash and zsh and the connection
+  handle in sh; the three `__net_tls_open_impl`s differ only in where they call it (sh calls it after
+  `__net_tls_sh_remap`, so the handle is the one the handshake keeps). The reply is read one byte at a
+  time and no further than the empty line that ends its head (a bare LF counts as a line end), so the
+  next byte on the descriptor is the tunnel's; at most 64 KB are read, and the status line (the first,
+  printable bytes, 200 at most) is kept for the message. Anything 2xx is a tunnel (`HTTP/1.0` or
+  `1.1`); otherwise `net.tls.open` fails with `proxy HOST:PORT refused CONNECT to H:P: HTTP/1.1 407 ...`,
+  `proxy ... closed the connection before answering CONNECT`, or `failed to connect to proxy H:P`, and
+  the descriptor is closed. An IPv6 target is bracketed in the CONNECT line. Costs: one round trip and
+  about 40 to 150 one-byte reads (bash's `read -n 1`, about 2.7 ms per `dd | od` in dash), against a
+  handshake of 0.2 to 3.7 s. Not done: an `https://` proxy (two TLS sessions; the session is one set of
+  globals, so it cannot carry another), credentials (`Proxy-Authorization`; `net.http.proxy.pick`
+  refuses a proxy with them), SOCKS, and a time limit on the CONNECT (the engine has none).
 - **Errors are returned, not printed**: the original printed `TB_ERR` on stderr; callers print
   `TLS_ERROR` if they want to.
 

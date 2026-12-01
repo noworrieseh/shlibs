@@ -85,8 +85,8 @@ test_https_shell_engine_keeps_the_connection() {
     rq_o session S; net.http.requests.get "$(rq_s /conns)" O r; body; assert_eq 1 "$v" "one handshake for three requests"
     rq_o session S timeout 1; net.http.requests.get "$(rq_s /)" O r; assert_eq 1 $?; g error_type; assert_eq ValueError "$v" "the shell engine has no time limits: a request it cannot make"
 }
-# an https proxy is a local ext.tcp.forward relay: CONNECT for the shell engine keeps one TLS
-# connection, with the real host as its server name, and ends the relay when the session closes
+# an https proxy is a CONNECT the shell engine makes itself: one TLS connection kept through the tunnel,
+# with the real host as its server name
 test_https_shell_engine_through_proxy() {
     need_https && return 0
     rq_connect_proxy || { fail 'no CONNECT proxy fixture'; return; }
@@ -94,18 +94,17 @@ test_https_shell_engine_through_proxy() {
     rq_o session S; net.http.requests.get "$(rq_s /)" O r; assert_eq 0 $?
     body; assert_eq 'hello from bashcurl tests' "$v"
     rq_o session S; net.http.requests.get "$(rq_s /conns)" O r; assert_eq 0 $?
-    body; assert_eq 1 "$v" "one handshake through the relay"
+    body; assert_eq 1 "$v" "one handshake through the tunnel"
     net.http.requests.close S
-    assert_empty "$__net_http_requests_tls_relay" "the relay ends with the connection"
 }
-# a proxy with no relay tool is a reported failure, never a silent move to the ext engine
-test_https_shell_engine_proxy_without_a_relay() {
+# a proxy that cannot be reached is a reported ConnectionError that names the proxy, never a silent move
+# to the ext engine
+test_https_shell_engine_proxy_down() {
     need_https && return 0
-    local SHLIBS_CFG_ext_tcp_forward=bogus
     rq_o proxy 'http://127.0.0.1:1' verify ca.pem engine shell
     net.http.requests.get "$(rq_s /)" O r; assert_eq 1 $?
     g error_type; assert_eq ConnectionError "$v"
-    g error; assert_contains "$v" 'proxy relay'
+    g error; assert_contains "$v" 'failed to connect to proxy 127.0.0.1:1'
 }
 # allheaders: every response's status line and headers, redirects included, each block ended by an
 # empty line (curl -D)

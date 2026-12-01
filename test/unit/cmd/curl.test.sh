@@ -297,8 +297,8 @@ test_https_ca_bundle_from_the_environment() {
     CURL_CA_BUNDLE=/nonexistent; run "cmd.curl '$(s /final)'"; unset CURL_CA_BUNDLE
     assert_eq 77 "$RC"; assert_contains "$ERR" 'cannot read the CA bundle /nonexistent'
 }
-# HTTPS --proxy: the shell engine relays CONNECT through ext.tcp.forward, as an external client does
-# itself, so a proxy no longer needs --tls ext
+# HTTPS --proxy: the shell engine makes the CONNECT itself, as an external client does, so a proxy
+# needs no --tls ext and no relay tool
 test_https_shell_engine_through_proxy() {
     shell_tls || return 0
     need_https && return 0

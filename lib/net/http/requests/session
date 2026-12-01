@@ -20,7 +20,7 @@ shlibs.import net.http.cookie.load net.http.cookie.set net.http.header.load data
 #                 the shell's own sockets (see request)
 #   -M N          follow at most N redirects (max_redirects=, default 30)
 #   -E ENGINE     TLS engine: shell (lib/net/tls, TLS 1.3 in shell code, bash, zsh and sh: no time
-#                 limits; an https proxy uses a local relay; without -C or -k it trusts net.tls.cabundle's
+#                 limits; an https proxy is a CONNECT the engine makes itself; without -C or -k it trusts net.tls.cabundle's
 #                 bundle; its certificate check
 #                 is paid once per connection) or ext (ext.tls).  Default: shell; a request it
 #                 cannot do (a time limit) is refused, not moved to ext

@@ -19,6 +19,7 @@ shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes
 shlibs.import crypto.x509.verify_chain crypto.x509.parse crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss crypto.hash.sha384.bytes
 shlibs.import data.map.local data.map.get data.bytes.tohex net.tcp.open net.tcp.close net.tcp.recv
 shlibs.import fs.stream.open fs.stream.read fs.stream.close
+shlibs.import net.tls._proxyconnect
 
 # __net_tls_sendbytes FD ARRAY   write a byte array to the descriptor
 __net_tls_sendbytes() { data.bytes.write "$2" >&"$1"; }
@@ -219,11 +220,12 @@ __net_tls_build_finished_msg() { # VERIFY_DATA OUT
 # __net_tls_hs_fail MESSAGE   set TLS_ERROR, close the caller's fd; status 1
 __net_tls_hs_fail() { TLS_ERROR=$1; net.tcp.close "$fd"; return 1; }
 
-# __net_tls_open_impl HOST PORT SNI CA_BUNDLE INSECURE   the handshake; the session keeps the traffic
-# keys and what net.tls.verify needs.  No certificate is checked here.
+# __net_tls_open_impl HOST PORT SNI CA_BUNDLE INSECURE PROXY   the handshake; the session keeps the traffic
+# keys and what net.tls.verify needs.  No certificate is checked here.  With PROXY (host:port of an HTTP
+# proxy) the connection is to the proxy and a CONNECT to HOST:PORT comes first.
 __net_tls_open_impl() {
   setopt localoptions ksharrays cprecedences typesetsilent
-  local host=$1 port=$2 sni=$3 ca_bundle=${4:-} insecure=${5:-0}
+  local host=$1 port=$2 sni=$3 ca_bundle=${4:-} insecure=${5:-0} proxy=${6:-}
   local -i tls_started=$SECONDS
   ((__TLS_S_OPEN)) && __net_tls_close_impl
   ((insecure)) || [[ -n $ca_bundle ]] || { TLS_ERROR='the shell TLS engine needs a CA bundle or insecure mode'; return 1; }
@@ -245,7 +247,13 @@ __net_tls_open_impl() {
   __TLS_SNI=$sni
   __net_tls_build_client_hello client_pub client_hello
 
-  if ! net.tcp.open "$host" "$port" fd; then
+  if [[ -n $proxy ]]; then
+    if ! net.tcp.open "${proxy%:*}" "${proxy##*:}" fd; then
+      TLS_ERROR="failed to connect to proxy $proxy"
+      return 1
+    fi
+    __net_tls_proxyconnect "$fd" "$host" "$port" "$proxy" || { net.tcp.close "$fd"; return 1; }
+  elif ! net.tcp.open "$host" "$port" fd; then
     TLS_ERROR="failed to connect to $host:$port"
     return 1
   fi
@@ -714,8 +722,8 @@ __net_tls_wrap() {
   "$@"
 }
 
-# net.tls.open HOST PORT SNI [CA_BUNDLE] [INSECURE]: see open
-__net_tls_open() { [[ $# -ge 3 ]] || return 2; __net_tls_wrap __net_tls_open_impl "$1" "$2" "$3" "${4:-}" "${5:-0}"; }
+# net.tls.open HOST PORT SNI [CA_BUNDLE] [INSECURE] [PROXY]: see open
+__net_tls_open() { [[ $# -ge 3 ]] || return 2; __net_tls_wrap __net_tls_open_impl "$1" "$2" "$3" "${4:-}" "${5:-0}" "${6:-}"; }
 # net.tls.exchange REQUEST_FILE RESPONSE_FILE [HEAD]: see exchange
 __net_tls_exchange() { [[ $# -ge 2 ]] || return 2; __net_tls_wrap __net_tls_exchange_impl "$1" "$2" "${3:-0}"; }
 # net.tls.verify [-s]: see verify

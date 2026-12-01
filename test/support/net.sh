@@ -3,7 +3,10 @@
 #   net_fixture MODE          start test/support/net_fixture.py MODE (one connection), port in NET_PORT;
 #                             MODE: exchange, delayed_response, read_exact, stall, capture_request
 #                             (the request is then in $NET_CAPTURE), connect_proxy (one HTTP CONNECT,
-#                             then a byte pump, for tests of proxy relays)
+#                             then a byte pump, for tests of proxies; the CONNECT head is in $NET_CAPTURE),
+#                             and answers to one CONNECT for the shell engine's proxy code: connect_refuse
+#                             (407), connect_eof (none), connect_headers (200 with many header lines),
+#                             connect_tail (200, then tunnel bytes at once), connect_bare_lf (head ended by LFs)
 #   http_server               start test/support/http_server.py, port in HTTP_PORT
 #   https_server CERT KEY     the same over TLS 1.3 (skipped where python3 has no TLS 1.3), keep-alive, port in HTTPS_PORT
 #   servers_stop              stop them (call it from teardown)

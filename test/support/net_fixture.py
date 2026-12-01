@@ -64,6 +64,9 @@ with conn:
                 break
             head.extend(block)
         first = bytes(head).split(b"\r\n", 1)[0].decode("ascii", "replace")
+        if capture_file:
+            with open(capture_file, "wb") as captured:
+                captured.write(bytes(head))
         parts = first.split()
         if len(parts) != 3 or parts[0].upper() != "CONNECT" or ":" not in parts[1]:
             conn.sendall(b"HTTP/1.1 400 Bad Request\r\n\r\n")
@@ -85,4 +88,28 @@ with conn:
                         break
                     (upstream if side is conn else conn).sendall(block)
             upstream.close()
+    elif mode in ("connect_refuse", "connect_eof", "connect_headers", "connect_tail", "connect_bare_lf"):
+        # one CONNECT, then an answer the engine must handle: a refusal, a close with no answer, a 200 with
+        # many header lines, a 200 followed at once by bytes of the tunnel (which a reader must not take),
+        # or a 200 whose head ends in two bare line feeds
+        head = bytearray()
+        while b"\r\n\r\n" not in head:
+            block = conn.recv(4096)
+            if not block:
+                break
+            head.extend(block)
+        if capture_file:
+            with open(capture_file, "wb") as captured:
+                captured.write(bytes(head))
+        if mode == "connect_refuse":
+            conn.sendall(b"HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic\r\nContent-Length: 0\r\n\r\n")
+        elif mode == "connect_headers":
+            conn.sendall(b"HTTP/1.1 200 Connection established\r\nProxy-Agent: fixture/1.0\r\nVia: 1.1 fixture\r\nX-Pad: " + b"p" * 300 + b"\r\n\r\n" + b"\x00A\xff")
+            time.sleep(0.3)
+        elif mode == "connect_tail":
+            conn.sendall(b"HTTP/1.0 200 OK\r\n\r\n\x00A\xff")
+            time.sleep(0.3)
+        elif mode == "connect_bare_lf":
+            conn.sendall(b"HTTP/1.1 200 OK\nX-A: b\n\n\x00A\xff")
+            time.sleep(0.3)
 server.close()

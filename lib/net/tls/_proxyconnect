@@ -1,0 +1,50 @@
+
+shlibs.import data.array.local data.array.get net.tcp.send net.tcp.recv shlibs.printf
+
+# (internal to lib/net/tls) the HTTP CONNECT of a connection through a proxy, for the three session
+# files (session.bash, session.zsh, session.sh), which import this one default file: it keeps to POSIX
+# syntax and does all its I/O through net.tcp.send and net.tcp.recv, which understand a descriptor in
+# bash and zsh and the connection handle of sh alike.
+#
+# __net_tls_proxyconnect FD HOST PORT PROXY   FD is a connection to the HTTP proxy PROXY (host:port,
+# for the messages); ask it for a tunnel to HOST:PORT and read its reply, one byte at a time and no
+# further than the empty line that ends the reply's head, so that the next byte on FD is the tunnel's
+# (the server's first record: the caller sends its ClientHello only after this returns, so nothing
+# could be lost either way, but the stream is left exactly where the tunnel starts).  Status 0 for a
+# 2xx reply; 1 otherwise, with TLS_ERROR saying why (the proxy's status line is in it); FD is left
+# open, for the caller to close.  No credentials and no time limit, as in the rest of the engine.
+__net_tls_proxyconnect() {
+    local __ntpc_fd=$1 __ntpc_t="$2:$3" __ntpc_req __ntpc_b __ntpc_c
+    local __ntpc_n=0 __ntpc_len=0 __ntpc_first= __ntpc_inline=1
+    data.array.local __ntpc_a
+    case $2 in *:*) __ntpc_t="[$2]:$3" ;; esac       # an IPv6 literal is bracketed in a CONNECT target
+    shlibs.printf __ntpc_req 'CONNECT %s HTTP/1.1\r\nHost: %s\r\n\r\n' "$__ntpc_t" "$__ntpc_t"
+    net.tcp.send "$__ntpc_fd" "$__ntpc_req" || { TLS_ERROR="failed writing CONNECT to proxy $4"; return 1; }
+    while :; do
+        net.tcp.recv "$__ntpc_fd" 1 __ntpc_a || { TLS_ERROR="proxy $4 closed the connection before answering CONNECT"; return 1; }
+        data.array.get __ntpc_a 0 __ntpc_b
+        __ntpc_n=$((__ntpc_n + 1))
+        [ "$__ntpc_n" -le 65536 ] || { TLS_ERROR="proxy $4 sent too long a reply to CONNECT"; return 1; }
+        case $__ntpc_b in
+            10)     # the end of a line: an empty one ends the head
+                __ntpc_inline=0
+                [ "$__ntpc_len" -gt 0 ] || break
+                __ntpc_len=0
+                ;;
+            13) ;;
+            *)
+                __ntpc_len=$((__ntpc_len + 1))
+                # the status line (the first, printable bytes, at most 200), for the status and the message
+                if [ "$__ntpc_inline" = 1 ] && [ "$__ntpc_b" -ge 32 ] && [ "$__ntpc_b" -lt 127 ] && [ "${#__ntpc_first}" -lt 200 ]; then
+                    shlibs.printf __ntpc_c "\\$((__ntpc_b / 64))$((__ntpc_b / 8 % 8))$((__ntpc_b % 8))"
+                    __ntpc_first=$__ntpc_first$__ntpc_c
+                fi
+                ;;
+        esac
+    done
+    case $__ntpc_first in
+        'HTTP/1.'[01]' 2'[0123456789][0123456789]|'HTTP/1.'[01]' 2'[0123456789][0123456789]' '*) return 0 ;;
+    esac
+    TLS_ERROR="proxy $4 refused CONNECT to $__ntpc_t: ${__ntpc_first:-no status line}"
+    return 1
+}

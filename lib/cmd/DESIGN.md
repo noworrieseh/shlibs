@@ -169,8 +169,8 @@ name, the same on every system and with no process in zsh, use `fs.file.statfiel
   options after the URL, unique long-option prefixes.
 - **`--tls ENGINE`** in both commands is net.http.requests' `engine`: `shell` (lib/net/tls, in bash 3.2
   included, zsh and dash/sh) or `ext`. With no `--tls`, both use the shell engine. An https proxy
-  is passed to `ext.tls`'s CONNECT with that engine, and a local `ext.tcp.forward` relay (HTTP CONNECT)
-  with the shell engine; a time limit is not possible for the shell engine, so `--max-time` or
+  is passed to `ext.tls`'s CONNECT with that engine, and made by the shell engine itself (`net.tls.open`'s
+  PROXY: its own CONNECT, no relay process) with the shell engine; a time limit is not possible for the shell engine, so `--max-time` or
   `--connect-timeout` with https needs `--tls ext` (otherwise curl 43, wget 1). Plain http through a proxy works with
   either engine.
   Without `--cacert`/`--ca-certificate`, requests takes `$REQUESTS_CA_BUNDLE` or `$CURL_CA_BUNDLE` as
