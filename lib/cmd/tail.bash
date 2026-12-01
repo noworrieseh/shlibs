@@ -1,6 +1,6 @@
 # cmd.tail for bash (and bash 3): the front end of the default file, with __cmd_tail_one in builtins:
 # a ring array for the last lines, read -d '' and a substring for bytes, in the C locale.
-. "${SHLIBS_LIB}/cmd/tail"
+shlibs.base
 
 __cmd_tail_one() {
     local LC_ALL=C __ctl_line __ctl_all

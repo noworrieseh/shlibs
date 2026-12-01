@@ -1,6 +1,6 @@
 
 # See print.  zsh: the keys of the native array; the layout is the default's.
-. "${SHLIBS_LIB}/data/map/print"
+shlibs.base
 
 shlibs.import data.map.ismap
 __data_map_print() {

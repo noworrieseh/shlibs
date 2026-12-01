@@ -1,7 +1,7 @@
 
 # Same FORMAT parser as the default, plus the zsh version of the checked printf.
 shlibs.import data.bytes.valid
-. "${SHLIBS_LIB}/data/bytes/_common"
+shlibs.base
 
 # __data_bytes_valid_fmt NAME FORMAT WIDTH   (for tohex.zsh and write.zsh) as in valid.bash: every
 # element through one printf FORMAT into __data_bytes_valid_out, status 1 unless NAME is a byte

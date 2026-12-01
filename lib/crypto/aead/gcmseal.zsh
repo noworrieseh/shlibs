@@ -14,7 +14,7 @@
 #   - the GHASH table is built in integer scalars (the template of gcmseal.bash with its array
 #     elements renamed) and then copied into the arrays the multiplication indexes, with an entry of
 #     -2^63, which zsh could not read back from an array, stored as an expression.
-. "${SHLIBS_LIB}/crypto/aead/gcmseal.bash"
+shlibs.base bash
 
 functions[__crypto_aead_gcm_init_bash]=$functions[__crypto_aead_gcm_init]
 __crypto_aead_gcm_init() {

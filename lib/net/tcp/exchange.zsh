@@ -1,7 +1,7 @@
 
 # See exchange.  zsh: without time limits, ztcp (net.tcp.open) and cmd.cat; with them, nc as in the
 # default.
-. "${SHLIBS_LIB}/net/tcp/exchange"
+shlibs.base
 shlibs.import net.tcp.open net.tcp.close net.tcp.sendfile cmd.cat
 
 __net_tcp_exchange() {

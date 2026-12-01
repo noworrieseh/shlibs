@@ -3,7 +3,6 @@ shlibs.import data.array.isarray
 # See hkdf for the contract.  bash 4.3+: pure-bash code from bashcurl's bash_crypto.sh (no external
 # tools); byte arrays are passed by name (namerefs).
 # Written for bash 4.3+: an older bash runs the portable default instead.
-#if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hash/hkdf"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
 shlibs.import crypto.hash.hmac.bytes data.bytes.fromstr data.array.length data.array.clear data.array.fill data.array.append data.array.slice data.array.local

@@ -1,5 +1,5 @@
 # sys.hostname for zsh: $HOST is set at startup, so the hot path starts no process.
-. "${SHLIBS_LIB}/sys/hostname"
+shlibs.base
 
 __sys_hostname() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2

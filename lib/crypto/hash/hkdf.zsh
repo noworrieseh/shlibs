@@ -2,7 +2,7 @@
 # See hkdf for the contract.  zsh: hkdf.bash without namerefs.  __crypto_hash_hkdf (which only passes
 # names on) comes from hkdf.bash; the steps that read or build arrays are written again, reading with
 # ${(@P)NAME} and assigning with set -A.
-. "${SHLIBS_LIB}/crypto/hash/hkdf.bash"
+shlibs.base bash
 shlibs.import data.array.local data.array.clear
 
 __crypto_hash_hkdf_extract() { # SALT IKM OUT

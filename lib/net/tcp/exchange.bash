@@ -4,10 +4,9 @@
 # the first against the connect timeout or the deadline, whichever is sooner, the second against the
 # deadline.  A worker that misses its time is killed.
 # Written for bash 4.3+: an older bash runs the portable default instead.
-#if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/net/tcp/exchange"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
-. "${SHLIBS_LIB}/net/tcp/exchange"
+shlibs.base
 shlibs.import net.tcp.open net.tcp.close net.tcp.sendfile net.tcp.capture
 
 __net_tcp_exchange_worker() { # HOST PORT REQUEST_FILE RESPONSE_FILE DEADLINE_MS

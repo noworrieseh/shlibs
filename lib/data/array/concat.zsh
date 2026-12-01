@@ -1,4 +1,4 @@
-. "${SHLIBS_LIB}/data/array/concat"
+shlibs.base
 
 __data_array_concat() {
     setopt localoptions noksharrays

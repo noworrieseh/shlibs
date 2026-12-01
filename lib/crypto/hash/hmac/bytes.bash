@@ -4,7 +4,6 @@ shlibs.import data.array.isarray
 # See bytes for the contract.  bash 4.3+: pure bash (no external tools), from bashcurl's
 # bash_crypto.sh; byte arrays are passed by name (namerefs).
 # Written for bash 4.3+: an older bash runs the portable default instead.
-#if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/crypto/hash/hmac/bytes"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
 shlibs.import crypto.hash.sha256.bytes

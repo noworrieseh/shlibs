@@ -3,7 +3,7 @@
 # quoted SUB is literal text (`*`, `[`, a leading `#` or `%`), and a quoted REP keeps `&` and `\`
 # literal under bash 5.2+'s patsub_replacement, where an unquoted `&` is the matched text.  Checked
 # in bash 3.2 and 5.3 and zsh 5.9 (DESIGN.md, "No ${s/PAT/REP} anywhere").
-. "${SHLIBS_LIB}/str/replaceallsub"
+shlibs.base
 
 __str_replaceallsub_do() {
     case $2 in '') return 1 ;; esac

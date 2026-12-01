@@ -1,0 +1,18 @@
+shlibs.import data.array.isarray
+shlibs.import crypto.hash.sha1.init crypto.hash.sha1.update crypto.hash.sha1.final
+
+# crypto.hash.sha1.bytes IN OUT   the SHA-1 digest (20 bytes) of the byte array IN into the byte array OUT
+# (both data.arrays; OUT may be IN).  Status 0; 2 for bad arguments.
+#
+# Every shell: crypto.hash.sha1.init, .update with all of IN, .final, so there is one block routine
+# and one padding path, and the FIPS 180-4 vectors cover the incremental code as well as the
+# one-shot form (as in crypto.hash.sha256.bytes and crypto.hash.md5.bytes).
+__crypto_hash_sha1_bytes() {
+    [ $# -eq 2 ] || return 2
+    data.array.isarray "$1" || return 2
+    data.array.isarray "$2" || return 2
+    local __chs1b_st
+    crypto.hash.sha1.init __chs1b_st
+    crypto.hash.sha1.update __chs1b_st "$1" || return 2
+    crypto.hash.sha1.final __chs1b_st "$2"
+}

@@ -7,6 +7,7 @@ shlibs.import shlibs.bashbefore   # before any .bash module: their guards use it
 shlibs.import shlibs.hasfunc
 shlibs.import shlibs.install
 shlibs.import shlibs.import
+shlibs.import shlibs.base   # right after import: a variant file starts from its base with it
 shlibs.import shlibs.map
 shlibs.import shlibs.register
 shlibs.import shlibs.hasmodule

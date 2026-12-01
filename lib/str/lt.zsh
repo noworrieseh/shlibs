@@ -1,3 +1,3 @@
 
 # zsh: same as bash.
-. "${SHLIBS_LIB}/str/lt.bash"
+shlibs.base bash

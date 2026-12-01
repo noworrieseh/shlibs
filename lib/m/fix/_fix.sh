@@ -1,4 +1,4 @@
-. "${SHLIBS_LIB}/m/fix/_fix"
+shlibs.base
 
 # POSIX sh (/bin/dash): arithmetic produces -2^63 as a number and reads that number back from a
 # variable correctly (a pasted literal is clamped, so the portable form below cannot be used here).

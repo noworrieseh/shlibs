@@ -1,6 +1,5 @@
 # See open.  bash 4.1+: exec {var}<FILE lets the shell pick the descriptor.  An older bash runs the
 # portable default.
-#if shlibs.bashbefore 4 1; then . "${SHLIBS_LIB}/io/fd/open"; return; fi
 if shlibs.bashbefore 4 1; then return 1; fi
 
 __io_fd_open() {

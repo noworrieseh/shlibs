@@ -1,7 +1,7 @@
 
 # lib/log/_common.bash: the caller's name, a per-caller cache of each logger's level, (see _common
 # and DESIGN.md).  Everything else is the default's.
-. "${SHLIBS_LIB}/log/_common"
+shlibs.base
 
 # __log_at LEVEL LABEL MESSAGE   find the caller and dispatch.  Called as caller -> __log_<level> ->
 # __log_at, so the caller is FUNCNAME[2].  Code outside a function (a library's __init__, a script's

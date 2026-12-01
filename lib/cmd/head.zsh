@@ -1,7 +1,7 @@
 # cmd.head for zsh: the front end of the default file, with __cmd_head_one in builtins.  A file of
 # up to 1 MB is sliced from ${mapfile[FILE]} (zsh/mapfile); a larger one, or stdin, is read on fd 3
 # (sysread for bytes).
-. "${SHLIBS_LIB}/cmd/head"
+shlibs.base
 
 zmodload -F zsh/mapfile p:mapfile 2>/dev/null
 zmodload -F zsh/stat b:zstat 2>/dev/null

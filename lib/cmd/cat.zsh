@@ -1,3 +1,3 @@
 
 # Same as bash.
-. "${SHLIBS_LIB}/cmd/cat.bash"
+shlibs.base bash

@@ -1,0 +1,42 @@
+
+# crypto.hash.sha1._blocks: the SHA-1 compression (FIPS 180-4, section 6.1.2), shared by
+# crypto.hash.sha1.update and .final.  bash (3.2 and later): the four round constants, the message
+# schedule and round expressions, and __crypto_hash_sha1_blocks, one arithmetic command per round.
+# Words are masked to 32 bits, and a left rotate by n is (x<<n | x>>(32-n)); x is below 2^32, so
+# nothing is lost in 64-bit arithmetic.  The rotate of "a" by 5 is not masked: its bits above 31 can
+# only change bits above 31 of the sum it joins, which the mask of the sum removes.  _blocks.zsh and
+# _blocks.sh generate one expression for a whole block instead (see lib/crypto/DESIGN.md).  Each
+# arithmetic command ends in ",1": a "((...))" whose value is 0 has status 1, which would end a
+# script running under set -e.
+
+# The constant of rounds 0-19, 20-39, 40-59 and 60-79.
+__CRYPTO_HASH_SHA1_K=(0x5a827999 0x6ed9eba1 0x8f1bbcdc 0xca62c1d6)
+
+# w[i] = rotl1(w[i-3] ^ w[i-8] ^ w[i-14] ^ w[i-16]), for rounds 16 to 79.
+__CRYPTO_HASH_SHA1_SCHED='_x=_w[_i-3]^_w[_i-8]^_w[_i-14]^_w[_i-16],_w[_i]=(_x<<1|_x>>31)&0xffffffff'
+
+# f is the round's boolean function, selected by the quarter of the round: Ch(b,c,d) = d^(b&(c^d)),
+# the parity b^c^d, Maj(b,c,d) = (b&c)|(d&(b|c)), and the parity again.
+#   t = rotl5(a) + f + e + K + w[i];  e = d;  d = c;  c = rotl30(b);  b = a;  a = t
+__CRYPTO_HASH_SHA1_ROUND='_f=(_i<20?_d^_b&(_c^_d):(_i<40?_b^_c^_d:(_i<60?_b&_c|_d&(_b|_c):_b^_c^_d))),_t=(_a<<5|_a>>27)+_f+_e+__CRYPTO_HASH_SHA1_K[_i/20]+_w[_i]&0xffffffff,_e=_d,_d=_c,_c=(_b<<30|_b>>2)&0xffffffff,_b=_a,_a=_t,1'
+
+# __crypto_hash_sha1_blocks   compress every whole 64-byte block of _m (a native array of the
+# caller) into _H (the caller's array of five words); a partial last block is left for the caller.
+# Dynamic scope: the callers (update, final) declare _m and _H.  Every local starts with "_" so that
+# none can shadow a caller's array name.
+__crypto_hash_sha1_blocks() {
+  local _i _j _n _o _t _x _f _a _b _c _d _e
+  local -a _w
+  _w=()
+  for ((_o = 0, _n = ${#_m[@]} / 64 * 64; _o < _n; _o += 64)); do
+    ((_a=_H[0], _b=_H[1], _c=_H[2], _d=_H[3], _e=_H[4], 1))
+    for ((_i = 0, _j = _o; _i < 16; _i++, _j += 4)); do
+      ((_w[_i]=_m[_j]<<24|_m[_j+1]<<16|_m[_j+2]<<8|_m[_j+3], __CRYPTO_HASH_SHA1_ROUND))
+    done
+    for ((; _i < 80; _i++)); do
+      ((__CRYPTO_HASH_SHA1_SCHED, __CRYPTO_HASH_SHA1_ROUND))
+    done
+    ((_H[0]=_H[0]+_a&0xffffffff, _H[1]=_H[1]+_b&0xffffffff, _H[2]=_H[2]+_c&0xffffffff, _H[3]=_H[3]+_d&0xffffffff,
+      _H[4]=_H[4]+_e&0xffffffff, 1))
+  done
+}

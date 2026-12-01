@@ -13,7 +13,7 @@
 # existed, whose function name it would have taken).  update.zsh and final.zsh run it over the
 # carry and the new bytes.
 shlibs.import crypto.util
-. "${SHLIBS_LIB}/crypto/hash/sha256/_blocks"
+shlibs.base
 
 __CRYPTO_HASH_SHA256_BLOCK=
 

@@ -1,7 +1,7 @@
 
 # time.stamp for zsh (see stamp): zsh/datetime's epochtime (seconds, nanoseconds) and strftime, no
 # process.
-. "${SHLIBS_LIB}/time/stamp"
+shlibs.base
 zmodload -F zsh/datetime b:strftime p:epochtime 2>/dev/null
 
 __time_stamp_kf= __time_stamp_kt= __time_stamp_ks= __time_stamp_kv=

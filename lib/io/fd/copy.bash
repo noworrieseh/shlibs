@@ -5,7 +5,7 @@ shlibs.import str.isdigit
 # is a byte.  bash reads a pipe or a socket one byte per system call, about 1.3 us a byte against 3 to
 # 5 ms for a dd, so a larger count goes to the portable dd loop (__io_fd_copy_dd, sourced from the
 # default).  Moved from net.tcp.recvfile.bash.
-. "${SHLIBS_LIB}/io/fd/copy"
+shlibs.base
 
 __io_fd_copy() {
     [[ $# -eq 2 || $# -eq 3 ]] || return 2

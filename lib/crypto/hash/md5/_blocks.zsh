@@ -7,7 +7,7 @@
 # (ksharrays); it is generated on first use by __crypto_hash_md5_gen.  update.zsh and final.zsh run
 # it over the carry and the new bytes.
 shlibs.import crypto.util
-. "${SHLIBS_LIB}/crypto/hash/md5/_blocks"
+shlibs.base
 
 __CRYPTO_HASH_MD5_BLOCK=
 

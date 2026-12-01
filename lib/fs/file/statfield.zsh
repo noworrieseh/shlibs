@@ -3,7 +3,7 @@ shlibs.import data.array.local data.array.get
 
 # The default file first: zsh uses its __fs_file_symmode (plain parameter expansion and arithmetic);
 # __fs_file_statfield and __fs_file_statall are then replaced by the zstat versions below.
-. "${SHLIBS_LIB}/fs/file/statfield"
+shlibs.base
 
 # fs.file.statfield for zsh: see the default (same fields and results).  The zstat builtin (zsh/stat)
 # reads the fields with no process; -L describes a symlink itself.

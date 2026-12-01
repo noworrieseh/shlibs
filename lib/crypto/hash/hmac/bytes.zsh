@@ -2,7 +2,7 @@ shlibs.import data.array.isarray
 
 # See bytes for the contract.  zsh: hmac.bash without namerefs.  Its zero block is shared by sourcing
 # it; the functions are written again, reading the arrays with ${(@P)NAME} and assigning with set -A.
-. "${SHLIBS_LIB}/crypto/hash/hmac/bytes.bash"
+shlibs.base bash
 
 __crypto_hash_hmac_bytes() { # KEY MSG OUT
   data.array.isarray "$3" || return 2

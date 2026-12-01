@@ -2,7 +2,7 @@
 # data.array.map NAME FUNC [VALUE...]   (see map)  bash, bash 3 and zsh (map.zsh sources this file):
 # the results are built in a local array and assigned at once.  __data_array_map_func, which turns a
 # dotted FUNC into its function, is the default's (sourced from map).
-. "${SHLIBS_LIB}/data/array/map"
+shlibs.base
 
 __data_array_map() {
     [[ $# -ge 2 ]] || return 2

@@ -1,7 +1,7 @@
 
 # time.stamp for bash 4.2+ (see stamp): printf %()T formats the time without a process, and bash 5's
 # EPOCHREALTIME gives the microseconds.  An older bash keeps the default (status 1).
-. "${SHLIBS_LIB}/time/stamp"
+shlibs.base
 if shlibs.bashbefore 4 2; then return 0; fi
 
 __time_stamp_kf= __time_stamp_kt= __time_stamp_ks= __time_stamp_kv=

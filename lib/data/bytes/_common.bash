@@ -1,6 +1,6 @@
 
 # Same FORMAT parser as the default, plus the checked printf shared by tohex and write.
-. "${SHLIBS_LIB}/data/bytes/_common"
+shlibs.base
 
 # __data_bytes_valid_fmt NAME FORMAT WIDTH   (for tohex.bash and write.bash) every element of the
 # array NAME through one printf FORMAT into __data_bytes_valid_out, status 1 unless NAME is a byte

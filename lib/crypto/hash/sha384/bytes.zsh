@@ -12,7 +12,7 @@ shlibs.import data.array.isarray
 #     register moves disappear (each round renames a..h instead), the constants are literals, and a
 #     block is one command.
 # The expression relies on C precedence (c_precedences) and indexes _m from 0 (ksh_arrays).
-. "${SHLIBS_LIB}/crypto/hash/sha384/bytes.bash"
+shlibs.base bash
 shlibs.import crypto.hash.md_pad
 
 __CRYPTO_HASH_SHA384_BLOCK=

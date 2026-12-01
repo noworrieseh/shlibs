@@ -12,7 +12,7 @@ shlibs.import data.array.isarray
 #   - the inversion chain runs each expression with zsh's repeat, not a counting loop;
 #   - a ladder step (632 operands) is cut into pieces zsh can evaluate (__crypto_zchunk), and so is
 #     every expression of the inversion chain.
-. "${SHLIBS_LIB}/crypto/kx/x25519.bash"
+shlibs.base bash
 
 functions[__crypto_kx_x25519_init_bash]=$functions[__crypto_kx_x25519_init]
 __crypto_kx_x25519_init() {

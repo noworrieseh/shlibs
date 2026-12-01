@@ -3,7 +3,6 @@ shlibs.import str.isdigit ext.time.format
 # bash: printf's %(FORMAT)T formats the time without a process.
 
 # Written for bash 4.3+: an older bash runs the portable default instead.
-#if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/time/format"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
 __time_format_impl() {

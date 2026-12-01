@@ -17,10 +17,6 @@ shlibs.import data.array.isarray
 #     _ae_y0.._ae_y3   scratch
 # gcmseal.bash uses it this way for every counter block.
 
-#if shlibs.bashbefore 4 3; then
-#  . "${SHLIBS_LIB}/crypto/cipher/aes"
-#  return
-#fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
 # ---------------------------------------------------------------------------

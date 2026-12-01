@@ -5,7 +5,7 @@
 # macOS the old per-character loop took 2.9 ms for 256 bytes and 7.1 ms for 512, against 3.6 and 4.0 ms
 # for dd | od (2.6 s against 10 ms at 16 KB; bash 3.2 crosses a little lower), IO.md section 4.4.
 shlibs.import data.bytes._common str.isdigit
-. "${SHLIBS_LIB}/io/fd/readwords"
+shlibs.base
 
 __io_fd_readwords() {
     [[ $# -eq 3 || $# -eq 4 ]] || return 2

@@ -5,7 +5,7 @@
 
 shlibs.import net.tcp.open ext.fs.cat
 
-. "${SHLIBS_LIB}/net/tcp/capture"
+shlibs.base
 
 __net_tcp_capture_run() { # RFD FILE
     ext.fs.cat -x - <&"$1" >"$2"

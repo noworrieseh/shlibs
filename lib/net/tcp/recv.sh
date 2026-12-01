@@ -1,7 +1,7 @@
 shlibs.import data.array.isarray
 
 shlibs.import net.tcp.open
-. "${SHLIBS_LIB}/net/tcp/recv"
+shlibs.base
 
 # See recv.  Under dash FD is the connection handle from open.sh; read from its read end.  The read
 # itself is io.fd.readwords's dd loop, which never takes a byte more than COUNT (od -N reads ahead:

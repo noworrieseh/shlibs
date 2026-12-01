@@ -1,7 +1,7 @@
 
 # See slice.  bash, bash 3 and zsh (slice.zsh sources this file): the positions are worked out here
 # with one arithmetic command each, and ${SRC[@]:START:LEN} then counts from 0 in both bash and zsh.
-. "${SHLIBS_LIB}/data/array/slice"
+shlibs.base
 
 __data_array_slice() {
     [[ $# -eq 4 ]] || return 2

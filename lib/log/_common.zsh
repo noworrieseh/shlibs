@@ -1,7 +1,7 @@
 
 # lib/log/_common.zsh: the caller's name, a per-caller cache of each logger's level, (see _common
 # and DESIGN.md).  Everything else is the default's.
-. "${SHLIBS_LIB}/log/_common"
+shlibs.base
 
 # __log_at LEVEL LABEL MESSAGE   find the caller and dispatch.  Called as caller -> __log_<level> ->
 # __log_at, so the caller is funcstack[3]: a function's name, or the path of a sourced file (shown

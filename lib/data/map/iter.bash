@@ -1,7 +1,6 @@
 
 # data.map.iter NAME ITER   start a cursor ITER over the map NAME: read it with data.map.next.
 # bash 4.3+: an older bash runs the portable default instead (see iter).
-#if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/data/map/iter"; return; fi
 if shlibs.bashbefore 4 3; then return 1; fi
 
 # A native map cannot be walked by position, so the keys are copied once into the data.array ITER__keys

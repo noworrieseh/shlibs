@@ -9,7 +9,7 @@ pure-shell ports using `eval` copies and native arrays where the `.bash` files u
 generated arithmetic compiled to semicolon-separated assignments run by `eval`; modules whose default
 is already POSIX use that default. No function in this library shells out to openssl.
 
-`crypto` is split by what the primitive does: `hash` (MD5, SHA-2, HMAC, HKDF), `aead` (AES-GCM), `cipher`
+`crypto` is split by what the primitive does: `hash` (MD5, SHA-1, SHA-2, HMAC, HKDF), `aead` (AES-GCM), `cipher`
 (AES block), `kx` (X25519), `sig` (ECDSA and RSA signature checks), `asn1` (DER reading) and `x509`
 (certificates). Import a whole group (`shlibs.import crypto.hash`) or one function (`shlibs.import
 crypto.aead.gcmseal`).
@@ -21,6 +21,8 @@ crypto.aead.gcmseal`).
 | `crypto.hash.sha384.bytes IN OUT` | SHA-384 (48 bytes) | `hash/sha384/bytes`: portable pure shell; `.bash`, `.zsh`; `bytes.sh`: POSIX sh, eval'd assignments |
 | `crypto.hash.md5.bytes IN OUT` | MD5 (16 bytes, RFC 1321; for old formats and checksums only — broken as a cryptographic hash) | `hash/md5/bytes`: one portable file, `init`, `update` with all of IN, `final` |
 | `crypto.hash.md5.init STATE`, `.update STATE CHUNK`, `.final STATE OUT` | MD5 a piece at a time: STATE is one variable of text (`A B C D TOTAL CARRY...`, decimal, five to 68 words), the up to 63 unused bytes wait for the next call, and `final` spends it; a copy forks the hash | the package `hash/md5`: `init` (every shell); `update` and `final` (default for bash 3.2 and later, `.zsh`, `.sh`); internal `_blocks` (the K, G and S tables and one arithmetic command per round in bash, one generated expression per block in `_blocks.zsh` and `_blocks.sh`) and `_state`, each with the same three files; `fs.file.md5` streams a file through them |
+| `crypto.hash.sha1.bytes IN OUT` | SHA-1 (20 bytes, FIPS 180-4; for formats that name it, such as git object ids, and for old checksums only: it is broken as a collision-resistant hash) | `hash/sha1/bytes`: one portable file, `init`, `update` with all of IN, `final` |
+| `crypto.hash.sha1.init STATE`, `.update STATE CHUNK`, `.final STATE OUT` | SHA-1 a piece at a time: STATE is one variable of text (`H0..H4 TOTAL CARRY...`, decimal, six to 69 words), the up to 63 unused bytes wait for the next call, and `final` spends it; a copy forks the hash | the package `hash/sha1`: `init` (every shell); `update` and `final` (default for bash 3.2 and later, `.zsh`, `.sh`); internal `_blocks` (the four round constants and one arithmetic command per round in bash, one generated expression per block in `_blocks.zsh` and `_blocks.sh`) and `_state`, each with the same three files |
 | `crypto.hash.hmac.bytes KEY MSG OUT` | HMAC-SHA256 | `hash/hmac/bytes`: portable pure shell; `.bash`, `.zsh`; `bytes.sh`: POSIX sh over the sh SHA-256 |
 | `crypto.hash.hmac.init KEY STATE`, `.update STATE CHUNK`, `.final STATE OUT` | HMAC-SHA256 a piece at a time: STATE is the inner SHA-256 state (fed the key XOR ipad block), a `/` and the 64 key XOR opad bytes; `final` spends it | the package `hash/hmac`: one portable file each, on `crypto.hash.sha256.init/update/final` and `.bytes` (the work is in the SHA-256 files) |
 | `crypto.hash.hkdf SALT IKM INFO LENGTH OUT` | HKDF-SHA256 (RFC 5869) | `hash/hkdf`: portable pure shell; `hkdf.sh`: POSIX sh over the sh HMAC |
@@ -103,6 +105,7 @@ HKDF-Expand-Label), `__crypto_hash_copy_in` in hash/_common (the portable hash d
   (dash), including the test's array reset. MD5 needs the same 0x80/zeros rule with a LITTLE-endian
   bit-length field, so it cannot use md_pad: each `md5/final` appends the eight length bytes itself
   (about 2.6 ms one-shot in bash 5, 0.8 ms in zsh, 4.0 ms in bash 3.2 and dash, for one block).
+  SHA-1's length field is big-endian, so `sha1/final` calls `md_pad` as SHA-256 does.
   The RFC 1321 vectors and every length from 0 to 142 (a subset under dash), checked against Python's
   `hashlib`, cover all four shells.
 - **Digest serialization is shared too.** The six SHA files used their own big-endian loops to turn
@@ -129,6 +132,22 @@ HKDF-Expand-Label), `__crypto_hash_copy_in` in hash/_common (the portable hash d
   three rotations share one mask. About 2.5 times faster than the first version (which was already
   inline, but used a dozen commands per round); hmac and hkdf gain with it. Unrolling eight rounds per
   command to drop the register moves was measured at only ~12% more, so it was not done.
+- **sha1 is sha256's package with MD5's rotations.** The state is `H0..H4 TOTAL CARRY...` (six to 69
+  words), padding is `md_pad`'s big-endian length field, and the digest leaves through
+  `data.bytes.fromwords 4 OUT be`, so `init`, `update`, `final` and `bytes` are sha256's with five words
+  instead of eight. The compression is 80 rounds of `t = rotl5(a) + f + e + K + w[i]`, with `f` and
+  `K` by quarter of the round (Ch, parity, Maj, parity). A left rotate needs no doubling trick (x is
+  below 2^32, as in MD5), and the rotate of `a` by 5 is left unmasked: its bits above 31 cannot reach the
+  low 32 bits of the sum, which is masked. The five registers rotate by renaming, as in sha256's eight:
+  the new `a` is written over the name that held `e`, and `b` is rotated in place as the new `c`; 80 is a
+  multiple of 5, so the names are back where they started after the last round (`_blocks.zsh`,
+  `_blocks.sh`; the bash file moves them in one command per round instead). The circular buffer of 16
+  words reads w[i-3], w[i-8] and w[i-14] at `(i+13)`, `(i+8)` and `(i+2)` mod 16 and overwrites w[i-16].
+  Checked against the FIPS 180-4 vectors, against Python's `hashlib` for every length from 0 to 260 in
+  bash 5, bash 3.2 and zsh (0 to 140 in the unit tests, a subset under dash), and fed in pieces of 1,
+  63, 64 and 65 bytes. One-shot, 3 bytes, on Apple silicon: bash 2.3 ms, bash 3.2 3.6 ms, zsh 0.9 ms,
+  dash 3.2 ms; the generated dash block is 15.6 KB. Not for new designs: SHA-1 has practical
+  collisions, and is here for formats that name it, as MD5 is.
 - **Hot paths are generated arithmetic expressions.** The cost of bash code is the number of commands
   and function calls, not the amount of arithmetic inside one `((...))`. So each hot path is one long
   comma expression kept in a variable and evaluated inline (`((__CRYPTO_CIPHER_AES_ENC))`): an
@@ -186,7 +205,7 @@ functions that only pass names on) and writes again only the functions that read
 |---|---|---|
 | `util.zsh` | nothing | `__crypto_zchunk` (below); the porter used by `asn1`, `sig` and `x509` (above) |
 | `hash/md_pad.zsh` | nothing | the padding function: zero bytes in one `${(l:N::0:)}` expansion |
-| `hash/sha256/_blocks.zsh`, `hash/sha384/bytes.zsh`, `hash/md5/_blocks.zsh` | the round constants, the padding helper | the whole hash: one generated expression per block (below) |
+| `hash/sha256/_blocks.zsh`, `hash/sha384/bytes.zsh`, `hash/md5/_blocks.zsh`, `hash/sha1/_blocks.zsh` | the round constants, the padding helper | the whole hash: one generated expression per block (below) |
 | `hash/hmac/bytes.zsh`, `hash/hkdf.zsh` | the zero block; `__crypto_hash_hkdf` | `hmac`; `hkdf_extract`, `hkdf_expand`, `hkdf_label` |
 | `cipher/aes.zsh` | S-box text, round constants, `xtime`, the encryption generator (`ttable_init`, run under zsh's options) | `aes_init`, `expandw`, `expand` (the word schedule as bytes), `block`, `aes`; `block1` (unused) is removed |
 | `aead/gcmseal.zsh`, `aead/gcmopen.zsh` | the reduction table, the GHASH generator (`gcm_init`, run under zsh's options), `gcm_crypt`, `gcm_decrypt`, `gcmseal`; all of gcmopen.bash | `gcm_core` |
@@ -248,6 +267,7 @@ Measured on Apple silicon (zsh 5.9, bash 5.3), per call:
 | sha256, 3 bytes / 4 KB | 1.2 ms / 25 ms | 2.4 ms / 65 ms |
 | sha384, 3 bytes / 4 KB | 1.9 ms / 22 ms | 2.8 ms / 47 ms |
 | md5, one block | 0.8 ms | 2.6 ms |
+| sha1, 3 bytes | 0.9 ms | 2.3 ms |
 | hmac (sha256) | 3.3 ms | 6.7 ms |
 | hkdf, 42 bytes | 6.6 ms | 13.7 ms |
 | data.bytes.fromwords, 8 words | 0.7 ms | 0.9 ms |
@@ -276,7 +296,7 @@ rejects both comma expressions and expression-valued arithmetic.
 
 | group | sh files | note |
 |---|---|---|
-| hash | `md_pad.sh`, `sha256/_blocks.sh`, `sha256/_state.sh`, `sha256/update.sh`, `sha256/final.sh`, `sha384/bytes.sh`, `md5/_blocks.sh`, `md5/_state.sh`, `md5/update.sh`, `md5/final.sh`, `hmac/bytes.sh`, `hkdf.sh` | the SHA-256 and MD5 block expressions over positional parameters (MD5's length field is little-endian, so md5.final.sh builds its own padding); HMAC and HKDF chain through the sh SHA-256 |
+| hash | `md_pad.sh`, `sha256/_blocks.sh`, `sha256/_state.sh`, `sha256/update.sh`, `sha256/final.sh`, `sha384/bytes.sh`, `md5/_blocks.sh`, `md5/_state.sh`, `md5/update.sh`, `md5/final.sh`, `sha1/_blocks.sh`, `sha1/_state.sh`, `sha1/update.sh`, `sha1/final.sh`, `hmac/bytes.sh`, `hkdf.sh` | the SHA-256, SHA-1 and MD5 block expressions over positional parameters (MD5's length field is little-endian, so md5.final.sh builds its own padding); HMAC and HKDF chain through the sh SHA-256 |
 | cipher / aead | `cipher/aes.sh`, `aead/gcmseal.sh` | scalar AES; `gcmopen` is unchanged and uses the decrypt helper from `gcmseal.sh`, whose GHASH is bit-at-a-time |
 | kx | `kx/x25519.sh` | the same ten-limb field arithmetic; ladder and inversion templates are eval'd assignments |
 | asn1 | `asn1/der_read.sh`, `oid_text.sh` | `data.array.*` proxies throughout |
@@ -294,6 +314,7 @@ Measured under dash on the same machine (`test/run.sh -v`):
 | `md_pad`, 3 bytes | 0.85 ms |
 | `sha256` / `sha384`, 3 bytes | 3.3 ms / 8.3 ms |
 | `md5`, one block | 4.0 ms |
+| `sha1`, 3 bytes | 3.2 ms |
 | `hmac` / `hkdf` | 19.1 ms / 40.9 ms |
 | `aes`, key schedule + one block | 1.9 ms |
 | `gcmseal` / `gcmopen`, one block | 27.7 ms / 45.1 ms |

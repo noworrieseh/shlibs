@@ -7,7 +7,7 @@
 # formatter in the default file, which reads 'c from its byte table.  An empty FORMAT leaves the
 # variable as it was in bash 3.2, so it is emptied here.
 if shlibs.bashbefore 4 3; then
-    . "${SHLIBS_LIB}/shlibs/printf"
+    shlibs.base
     SHLIBS_ALIAS=__shlibs_printf
     __shlibs_printf() {
         [[ $# -ge 2 ]] || return 2

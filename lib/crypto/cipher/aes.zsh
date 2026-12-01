@@ -12,7 +12,7 @@ shlibs.import data.array.isarray
 # __crypto_cipher_aes_expand (176 round-key bytes) is the word schedule unpacked to bytes, which is
 # what the byte loop of aes.bash computes.  __crypto_cipher_aes_block1, the unused byte-at-a-time
 # version, is bash only.
-. "${SHLIBS_LIB}/crypto/cipher/aes.bash"
+shlibs.base bash
 unfunction __crypto_cipher_aes_block1 2>/dev/null
 
 typeset -ga __CRYPTO_SBOX __CRYPTO_XTIME __CRYPTO_T0 __CRYPTO_T1 __CRYPTO_T2 __CRYPTO_T3
