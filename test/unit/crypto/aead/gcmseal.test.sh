@@ -49,6 +49,19 @@ test_in_place() {
 test_bad_arguments() { only_pure || return 0; assert_rc 2 "crypto.aead.gcmseal K IV A P C"; }
 
 # ---- performance ------------------------------------------------------------
+# crypto.cipher.aes imported after crypto.aead.gcmseal must leave both working (see
+# test_with_gcmseal_imported_after in test/unit/crypto/cipher/aes.test.sh).
+test_with_aes_imported_after() {
+    data.array.local O A C T
+    only_pure || return 0
+    shlibs.import crypto.cipher.aes
+    h 00000000000000000000000000000000 K; h 000000000000000000000000 IV; h 00000000000000000000000000000000 P
+    __crypto_aead_gcmseal K IV A P C T
+    assert_eq 0388dace60b6a392f328c2b971b2fe78 "$(hx C)" "gcm ciphertext"
+    assert_eq ab6e47d42cec13bdf53a67b21257bddf "$(hx T)" "gcm tag"
+    h 000102030405060708090a0b0c0d0e0f K; h 00112233445566778899aabbccddeeff P
+    __crypto_cipher_aes K P O; assert_eq 69c4e0d86a7b0430d8cdb78070b4c55a "$(hx O)" "aes"
+}
 
 test_perf() {
     data.array.local A C T

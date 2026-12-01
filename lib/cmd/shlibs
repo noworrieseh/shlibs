@@ -7,11 +7,11 @@ shlibs.import docopt data.map shlibs.export
 #shlibs.import docopt.read
 #shlibs.import docopt.parse
 
-# __cmd_shlibs_autoimport CODE   import each shlibs module CODE names (a word lib.func for which
-# lib/<lib>/<func> exists, in any variant), so that its alias is there before CODE is read.  Words
+# __cmd_shlibs_autoimport CODE   import each shlibs module CODE names (a word lib.func that the library
+# holds as a module, in any variant: shlibs.exists), so that its alias is there before CODE is read.  Words
 # that only look like one (fs.file.txt, 1.2.3) are left alone; shlibs.* is loaded already.
 __cmd_shlibs_autoimport() {
-    local __csa_rest=$1 __csa_w __csa_lib __csa_fn __csa_f
+    local __csa_rest=$1 __csa_w __csa_lib __csa_fn __csa_kind
     while :; do
         __csa_rest=${__csa_rest#"${__csa_rest%%[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_]*}"}
         [ -n "$__csa_rest" ] || break
@@ -24,13 +24,9 @@ __cmd_shlibs_autoimport() {
         esac
         __csa_lib=${__csa_w%%.*} __csa_fn=${__csa_w#*.}
         __csa_fn=${__csa_fn%%.*}
-        [ -d "$SHLIBS_LIB/$__csa_lib" ] || continue
-        for __csa_f in "$__csa_fn" "$__csa_fn.$SHLIBS_SHELL_INT" "$__csa_fn.bash" "$__csa_fn.zsh"; do
-            if [ -f "$SHLIBS_LIB/$__csa_lib/$__csa_f" ]; then
-                shlibs.import "$__csa_lib.$__csa_fn"
-                break
-            fi
-        done
+        shlibs.exists "$__csa_lib" __csa_kind && [ "$__csa_kind" = package ] || continue
+        shlibs.exists "$__csa_lib.$__csa_fn" __csa_kind && [ "$__csa_kind" = module ] || continue
+        shlibs.import "$__csa_lib.$__csa_fn"
     done
 }
 
@@ -47,11 +43,13 @@ __cmd_shlibs() {
     #data.map.print DOCOPT
 
     if docopt.enabled list; then
-        for _lib in "${SHLIBS_LIB}"/*/; do
-            [ -d "$_lib" ] || continue
-            _lib=${_lib%/}
-            echo "Library: ${_lib##*/}"
-        done
+        local _lib _libs
+        shlibs.list _libs
+        while IFS= read -r _lib; do
+            [ -z "$_lib" ] || echo "Library: ${_lib}"
+        done <<CMD_SHLIBS_EOF
+$_libs
+CMD_SHLIBS_EOF
     elif docopt.enabled info; then
         echo info
 
@@ -61,28 +59,23 @@ __cmd_shlibs() {
         shlibs.import "${_name}"
 
     elif docopt.enabled remove; then
-        local _name _path
+        local _name
         docopt.value "<name>" _name
-        _path="${SHLIBS_LIB}/${_name}"
-        [ -e "$_path" ] || _path="${SHLIBS_LIB}/deprecated/${_name}"
-        if [ -e "$_path" ]; then
-            ext.fs.remove -r "$_path"
+        if shlibs.remove "${_name}"; then
             echo "Package ${_name} removed"
         else
             echo "Package ${_name} not installed"
         fi
 
     elif docopt.enabled help; then
-        local _name _pkg
+        local _name
         docopt.value "<package>" _name
-        _pkg="${SHLIBS_LIB}/${_name}/__init__"
-        [ -f "$_pkg" ] || _pkg="${SHLIBS_LIB}/deprecated/${_name}/__init__"
-        docopt.read "${_pkg}" USAGE
+        docopt.read -m "${_name}" USAGE
         docopt.parse "$USAGE" "--help"
 
     elif docopt.enabled clean; then
-        echo "Clean installation ${SHLIBS_LIB}"
-        ext.fs.remove -r "${SHLIBS_LIB}"
+        echo "Clean installation"
+        shlibs.clean
 
     elif docopt.enabled export; then
         # a standalone script: SOURCE (a module or a script) for SHELL, with what it needs (shlibs.export)

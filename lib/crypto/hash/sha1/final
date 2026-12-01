@@ -1,5 +1,4 @@
-shlibs.import data.array.isarray
-shlibs.import crypto.hash.sha1._blocks crypto.hash.sha1._state crypto.hash.md_pad data.bytes.fromwords
+shlibs.import crypto.hash.sha1._blocks crypto.hash._stream
 
 # crypto.hash.sha1.final STATEVAR OUT   finish the incremental SHA-1 in STATEVAR: pad what is left
 # (crypto.hash.md_pad with the whole length: 0x80, zeros to 56 bytes in the last block and the bit
@@ -8,18 +7,9 @@ shlibs.import crypto.hash.sha1._blocks crypto.hash.sha1._state crypto.hash.md_pa
 # update or final on it gives status 2.  To take a digest and go on, copy the variable first.
 # Status 0; 2 for a bad name, an OUT that is not a data.array, or a STATEVAR that holds no state.
 #
-# bash (3.2 and later): the carry padded with the whole length, then __crypto_hash_sha1_blocks (from
-# sha1._blocks).  final.zsh and final.sh run their shell's generated block expression.
+# Every shell: crypto.hash._stream's final, with SHA-1's five words and block routine;
+# crypto.hash.md_pad's padding.
 __crypto_hash_sha1_final() {
-  data.array.isarray "$2" || return 2
-  [ $# -eq 2 ] || return 2
-  shlibs.isvarname "$1" || return 2
-  shlibs.isvarname "$2" || return 2
-  local _s_total
-  local -a _H _m
-  __crypto_hash_sha1_load "$1" || return 2
-  crypto.hash.md_pad _m 64 8 "$_s_total" || return 2
-  __crypto_hash_sha1_blocks
-  data.bytes.fromwords 4 "$2" be "${_H[@]}" || return 2
-  eval "$1="
+    [ $# -eq 2 ] || return 2
+    __crypto_hash_stream_final "$1" "$2" 5 64 sha1 SHA1 be 5
 }

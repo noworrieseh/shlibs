@@ -32,9 +32,6 @@ done
 unset __docopt_t
 
 _DOCOPT_BASH_VERSION=unknown
-if [ -r "$SHLIBS_LIB/docopt/VERSION" ]; then
-    IFS= read -r _DOCOPT_BASH_VERSION < "$SHLIBS_LIB/docopt/VERSION"
-fi
 docopt.read "$_cmd_file" _DOCOPT_BASH_HELP_TEXT
 
 # A literal newline, used to join the lines read from stdin.  POSIX sh has no

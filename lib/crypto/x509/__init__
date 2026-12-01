@@ -1,6 +1,6 @@
 
-# X.509 certificates: parsing, chain and name checks (see DESIGN.md).  Pure bash 4.3+ and zsh; full
-# portable defaults for bash 3.2 and sh.
+# X.509 certificates: parsing, chain and name checks (see DESIGN.md).  Pure bash (3.2 and later) and
+# zsh, and a portable default for sh.
 
 shlibs.log "Entered"
 shlibs.import crypto.x509.verify

@@ -2,8 +2,8 @@
 
 Parsing X.509 certificates and checking a chain and a host name, on byte arrays (lib/data/bytes),
 from bashcurl's `bash_cert.sh` (`bcert_` became `__crypto_x509_`, `BCERT_ERROR` `X509_ERROR`). Pure
-bash 4.3+, pure zsh (the bash file adapted as it is read), a portable default for bash 3.2, and a
-POSIX sh port using `data.array.*` proxies; no openssl.
+bash (namerefs in 4.3+, `eval` copies in 3.2 to 4.2), pure zsh (the bash file adapted as it is read),
+and a POSIX sh default using `data.array.*` proxies; no openssl.
 
 | function | meaning |
 |---|---|
@@ -28,12 +28,11 @@ sha384WithRSAEncryption) and PSS with SHA-256 (`crypto.sig`).
 
 | file | shells | what |
 |---|---|---|
-| `verify`, `verify_chain`, `parse`, `pem_read`, `hostmatch` | all but sh | the public functions: check the arguments, call the `_impl` (or matching) function of `_common` |
-| `verify.sh`, `verify_chain.sh`, `parse.sh`, `pem_read.sh`, `hostmatch.sh` | sh | the same public functions: each sources its extensionless file, which checks the arguments and calls `_common.sh` |
-| `_common.bash` | bash 4.3+ | everything else: `cert_parse`, `tomap`, the PEM reader, the chain walk, the name and time checks |
+| `verify`, `verify_chain`, `parse`, `pem_read`, `hostmatch` | all | the public functions: check the arguments, call the `_impl` (or matching) function of `_common` |
+| `_common.bash` | bash | everything else: `cert_parse`, `tomap`, the PEM reader, the chain walk, the name and time checks |
 | `_common.zsh` | zsh | `_common.bash`, rewritten for zsh as it is read (crypto/util.zsh: `__crypto_zport_mark`, `__crypto_zport_new`) |
-| `_common` | bash 3.2 | portable port of `_common.bash`: `eval` copies instead of namerefs, native arrays, `__crypto_na_*` (crypto/util) at the boundaries |
-| `_common.sh` | sh | POSIX port of `_common.bash`: `data.array.*` proxy arrays throughout, `__crypto_na_*` at the data.bytes/crypto.hash boundaries; the signature modules are imported lazily, only for a chain check |
+| `_common.bash`, its last block | bash 3.2 to 4.2 | the functions that differ, again: `eval` copies instead of namerefs, native arrays and a base64 table in an indexed array, `__crypto_na_*` (crypto/util) at the boundaries |
+| `_common` | sh | POSIX port of `_common.bash`: `data.array.*` proxy arrays throughout, `__crypto_na_*` at the data.bytes/crypto.hash boundaries; the signature modules are imported lazily, only for a chain check |
 
 lib/net/tls uses `verify_chain` (with a LEAFMAP) and `parse`; it no longer calls internal functions.
 
@@ -73,12 +72,12 @@ lib/net/tls uses `verify_chain` (with a LEAFMAP) and `parse`; it no longer calls
   one is malformed and refused instead of being split into two names.
 - **IP names** are compared as hex (`net.ip.tohex`), so any spelling of an address matches; an
   IPv4-mapped IPv6 address is not the IPv4 address.
-- **Portable default (bash 3.2)**: the sh byte and hash functions use `data.array.*` proxy variables
-  (`NAME__a_N`), while `_common` works on native arrays; `__crypto_na_in` / `__crypto_na_out` /
+- **bash 3.2 to 4.2**: the sh byte and hash functions use `data.array.*` proxy variables
+  (`NAME__a_N`), while the bash 3.2 functions of `_common.bash` work on native arrays; `__crypto_na_in` / `__crypto_na_out` /
   `__crypto_na_sync` (crypto/util) convert at the public boundary and around data.bytes and crypto.hash
   calls, and arrays given back (`pem_read`) are written in both forms. Hostname and SAN names are
   lowercased by `str.lower`, which uses shell code for ASCII in bash 3.2 and sh.
-- **`_common.sh` (sh)**: a POSIX port with no native arrays: DER contents are sliced into proxy
+- **`_common` (sh)**: a POSIX port with no native arrays: DER contents are sliced into proxy
   arrays and read in place by `crypto.asn1.der_read` / `oid_text`; loops use scalar offsets, and the
   base64 and time helpers use parameter expansion and decimal-stripping arithmetic (dash treats a
   leading `0` as octal). `data.bytes`, `crypto.hash` and `crypto.sig` take the same proxies at their
@@ -90,7 +89,7 @@ lib/net/tls uses `verify_chain` (with a LEAFMAP) and `parse`; it no longer calls
 - **`_common.bash` (and its zsh porter) keep native arrays for the DER walk** under the performance
   exception in AGENTS.md. A measured `data.array.slice` call costs about 129 us here against 18 us for
   `${a[@]:10:20}` on the same 100-byte array in bash 5; the parser takes about 15 such slices per
-  certificate, against the ~9 ms parse time in the table below. The bash 3.2 default already works on
+  certificate, against the ~9 ms parse time in the table below. The bash 3.2 functions already work on
   native arrays converted at the boundaries (above); the sh port above has no such shortcut. The five
   public wrapper files use
   `data.array.local`, `fill`, `length` and `slice` for their small copy-in/copy-out arrays; the zsh

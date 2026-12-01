@@ -2,7 +2,7 @@ shlibs.import data.array.isarray data.array.global
 
 # crypto.util: internal helpers.  util.zsh has the zsh ones (__crypto_zchunk and the porter of the
 # .bash files); this default has none of those, so crypto.util itself reports status 2 here.  What it
-# does have is the bridge shared by the portable defaults of crypto.sig and crypto.x509.  In sh the
+# does have is the bridge shared by the defaults of crypto.sig and crypto.x509.  In sh the
 # byte arrays are data.array.* proxies throughout, so the bridge is a copy helper and a name for the
 # data.bytes calls, not a conversion to native arrays.
 

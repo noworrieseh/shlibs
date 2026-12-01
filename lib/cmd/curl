@@ -76,7 +76,7 @@ shlibs.import docopt docopt.validation data.map.local data.map.undeclare data.ar
 #
 # Several URLs: the last one is fetched (curl fetches each).
 
-docopt.read "$SHLIBS_LIB/cmd/curl" __cmd_curl_doc
+docopt.read -m cmd.curl __cmd_curl_doc
 
 __cmd_curl_err() {
     [ "$__cmd_curl_silent" = 0 ] || [ "$__cmd_curl_showerr" = 1 ] || return 0

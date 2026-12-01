@@ -1,10 +1,10 @@
 
 # crypto.util: internal helpers.  util.zsh has the zsh ones (__crypto_zchunk and the porter of the
 # .bash files); this default has none of those, so crypto.util itself reports status 2 here.  What it
-# does have is the array bridge the portable defaults of crypto.sig and crypto.x509 share (bash 3.2
-# and sh): they work on native arrays, while the sh default of data.bytes.* writes data.array.*
-# proxy variables (NAME__a_n, NAME__a_0 ...), so at each boundary they convert.  The .bash files
-# never call these.
+# does have is the array bridge that the bash 3.2 to 4.2 functions of crypto.sig and crypto.x509 (at
+# the end of their .bash files) share: they work on native arrays, while data.bytes.* may hand them
+# data.array.* proxy variables (NAME__a_n, NAME__a_0 ...), so at each boundary they convert.  The
+# bash 4.3+ functions never call these.
 __crypto_util() { return 2; }
 
 shlibs.import data.bytes.fromhex

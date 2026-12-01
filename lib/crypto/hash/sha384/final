@@ -1,0 +1,15 @@
+shlibs.import crypto.hash.sha384._blocks crypto.hash._stream
+
+# crypto.hash.sha384.final STATEVAR OUT   finish the incremental SHA-384 in STATEVAR: pad what is left
+# (crypto.hash.md_pad with the whole length, 16 bytes of it), run the last block or two, and put the
+# 48-byte digest (the first six of the eight words) in the byte array OUT (a data.array, replaced).
+# The state is spent: STATEVAR is emptied, and a later update or final on it gives status 2.  To take
+# a digest and go on, copy the variable first.  Status 0; 2 for a bad name, an OUT that is not a
+# data.array, or a STATEVAR that holds no state.
+#
+# Every shell: crypto.hash._stream's final, with SHA-384's state, 128-byte blocks and block routine;
+# crypto.hash.md_pad's padding.
+__crypto_hash_sha384_final() {
+    [ $# -eq 2 ] || return 2
+    __crypto_hash_stream_final "$1" "$2" 16 128 sha384 SHA384 be 12
+}

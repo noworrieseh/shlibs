@@ -44,7 +44,7 @@ test_bad_arguments() {
 
 test_perf() {
     h 30090201050201060201ff D
-    # the portable default (bash 3.2, sh) copies the array in first (__crypto_na_in)
+    # bash 3.2 to 4.2 and sh copy the array in first (__crypto_na_in)
     case $TEST_SHELL in
         bash|zsh) assert_perf 250 500 'crypto.asn1.der_read D 2 T O L N' ;;
         *) assert_perf 1000 500 'crypto.asn1.der_read D 2 T O L N' ;;

@@ -1,0 +1,99 @@
+shlibs.import data.array.isarray
+shlibs.import crypto.hash._state crypto.hash._common crypto.hash.md_pad data.bytes.fromwords
+
+# crypto.hash._stream: the update and final steps of the incremental hashes (crypto.hash.md5, .sha1,
+# .sha256 and .sha384), around each hash's own compression routine, which stays specialized
+# (CRYPTO.md #2).  Internal: each hash's public update and final checks its argument count and calls
+# these with its parameters:
+#   WORDS   the numbers of its state, all below 2^32 (MD5 4, SHA-1 5, SHA-256 8, SHA-384 16)
+#   BLOCK   its block, in bytes: 64 (32-bit working words, the state's numbers themselves), or 128
+#           (SHA-512's 64-bit words, each kept in the state as two numbers, high half first: zsh
+#           cannot read -2^63 back from text, and dash's literals stop at 2^63 - 1)
+#   NAME    its name in function names: __crypto_hash_NAME_blocks (bash), __crypto_hash_NAME_gen
+#   UNAME   its name in variable names: __CRYPTO_HASH_UNAME_BLOCK, the generated block of zsh and sh
+#   PAD     be: crypto.hash.md_pad (SHA, a big-endian bit length of BLOCK/8 bytes); le: MD5's
+#   DIGEST  the state's numbers that make the digest, as 32-bit words (MD5 4, SHA-1 5, SHA-256 8,
+#           SHA-384 12: the first six 64-bit words)
+# The state's format and checks are crypto.hash._state's.
+#
+# bash (3.2 and later) here: the carry and the chunk in native arrays, the whole blocks through
+# __crypto_hash_NAME_blocks (the hash's _blocks), which reads _m and _H by dynamic scope.
+# _stream.zsh and _stream.sh run their shell's generated block expression instead.
+
+# __crypto_hash_stream_join / _split   between the state's 32-bit halves and the 64-bit words of a
+# 128-byte-block hash, in the caller's _H
+__crypto_hash_stream_join() {
+  local _s_j
+  local -a _s_h
+  _s_h=("${_H[@]}") _H=()
+  for ((_s_j = 0; _s_j < ${#_s_h[@]}; _s_j += 2)); do _H+=( $(( _s_h[_s_j] << 32 | _s_h[_s_j + 1] )) ); done
+}
+__crypto_hash_stream_split() {
+  local _s_j
+  local -a _s_h
+  _s_h=("${_H[@]}") _H=()
+  for ((_s_j = 0; _s_j < ${#_s_h[@]}; _s_j++)); do
+    _H+=( $(( _s_h[_s_j] >> 32 & 4294967295 )) $(( _s_h[_s_j] & 4294967295 )) )
+  done
+}
+
+# __crypto_hash_stream_update STATEVAR ARRAYVAR WORDS BLOCK NAME UNAME   the hash's update: status 0;
+# 2 for a bad name, an ARRAYVAR that is not a byte array, or a STATEVAR that holds no state of WORDS
+# numbers and BLOCK-byte blocks.
+__crypto_hash_stream_update() {
+  shlibs.isvarname "$1" || return 2
+  data.array.isarray "$2" || return 2
+  local _s_total _s_r _s_t IFS=' '
+  local -a _H _m _s_c
+  __crypto_hash_state_load "$1" "$3" "$4" || return 2
+  __crypto_hash_copy_in "$2" _s_c || return 2
+  (( ${#_s_c[@]} )) || return 0
+  _m+=("${_s_c[@]}")
+  (( _s_total += ${#_s_c[@]}, 1 ))
+  if (( ${#_m[@]} < $4 )); then
+    :                                   # no whole block yet: the bytes only join the carry
+  elif (( $4 == 128 )); then
+    __crypto_hash_stream_join
+    __crypto_hash_${5}_blocks
+    __crypto_hash_stream_split
+  else
+    __crypto_hash_${5}_blocks
+  fi
+  (( _s_r = ${#_m[@]} / $4 * $4, 1 ))
+  _s_c=("${_m[@]:_s_r}")
+  _s_t="${_H[*]} $_s_total"
+  (( ${#_s_c[@]} == 0 )) || _s_t="$_s_t ${_s_c[*]}"
+  eval "$1=\$_s_t"
+}
+
+# __crypto_hash_stream_final STATEVAR OUT WORDS BLOCK NAME UNAME PAD DIGEST   the hash's final: pad the
+# carry with the whole length, run the last block or two, the DIGEST words into the byte array OUT
+# (PAD's byte order), and empty STATEVAR (the state is spent).  Status 0; 2 for a bad name, an OUT
+# that is not a data.array, or a STATEVAR that holds no state.
+__crypto_hash_stream_final() {
+  shlibs.isvarname "$1" || return 2
+  data.array.isarray "$2" || return 2
+  local _s_total _s_bits _s_i
+  local -a _H _m
+  __crypto_hash_state_load "$1" "$3" "$4" || return 2
+  if [ "$7" = le ]; then
+    _m+=(128)
+    while (( ${#_m[@]} % 64 != 56 )); do _m+=(0); done
+    (( _s_bits = _s_total * 8, 1 ))
+    for ((_s_i = 0; _s_i < 8; _s_i++)); do _m+=( $((_s_bits >> (8 * _s_i) & 255)) ); done
+  else
+    crypto.hash.md_pad _m "$4" $(($4 / 8)) "$_s_total" || return 2
+  fi
+  if (( $4 == 128 )); then
+    # the digest straight from the 64-bit words: data.bytes.fromwords costs about 0.16 ms a word in
+    # bash, so twelve halves cost 0.8 ms more than six words (bash reads -2^63 back; zsh and dash
+    # keep the halves)
+    __crypto_hash_stream_join
+    __crypto_hash_${5}_blocks
+    data.bytes.fromwords 8 "$2" "$7" "${_H[@]:0:$8 / 2}" || return 2
+  else
+    __crypto_hash_${5}_blocks
+    data.bytes.fromwords 4 "$2" "$7" "${_H[@]:0:$8}" || return 2
+  fi
+  eval "$1="
+}

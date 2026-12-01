@@ -55,6 +55,6 @@ test_perf() {
         [ "$kind" = ec ] && [ "$want" = 1 ] && break
     done <"$TEST_ROOT/test/support/sig_vectors.txt"
     h "$a" QX; h "$b" QY; h "$c" SIG; h "$d" DG
-    # one P-256 signature: about 0.45 s in bash 5, 0.58 s in zsh, 0.64 s in the portable default
+    # one P-256 signature: about 0.45 s in bash 5, 0.58 s in zsh, 0.64 s in bash 3.2
     assert_perf 2500000 1 'crypto.sig.ecdsa QX QY SIG DG'
 }

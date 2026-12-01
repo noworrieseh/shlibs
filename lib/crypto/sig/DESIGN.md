@@ -30,14 +30,14 @@ certificate; x509 and lib/net/tls now call these public functions.
 
 | file | shells | what |
 |---|---|---|
-| `_common.bash` / `_common` | bash 4.3+ / bash 3.2 | the arithmetic (internal): array bignums (`bn_*`, `mont_*`, `mod_*`), the expression generator (`ff_*`), `bn_pow_public`, `rsa_public_op` |
-| `_common.sh` | sh | POSIX port of the generated-expression arithmetic (`ff_*`, `bn_*`, `bn_pow_public`, `rsa_public_op`): expressions compile to semicolon-separated `$((...))` assignments, limbs live in `data.array.*` proxies |
-| `ecdsa.bash` / `ecdsa` | | `crypto.sig.ecdsa`; the curve code (`ec_init`, `ecdsa_fast`) and the original array code (`p256_*`, `ecdsa_verify*_slow`); byte-array slicing through `data.array.slice` in the `.bash` file (zsh gets it through the porter) |
-| `ecdsa.sh` | sh | POSIX ECDSA verifier: same curve code and generated arithmetic, `data.array.*` byte arrays, public and internal names as in the other shells |
-| `rsa_pkcs1.bash` / `rsa_pkcs1` | | `crypto.sig.rsa_pkcs1`; `__crypto_sig_rsa_key` (the modulus to limbs, size check), which rsa_pss shares; `data.array.slice`/`fill` in the `.bash` file |
-| `rsa_pkcs1.sh` | sh | POSIX PKCS#1 verifier, sharing `_common.sh` and `data.array.*` byte arrays |
-| `rsa_pss.bash` / `rsa_pss` | | `crypto.sig.rsa_pss`, `__crypto_sig_mgf1_sha256`; `data.array.slice`/`fill` in the `.bash` file |
-| `rsa_pss.sh` | sh | POSIX PSS verifier, including MGF1 over the `data.array.*` byte arrays |
+| `_common.bash` | bash | the arithmetic (internal): array bignums (`bn_*`, `mont_*`, `mod_*`), the expression generator (`ff_*`), `bn_pow_public`, `rsa_public_op` |
+| `_common` | sh | POSIX port of the generated-expression arithmetic (`ff_*`, `bn_*`, `bn_pow_public`, `rsa_public_op`): expressions compile to semicolon-separated `$((...))` assignments, limbs live in `data.array.*` proxies |
+| `ecdsa.bash` | bash | `crypto.sig.ecdsa`; the curve code (`ec_init`, `ecdsa_fast`) and the original array code (`p256_*`, `ecdsa_verify*_slow`); byte-array slicing through `data.array.slice` in the `.bash` file (zsh gets it through the porter) |
+| `ecdsa` | sh | POSIX ECDSA verifier: same curve code and generated arithmetic, `data.array.*` byte arrays, public and internal names as in the other shells |
+| `rsa_pkcs1.bash` | bash | `crypto.sig.rsa_pkcs1`; `__crypto_sig_rsa_key` (the modulus to limbs, size check), which rsa_pss shares; `data.array.slice`/`fill` in the `.bash` file |
+| `rsa_pkcs1` | sh | POSIX PKCS#1 verifier, sharing the default `_common` and `data.array.*` byte arrays |
+| `rsa_pss.bash` | bash | `crypto.sig.rsa_pss`, `__crypto_sig_mgf1_sha256`; `data.array.slice`/`fill` in the `.bash` file |
+| `rsa_pss` | sh | POSIX PSS verifier, including MGF1 over the `data.array.*` byte arrays |
 | `*.zsh` | zsh | each `.bash` file, rewritten for zsh as it is read (`__crypto_zport_mark` / `__crypto_zport_new`, crypto/util.zsh) |
 
 The internal functions of the four files call each other (a module family, as `hash/_common` is for
@@ -54,7 +54,8 @@ the caller-named locals are just array names to those functions. Native arrays r
   arithmetic command per field operation: the array-code check took 11 s for P-256 and 9 s for
   RSA-2048 before it, against the times below. A `data.array.*` call per limb would put a function
   call and an `eval` back in the hot loop.
-- the portable defaults work on native arrays with `eval` copies and convert at the boundary
+- the bash 3.2 to 4.2 functions (the `if shlibs.bashbefore 4 3` block at the end of each `.bash` file)
+  work on native arrays with `eval` copies and convert at the boundary
   (`crypto/util`'s `__crypto_na_in`/`out`), so they can accept a `data.bytes` proxy or a native array;
   their P-256 check is ~0.64 s here. Converting every byte access to `data.array.*` would add a call
   per element throughout the signature arithmetic.
@@ -102,7 +103,7 @@ this change and need the same treatment (or a measured exception) in a follow-up
   public function reads its arguments with `__crypto_na_in` (crypto/util), so a `data.array.*` proxy
   from data.bytes is accepted as well as a native array. A generated expression is kept as a
   scalar: copying it in and out as an array would lose commas and `#` substitutions; the EC tables are
-  scalars named by `__crypto_sig_ec_set` / `ec_get` rather than an associative array. The `.sh` files
+  scalars named by `__crypto_sig_ec_set` / `ec_get` rather than an associative array. The defaults
   are POSIX (`dash`) ports that work on `data.array.*` proxies throughout: dash has no comma
   arithmetic, so `__crypto_sig_sh_compile` turns the generated expressions into semicolon-separated
   assignments run by `eval`, and `#` placeholders are replaced by limb indices before compiling.
@@ -113,7 +114,7 @@ this change and need the same treatment (or a measured exception) in a follow-up
 
 ## Performance
 
-| (Apple silicon, `test/run.sh -v`) | bash 5.3 | zsh 5.9 | bash 3.2 (portable) | sh (portable) |
+| (Apple silicon, `test/run.sh -v`) | bash 5.3 | zsh 5.9 | bash 3.2 | sh |
 |---|---|---|---|---|
 | `crypto.sig.ecdsa`, P-256 | 0.45 s | 0.58 s | 0.63 s | 0.84 s |
 | `crypto.sig.rsa_pkcs1`, RSA-2048 | 0.28 s | 0.31 s | 0.45 s | 2.25 s |
@@ -121,7 +122,7 @@ this change and need the same treatment (or a measured exception) in a follow-up
 
 The RSA checks are about five times slower in real dash than in bash 3.2: every generated limb
 assignment is `eval`'d and there are no native arrays. The unit tests give sh its own budgets for
-that reason. The two slow ECDSA wrappers in `ecdsa.sh` delegate to the fast verifier rather than
+that reason. The two slow ECDSA wrappers in the sh `ecdsa` delegate to the fast verifier rather than
 supplying an independent array fallback (dash has no native arrays); the test vectors never exercise
 the exceptional path where the fast code returns status 2.
 

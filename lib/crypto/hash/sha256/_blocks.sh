@@ -1,3 +1,4 @@
+shlibs.import crypto._expr
 
 # See _blocks.  sh: pure POSIX shell (dash), no native arrays.  The input bytes come
 # from a data.array.* proxy through data.bytes.valid (one call, then positional parameters); the padded
@@ -19,25 +20,28 @@ __CRYPTO_HASH_SHA256_BLOCK=
 # it reads are at (i+1)%16 (w[i-15]), (i+14)%16 (w[i-2]) and (i+9)%16 (w[i-7]).
 __crypto_hash_sha256_gen() {
     local __si_i __si_j __si_k __si_e= __si_W __si_X __si_Y __si_Z
-    local __si_A __si_B __si_C __si_D __si_E __si_F __si_G __si_H __si_p1 __si_p2 __si_p3 __si_p4
-    set -- $__CRYPTO_HASH_SHA256_K
+    local __si_A __si_B __si_C __si_D __si_E __si_F __si_G __si_H __si_p __si_L __si_D1 __si_D2
+    local __si_s0 __si_s1 __si_S0 __si_S1 __si_d1 __si_d2
 
+    # crypto._expr: the rotations of the sigmas, on the doubled words _X and _Y; templates: ${1} and
+    # ${2} doubled, and a big-endian word of the bytes ${1} .. ${4} (the block's bytes are the
+    # positional parameters of the code that runs it, so a word's operands are ${N} too)
+    __crypto_expr_rotr32x2 _X 7 18 __si_s0; __crypto_expr_rotr32x2 _Y 17 19 __si_s1
+    __crypto_expr_rotr32x3 _X 6 11 25 __si_S1; __crypto_expr_rotr32x3 _X 2 13 22 __si_S0
+    __crypto_expr_dup32 '${1}' __si_D1; __crypto_expr_dup32 '${2}' __si_D2
+    __crypto_expr_load_be32 '${1}' '${2}' '${3}' '${4}' __si_L
     __si_e="${__si_e}_a=\$((_H0));_b=\$((_H1));_c=\$((_H2));_d=\$((_H3));"
     __si_e="${__si_e}_e=\$((_H4));_f=\$((_H5));_g=\$((_H6));_h=\$((_H7));"
     __si_j=0
     while [ $__si_j -lt 16 ]; do
-        __si_p1=$((4 * __si_j + 1))
-        __si_p2=$((__si_p1 + 1))
-        __si_p3=$((__si_p1 + 2))
-        __si_p4=$((__si_p1 + 3))
-        __si_e="${__si_e}_w$__si_j=\$(( \${$__si_p1}<<24 | \${$__si_p2}<<16 | \${$__si_p3}<<8 | \${$__si_p4} ));"
+        __si_p=$((4 * __si_j + 1))
+        set -- "\${$__si_p}" "\${$((__si_p + 1))}" "\${$((__si_p + 2))}" "\${$((__si_p + 3))}"
+        eval "__si_e=\"\${__si_e}_w$__si_j=\\\$(( $__si_L ));\""
         __si_j=$((__si_j + 1))
     done
 
     __si_i=0
-    while [ $__si_i -lt 64 ]; do
-        __si_k=$1
-        shift
+    for __si_k in $__CRYPTO_HASH_SHA256_K; do
         case $((__si_i % 8)) in
             0) __si_A=_a; __si_B=_b; __si_C=_c; __si_D=_d; __si_E=_e; __si_F=_f; __si_G=_g; __si_H=_h ;;
             1) __si_A=_h; __si_B=_a; __si_C=_b; __si_D=_c; __si_E=_d; __si_F=_e; __si_G=_f; __si_H=_g ;;
@@ -53,18 +57,21 @@ __crypto_hash_sha256_gen() {
             __si_X=_w$(((__si_i + 1) % 16))
             __si_Y=_w$(((__si_i + 14) % 16))
             __si_Z=_w$(((__si_i + 9) % 16))
-            __si_e="${__si_e}_X=\$(($__si_X|$__si_X<<32));"
-            __si_e="${__si_e}_Y=\$(($__si_Y|$__si_Y<<32));"
-            __si_e="${__si_e}$__si_W=\$(( ($__si_W + $__si_Z + (((_X>>7^_X>>18)&4294967295)^($__si_X>>3)) + (((_Y>>17^_Y>>19)&4294967295)^($__si_Y>>10))) & 4294967295 ));"
+            set -- $__si_X $__si_Y
+            eval "__si_d1=\"$__si_D1\" __si_d2=\"$__si_D2\""
+            __si_e="${__si_e}_X=\$(( $__si_d1 ));_Y=\$(( $__si_d2 ));"
+            __si_e="${__si_e}$__si_W=\$(( ($__si_W + $__si_Z + ($__si_s0^($__si_X>>3)) + ($__si_s1^($__si_Y>>10))) & 4294967295 ));"
         else
             __si_W=_w$__si_i
         fi
         # t = h + S1(e) + Ch(e,f,g) + K[i] + w[i];  d += t;  h = t + S0(a) + Maj(a,b,c)
-        __si_e="${__si_e}_X=\$(($__si_E|$__si_E<<32));"
-        __si_e="${__si_e}_t=\$(( $__si_H + $__si_k + $__si_W + ($__si_G^$__si_E&($__si_F^$__si_G)) + ((_X>>6^_X>>11^_X>>25)&4294967295) ));"
+        set -- $__si_E $__si_A
+        eval "__si_d1=\"$__si_D1\" __si_d2=\"$__si_D2\""
+        __si_e="${__si_e}_X=\$(( $__si_d1 ));"
+        __si_e="${__si_e}_t=\$(( $__si_H + $__si_k + $__si_W + ($__si_G^$__si_E&($__si_F^$__si_G)) + $__si_S1 ));"
         __si_e="${__si_e}$__si_D=\$(( ($__si_D + _t) & 4294967295 ));"
-        __si_e="${__si_e}_X=\$(($__si_A|$__si_A<<32));"
-        __si_e="${__si_e}$__si_H=\$(( (_t + ($__si_A&$__si_B|$__si_C&($__si_A|$__si_B)) + ((_X>>2^_X>>13^_X>>22)&4294967295)) & 4294967295 ));"
+        __si_e="${__si_e}_X=\$(( $__si_d2 ));"
+        __si_e="${__si_e}$__si_H=\$(( (_t + ($__si_A&$__si_B|$__si_C&($__si_A|$__si_B)) + $__si_S0) & 4294967295 ));"
         __si_i=$((__si_i + 1))
     done
     __si_e="${__si_e}_H0=\$(( (_H0 + _a) & 4294967295 ));_H1=\$(( (_H1 + _b) & 4294967295 ));"

@@ -6,7 +6,7 @@
 #   only_pure || return 0   skip the rest of a test elsewhere, after checking the status-2 stub
 #   h HEX NAME              data.bytes.fromhex (NAME is made with data.array.global if needed);   hx NAME   print data.bytes.tohex
 #   xh HEX NAME             h, plus a native array NAME for the shells with native arrays: the internal
-#                           functions of the portable defaults (crypto.sig, crypto.x509) work on native
+#                           bash 3.2 to 4.2 functions of crypto.sig and crypto.x509 work on native
 #                           arrays; under sh data.bytes.fromhex already leaves a data.array.* proxy and
 #                           there is no native array to build.
 pure_crypto() { case $TEST_SHELL in bash|bash3|zsh|sh) return 0 ;; *) return 1 ;; esac; }

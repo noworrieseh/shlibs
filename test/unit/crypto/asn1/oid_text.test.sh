@@ -33,7 +33,7 @@ test_bad_arguments() {
 
 test_perf() {
     h 06092a864886f70d01010b D
-    # the portable default (bash 3.2, sh) copies the array in first (__crypto_na_in)
+    # bash 3.2 to 4.2 and sh copy the array in first (__crypto_na_in)
     case $TEST_SHELL in
         bash|zsh) assert_perf 250 500 'crypto.asn1.oid_text D 2 9 R' ;;
         *) assert_perf 1000 500 'crypto.asn1.oid_text D 2 9 R' ;;

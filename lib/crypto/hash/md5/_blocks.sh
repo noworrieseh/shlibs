@@ -1,7 +1,8 @@
+shlibs.import crypto._expr
 
 # See _blocks.  sh: pure POSIX shell (dash), no native arrays.  The input bytes come from a
 # data.array.* proxy through data.bytes.valid (one call, then positional parameters); the padded
-# message is edited in that proxy by md5.final.sh.  As in the other crypto .sh files, one 64-byte
+# message is edited in that proxy by crypto.hash._stream's final.  As in the other crypto .sh files, one 64-byte
 # block is one generated expression over scalars (_w0.._w15, _H0.._H3, the renamed registers), so
 # there is no array indexing in the hot loop.  dash has no comma operator in arithmetic, so the
 # expression is a string of semicolon-separated assignments, evaluated with one eval per block.
@@ -24,26 +25,35 @@ __crypto_hash_md5_word() {
 }
 
 __crypto_hash_md5_gen() {
-    local __gi_i __gi_j __gi_p __gi_k __gi_g __gi_s __gi_F __gi_e=
+    local __gi_i __gi_j __gi_p __gi_k __gi_g __gi_s __gi_F __gi_e= __gi_L __gi_r __gi_r0 __gi_r1 __gi_r2 __gi_r3
+    # a little-endian word of the bytes ${1} .. ${4} (a crypto._expr template); the block's bytes
+    # are the positional parameters of the code that runs it, so a word's operands are ${N} too
+    __crypto_expr_load_le32 '${1}' '${2}' '${3}' '${4}' __gi_L
     __gi_e='_a=$((_H0));_b=$((_H1));_c=$((_H2));_d=$((_H3));'
     __gi_j=0
     while [ $__gi_j -lt 16 ]; do
         __gi_p=$((4 * __gi_j + 1))
-        __gi_e="${__gi_e}_w$__gi_j=\$(( \${$__gi_p} | (\${$((__gi_p + 1))}<<8) | (\${$((__gi_p + 2))}<<16) | (\${$((__gi_p + 3))}<<24) ));"
+        set -- "\${$__gi_p}" "\${$((__gi_p + 1))}" "\${$((__gi_p + 2))}" "\${$((__gi_p + 3))}"
+        eval "__gi_e=\"\${__gi_e}_w$__gi_j=\\\$(( $__gi_L ));\""
         __gi_j=$((__gi_j + 1))
     done
     __gi_i=0
     while [ $__gi_i -lt 64 ]; do
         __crypto_hash_md5_word "$__CRYPTO_HASH_MD5_K" "$__gi_i" __gi_k
         __crypto_hash_md5_word "$__CRYPTO_HASH_MD5_G" "$__gi_i" __gi_g
-        __crypto_hash_md5_word "$__CRYPTO_HASH_MD5_S" "$__gi_i" __gi_s
+        # each quarter rotates by the same four counts in turn: make their fragments at its start
+        if [ $((__gi_i % 16)) -lt 4 ]; then
+            __crypto_hash_md5_word "$__CRYPTO_HASH_MD5_S" "$__gi_i" __gi_s
+            __crypto_expr_rotl32 _t "$__gi_s" __gi_r$((__gi_i % 4))
+        fi
+        eval "__gi_r=\$__gi_r$((__gi_i % 4))"
         if [ $__gi_i -lt 16 ]; then __gi_F='(_b&_c)|((~_b)&_d)'
         elif [ $__gi_i -lt 32 ]; then __gi_F='(_d&_b)|((~_d)&_c)'
         elif [ $__gi_i -lt 48 ]; then __gi_F='_b^_c^_d'
         else __gi_F='_c^(_b|(~_d))'
         fi
         __gi_e="${__gi_e}_t=\$(( (_a + ($__gi_F) + $__gi_k + _w$__gi_g) & 4294967295 ));"
-        __gi_e="${__gi_e}_t=\$(( ((_t << $__gi_s) | (_t >> (32 - $__gi_s))) & 4294967295 ));"
+        __gi_e="${__gi_e}_t=\$(( $__gi_r ));"
         __gi_e="${__gi_e}_a=\$_d;_d=\$_c;_c=\$_b;_b=\$(( (_b + _t) & 4294967295 ));"
         __gi_i=$((__gi_i + 1))
     done

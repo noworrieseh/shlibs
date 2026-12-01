@@ -2,8 +2,11 @@ shlibs.import data.array.isarray
 
 # AES-128 encryption (pure Bash)
 #
-# Bash 4.3+: uses namerefs for byte arrays.
-# Older Bash versions use the portable implementation.
+# Every bash: 4.3 and later take the byte arrays by name (namerefs); 3.2 to 4.2 use the versions of
+# __crypto_cipher_aes_expandw and __crypto_cipher_aes at the end of this file, which copy them with
+# eval.  The tables and the generated encryption are shared.  __crypto_cipher_aes_expand,
+# __crypto_cipher_aes_block and __crypto_cipher_aes_block1 (none of them used by the library) need
+# bash 4.3.  The portable default (aes) is the scalar version that dash runs.
 #
 # See aes for the contract.
 #
@@ -17,7 +20,6 @@ shlibs.import data.array.isarray
 #     _ae_y0.._ae_y3   scratch
 # gcmseal.bash uses it this way for every counter block.
 
-if shlibs.bashbefore 4 3; then return 1; fi
 
 # ---------------------------------------------------------------------------
 # AES lookup tables
@@ -481,3 +483,64 @@ __crypto_cipher_aes() {
     "$((_ae_x3 >> 24))" "$((_ae_x3 >> 16 & 255))" "$((_ae_x3 >> 8 & 255))" "$((_ae_x3 & 255))"
   )
 }
+
+# ---------------------------------------------------------------------------
+# bash 3.2 to 4.2 have no namerefs: the key schedule and the one-block interface are defined again
+# here, reading their byte arrays with data.bytes.valid (which also checks them) and writing results
+# with eval.  crypto.aead.gcmseal calls __crypto_cipher_aes_expandw with the key's name, as above.
+# ---------------------------------------------------------------------------
+# (imported in a command of its own: an alias expands only in code read after it)
+if shlibs.bashbefore 4 3; then
+shlibs.import data.bytes.valid
+fi
+if shlibs.bashbefore 4 3; then
+
+__crypto_cipher_aes_expandw() { # KEY OUT   44 big-endian round-key words; status 2 for a bad KEY
+  __crypto_cipher_aes_init
+  local _kw_k _kw_i _kw_t _kw_out_var=$2
+  data.bytes.valid "$1" _kw_k || return 2
+  set -- $_kw_k
+  [ $# -eq 16 ] || return 2
+  local -a _kw_w=(
+    "$(( $1 << 24 | $2 << 16 | $3 << 8 | $4 ))"
+    "$(( $5 << 24 | $6 << 16 | $7 << 8 | $8 ))"
+    "$(( $9 << 24 | ${10} << 16 | ${11} << 8 | ${12} ))"
+    "$(( ${13} << 24 | ${14} << 16 | ${15} << 8 | ${16} ))"
+  )
+  for ((_kw_i = 4; _kw_i < 44; _kw_i += 4)); do
+    ((_kw_t = _kw_w[_kw_i-1],
+      _kw_w[_kw_i] = _kw_w[_kw_i-4] ^ __CRYPTO_CIPHER_RCON[_kw_i>>2] << 24 ^
+        (__CRYPTO_SBOX[_kw_t>>16&255] << 24 | __CRYPTO_SBOX[_kw_t>>8&255] << 16 |
+         __CRYPTO_SBOX[_kw_t&255] << 8 | __CRYPTO_SBOX[_kw_t>>24]),
+      _kw_w[_kw_i+1] = _kw_w[_kw_i-3] ^ _kw_w[_kw_i],
+      _kw_w[_kw_i+2] = _kw_w[_kw_i-2] ^ _kw_w[_kw_i+1],
+      _kw_w[_kw_i+3] = _kw_w[_kw_i-1] ^ _kw_w[_kw_i+2], 1))
+  done
+  eval "$_kw_out_var=(\"\${_kw_w[@]}\")"
+}
+
+__crypto_cipher_aes() {
+    data.array.isarray "$3" || return 2
+  [ $# -eq 3 ] || return 2
+  __crypto_cipher_aes_ttable_init
+  local __cca_b __cca_out=$3
+  local -a _ae_k __cca_o
+  local _ae_x0 _ae_x1 _ae_x2 _ae_x3 _ae_y0 _ae_y1 _ae_y2 _ae_y3
+  data.bytes.valid "$2" __cca_b || return 2
+  __crypto_cipher_aes_expandw "$1" _ae_k || return 2
+  set -- $__cca_b
+  [ $# -eq 16 ] || return 2
+  ((_ae_x0 = $1 << 24 | $2 << 16 | $3 << 8 | $4,
+    _ae_x1 = $5 << 24 | $6 << 16 | $7 << 8 | $8,
+    _ae_x2 = $9 << 24 | ${10} << 16 | ${11} << 8 | ${12},
+    _ae_x3 = ${13} << 24 | ${14} << 16 | ${15} << 8 | ${16},
+    __CRYPTO_CIPHER_AES_ENC))
+  __cca_o=(
+    "$((_ae_x0 >> 24))" "$((_ae_x0 >> 16 & 255))" "$((_ae_x0 >> 8 & 255))" "$((_ae_x0 & 255))"
+    "$((_ae_x1 >> 24))" "$((_ae_x1 >> 16 & 255))" "$((_ae_x1 >> 8 & 255))" "$((_ae_x1 & 255))"
+    "$((_ae_x2 >> 24))" "$((_ae_x2 >> 16 & 255))" "$((_ae_x2 >> 8 & 255))" "$((_ae_x2 & 255))"
+    "$((_ae_x3 >> 24))" "$((_ae_x3 >> 16 & 255))" "$((_ae_x3 >> 8 & 255))" "$((_ae_x3 & 255))"
+  )
+  eval "$__cca_out=(\"\${__cca_o[@]}\")"
+}
+fi

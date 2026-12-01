@@ -7,6 +7,8 @@ __shlibs_list() {
     [ -z "${1-}" ] || shlibs.isvarname "$1" || return 2
     local __sl_d __sl_t= __sl_nl='
 '
+    # zsh stops at a glob that matches nothing, and a library may have no subdirectory
+    [ -z "${ZSH_VERSION-}" ] || setopt localoptions nonomatch
     for __sl_d in "${SHLIBS_LIB}"/*/; do
         [ -d "$__sl_d" ] || continue
         __sl_d=${__sl_d%/}

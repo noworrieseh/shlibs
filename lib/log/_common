@@ -149,14 +149,14 @@ __log_parse() {
                 .*|*.|*..*|*[!$__LOG_NAMECHARS.]*)
                     __log_complain "SHLIBS_LOG: bad name in \"$__log_t\" (ignored)"; continue ;;
             esac
-            # data.array -> function prefix __data_array, directory data/array
+            # data.array -> function prefix __data_array; a package of the library (shlibs.exists) is a module rule
             __log_u=__ __log_p= __log_rest=$__log_k.
             while [ -n "$__log_rest" ]; do
                 __log_u=$__log_u${__log_p:+_}${__log_rest%%.*}
                 __log_p=$__log_p${__log_p:+/}${__log_rest%%.*}
                 __log_rest=${__log_rest#*.}
             done
-            if [ -d "${SHLIBS_LIB-}/$__log_p" ]; then __log_kind=m; else __log_kind=f; fi
+            if shlibs.exists "$__log_k" __log_ek && [ "$__log_ek" = package ]; then __log_kind=m; else __log_kind=f; fi
             eval "__log_rul$__log_cur=\"\$__log_rul$__log_cur\$__log_u:\$__log_kind:\$__log_n \""
         else
             eval "__log_def$__log_cur=\$__log_n"

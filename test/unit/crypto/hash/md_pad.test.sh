@@ -123,7 +123,7 @@ test_perf() {
     case $TEST_SHELL in
         bash) _budget=1000 ;;            # direct call on a native array
         zsh) _budget=250 ;;              # one zero-fill expansion
-        bash3) _budget=2500 ;;           # eval loop on the portable default
+        bash3) _budget=2500 ;;           # eval loop of the bash 3.2 version in md_pad.bash
         sh) _budget=2500 ;;              # data.array.append proxies: one call, not one per zero byte
     esac
     assert_perf "$_budget" 200 'native_a M 3; crypto.hash.md_pad M 64 8'

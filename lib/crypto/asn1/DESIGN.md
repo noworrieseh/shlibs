@@ -27,10 +27,9 @@ crypto.asn1.der_read SIG "$next" tag soff slen next     # INTEGER s
 
 | file | shells | notes |
 |---|---|---|
-| `der_read.bash`, `oid_text.bash` | bash 4.3+ | namerefs |
+| `der_read.bash`, `oid_text.bash` | bash | namerefs; for bash 3.2 to 4.2 a block at the end of each file reads a native array or a `data.array.*` proxy into a native copy (`__crypto_na_in`, crypto/util) |
 | `der_read.zsh`, `oid_text.zsh` | zsh | the `.bash` file, rewritten as it is read (`__crypto_zport_*`, crypto/util.zsh) |
-| `der_read`, `oid_text` | bash 3.2 | a native array or a `data.array.*` proxy, read into a native copy (`__crypto_na_in`, crypto/util) |
-| `der_read.sh`, `oid_text.sh` | sh | POSIX, `data.array.*` proxies throughout (no native arrays) |
+| `der_read`, `oid_text` | sh | POSIX, `data.array.*` proxies throughout (no native arrays) |
 
 ## Decisions
 
@@ -52,8 +51,8 @@ crypto.asn1.der_read SIG "$next" tag soff slen next     # INTEGER s
   `der_read` went from 85 us to 254 us in bash 5 and 106 us to 248 us in zsh; `oid_text` went from
   139 us to 730 us in bash 5 and 119 us to 581 us in zsh. Each call would add several
   `data.array.*` calls plus a `retvar` for bytes that the native code reads in one subscript; the x509
-  parser calls `der_read` about 70 times per certificate. The bash 3.2 defaults convert through
-  `crypto/util`'s `__crypto_na_in` and use native arrays, while the `.sh` files read the
+  parser calls `der_read` about 70 times per certificate. The bash 3.2 to 4.2 functions convert through
+  `crypto/util`'s `__crypto_na_in` and use native arrays, while the sh defaults read the
   `data.array.*` proxies directly with no native copy. Under dash the measured cost is about 57 us
   for `der_read` and 301 us for `oid_text` per call.
 

@@ -1,0 +1,160 @@
+shlibs.import shlibs.isvarname
+
+# crypto._expr: arithmetic expression fragments for the generators of lib/crypto (CRYPTO.md #3):
+# the rotations, shifts and byte loads of the hashes, written once, as text, when an expression is
+# generated (at load or first use), never while it runs.  Internal and generation-time only: there
+# is no callable per-operation crypto math (a function call per rotation costs more than the
+# rotation, see "What bash code costs" in AGENTS.md).  Every shell: plain POSIX text handling.
+#
+# A fragment must cost no more, when the expression runs, than the text written by hand: the shell
+# parses an expression's text each time it evaluates it.  So:
+#   - 32-bit rotations do not mask their input: X is below 2^32 at every call site (the caller
+#     guarantees it), and only the result is masked;
+#   - a literal count is folded (32-5 is written 27); a count that is text (MD5's bash round
+#     rotates by __CRYPTO_HASH_MD5_S[_i]) is used as it is, with (32-N);
+#   - an operand is wrapped in parentheses only when it is not a name, a name with one subscript, a
+#     number or a positional parameter, and every result is wrapped once, so fragments compose;
+#   - no spaces, masks in decimal, and no commas: __crypto_zchunk cuts a zsh expression at every
+#     comma, so an operand with a comma is refused (status 2).
+# Operators bind as in C (the zsh generators set c_precedences): shifts, then &, ^, |.  Operands are
+# text the library made; nothing here may be given user data.  Each function writes its fragment to
+# OUT (a variable name) and has status 0; 2 for a bad OUT, a bad count or a comma.
+#
+#   rotl32 X N OUT       ((X<<N|X>>32-N)&4294967295)      rotr32 X N OUT   ((X>>N|X<<32-N)&...)
+#   rotl32_raw X N OUT   (X<<N|X>>32-N), no mask: SHA-1's rotl5, whose high bits a later mask drops
+#   rotr64 X N OUT       (X>>N&M|X<<64-N), M the low 64-N bits (literal); N 0 to 63, a literal
+#   shr64 X N OUT        (X>>N&M)                         (>> is arithmetic: the mask clears the sign)
+#   dup32 X OUT          (X|X<<32): SHA-256's doubled word, so that X>>n is a 32-bit rotation
+#   rotr32x2 D N1 N2 OUT ((D>>N1^D>>N2)&4294967295)       on a doubled word (the sigmas of SHA-256)
+#   rotr32x3 D N1 N2 N3 OUT
+#   load_be32 B0 B1 B2 B3 OUT   (B0<<24|B1<<16|B2<<8|B3)  load_le32: (B0|B1<<8|B2<<16|B3<<24)
+#   load_be64 B0 .. B7 OUT      load_le64 B0 .. B7 OUT
+#
+# Templates.  A call costs 10 to 25 us in dash and 30 to 60 us in bash and zsh, and a generator
+# that made every fragment where a round uses it would make hundreds (SHA-384: twelve rotations in
+# each of 80 rounds, 35 ms in zsh).  So a generator makes each fragment once, over the positional
+# placeholders ${1}, ${2} .. (operands like any other), and puts in each use's operands with
+#     set -- OPERAND...; V=${(e)TEMPLATE}                 zsh
+#     set -- OPERAND...; eval "V=\"$TEMPLATE\""           dash (the result is not expanded again)
+# An operand put in this way is not wrapped in parentheses: it must be a name, a name with one
+# subscript, a number or ${N}, which every generator's operands are.  A template holds no other $,
+# no quote, backslash or backquote.
+
+# __crypto_expr_op TEXT   TEXT as an operand, in the caller's __ce_r: as it is when it needs no
+# parentheses, else in them.  Status 2 for a comma.
+__crypto_expr_op() {
+    case $1 in
+        *,*|'') return 2 ;;
+        [0123456789]*[!0123456789]*) ;;
+        *[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_]*) ;;
+        *) __ce_r=$1; return 0 ;;
+    esac
+    case $1 in
+        [abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_]*\[*\])
+            case ${1%%\[*} in *[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_]*) ;; *)
+                case ${1#*\[} in *\[*) ;; *) __ce_r=$1; return 0 ;; esac ;;
+            esac ;;
+        \$[0123456789]|\$\{[0123456789]\}|\$\{[0123456789][0123456789]\}) __ce_r=$1; return 0 ;;
+    esac
+    __ce_r="($1)"
+}
+
+# __crypto_expr_xn X N BITS OUT   checks for a fragment of one operand and one count: X as an
+# operand in the caller's __ce_r, the count N and BITS - N in __ce_n and __ce_c (folded when N is a
+# literal from 0 to BITS - 1; a count that is text, BITS 32 only, is "N" and "(32-N)"), and OUT a
+# name.  The usual operands and counts take no further call but shlibs.isvarname's.
+__crypto_expr_xn() {
+    case $1 in
+        \$\{[0123456789]\}|\$\{[0123456789][0123456789]\}) __ce_r=$1 ;;
+        *[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_]*|''|[0123456789]*)
+            __crypto_expr_op "$1" || return 2 ;;
+        *) __ce_r=$1 ;;
+    esac
+    case $2 in
+        [0123456789]|[123456][0123456789]) [ "$2" -lt "$3" ] || return 2; __ce_n=$2 __ce_c=$(($3 - $2)) ;;
+        ''|*,*|[0123456789]*) return 2 ;;
+        *) [ "$3" -eq 32 ] || return 2
+           __ce_c=$__ce_r; __crypto_expr_op "$2" || return 2
+           __ce_n=$__ce_r __ce_r=$__ce_c __ce_c="($3-$__ce_n)" ;;
+    esac
+    shlibs.isvarname "$4"
+}
+
+__crypto_expr_rotl32() { # X N OUT
+    local __ce_r __ce_n __ce_c
+    [ $# -eq 3 ] && __crypto_expr_xn "$1" "$2" 32 "$3" || return 2
+    eval "$3=\"((\$__ce_r<<\$__ce_n|\$__ce_r>>\$__ce_c)&4294967295)\""
+}
+__crypto_expr_rotl32_raw() { # X N OUT
+    local __ce_r __ce_n __ce_c
+    [ $# -eq 3 ] && __crypto_expr_xn "$1" "$2" 32 "$3" || return 2
+    eval "$3=\"(\$__ce_r<<\$__ce_n|\$__ce_r>>\$__ce_c)\""
+}
+__crypto_expr_rotr32() { # X N OUT
+    local __ce_r __ce_n __ce_c
+    [ $# -eq 3 ] && __crypto_expr_xn "$1" "$2" 32 "$3" || return 2
+    eval "$3=\"((\$__ce_r>>\$__ce_n|\$__ce_r<<\$__ce_c)&4294967295)\""
+}
+# A 64-bit count is a literal (the mask is folded from it); 0 is X itself: (1 << 64) - 1 is not a
+# mask and X << 64 is not X in 64-bit arithmetic.
+__crypto_expr_rotr64() { # X N OUT
+    local __ce_r __ce_n __ce_c
+    [ $# -eq 3 ] && __crypto_expr_xn "$1" "$2" 64 "$3" || return 2
+    case $__ce_n in
+        0) eval "$3=\$__ce_r" ;;
+        [0123456789]*) eval "$3=\"(\$__ce_r>>\$__ce_n&$(( (1 << __ce_c) - 1 ))|\$__ce_r<<\$__ce_c)\"" ;;
+    esac
+}
+__crypto_expr_shr64() { # X N OUT
+    local __ce_r __ce_n __ce_c
+    [ $# -eq 3 ] && __crypto_expr_xn "$1" "$2" 64 "$3" || return 2
+    case $__ce_n in
+        0) eval "$3=\$__ce_r" ;;
+        [0123456789]*) eval "$3=\"(\$__ce_r>>\$__ce_n&$(( (1 << __ce_c) - 1 )))\"" ;;
+    esac
+}
+__crypto_expr_dup32() { # X OUT
+    local __ce_r __ce_n __ce_c
+    [ $# -eq 2 ] && __crypto_expr_xn "$1" 0 32 "$2" || return 2
+    eval "$2=\"(\$__ce_r|\$__ce_r<<32)\""
+}
+# The fused counts are literals.
+__crypto_expr_rotr32x2() { # D N1 N2 OUT
+    local __ce_r __ce_n __ce_c
+    [ $# -eq 4 ] && __crypto_expr_xn "$1" "$2" 32 "$4" || return 2
+    case $2$3 in *[!0123456789]*) return 2 ;; esac
+    [ "$3" -lt 32 ] || return 2
+    eval "$4=\"((\$__ce_r>>$2^\$__ce_r>>$3)&4294967295)\""
+}
+__crypto_expr_rotr32x3() { # D N1 N2 N3 OUT
+    local __ce_r __ce_n __ce_c
+    [ $# -eq 5 ] && __crypto_expr_xn "$1" "$2" 32 "$5" || return 2
+    case $2$3$4 in *[!0123456789]*) return 2 ;; esac
+    [ "$3" -lt 32 ] && [ "$4" -lt 32 ] || return 2
+    eval "$5=\"((\$__ce_r>>$2^\$__ce_r>>$3^\$__ce_r>>$4)&4294967295)\""
+}
+
+# __crypto_expr_load BE|LE BYTE... OUT   the bytes as one big- or little-endian word (4 or 8 bytes)
+__crypto_expr_load() {
+    local __ce_r __ce_e=$1 __ce_t= __ce_k __ce_s
+    shift
+    case $# in 5) __ce_s=24 ;; 9) __ce_s=56 ;; *) return 2 ;; esac
+    case $__ce_e in be) __ce_k=$__ce_s ;; *) __ce_k=0 ;; esac
+    while [ $# -gt 1 ]; do
+        case $1 in
+            \$\{[0123456789]\}|\$\{[0123456789][0123456789]\}) __ce_r=$1 ;;
+            *[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_]*|'')
+                __crypto_expr_op "$1" || return 2 ;;
+            *) __ce_r=$1 ;;
+        esac
+        case $__ce_k in 0) __ce_t=$__ce_t\|$__ce_r ;; *) __ce_t=$__ce_t\|$__ce_r\<\<$__ce_k ;; esac
+        case $__ce_e in be) __ce_k=$((__ce_k - 8)) ;; *) __ce_k=$((__ce_k + 8)) ;; esac
+        shift
+    done
+    shlibs.isvarname "$1" || return 2
+    eval "$1=\"(\${__ce_t#\\|})\""
+}
+__crypto_expr_load_be32() { [ $# -eq 5 ] || return 2; __crypto_expr_load be "$@"; }
+__crypto_expr_load_le32() { [ $# -eq 5 ] || return 2; __crypto_expr_load le "$@"; }
+__crypto_expr_load_be64() { [ $# -eq 9 ] || return 2; __crypto_expr_load be "$@"; }
+__crypto_expr_load_le64() { [ $# -eq 9 ] || return 2; __crypto_expr_load le "$@"; }

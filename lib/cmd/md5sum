@@ -22,7 +22,7 @@ shlibs.import data.array.local data.array.undeclare
 shlibs.import io.fd.open io.fd.close
 shlibs.import fs.file.md5 data.bytes.tohex
 
-docopt.read "$SHLIBS_LIB/cmd/md5sum" __cmd_md5sum_doc
+docopt.read -m cmd.md5sum __cmd_md5sum_doc
 
 __cmd_md5sum_err() {
     printf 'cmd.md5sum: %s\n' "$*" >&2

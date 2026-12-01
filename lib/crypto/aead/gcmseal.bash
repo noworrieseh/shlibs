@@ -2,8 +2,7 @@ shlibs.import data.array.isarray
 
 # See gcmseal for the contract.  bash 4.3+: pure bash (no external tools); byte arrays are passed by
 # name (namerefs).  First taken from bashcurl's bash_crypto.sh, then rewritten for speed.
-# Written for bash 4.3+: an older bash runs the portable default instead.
-if shlibs.bashbefore 4 3; then return 1; fi
+# Every bash: 3.2 to 4.2 run the versions of the nameref functions at the end of this file.
 
 shlibs.import crypto.util crypto.cipher.aes data.bytes.eq_fast m.fix.wordfix
 
@@ -176,3 +175,133 @@ __crypto_aead_gcmseal() {
   [[ $# -eq 6 ]] || return 2
   __crypto_aead_gcm_crypt "$@"
 }
+
+# ---------------------------------------------------------------------------
+# bash 3.2 to 4.2 have no namerefs: the functions above that take arrays by name with "local -n"
+# are defined again here, copying the arrays with eval (as the former bash 3.2 default did).
+# Everything else in this file is shared by every bash.
+# ---------------------------------------------------------------------------
+# (imported in a command of its own: an alias expands only in code read after it)
+if shlibs.bashbefore 4 3; then
+shlibs.import data.array.isarray
+shlibs.import data.bytes.valid data.array.clear data.array.append
+fi
+if shlibs.bashbefore 4 3; then
+
+__crypto_aead_gcm_core() {
+  [ -n "$__CRYPTO_AEAD_GCM_MUL" ] || __crypto_aead_gcm_init
+  local _gc_open=$1
+  local _gc_k_name=$2 _gc_iv_name=$3 _gc_aad_name=$4 _gc_in_name=$5 _gc_out_name=$6 _gc_tag_name=$7
+  local _gc_k_b _gc_iv_b _gc_aad_b _gc_in_b _gc_tg_b
+
+  data.bytes.valid "$_gc_k_name" _gc_k_b || return 2
+  data.bytes.valid "$_gc_iv_name" _gc_iv_b || return 2
+  data.bytes.valid "$_gc_aad_name" _gc_aad_b || return 2
+  data.bytes.valid "$_gc_in_name" _gc_in_b || return 2
+  shlibs.isvarname "$_gc_out_name" || return 2
+  shlibs.isvarname "$_gc_tag_name" || return 2
+
+  local -a _gc_key=($_gc_k_b) _gc_iv=($_gc_iv_b)
+  [ ${#_gc_key[@]} -eq 16 ] || return 2
+  [ ${#_gc_iv[@]} -eq 12 ] || return 2
+
+  local -a _gc_a=() _gc_d=() _gc_tg=()
+  [ -n "$_gc_aad_b" ] && _gc_a=($_gc_aad_b)
+  [ -n "$_gc_in_b" ] && _gc_d=($_gc_in_b)
+
+  if [ "$_gc_open" -eq 1 ]; then
+    data.bytes.valid "$_gc_tag_name" _gc_tg_b || return 2
+    _gc_tg=($_gc_tg_b)
+    [ ${#_gc_tg[@]} -eq 16 ] || return 2
+  fi
+
+  local _gc_alen=${#_gc_a[@]} _gc_len=${#_gc_d[@]} _gc_full _gc_r
+  local _gc_pad=(0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)
+
+  local _pad_a=$(( (16 - (_gc_alen % 16)) % 16 ))
+  local _pad_d=$(( (16 - (_gc_len % 16)) % 16 ))
+  [ $_pad_a -gt 0 ] && _gc_a+=("${_gc_pad[@]:0:$_pad_a}")
+  [ $_pad_d -gt 0 ] && _gc_d+=("${_gc_pad[@]:0:$_pad_d}")
+
+  local -a _ae_k=() _gc_mh=() _gc_ml=() _gc_o=()
+  local _ae_x0 _ae_x1 _ae_x2 _ae_x3 _ae_y0 _ae_y1 _ae_y2 _ae_y3
+  local _gc_zh _gc_zl _gc_xh _gc_xl _gc_t _gc_n _gc_i _gc_j0 _gc_j1 _gc_j2 _gc_c
+  local _gc_w0 _gc_w1 _gc_w2 _gc_w3
+
+  __crypto_cipher_aes_expandw "$_gc_k_name" _ae_k
+
+  ((_ae_x0 = _ae_x1 = _ae_x2 = _ae_x3 = 0, __CRYPTO_CIPHER_AES_ENC, __CRYPTO_AEAD_GCM_TAB,
+    _gc_j0 = _gc_iv[0] << 24 | _gc_iv[1] << 16 | _gc_iv[2] << 8 | _gc_iv[3],
+    _gc_j1 = _gc_iv[4] << 24 | _gc_iv[5] << 16 | _gc_iv[6] << 8 | _gc_iv[7],
+    _gc_j2 = _gc_iv[8] << 24 | _gc_iv[9] << 16 | _gc_iv[10] << 8 | _gc_iv[11],
+    _gc_c = 1, _gc_zh = _gc_zl = 0, 1))
+
+  # GHASH over additional data
+  for ((_gc_i = 0; _gc_i < _gc_alen; _gc_i += 16)); do
+    ((_gc_xh = _gc_zh ^ (_gc_a[_gc_i] << 56 | _gc_a[_gc_i+1] << 48 | _gc_a[_gc_i+2] << 40 | _gc_a[_gc_i+3] << 32 |
+                         _gc_a[_gc_i+4] << 24 | _gc_a[_gc_i+5] << 16 | _gc_a[_gc_i+6] << 8 | _gc_a[_gc_i+7]),
+      _gc_xl = _gc_zl ^ (_gc_a[_gc_i+8] << 56 | _gc_a[_gc_i+9] << 48 | _gc_a[_gc_i+10] << 40 | _gc_a[_gc_i+11] << 32 |
+                         _gc_a[_gc_i+12] << 24 | _gc_a[_gc_i+13] << 16 | _gc_a[_gc_i+14] << 8 | _gc_a[_gc_i+15]),
+      __CRYPTO_AEAD_GCM_MUL))
+  done
+
+  # Counter mode, and GHASH over the ciphertext
+  local _gc_hash="_gc_xh=_gc_zh^(_ae_x0<<32|_ae_x1),_gc_xl=_gc_zl^(_ae_x2<<32|_ae_x3),__CRYPTO_AEAD_GCM_MUL"
+  [ "$_gc_open" -eq 1 ] && _gc_hash="_gc_xh=_gc_zh^(_gc_w0<<32|_gc_w1),_gc_xl=_gc_zl^(_gc_w2<<32|_gc_w3),__CRYPTO_AEAD_GCM_MUL"
+
+  local _gc_crypt="_gc_w0=_gc_d[_gc_i]<<24|_gc_d[_gc_i+1]<<16|_gc_d[_gc_i+2]<<8|_gc_d[_gc_i+3],\
+_gc_w1=_gc_d[_gc_i+4]<<24|_gc_d[_gc_i+5]<<16|_gc_d[_gc_i+6]<<8|_gc_d[_gc_i+7],\
+_gc_w2=_gc_d[_gc_i+8]<<24|_gc_d[_gc_i+9]<<16|_gc_d[_gc_i+10]<<8|_gc_d[_gc_i+11],\
+_gc_w3=_gc_d[_gc_i+12]<<24|_gc_d[_gc_i+13]<<16|_gc_d[_gc_i+14]<<8|_gc_d[_gc_i+15],\
+_ae_x0=_gc_j0,_ae_x1=_gc_j1,_ae_x2=_gc_j2,_ae_x3=++_gc_c&$((0xffffffff)),__CRYPTO_CIPHER_AES_ENC,\
+_ae_x0^=_gc_w0,_ae_x1^=_gc_w1,_ae_x2^=_gc_w2,_ae_x3^=_gc_w3"
+
+  ((_gc_r = _gc_len % 16, _gc_full = _gc_len - _gc_r, 1))
+  for ((_gc_i = 0; _gc_i < _gc_full; _gc_i += 16)); do
+    ((_gc_crypt, _gc_hash))
+    _gc_o+=("$((_ae_x0 >> 24))" "$((_ae_x0 >> 16 & 255))" "$((_ae_x0 >> 8 & 255))" "$((_ae_x0 & 255))"
+            "$((_ae_x1 >> 24))" "$((_ae_x1 >> 16 & 255))" "$((_ae_x1 >> 8 & 255))" "$((_ae_x1 & 255))"
+            "$((_ae_x2 >> 24))" "$((_ae_x2 >> 16 & 255))" "$((_ae_x2 >> 8 & 255))" "$((_ae_x2 & 255))"
+            "$((_ae_x3 >> 24))" "$((_ae_x3 >> 16 & 255))" "$((_ae_x3 >> 8 & 255))" "$((_ae_x3 & 255))")
+  done
+  if ((_gc_r)); then
+    ((_gc_crypt,
+      _ae_x0 &= _gc_r >= 4 ? -1 : -1 << 32 - 8 * _gc_r,
+      _ae_x1 &= _gc_r >= 8 ? -1 : _gc_r <= 4 ? 0 : -1 << 64 - 8 * _gc_r,
+      _ae_x2 &= _gc_r >= 12 ? -1 : _gc_r <= 8 ? 0 : -1 << 96 - 8 * _gc_r,
+      _ae_x3 &= _gc_r <= 12 ? 0 : -1 << 128 - 8 * _gc_r,
+      _gc_hash))
+    _gc_o+=("$((_ae_x0 >> 24))" "$((_ae_x0 >> 16 & 255))" "$((_ae_x0 >> 8 & 255))" "$((_ae_x0 & 255))"
+            "$((_ae_x1 >> 24))" "$((_ae_x1 >> 16 & 255))" "$((_ae_x1 >> 8 & 255))" "$((_ae_x1 & 255))"
+            "$((_ae_x2 >> 24))" "$((_ae_x2 >> 16 & 255))" "$((_ae_x2 >> 8 & 255))" "$((_ae_x2 & 255))"
+            "$((_ae_x3 >> 24))" "$((_ae_x3 >> 16 & 255))" "$((_ae_x3 >> 8 & 255))" "$((_ae_x3 & 255))")
+  fi
+
+  data.array.clear "$_gc_out_name"
+  [ $_gc_len -gt 0 ] && data.array.append "$_gc_out_name" "${_gc_o[@]:0:$_gc_len}"
+
+  # Length block
+  ((_gc_xh = _gc_zh ^ _gc_alen * 8, _gc_xl = _gc_zl ^ _gc_len * 8, __CRYPTO_AEAD_GCM_MUL,
+    _ae_x0 = _gc_j0, _ae_x1 = _gc_j1, _ae_x2 = _gc_j2, _ae_x3 = 1, __CRYPTO_CIPHER_AES_ENC,
+    _ae_x0 ^= _gc_zh >> 32 & 0xffffffff, _ae_x1 ^= _gc_zh & 0xffffffff,
+    _ae_x2 ^= _gc_zl >> 32 & 0xffffffff, _ae_x3 ^= _gc_zl & 0xffffffff, 1))
+
+  local -a _gc_t16=(
+    "$((_ae_x0 >> 24))" "$((_ae_x0 >> 16 & 255))" "$((_ae_x0 >> 8 & 255))" "$((_ae_x0 & 255))"
+    "$((_ae_x1 >> 24))" "$((_ae_x1 >> 16 & 255))" "$((_ae_x1 >> 8 & 255))" "$((_ae_x1 & 255))"
+    "$((_ae_x2 >> 24))" "$((_ae_x2 >> 16 & 255))" "$((_ae_x2 >> 8 & 255))" "$((_ae_x2 & 255))"
+    "$((_ae_x3 >> 24))" "$((_ae_x3 >> 16 & 255))" "$((_ae_x3 >> 8 & 255))" "$((_ae_x3 & 255))"
+  )
+
+  if [ "$_gc_open" -eq 1 ]; then
+    local _diff=0 _idx
+    for ((_idx = 0; _idx < 16; _idx++)); do
+      _diff=$(( _diff | (_gc_t16[_idx] ^ _gc_tg[_idx]) ))
+    done
+    [ $_diff -eq 0 ] || return 1
+  else
+    data.array.clear "$_gc_tag_name"
+    data.array.append "$_gc_tag_name" "${_gc_t16[@]}"
+  fi
+}
+fi

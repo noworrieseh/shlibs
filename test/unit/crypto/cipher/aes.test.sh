@@ -21,6 +21,20 @@ test_xtime() {
 }
 
 # ---- performance ------------------------------------------------------------
+# crypto.aead.gcmseal imported after crypto.cipher.aes must leave AES working (and GCM too): the
+# portable default of gcmseal once defined its own __crypto_cipher_aes_init, which replaced this
+# module's in bash 3.2 to 4.2 and made both give wrong results with status 0.
+test_with_gcmseal_imported_after() {
+    data.array.local O A C T
+    only_pure || return 0
+    shlibs.import crypto.aead.gcmseal
+    h 000102030405060708090a0b0c0d0e0f K; h 00112233445566778899aabbccddeeff P
+    __crypto_cipher_aes K P O; assert_eq 69c4e0d86a7b0430d8cdb78070b4c55a "$(hx O)" "aes"
+    h 00000000000000000000000000000000 K; h 000000000000000000000000 IV; h 00000000000000000000000000000000 P
+    __crypto_aead_gcmseal K IV A P C T
+    assert_eq 0388dace60b6a392f328c2b971b2fe78 "$(hx C)" "gcm ciphertext"
+    assert_eq ab6e47d42cec13bdf53a67b21257bddf "$(hx T)" "gcm tag"
+}
 
 test_perf() {
     data.array.global O

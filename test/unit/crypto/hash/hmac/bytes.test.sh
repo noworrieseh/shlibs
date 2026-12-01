@@ -26,7 +26,7 @@ test_perf() {
     case $TEST_SHELL in
         bash) _budget=25000 ;;     # pure bash: two SHA-256 calls (~4.7 ms)
         zsh) _budget=10000 ;;      # pure zsh (~1.7 ms)
-        bash3|sh) _budget=50000 ;; # portable default: two SHA-256 calls and proxy copies (~8 ms)
+        bash3|sh) _budget=50000 ;; # bash 3.2 / sh: two SHA-256 calls and array copies (~8 ms)
     esac
     assert_perf "$_budget" 5 "crypto.hash.hmac.bytes K M O"
 }

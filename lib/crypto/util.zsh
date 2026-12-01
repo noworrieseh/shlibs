@@ -2,8 +2,10 @@
 # Internal (zsh): helpers for the zsh crypto modules.  __crypto_zchunk, for the generated arithmetic of
 # the hash, cipher, aead and kx files, and the porter that makes the zsh files of crypto.asn1,
 # crypto.sig and crypto.x509 from their .bash files (__crypto_zport_mark, __crypto_zport_new, below).
-# There is no util.bash: bash runs the default, whose array helpers only the portable defaults use.
-# sha256, sha384, x25519 and gcmseal import crypto.util in their .bash files, which their .zsh files source.
+# There is no util.bash: bash runs the default, whose array helpers only the bash 3.2 to 4.2
+# functions of the .bash files use.
+# The hash _blocks.zsh files import it themselves; x25519 and gcmseal import it in their .bash files,
+# which their .zsh files source.
 
 # __crypto_zchunk EXPR PREFIX   make the long comma expression EXPR something zsh can evaluate.
 # zsh's arithmetic has room for about 100 operands of a comma list in one expression ("stack

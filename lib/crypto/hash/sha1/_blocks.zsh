@@ -9,21 +9,28 @@
 # 100 operands of a comma list in one expression.  Words are kept masked to 32 bits; the rotate of
 # "a" by 5 is not masked, since its bits above 31 cannot reach the low 32 bits of the sum it joins.
 # The expression relies on C precedence (cprecedences) and indexes _m from 0 (ksharrays).  It is
-# generated on first use by __crypto_hash_sha1_gen.  update.zsh and final.zsh run it over the carry
-# and the new bytes.
-shlibs.import crypto.util
+# generated on first use by __crypto_hash_sha1_gen.  crypto.hash._stream (_stream.zsh) runs it over
+# the carry and the new bytes.
+shlibs.import crypto.util crypto._expr
 shlibs.base
 
 __CRYPTO_HASH_SHA1_BLOCK=
 
 __crypto_hash_sha1_gen() {
-  setopt localoptions ksharrays cprecedences
+  setopt localoptions ksharrays cprecedences noshwordsplit
   local -i i j
-  local e F M=$((0xffffffff)) A B C D E W X Y Z
+  local e F M=$((0xffffffff)) A B C D E W X Y Z L R1 R5 R30
   local -a v=(_a _b _c _d _e)
+  # crypto._expr: rotl1 of _x (the schedule); templates: rotl5 of ${1}, unmasked, rotl30 of ${2},
+  # and a big-endian word of the bytes ${1} .. ${4}
+  __crypto_expr_rotl32 _x 1 R1
+  __crypto_expr_rotl32_raw '${1}' 5 R5
+  __crypto_expr_rotl32 '${2}' 30 R30
+  __crypto_expr_load_be32 '${1}' '${2}' '${3}' '${4}' L
   e="_a=_H0,_b=_H1,_c=_H2,_d=_H3,_e=_H4"
   for ((j = 0; j < 16; j++)); do
-    e+=",_w$j=_m[_o+$((4 * j))]<<24|_m[_o+$((4 * j + 1))]<<16|_m[_o+$((4 * j + 2))]<<8|_m[_o+$((4 * j + 3))]"
+    set -- "_m[_o+$((4 * j))]" "_m[_o+$((4 * j + 1))]" "_m[_o+$((4 * j + 2))]" "_m[_o+$((4 * j + 3))]"
+    e+=",_w$j=${(e)L}"
   done
   for ((i = 0; i < 80; i++)); do
     # register r of the algorithm (a=0 .. e=4) is v[(r - i) mod 5] in round i
@@ -33,7 +40,7 @@ __crypto_hash_sha1_gen() {
     if ((i >= 16)); then
       # w[i] = rotl1(w[i-3] ^ w[i-8] ^ w[i-14] ^ w[i-16]), in place in the buffer of 16
       X=_w$(( (i + 13) % 16 )) Y=_w$(( (i + 8) % 16 )) Z=_w$(( (i + 2) % 16 ))
-      e+=",_x=$X^$Y^$Z^$W,$W=(_x<<1|_x>>31)&$M"
+      e+=",_x=$X^$Y^$Z^$W,$W=$R1"
     fi
     if ((i < 20)); then F="$D^$B&($C^$D)"
     elif ((i < 40 || i >= 60)); then F="$B^$C^$D"
@@ -41,8 +48,9 @@ __crypto_hash_sha1_gen() {
     fi
     # e' = rotl5(a) + f(b,c,d) + e + K + w[i], in the name of e (the new "a");  b = rotl30(b).
     # The constant is expanded in decimal (see md5/_blocks.zsh on hex literals).
-    e+=",$E=($A<<5|$A>>27)+($F)+$E+$((__CRYPTO_HASH_SHA1_K[i / 20]))+$W&$M"
-    e+=",$B=($B<<30|$B>>2)&$M"
+    set -- $A $B
+    e+=",$E=${(e)R5}+($F)+$E+$((__CRYPTO_HASH_SHA1_K[i / 20]))+$W&$M"
+    e+=",$B=${(e)R30}"
   done
   e+=",_H0=_H0+_a&$M,_H1=_H1+_b&$M,_H2=_H2+_c&$M,_H3=_H3+_d&$M,_H4=_H4+_e&$M,1"
   local REPLY

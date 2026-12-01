@@ -62,7 +62,7 @@ shlibs.import docopt data.map.local data.map.undeclare data.array.local data.arr
 #
 # -m is -r -N -l inf, but an -l given with it wins wherever it is (in wget the later one wins).
 
-docopt.read "$SHLIBS_LIB/cmd/wget" __cmd_wget_doc
+docopt.read -m cmd.wget __cmd_wget_doc
 
 __cmd_wget_usage() { printf '%s\n' "$__cmd_wget_doc"; }
 

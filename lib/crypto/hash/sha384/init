@@ -1,0 +1,16 @@
+
+# crypto.hash.sha384.init STATEVAR   start an incremental SHA-384 in STATEVAR (a scalar variable): then
+# crypto.hash.sha384.update STATEVAR CHUNK for each piece of the message, in order, and
+# crypto.hash.sha384.final STATEVAR OUT for the digest.  The digest does not depend on how the message
+# was cut.  STATEVAR is text that callers must not take apart (the format: "H0hi H0lo .. H7hi H7lo
+# TOTAL [CARRY...]" in decimal: the eight 64-bit working words, each as two 32-bit halves, high half
+# first, the bytes absorbed, and the up to 127 not yet in a full block); copying it forks the hash.
+# Status 0; 2 for a bad name.
+#
+# Every shell: the initial state, in decimal.  The words are halves because no shell reads every
+# 64-bit word back from text: zsh refuses -2^63, and dash any literal above 2^63 - 1.
+__crypto_hash_sha384_init() {
+    [ $# -eq 1 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    eval "$1='3418070365 3238371032 1654270250 914150663 2438529370 812702999 355462360 4144912697 1731405415 4290775857 2394180231 1750603025 3675008525 1694076839 1203062813 3204075428 0'"
+}

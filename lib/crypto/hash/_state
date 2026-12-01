@@ -1,0 +1,37 @@
+
+# crypto.hash._state: the text state of the incremental hashes (crypto.hash.md5, .sha1, .sha256 and
+# .sha384: init, update, final), parsed and checked before any of it reaches arithmetic.  Internal:
+# called by name from crypto.hash._stream, one parser for the four hashes (CRYPTO.md #1).
+#
+# A state is "W1 .. Wn TOTAL [CARRY...]" in decimal: the hash's WORDS numbers (its working words, or
+# for SHA-384 its 64-bit words as 32-bit halves), the number of bytes absorbed, and the TOTAL mod
+# BLOCK bytes not yet part of a full block.  It is valid when it is
+# not empty, has only digits and single spaces (none leading or trailing), no word with a leading
+# zero (the word 0 itself aside), WORDS + 1 to WORDS + BLOCK words, and exactly TOTAL mod BLOCK
+# carry words.  bash (3.2 and later) here; _state.zsh shares the text check, _state.sh has its own.
+
+# __crypto_hash_state_text TEXT   status 0 when TEXT has the characters of a state: only digits and
+# single spaces, no leading or trailing space, no word with a leading zero; 2 otherwise.  The word
+# counts are the callers' (they split the text first).
+__crypto_hash_state_text() {
+    case $1 in ''|*[!0123456789\ ]*|' '*|*' '|*'  '*) return 2 ;; esac
+    case " $1" in *' 0'[0123456789]*) return 2 ;; esac
+    return 0
+}
+
+# __crypto_hash_state_load STATEVAR WORDS BLOCK   the state in STATEVAR into the caller's _H (WORDS
+# words), _s_total and _m (the carry); status 2 when it is not a state of WORDS words and BLOCK-byte
+# blocks.  The text is checked before any of it reaches arithmetic.  Dynamic scope: the caller
+# declares _H, _s_total and _m (crypto.hash._stream does), so the block routines can read them.
+__crypto_hash_state_load() {
+  local _s_t IFS=' '
+  local -a _s_v
+  eval "_s_t=\${$1-}"
+  __crypto_hash_state_text "$_s_t" || return 2
+  _s_v=($_s_t)
+  (( ${#_s_v[@]} > $2 && ${#_s_v[@]} <= $2 + $3 )) || return 2
+  _H=("${_s_v[@]:0:$2}")
+  _s_total=${_s_v[$2]}
+  _m=("${_s_v[@]:$2+1}")
+  (( ${#_m[@]} == _s_total % $3 )) || return 2
+}

@@ -1,0 +1,15 @@
+shlibs.import crypto.hash.sha384._blocks crypto.hash._stream
+
+# crypto.hash.sha384.update STATEVAR ARRAYVAR   absorb the bytes of the byte array ARRAYVAR into the
+# incremental SHA-384 in STATEVAR (from crypto.hash.sha384.init).  Any number of bytes, an empty array
+# included; the up to 127 that do not fill a block wait in the state for the next call.  Written for
+# io.each: STATEVAR is the callback's ARG and the chunk comes last.  Status 0; 2 for a bad name, an
+# ARRAYVAR that is not a byte array, or a STATEVAR that holds no SHA-384 state (one that was spent by
+# crypto.hash.sha384.final included).
+#
+# Every shell: crypto.hash._stream's update, with SHA-384's sixteen state numbers (eight 64-bit words
+# in halves), 128-byte blocks and block routine.
+__crypto_hash_sha384_update() {
+    [ $# -eq 2 ] || return 2
+    __crypto_hash_stream_update "$1" "$2" 16 128 sha384 SHA384
+}

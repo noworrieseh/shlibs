@@ -1,0 +1,79 @@
+shlibs.import crypto._expr
+
+# crypto.hash.sha384._blocks: the SHA-384 compression (SHA-512's, FIPS 180-4 section 6.4), shared by
+# crypto.hash.sha384.update and .final.  bash (3.2 and later): the round constants, the per-round
+# expressions and __crypto_hash_sha384_blocks, one arithmetic command per round.  bash arithmetic is
+# 64-bit, so each SHA-512 word is one integer: additions wrap mod 2^64 by themselves, and since ">>"
+# is an arithmetic shift every right shift is masked.  _blocks.zsh and _blocks.sh generate one
+# expression for a whole block instead (see lib/crypto/DESIGN.md).  Each arithmetic command ends in
+# ",1": a "((...))" whose value is 0 has status 1, which would end a script running under set -e.
+
+# Round constants K[0..79] as signed 64-bit decimals (those above 2^63 wrap to negative, the same
+# bits), which every shell reads: zsh and dash refuse a literal above 2^63, where bash wraps it.
+# Shared with _blocks.zsh (sourced); _blocks.sh has the same list as text.
+__CRYPTO_HASH_SHA384_K=(
+  4794697086780616226 8158064640168781261 -5349999486874862801 -1606136188198331460
+  4131703408338449720 6480981068601479193 -7908458776815382629 -6116909921290321640
+  -2880145864133508542 1334009975649890238 2608012711638119052 6128411473006802146
+  8268148722764581231 -9160688886553864527 -7215885187991268811 -4495734319001033068
+  -1973867731355612462 -1171420211273849373 1135362057144423861 2597628984639134821
+  3308224258029322869 5365058923640841347 6679025012923562964 8573033837759648693
+  -7476448914759557205 -6327057829258317296 -5763719355590565569 -4658551843659510044
+  -4116276920077217854 -3051310485924567259 489312712824947311 1452737877330783856
+  2861767655752347644 3322285676063803686 5560940570517711597 5996557281743188959
+  7280758554555802590 8532644243296465576 -9096487096722542874 -7894198246740708037
+  -6719396339535248540 -6333637450476146687 -4446306890439682159 -4076793802049405392
+  -3345356375505022440 -2983346525034927856 -860691631967231958 1182934255886127544
+  1847814050463011016 2177327727835720531 2830643537854262169 3796741975233480872
+  4115178125766777443 5681478168544905931 6601373596472566643 7507060721942968483
+  8399075790359081724 8693463985226723168 -8878714635349349518 -8302665154208450068
+  -8016688836872298968 -6606660893046293015 -4685533653050689259 -4147400797238176981
+  -3880063495543823972 -3348786107499101689 -1523767162380948706 -757361751448694408
+  500013540394364858 748580250866718886 1242879168328830382 1977374033974150939
+  2944078676154940804 3659926193048069267 4368137639120453308 4836135668995329356
+  5532061633213252278 6448918945643986474 6902733635092675308 7801388544844847127
+)
+
+# Message schedule, i >= 16:  w[i] = s1(w[i-2]) + w[i-7] + s0(w[i-15]) + w[i-16]
+#   s0(x) = rotr1 ^ rotr8 ^ shr7     s1(y) = rotr19 ^ rotr61 ^ shr6
+# One round:  t = h + S1(e) + Ch(e,f,g) + K[i] + w[i];  new a = t + S0(a) + Maj(a,b,c);  new e = d + t
+#   S1(e) = rotr14 ^ rotr18 ^ rotr41     S0(a) = rotr28 ^ rotr34 ^ rotr39
+#   Ch = g ^ (e & (f ^ g))               Maj = (a & b) | (c & (a | b))
+# The rotations and shifts are crypto._expr fragments (rotr(x,n) is "x>>n&M|x<<64-n", every right
+# shift masked with a literal), put together on first use (so neither an import nor zsh, which
+# sources this file for its constants, pays for them).  Operator precedence does the rest of the
+# grouping: + binds tighter than >> <<, then &, then ^, then |.
+__CRYPTO_HASH_SHA384_SCHED=
+__CRYPTO_HASH_SHA384_ROUND=
+__crypto_hash_sha384_bgen() {
+  local x1 x8 x7 y19 y61 y6 e14 e18 e41 b28 b34 b39
+  __crypto_expr_rotr64 _x 1 x1; __crypto_expr_rotr64 _x 8 x8; __crypto_expr_shr64 _x 7 x7
+  __crypto_expr_rotr64 _y 19 y19; __crypto_expr_rotr64 _y 61 y61; __crypto_expr_shr64 _y 6 y6
+  __crypto_expr_rotr64 _e 14 e14; __crypto_expr_rotr64 _e 18 e18; __crypto_expr_rotr64 _e 41 e41
+  __crypto_expr_rotr64 _b 28 b28; __crypto_expr_rotr64 _b 34 b34; __crypto_expr_rotr64 _b 39 b39
+  __CRYPTO_HASH_SHA384_SCHED="_x=_w[_i-15],_y=_w[_i-2],_w[_i]=_w[_i-16]+_w[_i-7]+($x1^$x8^$x7)+($y19^$y61^$y6)"
+  __CRYPTO_HASH_SHA384_ROUND="_t=_h+__CRYPTO_HASH_SHA384_K[_i]+_w[_i]+(_g^_e&(_f^_g))+($e14^$e18^$e41),\
+_h=_g,_g=_f,_f=_e,_e=_d+_t,_d=_c,_c=_b,_b=_a,_a=_t+(_b&_c|_d&(_b|_c))+($b28^$b34^$b39),1"
+}
+
+# __crypto_hash_sha384_blocks   compress every whole 128-byte block of _m (a native array of the
+# caller) into _H (the caller's array of eight 64-bit words); a partial last block is left for the
+# caller.  Dynamic scope: crypto.hash._stream declares _m and _H.  Every local starts with "_" so
+# that none can shadow a caller's array name.
+__crypto_hash_sha384_blocks() {
+  local _i _j _n _o _t _x _y _a _b _c _d _e _f _g _h
+  local -a _w
+  _w=()
+  [ -n "$__CRYPTO_HASH_SHA384_ROUND" ] || __crypto_hash_sha384_bgen
+  for ((_o = 0, _n = ${#_m[@]} / 128 * 128; _o < _n; _o += 128)); do
+    ((_a=_H[0], _b=_H[1], _c=_H[2], _d=_H[3], _e=_H[4], _f=_H[5], _g=_H[6], _h=_H[7], 1))
+    for ((_i = 0, _j = _o; _i < 16; _i++, _j += 8)); do
+      ((_w[_i]=_m[_j]<<56|_m[_j+1]<<48|_m[_j+2]<<40|_m[_j+3]<<32|_m[_j+4]<<24|_m[_j+5]<<16|_m[_j+6]<<8|_m[_j+7],
+        __CRYPTO_HASH_SHA384_ROUND))
+    done
+    for ((; _i < 80; _i++)); do
+      ((__CRYPTO_HASH_SHA384_SCHED, __CRYPTO_HASH_SHA384_ROUND))
+    done
+    ((_H[0]+=_a, _H[1]+=_b, _H[2]+=_c, _H[3]+=_d, _H[4]+=_e, _H[5]+=_f, _H[6]+=_g, _H[7]+=_h, 1))
+  done
+}

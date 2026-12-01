@@ -1,25 +1,39 @@
 #
 #shlibs.import docopt
 
-# docopt.read FILE [OUTVAR]
+# docopt.read [-m] FILE [OUTVAR]
 #
-# The usage text of FILE: the first comment block that starts with a line `# Usage:` and ends at the
+# The usage text of FILE (with -m, of the library module or package named FILE: `docopt.read -m cmd.curl`,
+# found by shlibs.text, so the caller need not know where the library is stored): the first comment block that starts with a line `# Usage:` and ends at the
 # first empty line, with one level of comment markup (`# ` or `#`) removed from each line.  Printed
 # one line each, the closing empty line included; with OUTVAR it is stored there instead, without
 # that closing line (the same text as "$(docopt.read FILE)").  A FILE with no such block gives
 # nothing.
-# Status 0; 1 when FILE cannot be read; 2 for no FILE or a bad OUTVAR.
+# Status 0; 1 when FILE cannot be read (with -m: the library has no such module or package); 2 for no
+# FILE, a bad OUTVAR or, with -m, a name that is not a dotted name.
 #
 # One file for every shell: a read loop with builtins only, no process (it was awk).  A last line
-# without a newline is still read.  In a standalone script made by `shlibs export` a library FILE
-# ("$SHLIBS_LIB/cmd/curl") is not on disk: its text comes from the bundle (shlibs.bundled).
+# without a newline is still read.  In a standalone script made by `shlibs export` the library is not on
+# disk: the text of a module comes from the bundle (shlibs.text, shlibs.bundled).
 __docopt_read() {
     shlibs.log "Arg $*"
+    local __dor_mod=0
+    if [ "${1-}" = -m ]; then
+        __dor_mod=1
+        shift
+    fi
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
 
-    local __dor_text=""
-    if shlibs.bundled "$1" __dor_text; then
+    local __dor_text="" __dor_rc
+    if [ "$__dor_mod" = 1 ]; then
+        shlibs.text "$1" __dor_text
+        __dor_rc=$?
+        [ "$__dor_rc" -eq 0 ] || return "$__dor_rc"
+        __docopt_read_usage __dor_text <<DOCOPT_READ_EOF
+$__dor_text
+DOCOPT_READ_EOF
+    elif shlibs.bundled "$1" __dor_text; then
         __docopt_read_usage __dor_text <<DOCOPT_READ_EOF
 $__dor_text
 DOCOPT_READ_EOF

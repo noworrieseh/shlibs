@@ -1,3 +1,4 @@
+shlibs.import crypto._expr
 
 # See _blocks.  sh: pure POSIX shell (dash), no native arrays.  The input bytes come from a
 # data.array.* proxy through data.bytes.valid (one call, then positional parameters); the padded
@@ -18,16 +19,21 @@ __CRYPTO_HASH_SHA1_BLOCK=
 # and (i+2)%16 (w[i-14]); w[i-16] is the word being overwritten.
 __crypto_hash_sha1_gen() {
     local __si_i __si_j __si_e= __si_k __si_f __si_W __si_X __si_Y __si_Z
-    local __si_A __si_B __si_C __si_D __si_E __si_p1 __si_p2 __si_p3 __si_p4
+    local __si_A __si_B __si_C __si_D __si_E __si_p __si_L __si_R1 __si_R5 __si_R30 __si_r5 __si_r30
 
+    # crypto._expr: rotl1 of _x (the schedule); templates: rotl5 of ${1}, unmasked, rotl30 of ${2},
+    # and a big-endian word of the bytes ${1} .. ${4} (the block's bytes are the positional
+    # parameters of the code that runs it, so a word's operands are ${N} too)
+    __crypto_expr_rotl32 _x 1 __si_R1
+    __crypto_expr_rotl32_raw '${1}' 5 __si_R5
+    __crypto_expr_rotl32 '${2}' 30 __si_R30
+    __crypto_expr_load_be32 '${1}' '${2}' '${3}' '${4}' __si_L
     __si_e="${__si_e}_a=\$((_H0));_b=\$((_H1));_c=\$((_H2));_d=\$((_H3));_e=\$((_H4));"
     __si_j=0
     while [ $__si_j -lt 16 ]; do
-        __si_p1=$((4 * __si_j + 1))
-        __si_p2=$((__si_p1 + 1))
-        __si_p3=$((__si_p1 + 2))
-        __si_p4=$((__si_p1 + 3))
-        __si_e="${__si_e}_w$__si_j=\$(( \${$__si_p1}<<24 | \${$__si_p2}<<16 | \${$__si_p3}<<8 | \${$__si_p4} ));"
+        __si_p=$((4 * __si_j + 1))
+        set -- "\${$__si_p}" "\${$((__si_p + 1))}" "\${$((__si_p + 2))}" "\${$((__si_p + 3))}"
+        eval "__si_e=\"\${__si_e}_w$__si_j=\\\$(( $__si_L ));\""
         __si_j=$((__si_j + 1))
     done
 
@@ -46,7 +52,7 @@ __crypto_hash_sha1_gen() {
             __si_Y=_w$(((__si_i + 8) % 16))
             __si_Z=_w$(((__si_i + 2) % 16))
             __si_e="${__si_e}_x=\$(($__si_X^$__si_Y^$__si_Z^$__si_W));"
-            __si_e="${__si_e}$__si_W=\$(( ((_x<<1)|(_x>>31)) & 4294967295 ));"
+            __si_e="${__si_e}$__si_W=\$(( $__si_R1 ));"
         else
             __si_W=_w$__si_i
         fi
@@ -60,8 +66,10 @@ __crypto_hash_sha1_gen() {
             __si_f="($__si_B^$__si_C^$__si_D)"; __si_k=0xca62c1d6
         fi
         # e' = rotl5(a) + f(b,c,d) + e + K + w[i], in the name of e (the new "a");  b = rotl30(b)
-        __si_e="${__si_e}$__si_E=\$(( ((($__si_A<<5)|($__si_A>>27)) + $__si_f + $__si_E + $__si_k + $__si_W) & 4294967295 ));"
-        __si_e="${__si_e}$__si_B=\$(( (($__si_B<<30)|($__si_B>>2)) & 4294967295 ));"
+        set -- $__si_A $__si_B
+        eval "__si_r5=\"$__si_R5\" __si_r30=\"$__si_R30\""
+        __si_e="${__si_e}$__si_E=\$(( ($__si_r5 + $__si_f + $__si_E + $__si_k + $__si_W) & 4294967295 ));"
+        __si_e="${__si_e}$__si_B=\$(( $__si_r30 ));"
         __si_i=$((__si_i + 1))
     done
     __si_e="${__si_e}_H0=\$(( (_H0 + _a) & 4294967295 ));_H1=\$(( (_H1 + _b) & 4294967295 ));"

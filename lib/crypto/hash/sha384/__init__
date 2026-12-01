@@ -1,7 +1,11 @@
-# SHA-384 (see lib/crypto/DESIGN.md): crypto.hash.sha384.bytes, the digest of a byte array.
+# SHA-384 (see lib/crypto/DESIGN.md): crypto.hash.sha384.bytes, the digest of a byte array, and the
+# incremental crypto.hash.sha384.init, .update, .final, for input that should not be in memory whole.
 
 shlibs.log "Entered"
 
 shlibs.import crypto.hash.sha384.bytes
+shlibs.import crypto.hash.sha384.init
+shlibs.import crypto.hash.sha384.update
+shlibs.import crypto.hash.sha384.final
 
 shlibs.log "Done"

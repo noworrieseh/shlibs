@@ -43,11 +43,11 @@ test_bad_arguments() { assert_rc 2 "crypto.hash.sha384.bytes I"; }
 test_perf() {
     data.array.global O
     h 616263 I
-    case $TEST_SHELL in
-        bash) _budget=15000 ;;    # pure bash: 80 rounds, one arithmetic command each (~1.8 ms)
-        zsh) _budget=5000 ;;      # pure zsh: one block, one arithmetic command (~0.6 ms)
-        bash3) _budget=25000 ;; # portable default: native arrays plus proxy copies (~4.8 ms)
-        sh) _budget=25000 ;;    # sh: proxy copies plus 8 eval'd assignment strings per block (~7.7 ms)
+    case $TEST_SHELL in       # init, update and final (measured -j 1: 4.7, 1.95, 6.9 and 8.1 ms)
+        bash) _budget=19000 ;;    # bash: 80 rounds, one arithmetic command each, and the state text
+        zsh) _budget=8000 ;;      # zsh: one block, one arithmetic command
+        bash3) _budget=28000 ;;   # bash 3.2: the same code as bash 5
+        sh) _budget=33000 ;;      # sh: one eval'd text of assignments per block
     esac
     assert_perf "$_budget" 3 "crypto.hash.sha384.bytes I O"
 }
