@@ -1,7 +1,8 @@
 shlibs.import data.array.isarray
 
-shlibs.import data.array.length
-shlibs.import data.array.get
+shlibs.import data.array.iter
+shlibs.import data.array.next
+shlibs.import data.array.iterfree
 shlibs.import data.array.clear
 shlibs.import data.array.slice
 
@@ -13,15 +14,13 @@ __data_list_member() {
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$2" || return 2
     shlibs.isvarname "$3" || return 2
-    data.array.length "$2" __data_list_member_n || return $?
-    __data_list_member_i=0
-    while [ "$__data_list_member_i" -lt "$__data_list_member_n" ]; do
-        data.array.get "$2" "$__data_list_member_i" __data_list_member_v || return $?
+    data.array.iter "$2" __data_list_member_c || return $?
+    while data.array.next __data_list_member_c __data_list_member_i __data_list_member_v; do
         if [ "$__data_list_member_v" = "$1" ]; then
+            data.array.iterfree __data_list_member_c
             data.array.slice "$2" "$__data_list_member_i" '' "$3"
             return $?
         fi
-        __data_list_member_i=$((__data_list_member_i + 1))
     done
     data.array.clear "$3"
     return 1

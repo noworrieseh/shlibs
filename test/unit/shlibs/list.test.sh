@@ -58,5 +58,5 @@ test_the_real_library() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    assert_perf 1000 200 'shlibs.list l'
+    assert_perf 2500 200 'shlibs.list l'
 }

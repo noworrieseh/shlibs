@@ -15,22 +15,15 @@ __shlibs_text() {
     [ -n "${1-}" ] || return 2
     [ -z "${2-}" ] || shlibs.isvarname "$2" || return 2
 
-    local __st_rel __st_f __st_k __st_l __st_t= __st_nl='
+    local __st_rel __st_f __st_l __st_t= __st_nl='
 '
     __shlibs_name_path "$1" __st_rel || return 2
     # a bundle carries its files as text and has no library on disk
     if shlibs.bundled "$SHLIBS_LIB/$__st_rel" __st_t || shlibs.bundled "$SHLIBS_LIB/$__st_rel/__init__" __st_t; then
         :
     else
-        __shlibs_find "$1" __st_f __st_k || return 1
-        case $__st_k in
-            package) __st_f=$SHLIBS_LIB/$__st_f/__init__ ;;
-            *)
-                __st_f=$SHLIBS_LIB/$__st_f
-                [ -f "$__st_f" ] || __st_f=$__st_f.$SHLIBS_SHELL_INT
-                ;;
-        esac
-        [ -f "$__st_f" ] && [ -r "$__st_f" ] || return 1
+        __shlibs_file "$1" __st_f || return 1
+        [ -r "$__st_f" ] || return 1
         # builtins only: no process for a text this small
         __st_t=
         while IFS= read -r __st_l || [ -n "$__st_l" ]; do

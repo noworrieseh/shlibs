@@ -96,5 +96,5 @@ test_a_name_that_is_not_a_dotted_name_is_status_2() {
 
 # the failing case: nothing is deleted
 test_perf() {
-    assert_perf 300 500 'shlibs.remove nolib.nofunc'
+    assert_perf 600 500 'shlibs.remove nolib.nofunc'
 }

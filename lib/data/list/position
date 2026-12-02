@@ -1,6 +1,7 @@
 
-shlibs.import data.array.length
-shlibs.import data.array.get
+shlibs.import data.array.iter
+shlibs.import data.array.next
+shlibs.import data.array.iterfree
 
 # data.list.position VALUE LIST [OUTVAR]   the 0-based index of the first element equal to VALUE,
 # in OUTVAR or printed.  Status 1 and OUTVAR empty when VALUE is absent.  Comparison is text,
@@ -9,15 +10,13 @@ __data_list_position() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     shlibs.isvarname "$2" || return 2
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
-    data.array.length "$2" __data_list_position_n || return $?
-    __data_list_position_i=0
-    while [ "$__data_list_position_i" -lt "$__data_list_position_n" ]; do
-        data.array.get "$2" "$__data_list_position_i" __data_list_position_v || return $?
+    data.array.iter "$2" __data_list_position_c || return $?
+    while data.array.next __data_list_position_c __data_list_position_i __data_list_position_v; do
         if [ "$__data_list_position_v" = "$1" ]; then
+            data.array.iterfree __data_list_position_c
             shlibs.retvar "$3" "$__data_list_position_i"
             return 0
         fi
-        __data_list_position_i=$((__data_list_position_i + 1))
     done
     shlibs.retvar "$3" ""
     return 1

@@ -1,0 +1,566 @@
+# Usage: cmd.shasum [options] [--] [<file>...]
+#
+# Print or check SHA checksums.
+#
+# Options:
+#   -a, --algorithm ALGO    1 (default), 224, 256, 384, 512, 512224, 512256
+#   -b, --binary            Read in binary mode
+#   -c, --check             Read SHA sums from the FILEs and check them
+#       --tag               Create a BSD-style checksum
+#   -t, --text              Read in text mode (default)
+#   -U, --UNIVERSAL         Read in Universal Newlines mode
+#   -0, --01                Read in BITS mode
+#       --ignore-missing    In check mode, don't fail or report status for missing files
+#   -q, --quiet             In check mode, don't print OK for each successfully verified file
+#   -s, --status            In check mode, don't output anything, status code shows success
+#       --strict            In check mode, exit non-zero for improperly formatted checksum lines
+#   -w, --warn              In check mode, warn about improperly formatted checksum lines
+#   -h, --help              Show this help
+#   -v, --version           Show the version
+
+shlibs.import cmd._helpers
+shlibs.import docopt docopt.validation data.map.local data.map.undeclare data.map.istrue data.map.get data.map.equals
+shlibs.import data.array.local data.array.undeclare
+shlibs.import io.fd.open io.fd.close io.fd.read io.each
+shlibs.import fs.stream.open fs.stream.read fs.stream.close
+shlibs.import crypto.hash.sha1.init crypto.hash.sha1.update crypto.hash.sha1.final
+shlibs.import crypto.hash.sha256.init crypto.hash.sha256.update crypto.hash.sha256.final
+shlibs.import crypto.hash.sha384.init crypto.hash.sha384.update crypto.hash.sha384.final
+shlibs.import data.bytes.tohex
+
+# cmd.shasum [--var VAR] [-a ALGO] [-b | -t] [-c] [--tag] [-q] [-s] [-w] [--strict] [--ignore-missing] [FILE...]
+#
+# The shasum tool (Perl's Digest::SHA, version 6.02 as on macOS), parsed with docopt.  Its output and
+# messages are the tool's, checked line by line against it (test/unit/cmd/shasum.test.sh):
+#
+#   HEX  FILE               text mode (the default)       HEX *FILE   binary mode (-b)
+#   SHA256 (FILE) = HEX     --tag (SHA1, SHA256, SHA384)
+#
+# A name with a backslash or a newline starts the line with "\" and has them written "\\" and "\n".
+#
+# Check mode (-c) prints "FILE: OK", "FILE: FAILED" and "FILE: FAILED open or read", then, for each check
+# file, "WARNING:" lines for badly formatted lines, listed files that could not be read and checksums that
+# did not match.  The algorithm is that of each digest: from its length (40 hex digits is SHA-1, 64 SHA-256,
+# 96 SHA-384 ...) or, in a --tag line, from its name; -a only tells SHA-224 from SHA-512/224 and SHA-256
+# from SHA-512/256 there.  Lines starting with # are comments; any other line that is not a checksum line
+# (an empty one too) is badly formatted.  A check file with no checksum line at all is "no properly
+# formatted SHA checksum lines found" (status 1) and gets no WARNING.  -s prints no OK, FAILED or WARNING
+# line (errors and -w messages still go to stderr); -q prints no OK; --strict makes a badly formatted line
+# status 1; --ignore-missing skips a listed file that does not exist ("no file was verified" if that is all).
+#
+# Algorithms: 1, 256 and 384 (lib/crypto/hash).  The others (224, 512, 512224, 512256), and -U and -0
+# (Universal Newlines and BITS modes), give status 2 with "cmd.shasum: not supported: WHAT" and never
+# run the binary (DESIGN.md).  The hash is streamed 8 KB at a time, so memory stays one chunk whatever
+# the file's size.  Pure shell, so slow: use shasum where it is a matter of megabytes.
+#
+# Status: 0 ok; 1 a file that cannot be read, a checksum that does not match, no properly formatted line
+# in a check file, or (--strict) a badly formatted line; 2 a bad or unsupported option, an unrecognized
+# algorithm, or a check file that cannot be opened.  Where shasum gives 1 for a usage error, lib/cmd's
+# rule is 2, and its "Type shasum -h for help" line is not printed.
+#
+# Parsing: docopt.repeat is last, as in the tool: -a 1 -a 256 is 256.  -b, -t, -U and -0 together are
+# "Ambiguous file mode", as in shasum.
+
+docopt.read -m cmd.shasum __cmd_shasum_doc
+
+__cmd_shasum_err() {
+    printf 'cmd.shasum: %s\n' "$*" >&2
+}
+
+# __cmd_shasum_one PATH ALG HEXVAR   hash one PATH (- for stdin) with algorithm ALG (1, 256 or 384) and
+# put the hex digest in HEXVAR.  Status 0 ok; 1 PATH cannot be read, with the reason in
+# __cmd_shasum_ferr (the caller prints it, or not); 2 a bad argument.
+__cmd_shasum_one() {
+    local __csh_path=$1 __csh_alg=$2 __csh_hexvar=$3 __csh_st __csh_h __csh_rc __csh_upd
+    __cmd_shasum_ferr=
+    [ -n "$__csh_hexvar" ] || return 2
+    shlibs.isvarname "$__csh_hexvar" || return 2
+    case $__csh_alg in
+        1)   __csh_upd=crypto.hash.sha1.update ;;
+        256) __csh_upd=crypto.hash.sha256.update ;;
+        384) __csh_upd=crypto.hash.sha384.update ;;
+        *)   return 2 ;;
+    esac
+    if [ "$__csh_path" != - ]; then
+        if [ -d "$__csh_path" ]; then
+            __cmd_shasum_ferr='Is a directory'
+            return 1
+        fi
+        if [ ! -e "$__csh_path" ]; then
+            __cmd_shasum_ferr='No such file or directory'
+            return 1
+        fi
+        if [ ! -r "$__csh_path" ]; then
+            __cmd_shasum_ferr='Permission denied'
+            return 1
+        fi
+    fi
+    data.array.local __csh_dig
+    case $__csh_alg in
+        1)   crypto.hash.sha1.init __csh_st ;;
+        256) crypto.hash.sha256.init __csh_st ;;
+        384) crypto.hash.sha384.init __csh_st ;;
+    esac
+    if [ "$__csh_path" = - ]; then
+        io.each io.fd.read 0 8192 "$__csh_upd" __csh_st
+        __csh_rc=$?
+    else
+        if ! fs.stream.open __csh_h "$__csh_path"; then
+            data.array.undeclare __csh_dig 2>/dev/null
+            __cmd_shasum_ferr='Permission denied'
+            return 1
+        fi
+        io.each fs.stream.read __csh_h 8192 "$__csh_upd" __csh_st
+        __csh_rc=$?
+        fs.stream.close __csh_h
+    fi
+    if [ "$__csh_rc" -ne 0 ]; then
+        data.array.undeclare __csh_dig 2>/dev/null
+        __cmd_shasum_ferr='Input/output error'
+        return 1
+    fi
+    case $__csh_alg in
+        1)   crypto.hash.sha1.final __csh_st __csh_dig ;;
+        256) crypto.hash.sha256.final __csh_st __csh_dig ;;
+        384) crypto.hash.sha384.final __csh_st __csh_dig ;;
+    esac
+    data.bytes.tohex __csh_dig "$__csh_hexvar"
+    __csh_rc=$?
+    data.array.undeclare __csh_dig 2>/dev/null
+    return "$__csh_rc"
+}
+
+__cmd_shasum_emit() {
+    if [ -n "$__cmd_shasum_v" ]; then
+        __cmd_shasum_out=$__cmd_shasum_out$1
+    else
+        printf '%s' "$1"
+    fi
+}
+
+__cmd_shasum_emitline() {
+    __cmd_shasum_emit "$1$__cmd_shasum_nl"
+}
+
+# __cmd_shasum_escape NAME   NAME as shasum prints it: a backslash is written "\\" and a newline "\n",
+# and then the line starts with "\".  The name is in __cmd_shasum_esc, and "\" or nothing in
+# __cmd_shasum_escpre.
+__cmd_shasum_escape() {
+    local __cse_s=$1 __cse_rest __cse_c __cse_out=
+    __cmd_shasum_escpre=
+    case $1 in
+        *\\*|*"$__cmd_shasum_nl"*) ;;
+        *) __cmd_shasum_esc=$1; return 0 ;;
+    esac
+    while [ -n "$__cse_s" ]; do
+        __cse_rest=${__cse_s#?}
+        __cse_c=${__cse_s%"$__cse_rest"}
+        case $__cse_c in
+            \\) __cse_out=$__cse_out'\\' ;;
+            "$__cmd_shasum_nl") __cse_out=$__cse_out'\n' ;;
+            *) __cse_out=$__cse_out$__cse_c ;;
+        esac
+        __cse_s=$__cse_rest
+    done
+    __cmd_shasum_escpre='\'
+    __cmd_shasum_esc=$__cse_out
+}
+
+# __cmd_shasum_unescape NAME   the reverse, for a check line that starts with "\": "\\" is a backslash
+# and "\n" a newline; any other "\x" is left as it is.  The result is in __cmd_shasum_un.
+__cmd_shasum_unescape() {
+    local __csu_s=$1 __csu_out=
+    while :; do
+        case $__csu_s in
+            *\\*)
+                __csu_out=$__csu_out${__csu_s%%\\*}
+                __csu_s=${__csu_s#*\\}
+                case $__csu_s in
+                    n*)   __csu_out=$__csu_out$__cmd_shasum_nl; __csu_s=${__csu_s#n} ;;
+                    \\*)  __csu_out=$__csu_out'\'; __csu_s=${__csu_s#\\} ;;
+                    *)    __csu_out=$__csu_out'\' ;;
+                esac
+                ;;
+            *)
+                __csu_out=$__csu_out$__csu_s
+                break
+                ;;
+        esac
+    done
+    __cmd_shasum_un=$__csu_out
+}
+
+__cmd_shasum_hashfiles() {
+    local __csh_f __csh_hex __csh_line __csh_i=0 __csh_n __csh_mc __csh_tagname
+    data.map.get __cmd_shasum_args '<file>,#' __csh_n
+    [ -n "$__csh_n" ] || __csh_n=0
+    if [ "$__csh_n" -eq 0 ]; then
+        set -- -
+    else
+        set --
+        while [ "$__csh_i" -lt "$__csh_n" ]; do
+            data.map.get __cmd_shasum_args "<file>,$__csh_i" __csh_f
+            set -- "$@" "$__csh_f"
+            __csh_i=$((__csh_i + 1))
+        done
+    fi
+    __csh_mc=' '
+    [ "$__cmd_shasum_mode" != binary ] || __csh_mc='*'
+    case $__cmd_shasum_alg in
+        512224) __csh_tagname=SHA512/224 ;;
+        512256) __csh_tagname=SHA512/256 ;;
+        *)      __csh_tagname=SHA$__cmd_shasum_alg ;;
+    esac
+    for __csh_f in "$@"; do
+        if __cmd_shasum_one "$__csh_f" "$__cmd_shasum_alg" __csh_hex; then
+            __cmd_shasum_escape "$__csh_f"
+            if [ -n "$__cmd_shasum_tag" ]; then
+                __csh_line="$__cmd_shasum_escpre$__csh_tagname ($__cmd_shasum_esc) = $__csh_hex"
+            else
+                __csh_line="$__cmd_shasum_escpre$__csh_hex $__csh_mc$__cmd_shasum_esc"
+            fi
+            __cmd_shasum_emitline "$__csh_line"
+        else
+            __cmd_shasum_err "$__csh_f: ${__cmd_shasum_ferr:-cannot be read}"
+            __cmd_shasum_rc=1
+        fi
+    done
+}
+
+# __cmd_shasum_parseline LINE   a check line: either "HEX MFILE" (M a space, *, U or ^) or
+# "SHAn (FILE) = HEX", either one starting with "\" when the name is escaped.  Sets the caller's
+# __css_want (the digest), __css_cpath, __css_calg (the algorithm: from the tag's name, or from the
+# digest's length with -a 512224 and -a 512256 telling SHA-224 from SHA-512/224 and SHA-256 from
+# SHA-512/256), __css_cmode (that M) and __css_okfmt (1 well formed, 0 not).
+__cmd_shasum_parseline() {
+    local __cpl_line=$1 __cpl_rest __cpl_tag __cpl_esc=
+    __css_want=
+    __css_cpath=
+    __css_calg=
+    __css_cmode=' '
+    __css_okfmt=0
+    case $__cpl_line in
+        \\*) __cpl_esc=1; __cpl_line=${__cpl_line#\\} ;;
+    esac
+    case $__cpl_line in
+        SHA*' ('*') = '*)
+            __cpl_tag=${__cpl_line%% \(*}
+            case $__cpl_tag in
+                SHA1)       __css_calg=1 ;;
+                SHA224)     __css_calg=224 ;;
+                SHA256)     __css_calg=256 ;;
+                SHA384)     __css_calg=384 ;;
+                SHA512)     __css_calg=512 ;;
+                SHA512/224) __css_calg=512224 ;;
+                SHA512/256) __css_calg=512256 ;;
+                *) return 0 ;;
+            esac
+            __cpl_rest=${__cpl_line#"$__cpl_tag ("}
+            __css_cpath=${__cpl_rest%) = *}
+            __css_want=${__cpl_line##*) = }
+            case $__css_want in ''|*[!0-9a-fA-F]*) return 0 ;; esac
+            ;;
+        *)
+            case $__cpl_line in *' '*) ;; *) return 0 ;; esac
+            __css_want=${__cpl_line%% *}
+            __cpl_rest=${__cpl_line#"$__css_want "}
+            [ -n "$__cpl_rest" ] || return 0
+            __css_cmode=${__cpl_rest%"${__cpl_rest#?}"}
+            case $__css_cmode in ' '|'*'|U|'^') ;; *) return 0 ;; esac
+            __css_cpath=${__cpl_rest#?}
+            case $__css_want in ''|*[!0-9a-fA-F]*) return 0 ;; esac
+            case ${#__css_want} in
+                40)  __css_calg=1 ;;
+                56)  __css_calg=224 ;;
+                64)  __css_calg=256 ;;
+                96)  __css_calg=384 ;;
+                128) __css_calg=512 ;;
+                *) return 0 ;;
+            esac
+            case $__cmd_shasum_algo:$__css_calg in
+                512224:224) __css_calg=512224 ;;
+                512256:256) __css_calg=512256 ;;
+            esac
+            ;;
+    esac
+    [ -n "$__css_cpath" ] || return 0
+    if [ -n "$__cpl_esc" ]; then
+        __cmd_shasum_unescape "$__css_cpath"
+        __css_cpath=$__cmd_shasum_un
+    fi
+    __css_okfmt=1
+}
+
+# __cmd_shasum_plural N SINGULAR PLURAL   the one that goes with N, in __cmd_shasum_pl
+__cmd_shasum_plural() {
+    if [ "$1" -eq 1 ]; then __cmd_shasum_pl=$2; else __cmd_shasum_pl=$3; fi
+}
+
+# __cmd_shasum_checkfd FD NAME   check the lines read from descriptor FD (the check file NAME), and say
+# how it went, as shasum does after each check file
+__cmd_shasum_checkfd() {
+    local __css_fd=$1 __css_name=$2 __css_line __css_lineno=0 __css_good=0 __css_nver=0
+    local __css_bad=0 __css_unread=0 __css_mismatch=0 __css_unsup=0
+    local __css_want __css_cpath __css_calg __css_cmode __css_okfmt __css_got __css_wl
+    while IFS= read -r __css_line <&"$__css_fd" || [ -n "$__css_line" ]; do
+        __css_lineno=$((__css_lineno + 1))
+        case $__css_line in \#*) continue ;; esac
+        __cmd_shasum_parseline "$__css_line"
+        if [ "$__css_okfmt" != 1 ]; then
+            __css_bad=$((__css_bad + 1))
+            [ -z "$__cmd_shasum_warn" ] || __cmd_shasum_err "$__css_name: $__css_lineno: improperly formatted SHA checksum line"
+            continue
+        fi
+        __css_good=$((__css_good + 1))
+        case $__css_calg in
+            1|256|384) ;;
+            *)
+                __cmd_unsupported shasum "-a $__css_calg"
+                __css_unsup=$((__css_unsup + 1))
+                __cmd_shasum_rc=2
+                continue
+                ;;
+        esac
+        case $__css_cmode in
+            U)
+                __cmd_unsupported shasum 'a check line in Universal Newlines mode'
+                __css_unsup=$((__css_unsup + 1))
+                __cmd_shasum_rc=2
+                continue
+                ;;
+            '^')
+                __cmd_unsupported shasum 'a check line in BITS mode'
+                __css_unsup=$((__css_unsup + 1))
+                __cmd_shasum_rc=2
+                continue
+                ;;
+        esac
+        if __cmd_shasum_one "$__css_cpath" "$__css_calg" __css_got; then
+            __css_nver=$((__css_nver + 1))
+            case $__css_want in
+                *[A-F]*) __css_wl=$(printf '%s' "$__css_want" | tr 'ABCDEF' 'abcdef') ;;
+                *) __css_wl=$__css_want ;;
+            esac
+            if [ "$__css_got" = "$__css_wl" ]; then
+                if [ -z "$__cmd_shasum_quiet" ] && [ -z "$__cmd_shasum_status" ]; then
+                    __cmd_shasum_emitline "$__css_cpath: OK"
+                fi
+            else
+                __css_mismatch=$((__css_mismatch + 1))
+                __cmd_shasum_rc=1
+                [ -n "$__cmd_shasum_status" ] || __cmd_shasum_emitline "$__css_cpath: FAILED"
+            fi
+        else
+            if [ -n "$__cmd_shasum_ignore_missing" ] && [ "$__cmd_shasum_ferr" = 'No such file or directory' ]; then
+                continue
+            fi
+            __css_unread=$((__css_unread + 1))
+            __cmd_shasum_rc=1
+            __cmd_shasum_err "$__css_cpath: ${__cmd_shasum_ferr:-cannot be read}"
+            [ -n "$__cmd_shasum_status" ] || __cmd_shasum_emitline "$__css_cpath: FAILED open or read"
+        fi
+    done
+    if [ "$__css_good" -eq 0 ]; then
+        __cmd_shasum_err "$__css_name: no properly formatted SHA checksum lines found"
+        __cmd_shasum_rc=1
+        return 0
+    fi
+    # --strict: a badly formatted line is a failure, even when every checksum matched
+    if [ -n "$__cmd_shasum_strict" ] && [ "$__css_bad" -gt 0 ] && [ "$__cmd_shasum_rc" -eq 0 ]; then
+        __cmd_shasum_rc=1
+    fi
+    if [ "$__css_nver" -eq 0 ] && [ "$__css_unread" -eq 0 ] && [ "$__css_unsup" -eq 0 ] && [ -n "$__cmd_shasum_ignore_missing" ]; then
+        __cmd_shasum_err "$__css_name: no file was verified"
+        __cmd_shasum_rc=1
+    fi
+    [ -z "$__cmd_shasum_status" ] || return 0
+    if [ "$__css_bad" -gt 0 ]; then
+        __cmd_shasum_plural "$__css_bad" 'line is' 'lines are'
+        __cmd_shasum_err "WARNING: $__css_bad $__cmd_shasum_pl improperly formatted"
+    fi
+    if [ "$__css_unread" -gt 0 ]; then
+        __cmd_shasum_plural "$__css_unread" 'file' 'files'
+        __cmd_shasum_err "WARNING: $__css_unread listed $__cmd_shasum_pl could not be read"
+    fi
+    if [ "$__css_mismatch" -gt 0 ]; then
+        __cmd_shasum_plural "$__css_mismatch" 'checksum' 'checksums'
+        __cmd_shasum_err "WARNING: $__css_mismatch computed $__cmd_shasum_pl did NOT match"
+    fi
+}
+
+__cmd_shasum_checkfiles() {
+    local __csc_f __csc_i=0 __csc_n __csc_cfd __csc_why
+    data.map.get __cmd_shasum_args '<file>,#' __csc_n
+    [ -n "$__csc_n" ] || __csc_n=0
+    if [ "$__csc_n" -eq 0 ]; then
+        set -- -
+    else
+        set --
+        while [ "$__csc_i" -lt "$__csc_n" ]; do
+            data.map.get __cmd_shasum_args "<file>,$__csc_i" __csc_f
+            set -- "$@" "$__csc_f"
+            __csc_i=$((__csc_i + 1))
+        done
+    fi
+    for __csc_f in "$@"; do
+        if [ "$__csc_f" = - ]; then
+            __cmd_shasum_checkfd 0 'standard input'
+        elif [ -d "$__csc_f" ]; then
+            # shasum reads nothing from a directory: no line, so no properly formatted line
+            __cmd_shasum_err "$__csc_f: no properly formatted SHA checksum lines found"
+            __cmd_shasum_rc=1
+        else
+            if [ ! -r "$__csc_f" ]; then
+                if [ -e "$__csc_f" ]; then __csc_why='Permission denied'; else __csc_why='No such file or directory'; fi
+                __cmd_shasum_err "$__csc_f: $__csc_why"
+                __cmd_shasum_rc=2
+                continue
+            fi
+            io.fd.open __csc_cfd r "$__csc_f" || {
+                __cmd_shasum_err "$__csc_f: Permission denied"
+                __cmd_shasum_rc=2
+                continue
+            }
+            __cmd_shasum_checkfd "$__csc_cfd" "$__csc_f"
+            io.fd.close "$__csc_cfd"
+        fi
+    done
+}
+
+__cmd_shasum_main() {
+    __cmd_shasum_v=$__cmd_shasum_var
+    __cmd_shasum_out=
+    __cmd_shasum_rc=0
+    __cmd_shasum_nl='
+'
+    __cmd_shasum_mode=text
+    __cmd_shasum_tag=
+    __cmd_shasum_check=
+    __cmd_shasum_quiet=
+    __cmd_shasum_status=
+    __cmd_shasum_warn=
+    __cmd_shasum_strict=
+    __cmd_shasum_ignore_missing=
+    __cmd_shasum_algo=
+    __cmd_shasum_alg=1
+    __cmd_shasum_ferr=
+    __cmd_shasum_pl=
+    __cmd_shasum_esc=
+    __cmd_shasum_escpre=
+    __cmd_shasum_un=
+    local __csm_modes=0 __csm_n __csm_a __csm_end=
+
+    # docopt reads a bare -0 as a number, an argument; shasum's -0 is the option --01 (not after --)
+    case " $* " in
+        *' -0 '*)
+            __csm_n=$#
+            while [ "$__csm_n" -gt 0 ]; do
+                __csm_a=$1
+                shift
+                if [ -z "$__csm_end" ]; then
+                    case $__csm_a in
+                        --) __csm_end=1 ;;
+                        -0) __csm_a=--01 ;;
+                    esac
+                fi
+                set -- "$@" "$__csm_a"
+                __csm_n=$((__csm_n - 1))
+            done
+            ;;
+    esac
+
+    local SHLIBS_CFG_docopt_repeat=last DOCOPT_NO_HELP=1 DOCOPT_OPTIONS_FIRST=0
+    docopt.parse --var __cmd_shasum_args "$__cmd_shasum_doc" "$@" || { __cmd_shasum_rc=2; __cmd_shasum_finish; return; }
+
+    if data.map.istrue __cmd_shasum_args --help; then
+        docopt.usage "$__cmd_shasum_doc"
+        __cmd_shasum_rc=0; __cmd_shasum_finish; return
+    fi
+    if data.map.istrue __cmd_shasum_args --version; then
+        printf 'cmd.shasum 1.0 (shlibs)\n'
+        __cmd_shasum_rc=0; __cmd_shasum_finish; return
+    fi
+
+    # the algorithm: 1 unless given; an unknown one is an error, a known one this file cannot compute is
+    # "not supported" (only when hashing: a check takes it from each digest)
+    if data.map.equals __cmd_shasum_args_TYPE --algorithm str; then
+        data.map.get __cmd_shasum_args --algorithm __cmd_shasum_algo
+        case $__cmd_shasum_algo in
+            1|224|256|384|512|512224|512256) __cmd_shasum_alg=$__cmd_shasum_algo ;;
+            *) __cmd_shasum_err 'Unrecognized algorithm'; __cmd_shasum_rc=2; __cmd_shasum_finish; return ;;
+        esac
+    fi
+
+    data.map.istrue __cmd_shasum_args --check && __cmd_shasum_check=1
+    data.map.istrue __cmd_shasum_args --tag && __cmd_shasum_tag=1
+    data.map.istrue __cmd_shasum_args --quiet && __cmd_shasum_quiet=1
+    data.map.istrue __cmd_shasum_args --status && __cmd_shasum_status=1
+    data.map.istrue __cmd_shasum_args --warn && __cmd_shasum_warn=1
+    data.map.istrue __cmd_shasum_args --strict && __cmd_shasum_strict=1
+    data.map.istrue __cmd_shasum_args --ignore-missing && __cmd_shasum_ignore_missing=1
+
+    # the file mode: at most one of -b -t -U -0
+    if data.map.istrue __cmd_shasum_args --binary; then __cmd_shasum_mode=binary; __csm_modes=$((__csm_modes + 1)); fi
+    if data.map.istrue __cmd_shasum_args --text; then __cmd_shasum_mode=text; __csm_modes=$((__csm_modes + 1)); fi
+    if data.map.istrue __cmd_shasum_args --UNIVERSAL; then __cmd_shasum_mode=universal; __csm_modes=$((__csm_modes + 1)); fi
+    if data.map.istrue __cmd_shasum_args --01; then __cmd_shasum_mode=bits; __csm_modes=$((__csm_modes + 1)); fi
+    if [ "$__csm_modes" -gt 1 ]; then
+        __cmd_shasum_err 'Ambiguous file mode'
+        __cmd_shasum_rc=2; __cmd_shasum_finish; return
+    fi
+
+    if [ -n "$__cmd_shasum_check" ]; then
+        __cmd_shasum_checkfiles
+    else
+        case $__cmd_shasum_mode in
+            universal) __cmd_unsupported shasum '-U (Universal Newlines mode)'; __cmd_shasum_rc=2; __cmd_shasum_finish; return ;;
+            bits)      __cmd_unsupported shasum '-0 (BITS mode)'; __cmd_shasum_rc=2; __cmd_shasum_finish; return ;;
+        esac
+        case $__cmd_shasum_alg in
+            1|256|384) ;;
+            *) __cmd_unsupported shasum "-a $__cmd_shasum_alg"; __cmd_shasum_rc=2; __cmd_shasum_finish; return ;;
+        esac
+        __cmd_shasum_hashfiles
+    fi
+
+    __cmd_shasum_finish
+}
+
+__cmd_shasum_finish() {
+    if [ -n "$__cmd_shasum_v" ]; then
+        set -- "$__cmd_shasum_v" "$__cmd_shasum_out" "$__cmd_shasum_rc"
+    else
+        set -- '' '' "$__cmd_shasum_rc"
+    fi
+    __cmd_shasum_clean
+    [ -z "$1" ] || shlibs.retvar "$1" "$2" raw || return
+    return "$3"
+}
+
+__cmd_shasum_clean() {
+    unset __cmd_shasum_v __cmd_shasum_out __cmd_shasum_rc __cmd_shasum_nl __cmd_shasum_mode \
+          __cmd_shasum_tag __cmd_shasum_check __cmd_shasum_quiet __cmd_shasum_status __cmd_shasum_warn \
+          __cmd_shasum_strict __cmd_shasum_ignore_missing __cmd_shasum_algo __cmd_shasum_alg \
+          __cmd_shasum_ferr __cmd_shasum_pl __cmd_shasum_esc __cmd_shasum_escpre __cmd_shasum_un
+}
+
+# cmd.shasum keeps no state between calls.  Maps and arrays are locals and undeclared before return.
+__cmd_shasum() {
+    local __cmd_shasum_var __cmd_shasum_v __cmd_shasum_out __cmd_shasum_rc __cmd_shasum_nl __cmd_shasum_mode
+    local __cmd_shasum_tag __cmd_shasum_check __cmd_shasum_quiet __cmd_shasum_status __cmd_shasum_warn
+    local __cmd_shasum_strict __cmd_shasum_ignore_missing __cmd_shasum_algo __cmd_shasum_alg
+    local __cmd_shasum_ferr __cmd_shasum_pl __cmd_shasum_esc __cmd_shasum_escpre __cmd_shasum_un
+    local __cmd_shasum_args_NAMES
+    __cmd_takevar "$@" || return 2
+    shift "$__cmd_shift"
+    __cmd_shasum_var=$__cmd_var
+    data.array.local __cmd_shasum_args_NAMES
+    data.map.local __cmd_shasum_args
+    data.map.local __cmd_shasum_args_TYPE
+    __cmd_shasum_main "$@"
+    __cmd_shasum_rc=$?
+    data.map.undeclare __cmd_shasum_args 2>/dev/null
+    data.map.undeclare __cmd_shasum_args_TYPE 2>/dev/null
+    data.array.undeclare __cmd_shasum_args_NAMES 2>/dev/null
+    return "$__cmd_shasum_rc"
+}

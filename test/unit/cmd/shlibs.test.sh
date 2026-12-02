@@ -98,3 +98,62 @@ test_perf() {
     esac
     assert_perf "$_budget" "$_n" '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" list' 'shlibs list as a command'
 }
+
+# --- where the library is: next to the script, not at a fixed path (see __shlibs_locate in shlibs) ---
+
+# A copy of the script with a lib beside it, and a program that sources it and prints what it found.
+# dash cannot tell where a sourced file is, so it is told with SHLIBS_SRC (bash and zsh ignore that).
+__sl_setup() {
+    mkdir -p inst lnk other
+    cp "$TEST_ROOT/shlibs" inst/shlibs
+    ln -sf "$TEST_ROOT/lib" inst/lib
+    ln -sf "$PWD/inst/shlibs" lnk/curl
+    ln -sf "$TEST_ROOT/lib" other/lib2
+    printf '. "$1"\necho "$SHLIBS_LIB"\necho "$SHLIBS_SRC"\nsh -c '"'"'echo "$SHLIBS_SRC"'"'"'\n' > probe.sh
+}
+
+test_the_library_is_found_next_to_the_script() {
+    __sl_setup
+    run 'SHLIBS_SRC=$PWD/inst/shlibs SHLIBS_SOURCED=1 "$TEST_SHELL_CMD" probe.sh inst/shlibs'
+    assert_eq 0 "$RC" "$ERR"
+    _lib=$(printf '%s\n' "$OUT" | sed -n 1p)
+    _src=$(printf '%s\n' "$OUT" | sed -n 2p)
+    case $_lib in */inst/lib) ;; *) fail "SHLIBS_LIB is not next to the script: $_lib" ;; esac
+    assert_ok '[ "$_src" -ef inst/shlibs ]'
+}
+
+# a link in a directory that has no lib: the script it points to is the one that counts
+test_a_link_to_the_script_finds_the_library_next_to_the_script() {
+    __sl_setup
+    run 'SHLIBS_SRC=$PWD/lnk/curl SHLIBS_SOURCED=1 "$TEST_SHELL_CMD" probe.sh lnk/curl'
+    assert_eq 0 "$RC" "$ERR"
+    _lib=$(printf '%s\n' "$OUT" | sed -n 1p)
+    case $_lib in */inst/lib) ;; *) fail "SHLIBS_LIB is not next to the script behind the link: $_lib" ;; esac
+}
+
+# a relative name works too: the child gets an absolute one
+test_a_relative_path_to_the_script_is_made_absolute() {
+    __sl_setup
+    run 'SHLIBS_SRC=inst/shlibs SHLIBS_SOURCED=1 "$TEST_SHELL_CMD" probe.sh inst/shlibs'
+    assert_eq 0 "$RC" "$ERR"
+    _src=$(printf '%s\n' "$OUT" | sed -n 2p)
+    case $_src in /*) ;; *) fail "SHLIBS_SRC is not absolute: $_src" ;; esac
+}
+
+test_a_library_set_by_the_caller_is_kept() {
+    __sl_setup
+    run 'SHLIBS_LIB=$PWD/other/lib2 SHLIBS_SRC=$PWD/inst/shlibs SHLIBS_SOURCED=1 "$TEST_SHELL_CMD" probe.sh inst/shlibs'
+    assert_eq 0 "$RC" "$ERR"
+    _lib=$(printf '%s\n' "$OUT" | sed -n 1p)
+    assert_eq "$PWD/other/lib2" "$_lib"
+}
+
+# a child process can start shlibs again: it has the script's place from the environment
+test_a_child_process_inherits_where_the_script_is() {
+    __sl_setup
+    run 'SHLIBS_SRC=$PWD/inst/shlibs SHLIBS_SOURCED=1 "$TEST_SHELL_CMD" probe.sh inst/shlibs'
+    assert_eq 0 "$RC" "$ERR"
+    _src=$(printf '%s\n' "$OUT" | sed -n 2p)
+    _child=$(printf '%s\n' "$OUT" | sed -n 3p)
+    assert_eq "$_src" "$_child"
+}

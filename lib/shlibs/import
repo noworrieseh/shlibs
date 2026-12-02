@@ -15,11 +15,13 @@ __shlibs_import_register() {
     # imports cannot leave its own SHLIBS_ALIAS (data.map.local's `local -A`) for this one
     local __sir_had=${SHLIBS_ALIAS+x} __sir_outer=${SHLIBS_ALIAS-}
     unset SHLIBS_ALIAS
-    # The module being loaded, for shlibs.base and the log: SHLIBS_MODULE is its name, and
-    # __shlibs_load_stem its file without the shell's suffix (private to the loader).  Kept and put back
+    # The module being loaded, for shlibs.base and the log: SHLIBS_MODULE is its name, SHLIBS_MODULE_FILE
+    # its file named relative to the library (str/sub.bash: a name, not a location), and
+    # __shlibs_load_stem the file without the shell's suffix (private to the loader).  Kept and put back
     # like SHLIBS_ALIAS, so that the modules this file imports do not change what it sees.
-    local __sir_mod=${SHLIBS_MODULE-} __sir_stem=${__shlibs_load_stem-}
+    local __sir_mod=${SHLIBS_MODULE-} __sir_stem=${__shlibs_load_stem-} __sir_file=${SHLIBS_MODULE_FILE-}
     SHLIBS_MODULE=$LIBN
+    SHLIBS_MODULE_FILE=${FILE#"${SHLIBS_LIB}"/}
     case $FILE in
         *".${SHLIBS_SHELL_INT}") __shlibs_load_stem=${FILE%".${SHLIBS_SHELL_INT}"} ;;
         *) __shlibs_load_stem=$FILE ;;
@@ -30,10 +32,10 @@ __shlibs_import_register() {
     # (every script with set -e stopped at its first import in bash 3.2)
     if ! . "${FILE}"; then
         #echo "LOAD FAILED $LIBN"
-        SHLIBS_MODULE=$__sir_mod __shlibs_load_stem=$__sir_stem
+        SHLIBS_MODULE=$__sir_mod SHLIBS_MODULE_FILE=$__sir_file __shlibs_load_stem=$__sir_stem
         return 1
     fi
-    SHLIBS_MODULE=$__sir_mod __shlibs_load_stem=$__sir_stem
+    SHLIBS_MODULE=$__sir_mod SHLIBS_MODULE_FILE=$__sir_file __shlibs_load_stem=$__sir_stem
     if [ -n "$SHLIBS_ALIAS" ]; then
         FN="$SHLIBS_ALIAS"
     fi
@@ -78,7 +80,7 @@ __shlibs_import_load() {
 
 __shlibs_import() {
     shlibs.log "Arg $*"
-    local __sib_pre __sib_post __sib_chars __sib_rest
+    local __sib_pre __sib_post __sib_chars __sib_rest __sib_mod __sib_file __sib_stem
 	while [ $# -gt 0 ]; do
 	    #echo "LIB=$LIB"
 		local LIB=$1
@@ -139,7 +141,11 @@ __shlibs_import() {
 		#echo "LIBPATH=$LIBPATH"
         if [ -e "${LIBPATH}" ] && [ -d "${LIBPATH}" ]; then
             if [ -e "${LIBPATH}/__init__" ]; then
+			    # the package is the module being loaded, for the log (see __shlibs_import_register)
+			    __sib_mod=${SHLIBS_MODULE-} __sib_file=${SHLIBS_MODULE_FILE-} __sib_stem=${__shlibs_load_stem-}
+			    SHLIBS_MODULE=$LIB SHLIBS_MODULE_FILE=${LIBPATH#"${SHLIBS_LIB}"/}/__init__ __shlibs_load_stem=
 			    . "${LIBPATH}/__init__"
+			    SHLIBS_MODULE=$__sib_mod SHLIBS_MODULE_FILE=$__sib_file __shlibs_load_stem=$__sib_stem
 			else
 			    shlibs.log "Missing __init__: ${LIBPATH}"
 			fi

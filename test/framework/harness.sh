@@ -23,6 +23,8 @@ trap 'rm -rf "$TEST_TMP"' EXIT
 
 . ./test/framework/compat.sh
 
+# dash cannot tell where a sourced file is: name the loader (see __shlibs_locate in shlibs)
+SHLIBS_SRC=$PWD/shlibs
 . ./shlibs
 shlibs.import time.now      # the clock for perf / assert_perf (test/framework/assert.sh)
 

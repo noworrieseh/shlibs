@@ -1,5 +1,5 @@
 shlibs.import data.array.local data.array.isarray data.array.global data.array.clear data.array.append
-shlibs.import data.array.get data.array.length data.map.local data.map.global data.map.set data.map.get
+shlibs.import data.array.get data.array.length data.array.iter data.array.next data.map.local data.map.global data.map.set data.map.get
 shlibs.import net.http.crawl net.http.client.fetch net.http.client.cleanup net.http.client.verify net.http.client.close
 
 # module state: data.array arrays made once, when the module is loaded (only data.array.global and
@@ -25,7 +25,7 @@ data.array.clear HTTP_CRAWL_FAILURES
 # h:1", "cannot write F", a failed certificate check once for all it dropped).  Status 0 when every
 # URL was saved or kept, 1 when any had an error or failed, 2 for a bad option or URL.
 __net_http_client_crawl() {
-    local __nhcc_a __nhcc_rc __nhcc_v __nhcc_agent= __nhcc_n=0
+    local __nhcc_a __nhcc_rc __nhcc_v __nhcc_agent= __nhcc_c __nhcc_i
     data.array.local __nhcc_opts
     data.map.local __nhcc_res
     while [ $# -gt 0 ]; do
@@ -48,11 +48,9 @@ __net_http_client_crawl() {
     data.array.append __net_http_client_crawl_fo -K
     [ $# -eq 0 ] || data.array.append __net_http_client_crawl_fo "$@"
     set -- -r "${__nhcc_agent:-Wget}"
-    data.array.length __nhcc_opts __nhcc_rc
-    while [ "$__nhcc_n" -lt "$__nhcc_rc" ]; do
-        data.array.get __nhcc_opts "$__nhcc_n" __nhcc_v
+    data.array.iter __nhcc_opts __nhcc_c
+    while data.array.next __nhcc_c __nhcc_i __nhcc_v; do
         set -- "$@" "$__nhcc_v"
-        __nhcc_n=$((__nhcc_n + 1))
     done
     HTTP_CRAWL_SAVED=0 HTTP_CRAWL_KEPT=0 HTTP_CRAWL_ERRORS=0 HTTP_CRAWL_FAILED=0
     data.array.clear HTTP_CRAWL_FAILURES
@@ -80,16 +78,14 @@ __HTTP_EOF__
 # __net_http_client_crawl_fetch get OPTIONS URL HEADERS RESP | verify OPTIONS ERRVAR   net.http.crawl's
 # fetcher: net.http.client.fetch with the OPTIONS array and HEADERS, its HTTP_* results in RESP
 __net_http_client_crawl_fetch() {
-    local __nhcf_l __nhcf_n __nhcf_i=0 __nhcf_v __nhcf_h=
+    local __nhcf_l __nhcf_n __nhcf_c __nhcf_i __nhcf_v __nhcf_h=
     case $1 in
         get)
             local __nhcf_o=$2 __nhcf_u=$3 __nhcf_hd=$4 __nhcf_r=$5
             set --
-            data.array.length "$__nhcf_o" __nhcf_n
-            while [ "$__nhcf_i" -lt "$__nhcf_n" ]; do
-                data.array.get "$__nhcf_o" "$__nhcf_i" __nhcf_v
+            data.array.iter "$__nhcf_o" __nhcf_c
+            while data.array.next __nhcf_c __nhcf_i __nhcf_v; do
                 set -- "$@" "$__nhcf_v"
-                __nhcf_i=$((__nhcf_i + 1))
             done
             while IFS= read -r __nhcf_l; do
                 case $__nhcf_l in

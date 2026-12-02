@@ -5,8 +5,10 @@ shlibs.base
 
 # __log_at LEVEL LABEL MESSAGE   find the caller and dispatch.  Called as caller -> __log_<level> ->
 # __log_at, so the caller is FUNCNAME[2].  Code outside a function (a library's __init__, a script's
-# top level) shows as "source" or "main": name its file instead, relative to SHLIBS_LIB, and match
-# rules as the library's own name (net/tls/__init__ is __net_tls, so net.tls=debug covers it).
+# top level) shows as "source" or "main": a library file the loader is sourcing is named by
+# SHLIBS_MODULE_FILE (relative to the library), and matches rules as the library's own name
+# (net/tls/__init__ is __net_tls, so net.tls=debug covers it); any other file is shown as the shell
+# reports it, without rules.
 # shlibs.log is a function that calls log.debug (lib/shlibs/log): its frame is skipped, so the caller
 # is the code that called shlibs.log.
 __log_at() {
@@ -15,16 +17,15 @@ __log_at() {
     __log_who=${FUNCNAME[$__log_d]-}
     case $__log_who in
         source|main|'')
-            __log_who=${BASH_SOURCE[$__log_d]-}
-            case $__log_who in
-                "$SHLIBS_LIB"/*)
-                    __log_who=${__log_who#"$SHLIBS_LIB"/}
-                    __log_key=${__log_who%/__init__}
-                    __log_key=${__log_key%.bash}
-                    __log_key=__${__log_key//\//_}
-                    ;;
-                *) __log_key= ;;
-            esac
+            if [ -n "${SHLIBS_MODULE_FILE-}" ]; then
+                __log_who=$SHLIBS_MODULE_FILE
+                __log_key=${__log_who%/__init__}
+                __log_key=${__log_key%.bash}
+                __log_key=__${__log_key//\//_}
+            else
+                __log_who=${BASH_SOURCE[$__log_d]-}
+                __log_key=
+            fi
             ;;
         *) __log_key=$__log_who ;;
     esac

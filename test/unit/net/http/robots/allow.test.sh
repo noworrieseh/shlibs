@@ -28,6 +28,15 @@ test_wildcards() {
 }
 test_bad_arguments() { assert_rc 2 "net.http.robots.allow 'bad name' /"; assert_rc 2 "net.http.robots.allow R"; }
 
+# the rules are walked with a data.array cursor: a name that is not an array is refused (it used to be
+# read as no rules, so everything was allowed), and no cursor is left behind
+test_a_name_that_is_not_an_array_is_status_2() { assert_rc 2 "net.http.robots.allow NOSUCH /"; }
+test_leaves_no_cursor_behind() {
+    rules 'D/a' 'A/a/b'
+    net.http.robots.allow R /a/b
+    assert_no_vars __net_http_robots_allow_c
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {

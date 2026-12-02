@@ -40,6 +40,7 @@ for text.
 | `fs.file.touch FILE...` | create missing files, empty; update the times of existing paths | `: >>` for new files, touch(1) for existing paths |
 | `fs.file.sha256 FILE OUTARRAY` | the SHA-256 digest of a regular file, 8 KB at a time (memory: one chunk); status 3 when the file shrank or went away while it was read | `fs.stream.read`, `io.each` and `crypto.hash.sha256.update` (IO.md section 6); pure shell, about 64 KB/s in bash and 170 KB/s in zsh. Not in `fs.file`'s `__init__`: importing the hash costs 5 ms in bash and 17 ms in dash, so `shlibs.import fs.file` does not pay it; import `fs.file.sha256` itself |
 | `fs.file.md5 FILE OUTARRAY` | the MD5 digest (16 bytes) of FILE into OUTARRAY (a `data.array`, replaced). FILE is a readable regular file, or `-` for standard input. Regular files are read 8 KB at a time through `fs.stream` (status 3 if shrank/went away, OUTARRAY unchanged); stdin is read 8 KB at a time through `io.fd.read`/`io.each`. Status 1 cannot read, 2 bad OUTARRAY | the same incremental `crypto.hash.md5.*`; legacy checksums only, not security. Left out of `__init__`; import `fs.file.md5` itself |
+| `fs.file.sha1 FILE OUTARRAY` | the SHA-1 digest (20 bytes) of FILE into OUTARRAY (a `data.array`, replaced). Same interface as `fs.file.md5`: FILE is a readable regular file, or `-` for standard input; 8 KB at a time (status 3 if a regular file shrank/went away, OUTARRAY unchanged; 1 cannot read, 2 bad OUTARRAY) | the incremental `crypto.hash.sha1.*`; for formats that name SHA-1 (git object ids) and old checksums, not security. Left out of `__init__`; import `fs.file.sha1` itself |
 
 Status: 0 done (or true); 1 missing or unreadable file, nothing matched, false, a lock not taken, a
 write that failed; 2 a usage error (bad option, missing argument, bad variable or array name). Failures
@@ -52,11 +53,11 @@ check `__fs_file_writable` (in `write`) first.
   lib/cmd; these have no single command behind them (or wrap one with a different interface, like
   `fs.file.find`, which fills an array instead of printing). `cmd.touch` keeps the command's interface
   and refuses an existing file; `fs.file.touch` is the script-level create-and-update operation.
-- **file digests.** `sha256` and `md5` are compositions of `fs.stream` and the incremental hashes, not
+- **file digests.** `sha256`, `md5` and `sha1` are compositions of `fs.stream` and the incremental hashes, not
   commands: they take an existing byte array as OUTARRAY, so a failed open or a changed file leaves it
   alone. MD5's little-endian length field is built inside `crypto.hash.md5.final`, not `md_pad`, so the
-  file function needs no special case. Both are imported on their own rather than by `fs.file`'s
-  `__init__`; MD5 is for old formats and checksums only.
+  file function needs no special case. All three are imported on their own rather than by `fs.file`'s
+  `__init__`; MD5 and SHA-1 are for old formats and checksums only.
 - **touch** creates a missing file with `: >>` after its parent directory is checked (zsh prints a failed
   redirection's error even with `2>/dev/null`); a trailing `/` is refused for a missing path. A dangling
   symlink gets its target created. Shell code cannot set times, so existing paths, including directories,

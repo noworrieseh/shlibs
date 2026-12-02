@@ -16,6 +16,7 @@ shlibs.import shlibs.retvar
 shlibs.import shlibs.bundled   # after retvar; docopt.read asks it for files a bundle carries
 shlibs.import shlibs._aliases  # after bundled: the loader's fallback for names a library's _aliases table declares
 shlibs.import shlibs.text   # after bundled, retvar and exists: the text of a module or package by name
+shlibs.import shlibs.path
 shlibs.import shlibs.list
 shlibs.import shlibs.remove
 shlibs.import shlibs.clean

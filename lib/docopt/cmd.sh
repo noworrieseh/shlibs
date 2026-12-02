@@ -15,8 +15,9 @@ if [ -r "$_cmd_dir/../../shlibs" ]; then
     . "$_cmd_dir/../../shlibs"
 elif [ -r ./shlibs ]; then
     . ./shlibs
-elif [ -n "${SHLIBS_LIB:-}" ] && [ -r "${SHLIBS_LIB%/lib}/shlibs" ]; then
-    . "${SHLIBS_LIB%/lib}/shlibs"
+elif [ -n "${SHLIBS_SRC:-}" ] && [ -r "$SHLIBS_SRC" ]; then
+    # the loader exports where it is (see __shlibs_locate in the shlibs script)
+    . "$SHLIBS_SRC"
 fi
 unset _cmd_dir
 
@@ -94,15 +95,13 @@ _docopt_cli_read_stdin() {
 _docopt_cli_sorted_keys() {
     local name
     local type
+    local it
     local i
-    local n
     local j
     local count
     data.array.clear __docopt_plain __docopt_counts
-    data.array.length DOCOPT_NAMES n
-    i=0
-    while [ "$i" -lt "$n" ]; do
-        data.array.get DOCOPT_NAMES "$i" name
+    data.array.iter DOCOPT_NAMES it
+    while data.array.next it i name; do
         data.map.get DOCOPT_TYPE "$name" type
         if [ "$type" = list ]; then
             data.map.get DOCOPT "$name,#" count
@@ -115,25 +114,11 @@ _docopt_cli_sorted_keys() {
         else
             data.array.append __docopt_plain "$name"
         fi
-        i=$((i + 1))
     done
     data.array.sort __docopt_plain
     data.array.sort __docopt_counts
     data.array.clear _DOCOPT_SORTED_KEYS
-    data.array.length __docopt_plain n
-    i=0
-    while [ "$i" -lt "$n" ]; do
-        data.array.get __docopt_plain "$i" name
-        data.array.append _DOCOPT_SORTED_KEYS "$name"
-        i=$((i + 1))
-    done
-    data.array.length __docopt_counts n
-    i=0
-    while [ "$i" -lt "$n" ]; do
-        data.array.get __docopt_counts "$i" name
-        data.array.append _DOCOPT_SORTED_KEYS "$name"
-        i=$((i + 1))
-    done
+    data.array.concat _DOCOPT_SORTED_KEYS __docopt_plain __docopt_counts
 }
 
 # _docopt_cli_kind KEY: what KEY of DOCOPT holds, in REPLY: its DOCOPT_TYPE (bool, int, str,

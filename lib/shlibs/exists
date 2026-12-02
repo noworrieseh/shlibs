@@ -51,6 +51,25 @@ __shlibs_find() {
     eval "$2=\$__sf_pre\$__sf_rel $3=\$__sf_k"
 }
 
+# __shlibs_file NAME VAR   the file that holds NAME on disk, as a path: a package's __init__, a module's
+# default file or, when it has none, its file for this shell.  Status 0 found, 1 when NAME is not held as
+# a file, 2 for a name that is not a dotted name.  What shlibs.text reads and shlibs.path hands out.
+__shlibs_file() {
+    local __sfl_rel __sfl_k __sfl_f __sfl_rc
+    __shlibs_find "$1" __sfl_rel __sfl_k
+    __sfl_rc=$?
+    [ "$__sfl_rc" -eq 0 ] || return "$__sfl_rc"
+    case $__sfl_k in
+        package) __sfl_f=$SHLIBS_LIB/$__sfl_rel/__init__ ;;
+        *)
+            __sfl_f=$SHLIBS_LIB/$__sfl_rel
+            [ -f "$__sfl_f" ] || __sfl_f=$__sfl_f.$SHLIBS_SHELL_INT
+            ;;
+    esac
+    [ -f "$__sfl_f" ] || return 1
+    eval "$2=\$__sfl_f"
+}
+
 __shlibs_exists() {
     case ${2-} in
         [0-9]*|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*) return 2 ;;

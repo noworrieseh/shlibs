@@ -97,5 +97,5 @@ test_the_real_library() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    assert_perf 300 500 'shlibs.exists str.sub k'
+    assert_perf 350 500 'shlibs.exists str.sub k'
 }

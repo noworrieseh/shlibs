@@ -9,12 +9,14 @@ shlibs.import shlibs.isvarname shlibs.retvar ext.tool.gnutls.args
 # Status 0; 1 when gnutls-cli or a TCP forwarder (for -x) is missing or the proxy is not HOST:PORT (OUTVAR
 # cleared); 2 for a bad option, argument or OUTVAR name.
 __ext_tool_gnutls_connect() {
-    local __egc_v __egc_rc __egc_a
+    local __egc_v __egc_rc __egc_a __egc_c
     [ $# -ge 3 ] || return 2
     shlibs.isvarname "$1" || return 2
     __egc_v=$1
     shift
     command -v gnutls-cli >/dev/null 2>&1 || { eval "$__egc_v="; return 1; }
+    # the client script is run, not sourced: the loader says which file it is
+    shlibs.path ext.tool.gnutls._client __egc_c || { eval "$__egc_v="; return 1; }
     __ext_tool_gnutls_args "$@"
     __egc_rc=$?
     if [ "$__egc_rc" != 0 ]; then
@@ -24,7 +26,7 @@ __ext_tool_gnutls_connect() {
     __egc_a=$__ext_tool_gnutls_a
     __ext_tool_gnutls_a=
     __ext_tool_gnutls_add sh
-    __ext_tool_gnutls_add "$SHLIBS_LIB/ext/tool/gnutls/_client"
+    __ext_tool_gnutls_add "$__egc_c"
     __ext_tool_gnutls_add connect
     __ext_tool_gnutls_a="$__ext_tool_gnutls_a$__egc_a"
     shlibs.retvar "$__egc_v" "$__ext_tool_gnutls_a"

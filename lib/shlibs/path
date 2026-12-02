@@ -1,0 +1,17 @@
+
+# shlibs.path NAME OUTVAR   a real file for NAME, to hand to another process
+#
+# NAME is a dotted name as shlibs.import takes it; the file is what shlibs.text reads (a package's
+# __init__, a module's default file or its file for this shell).  For the one case where a library file is
+# not sourced but run: `sh "$path" ...` (lib/ext/tool/gnutls/_client).  The library is found through the
+# loader, so the caller need not know where it is stored.  Only a library kept in files has one: a
+# bundle (shlibs export) does not yet, and gets status 1.
+# Status 0; 1 when NAME is not held as a file; 2 for a name that is not a dotted name, no OUTVAR or a bad
+# one.
+__shlibs_path() {
+    [ -n "${1-}" ] && [ -n "${2-}" ] || return 2
+    shlibs.isvarname "$2" || return 2
+    local __sp_f
+    __shlibs_file "$1" __sp_f || return $?
+    shlibs.retvar "$2" "$__sp_f"
+}

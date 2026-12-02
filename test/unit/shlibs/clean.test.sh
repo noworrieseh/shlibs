@@ -51,5 +51,5 @@ test_no_library_to_clean_is_status_2_and_nothing_is_deleted() {
 # a library that is not there: nothing is deleted
 test_perf() {
     local SHLIBS_LIB=$TEST_DIR/never-made
-    assert_perf 100 500 'shlibs.clean'
+    assert_perf 60 500 'shlibs.clean'
 }

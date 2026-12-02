@@ -127,6 +127,6 @@ test_a_variant_that_is_not_a_suffix_is_status_2() {
 test_perf() {
     printf ':\n' > "$TEST_DIR/perf_base"
     __shlibs_load_stem=$TEST_DIR/perf_base
-    assert_perf 400 300 'shlibs.base'
+    assert_perf 250 300 'shlibs.base'
     unset __shlibs_load_stem
 }

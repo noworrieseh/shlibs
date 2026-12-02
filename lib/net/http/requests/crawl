@@ -1,5 +1,5 @@
 
-shlibs.import data.array.local data.array.append data.array.get data.array.length
+shlibs.import data.array.local data.array.append data.array.iter data.array.next
 shlibs.import data.map.get data.map.set data.map.local data.map.undeclare net.http.crawl net.http.requests._core net.http.requests.session
 shlibs.import net.http.requests.close net.http.requests.verify net.http.requests.get
 
@@ -14,7 +14,7 @@ shlibs.import net.http.requests.close net.http.requests.verify net.http.requests
 # every URL was saved or kept, 1 when any had an error or failed, 2 for a bad option, URL, RESULT
 # or SESSION.
 __net_http_requests_crawl() {
-    local __nrq_crw_s= __nrq_crw_own=0 __nrq_crw_a __nrq_crw_ua __nrq_crw_rt=0 __nrq_crw_n __nrq_crw_i=0 __nrq_crw_rc
+    local __nrq_crw_s= __nrq_crw_own=0 __nrq_crw_a __nrq_crw_ua __nrq_crw_rt=0 __nrq_crw_c __nrq_crw_i __nrq_crw_rc
     data.array.local __nrq_crw_co __nrq_crw_so
     # OPTIONS (-s taken out) and URL RESULT for net.http.crawl; what follows -- for the session
     while [ $# -gt 0 ]; do
@@ -43,11 +43,9 @@ __net_http_requests_crawl() {
         __nrq_crw_s=__nhrc_s$$     # (a session's name must not start with __nrq_)
         ! __net_http_requests_istype "$__nrq_crw_s" session || __net_http_requests_closesession "$__nrq_crw_s"
         set -- -B
-        data.array.length __nrq_crw_so __nrq_crw_n
-        while [ "$__nrq_crw_i" -lt "$__nrq_crw_n" ]; do
-            data.array.get __nrq_crw_so "$__nrq_crw_i" __nrq_crw_rc
+        data.array.iter __nrq_crw_so __nrq_crw_c
+        while data.array.next __nrq_crw_c __nrq_crw_i __nrq_crw_rc; do
             set -- "$@" "$__nrq_crw_rc"
-            __nrq_crw_i=$((__nrq_crw_i + 1))
         done
         net.http.requests.session "$__nrq_crw_s" "$@" || return 2
         __nrq_crw_own=1
@@ -60,12 +58,9 @@ __net_http_requests_crawl() {
         __nrq_crw_rc=${__nrq_crw_rc# }
         [ -z "$__nrq_crw_rc" ] || set -- -r "$__nrq_crw_rc"
     fi
-    data.array.length __nrq_crw_co __nrq_crw_n
-    __nrq_crw_i=0
-    while [ "$__nrq_crw_i" -lt "$__nrq_crw_n" ]; do
-        data.array.get __nrq_crw_co "$__nrq_crw_i" __nrq_crw_rc
+    data.array.iter __nrq_crw_co __nrq_crw_c
+    while data.array.next __nrq_crw_c __nrq_crw_i __nrq_crw_rc; do
         set -- "$@" "$__nrq_crw_rc"
-        __nrq_crw_i=$((__nrq_crw_i + 1))
     done
     net.http.crawl "$@" __net_http_requests_crawl_fetch "$__nrq_crw_s" "$__nrq_crw_ua" "$__nrq_crw_a"
     __nrq_crw_rc=$?

@@ -1,18 +1,17 @@
 
-shlibs.import data.array.length data.array.get
+shlibs.import data.array.iter data.array.next
 
 # net.http.robots.allow ARRAY PATH   status 0 when the robots.txt rules in ARRAY (from net.http.robots.parse) allow
 # PATH (a URL's path and query), 1 when they do not.  As RFC 9309 says: the rule with the longest
 # path that matches wins, Allow when an Allow and a Disallow are as long; "*" in a rule matches any
-# characters and a final "$" anchors it at the end; no rule that matches allows.  2 for a bad name.
+# characters and a final "$" anchors it at the end; no rule that matches allows.  2 for a bad name or an
+# ARRAY that is not an array.  The rules are walked with data.array.iter and next.
 __net_http_robots_allow() {
     [ $# -eq 2 ] || return 2
     shlibs.isvarname "$1" || return 2
-    data.array.length "$1" __net_http_robots_allow_n
-    __net_http_robots_allow_i=0 __net_http_robots_allow_best=-1 __net_http_robots_allow_allow=0
-    while [ "$__net_http_robots_allow_i" -lt "$__net_http_robots_allow_n" ]; do
-        data.array.get "$1" "$__net_http_robots_allow_i" __net_http_robots_allow_r
-        __net_http_robots_allow_i=$((__net_http_robots_allow_i + 1))
+    data.array.iter "$1" __net_http_robots_allow_c || return 2
+    __net_http_robots_allow_best=-1 __net_http_robots_allow_allow=0
+    while data.array.next __net_http_robots_allow_c __net_http_robots_allow_i __net_http_robots_allow_r; do
         __net_http_robots_allow_k=${__net_http_robots_allow_r%"${__net_http_robots_allow_r#?}"}
         __net_http_robots_allow_r=${__net_http_robots_allow_r#?}
         [ "${#__net_http_robots_allow_r}" -ge "$__net_http_robots_allow_best" ] || continue

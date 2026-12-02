@@ -64,9 +64,12 @@ trap 'cleanup; exit 143' HUP INT TERM
 
 # -x: ask the topic function for a local relay; this script owns its pid and stops it on exit.  The alias
 # is made at run time, so eval parses the call after the import rather than when this file was read.
+# shlibs is started from SHLIBS_SRC, which the loader exports (see __shlibs_locate in the shlibs script):
+# this script is run as a child process and knows nothing of where the library is stored.
 connhost=$host connport=$port
 if [ -n "$proxy" ]; then
-    . "${SHLIBS_LIB:-$HOME/Projects/shlibs/lib}/../shlibs" || exit 3
+    [ -n "${SHLIBS_SRC-}" ] || exit 3
+    . "$SHLIBS_SRC" || exit 3
     __shlibs_import ext.tcp.forward || exit 3
     eval 'ext.tcp.forward -x "$proxy" "$host" "$port" fwd_pid fport' || exit 1
     connhost=127.0.0.1 connport=$fport

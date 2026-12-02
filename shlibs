@@ -29,11 +29,43 @@ is_sourced=false
 #    rm -fr /Users/andrew/.local/shlibs
 #fi
 
-#SHLIBS_LIB="$HOME/.local/shlibs"
-SHLIBS_LIB="$HOME/Projects/shlibs/lib"
+# SHLIBS_LIB, where the library is, is set below by __shlibs_locate: the lib directory next to this script,
+# or the SHLIBS_LIB the caller set.
 SHLIBS_SOURCES=""
 #SHLIBS_SOURCES="http://localhost:8000"
 #SHLIBS_SOURCES="$HOME/Projects/shlibs/lib"
+
+# __shlibs_locate   find this script and, from it, the library.
+#  - SHLIBS_SRC: this script, as an absolute path with links resolved (only when the library is not next
+#    to the link: ln -s shlibs curl needs no readlink).  It is exported, so that a child process starts
+#    shlibs with `. "$SHLIBS_SRC"` without knowing where it is stored (lib/ext/tool/gnutls/_client).
+#  - SHLIBS_LIB: the SHLIBS_LIB the caller set, else the lib directory next to this script.
+# dash cannot tell where a sourced file is: its $0 is the caller's.  A caller that sources this from dash
+# sets SHLIBS_SRC (the test harness does) or SHLIBS_LIB; a child process has SHLIBS_SRC from its parent.
+# With neither, $HOME/Projects/shlibs is the last resort.
+__shlibs_locate() {
+    local __sl_t
+    case $SHLIBS_SRC in
+        /*) ;;
+        *) SHLIBS_SRC=$PWD/${SHLIBS_SRC#./} ;;
+    esac
+    if [ ! -d "${SHLIBS_SRC%/*}/lib" ] && [ -L "$SHLIBS_SRC" ]; then
+        while [ -L "$SHLIBS_SRC" ]; do
+            __sl_t=$(readlink "$SHLIBS_SRC") || break
+            case $__sl_t in
+                /*) SHLIBS_SRC=$__sl_t ;;
+                *) SHLIBS_SRC=${SHLIBS_SRC%/*}/$__sl_t ;;
+            esac
+        done
+    fi
+    if [ -d "${SHLIBS_SRC%/*}/lib" ]; then
+        : ${SHLIBS_LIB:=${SHLIBS_SRC%/*}/lib}
+    else
+        : ${SHLIBS_LIB:=$HOME/Projects/shlibs/lib}
+        SHLIBS_SRC=${SHLIBS_LIB%/lib}/shlibs
+    fi
+    export SHLIBS_SRC
+}
 
 if [ -n "${ZSH_VERSION}" ]; then
     setopt aliases
@@ -79,12 +111,13 @@ else
     SHLIBS_SHELL='dash'
     SHLIBS_SHELL_VERSION=${DASH_VERSION-}
     SHLIBS_SHELL_INT='sh'
-    SHLIBS_SRC=$0
+    SHLIBS_SRC=${SHLIBS_SRC:-$0}
     SHLIBS_CALLER=$0
     # A script that sources this file sets SHLIBS_SOURCED=1 (the test harness does); otherwise $0
     # still names the script that is running.  Its own name and the links to it are commands; a link
     # may have any name (ln -s shlibs wc), so compare with the real script by file identity (-ef).
-    __shlibs_self=${SHLIBS_LIB%/lib}/shlibs
+    __shlibs_locate
+    __shlibs_self=$SHLIBS_SRC
     if [ "${SHLIBS_SOURCED:-0}" = 1 ]; then
         is_sourced=true
     else
@@ -101,6 +134,8 @@ else
     fi
     unset __shlibs_self
 fi
+__shlibs_locate
+unset -f __shlibs_locate
 #SHLIBS_LIB=${SHLIBS_DIR}/lib
 
 #. ${SHLIBS_LIB}/${SHLIBS_SHELL}.init

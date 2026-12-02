@@ -111,7 +111,7 @@ test_rule_can_silence_and_order_does_not_matter() {
 test_library_rule_covers_its_init() {
     skip_on "sh" "rules need the caller's name (bash and zsh)" && return 0
     SHLIBS_LOG="net.ip=debug"
-    run '. "$SHLIBS_LIB/net/ip/__init__"'
+    run 'shlibs.import net.ip'
     assert_contains "$ERR" "DEBUG net/ip/__init__: Entered"
 }
 
