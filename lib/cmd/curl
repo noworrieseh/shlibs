@@ -1,4 +1,3 @@
-shlibs.import ext.fs.remove
 # Usage: cmd.curl [options] [-H HEADER]... [-d DATA]... [--data-raw DATA]...
 #                 [--data-binary DATA]... [--data-urlencode DATA]... [--] [<url>...]
 #
@@ -43,8 +42,9 @@ shlibs.import ext.fs.remove
 # Without --cacert or -k, $CURL_CA_BUNDLE is the CA bundle (either engine); without it too, the
 # shell TLS engine uses $SSL_CERT_FILE or a common system CA bundle, and ext the external client's trust store.
 
-shlibs.import net.http.requests data.array io.fd.open io.fd.close io.fd.readwords data.bytes.write data.bytes.valid data.bytes.fromstr cmd.cat cmd.mktemp shlibs.printf
-shlibs.import cmd._helpers str.words
+shlibs.import ext.fs.remove
+shlibs.import net.http.requests data.array io.fd.open io.fd.close io.fd.readwords data.bytes.write data.bytes.valid data.bytes.fromstr fs.file.copyout fs.file.mktemp shlibs.printf
+shlibs.import str.words
 shlibs.import data.map.get data.map.set data.map.has
 shlibs.import docopt docopt.enabled docopt.iter docopt.next docopt.validation data.map.local data.map.undeclare data.array.local data.array.undeclare data.array.each data.array.get
 
@@ -139,7 +139,7 @@ __cmd_curl_filefeed() {
 __cmd_curl_body() {
     data.array.local __cmd_curl_bytes
     if [ -z "$__cmd_curl_data" ]; then
-        cmd.mktemp --var __cmd_curl_data -p "" cmd-curl.XXXXXXXXXX || { __cmd_curl_err 'could not create request body file'; return 1; }
+        fs.file.mktemp cmd-curl.XXXXXXXXXX __cmd_curl_data || { __cmd_curl_err 'could not create request body file'; return 1; }
     fi
     [ "$__cmd_curl_dataset" = 0 ] || printf '&' >>"$__cmd_curl_data"
     __cmd_curl_dataset=1
@@ -168,9 +168,8 @@ __cmd_curl_body() {
                 @*)
                     __cmd_curl_file=${2#@}
                     if [ "$1" = binary ]; then
-                        # cmd.cat is not lib/io: it is given standard input by its path
-                        [ "$__cmd_curl_file" != - ] || __cmd_curl_file=/dev/stdin
-                        cmd.cat "$__cmd_curl_file" >>"$__cmd_curl_data" 2>/dev/null || { __cmd_curl_err "cannot read data file: ${2#@}"; return 1; }
+                        # fs.file.copyout reads FILE byte for byte, - being standard input
+                        fs.file.copyout "$__cmd_curl_file" >>"$__cmd_curl_data" || { __cmd_curl_err "cannot read data file: ${2#@}"; return 1; }
                     else
                         # --data drops CR, LF and NUL bytes, as curl does
                         __cmd_curl_filefeed data "$__cmd_curl_file" || { __cmd_curl_err "cannot read data file: ${2#@}"; return 1; }
@@ -443,9 +442,9 @@ __cmd_curl_main() {
     if docopt.enabled --var __cmd_curl_args --head; then
         ( __cmd_curl_headers_out ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_die 23 'failed writing response output'; return; }
     elif docopt.enabled --var __cmd_curl_args --include; then
-        ( __cmd_curl_headers_out; cmd.cat "$__cmd_curl_bodyf" ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_die 23 'failed writing response output'; return; }
+        ( __cmd_curl_headers_out; fs.file.copyout "$__cmd_curl_bodyf" ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_die 23 'failed writing response output'; return; }
     else
-        ( cmd.cat "$__cmd_curl_bodyf" ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_die 23 'failed writing response output'; return; }
+        ( fs.file.copyout "$__cmd_curl_bodyf" ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_die 23 'failed writing response output'; return; }
     fi
     __cmd_curl_writeout
     __cmd_curl_finish 0
@@ -459,12 +458,14 @@ __cmd_curl_main() {
 # data.map.local and data.array.local make globals, which the undeclares remove.
 __cmd_curl() {
     local __cmd_curl_agent __cmd_curl_b __cmd_curl_bodyf __cmd_curl_cookiefile __cmd_curl_data __cmd_curl_dataset
-    local __cmd_curl_dumpf __cmd_curl_dumptarget __cmd_curl_ei __cmd_curl_en __cmd_curl_ev __cmd_curl_f
+    local __cmd_curl_dumpf __cmd_curl_dumptarget __cmd_curl_f
     local __cmd_curl_c __cmd_curl_file __cmd_curl_h __cmd_curl_hdrs __cmd_curl_jar __cmd_curl_k __cmd_curl_key
-    local __cmd_curl_l __cmd_curl_method __cmd_curl_o __cmd_curl_out __cmd_curl_r __cmd_curl_rn
+    local __cmd_curl_l __cmd_curl_method __cmd_curl_out __cmd_curl_r __cmd_curl_rn
     local __cmd_curl_sess __cmd_curl_showerr __cmd_curl_silent __cmd_curl_target __cmd_curl_url __cmd_curl_v
     local __cmd_curl_t __cmd_curl_w __cmd_curl_wout __cmd_curl_rc __cmd_curl_nl='
 '
+    # __cmd_curl_args, _TYPE and _NAMES are docopt.parse --var's results: declared here so that they are
+    # this call's locals (never globals); this file only names them, docopt.parse and docopt.next use them
     data.array.local __cmd_curl_bytes __cmd_curl_args_NAMES __cmd_curl_vals
     data.map.local __cmd_curl_args
     data.map.local __cmd_curl_args_TYPE
