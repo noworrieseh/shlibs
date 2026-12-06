@@ -23,7 +23,7 @@ tests under `sh` except `bundled` and `export`: `shlibs.export` is disabled in e
 is too slow, and `bundled`'s outside-a-bundle half is tested by the other shells.
 `shlibs.aliases` works in dash through `lib/shlibs/_aliases` without a `.sh` variant; `shlibs.map`
 generates its target call with a quoted `"$@"`, so arguments containing spaces survive in bash,
-bash 3.2, zsh and dash. `lib/token` remains out of scope.
+bash 3.2, zsh and dash. `lib/token` is retired to `lib/deprecated/token`.
 
 Deprecated libraries live under `lib/deprecated` but keep their old public names (`math.*`,
 `data.float.*`). When a name has no file at its normal path, `shlibs.import` tries

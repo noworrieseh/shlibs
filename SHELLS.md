@@ -503,7 +503,7 @@ Every test file runs in all four shells, `shlibs.export` included (its tests bui
 about 6 s in bash 5, 16 s in bash 3.2, 23 s in dash and 37 s in zsh, in parallel with the other files).
 A test that cannot apply to a shell says so with `skip_on` and a reason (`run.sh -x` lists them);
 `test/run.sh -X SELECTOR` leaves a library, module or function out of a run.
-`lib/token` has no tests and remains out of scope.
+`lib/token`, which had no tests, is retired to `lib/deprecated/token`.
 
 Every module has a `test_perf` function. `assert_perf MAX_US N 'cmd'` measures best-of-three minus
 the empty loop and fails above MAX_US. Budgets are about four times the measured cost (eight for

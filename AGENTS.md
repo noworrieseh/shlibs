@@ -76,7 +76,7 @@ curl wget           symbolic links to shlibs: run under those names it is cmd.cu
                     (`./curl --tls shell URL` is the shell TLS engine end to end)
 bash.init zsh.init  per-shell setup
 lib/<library>/      one directory per library (cmd, crypto, data, docopt, env, fs, html, io, json, log, net, rand,
-                     regex, shlibs, str, sys, time, token, validate, var, version; net has ip, tcp, tls, http and requests; crypto has hash, aead,
+                     regex, shlibs, str, sys, time, validate, var, version; net has ip, tcp, tls, http and requests; crypto has hash, aead,
                     cipher, kx, sig, asn1 and x509 subdirectories), each with a DESIGN.md (see "Module design docs")
 test/               test framework, unit tests (test/unit), benchmarks (test/bench) and test fixtures
                     (test/support: TCP and HTTP servers, certificates, TLS server); see Testing

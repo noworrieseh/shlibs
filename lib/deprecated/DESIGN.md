@@ -9,6 +9,7 @@ Libraries that are no longer recommended live here, in the same subdirectory lay
 | `data/float` | `data.float.*` | `m.*` (`m.dec` / `m.float`) | `lib/deprecated/data/float/DESIGN.md` |
 | `net/http/client` | `net.http.client.*` | `net.http.requests.*` | `lib/deprecated/net/http/client/DESIGN.md` |
 | `net/tls/fetch` | `net.tls.fetch` | `net.tls.open`, `exchange`, `verify`, `close` | `lib/net/tls/DESIGN.md` |
+| `token` | `token.bnf`, `token.ebnf`, `token.ebnfdump` | none | none (an untested BNF/EBNF lexer, bash 4.3+) |
 
 There is deliberately no `deprecated.*` API. A deprecated library keeps its old name, function names
 and imports: `shlibs.import math`, `shlibs.import math.round` and `shlibs.import data.float` still
