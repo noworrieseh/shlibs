@@ -30,6 +30,8 @@ echo "hello $name"
 - **Iterators.** Walk arrays, maps, sequences and docopt results with iterators.
 - **Data structures.** `data.array`, `data.map` and `json` give every shell the same arrays, maps and
   nested JSON documents, with jq-like paths for JSON.
+- **Standalone export.** `shlibs export` bundles a tool such as `curl`, with everything it uses, into one
+  script that runs without shlibs installed.
 
 Every feature works in every supported shell, POSIX sh included.
 
