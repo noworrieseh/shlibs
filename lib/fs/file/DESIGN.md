@@ -38,9 +38,8 @@ for text.
 | `fs.file.size FILE [OUTVAR]`, `fs.file.mtime ...`, `fs.file.mode ...` | one `fs.file.statfield` field (bytes, epoch seconds, octal permission bits as chmod takes them) | one stat (none in zsh) |
 | `fs.file.setmtime FILE EPOCH` | set the modification and access times (as wget does from Last-Modified) | touch -t, with TZ=UTC0 |
 | `fs.file.touch FILE...` | create missing files, empty; update the times of existing paths | `: >>` for new files, touch(1) for existing paths |
-| `fs.file.sha256 FILE OUTARRAY` | the SHA-256 digest of a regular file, 8 KB at a time (memory: one chunk); status 3 when the file shrank or went away while it was read | `fs.stream.read`, `io.each` and `crypto.hash.sha256.update` (IO.md section 6); pure shell, about 64 KB/s in bash and 170 KB/s in zsh. Not in `fs.file`'s `__init__`: importing the hash costs 5 ms in bash and 17 ms in dash, so `shlibs.import fs.file` does not pay it; import `fs.file.sha256` itself |
-| `fs.file.md5 FILE OUTARRAY` | the MD5 digest (16 bytes) of FILE into OUTARRAY (a `data.array`, replaced). FILE is a readable regular file, or `-` for standard input. Regular files are read 8 KB at a time through `fs.stream` (status 3 if shrank/went away, OUTARRAY unchanged); stdin is read 8 KB at a time through `io.fd.read`/`io.each`. Status 1 cannot read, 2 bad OUTARRAY | the same incremental `crypto.hash.md5.*`; legacy checksums only, not security. Left out of `__init__`; import `fs.file.md5` itself |
-| `fs.file.sha1 FILE OUTARRAY` | the SHA-1 digest (20 bytes) of FILE into OUTARRAY (a `data.array`, replaced). Same interface as `fs.file.md5`: FILE is a readable regular file, or `-` for standard input; 8 KB at a time (status 3 if a regular file shrank/went away, OUTARRAY unchanged; 1 cannot read, 2 bad OUTARRAY) | the incremental `crypto.hash.sha1.*`; for formats that name SHA-1 (git object ids) and old checksums, not security. Left out of `__init__`; import `fs.file.sha1` itself |
+| `fs.file.hash ALGO FILE OUTARRAY` | the digest of a regular file (or `-` for standard input) by the incremental hash `crypto.hash.ALGO` into OUTARRAY (a `data.array`, replaced), 8 KB at a time (memory: one chunk). Status 1 for a FILE that is not a readable regular file (missing, a directory, a FIFO or device, no permission) or an unreadable stdin; 2 for the wrong arguments, an ALGO that is not lower-case letters and digits or whose `init`, `update` and `final` are not loaded, or a bad OUTARRAY; 3 when the reader reports the file failed mid-read (OUTARRAY unchanged). A file that shrinks or grows while it is read is not noticed | `io.fd.open`, `io.each io.fd.read` and the hash's three functions, called by name (data.array.map's rule); the caller imports them, since a computed import cannot be followed by `shlibs.export`. A regular file is checked with `[ -f ]` first, because `io.fd.open` only tests that it is readable and a directory is. Pure shell, about 64 KB/s for sha256 in bash and 170 KB/s in zsh (the figures of the `fs.stream` version, not measured again). `io.each` ends with a read that finds the end, which `fs.stream` avoided by knowing the size: measured 5.5 ms in bash, 7.7 ms in dash and 0.2 ms in zsh, so a 100-byte file takes about 17 to 20 ms in bash, bash 3.2 and dash and 2 to 3 ms in zsh. Not in `fs.file`'s `__init__` |
+| `fs.file.md5`, `fs.file.sha1`, `fs.file.sha256`, `fs.file.sha384` `FILE OUTARRAY` | `fs.file.hash` with the algorithm filled in: MD5 (16 bytes), SHA-1 (20), SHA-256 (32), SHA-384 (48); FILE is a readable regular file or `-`; statuses as `fs.file.hash` | each is a three-line file: `shlibs.import fs.file.hash` and the hash's `init`, `update` and `final`, then `SHLIBS_ALIAS='__fs_file_hash md5'` (the alias text carries the argument; a row of `__aliases__` could not, its NEEDS being one module). MD5 and SHA-1 are for old formats and checksums only, not security. Left out of `__init__`: importing a hash costs 5 ms in bash and 17 ms in dash, so `shlibs.import fs.file` does not pay it; import `fs.file.sha256` (or the one you need) itself |
 
 Status: 0 done (or true); 1 missing or unreadable file, nothing matched, false, a lock not taken, a
 write that failed; 2 a usage error (bad option, missing argument, bad variable or array name). Failures
@@ -53,11 +52,14 @@ check `__fs_file_writable` (in `write`) first.
   lib/cmd; these have no single command behind them (or wrap one with a different interface, like
   `fs.file.find`, which fills an array instead of printing). `cmd.touch` keeps the command's interface
   and refuses an existing file; `fs.file.touch` is the script-level create-and-update operation.
-- **file digests.** `sha256`, `md5` and `sha1` are compositions of `fs.stream` and the incremental hashes, not
-  commands: they take an existing byte array as OUTARRAY, so a failed open or a changed file leaves it
-  alone. MD5's little-endian length field is built inside `crypto.hash.md5.final`, not `md_pad`, so the
-  file function needs no special case. All three are imported on their own rather than by `fs.file`'s
-  `__init__`; MD5 and SHA-1 are for old formats and checksums only.
+- **file digests.** One engine, `fs.file.hash ALGO`, composes `io.fd` and `io.each` with the incremental hashes;
+  `md5`, `sha1`, `sha256` and `sha384` are aliases of it with the algorithm filled in. They are not commands:
+  they take an existing byte array as OUTARRAY, so a failed open leaves it alone. MD5's little-endian
+  length field is built inside `crypto.hash.md5.final`, not `md_pad`, so the file function needs no special
+  case. Each name is imported on its own rather than by `fs.file`'s `__init__`. `cmd.shasum` and
+  `cmd.md5sum` call these names. They read a file through a descriptor, so a file truncated while it is
+  read is hashed as far as it went (the earlier `fs.stream` version returned 3): that was a decision, not
+  an oversight.
 - **touch** creates a missing file with `: >>` after its parent directory is checked (zsh prints a failed
   redirection's error even with `2>/dev/null`); a trailing `/` is refused for a missing path. A dangling
   symlink gets its target created. Shell code cannot set times, so existing paths, including directories,

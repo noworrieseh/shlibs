@@ -1,40 +1,8 @@
-shlibs.import data.array.isarray
-shlibs.import fs.stream.open fs.stream.read fs.stream.close io.each io.fd.read
+shlibs.import fs.file.hash
 shlibs.import crypto.hash.md5.init crypto.hash.md5.update crypto.hash.md5.final
 
-# fs.file.md5 FILE OUTARRAY   the MD5 digest of FILE (16 bytes) into the byte array OUTARRAY (a
-# data.array, replaced).  FILE is a readable regular file, or - for standard input.  A regular file
-# is read 8 KB at a time through fs.stream so memory stays one chunk whatever the size; stdin is read
-# 8 KB at a time through io.fd.read.  Status 0; 1 when FILE cannot be opened or read as a regular file
-# (or - cannot be read); 2 for a bad OUTARRAY; 3 when a regular FILE shrank or went away while it was
-# read (OUTARRAY is left alone: the digest would be of something that never existed).  Bytes appended
-# after the start of a regular file are not hashed (fs.stream reads the size it saw at open).
-#
-# Pure shell, so slow: MD5 is for old formats and checksums, not security; use md5 where there is one.
-# Every shell; the speed is the hash's (crypto.hash.md5.* in each shell).
-__fs_file_md5() {
-    [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$2" || return 2
-    data.array.isarray "$2" || return 2
-    local __ffm_h __ffm_st __ffm_rc
-    crypto.hash.md5.init __ffm_st
-    if [ "$1" = - ]; then
-        io.each io.fd.read 0 8192 crypto.hash.md5.update __ffm_st
-        __ffm_rc=$?
-        case $__ffm_rc in
-            0) ;;
-            *) return 1 ;;
-        esac
-    else
-        fs.stream.open __ffm_h "$1" || return 1
-        io.each fs.stream.read __ffm_h 8192 crypto.hash.md5.update __ffm_st
-        __ffm_rc=$?
-        fs.stream.close __ffm_h
-        case $__ffm_rc in
-            0) ;;
-            3) return 3 ;;
-            *) return 2 ;;
-        esac
-    fi
-    crypto.hash.md5.final __ffm_st "$2"
-}
+# fs.file.md5 FILE OUTARRAY   the MD5 digest (16 bytes) of FILE, or of standard input for -, into the
+# byte array OUTARRAY.  fs.file.hash with md5 filled in: see there for the statuses and for how a file
+# is read.  data.bytes.tohex turns the digest into hex.  Not in fs.file's __init__: importing the hash
+# costs time.
+SHLIBS_ALIAS='__fs_file_hash md5'

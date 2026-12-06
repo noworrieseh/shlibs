@@ -37,7 +37,10 @@ have it and the loader already needs it, so a default may keep its working value
 than in globals (ksh93, which lacks it, will need its own handling when it is supported). A shell-specific version, used only when it is faster or needs
 different syntax, is `name.<SHLIBS_SHELL_INT>` (`name.bash`, `name.zsh`). If an implementation works
 everywhere except zsh there are two files, `name` and `name.zsh`. A variant that would only repeat another
-one sources it (`name.zsh` contains `. "${SHLIBS_LIB}/lib/name.bash"`) instead of copying it. Use
+one starts from it (`name.zsh` contains `shlibs.base bash`; a variant that only changes some functions of the
+default starts with `shlibs.base`) instead of copying it. A file never sources another by a path: variants use
+`shlibs.base`, other code `shlibs.import`, and `shlibs.text`, `shlibs.path` and `shlibs.exists` answer what a
+file needs to know about the library (test/unit/shlibs/sourcing.test.sh enforces it). Use
 extension files, not per-shell subdirectories, and keep every variant defining the same function name
 (`__lib_func`) and behaving the same.
 
@@ -46,10 +49,10 @@ on the difference:
 
 | difference | where it goes |
 |---|---|
-| the file's whole approach needs a newer bash (associative arrays, namerefs: lib/data/map, the crypto libraries) | a guard at its top hands an older bash the portable default: `if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/data/map/get"; return; fi` |
+| the file's whole approach needs a newer bash (associative arrays, namerefs: lib/data/map, the crypto libraries) | a guard at its top hands an older bash the portable default: `if shlibs.bashbefore 4 3; then return 1; fi` (`shlibs.import` loads the default when the shell's file returns 1) |
 | one feature varies by version, same approach (`${x@a}` from 5.0, `exec {fd}<>` from 4.1, bash 3.2's `printf 'c` bug) | an `if shlibs.bashbefore ...; then ... else ... fi` in the file that defines the function one way or the other (`map/ismap.bash`, `net/tcp/open.bash`, `shlibs/printf.bash`) |
 
-Both run once, when the file is sourced, never per call. A zsh file that sources a `.bash` file passes
+Both run once, when the file is sourced, never per call. A zsh file that starts from a `.bash` file (`shlibs.base bash`) passes
 through the guard (`shlibs.bashbefore` is false outside bash). Files written before this rule use 4.3
 (the old bash 3 boundary) in their guard; lower it where the code needs less.
 
@@ -63,7 +66,7 @@ file.
 ## Layout
 
 ```
-shlibs              loader; sets SHLIBS_SHELL, SHLIBS_SHELL_INT, SHLIBS_LIB
+shlibs              loader; sets SHLIBS_SHELL, SHLIBS_SHELL_INT, SHLIBS_SRC (exported), SHLIBS_LIB
 curl wget           symbolic links to shlibs: run under those names it is cmd.curl / cmd.wget
                     (`./curl --tls shell URL` is the shell TLS engine end to end)
 bash.init zsh.init  per-shell setup
@@ -151,11 +154,12 @@ shlibs.import array path str.trim     # a whole library, or one module
   exists for code parsed after the import. A library that calls another module's
   alias inside a function must import that module first (this was the cause of the
   fs.path.basename and shlibs.register bugs).
-- `SHLIBS_LIB` is hard-coded in `shlibs` to `$HOME/Projects/shlibs/lib`, so tests and
-  scripts always use that tree, not the directory they were started from. A copy of the tree anywhere
-  else (a sandbox, a container, a mounted folder) cannot run `shlibs`, `./curl` or `test/run.sh`: they
-  fail with `lib/shlibs/import: No such file or directory`. Run those on the machine that has the tree
-  at that path. A single implementation file can still be exercised elsewhere, without the loader:
+- `SHLIBS_LIB` is the `lib` directory next to the `shlibs` script (or the `SHLIBS_LIB` the caller set), so a
+  copy of the tree (a worktree, a checkout in `/tmp`, a container) runs its own library. bash and zsh find the
+  script themselves; dash cannot tell where a sourced file is, so a dash script that sources `shlibs` sets
+  `SHLIBS_SRC` first (the test harness does), and a child process has it from its parent (the loader exports
+  it). With neither, `$HOME/Projects/shlibs` is the last resort. A single implementation file can also be
+  exercised without the loader:
 
   ```sh
   shlibs.bashbefore() { return 1; }; shlibs.import() { :; }       # stand-ins for the loader
@@ -285,6 +289,7 @@ test/run.sh -X shlibs.export -X cmd   # leave out what a selector matches (repea
 test/run.sh -v              # list each test with measured performance;  -x  list expected failures and skips
 test/run.sh -p 4            # multiply every performance budget by 4 (slow machine); -p 0 skips them
 test/run.sh -P              # do not run the performance tests at all (reported as skipped)
+test/run.sh -L 3            # the host is busy above a 1-minute load of 3 (default: half the CPUs; -L off: never)
 test/run.sh -j 1            # one test file at a time (default: one per CPU; a perf test that fails in parallel is rerun alone)
 test/run.sh -b map          # benchmark lib/data/map against native associative arrays (test/bench)
 test/orphans.sh [-k]        # list (-k: stop) test processes an earlier run left behind
@@ -418,6 +423,13 @@ test_perf() {
   budget with a `case $TEST_SHELL` and say why in a comment. When a function gets faster, lower its budget.
 - `TEST_PERF_SCALE` (`run.sh -p`) multiplies every budget: use it on slow hardware (a G5) rather than
   raising budgets in the tests.
+- The host is shared, so a timing result only counts when nothing else is loading it. Before any job
+  starts, `run.sh` reads the 1-minute load average; above half the CPUs (`-L MAX`, `TEST_BUSY_LOAD`) the
+  `test_perf*` tests, and the tests that call `skip_if_busy REASON` (any test whose result depends on
+  time, such as the ones through the `connect_proxy` fixture, which closes a tunnel idle for 15 s), are
+  reported as skipped with the load, and the log records the load at the start and the end. Do not
+  pass `-L off` to get a result on a busy host, and never put load on the host to test with without
+  asking first.
 - Clock: `time.now` (`lib/time/now*`): `$EPOCHREALTIME` in bash 5+, `zsh/datetime` in zsh, perl's
   `Time::HiRes` elsewhere (one process per reading). Without a sub-second clock the perf tests are skipped.
 

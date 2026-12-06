@@ -270,10 +270,11 @@ A module is one public function, `lib.func`, in `lib/<lib>/<func>`.
   - Add `func.bash` or `func.zsh` only when a shell can do the job faster or needs other syntax.
   - Every bash loads `func.bash`, from 3.2 on. If its code needs a newer bash, start it with a guard
     that hands an older one the default:
-    `if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/lib/func"; return; fi`. If only one detail
+    `if shlibs.bashbefore 4 3; then return 1; fi` (`shlibs.import` then loads the default). If only one detail
     differs, branch on `shlibs.bashbefore` where the function is defined.
-  - A variant that would repeat another one sources it (`. "${SHLIBS_LIB}/lib/func.bash"`) instead of
-    copying it.
+  - A variant that would repeat another one starts from it (`shlibs.base bash`) instead of copying it; one
+    that changes only some functions of the default starts with `shlibs.base`. Never source a file by its
+    path.
   - Every variant defines the same function, `__lib_func`, and behaves the same.
 - **Header:** start with a usage comment that says what the function does, its arguments and output
   variable, each status, and how each variant works:

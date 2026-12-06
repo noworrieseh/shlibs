@@ -71,7 +71,7 @@ namerefs (`local -n`), `[[ ]]`, `printf -v`, `${x@a}`, `${x,,}`/`${x^^}`, proces
 Version-dependent features are handled at source time, not per call:
 
 - A file whose whole approach needs bash 4.3+ (for example `lib/data/map`, the fast crypto) starts
-  with `if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/.../default"; return; fi`.
+  with `if shlibs.bashbefore 4 3; then return 1; fi` (the loader then uses the default).
 - A file with one version-varying feature uses an `if shlibs.bashbefore ...` inside the file
   (`map/ismap.bash`, `net/tcp/open.bash`, `shlibs/printf.bash`).
 
@@ -433,11 +433,13 @@ Not dash issues, listed here so they are in one place; the tests mark them `xfai
 - `shlibs.register` is defined before `shlibs.hasmodule` is imported in `shlibs/__init__`, so the alias
   it uses does not exist yet (`test_existing_name_is_refused`, `test_registers_a_new_name`).
 
-### The loader hardcodes the library path
+### The loader finds its library next to itself
 
-`./shlibs` sets `SHLIBS_LIB="$HOME/Projects/shlibs/lib"`, so a copy of the repository (a worktree, a
-checkout in `/tmp`, a backup) loads the live library under `~/Projects/shlibs` rather than its own,
-silently. Not dash-specific.
+`shlibs` sets `SHLIBS_SRC` (itself, absolute, links resolved) and `SHLIBS_LIB` (the `lib` beside it, unless the
+caller already set one). bash and zsh know where a sourced file is; dash does not (its `$0` is the caller's),
+so a dash script that sources `shlibs` must set `SHLIBS_SRC` first, as the test harness does, or `SHLIBS_LIB`.
+Without either, `$HOME/Projects/shlibs` is used, silently. A child process gets `SHLIBS_SRC` exported, so it
+can start shlibs with `. "$SHLIBS_SRC"` (lib/ext/tool/gnutls/_client does).
 
 ## Testing
 

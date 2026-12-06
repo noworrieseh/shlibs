@@ -21,12 +21,9 @@
 shlibs.import cmd._helpers
 shlibs.import docopt docopt.validation data.map.local data.map.undeclare data.map.istrue data.map.get data.map.equals
 shlibs.import data.array.local data.array.undeclare
-shlibs.import io.fd.open io.fd.close io.fd.read io.each
-shlibs.import fs.stream.open fs.stream.read fs.stream.close
-shlibs.import crypto.hash.sha1.init crypto.hash.sha1.update crypto.hash.sha1.final
-shlibs.import crypto.hash.sha256.init crypto.hash.sha256.update crypto.hash.sha256.final
-shlibs.import crypto.hash.sha384.init crypto.hash.sha384.update crypto.hash.sha384.final
-shlibs.import data.bytes.tohex
+shlibs.import io.fd.open io.fd.close
+shlibs.import fs.file.sha1 fs.file.sha256 fs.file.sha384
+shlibs.import data.bytes.tohex str.lower
 
 # cmd.shasum [--var VAR] [-a ALGO] [-b | -t] [-c] [--tag] [-q] [-s] [-w] [--strict] [--ignore-missing] [FILE...]
 #
@@ -67,20 +64,15 @@ __cmd_shasum_err() {
     printf 'cmd.shasum: %s\n' "$*" >&2
 }
 
-# __cmd_shasum_one PATH ALG HEXVAR   hash one PATH (- for stdin) with algorithm ALG (1, 256 or 384) and
-# put the hex digest in HEXVAR.  Status 0 ok; 1 PATH cannot be read, with the reason in
-# __cmd_shasum_ferr (the caller prints it, or not); 2 a bad argument.
+# __cmd_shasum_one PATH ALG HEXVAR   hash one PATH (- for stdin) with algorithm ALG (1, 256 or 384), by
+# fs.file.sha1, .sha256 or .sha384, and put the hex digest in HEXVAR.  Status 0 ok; 1 PATH cannot be
+# read, with the reason in __cmd_shasum_ferr (the caller prints it, or not); 2 a bad argument.
 __cmd_shasum_one() {
-    local __csh_path=$1 __csh_alg=$2 __csh_hexvar=$3 __csh_st __csh_h __csh_rc __csh_upd
+    local __csh_path=$1 __csh_alg=$2 __csh_hexvar=$3 __csh_rc
     __cmd_shasum_ferr=
     [ -n "$__csh_hexvar" ] || return 2
     shlibs.isvarname "$__csh_hexvar" || return 2
-    case $__csh_alg in
-        1)   __csh_upd=crypto.hash.sha1.update ;;
-        256) __csh_upd=crypto.hash.sha256.update ;;
-        384) __csh_upd=crypto.hash.sha384.update ;;
-        *)   return 2 ;;
-    esac
+    case $__csh_alg in 1|256|384) ;; *) return 2 ;; esac
     if [ "$__csh_path" != - ]; then
         if [ -d "$__csh_path" ]; then
             __cmd_shasum_ferr='Is a directory'
@@ -97,33 +89,22 @@ __cmd_shasum_one() {
     fi
     data.array.local __csh_dig
     case $__csh_alg in
-        1)   crypto.hash.sha1.init __csh_st ;;
-        256) crypto.hash.sha256.init __csh_st ;;
-        384) crypto.hash.sha384.init __csh_st ;;
+        1)   fs.file.sha1 "$__csh_path" __csh_dig ;;
+        256) fs.file.sha256 "$__csh_path" __csh_dig ;;
+        384) fs.file.sha384 "$__csh_path" __csh_dig ;;
     esac
-    if [ "$__csh_path" = - ]; then
-        io.each io.fd.read 0 8192 "$__csh_upd" __csh_st
-        __csh_rc=$?
-    else
-        if ! fs.stream.open __csh_h "$__csh_path"; then
-            data.array.undeclare __csh_dig 2>/dev/null
-            __cmd_shasum_ferr='Permission denied'
-            return 1
-        fi
-        io.each fs.stream.read __csh_h 8192 "$__csh_upd" __csh_st
-        __csh_rc=$?
-        fs.stream.close __csh_h
-    fi
+    __csh_rc=$?
     if [ "$__csh_rc" -ne 0 ]; then
         data.array.undeclare __csh_dig 2>/dev/null
-        __cmd_shasum_ferr='Input/output error'
+        # for a file, 1 is that it cannot be opened (the checks above passed, so a device or a FIFO, or a
+        # file that went away): the message it always had; anything else is the read failing
+        if [ "$__csh_path" != - ] && [ "$__csh_rc" -eq 1 ]; then
+            __cmd_shasum_ferr='Permission denied'
+        else
+            __cmd_shasum_ferr='Input/output error'
+        fi
         return 1
     fi
-    case $__csh_alg in
-        1)   crypto.hash.sha1.final __csh_st __csh_dig ;;
-        256) crypto.hash.sha256.final __csh_st __csh_dig ;;
-        384) crypto.hash.sha384.final __csh_st __csh_dig ;;
-    esac
     data.bytes.tohex __csh_dig "$__csh_hexvar"
     __csh_rc=$?
     data.array.undeclare __csh_dig 2>/dev/null
@@ -338,7 +319,7 @@ __cmd_shasum_checkfd() {
         if __cmd_shasum_one "$__css_cpath" "$__css_calg" __css_got; then
             __css_nver=$((__css_nver + 1))
             case $__css_want in
-                *[A-F]*) __css_wl=$(printf '%s' "$__css_want" | tr 'ABCDEF' 'abcdef') ;;
+                *[A-F]*) str.lower "$__css_want" __css_wl ;;
                 *) __css_wl=$__css_want ;;
             esac
             if [ "$__css_got" = "$__css_wl" ]; then

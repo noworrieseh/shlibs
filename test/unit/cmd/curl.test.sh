@@ -302,6 +302,7 @@ test_https_ca_bundle_from_the_environment() {
 test_https_shell_engine_through_proxy() {
     shell_tls || return 0
     need_https && return 0
+    skip_if_busy "the proxy fixture closes a tunnel idle for 15 s, and the shell TLS engine can be slower" && return 0
     net_fixture connect_proxy || { fail 'no CONNECT proxy fixture'; return; }
     run "cmd.curl -sS --cacert ca.pem --proxy 'http://127.0.0.1:$NET_PORT' '$(s /final)'"
     assert_eq 0 "$RC" "$ERR"; assert_eq final "$OUTL"

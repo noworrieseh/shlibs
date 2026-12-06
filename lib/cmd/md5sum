@@ -20,7 +20,7 @@ shlibs.import cmd._helpers
 shlibs.import docopt docopt.validation data.map.local data.map.undeclare data.map.istrue data.map.get
 shlibs.import data.array.local data.array.undeclare
 shlibs.import io.fd.open io.fd.close
-shlibs.import fs.file.md5 data.bytes.tohex
+shlibs.import fs.file.md5 data.bytes.tohex str.lower
 
 docopt.read -m cmd.md5sum __cmd_md5sum_doc
 
@@ -147,7 +147,7 @@ __cmd_md5sum_checkfd() {
             continue
         fi
         if __cmd_md5sum_one "$__cm5_cpath" __cm5_got; then
-            __cm5_wl=$(printf '%s' "$__cm5_want" | tr 'ABCDEF' 'abcdef')
+            str.lower "$__cm5_want" __cm5_wl
             if [ "$__cm5_got" = "$__cm5_wl" ]; then
                 if [ -z "$__cmd_md5sum_quiet" ] && [ -z "$__cmd_md5sum_status" ]; then
                     __cmd_md5sum_emitline "$__cm5_cpath: OK"

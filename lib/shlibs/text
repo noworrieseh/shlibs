@@ -19,7 +19,10 @@ __shlibs_text() {
 '
     __shlibs_name_path "$1" __st_rel || return 2
     # a bundle carries its files as text and has no library on disk
-    if shlibs.bundled "$SHLIBS_LIB/$__st_rel" __st_t || shlibs.bundled "$SHLIBS_LIB/$__st_rel/__init__" __st_t; then
+    __shlibs_store_path "$__st_rel"
+    if shlibs.bundled "$__shlibs_store_p" __st_t; then
+        :
+    elif __shlibs_store_path "$__st_rel/__init__" && shlibs.bundled "$__shlibs_store_p" __st_t; then
         :
     else
         __shlibs_file "$1" __st_f || return 1

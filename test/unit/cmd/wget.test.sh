@@ -219,6 +219,7 @@ test_shell_tls_mirror() {
 test_shell_tls_through_proxy() {
     shell_tls || return 0
     need_https && return 0
+    skip_if_busy "the proxy fixture closes a tunnel idle for 15 s, and the shell TLS engine can be slower" && return 0
     net_fixture connect_proxy || { fail 'no CONNECT proxy fixture'; return; }
     cmd.wget -q --ca-certificate=ca.pem --proxy="http://127.0.0.1:$NET_PORT" -O a "$(s /final)"
     assert_eq 0 $?

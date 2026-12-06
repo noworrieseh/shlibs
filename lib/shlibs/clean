@@ -8,10 +8,11 @@
 # Status 0; 2 when SHLIBS_LIB is empty or the root directory (nothing is deleted); 3 when the files
 # could not be deleted.
 __shlibs_clean() {
-    case ${SHLIBS_LIB-} in
+    __shlibs_store_root
+    case $__shlibs_store_p in
         ''|/) return 2 ;;
     esac
-    [ -e "$SHLIBS_LIB" ] || return 0
+    [ -e "$__shlibs_store_p" ] || return 0
     shlibs.import ext.fs.remove || return 3
-    __ext_fs_remove -r "$SHLIBS_LIB" || return 3
+    __ext_fs_remove -r "$__shlibs_store_p" || return 3
 }

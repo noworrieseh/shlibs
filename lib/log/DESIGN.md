@@ -171,8 +171,10 @@ built from and parses again when they differ, so a change is seen on the next ca
    case (`log.debug` with no debugging asked for) and costs one `local` (the saved `$?`) and two `case`s,
    however many loggers there are.
 2. Otherwise `__log_at` finds the caller: `FUNCNAME[2]` in bash, `funcstack[3]` in zsh (caller ->
-   `__log_<level>` -> `__log_at`). Code outside a function (a library's `__init__`) is named by its file,
-   relative to `SHLIBS_LIB`, and matched as the library itself (`net/tls/__init__` is `__net_tls`).
+   `__log_<level>` -> `__log_at`). Code outside a function (a library's `__init__`) is named by the file the loader is
+   sourcing, `SHLIBS_MODULE_FILE` (relative to the library: `net/tls/__init__`), and matched as the library
+   itself (`__net_tls`); a file sourced any other way is shown as the shell reports it and has no rules. Whether
+   a rule names a library or a function is asked of `shlibs.exists`.
 3. `__log_dispatch` asks each logger for its level for that caller (`__log_lvl_for`): the bash and zsh
    files cache it in `__log_c<gen>_<I><caller>`, set the first time that caller logs since the last
    parse (`__log_levelof` walks the rules); `__log_gen` counts parses, so a new `SHLIBS_LOG` starts a

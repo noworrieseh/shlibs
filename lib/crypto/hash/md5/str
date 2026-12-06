@@ -1,0 +1,17 @@
+shlibs.import data.array.local data.bytes.fromstr data.bytes.tohex
+shlibs.import crypto.hash.md5.bytes
+
+# crypto.hash.md5.str STRING [OUTVAR]   the MD5 digest (RFC 1321) of the bytes of STRING (UTF-8 text gives
+# its bytes: data.bytes.fromstr reads it in the C locale) as 32 lower-case hex digits, in OUTVAR or
+# printed with a newline.  Status 0; 2 for a bad argument count or a bad OUTVAR.
+#
+# Every shell: data.bytes.fromstr, crypto.hash.md5.bytes, data.bytes.tohex, on two working arrays that
+# belong to the call.  For old formats and checksums only: MD5 is broken as a cryptographic hash.
+__crypto_hash_md5_str() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
+    data.array.local __chms_in __chms_out
+    data.bytes.fromstr "$1" __chms_in || return 2
+    crypto.hash.md5.bytes __chms_in __chms_out || return 2
+    data.bytes.tohex __chms_out "${2:-}"
+}

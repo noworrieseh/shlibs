@@ -1,0 +1,58 @@
+shlibs.import data.array.isarray data.array.map
+shlibs.import io.fd.open io.fd.close io.fd.read io.each
+
+# fs.file.hash ALGO FILE OUTARRAY   the digest of FILE by the incremental hash crypto.hash.ALGO (md5,
+# sha1, sha256, sha384: whatever has crypto.hash.ALGO.init, .update and .final) into the byte array
+# OUTARRAY (a data.array, replaced).  FILE is a regular file (a symlink to one is followed), or - for
+# standard input.  It is read 8 KB at a time on a descriptor (io.fd.open and io.each io.fd.read), so
+# memory stays one chunk whatever the size.
+#
+# The caller imports the hash's three functions (fs.file.md5, .sha1, .sha256 and .sha384 are this
+# function with ALGO filled in, and import them): this file does not, because a computed import cannot
+# be followed by shlibs.export.  The functions are called by name (data.array.map's rule: the public
+# name crypto.hash.ALGO.init is the function __crypto_hash_ALGO_init).
+#
+# Status 0; 1 when FILE is not a readable regular file (missing, a directory, a FIFO or device, no
+# permission) or, for -, when standard input cannot be read; 2 for the wrong number of arguments, an
+# ALGO that is not lower-case letters and digits or whose three functions are not loaded, or a bad
+# OUTARRAY; 3 when the descriptor's reader reports that the file failed in the middle (OUTARRAY is left
+# alone).  A regular file that shrinks or is truncated while it is read ends early and is hashed as far
+# as it went, and one that grows is hashed to its end at the time: neither is noticed.  The check for a
+# regular file is there because io.fd.open only tests that FILE is readable, which a directory is: it
+# is refused here, so that it can never be hashed as if it were an empty file.
+#
+# Pure shell, so slow: the speed is the hash's, which is shell arithmetic on every block.  This makes
+# large files possible, not fast: use sha256sum or shasum where there is one.
+# Every shell.
+__fs_file_hash() {
+    [ $# -eq 3 ] || return 2
+    case $1 in ''|*[!0123456789abcdefghijklmnopqrstuvwxyz]*) return 2 ;; esac
+    shlibs.isvarname "$3" || return 2
+    data.array.isarray "$3" || return 2
+    local __ffh_i __ffh_u __ffh_f __ffh_st __ffh_fd __ffh_rc
+    __data_array_map_func "crypto.hash.$1.init" || return 2
+    __ffh_i=$__data_array_map_f
+    __data_array_map_func "crypto.hash.$1.update" || return 2
+    __ffh_u=$__data_array_map_f
+    __data_array_map_func "crypto.hash.$1.final" || return 2
+    __ffh_f=$__data_array_map_f
+    command -v "$__ffh_i" >/dev/null 2>&1 && command -v "$__ffh_u" >/dev/null 2>&1 &&
+        command -v "$__ffh_f" >/dev/null 2>&1 || return 2
+    if [ "$2" = - ]; then
+        "$__ffh_i" __ffh_st || return 2
+        io.each io.fd.read 0 8192 "$__ffh_u" __ffh_st || return 1
+    else
+        [ -f "$2" ] || return 1
+        io.fd.open __ffh_fd r "$2" || return 1
+        "$__ffh_i" __ffh_st || { io.fd.close "$__ffh_fd"; return 2; }
+        io.each io.fd.read "$__ffh_fd" 8192 "$__ffh_u" __ffh_st
+        __ffh_rc=$?
+        io.fd.close "$__ffh_fd"
+        case $__ffh_rc in
+            0) ;;
+            3) return 3 ;;
+            *) return 2 ;;
+        esac
+    fi
+    "$__ffh_f" __ffh_st "$3"
+}

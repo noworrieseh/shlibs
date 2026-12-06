@@ -1,0 +1,17 @@
+shlibs.import data.array.local data.bytes.fromstr data.bytes.tohex
+shlibs.import crypto.hash.sha384.bytes
+
+# crypto.hash.sha384.str STRING [OUTVAR]   the SHA-384 digest (FIPS 180-4) of the bytes of STRING (UTF-8
+# text gives its bytes: data.bytes.fromstr reads it in the C locale) as 96 lower-case hex digits, in
+# OUTVAR or printed with a newline.  Status 0; 2 for a bad argument count or a bad OUTVAR.
+#
+# Every shell: data.bytes.fromstr, crypto.hash.sha384.bytes, data.bytes.tohex, on two working arrays
+# that belong to the call.
+__crypto_hash_sha384_str() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
+    data.array.local __chs3s_in __chs3s_out
+    data.bytes.fromstr "$1" __chs3s_in || return 2
+    crypto.hash.sha384.bytes __chs3s_in __chs3s_out || return 2
+    data.bytes.tohex __chs3s_out "${2:-}"
+}

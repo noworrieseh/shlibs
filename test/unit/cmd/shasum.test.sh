@@ -294,7 +294,9 @@ test_perf() {
     case $TEST_SHELL in
         sh) _budget=150000 _n=5 ;;
         bash3) _budget=50000 _n=10 ;;
-        *) _budget=25000 _n=20 ;;
+        bash) _budget=50000 _n=20 ;;     # measured 28 ms (shasum) and 25 ms (md5sum): the digest of a file reads it
+                                        # through io.each, whose last call (finding the end) forks a dd | od
+        *) _budget=25000 _n=20 ;;        # zsh: measured 7 ms, its read is a builtin
     esac
     assert_perf "$_budget" "$_n" "cmd.shasum --var _v a.txt"
 }

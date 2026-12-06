@@ -1,18 +1,31 @@
 
+
 # shlibs.list [OUTVAR]   the libraries the library holds
 #
-# The top-level directories of the library, one name per line: data, str, net, ...  Printed one per
-# line, or stored in OUTVAR as the same lines without the last newline.  Status 0; 2 for a bad OUTVAR.
+# The top-level directories of the library root and then of each directory in SHLIBS_SOURCES, one name per
+# line, each once: data, str, net, ...  Printed one per line, or stored in OUTVAR as the same lines without
+# the last newline.  Status 0; 2 for a bad OUTVAR.
 __shlibs_list() {
     [ -z "${1-}" ] || shlibs.isvarname "$1" || return 2
     local __sl_d __sl_t= __sl_nl='
-'
+' __sl_r= __sl_root=
     # zsh stops at a glob that matches nothing, and a library may have no subdirectory
     [ -z "${ZSH_VERSION-}" ] || setopt localoptions nonomatch
-    for __sl_d in "${SHLIBS_LIB}"/*/; do
-        [ -d "$__sl_d" ] || continue
-        __sl_d=${__sl_d%/}
-        __sl_t=$__sl_t${__sl_d##*/}$__sl_nl
+    __shlibs_store_dirs_parse
+    __shlibs_store_root
+    __sl_r=$__shlibs_store_p$__sl_nl$__shlibs_store_dirs
+    while [ -n "$__sl_r" ]; do
+        __sl_root=${__sl_r%%"$__sl_nl"*}
+        __sl_r=${__sl_r#*"$__sl_nl"}
+        for __sl_d in "$__sl_root"/*/; do
+            [ -d "$__sl_d" ] || continue
+            __sl_d=${__sl_d%/}
+            __sl_d=${__sl_d##*/}
+            case "$__sl_nl$__sl_t" in
+                *"$__sl_nl$__sl_d$__sl_nl"*) continue ;;
+            esac
+            __sl_t=$__sl_t$__sl_d$__sl_nl
+        done
     done
     if [ -n "${1-}" ]; then
         shlibs.retvar "$1" "${__sl_t%"$__sl_nl"}"

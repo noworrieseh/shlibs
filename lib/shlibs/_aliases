@@ -49,7 +49,8 @@ __shlibs_aliases_path() {
             *) __sap_p=$__sap_p$__sap_r; break ;;
         esac
     done
-    eval "$2=\$SHLIBS_LIB/\$__sap_p/__aliases__"
+    __shlibs_store_path "$__sap_p/__aliases__"
+    eval "$2=\$__shlibs_store_p"
 }
 
 # __shlibs_aliases_sub TEXT VAR VALUE OUT   TEXT with every {VAR} replaced by VALUE

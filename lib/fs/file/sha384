@@ -1,0 +1,8 @@
+shlibs.import fs.file.hash
+shlibs.import crypto.hash.sha384.init crypto.hash.sha384.update crypto.hash.sha384.final
+
+# fs.file.sha384 FILE OUTARRAY   the SHA-384 digest (48 bytes) of FILE, or of standard input for -, into
+# the byte array OUTARRAY.  fs.file.hash with sha384 filled in: see there for the statuses and for how a
+# file is read.  data.bytes.tohex turns the digest into hex.  Not in fs.file's __init__: importing the
+# hash costs time.
+SHLIBS_ALIAS='__fs_file_hash sha384'

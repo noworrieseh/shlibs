@@ -1,32 +1,8 @@
-shlibs.import data.array.isarray
-shlibs.import fs.stream.open fs.stream.read fs.stream.close io.each
+shlibs.import fs.file.hash
 shlibs.import crypto.hash.sha256.init crypto.hash.sha256.update crypto.hash.sha256.final
 
-# fs.file.sha256 FILE OUTARRAY   the SHA-256 digest of the regular file FILE (32 bytes) into the byte
-# array OUTARRAY (a data.array, replaced), read 8 KB at a time so that memory stays one chunk whatever
-# the size: fs.stream.read, io.each and the incremental crypto.hash.sha256.update.  Status 0; 1 when FILE
-# cannot be opened as a regular file; 2 for a bad OUTARRAY; 3 when FILE shrank or went away while it was
-# read (OUTARRAY is left alone: the digest would be of something that never existed).  Bytes appended
-# after the start are not hashed (fs.stream reads the size it saw at open).
-#
-# Pure shell, so slow: about 64 KB/s in bash and 170 KB/s in zsh on an M-series Mac (1 MB: 16 s and
-# 6 s).  This makes large files possible, not fast; use sha256sum where there is one.  IO.md section 6.
-#
-# Every shell; the speed is the hash's (crypto.hash.sha256.bytes in each shell).
-__fs_file_sha256() {
-    [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$2" || return 2
-    data.array.isarray "$2" || return 2
-    local __ffs_h __ffs_st __ffs_rc
-    fs.stream.open __ffs_h "$1" || return 1
-    crypto.hash.sha256.init __ffs_st
-    io.each fs.stream.read __ffs_h 8192 crypto.hash.sha256.update __ffs_st
-    __ffs_rc=$?
-    fs.stream.close __ffs_h
-    case $__ffs_rc in
-        0) ;;
-        3) return 3 ;;
-        *) return 2 ;;
-    esac
-    crypto.hash.sha256.final __ffs_st "$2"
-}
+# fs.file.sha256 FILE OUTARRAY   the SHA-256 digest (32 bytes) of FILE, or of standard input for -, into
+# the byte array OUTARRAY.  fs.file.hash with sha256 filled in: see there for the statuses and for how a
+# file is read.  data.bytes.tohex turns the digest into hex.  Not in fs.file's __init__: importing the
+# hash costs time.
+SHLIBS_ALIAS='__fs_file_hash sha256'

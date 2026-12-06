@@ -2,8 +2,8 @@
 # shlibs.exists NAME [KINDVAR]   does the library hold NAME, and as what?
 #
 # NAME is a dotted name as shlibs.import takes it: a package (net.tls, a directory of the library) or a
-# module (str.sub, a file) in any variant (FUNC, FUNC.sh, FUNC.bash, FUNC.zsh), in the library or in
-# its deprecated area.  A module that only has a variant for another shell counts: this asks what the
+# module (str.sub, a file) in any variant (FUNC, FUNC.sh, FUNC.bash, FUNC.zsh), in the library, in a
+# directory of SHLIBS_SOURCES or in the deprecated area of either.  A module that only has a variant for another shell counts: this asks what the
 # library holds, not what this shell would load.
 # Status 0 when it holds NAME; KINDVAR then has package or module.  1 when it does not (KINDVAR is set
 # empty).  2 for a name that is not a dotted name (letters, digits, _ and single dots) or a bad KINDVAR.
@@ -11,6 +11,100 @@
 # The one question code outside the loader may ask about what the library holds, so that it need not
 # look at the library's files itself.  Loaded by the bootstrap (lib/log asks it), so it needs nothing
 # else: no shlibs.isvarname, no shlibs.retvar.
+
+# The loader's seam to where the library is stored: import, install, _aliases, exists, text, path, list,
+# remove and clean reach the library only through the functions below (and _bundle and export, which stand
+# in for the library in a bundle, still use SHLIBS_LIB).  A library that comes from another source than a
+# directory changes these, not the callers.  They are small and run on every import, so each sets a
+# variable instead of printing.
+#
+# The library has a root, SHLIBS_LIB: install puts what it fetches there, and remove and clean work on it
+# and on nothing else.  It also reads in place the directories SHLIBS_SOURCES lists, one entry per line (an
+# http entry is not a directory: install fetches it into the root, which is its cache).  A package or module
+# is taken whole from the first root that holds any file of it, in any variant: the root first, then the
+# directories in the order listed.  So the variants of one module never come from two roots, and a package
+# may be split between roots, module by module.  With no directory in SHLIBS_SOURCES nothing is looked up
+# beyond the root.
+#
+#   __shlibs_store_path REL   sets __shlibs_store_p to REL's place in the first root that holds it (the
+#                             root's, when none does); REL empty is the root with a closing /
+#   __shlibs_store_local REL  the same in the root only: for what is written or deleted
+#   __shlibs_store_root       sets __shlibs_store_p to the root, without a closing /
+#   __shlibs_store_name PATH  sets __shlibs_store_p to PATH named relative to its root (str/sub.bash), the
+#                             inverse of __shlibs_store_path; a path outside every root is left as it is
+#   __shlibs_store_dirs_parse sets __shlibs_store_dirs to the directories of SHLIBS_SOURCES, each ended by a
+#                             newline, none when there are none; parsed again only when SHLIBS_SOURCES or
+#                             SHLIBS_LIB changed
+__shlibs_store_nl='
+'
+
+# status 0 when the root P (a path without a suffix) holds a package or a module, in any variant
+__shlibs_store_holds() {
+    [ -d "$1" ] || [ -f "$1" ] || [ -f "$1.${SHLIBS_SHELL_INT}" ] || [ -f "$1.bash" ] || [ -f "$1.zsh" ] || [ -f "$1.sh" ]
+}
+
+__shlibs_store_dirs_parse() {
+    local __sd_k=${SHLIBS_LIB}${__shlibs_store_nl}${SHLIBS_SOURCES-} __sd_d=
+    [ "$__sd_k" != "${__shlibs_store_key-}" ] || return 0
+    __shlibs_store_dirs=
+    while IFS= read -r __sd_d || [ -n "$__sd_d" ]; do
+        __sd_d=${__sd_d%/}
+        case $__sd_d in
+            ''|http*|"${SHLIBS_LIB}") ;;
+            *) __shlibs_store_dirs=$__shlibs_store_dirs$__sd_d$__shlibs_store_nl ;;
+        esac
+    done <<__SHLIBS_STORE_EOF__
+${SHLIBS_SOURCES-}
+__SHLIBS_STORE_EOF__
+    __shlibs_store_key=$__sd_k
+}
+
+__shlibs_store_path() {
+    __shlibs_store_p=${SHLIBS_LIB}/$1
+    [ -n "${SHLIBS_SOURCES-}" ] || return 0
+    __shlibs_store_dirs_parse
+    [ -n "$__shlibs_store_dirs" ] || return 0
+    __shlibs_store_holds "$__shlibs_store_p" && return 0
+    local __ss_r=$__shlibs_store_dirs __ss_d=
+    while [ -n "$__ss_r" ]; do
+        __ss_d=${__ss_r%%"$__shlibs_store_nl"*}
+        __ss_r=${__ss_r#*"$__shlibs_store_nl"}
+        if __shlibs_store_holds "$__ss_d/$1"; then
+            __shlibs_store_p=$__ss_d/$1
+            return 0
+        fi
+    done
+    return 0
+}
+__shlibs_store_local() {
+    __shlibs_store_p=${SHLIBS_LIB}/$1
+}
+__shlibs_store_root() {
+    __shlibs_store_p=${SHLIBS_LIB}
+}
+__shlibs_store_name() {
+    case $1 in
+        "${SHLIBS_LIB}"/*)
+            __shlibs_store_p=${1#"${SHLIBS_LIB}"/}
+            return 0
+            ;;
+    esac
+    if [ -n "${SHLIBS_SOURCES-}" ]; then
+        __shlibs_store_dirs_parse
+        local __sn_r=$__shlibs_store_dirs __sn_d=
+        while [ -n "$__sn_r" ]; do
+            __sn_d=${__sn_r%%"$__shlibs_store_nl"*}
+            __sn_r=${__sn_r#*"$__shlibs_store_nl"}
+            case $1 in
+                "$__sn_d"/*)
+                    __shlibs_store_p=${1#"$__sn_d"/}
+                    return 0
+                    ;;
+            esac
+        done
+    fi
+    __shlibs_store_p=$1
+}
 
 # __shlibs_name_path NAME VAR   NAME as a path below the library: net.tls is net/tls.  Status 1 when
 # NAME is not a dotted name.
@@ -26,19 +120,26 @@ __shlibs_name_path() {
     eval "$2=\$__snp_p"
 }
 
-# __shlibs_find NAME RELVAR KINDVAR   look NAME up: RELVAR gets its path below the library (the
+# __shlibs_find NAME RELVAR KINDVAR [local]   look NAME up: RELVAR gets its path below the library (the
 # deprecated area's included: deprecated/str/sub), KINDVAR package or module, both empty when there is
-# no such thing.  Status 0 found, 1 not found, 2 not a dotted name.
+# no such thing.  Status 0 found, 1 not found, 2 not a dotted name.  The root and the directories of
+# SHLIBS_SOURCES are searched; with `local`, the root only (what remove may delete).
 __shlibs_find() {
-    local __sf_rel __sf_pre __sf_s __sf_k=
+    local __sf_rel __sf_pre __sf_s __sf_k= __sf_p __sf_l=${4-}
     __shlibs_name_path "$1" __sf_rel || return 2
     for __sf_pre in '' deprecated/; do
-        if [ -d "${SHLIBS_LIB}/${__sf_pre}${__sf_rel}" ]; then
+        if [ -n "$__sf_l" ]; then
+            __shlibs_store_local "${__sf_pre}${__sf_rel}"
+        else
+            __shlibs_store_path "${__sf_pre}${__sf_rel}"
+        fi
+        __sf_p=$__shlibs_store_p
+        if [ -d "$__sf_p" ]; then
             __sf_k=package
             break
         fi
         for __sf_s in '' ".${SHLIBS_SHELL_INT}" .bash .zsh .sh; do
-            if [ -f "${SHLIBS_LIB}/${__sf_pre}${__sf_rel}${__sf_s}" ]; then
+            if [ -f "$__sf_p$__sf_s" ]; then
                 __sf_k=module
                 break 2
             fi
@@ -60,9 +161,13 @@ __shlibs_file() {
     __sfl_rc=$?
     [ "$__sfl_rc" -eq 0 ] || return "$__sfl_rc"
     case $__sfl_k in
-        package) __sfl_f=$SHLIBS_LIB/$__sfl_rel/__init__ ;;
+        package)
+            __shlibs_store_path "$__sfl_rel"
+            __sfl_f=$__shlibs_store_p/__init__
+            ;;
         *)
-            __sfl_f=$SHLIBS_LIB/$__sfl_rel
+            __shlibs_store_path "$__sfl_rel"
+            __sfl_f=$__shlibs_store_p
             [ -f "$__sfl_f" ] || __sfl_f=$__sfl_f.$SHLIBS_SHELL_INT
             ;;
     esac

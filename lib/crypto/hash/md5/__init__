@@ -1,7 +1,9 @@
-# MD5 (RFC 1321) on byte arrays: the one-shot crypto.hash.md5.bytes and the incremental
+# MD5 (RFC 1321) on byte arrays: the one-shot crypto.hash.md5.bytes, crypto.hash.md5.str (a string in,
+# hex out) and the incremental
 # crypto.hash.md5.init, .update, .final.  The layout and state format follow crypto.hash.sha256.
 
 shlibs.import crypto.hash.md5.bytes
+shlibs.import crypto.hash.md5.str
 shlibs.import crypto.hash.md5.init
 shlibs.import crypto.hash.md5.update
 shlibs.import crypto.hash.md5.final

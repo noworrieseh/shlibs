@@ -10,25 +10,31 @@ __shlibs_install() {
         esac
     done
 
-    if [ ! -e "${SHLIBS_LIB}" ]; then
-        shlibs.log "Create library folder ${SHLIBS_LIB}"
-        mkdir -p "${SHLIBS_LIB}"
+    local _root= _dst=
+    __shlibs_store_root
+    _root=$__shlibs_store_p
+    if [ ! -e "${_root}" ]; then
+        shlibs.log "Create library folder ${_root}"
+        mkdir -p "${_root}"
     fi
-    if [ -e "${SHLIBS_LIB}/${_pkgdir}" ]; then
+    __shlibs_store_path "${_pkgdir}"
+    _dst=$__shlibs_store_p
+    if [ -e "${_dst}" ]; then
     #    shlibs.log "Library already exists: ${_pkg}"
         return 0
     fi
     # deprecated libraries live under lib/deprecated but keep their old import names
-    if [ -e "${SHLIBS_LIB}/deprecated/${_pkgdir}" ]; then
+    __shlibs_store_path "deprecated/${_pkgdir}"
+    if [ -e "${__shlibs_store_p}" ]; then
         return 0
     fi
-    if [ ! -e "${SHLIBS_LIB}/${_pkgdir}" ]; then
+    if [ ! -e "${_dst}" ]; then
         while IFS=: read -r src || [ -n "$src" ]; do
             shlibs.log "CHECK $src"
             case "$src" in
                 http*)
                     wget --recursive --no-parent --no-host-directories \
-                        --cut-dirs=0 -P "${SHLIBS_LIB}" \
+                        --cut-dirs=0 -P "${_root}" \
                         ${src}/${_pkgdir}
                     if [ $? -eq 0 ]; then
                         shlibs.log "Found library ${_pkg}: ${src}"
@@ -36,11 +42,8 @@ __shlibs_install() {
                     fi
                     ;;
                 *)
-                    if [ -e "${src}/${_pkgdir}" ]; then
-                        shlibs.log "Found library ${_pkg}: ${src}"
-                        cp -a "${src}/${_pkgdir}" "${SHLIBS_LIB}/"
-                        return 0
-                    fi
+                    # a directory is read in place by the store functions (lib/shlibs/exists), never copied:
+                    # it was searched with the library before install was asked
                     ;;
             esac
         done <<SHLIBS_INSTALL_EOF

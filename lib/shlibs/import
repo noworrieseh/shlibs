@@ -21,7 +21,8 @@ __shlibs_import_register() {
     # like SHLIBS_ALIAS, so that the modules this file imports do not change what it sees.
     local __sir_mod=${SHLIBS_MODULE-} __sir_stem=${__shlibs_load_stem-} __sir_file=${SHLIBS_MODULE_FILE-}
     SHLIBS_MODULE=$LIBN
-    SHLIBS_MODULE_FILE=${FILE#"${SHLIBS_LIB}"/}
+    __shlibs_store_name "$FILE"
+    SHLIBS_MODULE_FILE=$__shlibs_store_p
     case $FILE in
         *".${SHLIBS_SHELL_INT}") __shlibs_load_stem=${FILE%".${SHLIBS_SHELL_INT}"} ;;
         *) __shlibs_load_stem=$FILE ;;
@@ -57,25 +58,6 @@ __shlibs_import_register() {
     #shlibs.log "Make FUNCTION ${LIBN}"
     #eval "${LIBN}() ${body}"
 
-}
-
-__shlibs_import_load() {
-    shlibs.log "Args $*"
-    local LIB=$1
-    local FN=$2
-    local FILE=$3
-    if ! shlibs.hasfunc "${FILE}" "${FN}"; then
-        shlibs.log "Missing ${FN} in ${FILE}"
-        unalias "${LIB}"
-        return 1
-    fi
-    shlibs.log "LOAD ${LIB}=${FN}"
-    . "${FILE}"
-    alias "${LIB}"="${FN}"
-    shift
-    shift
-    shift
-    ${FN} "$@"
 }
 
 __shlibs_import() {
@@ -125,8 +107,13 @@ __shlibs_import() {
 		# Deprecated libraries keep their old public names (math, data.float) but live under
 		# lib/deprecated.  Fall back there only when the normal path is absent, so no module can
 		# be shadowed by a deprecated one.
-		local LIBPATH="$SHLIBS_LIB/${LIBCHK}" LIBDEPRECATED="$SHLIBS_LIB/deprecated/${LIBCHK}"
+		# with values: zsh prints a `local` without one that is declared again (this is a loop body)
+		local LIBPATH= LIBDEPRECATED=
+		__shlibs_store_path "${LIBCHK}"
+		LIBPATH=$__shlibs_store_p
 		if [ ! -e "${LIBPATH}" ] && [ ! -e "${LIBPATH}.${SHLIBS_SHELL_INT}" ]; then
+		    __shlibs_store_path "deprecated/${LIBCHK}"
+		    LIBDEPRECATED=$__shlibs_store_p
 		    if [ -e "${LIBDEPRECATED}" ] || [ -e "${LIBDEPRECATED}.${SHLIBS_SHELL_INT}" ]; then
 		        LIBPATH=$LIBDEPRECATED
 		    fi
@@ -143,7 +130,8 @@ __shlibs_import() {
             if [ -e "${LIBPATH}/__init__" ]; then
 			    # the package is the module being loaded, for the log (see __shlibs_import_register)
 			    __sib_mod=${SHLIBS_MODULE-} __sib_file=${SHLIBS_MODULE_FILE-} __sib_stem=${__shlibs_load_stem-}
-			    SHLIBS_MODULE=$LIB SHLIBS_MODULE_FILE=${LIBPATH#"${SHLIBS_LIB}"/}/__init__ __shlibs_load_stem=
+			    __shlibs_store_name "$LIBPATH"
+			    SHLIBS_MODULE=$LIB SHLIBS_MODULE_FILE=$__shlibs_store_p/__init__ __shlibs_load_stem=
 			    . "${LIBPATH}/__init__"
 			    SHLIBS_MODULE=$__sib_mod SHLIBS_MODULE_FILE=$__sib_file __shlibs_load_stem=$__sib_stem
 			else

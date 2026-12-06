@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the shlibs unit tests in every configured shell.
 #
-#   test/run.sh [-o] [-s "SHELLS"] [-j JOBS] [-p SCALE] [-P] [-v] [-x] [-l] [-X SELECTOR]... [SELECTOR...]
+#   test/run.sh [-o] [-s "SHELLS"] [-j JOBS] [-p SCALE] [-P] [-L MAX] [-v] [-x] [-l] [-X SELECTOR]... [SELECTOR...]
 #   test/run.sh -b [-o] [-s "SHELLS"] [-j JOBS] [-X LIBRARY]... [LIBRARY...]
 #
 #   SELECTOR   a library (cmd), a module (data.map) or one function (data.map.get); default:
@@ -20,7 +20,13 @@
 #              $TEST_PERF_SCALE): 4 on a slow machine, 0 skips performance tests
 #   -P         do not run the performance tests (test_perf*) at all; they are reported as
 #              skipped (faster than -p 0, which still runs each test's setup)
-#   -v         list every test, not just failures, with measured performance
+#   -L MAX     the host is busy when its 1-minute load average is above MAX (default: half the
+#              CPUs, or $TEST_BUSY_LOAD; "off": never).  The load is read once, before any test
+#              starts (the run's own work would count afterwards).  On a busy host the performance
+#              tests and the tests that call skip_if_busy (their result depends on time) are
+#              reported as skipped, with the load: on a machine doing other work their failure
+#              would be expected and would say nothing about the code
+#   -v        list every test, not just failures, with measured performance
 #   -x         also list expected failures (xfail) and skips with their reasons
 #   -l         list the test files that would run, then exit
 #   -o         first stop the test processes an earlier run left behind (test/orphans.sh -k), and
@@ -29,7 +35,7 @@
 #              stopped too.  Without -o, run.sh touches no process but its own
 #
 # Every run (not -l) also writes a log, test/logs/YYYYMMDD-HHMMSS-PID.log, whatever the options:
-# how it was run (command line, start time, host, git commit, shells, jobs, files), each job's start
+# how it was run (command line, start time, host, its load, git commit, shells, jobs, files), each job's start
 # and end as it happens, and every result with its detail as -v -x would show it, then the summary,
 # the end time and the exit status.  A job's "start" line names its output file, which grows test by
 # test while it runs ("@@ RUN name" marks the test in progress), so a run that seems stuck can be
@@ -47,20 +53,21 @@ T0=$SECONDS ARGV=""
 [ $# -gt 0 ] && ARGV=$(printf ' %q' "$@")   # the command line, for the log
 
 VERBOSE=0 SHOWX=0 LIST=0 BENCH=0 ORPHANS=0 WANT_SHELLS="" EXCLUDE=()
-PERF_SCALE=${TEST_PERF_SCALE:-1} NO_PERF=0 JOBS=${TEST_JOBS:-}
+PERF_SCALE=${TEST_PERF_SCALE:-1} NO_PERF=0 JOBS=${TEST_JOBS:-} BUSY_MAX=${TEST_BUSY_LOAD:-}
 # Options may come before or after the selectors (test/run.sh crypto -X crypto.x509): getopts stops at
 # the first selector, so each one is set aside and getopts starts again on what follows.  After `--`
 # everything is a selector.
 SELECTORS=()
 while [ $# -gt 0 ]; do
   OPTIND=1
-  while getopts "s:j:p:PbvxloX:h" opt; do
+  while getopts "s:j:p:PL:bvxloX:h" opt; do
     case $opt in
         s) WANT_SHELLS=$OPTARG ;;
         X) EXCLUDE+=("$OPTARG") ;;
         j) JOBS=$OPTARG ;;
         p) PERF_SCALE=$OPTARG ;;
         P) NO_PERF=1 ;;
+        L) BUSY_MAX=$OPTARG ;;
         b) BENCH=1 VERBOSE=1 ;;
         v) VERBOSE=1 ;;
         x) SHOWX=1 ;;
@@ -88,6 +95,20 @@ fi
 case $JOBS in
     ''|*[!0-9]*|0) echo "-j: JOBS must be a positive integer, got '$JOBS'" >&2; exit 2 ;;
 esac
+NCPU=$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 1)
+[ -n "$BUSY_MAX" ] || BUSY_MAX=$(awk -v n="$NCPU" 'BEGIN { print n / 2 }')
+case $BUSY_MAX in
+    off) ;;
+    ''|*[!0-9.]*|*.*.*) echo "-L: MAX must be a number or 'off', got '$BUSY_MAX'" >&2; exit 2 ;;
+esac
+
+# host_load: the 1, 5 and 15 minute load averages, space separated (empty when they cannot be read)
+host_load() {
+    __la=$(sysctl -n vm.loadavg 2>/dev/null)                       # macOS, BSD: "{ 0.91 1.66 2.90 }"
+    [ -z "$__la" ] && [ -r /proc/loadavg ] && __la=$(cat /proc/loadavg)   # Linux
+    [ -z "$__la" ] && __la=$(uptime 2>/dev/null | sed 's/.*load average[s]*: *//')
+    printf '%s\n' "$__la" | tr -d '{},' | awk 'NF >= 3 { print $1, $2, $3 }'
+}
 
 if [ -t 1 ]; then
     RED=$'\033[31m' GREEN=$'\033[32m' YELLOW=$'\033[33m' DIM=$'\033[2m' OFF=$'\033[0m'
@@ -181,6 +202,22 @@ mkdir -p "$LOGDIR" || exit 1
 find "$LOGDIR" -type f -name '*.log' -mmin +1440 -exec rm -f {} + 2>/dev/null
 LOG=$LOGDIR/$(date +%Y%m%d-%H%M%S)-$$.log
 FINISHED=0
+
+# ---- is the host busy (-L) -------------------------------------------------
+# Read once, before any job starts: afterwards the run's own work is in the load.  The 1-minute
+# average trails: the work of a run that has just ended still counts for a minute or so.
+LOAD_START=$(host_load) HOST_BUSY=""
+LOAD1=${LOAD_START%% *}
+if [ "$BUSY_MAX" = off ]; then
+    BUSY_NOTE="busy check off (-L off)"
+elif [ -z "$LOAD1" ]; then
+    BUSY_NOTE="load average not readable: not checked"
+elif awk -v l="$LOAD1" -v m="$BUSY_MAX" 'BEGIN { exit !(l > m) }'; then
+    HOST_BUSY="load $LOAD1 on $NCPU CPUs, above $BUSY_MAX"
+    BUSY_NOTE="busy: $HOST_BUSY; performance and time-dependent tests skipped"
+else
+    BUSY_NOTE="not busy (limit $BUSY_MAX)"
+fi
 log() { printf '%s\n' "$*" >> "$LOG"; }
 at() { printf '[+%ss]' $((SECONDS - T0)); }   # time since the run started
 {
@@ -188,7 +225,8 @@ at() { printf '[+%ss]' $((SECONDS - T0)); }   # time since the run started
     echo "command:   test/run.sh$ARGV"
     echo "started:   $(date '+%Y-%m-%d %H:%M:%S %z')"
     echo "pid:       $$"
-    echo "host:      $(uname -srm 2>/dev/null)"
+    echo "host:      $(uname -srm 2>/dev/null), $NCPU CPUs"
+    echo "load:      ${LOAD_START:-?} (1, 5, 15 min) at the start: $BUSY_NOTE"
     echo "root:      $ROOT"
     rev=$(git rev-parse --short HEAD 2>/dev/null)
     if [ -n "$rev" ]; then
@@ -203,6 +241,8 @@ at() { printf '[+%ss]' $((SECONDS - T0)); }   # time since the run started
     printf '  %s\n' "${FILES[@]}"
 } > "$LOG" || exit 1
 echo "${DIM}log: ${LOG#$ROOT/}${OFF}"
+[ -n "$HOST_BUSY" ] &&
+    echo "${YELLOW}host busy ($HOST_BUSY): performance and time-dependent tests are skipped (-L to change)${OFF}"
 
 # ---- orphans of earlier runs (-o) ------------------------------------------
 # Servers, harnesses and connection helpers that an earlier run left behind (a test that exited or
@@ -248,7 +288,7 @@ file_label() {
 # these tests, space separated)
 run_file() {
     TEST_SHELL=${SHELL_NAMES[$1]} TEST_SHELL_CMD=${SHELL_CMDS[$1]} TEST_PERF_SCALE=$PERF_SCALE \
-        TEST_NO_PERF=$NO_PERF TEST_ONLY=${5:-} "${SHELL_CMDS[$1]}" test/framework/harness.sh "$ROOT/$2" \
+        TEST_NO_PERF=$NO_PERF TEST_HOST_BUSY=$HOST_BUSY TEST_ONLY=${5:-} "${SHELL_CMDS[$1]}" test/framework/harness.sh "$ROOT/$2" \
         > "$3" 2> "$4" < /dev/null 3>&-
 }
 launch() {
@@ -388,6 +428,7 @@ for l in "${SUMMARY[@]}"; do echo "$l"; done
 [ "$TOTAL_FAIL" -eq 0 ]; rc=$?
 log ""; log "== summary =="
 for l in "${SUMMARY[@]}"; do log "$l"; done
-log "finished:  $(date '+%Y-%m-%d %H:%M:%S %z') after $((SECONDS - T0))s, exit status $rc"
+log "load:      $(host_load) (1, 5, 15 min) at the end, this run's own work included"
+log "finished: $(date '+%Y-%m-%d %H:%M:%S %z') after $((SECONDS - T0))s, exit status $rc"
 FINISHED=1
 exit "$rc"

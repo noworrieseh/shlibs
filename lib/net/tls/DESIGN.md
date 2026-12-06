@@ -54,7 +54,10 @@ P-256 and P-384, RSA-PSS and RSA PKCS#1 with SHA-256.
 - **Streaming (IO.md section 7.1).** `exchange` used to collect the whole response in `__TLS_S_BUF`, copy
   the framed part out and write it at the end (in memory twice), and to read the whole request file into
   one array and slice 16 KB records out of it (each slice costs the array's size: 12 s for 1 MB in
-  bash). Now the request goes out a record at a time from `fs.stream` (`__net_tls_sendfile`), and the
+  bash). Now the request goes out a record at a time (`__net_tls_sendfile`: the request file is opened
+  on a descriptor with `io.fd.open` and read 16 KB at a time with `io.each io.fd.read`; it is a
+  sequential read of a file this call just wrote, so `fs.stream`'s check for a file that changed is not
+  needed and net.tls does not depend on lib/fs for it), and the
   response file is written as the framing is parsed: the header block once it is complete
   (`__net_tls_flush`), then the body a record at a time (`__net_tls_stream` for a length or a chunk,
   `__net_tls_drain` until the close). The buffer holds a header block, a chunk-size line or one record.

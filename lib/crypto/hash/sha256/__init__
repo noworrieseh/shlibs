@@ -4,6 +4,7 @@
 shlibs.log "Entered"
 
 shlibs.import crypto.hash.sha256.bytes
+shlibs.import crypto.hash.sha256.str
 shlibs.import crypto.hash.sha256.init
 shlibs.import crypto.hash.sha256.update
 shlibs.import crypto.hash.sha256.final

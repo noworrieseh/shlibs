@@ -53,10 +53,10 @@ test_perf() {
     data.array.local O
     head -c 100 /dev/urandom >f
     case $TEST_SHELL in
-        bash) _budget=50000 ;;       # open, one read, two blocks
-        zsh) _budget=25000 ;;
-        bash3) _budget=50000 ;;
-        sh) _budget=50000 ;;
+        bash) _budget=50000 ;;       # measured: 19.6 ms (open, two reads: the second finds the end)
+        zsh) _budget=10000 ;;        # measured: 2.3 ms (reads with a builtin, no dd | od)
+        bash3) _budget=50000 ;;      # measured: 20.4 ms
+        sh) _budget=50000 ;;         # measured: 21.2 ms
     esac
     assert_perf "$_budget" 5 'fs.file.sha1 f O' '100 bytes'
 }

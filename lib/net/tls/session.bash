@@ -12,7 +12,7 @@
 shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.array.repeat data.array.local data.array.concat crypto.hash.sha256.bytes crypto.hash.hmac.bytes crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
 shlibs.import crypto.x509.verify_chain crypto.x509.parse crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss crypto.hash.sha384.bytes
 shlibs.import data.map.local data.map.get data.bytes.tohex net.tcp.open net.tcp.close net.tcp.recv str.lower
-shlibs.import fs.stream.open fs.stream.read fs.stream.close io.each
+shlibs.import io.fd.open io.fd.read io.fd.close io.each
 shlibs.import net.tls._proxyconnect
 
 # __net_tls_sendbytes FD ARRAY   write a byte array to the descriptor
@@ -553,13 +553,13 @@ __net_tls_sendfile_piece() {
 }
 
 # __net_tls_sendfile FILE   send the bytes of FILE as application data records, 16 KB read at a time
-# with fs.stream and io.each; status 1 with TLS_ERROR when FILE cannot be read or the connection fails
+# with io.fd and io.each; status 1 with TLS_ERROR when FILE cannot be read or the connection fails
 __net_tls_sendfile() {
-  local _tsf_h _tsf_rc
-  fs.stream.open _tsf_h "$1" || { TLS_ERROR="cannot read $1"; return 1; }
-  io.each fs.stream.read _tsf_h 16384 __net_tls_sendfile_piece
+  local _tsf_fd _tsf_rc
+  io.fd.open _tsf_fd r "$1" || { TLS_ERROR="cannot read $1"; return 1; }
+  io.each io.fd.read "$_tsf_fd" 16384 __net_tls_sendfile_piece
   _tsf_rc=$?
-  fs.stream.close _tsf_h
+  io.fd.close "$_tsf_fd"
   case $_tsf_rc in
     0) return 0 ;;
     4) return 1 ;;                                 # the callback failed and set TLS_ERROR

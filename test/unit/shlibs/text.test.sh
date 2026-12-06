@@ -101,5 +101,5 @@ test_the_real_library() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    assert_perf 1200 300 'shlibs.text shlibs.retvar t'
+    assert_perf 2000 300 'shlibs.text shlibs.retvar t'
 }

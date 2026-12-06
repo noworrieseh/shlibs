@@ -147,6 +147,11 @@ for __t_name in $(__t_functions test_); do
             if [ "${TEST_NO_PERF:-0}" = 1 ]; then
                 printf '@@ SKIP %s\n  performance tests not run (test/run.sh -P)\n' "$__t_name"
                 continue
+            fi
+            # run.sh found the host busy before it started: a measurement now would be of the other work
+            if [ -n "${TEST_HOST_BUSY:-}" ]; then
+                printf '@@ SKIP %s\n  host busy (%s): performance not measured\n' "$__t_name" "$TEST_HOST_BUSY"
+                continue
             fi ;;
     esac
     # "@@ RUN name": the test now running, so a file that is still going (or never finishes) shows

@@ -22,6 +22,10 @@
 #                        without trailing newlines), ERR (stderr) and RC
 #   skip_on "SHELLS" REASON   returns 0 and marks the test skipped on those shells:
 #                             skip_on "zsh bash3" "needs namerefs" && return 0
+#   skip_if_busy REASON       returns 0 and marks the test skipped when test/run.sh found the host
+#                             busy before it started (TEST_HOST_BUSY; run.sh -L), for a test whose
+#                             result depends on time: skip_if_busy "the proxy closes an idle tunnel
+#                             after 15 s" && return 0.  The test_perf* tests are skipped then anyway
 #   xfail_on "SHELLS" REASON  expected failure on those shells (reported, not an error;
 #                             reported as XPASS if it unexpectedly passes)
 #   fixture NAME CONTENT      create $TEST_DIR/NAME and print its path
@@ -157,6 +161,12 @@ __t_shell_in() {
 skip_on() {
     __t_shell_in "$1" || return 1
     __T_SKIP=$2
+    return 0
+}
+
+skip_if_busy() {
+    [ -n "${TEST_HOST_BUSY:-}" ] || return 1
+    __T_SKIP="host busy ($TEST_HOST_BUSY): $1"
     return 0
 }
 

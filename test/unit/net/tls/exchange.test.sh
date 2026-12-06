@@ -63,6 +63,17 @@ rq GET /big-close; net.tls.exchange req resp; assert_eq 0 $? "$TLS_ERROR"
 bodyof; assert_ok 'cmp -s want40 got' "40000 bytes until the connection ends"
 assert_eq 0 "$TLS_REUSABLE"
 }
+# a request file that cannot be read is status 1 with the reason, before a byte is sent: the connection is
+# still good for the next request (__net_tls_sendfile opens it with io.fd.open)
+test_unreadable_request_file() {
+only_pure || return 0
+ka_ready || { skip_on "$TEST_SHELL" "openssl and python3 are needed for the test server" && return 0; }
+net.tls.open 127.0.0.1 "$HTTPS_PORT" localhost '' 1; assert_eq 0 $? "$TLS_ERROR"
+net.tls.exchange no-such-request resp; assert_eq 1 $?
+assert_eq 'cannot read no-such-request' "$TLS_ERROR"
+rq GET /; net.tls.exchange req resp; assert_eq 0 $? "$TLS_ERROR"
+assert_eq 'hello from bashcurl tests' "$(body)" "nothing of the bad request was sent"
+}
 test_bad_arguments() { assert_rc 2 'net.tls.exchange req'; }
 
 # ---- performance ------------------------------------------------------------

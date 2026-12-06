@@ -3,8 +3,8 @@ shlibs.import crypto.hash.sha256._blocks crypto.hash._stream
 # crypto.hash.sha256.update STATEVAR ARRAYVAR   absorb the bytes of the byte array ARRAYVAR into the
 # incremental SHA-256 in STATEVAR (from crypto.hash.sha256.init).  Any number of bytes, an empty array
 # included; the up to 63 that do not fill a block wait in the state for the next call.  Memory is one
-# chunk plus that carry, so a file can be hashed a piece at a time (fs.file.sha256: io.each with
-# fs.stream.read, 8 KB pieces).  Written for io.each: STATEVAR is the callback's ARG and the chunk comes
+# chunk plus that carry, so a file can be hashed a piece at a time (fs.file.sha256, through fs.file.hash:
+# io.each with io.fd.read, 8 KB pieces).  Written for io.each: STATEVAR is the callback's ARG and the chunk comes
 # last.  Status 0; 2 for a bad name, an ARRAYVAR that is not a byte array, or a STATEVAR that holds no
 # SHA-256 state (one that was spent by crypto.hash.sha256.final included).
 #

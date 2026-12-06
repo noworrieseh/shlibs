@@ -3,7 +3,7 @@
 The loader (`./shlibs`) sets `SHLIBS_SHELL` (`bash`, `zsh`, `dash`), `SHLIBS_SHELL_INT` (which implementation files to
 use: `bash` (every version), `zsh`, and `sh` for the POSIX target: bash in POSIX mode, detected from
 `$SHELLOPTS`, and dash, the `sh` target in test/shells.conf; see AGENTS.md), `SHLIBS_SHELL_VERSION`,
-`SHLIBS_SRC`, `SHLIBS_CALLER` and `SHLIBS_LIB`, defines `shlibs.import`, and imports this library. Run as a command it is the `shlibs` tool,
+`SHLIBS_SRC`, `SHLIBS_CALLER` and `SHLIBS_LIB`, defines `shlibs.import`, and imports this library. `SHLIBS_SRC` (the script, absolute, links resolved) is exported, so a child process starts shlibs with `. "$SHLIBS_SRC"`; `SHLIBS_LIB` is the one the caller set, else the `lib` beside the script (`__shlibs_locate` in the script; dash cannot tell where a sourced file is, so its caller sets `SHLIBS_SRC`, as the test harness does). While a file is sourced the loader sets `SHLIBS_MODULE` (the module's name) and `SHLIBS_MODULE_FILE` (its file named relative to the library, `str/sub.bash`: a name, not a location) and puts the outer values back. Run as a command it is the `shlibs` tool,
 `cmd.shlibs` in lib/cmd (`list`, `info`, `add`, `remove`, `help`, `clean`; no arguments prints the usage,
 the same as `--help`). Run
 through a link with another name, such as `ln -s shlibs curl`, it runs the lib/cmd function of that
@@ -31,6 +31,11 @@ deprecated one. `shlibs.export` and a bundle's `shlibs.import` do the same, carr
 |---|---|
 | `shlibs.import LIB[.FUNC]` | find the implementation file (`FUNC.<SHLIBS_SHELL_INT>`, else `FUNC`), source it, and create the alias `lib.func` for `__lib_func`; a directory is imported through its `__init__`. A file may set `SHLIBS_ALIAS` to bind a different function. A module whose alias exists is skipped; a missing normal path falls back to `lib/deprecated` (see above) |
 | `shlibs.install LIB` | copy a library from `SHLIBS_SOURCES` (directories, or http with wget) into `SHLIBS_LIB`; a library already under `lib/deprecated` needs no install |
+| `shlibs.base [VARIANT]` | in a variant file: source the implementation it builds on, the default (`shlibs.base`) or another variant of the same module (`shlibs.base bash`), found as `shlibs.import` finds files, so no path appears in the variant. Status of the sourced file; 1 when there is no such file; 2 for a bad VARIANT or when nothing is loading. A variant that only wants the default for an old shell does not need it: `return 1` (see `shlibs.bashbefore`) |
+| `shlibs.exists NAME [KINDVAR]` | does the library hold NAME (a dotted name), in any variant, in the library or `lib/deprecated`: status 0 and KINDVAR `package` or `module`; 1 and empty when not; 2 for a bad name. Loaded by the bootstrap, because `lib/log` asks it |
+| `shlibs.text NAME [OUTVAR]` | the text of a module (its default file, else the file for this shell) or package (`__init__`), printed or stored; asks `shlibs.bundled` first. For code that reads a library file as data: `docopt.read -m cmd.curl`. Status 1 when there is none, 2 for a bad name or OUTVAR |
+| `shlibs.path NAME OUTVAR` | a real file for NAME, for the one case where a library file is run by another process (`sh "$path"`, lib/ext/tool/gnutls/_client). Status 1 when the library has no file for it (a bundle does not yet) |
+| `shlibs.list [OUTVAR]` / `shlibs.remove NAME` / `shlibs.clean` | the libraries the library holds, one per line; remove a package or a module (all variants) by dotted name (status 1 when not held, 3 when the files could not be deleted); delete the whole installed library (refused for an empty or root `SHLIBS_LIB`). What `shlibs list`, `remove` and `clean` call |
 | `shlibs.register NAME MODULE` / `shlibs.hasmodule NAME` | make a second alias for a module; test whether an alias exists |
 | `shlibs.map FN DEST` | create a function `FN` that calls `DEST` with all its arguments, including ones containing spaces (`DEST "$@"`, quoted in every shell) |
 | `shlibs.hasfunc FILE FN` / `shlibs.getfunc FILE` | whether a file defines a function; list its functions. In bash/zsh a clean sub-shell sources the file; in dash `hasfunc` does the same with `command -v` and `getfunc` lists the POSIX function definitions in the file |
@@ -40,11 +45,18 @@ deprecated one. `shlibs.export` and a bundle's `shlibs.import` do the same, carr
 | `shlibs.printf OUTVAR FORMAT [ARG...]` | printf whose result goes into OUTVAR (or is printed, with no newline added, when OUTVAR is empty), the same in every shell and without a subshell; see below. OUTVAR comes first, as in `printf -v`, because the arguments are open-ended. Status 1 for an invalid number or conversion, 2 for a bad OUTVAR or no FORMAT |
 | `shlibs.compat CMD...` | run CMD with bash-style semantics (see below) |
 | `shlibs.setting KEY DEFAULT [DESC]`, `shlibs.set KEY VALUE`, `shlibs.get KEY [OUTVAR]`, `shlibs.reset KEY`, `shlibs.settings [LIB]` | module defaults a script can change once instead of on every call (see Settings below) |
-| `shlibs.bashbefore MAJOR [MINOR]` | status 0 when the shell is bash older than MAJOR.MINOR (1 otherwise, and outside bash): the guard every `.bash` file that needs a newer bash starts with, `if shlibs.bashbefore 4 3; then . "${SHLIBS_LIB}/lib/func"; return; fi`, run once at source time; imported right after `isvarname`, before any `.bash` module |
+| `shlibs.bashbefore MAJOR [MINOR]` | status 0 when the shell is bash older than MAJOR.MINOR (1 otherwise, and outside bash): the guard every `.bash` file that needs a newer bash starts with, `if shlibs.bashbefore 4 3; then return 1; fi`, run once at source time; imported right after `isvarname`, before any `.bash` module |
 | `shlibs.optionenable OPT...` / `shlibs.optiondisable OPT...` / `shlibs.optiondone` | turn shell options on, or off, and put them back: each call pushes one group of undo commands onto a stack, `optiondone` pops the last group (whichever pushed it). OPT: `set -o` names everywhere, shopt names in bash, setopt names in zsh; status 1 for an unknown OPT (nothing pushed, nothing changed). The work is in `_option` (`__shlibs_option_push ON OPT...`) and its `.bash`, `.zsh`, `.ksh` files. The POSIX default handles `set -o` options only (no shopt in sh), reads one that has a one-letter form (noglob `f`, errexit `e`, nounset `u` ...) from `$-` with a `case`, and starts a `$(set +o)` subshell only for one without (pipefail), once per call; its working values are locals (they used to be left behind as globals: `__ou_state`, `__ou_saved`, `__ou_opt`, `__od_rest`, `__od_last`). `shlibs.optionuse` is `optionenable`'s old name, kept for now (`SHLIBS_ALIAS`) |
 | `shlibs.export SOURCE SHELL FILE` | write FILE, a standalone script for SHELL (`bash`, `zsh`, `sh`) holding SOURCE (a module, which FILE runs with its arguments, or a script that loads shlibs) and every library file it needs; `-` prints it. Not imported by `__init__`: `cmd.shlibs` imports it for `shlibs export`. See "Standalone scripts" below |
 | `shlibs.bundled FILE [OUTVAR]` | the text of a library file (`$SHLIBS_LIB/...`) when the code runs from such a script and carries FILE; status 1 otherwise (always, outside one). For code that reads a library file as data: `docopt.read` |
 | `shlibs.pwd`, `shlibs.realpath`, `shlibs.which`, `shlibs.parentshell`, `shlibs.running` | small helpers used by the loader and the command line (`fs.path.pwd/basename/dirname/realpath` are the public path functions) |
+
+**Where the library is stored.** Only three small functions in `lib/shlibs/exists` build a path into the library:
+`__shlibs_store_path REL`, `__shlibs_store_root` and `__shlibs_store_name PATH` (the inverse of the first), each setting
+`__shlibs_store_p`. `import`, `install`, `_aliases`, `exists`, `text`, `path`, `list`, `remove` and `clean` use them and
+nothing else, so a library that comes from another source than a directory changes those three. `export` and
+`_bundle` are the exception for now: in a bundle they replace the library with a fake `SHLIBS_LIB`. The rule that
+nothing else reads `SHLIBS_LIB` is a test, `test/unit/shlibs/sourcing.test.sh`.
 
 ## `shlibs.compat`
 
@@ -262,6 +274,8 @@ The `#!` line becomes the one for SHELL. A bundle refuses to run in another shel
 made for (status 2). An sh bundle starts with `#!/bin/sh` and runs in either POSIX shell the loader
 calls sh: dash (the sh target the tests use; `SHLIBS_SHELL` is `dash` there, as with the loader) or bash
 in POSIX mode (`/bin/sh` on macOS).
+
+**Not yet in a bundle.** The runtime does not define `shlibs.base`, `shlibs.exists`, `shlibs.text`, `shlibs.path`, `shlibs.list`, `shlibs.remove` and `shlibs.clean`, and the walk does not follow `shlibs.base`, so a bundle that includes a module with a variant file (any `.zsh` or `.sh`, most `.bash`) stops with `command not found: shlibs.base`. Export was not a priority when `shlibs.base` replaced `. "${SHLIBS_LIB}/..."`; SOURCING.md has the plan. The sentence below about `lib/log` predates `shlibs.exists` and `SHLIBS_MODULE_FILE`.
 
 **Limits.** A file a library reads from disk under a computed name is not there (lib/log/_common tests
 `-d "$SHLIBS_LIB/<rule>"` to tell a library from a function in a `SHLIBS_LOG` rule, so in a bundle a

@@ -22,6 +22,10 @@ test_sizes() {
         assert_eq "$WANT" "$(data.bytes.tohex O)" "$n bytes"
     done
 }
+test_stdin() {
+    data.array.local O
+    assert_out ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad "printf abc | (fs.file.sha256 - O; data.bytes.tohex O)"
+}
 test_not_a_file() {
     data.array.local O
     data.array.fill O 1 2 3
@@ -40,10 +44,10 @@ test_perf() {
     data.array.local O
     head -c 100 /dev/urandom >f
     case $TEST_SHELL in
-        bash) _budget=25000 ;;       # open, one read (dd | od), two blocks
-        zsh) _budget=25000 ;;
-        bash3) _budget=50000 ;;
-        sh) _budget=50000 ;;
+        bash) _budget=50000 ;;       # measured: 19.8 ms (open, two reads: the second finds the end)
+        zsh) _budget=10000 ;;        # measured: 3.0 ms (reads with a builtin, no dd | od)
+        bash3) _budget=50000 ;;      # measured: 21.3 ms
+        sh) _budget=50000 ;;         # measured: 22.4 ms
     esac
     assert_perf "$_budget" 5 'fs.file.sha256 f O' '100 bytes'
 }
