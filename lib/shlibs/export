@@ -367,7 +367,7 @@ __shlibs_export_split() {
                 __sxs_a=${__sxs_a#\"} __sxs_a=${__sxs_a%\"}
                 __sxs_a=${__sxs_a#\'} __sxs_a=${__sxs_a%\'}
                 case $__sxs_a in
-                    shlibs|*/shlibs|shlibs.sh|*/shlibs.sh) __sxs_st=1 __sxs_found=0; continue ;;
+                    shlibs|*/shlibs) __sxs_st=1 __sxs_found=0; continue ;;
                 esac
                 ;;
         esac

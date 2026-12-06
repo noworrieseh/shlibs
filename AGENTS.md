@@ -163,7 +163,9 @@ shlibs.import array path str.trim     # a whole library, or one module
   copy of the tree (a worktree, a checkout in `/tmp`, a container) runs its own library. bash and zsh find the
   script themselves; dash cannot tell where a sourced file is, so a dash script that sources `shlibs` sets
   `SHLIBS_SRC` first (the test harness does), and a child process has it from its parent (the loader exports
-  it). With neither, `$HOME/Projects/shlibs` is the last resort. A single implementation file can also be
+  it). With neither, sourcing fails with "shlibs: no library at ...": there is no fixed fallback path. An
+  installed copy (install.sh) has its directory written into it (`__shlibs_home`) and needs none of this.
+  Loading only reads `SHLIBS_LIB`. A single implementation file can also be
   exercised without the loader:
 
   ```sh

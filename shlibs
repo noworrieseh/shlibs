@@ -14,7 +14,7 @@ current_shell="${BASH:-${ZSH_ARGZERO:-$_}}"
 #   -L, --libdir=LIBDIR          Path to SHLIB libraries
 #   -I, --import=LIB             Import specified lib(s)
 #   -v, --verbose                Enable verbose execution
-#   -V, --version                Display shlib version
+#   -V, --version                Display the shlibs version
 #   -h, --help                   Display this help
 #
 
@@ -29,30 +29,43 @@ is_sourced=false
 #    rm -fr /Users/andrew/.local/shlibs
 #fi
 
-# SHLIBS_LIB, where the library is, is set below by __shlibs_locate: the lib directory next to this script,
-# or the SHLIBS_LIB the caller set.
+# SHLIBS_LIB, where the library is, is set below by __shlibs_locate: the SHLIBS_LIB the caller set, else the
+# lib directory of the installed copy (__shlibs_home), else the lib directory next to this script.  Loading
+# only reads it.
 # SHLIBS_SOURCES: where else the library may come from, one entry per line.  A directory is read in place,
 # after the library root (SHLIBS_LIB) and never copied; an http entry is fetched into the root by shlibs.install.
-# The core shlibs library must be in the root (the bootstrap below copies it from an entry if it is not).
+# The core shlibs library must be in the root.
 SHLIBS_SOURCES=""
 #SHLIBS_SOURCES="http://localhost:8000"
 #SHLIBS_SOURCES="$HOME/Projects/shlibs/lib"
 
+# __shlibs_home: the directory install.sh installed this copy in (it writes the line below, in the
+# install's own version directory).  Empty in a checkout, where the library is found from the script's place.
+__shlibs_home=''
+
 # __shlibs_locate   find this script and, from it, the library.
-#  - SHLIBS_SRC: this script, as an absolute path with links resolved (only when the library is not next
-#    to the link: ln -s shlibs curl needs no readlink).  It is exported, so that a child process starts
-#    shlibs with `. "$SHLIBS_SRC"` without knowing where it is stored (lib/ext/tool/gnutls/_client).
+#  - SHLIBS_SRC: this script, as an absolute path.  An installed copy is $__shlibs_home/shlibs, however it
+#    was reached (bin/shlibs, the current link), so it keeps to its own version.  A checkout is found from
+#    the path the shell gives, with links resolved when the library is not next to the link (ln -s shlibs
+#    curl needs no readlink).  It is exported, so that a child process starts shlibs with
+#    `. "$SHLIBS_SRC"` without knowing where it is stored (lib/ext/tool/gnutls/_client).
 #  - SHLIBS_LIB: the SHLIBS_LIB the caller set, else the lib directory next to this script.
-# dash cannot tell where a sourced file is: its $0 is the caller's.  A caller that sources this from dash
-# sets SHLIBS_SRC (the test harness does) or SHLIBS_LIB; a child process has SHLIBS_SRC from its parent.
-# With neither, $HOME/Projects/shlibs is the last resort.
+# dash cannot tell where a sourced file is: its $0 is the caller's.  An installed copy does not need to
+# know; a caller that sources a checkout from dash sets SHLIBS_SRC (the test harness does) or SHLIBS_LIB,
+# and a child process has SHLIBS_SRC from its parent.
 __shlibs_locate() {
     local __sl_t
+    if [ -n "$__shlibs_home" ]; then
+        SHLIBS_SRC=$__shlibs_home/shlibs
+        : ${SHLIBS_LIB:=$__shlibs_home/lib}
+        export SHLIBS_SRC
+        return 0
+    fi
     case $SHLIBS_SRC in
         /*) ;;
         *) SHLIBS_SRC=$PWD/${SHLIBS_SRC#./} ;;
     esac
-    if [ ! -d "${SHLIBS_SRC%/*}/lib" ] && [ -L "$SHLIBS_SRC" ]; then
+    if [ ! -f "${SHLIBS_SRC%/*}/lib/shlibs/source" ] && [ -L "$SHLIBS_SRC" ]; then
         while [ -L "$SHLIBS_SRC" ]; do
             __sl_t=$(readlink "$SHLIBS_SRC") || break
             case $__sl_t in
@@ -61,12 +74,7 @@ __shlibs_locate() {
             esac
         done
     fi
-    if [ -d "${SHLIBS_SRC%/*}/lib" ]; then
-        : ${SHLIBS_LIB:=${SHLIBS_SRC%/*}/lib}
-    else
-        : ${SHLIBS_LIB:=$HOME/Projects/shlibs/lib}
-        SHLIBS_SRC=${SHLIBS_LIB%/lib}/shlibs
-    fi
+    : ${SHLIBS_LIB:=${SHLIBS_SRC%/*}/lib}
     export SHLIBS_SRC
 }
 
@@ -138,7 +146,7 @@ else
         is_sourced=true
     else
         case ${0##*/} in
-            shlibs|shlibs.sh|curl|wget|__*) is_sourced=false ;;
+            shlibs|curl|wget|__*) is_sourced=false ;;
             *)
                 if [ -f "$0" ] && [ "$0" -ef "$__shlibs_self" ]; then
                     is_sourced=false
@@ -152,6 +160,16 @@ else
 fi
 __shlibs_locate
 unset -f __shlibs_locate
+unset __shlibs_home
+if [ ! -f "$SHLIBS_LIB/shlibs/source" ]; then
+    printf 'shlibs: no library at %s\n' "$SHLIBS_LIB" >&2
+    case $SHLIBS_SHELL in
+        dash) printf 'shlibs: dash cannot tell where a sourced file is: set SHLIBS_SRC to the shlibs script\n' >&2 ;;
+    esac
+    # not by is_sourced: a dash caller without SHLIBS_SRC is taken for the loader itself (its $0 is the
+    # caller's), and must not be ended by an exit
+    return 1 2>/dev/null || exit 1
+fi
 #SHLIBS_LIB=${SHLIBS_DIR}/lib
 
 #. ${SHLIBS_LIB}/${SHLIBS_SHELL}.init
@@ -177,54 +195,6 @@ unset -f __shlibs_locate
 
 #fi
 
-# Bootstrap loader
-shlibs_install_bootstrap() {
-    local _pkg=$1
-    local _pkgdir= _rest=$_pkg
-    # POSIX: dots to slashes, without a subprocess
-    while :; do
-        case $_rest in
-            *.*) _pkgdir=${_pkgdir}${_rest%%.*}/; _rest=${_rest#*.} ;;
-            *) _pkgdir=$_pkgdir$_rest; break ;;
-        esac
-    done
-
-    if [ ! -e "${SHLIBS_LIB}" ]; then
-        mkdir -p "${SHLIBS_LIB}"
-    fi
-    #echo shlibs_install ${_pkg}
-    if [ -e "${SHLIBS_LIB}/${_pkg}" ]; then
-        return 0
-    fi
-    if [ ! -e "${SHLIBS_LIB}/${_pkgdir}" ]; then
-        while IFS=: read -r src || [ -n "$src" ]; do
-            #echo "CHECK $src"
-            case "$src" in
-                http*)
-                    wget --recursive --no-parent --no-host-directories \
-                        --cut-dirs=0 -P "${SHLIBS_LIB}" \
-                        ${src}/${_pkgdir}
-                    if [ $? -eq 0 ]; then
-                        echo "Found library ${_pkg}: ${src}"
-                        return 0
-                    fi
-                    ;;
-                *)
-                    if [ -e "${src}/${_pkgdir}" ]; then
-                        echo "Found library ${_pkg}: ${src}"
-                        cp -a "${src}/${_pkgdir}" "${SHLIBS_LIB}/"
-                        return 0
-                    fi
-                    ;;
-            esac
-        done <<SHLIBS_SOURCES_EOF
-$SHLIBS_SOURCES
-SHLIBS_SOURCES_EOF
-    fi
-
-    return 1
-}
-shlibs_install_bootstrap shlibs
 # The bootstrap: just enough of the library to import the rest. Each alias made here is listed in
 # __shlibs_bootstrapped, so that shlibs.import replaces it (it skips any other alias that exists).
 # shlibs.source comes first, with `.`: every other file is read through it (in ksh93 it is not plain
@@ -269,7 +239,7 @@ fi
 # the cmd.NAME alias made by the import is not expanded inside this block, which is parsed first.
 __shlibs_argv0=${0##*/}
 case $__shlibs_argv0 in
-    shlibs|shlibs.sh|__*) ;;
+    shlibs|__*) ;;
     *)
         if __shlibs_isvarname "$__shlibs_argv0" && [ -f "$SHLIBS_LIB/cmd/$__shlibs_argv0" ]; then
             __shlibs_import "cmd.$__shlibs_argv0" || exit 2
@@ -280,20 +250,43 @@ case $__shlibs_argv0 in
 esac
 unset __shlibs_argv0
 
-# Mode: shebang
-if [ -n "$1" ] && [ -f "$1" ] && [ "$(head -n 1 "$1" 2>/dev/null | cut -c1-2)" = "#!" ]; then
-    if head -n 1 "$1" | grep -q "shlibs.sh"; then
-        target_script="$1"
-        shift # Align $@ to the child script's arguments
-
-        # Clean up internal shlibs variables so they don't pollute the child script
-        unset is_sourced
-
-        # Source the target script in the current shell, with its arguments
-        __shlibs_source "$target_script" "$@"
-        exit $?
-    fi
+# Mode: shebang.  A script whose first line runs shlibs (#!/path/to/shlibs, or #!/usr/bin/env shlibs with or
+# without env's options and NAME=VALUE words) is started by the system as `shlibs SCRIPT ARG...`: it is
+# sourced here, in this shell, with its arguments.  Any other first argument is the shlibs command line.
+# The first line is read with `read`, so telling the two apart starts no process.
+__shlibs_isshebang() {
+    local __si_l= __si_w= __si_env=
+    [ -f "$1" ] || return 1
+    { IFS= read -r __si_l || [ -n "$__si_l" ]; } < "$1" 2>/dev/null || return 1
+    case $__si_l in '#!'*) ;; *) return 1 ;; esac
+    __si_l=${__si_l#??}
+    while :; do
+        __si_l=${__si_l#"${__si_l%%[! 	]*}"}
+        __si_w=${__si_l%%[ 	]*}
+        __si_l=${__si_l#"$__si_w"}
+        case ${__si_w##*/} in
+            '') return 1 ;;
+            shlibs) return 0 ;;
+            env) [ -z "$__si_env" ] || return 1; __si_env=1; continue ;;
+        esac
+        if [ -n "$__si_env" ]; then
+            case $__si_w in -*|*=*) continue ;; esac
+        fi
+        return 1
+    done
+}
+if [ -n "${1-}" ] && __shlibs_isshebang "$1"; then
+    unset -f __shlibs_isshebang
+    unset is_sourced
+    # `.` looks a name without a slash up in PATH (zsh, dash): `shlibs script` means ./script
+    case $1 in
+        */*) ;;
+        *) __shlibs_script=./$1; shift; set -- "$__shlibs_script" "$@"; unset __shlibs_script ;;
+    esac
+    __shlibs_source "$@"
+    exit $?
 fi
+unset -f __shlibs_isshebang
 
 # Mode: Tool
 __shlibs_log "Run cmd.shlibs"

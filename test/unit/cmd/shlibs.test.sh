@@ -157,3 +157,84 @@ test_a_child_process_inherits_where_the_script_is() {
     _child=$(printf '%s\n' "$OUT" | sed -n 3p)
     assert_eq "$_src" "$_child"
 }
+
+# --- an installed copy: install.sh writes __shlibs_home='DIR' into it, and it finds its library there ---
+
+# A copy of the loader told it is installed in $PWD/home, reached through a link in a directory with no lib
+# (as PREFIX/bin/shlibs is).  SHLIBS_SRC= : the harness's own is in the environment, and must not help.
+__si_setup() {
+    mkdir -p home bin
+    sed "s|^__shlibs_home=''\$|__shlibs_home='$PWD/home'|" "$TEST_ROOT/shlibs" > home/shlibs
+    ln -sf "$TEST_ROOT/lib" home/lib
+    ln -sf ../home/shlibs bin/shlibs
+    printf '. "$1" || echo "rc=$?"\necho "$SHLIBS_LIB"\necho "$SHLIBS_SRC"\n' > probe.sh
+}
+
+test_an_installed_copy_finds_its_library_without_help() {
+    __si_setup
+    assert_ok 'grep -qxF "__shlibs_home='"'"'$PWD/home'"'"'" home/shlibs' "the loader has the line install.sh writes"
+    run 'SHLIBS_SRC= "$TEST_SHELL_CMD" probe.sh bin/shlibs'
+    assert_eq 0 "$RC" "$ERR"
+    assert_eq "$PWD/home/lib
+$PWD/home/shlibs" "$(printf %s "$OUT")" "SHLIBS_LIB and SHLIBS_SRC from the install directory"
+}
+
+test_an_installed_copy_keeps_a_library_set_by_the_caller() {
+    __si_setup
+    mkdir -p other
+    ln -sf "$TEST_ROOT/lib" other/lib2
+    run 'SHLIBS_SRC= SHLIBS_LIB=$PWD/other/lib2 "$TEST_SHELL_CMD" probe.sh bin/shlibs'
+    assert_eq 0 "$RC" "$ERR"
+    assert_eq "$PWD/other/lib2" "$(printf '%s\n' "$OUT" | sed -n 1p)"
+}
+
+# a loader with no library: an error, never a guess at a fixed path
+test_no_library_is_an_error() {
+    mkdir -p bare
+    cp "$TEST_ROOT/shlibs" bare/shlibs
+    printf '. "$1" || echo "rc=$?"\n' > probe.sh
+    run 'SHLIBS_SRC= SHLIBS_SOURCED=1 "$TEST_SHELL_CMD" probe.sh bare/shlibs'
+    assert_contains "$OUT" "rc=1" "the source fails, and the caller goes on"
+    assert_contains "$ERR" "shlibs: no library at"
+}
+
+# --- shebang: #!/usr/bin/env shlibs, or #!/path/to/shlibs; the system runs it as `shlibs SCRIPT ARG...` ---
+
+# script FILE FIRSTLINE   an executable script printing its arguments through a library function
+script() {
+    printf '%s\n' "$2" 'shlibs.import str.upper' 'str.upper "$1|$2" __x' 'echo "$__x $#"' > "$1"
+    chmod 755 "$1"
+}
+
+test_a_shebang_script_runs_with_its_arguments() {
+    script s1 '#!/usr/bin/env shlibs'
+    run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" s1 a "b c"'
+    assert_eq 0 "$RC" "$ERR"
+    assert_eq "A|B C 2" "$(printf %s "$OUT")"
+    script s2 '#!/usr/local/bin/shlibs'
+    run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" s2 x y'
+    assert_eq "X|Y 2" "$(printf %s "$OUT")" "a path to shlibs"
+    script s3 '#!/usr/bin/env -S FOO=1 shlibs'
+    run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" s3 x y'
+    assert_eq "X|Y 2" "$(printf %s "$OUT")" "env with options and NAME=VALUE"
+}
+
+test_a_script_for_another_interpreter_is_a_command_line() {
+    script s4 '#!/bin/sh'
+    run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" s4'
+    assert_ne 0 "$RC" "s4 is no shlibs command"
+    script s5 '#!/usr/bin/env shlibs.sh'
+    run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" s5'
+    assert_ne 0 "$RC" "shlibs.sh is not the name"
+}
+
+# --- -V: the VERSION file next to the script ----------------------------------
+
+test_version_prints_the_version_file() {
+    IFS= read -r _v < "$TEST_ROOT/VERSION"
+    run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" -V'
+    assert_eq 0 "$RC" "$ERR"
+    assert_eq "shlibs $_v" "$(printf %s "$OUT")"
+    run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" --version'
+    assert_eq "shlibs $_v" "$(printf %s "$OUT")"
+}

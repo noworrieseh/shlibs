@@ -3,7 +3,7 @@ shlibs.import ext.fs.remove
 # add, remove, help, clean, export), parsed with docopt from the usage in the script's header.  The shlibs
 # script runs it when it is run as a command; no arguments prints the usage, as --help does.
 
-shlibs.import docopt data.map shlibs.export
+shlibs.import docopt data.map shlibs.export fs.file.read
 #shlibs.import docopt.read
 #shlibs.import docopt.parse
 
@@ -35,6 +35,12 @@ __cmd_shlibs() {
 
     # The usage text is in the shlibs script itself.  $0 is the function name in zsh.
     docopt.read "${SHLIBS_SRC:-$0}" USAGE
+    # -V: the VERSION file next to the shlibs script (an installed copy has one, as a checkout does)
+    local DOCOPT_VERSION= __cs_v __cs_nl='
+'
+    if fs.file.read "${SHLIBS_SRC%/*}/VERSION" __cs_v; then
+        DOCOPT_VERSION="shlibs ${__cs_v%%"$__cs_nl"*}"
+    fi
     # No arguments matches none of the usage patterns: show the usage, as --help does.
     # [ ] rather than (( )): dash has no arithmetic command and would run the count as a command.
     [ $# -gt 0 ] || set -- --help

@@ -9,7 +9,7 @@ that library.
 
 ```sh
 #!/usr/bin/env bash
-. "$HOME/Projects/shlibs/shlibs"
+. shlibs                                         # found on PATH once installed (install.sh)
 shlibs.import data.map str.trim version          # every import first, before any code that uses them
 
 main() {
@@ -25,6 +25,11 @@ main() {
 
 main "$@"
 ```
+
+From a checkout that is not installed, source it by its path instead (`. "$HOME/Projects/shlibs/shlibs"`).
+
+A script can also start with `#!/usr/bin/env shlibs` instead of sourcing it: shlibs runs it in bash with the
+library loaded, and its imports and code are the same.
 
 For a one-liner, `shlibs -c 'sys.arch; sys.os'` runs code with every `lib.func` it names already imported.
 

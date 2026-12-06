@@ -8,7 +8,7 @@ works everywhere. Where it's faster, or where a shell needs different syntax, a 
 replaces it.
 
 ```sh
-. /path/to/shlibs/shlibs
+. shlibs
 shlibs.import data.map str.trim
 
 data.map.local opts
@@ -31,15 +31,21 @@ Every library runs in bash 4.3+, bash 3.2, zsh and dash, and the test suite runs
 
 ## Getting started
 
-Clone the repository and source the `shlibs` script:
+Clone the repository and install it:
 
 ```sh
-git clone https://github.com/noworrieseh/shlibs.git ~/Projects/shlibs
+git clone https://github.com/noworrieseh/shlibs.git
+cd shlibs && ./install.sh             # into ~/.local, or /usr/local as root; --prefix DIR for elsewhere
 ```
+
+`install.sh` installs from the tree it is in; nothing is downloaded. It puts the library in
+`PREFIX/share/shlibs/VERSION` and links `PREFIX/bin/shlibs` to it, so with `PREFIX/bin` on `PATH` a script
+loads it with `. shlibs` in every shell, dash included. `./install.sh --uninstall` removes it; `--help` shows
+the rest.
 
 ```sh
 #!/usr/bin/env bash
-. "$HOME/Projects/shlibs/shlibs"
+. shlibs
 shlibs.import data.map str.trim version fs.path.abspath   # every import first
 
 main() {
@@ -55,8 +61,17 @@ main() {
 main "$@"
 ```
 
-bash and zsh find the library from the location of the `shlibs` script. dash can't tell where a sourced
-file lives, so a dash script sets `SHLIBS_SRC` to the path of `shlibs` before sourcing it.
+Or let shlibs run the script, with the library already loaded:
+
+```sh
+#!/usr/bin/env shlibs
+shlibs.import str.upper
+str.upper "hello $1"
+```
+
+Shlibs also works from a checkout without installing: source `shlibs` by its path. bash, zsh and ksh find
+the library next to the script. dash can't tell where a sourced file lives, so a dash script sets
+`SHLIBS_SRC` to the path of `shlibs` before sourcing it from a checkout.
 
 For a one-off command, `shlibs -c` runs code with every function it names already imported:
 
@@ -113,6 +128,7 @@ and per-shell details.
 Run directly, `shlibs` is also a command-line tool:
 
 ```
+shlibs -V                                print the version
 shlibs -c <script>                       run code with its functions imported
 shlibs export <source> <shell> <file>    bundle a script or module and everything it uses into one standalone file
 shlibs list | info <name> | help <package>
