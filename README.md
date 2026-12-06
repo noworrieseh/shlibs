@@ -18,6 +18,21 @@ str.trim "$name" name
 echo "hello $name"
 ```
 
+## Highlights
+
+- **TLS 1.3.** `net.tls` is a TLS 1.3 client written in shell, built on the `crypto` library (SHA-2, HKDF,
+  AES-GCM, X25519, ECDSA and RSA signature checks, X.509 certificates).
+- **HTTP/1.1 client.** `net.http` is modeled on Python's requests: URLs, cookies, redirects, proxies and
+  connection reuse.
+- **`curl` and `wget` with certificate validation.** `cmd.curl` and `cmd.wget` are pure shell versions that
+  follow the real commands' options and exit statuses, and they validate server certificates.
+- **docopt.** Parse arguments from a usage text with `docopt`, which follows docopt-ng rules.
+- **Iterators.** Walk arrays, maps, sequences and docopt results with iterators.
+- **Data structures.** `data.array`, `data.map` and `json` give every shell the same arrays, maps and
+  nested JSON documents, with jq-like paths for JSON.
+
+Every feature works in every supported shell, POSIX sh included.
+
 ## Supported shells
 
 | Shell | Versions |
