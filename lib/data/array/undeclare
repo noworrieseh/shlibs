@@ -8,6 +8,12 @@ shlibs.import data.array.isarray
 shlibs.import data.array.fill
 __data_array_undeclare() {
     [ $# -ge 1 ] || return 2
+    if [ $# -eq 1 ]; then   # the common call: one check, no loops
+        data.array.isarray "$1" || return 2
+        data.array.fill "$1"
+        eval "unset ${1}__a_n"
+        return 0
+    fi
     local __dau_n
     for __dau_n in "$@"; do
         data.array.isarray "$__dau_n" || return 2

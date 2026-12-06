@@ -26,8 +26,8 @@ __net_http_requests_tls_owner=${__net_http_requests_tls_owner-}
 __net_http_requests_newsession() {
     data.map.global "$1" || return 1
     data.map.global "${1}__hdr" || { data.map.undeclare "$1"; return 1; }
-    data.map.global "${1}__ck" || { data.map.undeclare "$1"; data.map.undeclare "${1}__hdr"; return 1; }
-    data.map.global "${1}__tls" || { data.map.undeclare "$1"; data.map.undeclare "${1}__hdr"; data.map.undeclare "${1}__ck"; return 1; }
+    data.map.global "${1}__ck" || { data.map.undeclare "$1" "${1}__hdr"; return 1; }
+    data.map.global "${1}__tls" || { data.map.undeclare "$1" "${1}__hdr" "${1}__ck"; return 1; }
     data.map.set "$1" _type session
     data.map.set "$1" verify 1
     data.map.set "$1" timeout ''
@@ -96,10 +96,7 @@ __net_http_requests_closesession() {
     done <<__NRQ_EOF__
 $__nrq_cl_keys
 __NRQ_EOF__
-    data.map.undeclare "${1}__tls"
-    data.map.undeclare "${1}__ck"
-    data.map.undeclare "${1}__hdr"
-    data.map.undeclare "$1"
+    data.map.undeclare "${1}__tls" "${1}__ck" "${1}__hdr" "$1"
 }
 
 # __net_http_requests_fail RESP TYPE MESSAGE [CAUSE]   record why a request failed: requests' exception

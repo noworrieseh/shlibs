@@ -436,12 +436,7 @@ __cmd_wget() {
     data.map.local __cmd_wget_args __cmd_wget_args_TYPE __cmd_wget_opts __cmd_wget_res
     __cmd_wget_main "$@"
     __cmd_wget_rc=$?
-    data.map.undeclare __cmd_wget_args 2>/dev/null
-    data.map.undeclare __cmd_wget_args_TYPE 2>/dev/null
-    data.map.undeclare __cmd_wget_opts 2>/dev/null
-    data.map.undeclare __cmd_wget_res 2>/dev/null
-    data.array.undeclare __cmd_wget_hdrs 2>/dev/null
-    data.array.undeclare __cmd_wget_args_NAMES 2>/dev/null
-    data.array.undeclare __cmd_wget_so 2>/dev/null
+    data.map.undeclare __cmd_wget_args __cmd_wget_args_TYPE __cmd_wget_opts __cmd_wget_res 2>/dev/null
+    data.array.undeclare __cmd_wget_hdrs __cmd_wget_args_NAMES __cmd_wget_so 2>/dev/null
     return "$__cmd_wget_rc"
 }

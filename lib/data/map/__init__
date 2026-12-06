@@ -19,7 +19,7 @@
 #   data.map.istrue <name> <key>
 #   data.map.isfalse <name> <key>
 #   data.map.clear <name>
-#   data.map.undeclare <name>
+#   data.map.undeclare <name>...
 #   data.map.readonly <name>
 #   data.map.copy <src> <dst>
 #   data.map.keylines <name> <outvar>

@@ -526,8 +526,7 @@ __cmd_shasum() {
     data.map.local __cmd_shasum_args_TYPE
     __cmd_shasum_main "$@"
     __cmd_shasum_rc=$?
-    data.map.undeclare __cmd_shasum_args 2>/dev/null
-    data.map.undeclare __cmd_shasum_args_TYPE 2>/dev/null
+    data.map.undeclare __cmd_shasum_args __cmd_shasum_args_TYPE 2>/dev/null
     data.array.undeclare __cmd_shasum_args_NAMES 2>/dev/null
     return "$__cmd_shasum_rc"
 }

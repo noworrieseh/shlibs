@@ -473,12 +473,7 @@ __cmd_curl() {
     data.map.local __cmd_curl_opts          # the request's options (net.http.requests.request)
     __cmd_curl_main "$@"
     __cmd_curl_rc=$?
-    data.map.undeclare __cmd_curl_args 2>/dev/null
-    data.map.undeclare __cmd_curl_args_TYPE 2>/dev/null
-    data.map.undeclare __cmd_curl_spec 2>/dev/null
-    data.map.undeclare __cmd_curl_opts 2>/dev/null
-    data.array.undeclare __cmd_curl_bytes 2>/dev/null
-    data.array.undeclare __cmd_curl_args_NAMES 2>/dev/null
-    data.array.undeclare __cmd_curl_vals 2>/dev/null
+    data.map.undeclare __cmd_curl_args __cmd_curl_args_TYPE __cmd_curl_spec __cmd_curl_opts 2>/dev/null
+    data.array.undeclare __cmd_curl_bytes __cmd_curl_args_NAMES __cmd_curl_vals 2>/dev/null
     return "$__cmd_curl_rc"
 }

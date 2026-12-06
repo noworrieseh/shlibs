@@ -7,7 +7,7 @@
 #   data.array.global <name> [<value>...]     a global array with these elements (fails if <name> is taken);
 #                                        data.array.declare is the old name
 #   data.array.local <name>...                arrays local to the function (global in sh)
-#   data.array.undeclare <name>               remove it
+#   data.array.undeclare <name>...            remove each
 #   data.array.clear <name>                   remove every element
 #   data.array.fill <name> [<value>...]       create or replace <name> with these elements
 #   data.array.copy <src> <dst>               copy <src> into a new array <dst>
