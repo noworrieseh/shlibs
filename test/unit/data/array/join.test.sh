@@ -35,6 +35,17 @@ y"
 y" "$j"
 }
 
+# a short SEPARATOR is joined with IFS (join.bash): the caller's IFS is left as it was
+test_leaves_ifs_alone() {
+    local saved=$IFS
+    data.array.declare a x y
+    IFS=:
+    data.array.join a , j
+    assert_eq "x,y" "$j"
+    assert_eq : "$IFS"
+    IFS=$saved
+}
+
 test_bad_names_are_rejected() {
     assert_rc 2 "data.array.join 'bad name' ,"
     data.array.declare a x
