@@ -293,6 +293,7 @@ test/run.sh -L 3            # the host is busy above a 1-minute load of 3 (defau
 test/run.sh -j 1            # one test file at a time (default: one per CPU; a perf test that fails in parallel is rerun alone)
 test/run.sh -b map          # benchmark lib/data/map against native associative arrays (test/bench)
 test/orphans.sh [-k]        # list (-k: stop) test processes an earlier run left behind
+test/orphans.sh -a [-k]     # every test process, running runs included (any shlibs checkout), not only orphans
 test/run.sh -o net          # the same -k first, then the tests (only when nothing else is testing)
 ```
 
