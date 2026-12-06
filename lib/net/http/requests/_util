@@ -43,7 +43,7 @@ __net_http_requests_bytelen() {
 # proxy_https: SOURCE is one proxy URL for both, or the name of a map with the keys http and https.
 __net_http_requests_proxyset() {
     local __nrq_ps_v
-    if shlibs.isvarname "$2" && data.map.ismap "$2"; then
+    if data.map.ismap "$2"; then
         data.map.get "$2" http __nrq_ps_v
         data.map.set "$1" proxy_http "$__nrq_ps_v"
         data.map.get "$2" https __nrq_ps_v

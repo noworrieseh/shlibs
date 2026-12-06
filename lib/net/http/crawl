@@ -72,7 +72,7 @@ __net_http_crawl() {
     [ $# -eq 4 ] || return 2
     __nhcw_fetch=$1 __nhcw_ctx=$2 __nhcw_start=${3%%#*} __nhcw_res=$4
     shlibs.isvarname "$__nhcw_fetch" || return 2
-    shlibs.isvarname "$__nhcw_res" && data.map.ismap "$__nhcw_res" || return 2
+    data.map.ismap "$__nhcw_res" || return 2
     case $__nhcw_agent in *[[:cntrl:]]*) return 2 ;; esac
     net.http.url.parts "$__nhcw_start" __nhcw_us __nhcw_uh __nhcw_up __nhcw_upath __nhcw_uhh 2>/dev/null || return 2
     [ -n "$__nhcw_rtoken" ] || __nhcw_rtoken=${__nhcw_agent:-shlibs}

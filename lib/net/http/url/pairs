@@ -9,7 +9,7 @@ __net_http_url_pairs() {
     [ "${1-}" != -e ] || { __nhup_e=1; shift; }
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$3" || return 2
-    if shlibs.isvarname "$1" && data.map.ismap "$1"; then
+    if data.map.ismap "$1"; then
         data.map.iter "$1" __nhup_it || return 2
         while :; do
             data.map.next __nhup_it __nhup_k __nhup_v

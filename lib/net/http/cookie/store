@@ -13,7 +13,7 @@ shlibs.import str.lower str.trim net.http.date.parse time.seconds
 # or a usable path in a key.  Status 0; 2 for bad arguments.
 __net_http_cookie_store() {
     [ $# -eq 4 ] || return 2
-    shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
+    data.map.ismap "$1" || return 2
     local __nhcs_l __nhcs_n __nhcs_c __nhcs_pair __nhcs_name __nhcs_val __nhcs_dom
     local __nhcs_path __nhcs_sec __nhcs_exp __nhcs_age __nhcs_ho __nhcs_rest __nhcs_a
     local __nhcs_al __nhcs_host __nhcs_dpath __nhcs_now= __nhcs_e

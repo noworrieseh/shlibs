@@ -11,7 +11,7 @@ shlibs.import str.lower time.seconds
 # cannot be read; 2 for bad arguments.
 __net_http_cookie_load() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
+    data.map.ismap "$1" || return 2
     local __nhcl_l __nhcl_d __nhcl_i __nhcl_p __nhcl_s __nhcl_e __nhcl_n __nhcl_v __nhcl_now
     [ -f "$2" ] && [ -r "$2" ] || return 1
     time.seconds __nhcl_now

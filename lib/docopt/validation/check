@@ -13,7 +13,7 @@
 shlibs.import data.map.ismap data.map.get data.map.has data.map.equals docopt.validation._format
 __docopt_validation_check() {
     [ $# -ge 3 ] && [ $# -le 4 ] || return 2
-    data.map.ismap "$1" && data.map.ismap "$2" || return 2
+    data.map.ismap "$1" "$2" || return 2
     [ -z "$4" ] || shlibs.isvarname "$4" || return 2
     local __dvc_spec=$1 __dvc_args=$2 __dvc_key=$3 __dvc_fmts __dvc_n __dvc_i __dvc_v __dvc_rc=0
     local __dvm_msg= __dvw=      # set by __docopt_validation_match (dynamic scope)

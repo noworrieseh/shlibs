@@ -6,7 +6,7 @@ shlibs.printf __net_http_cookie_tab '\t'
 # (OUTVAR is emptied), 2 for bad arguments.
 __net_http_cookie_get() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
+    data.map.ismap "$1" || return 2
     [ -z "${3-}" ] || shlibs.isvarname "$3" || return 2
     local __nhcg_it __nhcg_k __nhcg_v= __nhcg_rc
     data.map.iter "$1" __nhcg_it || return 2

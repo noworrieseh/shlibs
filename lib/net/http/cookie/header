@@ -9,7 +9,7 @@ shlibs.import str.lower time.seconds shlibs.retvar
 # empty domain (net.http.cookie.set) matches every host.  Status 2 for bad arguments.
 __net_http_cookie_header() {
     [ $# -eq 5 ] || return 2
-    shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
+    data.map.ismap "$1" || return 2
     shlibs.isvarname "$5" || return 2
     local __nhch_it __nhch_k __nhch_v __nhch_d __nhch_p __nhch_n __nhch_r
     local __nhch_val __nhch_sec __nhch_exp __nhch_ho __nhch_host= __nhch_now= __nhch_out=

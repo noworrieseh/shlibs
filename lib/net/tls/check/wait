@@ -9,7 +9,7 @@ shlibs.import ext.fs.remove
 __net_tls_check_wait() {
     local __ntcw_jobs __ntcw_l __ntcw_rc=0 __ntcw_s __ntcw_e __ntcw_msg=
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
+    data.map.ismap "$1" || return 2
     [ -z "${2-}" ] || shlibs.isvarname "$2" || return 2
     data.map.get "$1" jobs __ntcw_jobs
     while IFS= read -r __ntcw_l; do

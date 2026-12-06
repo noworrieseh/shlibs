@@ -20,7 +20,7 @@ __net_tls_check_start() {
     local __ntcs_bg=0 __ntcs_chain __ntcs_known __ntcs_skip= __ntcs_d __ntcs_j __ntcs_f
     [ "${1-}" != -b ] || { __ntcs_bg=1; shift; }
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
+    data.map.ismap "$1" || return 2
     shlibs.import net.tls.session 2>/dev/null
     __net_tls_chain __ntcs_chain || return 1
     data.map.get "$1" chains __ntcs_known

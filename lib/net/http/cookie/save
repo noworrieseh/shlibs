@@ -13,7 +13,7 @@ shlibs.import time.seconds
 # expired ones are left out.  Status 0; 1 when FILE cannot be written; 2 for bad arguments.
 __net_http_cookie_save() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
+    data.map.ismap "$1" || return 2
     local __nhcv_it __nhcv_k __nhcv_v __nhcv_d __nhcv_p __nhcv_n __nhcv_r __nhcv_val
     local __nhcv_sec __nhcv_exp __nhcv_ho __nhcv_now __nhcv_t=$2.tmp$$ __nhcv_out __nhcv_rc
     data.map.iter "$1" __nhcv_it || return 2

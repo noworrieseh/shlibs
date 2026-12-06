@@ -29,7 +29,31 @@ test_not_maps() {
 test_bad_arguments() {
     assert_rc 2 "data.map.ismap 'bad name'"
     assert_rc 2 'data.map.ismap'
-    assert_rc 2 'data.map.ismap a b'
+}
+
+# NAME...: 0 only when every NAME is a map, 1 when any is not, 2 for a bad name in any position
+test_several_names() {
+    data.map.declare M1; data.map.declare M2; data.map.set M2 k v
+    data.map.copy M2 M3
+    S=hello
+    data.array.declare A x y
+    assert_ok 'data.map.ismap M1 M2'
+    assert_ok 'data.map.ismap M1 M2 M3'
+    assert_rc 1 'data.map.ismap M1 NoSuchMap'
+    assert_rc 1 'data.map.ismap NoSuchMap M1'
+    assert_rc 1 'data.map.ismap M1 S M2'
+    assert_rc 1 'data.map.ismap M1 A'
+    assert_rc 1 'data.map.ismap S A'
+    assert_rc 1 'data.map.ismap NoSuchMap NoSuchMap'
+    # a bad name is 2 wherever it stands, even after a name that is not a map
+    assert_rc 2 "data.map.ismap M1 'bad name'"
+    assert_rc 2 "data.map.ismap 'bad name' M1"
+    assert_rc 2 "data.map.ismap NoSuchMap 'bad name'"
+    assert_rc 2 "data.map.ismap S M1 'bad name'"
+    assert_rc 2 "data.map.ismap M1 ''"
+    # the same map twice, and nothing leaks into the caller
+    assert_ok 'data.map.ismap M1 M1'
+    case $( (set -o posix 2>/dev/null; set) ) in *__ami_*) fail "__ami_ variables leaked" ;; esac
 }
 
 # every other map function refuses a name that is not a map, instead of reading it or writing it over

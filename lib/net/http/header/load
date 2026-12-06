@@ -7,7 +7,7 @@ __net_http_header_load() {
     local __nhhl_it __nhhl_k __nhhl_v __nhhl_rc
     [ $# -eq 2 ] || return 2
     [ -n "$2" ] || return 0
-    if shlibs.isvarname "$2" && data.map.ismap "$2"; then
+    if data.map.ismap "$2"; then
         data.map.iter "$2" __nhhl_it || return 2
         while :; do
             data.map.next __nhhl_it __nhhl_k __nhhl_v

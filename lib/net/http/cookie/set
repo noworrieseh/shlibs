@@ -5,6 +5,6 @@ shlibs.printf __net_http_cookie_tab '\t'
 # cookies=, curl -b "name=value"), not Secure, never expiring.  Status 0; 2 for bad arguments.
 __net_http_cookie_set() {
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$1" && data.map.ismap "$1" || return 2
+    data.map.ismap "$1" || return 2
     data.map.set "$1" ";/;$2" "$3${__net_http_cookie_tab}0${__net_http_cookie_tab}0${__net_http_cookie_tab}0"
 }

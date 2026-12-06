@@ -119,7 +119,7 @@ __net_http_requests_fail() {
 __net_http_requests_hdrcheck() {
     local __nrq_hc_k __nrq_hc_v __nrq_hc_it __nrq_hc_rc
     [ -n "$1" ] || return 0
-    if shlibs.isvarname "$1" && data.map.ismap "$1"; then
+    if data.map.ismap "$1"; then
         data.map.iter "$1" __nrq_hc_it || return 2
         while :; do
             data.map.next __nrq_hc_it __nrq_hc_k __nrq_hc_v
@@ -395,7 +395,7 @@ __net_http_requests_main() {
     shlibs.isvarname "$__nrq_resp" || return 2
     case $__nrq_resp in __nrq_*) return 2 ;; esac
     if [ -n "$__nrq_o" ]; then
-        shlibs.isvarname "$__nrq_o" && data.map.ismap "$__nrq_o" || return 2
+        data.map.ismap "$__nrq_o" || return 2
     fi
 
     # the response map: a fresh one, or one of ours emptied (its body file removed)
@@ -588,7 +588,7 @@ __net_http_requests_main_run() {
         fi
         __nrq_ctype=application/json __nrq_hasbody=1
     elif [ "$__nrq_hasdata" = 1 ]; then
-        if shlibs.isvarname "$__nrq_data" && data.map.ismap "$__nrq_data"; then
+        if data.map.ismap "$__nrq_data"; then
             __nrq_ctype=application/x-www-form-urlencoded
         fi
         net.http.url.pairs -e "$__nrq_data" '&' __nrq_body

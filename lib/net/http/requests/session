@@ -92,10 +92,10 @@ __net_http_requests_session() {
             n) data.map.set "$__nrq_se_name" trust_env 0 ;;
             N) data.map.set "$__nrq_se_name" trust_env 1 ;;
             b)
-                if ! { shlibs.isvarname "$OPTARG" && data.map.ismap "$OPTARG"; } && [ -f "$OPTARG" ] &&
+                if ! data.map.ismap "$OPTARG" && [ -f "$OPTARG" ] &&
                     case $OPTARG in *=*) false ;; *) true ;; esac; then
                     net.http.cookie.load "${__nrq_se_name}__ck" "$OPTARG" || { __nrq_se_bad=1; break; }
-                elif shlibs.isvarname "$OPTARG" && data.map.ismap "$OPTARG"; then
+                elif data.map.ismap "$OPTARG"; then
                     data.map.iter "$OPTARG" __nrq_se_it || { __nrq_se_bad=1; break; }
                     while :; do
                         data.map.next __nrq_se_it __nrq_se_k __nrq_se_v
