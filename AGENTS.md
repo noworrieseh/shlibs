@@ -19,22 +19,26 @@ re-implementing them in a module; add a missing function to its library instead 
 |---|---|
 | `bash` | every bash, 3.2 to 5.x: the `.bash` files, each of which hands a bash too old for it the portable default (`shlibs.bashbefore`, below) |
 | `zsh` | zsh 5.9 |
-| `sh` | the POSIX target: `/bin/dash` in `test/shells.conf`, and bash started with `--posix` (which sets `SHLIBS_SHELL=bash` but the same `SHLIBS_SHELL_INT=sh`). Only the default files load (and any `name.sh`); ksh later |
+| `sh` | the POSIX target: `/bin/dash` in `test/shells.conf`, and bash started with `--posix` (which sets `SHLIBS_SHELL=bash` but the same `SHLIBS_SHELL_INT=sh`). Only the default files load (and any `name.sh`) |
+| `ksh` | ksh93 (`/bin/ksh`, 93u+): the default files, read through `shlibs.source`, which emulates `local` and runs a file one top-level command at a time (lib/shlibs/DESIGN.md, "ksh"), and any `name.ksh` |
 
 There is no separate bash 3 file type any more. bash 3.2 and 4.0 to 4.2 (no namerefs, no associative
 arrays, no `${x,,}` before 4.0) still run in the test suite, as the `bash3` test shell (`/bin/bash` on
 macOS), and every `.bash` file must work there or step aside for the default.
 
-`SHLIBS_SHELL` is the shell's real name (`bash`, `zsh`, `dash`): it stays `bash` in bash's POSIX mode,
-where `SHLIBS_SHELL_INT` is `sh`. The test framework labels its shells `bash`, `bash3` (bash 3.2), `zsh`
-and `sh` (see `test/shells.conf`, where `sh` runs `/bin/dash`). Every library is ported to dash, and
-every test file runs in all four shells; a test that cannot apply to a shell says so with `skip_on`.
+`SHLIBS_SHELL` is the shell's real name (`bash`, `zsh`, `dash`, `ksh`): it stays `bash` in bash's POSIX mode,
+where `SHLIBS_SHELL_INT` is `sh`. The test framework labels its shells `bash`, `bash3` (bash 3.2), `zsh`,
+`sh` and `ksh` (see `test/shells.conf`, where `sh` runs `/bin/dash` and `ksh` `/bin/ksh`). Every library is
+ported to dash, and every test file runs in bash, bash3, zsh and sh; ksh runs every library except those
+its `skip=` list in `test/shells.conf` names (not ported yet: SHELLS.md, "ksh"). A test that cannot apply
+to a shell says so with `skip_on`.
 
 **File naming rule.** A function's implementation is a file in `lib/<library>/`. The file with no
 extension is the default and must work in every shell, including POSIX sh (no arrays, `[[ ]]`,
 `printf -v`, `${!x}`). `local` is the one exception: it is not POSIX, but bash, zsh, dash and busybox sh
 have it and the loader already needs it, so a default may keep its working values in `local`s rather
-than in globals (ksh93, which lacks it, will need its own handling when it is supported). A shell-specific version, used only when it is faster or needs
+than in globals (ksh93 lacks it: there the loader rewrites each line that starts with `local`, so keep a
+`local` at the start of its line, or first in a one-line function; lib/shlibs/DESIGN.md, "ksh"). A shell-specific version, used only when it is faster or needs
 different syntax, is `name.<SHLIBS_SHELL_INT>` (`name.bash`, `name.zsh`). If an implementation works
 everywhere except zsh there are two files, `name` and `name.zsh`. A variant that would only repeat another
 one starts from it (`name.zsh` contains `shlibs.base bash`; a variant that only changes some functions of the
@@ -57,9 +61,10 @@ through the guard (`shlibs.bashbefore` is false outside bash). Files written bef
 (the old bash 3 boundary) in their guard; lower it where the code needs less.
 
 The `sh` target runs the defaults, but in bash: bash's POSIX mode still accepts `local`, `[[ ]]` and
-arrays, so it shows that a default behaves correctly, not that it is strictly POSIX. ksh and dash are
-planned but not supported: shlibs itself (the loader, `local`, `[[ ]]`, aliases) does not load in them yet,
-and nothing tests them, so keep bash-only syntax out of the default files by review. Under `sh`, bash's POSIX mode also turns off process substitution (`<(...)`): read a command's
+arrays, so it shows that a default behaves correctly, not that it is strictly POSIX: dash (the `sh` test
+shell) and ksh93 are what check that. ksh93 also cannot parse a bare `)` in a pattern (`${x%) *}`: quote
+it, `${x%') '*}`) or zsh-only syntax anywhere in a file it reads (put such code in a `.zsh` file, or in an
+`eval` string in the loader). Under `sh`, bash's POSIX mode also turns off process substitution (`<(...)`): read a command's
 output from a here-document instead. Do not add syntax that only one shell accepts outside a per-shell
 file.
 
@@ -299,7 +304,8 @@ test/run.sh -o net          # the same -k first, then the tests (only when nothi
 ```
 
 Run it after any change, in every shell of `test/shells.conf` (`bash` is `/opt/homebrew/bin/bash`,
-5.x; `bash3` is `/bin/bash`, 3.2; `zsh`; `sh` is `/bin/dash`). It exits non-zero only on a real
+5.x; `bash3` is `/bin/bash`, 3.2; `zsh`; `sh` is `/bin/dash`; `ksh` is `/bin/ksh`, ksh93, which skips the
+libraries its `skip=` names: a test file reports one `SKIP all` entry there). It exits non-zero only on a real
 failure.
 
 - **HTTPS tests need a TLS 1.3-capable python3.** The `python3` first on PATH here is Apple's LibreSSL
@@ -349,7 +355,7 @@ failure.
     (`@@ PASS`/`@@ FAIL` lines above it are the ones finished), e.g.
     `grep '^@@' /tmp/shlibs-run.XXXX/K.out | tail -2`.
   - **Need an earlier result?** Read the log (`ls -t test/logs | head`) instead of running the tests again.
-- **Some libraries take minutes**: `test/run.sh crypto net.tls` is a couple of minutes over the four shells
+- **Some libraries take minutes**: `test/run.sh crypto net.tls` is a couple of minutes over the shells
   (each `net.tls` test does real handshakes against a local server), and more with `net.http` and `cmd`. If
   your tool has a time limit per command, start it detached and poll its log in test/logs:
   `(nohup test/run.sh crypto net.tls >/tmp/t.log 2>&1 </dev/null &)`, then `head -1 /tmp/t.log` names
@@ -382,7 +388,9 @@ test_roundtrip() {
 - `xfail_on "shells" "reason"` marks a known bug (reported, not a failure; reported
   as XPASS when it starts passing, so remove the marker). `skip_on "shells" "reason" && return 0`
   skips. `test/run.sh -x` lists every known bug with its reason.
-- Only syntax common to bash 3, bash 4+ and zsh is allowed in `test/framework`.
+- Only syntax common to bash 3, bash 4+ and zsh is allowed in `test/framework`, and it must parse in dash
+  and ksh93 (which read a whole file before running it: zsh-only expansions go in an `eval` string).
+  A test file is read with `.`, and in ksh through `shlibs.source` (`__t_source`), like a module.
   Shell differences belong in `test/framework/compat.sh`.
 - `assert_no_vars PREFIX [MSG]` fails when any variable whose name starts with PREFIX is set, and
   lists them: use it for code that must clean up after itself (`data.map.undeclare`,

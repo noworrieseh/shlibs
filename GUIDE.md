@@ -1,7 +1,7 @@
 # Writing shlibs scripts
 
 How to write shell code with shlibs, whether it is a script you run or a module in `lib/`. The goal is one
-piece of code that behaves the same in bash 4.3+, bash 3.2, zsh and POSIX sh. `AGENTS.md` adds the
+piece of code that behaves the same in bash 4.3+, bash 3.2, zsh, POSIX sh and ksh93. `AGENTS.md` adds the
 repository's own rules (file layout, testing, performance budgets). Each library's `DESIGN.md` describes
 that library.
 
@@ -27,6 +27,12 @@ main "$@"
 ```
 
 For a one-liner, `shlibs -c 'sys.arch; sys.os'` runs code with every `lib.func` it names already imported.
+
+In ksh93, which has no `local`, the library's own files are rewritten as they are read so that `local` works
+as in bash (lib/shlibs/DESIGN.md, "ksh"). Your script is read by ksh itself: there `local` is `typeset`,
+which is not local in a `name()` function. Either keep your functions in a file you read with
+`shlibs.source FILE` (after the imports), or write them as `function name {` with `typeset`.
+A `local` must start its line (or be the first command of a one-line function) to be rewritten.
 
 ## 1. Import at the top
 

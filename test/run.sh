@@ -235,14 +235,18 @@ if [ "$LIST" -eq 1 ]; then printf '%s\n' "${FILES[@]}"; exit 0; fi
 [ "${#FILES[@]}" -gt 0 ] || { echo "no test files found" >&2; exit 2; }
 
 # ---- which shells ----------------------------------------------------------
-SHELL_NAMES=() SHELL_CMDS=()
+# A line may end with skip=SELECTOR,...: the libraries or modules that shell does not run yet (the
+# harness reports each of their test files as one skipped entry; TEST_SHELL_SKIP).
+SHELL_NAMES=() SHELL_CMDS=() SHELL_SKIPS=()
 while read -r name cmd _rest; do
     case $name in ''|'#'*) continue ;; esac
     if [ -n "$WANT_SHELLS" ]; then
         case " $WANT_SHELLS " in *" $name "*) ;; *) continue ;; esac
     fi
+    _skip=
+    case " ${_rest%%#*}" in *" skip="*) _skip=${_rest#*skip=}; _skip=${_skip%%[[:space:]#]*} ;; esac
     if command -v "$cmd" >/dev/null 2>&1; then
-        SHELL_NAMES+=("$name"); SHELL_CMDS+=("$(command -v "$cmd")")
+        SHELL_NAMES+=("$name"); SHELL_CMDS+=("$(command -v "$cmd")"); SHELL_SKIPS+=("$_skip")
     else
         echo "${DIM}skipping $name: $cmd not found${OFF}"
     fi
@@ -343,8 +347,8 @@ file_label() {
 # run_file SHELL_INDEX FILE OUT ERR [ONLY]: run one test file through the harness (ONLY: just
 # these tests, space separated)
 run_file() {
-    TEST_SHELL=${SHELL_NAMES[$1]} TEST_SHELL_CMD=${SHELL_CMDS[$1]} TEST_PERF_SCALE=$PERF_SCALE \
-        TEST_NO_PERF=$NO_PERF TEST_HOST_BUSY=$HOST_BUSY TEST_ONLY=${5:-} "${SHELL_CMDS[$1]}" test/framework/harness.sh "$ROOT/$2" \
+    TEST_SHELL=${SHELL_NAMES[$1]} TEST_SHELL_CMD=${SHELL_CMDS[$1]} TEST_SHELL_SKIP=${SHELL_SKIPS[$1]} \
+        TEST_PERF_SCALE=$PERF_SCALE TEST_NO_PERF=$NO_PERF TEST_HOST_BUSY=$HOST_BUSY TEST_ONLY=${5:-} "${SHELL_CMDS[$1]}" test/framework/harness.sh "$ROOT/$2" \
         > "$3" 2> "$4" < /dev/null 3>&-
 }
 launch() {

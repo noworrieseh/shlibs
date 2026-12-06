@@ -35,10 +35,10 @@ test_several_options_in_one_group() {
     set -o noclobber
     shlibs.optiondisable noglob noclobber
     glob_off && fail "noglob should be off"
-    case $(set +o) in *"set +o noclobber"*) ;; *) fail "noclobber should be off" ;; esac
+    t_option_on noclobber && fail "noclobber should be off"
     shlibs.optiondone
     glob_off || fail "noglob should be on again"
-    case $(set +o) in *"set -o noclobber"*) ;; *) fail "noclobber should be on again" ;; esac
+    t_option_on noclobber || fail "noclobber should be on again"
     set +o noglob
     set +o noclobber
 }

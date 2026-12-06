@@ -18,6 +18,24 @@ TEST_FILE=$1
 TEST_ROOT=$(pwd)
 : "${TEST_SHELL:=unknown}"
 
+# test/shells.conf can name the libraries and modules a shell does not run yet (skip=SELECTOR,...; run.sh
+# passes them as TEST_SHELL_SKIP): their test files are reported as one skipped entry, without loading
+# anything.
+if [ -n "${TEST_SHELL_SKIP:-}" ]; then
+    __t_label=${TEST_FILE##*/test/unit/}
+    __t_label=$(printf '%s' "${__t_label%.test.sh}" | tr / .)
+    __t_rest=$TEST_SHELL_SKIP,
+    while [ -n "$__t_rest" ]; do
+        __t_e=${__t_rest%%,*} __t_rest=${__t_rest#*,}
+        case $__t_label in
+            "$__t_e"|"$__t_e".*)
+                printf '@@ SKIP all\n  %s is not ported to %s yet (test/shells.conf)\n@@ END\n' "$__t_e" "$TEST_SHELL"
+                exit 0
+                ;;
+        esac
+    done
+fi
+
 TEST_TMP=$(mktemp -d "${TMPDIR:-/tmp}/shlibs-test.XXXXXX")
 trap 'rm -rf "$TEST_TMP"' EXIT
 
@@ -34,7 +52,8 @@ while IFS= read -r __t_mod; do
 done < "$TEST_TMP/imports"
 
 . ./test/framework/assert.sh
-. "$TEST_FILE"
+# ksh93 reads a test file through shlibs.source (__t_source, framework/compat.sh); the others with `.`
+if command -v __t_source >/dev/null 2>&1; then __t_source "$TEST_FILE"; else . "$TEST_FILE"; fi
 
 printf '@@ INFO %s %s\n' "$TEST_SHELL" "${SHLIBS_SHELL_VERSION:-?}"
 

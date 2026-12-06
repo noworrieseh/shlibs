@@ -1,28 +1,28 @@
 # import: shlibs.optionenable shlibs.optiondone
 # import: shlibs.optiondisable
 
-# an option that is off by default, and how to read it, per shell.  POSIX sh has only set -o
+# an option that is off by default, and how to read it, per shell.  POSIX sh and ksh have only set -o
 # options: notify is off by default and, unlike noclobber or noglob, does not change how the
 # harness's own redirections and word lists behave.
-opt_name() { case $TEST_SHELL in zsh) echo extendedglob ;; sh) echo notify ;; *) echo extglob ;; esac; }
+opt_name() { case $TEST_SHELL in zsh) echo extendedglob ;; sh|ksh) echo notify ;; *) echo extglob ;; esac; }
 opt_on() {
     case $TEST_SHELL in
         zsh) [[ -o extendedglob ]] ;;
-        sh)  case "$(set +o)" in *"set -o notify"*) return 0 ;; esac; return 1 ;;
+        sh|ksh) t_option_on notify ;;
         *)   shopt -q extglob ;;
     esac
 }
 opt_off_now() {
     case $TEST_SHELL in
         zsh) unsetopt extendedglob ;;
-        sh)  set +o notify ;;
+        sh|ksh) set +o notify ;;
         *)   shopt -u extglob ;;
     esac
 }
 opt_on_now() {
     case $TEST_SHELL in
         zsh) setopt extendedglob ;;
-        sh)  set -o notify ;;
+        sh|ksh) set -o notify ;;
         *)   shopt -s extglob ;;
     esac
 }
@@ -66,7 +66,7 @@ test_perf() {
 }
 
 test_shopt_names_are_unknown_in_posix_sh() {
-    case $TEST_SHELL in sh) ;; *) skip_on all "only POSIX sh lacks shopt" && return 0 ;; esac
+    case $TEST_SHELL in sh|ksh) ;; *) skip_on all "only POSIX sh and ksh lack shopt" && return 0 ;; esac
     assert_rc 1 'shlibs.optionenable extglob'
     assert_rc 1 'shlibs.optiondone'                 # nothing was pushed
 }
@@ -97,9 +97,10 @@ test_an_option_without_a_letter() {
     case $TEST_SHELL in zsh) skip_on zsh "setopt names" && return 0 ;; esac
     set +o pipefail
     shlibs.optionenable pipefail
-    case $(set +o) in *"set -o pipefail"*) ;; *) fail "pipefail should be on" ;; esac
+    t_option_on pipefail || fail "pipefail should be on"
     shlibs.optiondone
-    case $(set +o) in *"set +o pipefail"*) ;; *) fail "pipefail should be off again" ;; esac
+    t_option_on pipefail && fail "pipefail should be off again"
+    return 0
 }
 
 test_a_failed_group_changes_nothing() {

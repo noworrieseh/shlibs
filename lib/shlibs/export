@@ -424,7 +424,7 @@ __shlibs_export_scan() {
                 ''|*[\;\&\|\(\{]|then|*[\;\&\|\(\{\ \	]then|do|*[\;\&\|\(\{\ \	]do|else|*[\;\&\|\(\{\ \	]else|!|*[\ \	]!) ;;
                 *) continue ;;
             esac
-            __sxc_a=${__sxc_r%%[;&|)#\`]*}
+            __sxc_a=${__sxc_r%%[;&|')'#\`]*}     # ')' quoted: ksh93 cannot parse a bare ) in a pattern
             while :; do
                 __sxc_a=${__sxc_a#"${__sxc_a%%[! 	]*}"}
                 [ -n "$__sxc_a" ] || break

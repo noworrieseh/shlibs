@@ -75,7 +75,8 @@ if [ -n "${ZSH_VERSION}" ]; then
     SHLIBS_SHELL='zsh'
     SHLIBS_SHELL_VERSION="${ZSH_VERSION}"
     SHLIBS_SHELL_INT='zsh'
-    SHLIBS_SRC=${${(%):-%x}:A}
+    # in an eval: ksh93 parses this whole file, and this expansion is zsh's alone
+    eval 'SHLIBS_SRC=${${(%):-%x}:A}'
     if [[ "$ZSH_EVAL_CONTEXT" == *":file"* ]]; then
         is_sourced=true
     fi
@@ -99,13 +100,25 @@ elif [ -n "${BASH_VERSION}" ]; then
         is_sourced=true
     fi
 
-#lif [ -n "$KSH_VERSION" ] || (eval 'test -n "${.sh.version}"') 2>/dev/null; then
-#    SHLIBS_SHELL='bash'
-#    if command -v typeset >/dev/null 2>&1; then
-#        alias local='typeset'
-#    else
-#        local() { :; }
-#    fi
+elif [ -n "${KSH_VERSION-}" ] && eval '[ -n "${.sh.version-}" ]' 2>/dev/null; then
+    # ksh93 (93u+).  It has no `local`, and it parses a dot script whole before running it, so shlibs reads
+    # every module through shlibs.source (lib/shlibs/source.ksh), which emulates `local` and runs a file
+    # one top-level command at a time (lib/shlibs/DESIGN.md, "ksh").  This file is itself a dot script
+    # parsed whole: it calls the bootstrap's functions by their __ names below, and its own few `local`s
+    # run as the function `local` (typeset: global here, where only the bootstrap calls it).  Code read
+    # after it, a script's own, gets the alias: typeset, a real local in a `function NAME {` function.
+    SHLIBS_SHELL='ksh'
+    eval 'SHLIBS_SHELL_VERSION=${.sh.version}'
+    SHLIBS_SHELL_INT='ksh'
+    eval 'SHLIBS_SRC=${.sh.file}'
+    SHLIBS_CALLER=$0
+    eval 'local() { typeset "$@"; }'     # in an eval: dash parses this file whole, and local is its builtin
+    alias local=typeset
+    if [ -f "$0" ] && [ "$0" -ef "$SHLIBS_SRC" ]; then
+        is_sourced=false
+    else
+        is_sourced=true
+    fi
 
 else
     # dash, the sh target.  It has no BASH_SOURCE or version variable; the loader is run as a command
@@ -214,9 +227,17 @@ SHLIBS_SOURCES_EOF
 shlibs_install_bootstrap shlibs
 # The bootstrap: just enough of the library to import the rest. Each alias made here is listed in
 # __shlibs_bootstrapped, so that shlibs.import replaces it (it skips any other alias that exists).
+# shlibs.source comes first, with `.`: every other file is read through it (in ksh93 it is not plain
+# `.`).  It is not listed: it is running whenever a module is read, so it is never replaced.
+if [ -f "$SHLIBS_LIB/shlibs/source.$SHLIBS_SHELL_INT" ]; then
+    . "$SHLIBS_LIB/shlibs/source.$SHLIBS_SHELL_INT"
+else
+    . "$SHLIBS_LIB/shlibs/source"
+fi
+alias shlibs.source=__shlibs_source
 __shlibs_bootstrapped=' '
 shlibs_load() {
-        . $SHLIBS_LIB/shlibs/$1
+        __shlibs_source "$SHLIBS_LIB/shlibs/$1"
         alias shlibs.$1="__shlibs_$1"
         __shlibs_bootstrapped="${__shlibs_bootstrapped}shlibs.$1 "
 }
@@ -234,8 +255,9 @@ for module in exists install import base; do
         shlibs_load $module
 done
 
-# Import shlibs library
-shlibs.import shlibs
+# Import shlibs library.  From here on this file calls functions, not aliases: ksh93 parsed the whole file
+# before the bootstrap made any alias.
+__shlibs_import shlibs
 
 # Mode: Sourced
 if $is_sourced; then
@@ -249,8 +271,8 @@ __shlibs_argv0=${0##*/}
 case $__shlibs_argv0 in
     shlibs|shlibs.sh|__*) ;;
     *)
-        if shlibs.isvarname "$__shlibs_argv0" && [ -f "$SHLIBS_LIB/cmd/$__shlibs_argv0" ]; then
-            shlibs.import "cmd.$__shlibs_argv0" || exit 2
+        if __shlibs_isvarname "$__shlibs_argv0" && [ -f "$SHLIBS_LIB/cmd/$__shlibs_argv0" ]; then
+            __shlibs_import "cmd.$__shlibs_argv0" || exit 2
             "__cmd_$__shlibs_argv0" "$@"
             exit $?
         fi
@@ -267,15 +289,15 @@ if [ -n "$1" ] && [ -f "$1" ] && [ "$(head -n 1 "$1" 2>/dev/null | cut -c1-2)" =
         # Clean up internal shlibs variables so they don't pollute the child script
         unset is_sourced
 
-        # Source the target script directly in the current shell
-        . "$target_script"
+        # Source the target script in the current shell, with its arguments
+        __shlibs_source "$target_script" "$@"
         exit $?
     fi
 fi
 
 # Mode: Tool
-shlibs.log "Run cmd.shlibs"
-shlibs.import cmd.shlibs || exit 2
+__shlibs_log "Run cmd.shlibs"
+__shlibs_import cmd.shlibs || exit 2
 __cmd_shlibs "$@"
 
 #exit 0

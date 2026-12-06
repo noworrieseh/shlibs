@@ -227,8 +227,9 @@ __cmd_shasum_parseline() {
                 *) return 0 ;;
             esac
             __cpl_rest=${__cpl_line#"$__cpl_tag ("}
-            __css_cpath=${__cpl_rest%) = *}
-            __css_want=${__cpl_line##*) = }
+            # ') = ' quoted: ksh93 cannot parse a bare ) in a pattern
+            __css_cpath=${__cpl_rest%') = '*}
+            __css_want=${__cpl_line##*') = '}
             case $__css_want in ''|*[!0-9a-fA-F]*) return 0 ;; esac
             ;;
         *)

@@ -8,6 +8,7 @@ shlibs.import shlibs.hasfunc
 shlibs.import shlibs.install
 shlibs.import shlibs.import
 shlibs.import shlibs.base   # right after import: a variant file starts from its base with it
+shlibs.import shlibs.source   # loaded by the bootstrap before anything else, and never replaced (it is running)
 shlibs.import shlibs.exists   # loaded by the bootstrap: lib/log asks it
 shlibs.import shlibs.map
 shlibs.import shlibs.register

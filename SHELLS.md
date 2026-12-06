@@ -1,6 +1,6 @@
 # Shell implementation notes
 
-shlibs has one public API and one source tree, but four shells are tested. The shell differences are
+shlibs has one public API and one source tree, but five shells are tested. The shell differences are
 kept in the loader, in per-shell implementation files, and in a small number of documented helpers.
 This file is the map of *how*; `AGENTS.md` is the rulebook for changing code, and each
 `lib/<library>/DESIGN.md` records the decisions for that library.
@@ -13,6 +13,7 @@ This file is the map of *how*; `AGENTS.md` is the rulebook for changing code, an
 | `bash3` | `/bin/bash` (3.2 on macOS) | `bash` | `bash` | default, `.bash` with version guards |
 | `zsh` | `zsh` 5.9 | `zsh` | `zsh` | default, `.zsh` (sometimes sourcing `.bash`) |
 | `sh` | `/bin/dash` | `dash` | `sh` | default, `.sh` |
+| `ksh` | `/bin/ksh` (ksh93u+ 2012 on macOS) | `ksh` | `ksh` | default (rewritten as it is read), `.ksh` |
 
 `SHLIBS_SHELL` is the real shell. `SHLIBS_SHELL_INT` is the *implementation* selector: which
 `NAME.<INT>` file to load. They differ in two places:
@@ -23,8 +24,8 @@ This file is the map of *how*; `AGENTS.md` is the rulebook for changing code, an
   `posix` in `SHELLOPTS`, so bash running as `sh --posix` gets the portable files. This is still
   supported, but it is not the `sh` test target.
 
-ksh is listed as a future target in `test/shells.conf` and is not supported: the loader, `local`,
-aliases and several defaults still need work.
+ksh93 runs the core (lib/shlibs), data.array, data.map, str and var, and every other library whose tests
+pass there; `skip=` in `test/shells.conf` lists the libraries and modules not ported yet (see "ksh" below).
 
 ## How the loader picks code
 
@@ -305,6 +306,45 @@ Most `lib/net` defaults were already POSIX: they use `data.array.*`, `data.map.*
   shell-engine cases, even when the test files run in parallel. The remaining tests use the local
   python servers and openssl (test servers only). The `case $TEST_SHELL` performance budgets cover
   dash.
+
+## ksh (ksh93)
+
+ksh93 reads the same default files as dash, through `shlibs.source` (`lib/shlibs/source.ksh`), which
+rewrites each file as it is read. Two ksh93 rules make that necessary (details and costs in
+`lib/shlibs/DESIGN.md`, "ksh"):
+
+- **No `local`, and `typeset` is static.** A `function NAME {` function has locals but cannot reach its
+  caller's (an OUTVAR would miss them; `typeset -n` resolves only one call level up). A POSIX function sees
+  its callers' variables as bash does but has no locals. shlibs keeps POSIX functions and emulates `local`:
+  each `local` line saves the names it declares, and a function with one is wrapped so they are put back
+  when it returns. Semantics are bash's dynamic scoping, except that a `local x` without a value keeps the
+  outer value, as in dash. Only a `local` at the start of a line (or first in a one-line function) is
+  rewritten.
+- **A dot script is parsed whole**, so an alias an import makes at the top of a file is not seen by the
+  functions below it. The rewrite runs the file one top-level command at a time.
+
+So a module needs no ksh file of its own unless ksh can do the job better or needs other syntax:
+`shlibs/_option.ksh` (ksh's `set +o` format) and `shlibs/printf.ksh` (exact 64-bit integers, below) are the
+only ones so far. `data.array.*` and `data.map.*` run the portable emulation, as in dash (global
+`local` arrays and maps); native ksh arrays are the obvious next step for speed. A ksh script's own
+`local` in a POSIX function is plain `typeset`: keep the code in a file read with `shlibs.source`, or use
+`function NAME {` with `typeset`.
+
+What ksh93 cannot do yet, and why those libraries are skipped there:
+
+- **Exact 64-bit integers.** ksh93 arithmetic is long double, a plain double on arm64: integers above
+  2^53 are rounded, and a product overflows to floating point instead of wrapping. m, crypto and every
+  hash, data.bytes pack/unpack, data.sequence's largest numbers and rand.random's wide ranges depend on
+  64-bit words (data.sequence's tests of 18-digit numbers loop forever). Porting them means 32-bit limbs
+  in `.ksh` files.
+- **Not investigated yet.** io.fd (and fs.file.copyout, which uses it), net (TCP, TLS, HTTP), ext (the
+  perl providers of ext.fs disagree with the others; ext.tool.sleep), docopt's command-line tests
+  (`docopt.cli`) and `docopt.validation.check` (a test that does not finish) fail; html.links hangs;
+  env.shellversion does not know ksh's version string.
+- **The caller's name.** As in dash, there is no call stack, so `log.*` rules for one function or library
+  apply only globally.
+- **Bundles.** `shlibs export` writes bundles for bash, zsh and sh only, and the bundle loader
+  (`lib/shlibs/_bundle`) does not have the ksh rewrite.
 
 ## Cross-shell guarantees
 

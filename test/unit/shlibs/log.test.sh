@@ -25,7 +25,7 @@ test_perf() {
 # the line names the function that called shlibs.log, not shlibs.log's own function
 __t_shlibs_log_caller() { shlibs.log "named"; }
 test_names_the_real_caller() {
-    skip_on "sh" "the portable default does not name the caller" && return 0
+    skip_on "sh ksh" "the portable default does not name the caller (dash and ksh93 have no call stack)" && return 0
     SHLIBS_DEBUG=1
     run '__t_shlibs_log_caller'
     assert_contains "$ERR" "DEBUG __t_shlibs_log_caller: named"

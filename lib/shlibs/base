@@ -9,7 +9,7 @@
 #   shlibs.base          the default (FUNC): a .bash file that replaces some of its functions
 #   shlibs.base bash     the .bash variant (FUNC.bash): a .zsh file that is the same, or that adapts it
 #
-# It sources the file here, in the caller, as `.` would, and has its status.  Use it at the top of a
+# It sources the file here, in the caller, as `.` would (shlibs.source), and has its status.  Use it at the top of a
 # variant file, as the first line or after the shlibs.import lines the variant needs; a variant that
 # only wants the default for an old shell does not need it: `return 1` hands the module to the default
 # (see shlibs.bashbefore).
@@ -33,5 +33,5 @@ __shlibs_base() {
         return 1
     }
     shlibs.log "BASE ${__sb_f}"
-    . "$__sb_f"
+    __shlibs_source "$__sb_f"
 }

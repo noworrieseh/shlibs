@@ -82,10 +82,11 @@ test_map_functions_refuse_non_maps() {
 
 # the case that used to go wrong: a local that is not a map.  A bare `local LM` is visible as an
 # empty variable in bash and zsh, but dash does not expose it to ${LM+x}, so the default emulation
-# cannot see that the name is taken.  Test an assigned empty local in every shell instead.
-if [ "$TEST_SHELL" = sh ]; then
+# cannot see that the name is taken (nor in ksh, whose emulated `local` keeps the outer value as dash
+# does: lib/shlibs/source.ksh).  Test an assigned empty local in every shell instead.
+if [ "$TEST_SHELL" = sh ] || [ "$TEST_SHELL" = ksh ]; then
     test_local_scalar_is_refused() {
-        skip_on sh "dash cannot see a bare local declared without a value" && return 0
+        skip_on "sh ksh" "dash and ksh cannot see a bare local declared without a value" && return 0
     }
 else
     test_local_scalar_is_refused() {

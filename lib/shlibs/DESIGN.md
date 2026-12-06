@@ -1,7 +1,7 @@
 # lib/shlibs: the core
 
-The loader (`./shlibs`) sets `SHLIBS_SHELL` (`bash`, `zsh`, `dash`), `SHLIBS_SHELL_INT` (which implementation files to
-use: `bash` (every version), `zsh`, and `sh` for the POSIX target: bash in POSIX mode, detected from
+The loader (`./shlibs`) sets `SHLIBS_SHELL` (`bash`, `zsh`, `dash`, `ksh`), `SHLIBS_SHELL_INT` (which implementation files to
+use: `bash` (every version), `zsh`, `ksh` (ksh93, see "ksh" below), and `sh` for the POSIX target: bash in POSIX mode, detected from
 `$SHELLOPTS`, and dash, the `sh` target in test/shells.conf; see AGENTS.md), `SHLIBS_SHELL_VERSION`,
 `SHLIBS_SRC`, `SHLIBS_CALLER` and `SHLIBS_LIB`, defines `shlibs.import`, and imports this library. `SHLIBS_SRC` (the script, absolute, links resolved) is exported, so a child process starts shlibs with `. "$SHLIBS_SRC"`; `SHLIBS_LIB` is the one the caller set, else the `lib` beside the script (`__shlibs_locate` in the script; dash cannot tell where a sourced file is, so its caller sets `SHLIBS_SRC`, as the test harness does). While a file is sourced the loader sets `SHLIBS_MODULE` (the module's name) and `SHLIBS_MODULE_FILE` (its file named relative to the library, `str/sub.bash`: a name, not a location) and puts the outer values back. Run as a command it is the `shlibs` tool,
 `cmd.shlibs` in lib/cmd (`list`, `info`, `add`, `remove`, `help`, `clean`; no arguments prints the usage,
@@ -14,7 +14,7 @@ The core also loads in dash: the loader's here-string, `source`, `[[ ]]` and pat
 replaced with POSIX forms, and `hasfunc`/`getfunc` have dash branches. Dash cannot tell a sourced file from the script
 that sourced it, so a script may set `SHLIBS_SOURCED=1` before `. PATH/shlibs`. The loader otherwise
 treats a file called `shlibs`/`curl`/`wget` (or a link of any name to it) as the command and any other
-`$0` as sourced. ksh is still unsupported. `test/framework/harness.sh` now runs all the `shlibs`
+`$0` as sourced. ksh93 loads too ("ksh" below). `test/framework/harness.sh` now runs all the `shlibs`
 tests under `sh` except `bundled` and `export`: `shlibs.export` is disabled in every shell because it
 is too slow, and `bundled`'s outside-a-bundle half is tested by the other shells.
 `shlibs.aliases` works in dash through `lib/shlibs/_aliases` without a `.sh` variant; `shlibs.map`
@@ -31,6 +31,7 @@ deprecated one. `shlibs.export` and a bundle's `shlibs.import` do the same, carr
 |---|---|
 | `shlibs.import LIB[.FUNC]` | find the implementation file (`FUNC.<SHLIBS_SHELL_INT>`, else `FUNC`), source it, and create the alias `lib.func` for `__lib_func`; a directory is imported through its `__init__`. A file may set `SHLIBS_ALIAS` to bind a different function. A module whose alias exists is skipped; a missing normal path falls back to `lib/deprecated` (see above) |
 | `shlibs.install LIB` | make a library available: fetch it from an `http` entry of `SHLIBS_SOURCES` (wget) into `SHLIBS_LIB`, which is the cache. It does nothing for a directory entry: directories are read in place (see "Where the library is stored"), so a library one of them holds is already available (status 0, nothing copied). A library already under `lib/deprecated` is not fetched again. The bootstrap in the `shlibs` script has its own minimal installer that still copies the core `shlibs` package from any entry, because the loader needs it to start |
+| `shlibs.source FILE [ARG...]` | run FILE in the current shell as `.` does, with ARG... as its positional parameters, and return its status (its last command's, or a top-level `return N`); 2 without FILE. Every file the loader reads goes through it (the bootstrap, `shlibs.import`, `shlibs.base`; the test harness reads a test file with it in ksh), and so does a script run by the shebang mode of `./shlibs`. `.` itself in bash, zsh and sh; in ksh93 the file is rewritten as it is read (`source.ksh`, "ksh" below). The bootstrap loads it first, with `.`, and does not list it in `__shlibs_bootstrapped`: it is running whenever a module is read, so an import never replaces it |
 | `shlibs.base [VARIANT]` | in a variant file: source the implementation it builds on, the default (`shlibs.base`) or another variant of the same module (`shlibs.base bash`), found as `shlibs.import` finds files, so no path appears in the variant. Status of the sourced file; 1 when there is no such file; 2 for a bad VARIANT or when nothing is loading. A variant that only wants the default for an old shell does not need it: `return 1` (see `shlibs.bashbefore`) |
 | `shlibs.exists NAME [KINDVAR]` | does the library hold NAME (a dotted name), in any variant, in the library or `lib/deprecated`: status 0 and KINDVAR `package` or `module`; 1 and empty when not; 2 for a bad name. Loaded by the bootstrap, because `lib/log` asks it |
 | `shlibs.text NAME [OUTVAR]` | the text of a module (its default file, else the file for this shell) or package (`__init__`), printed or stored; asks `shlibs.bundled` first. For code that reads a library file as data: `docopt.read -m cmd.curl`. Status 1 when there is none, 2 for a bad name or OUTVAR |
@@ -295,6 +296,84 @@ and `--help` takes about 0.2 s (`./curl --help` about 0.15 s: two parses of each
 Tests: `test/unit/shlibs/export.test.sh` (each test exports for the shell under test, runs the bundle
 with `HOME=/nonexistent`, and compares a script with its bundle; two tests bundle m table names),
 `bundled.test.sh`.
+
+## ksh
+
+ksh93 (93u+ 2012, `/bin/ksh` on macOS) is `SHLIBS_SHELL=ksh`, `SHLIBS_SHELL_INT=ksh`; the loader detects it by
+`KSH_VERSION` and `${.sh.version}` (mksh, which has no `.sh.version`, falls through to the dash branch), and
+finds itself with `${.sh.file}`. Two ksh93 rules break code that bash, zsh and dash read the same way, and
+both are handled in one place, `shlibs.source` (`source.ksh`), so the library's default files run unchanged:
+
+1. **No `local`.** `typeset` makes a local only in a `function NAME {` function, and those are statically
+   scoped: a callee cannot see or assign its caller's locals, so `eval "$OUTVAR=..."` and `shlibs.retvar`
+   miss them. `typeset -n` does not help: a reference resolves one call level up only (a name passed down
+   two calls is looked up in the middle function, then globally), so every function that passes a name on
+   would need a rewrite. POSIX functions (`NAME() {`) see their callers' variables as bash does, but have no
+   locals at all. So shlibs keeps POSIX functions and emulates `local` on them. While a file is read, each
+   line that starts with `local` (or the first command of a one-line function) becomes
+
+   ```sh
+   __sk_nm[__sk_n]=a __sk_v[__sk_n]=${a-} __sk_s[__sk_n++]=${a+1} ... ; typeset a=$1 b
+   ```
+
+   (a save of each name's value and whether it was set, then the declaration; no call, no eval), and a
+   function that has one is renamed `NAME__sk`, with `NAME` defined just before it as
+
+   ```sh
+   NAME() { __sk_f[__sk_d++]=$__sk_n NAME__sk "$@" && __shlibs_kleave 0 || __shlibs_kleave $?; }
+   ```
+
+   which opens a frame (the assignment before the call keeps the caller's `$?` for the body), runs the body
+   and puts back, newest first, every variable saved since the frame began. The result is bash's dynamic
+   scoping: a callee assigns its caller's local through an OUTVAR, a local hides an outer variable until the
+   function returns, recursion keeps each level's value. Two differences, both as in dash, which the
+   portable code already allows for: a `local x` without a value keeps the outer value (bash empties it), and
+   so `data.map.ismap` cannot tell a bare local from an unset name. A `local` line that reads `$?` gets the
+   status from before its saves (`__sk_q`). Only lines that start with `local` are rewritten: a `local` in
+   the middle of a line (`if x; then local y; fi`) runs as the alias `local=typeset`, which is not local in
+   a POSIX function, and `test_ported_libraries_start_every_local_on_its_line` (source.test.sh) keeps the
+   ported libraries free of them. Here-documents are left alone (a test writes module files with them).
+2. **A dot script is parsed whole** before any of it runs, so the alias an import at the top of a file
+   makes does not exist yet for the functions below it (`. file` and `eval` alike). The rewritten file is cut
+   into its top-level commands, and each is run with `eval` before the next is parsed: a command ends
+   where the next line starts at the left margin with something that can begin a command and the text so
+   far parses, which is checked by defining a throwaway function with it as the body (parsed, never run).
+   The same rule makes `./shlibs` itself (a dot script) call the bootstrap's functions by their `__` names
+   after the bootstrap, and keeps zsh-only syntax in the loader, `_bundle` and test/framework/compat.sh in
+   `eval` strings; and a bare `)` in a pattern (`${x%) = *}`) does not parse in ksh93, so it is quoted
+   (`${x%') = '*}`; lib/cmd/shasum, `export`).
+
+The loader's own few `local`s run before `source.ksh` exists: in ksh the loader defines a function `local`
+(typeset; the bootstrap's functions only run at the top level) and the alias `local=typeset` for the code
+that is read after it. A script's own code is read line by line by ksh, so its imports work as in bash; a
+`local` in a script's POSIX function is `typeset` (not local), so a ksh script either keeps its code in a
+file it reads with `shlibs.source`, or uses `function NAME {` with `typeset` (a library function it calls
+runs in that function's scope, so OUTVARs reach its locals).
+
+Costs (ksh93u+ on an M-series Mac): rewriting a file takes about 1.7 ms (the whole library, 1150 files: 2 s;
+`. ./shlibs` with the core: 0.13 s against 0.02-0.07 s in the other shells, which read each file once). A
+call of a function with locals costs about 3 us for the frame plus about 2.5 us per local (saved and put back):
+`str.trim`-style calls take about 14 us, against 8 in bash 5 and 3.5 in ksh without the emulation.
+
+Other ksh93 details found on the way:
+
+- A special builtin that fails ends the script: `alias 'a b'` (an invalid name) did, in `shlibs.import`,
+  which now asks `command alias`.
+- Arithmetic is long double, a plain double on arm64: integers above 2^53 are rounded
+  (`$(( 9007199254740993 ))` is ...992), products overflow to floating point instead of wrapping, and the
+  builtin printf rounds the same way. `printf.ksh` keeps a decimal argument as text and works out `%u %o %x
+  %X` of a negative or 16-digit number in 32-bit halves. The libraries that need exact 64-bit arithmetic (m,
+  crypto and the hashes, data.bytes pack/unpack, data.sequence's largest numbers, rand.random's wide
+  ranges) are not ported: test/shells.conf skips them for ksh (`skip=`), with descriptors (io, net, ext)
+  and a few modules.
+- `$(...)` of builtins runs without a fork (about 12 us), unlike bash.
+- Options: `set +o` is one line (`set --default --noglob --pipefail ...`, the options that are on), and
+  `set -o` a table; the one-letter options are the same letters in `$-` as in sh. `_option.ksh` reads the
+  no-letter ones from that line (`__shlibs_option_was`); the default's stack and `optiondone` serve ksh as
+  they are.
+- No call stack for POSIX functions (as in dash): `shlibs.log` and `log.*` cannot name their caller.
+- ksh93u+ crashed (segmentation fault) once, in `net.http.client.crawl`'s tests (not ported, skipped);
+  not yet reproduced.
 
 ## Known bugs (marked `xfail_on` in test/unit/shlibs)
 

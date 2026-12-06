@@ -1,0 +1,133 @@
+# import: shlibs.source
+
+# shlibs.source FILE [ARG...] runs FILE in the current shell as `.` does.  In bash, zsh and dash it is
+# `.`; in ksh93 the file is rewritten as it is read (lib/shlibs/source.ksh): `local` is emulated and the
+# file runs one top-level command at a time.  These tests hold in every shell: they are what the
+# rewrite must preserve.
+
+_src() { printf '%s\n' "$@" > "$TEST_DIR/f.sh"; }
+
+test_runs_in_the_current_shell() {
+    _src 'SRC_V=set' '__src_f() { echo defined; }'
+    shlibs.source "$TEST_DIR/f.sh"
+    assert_eq set "${SRC_V-}"
+    assert_out defined '__src_f'
+}
+
+test_status_is_the_last_command_or_a_return() {
+    _src 'true' 'false'
+    assert_rc 1 'shlibs.source "$TEST_DIR/f.sh"'
+    _src 'SRC_R=1' 'return 7' 'SRC_R=2'
+    assert_rc 7 'shlibs.source "$TEST_DIR/f.sh"'
+    assert_eq 1 "$SRC_R" "nothing after the return ran"
+}
+
+test_arguments_are_the_positional_parameters() {
+    _src 'SRC_A="$#:$1:$2"'
+    shlibs.source "$TEST_DIR/f.sh" one "two words"
+    assert_eq "2:one:two words" "$SRC_A"
+}
+
+test_no_file_is_status_2() {
+    assert_rc 2 'shlibs.source'
+}
+
+# the reason ksh needs the rewrite: an alias made at the top of the file reaches the functions below it
+test_an_alias_made_in_the_file_reaches_its_functions() {
+    _src 'alias __src_al="echo aliased"' '__src_g() { __src_al here; }'
+    shlibs.source "$TEST_DIR/f.sh"
+    assert_out 'aliased here' '__src_g'
+}
+
+# `local`, as bash has it: the callee sees and assigns its caller's local, the caller's variable comes
+# back when the function returns, recursion keeps each level's own value
+test_local_is_dynamic_and_comes_back() {
+    _src '__src_out() { eval "$1=\$2"; }' \
+         '__src_in() { local __src_t=inner; __src_out "$1" "$__src_t:$__src_seen"; }' \
+         '__src_mid() { local __src_seen=mid __src_r=; __src_in __src_r; SRC_GOT=$__src_r; }' \
+         '__src_depth() {' \
+         '    local __src_n=$1' \
+         '    if [ "$__src_n" -gt 0 ]; then __src_depth $((__src_n - 1)); fi' \
+         '    SRC_TRAIL="$SRC_TRAIL$__src_n"' \
+         '}'
+    shlibs.source "$TEST_DIR/f.sh"
+    __src_t=outer __src_seen=top
+    __src_mid
+    assert_eq "inner:mid" "$SRC_GOT" "the result reached the caller's local"
+    assert_eq outer "$__src_t"
+    assert_eq top "$__src_seen"
+    assert_eq '' "${__src_r-}" "a local that was not set is unset again"
+    SRC_TRAIL=
+    __src_depth 3
+    assert_eq 0123 "$SRC_TRAIL"
+}
+
+test_a_local_reads_the_status_before_it() {
+    _src '__src_rc() { local __src_s=$?; echo "$__src_s"; }' \
+         '__src_rc2() {' '    false' '    local __src_s=$? __src_x=1' '    echo "$__src_s"' '}'
+    shlibs.source "$TEST_DIR/f.sh"
+    assert_out 3 '(exit 3); __src_rc'
+    assert_out 1 '__src_rc2'
+}
+
+test_the_status_of_a_function_with_locals() {
+    _src '__src_st() { local __src_x=1; return 5; }'
+    shlibs.source "$TEST_DIR/f.sh"
+    assert_rc 5 '__src_st'
+}
+
+test_words_of_a_local_line() {
+    _src '__src_w() {' \
+         '    local __src_a="a b" __src_b=$(echo "c d") __src_c=${1:-"e f"} __src_d='\''g;h'\'' # comment' \
+         '    echo "$__src_a|$__src_b|$__src_c|$__src_d"' \
+         '}'
+    shlibs.source "$TEST_DIR/f.sh"
+    assert_out 'a b|c d|e f|g;h' '__src_w'
+}
+
+test_a_function_defined_inside_a_function() {
+    _src '__src_outer() {' \
+         '    local __src_o=1' \
+         '    __src_inner() { local __src_i=2; echo "$__src_o$__src_i"; }' \
+         '    local __src_p=3' \
+         '    __src_inner' \
+         '    echo "$__src_p"' \
+         '}'
+    shlibs.source "$TEST_DIR/f.sh"
+    assert_out "12${__t_nl}3" '__src_outer'
+    assert_eq '' "${__src_p-}${__src_o-}" "the outer function's locals are gone"
+}
+
+# a here-document is text: the rewrite leaves `local` and definitions in it alone
+test_a_here_document_is_left_as_it_is() {
+    _src '__src_h() {' \
+         '    local __src_x=1' \
+         '    cat <<EOT' \
+         'local y' \
+         '__z() { local q; }' \
+         'EOT' \
+         '}'
+    shlibs.source "$TEST_DIR/f.sh"
+    assert_out "local y${__t_nl}__z() { local q; }" '__src_h'
+}
+
+# ksh93 runs a `local` that is not at the start of a line (nor the first command of a one-line
+# function) as typeset, which is not local in a POSIX function: the ported libraries must not have one
+test_ported_libraries_start_every_local_on_its_line() {
+    _bad=$(cd "$TEST_ROOT" && grep -rnE '([;{&|(]|(then|do|else)[[:space:]])[[:space:]]*local[[:space:]]' \
+        lib/shlibs lib/data/array lib/data/map lib/str lib/var lib/log --exclude='*.bash' --exclude='*.zsh' \
+        --exclude='*.ksh' --exclude=DESIGN.md | grep -vE ':[0-9]+:[[:space:]]*#' | grep -vE '^[^:]+:[0-9]+:[[:space:]]*[A-Za-z_][A-Za-z0-9_]*\(\)[[:space:]]*\{[[:space:]]*local[[:space:]]')
+    assert_empty "$_bad" "a local in the middle of a line (start it on its own line)"
+}
+
+test_perf() {
+    _src 'SRC_P=1' '__src_p3() {' '    local __src_a=$1 __src_b=$2 __src_c' '    __src_c=$__src_a$__src_b' '}'
+    case $TEST_SHELL in
+        ksh) _budget=10000 ;;  # the rewrite: about 2 ms for this file
+        *) _budget=500 ;;      # `.`: 60-150 us
+    esac
+    assert_perf "$_budget" 20 'shlibs.source "$TEST_DIR/f.sh"' 'shlibs.source a small file'
+    shlibs.source "$TEST_DIR/f.sh"
+    # a call of a function with three locals; in ksh the frame and the saves: about 12 us
+    assert_perf 50 500 '__src_p3 a b' 'a function with three locals'
+}

@@ -66,7 +66,7 @@ empty strings, glob characters, `$(...)`, quotes. There are no holes: `set` beyo
 
 | file | used when | what it is |
 |---|---|---|
-| `NAME` (no extension) | `sh`: dash and bash in POSIX mode (ksh later) | POSIX emulation (below) |
+| `NAME` (no extension) | `sh`: dash and bash in POSIX mode; `ksh` (ksh93, through shlibs.source: lib/shlibs/DESIGN.md, "ksh") | POSIX emulation (below) |
 | `NAME.bash` | bash 4.3+ | native arrays |
 | `NAME.zsh` | zsh | native arrays, 1-based, so `get`, `set`, `shift`, `push`, `reverse`, `rmdups`, `randelement`, `sort` are written out; for `append`, `declare`, `undeclare`, `clear`, `length`, `unshift`, `join` it sources `NAME.bash`; `concat` sources `NAME` and sets `noksharrays` locally |
 | `_int` | every shell (internal) | `__data_array_int VALUE OUTVAR`: an index, count or slice position read as a decimal integer (see "Indexes and counts") |

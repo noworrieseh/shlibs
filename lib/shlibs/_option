@@ -9,11 +9,11 @@
 # Portable default (sh: dash and bash in POSIX mode): `set -o` options only (sh has no shopt).
 # An option with a one-letter form is read from $- with a `case` (allexport a, notify b, noclobber C,
 # errexit e, noglob f, hashall h, monitor m, noexec n, nounset u, verbose v, xtrace x); only an option
-# without one (pipefail ...) needs $(set +o), and that subshell is started once per call, the first
-# time it is needed.  The stack is __SHLIBS_OPT_STACK, a string with one entry per line; every
-# working value is a local.
+# without one (pipefail ...) is read by __shlibs_option_was, one $(set +o).  The stack is
+# __SHLIBS_OPT_STACK, a string with one entry per line; every working value is a local.  ksh93 uses
+# the same letters and this file: _option.ksh only reads its own `set +o` format.
 __shlibs_option_push() {
-    local __sop_on=$1 __sop_opt __sop_l __sop_was __sop_saved= __sop_state= __sop_nl='
+    local __sop_on=$1 __sop_opt __sop_l __sop_was __sop_saved= __sop_nl='
 '
     shift
     for __sop_opt in "$@"; do
@@ -34,12 +34,8 @@ __shlibs_option_push() {
         if [ -n "$__sop_l" ]; then
             case $- in *"$__sop_l"*) __sop_was=- ;; *) __sop_was=+ ;; esac
         else
-            [ -n "$__sop_state" ] || __sop_state="$(set +o)$__sop_nl"
-            case $__sop_state in
-                *"set -o $__sop_opt$__sop_nl"*) __sop_was=- ;;
-                *"set +o $__sop_opt$__sop_nl"*) __sop_was=+ ;;
-                *) eval "$__sop_saved"; return 1 ;;      # not a set -o option: undo what changed
-            esac
+            # not a set -o option: undo what changed
+            __shlibs_option_was "$__sop_opt" __sop_was || { eval "$__sop_saved"; return 1; }
         fi
         __sop_saved="${__sop_saved}set ${__sop_was}o $__sop_opt;"
         if [ "$__sop_on" = 1 ]; then
@@ -49,4 +45,20 @@ __shlibs_option_push() {
         fi
     done
     __SHLIBS_OPT_STACK="${__SHLIBS_OPT_STACK:-}${__sop_saved}$__sop_nl"
+}
+
+# __shlibs_option_was OPT VAR   the state of the `set -o` option OPT, read from `set +o` (a line
+# `set -o OPT` or `set +o OPT` here): VAR is - when it is on, + when it is off.  Status 1 when the shell
+# has no such option.
+__shlibs_option_was() {
+    local __sow_s
+    __sow_s="$(set +o)
+"
+    case $__sow_s in
+        *"set -o $1
+"*) eval "$2=-" ;;
+        *"set +o $1
+"*) eval "$2=+" ;;
+        *) return 1 ;;
+    esac
 }

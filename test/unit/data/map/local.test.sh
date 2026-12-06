@@ -17,8 +17,8 @@ test_scope() {
     _f() { data.map.local LS; data.map.set LS k v; }
     _f
     case $TEST_SHELL in
-        bash3|sh)
-            # no associative arrays: the emulated map is global there (see lib/data/map/local)
+        bash3|sh|ksh)
+            # no associative arrays (ksh runs the same emulation): the map is global there (see lib/data/map/local)
             assert_ok 'data.map.ismap LS' ;;
         *)
             assert_rc 1 'data.map.ismap LS' "gone after the function returns" ;;
@@ -36,7 +36,7 @@ test_each_call_starts_empty() {
 }
 
 test_does_not_touch_a_global_of_the_same_name() {
-    skip_on "bash3 sh" "data.map.local is global in bash 3 and sh" && return 0
+    skip_on "bash3 sh ksh" "data.map.local is global in bash 3, sh and ksh (the portable emulation)" && return 0
     data.map.global GL
     data.map.set GL k outer
     _f() { data.map.local GL; data.map.set GL k inner; }

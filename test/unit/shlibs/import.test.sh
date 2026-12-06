@@ -59,6 +59,12 @@ test_bootstrap_list_is_empty_after_start_up() {
     return 0
 }
 
+# A name that cannot be an alias is not looked up as one: ksh93 ends the script when the special builtin
+# alias fails on it (the harness used to die on an `# import:` line naming two modules)
+test_a_name_that_cannot_be_an_alias_does_not_end_the_script() {
+    assert_out alive "shlibs.import 'a b' '' 'x;y'; echo alive"
+}
+
 # A listed alias is replaced once, then skipped like any other.
 test_a_bootstrapped_module_is_replaced_once() {
     __shlibs_hasfunc() { echo probe; }

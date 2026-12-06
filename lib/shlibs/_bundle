@@ -25,7 +25,7 @@ if [ -n "${ZSH_VERSION-}" ]; then
     SHLIBS_SHELL=zsh
     SHLIBS_SHELL_VERSION=$ZSH_VERSION
     SHLIBS_SHELL_INT=zsh
-    SHLIBS_SRC=${${(%):-%x}:A}
+    eval 'SHLIBS_SRC=${${(%):-%x}:A}'     # in an eval: ksh93 cannot parse this zsh expansion
 elif [ -n "${BASH_VERSION-}" ]; then
     shopt -s expand_aliases
     SHLIBS_SHELL=bash
