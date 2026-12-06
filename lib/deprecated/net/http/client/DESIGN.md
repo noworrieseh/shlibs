@@ -1,4 +1,9 @@
-# lib/net/http/client: the curl-style HTTP/1.1 client
+# lib/deprecated/net/http/client: the curl-style HTTP/1.1 client (deprecated)
+
+This library moved from `lib/net/http/client` to `lib/deprecated/net/http/client`. Its public names stay
+`net.http.client.*`: when `lib/net/http/client` is absent, `shlibs.import` finds these files under
+`lib/deprecated`, but `shlibs.import net.http` no longer imports it. New code should use net.http.requests
+(lib/net/http/requests/DESIGN.md); the tests at `test/unit/net/http/client` run with `test/run.sh -D`.
 
 An HTTP/1.1 client in shell code over lib/net/tcp, from bashcurl's `bash_http.sh`. One file per function,
 for every shell: the transport is `net.tcp.exchange` (http), and for https the shell TLS engine in

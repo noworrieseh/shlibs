@@ -1,5 +1,5 @@
 
-# TCP connections and request/response exchanges over TCP (see DESIGN.md).  lib/net/http/client builds on
+# TCP connections and request/response exchanges over TCP (see DESIGN.md).  lib/deprecated/net/http/client builds on
 # these; net.tls.ext is the same exchange over an external TLS client.
 
 shlibs.log "Entered"

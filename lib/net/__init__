@@ -1,6 +1,6 @@
 
 # Networking: IP addresses (net.ip), TCP transport (net.tcp), TLS (net.tls) and HTTP (net.http: URLs,
-# dates, robots.txt and the curl-style client net.http.client; net.http.requests is imported on its own).
+# dates, robots.txt, cookies ...; net.http.requests is imported on its own).
 
 shlibs.log "Entered"
 

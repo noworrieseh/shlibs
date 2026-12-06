@@ -104,7 +104,7 @@ and per-shell details.
 | `version` | Version numbers: compare, npm-style ranges, bump, sort, extract from `--version` output |
 | `crypto` | SHA-2, HMAC, HKDF, AES-GCM, X25519, ECDSA and RSA signature checks, X.509 certificates |
 | `net.tcp`, `net.tls` | TCP connections and a TLS 1.3 client written in shell |
-| `net.http` | HTTP/1.1 clients (requests-style and curl-style), URLs, cookies, redirects, proxies, crawling |
+| `net.http` | An HTTP/1.1 client modeled on Python's requests, URLs, cookies, redirects, proxies, crawling |
 | `html` | Link extraction for crawlers |
 | `cmd` | Pure shell versions of standard commands with their own options: `cat`, `wc`, `head`, `tail`, `grep`, `which`, `curl`, `wget` and more |
 

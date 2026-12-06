@@ -242,7 +242,7 @@ __HTTP_EOF__
         [ "$__net_http_client_opt_insecure" = 1 ] || [ -n "$__net_http_client_opt_ca" ] || net.tls.cabundle __net_http_client_opt_ca ||
             { __net_http_client_fail 'the shell TLS engine found no CA bundle: give -C (a CA file) or -k'; return 1; }
         [ -z "$__net_http_client_proxy" ] || { __net_http_client_fail 'HTTP proxies are not supported with the shell TLS engine'; return 1; }
-        shlibs.import net.tls 2>/dev/null
+        shlibs.import net.tls net.tls.fetch 2>/dev/null   # net.tls.fetch is deprecated too: net.tls no longer imports it
         if [ "$__net_http_client_opt_keep" = 1 ]; then
             if ! __net_http_client_ka_exchange; then
                 __net_http_client_fail "${TLS_ERROR:-TLS connection to $__net_http_client_u_host:$__net_http_client_u_port failed}"

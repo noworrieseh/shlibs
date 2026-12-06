@@ -11,7 +11,6 @@ shlibs.import net.tls.exchange
 shlibs.import net.tls.verify
 shlibs.import net.tls.close
 shlibs.import net.tls.isopen
-shlibs.import net.tls.fetch
 shlibs.import net.tls.ext
 shlibs.import net.tls.engine
 shlibs.import net.tls.check

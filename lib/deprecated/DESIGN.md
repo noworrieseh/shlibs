@@ -7,6 +7,8 @@ Libraries that are no longer recommended live here, in the same subdirectory lay
 |---|---|---|---|
 | `math` | `math.*` | `m.*` | `lib/deprecated/math/DESIGN.md` |
 | `data/float` | `data.float.*` | `m.*` (`m.dec` / `m.float`) | `lib/deprecated/data/float/DESIGN.md` |
+| `net/http/client` | `net.http.client.*` | `net.http.requests.*` | `lib/deprecated/net/http/client/DESIGN.md` |
+| `net/tls/fetch` | `net.tls.fetch` | `net.tls.open`, `exchange`, `verify`, `close` | `lib/net/tls/DESIGN.md` |
 
 There is deliberately no `deprecated.*` API. A deprecated library keeps its old name, function names
 and imports: `shlibs.import math`, `shlibs.import math.round` and `shlibs.import data.float` still
@@ -17,8 +19,10 @@ to `lib/deprecated/<path>`; it never uses a deprecated file if a module of that 
 caller still runs.
 
 `shlibs.import data` no longer imports `data.float`; callers that still need the old decimal math must
-ask for `data.float` explicitly. New code should import `m` instead (lib/m/DESIGN.md). The old unit
-tests stay at `test/unit/math` and `test/unit/data/float` and are still selected by their old names;
+ask for `data.float` explicitly. New code should import `m` instead (lib/m/DESIGN.md). Likewise
+`shlibs.import net.http` no longer imports `net.http.client`, nor `shlibs.import net.tls` its
+`net.tls.fetch`: import them by name, or use `net.http.requests` (lib/net/http/requests/DESIGN.md). The old unit
+tests stay at `test/unit/math`, `test/unit/data/float` and `test/unit/net/http/client` and `test/unit/net/tls/fetch.test.sh` and are still selected by their old names;
 they are the reason these libraries remain in the tree. `test/run.sh` leaves them out unless it is
 given `-D` (`test/run.sh -D math`); without it, a selector that matches only deprecated tests is an
 error. It finds them the way the loader does: `test/unit/<path>` belongs to a deprecated library when

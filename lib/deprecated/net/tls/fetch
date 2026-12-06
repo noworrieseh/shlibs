@@ -5,6 +5,9 @@
 # response in RESPONSE_FILE, then check the server certificate for SNI against CA_BUNDLE (PEM)
 # unless INSECURE is 1.  Status 0 ok, 1 failure (TLS_ERROR says why).  net.http.client.fetch -T shell uses it.
 #
+# Deprecated (lib/deprecated/DESIGN.md): its only caller was net.http.client, itself deprecated.  New code
+# uses net.tls.open, net.tls.exchange, net.tls.verify and net.tls.close, or net.http.requests.
+#
 # Shell code for bash and zsh: see fetch.bash; for dash/sh: see fetch.sh.  This default
 # file is used by the other shells, and only fails (status 2): use net.tls.ext there.
 __net_tls_fetch() {

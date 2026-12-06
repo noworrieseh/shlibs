@@ -4,7 +4,7 @@
 # net.tls.open does the handshake; net.tls.exchange sends a request and reads one HTTP response, so the
 # connection can carry the next; net.tls.verify checks the certificate chain and CertificateVerify,
 # which take longer than servers wait, so they run after the handshake (and can run in a
-# background subshell while requests go on); net.tls.close.  net.tls.fetch is one request on top of them.
+# background subshell while requests go on); net.tls.close.  net.tls.fetch (deprecated, lib/deprecated/net/tls/fetch) was one request on top of them.
 # TLS_DEBUG=1 prints timings to stderr.  Written for bash 3.2 and later: no namerefs (an array argument
 # is a name, read and written with eval) and no case-conversion expansions.  Before bash 4.3 the crypto
 # it calls is lib/crypto's portable defaults, slower than its .bash files.

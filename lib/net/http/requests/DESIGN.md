@@ -3,7 +3,7 @@
 An experiment: net.http.client again, shaped like [requests](https://requests.readthedocs.io/) rather than
 curl. The difference that matters is the **session**: it keeps its connections open between requests
 (HTTP/1.1 keep-alive), in every shell and over every transport, so a script that makes many requests to
-a host pays for one connect, and one TLS handshake. net.http.client (lib/net/http/client) is unchanged; cmd.curl and cmd.wget use this one.
+a host pays for one connect, and one TLS handshake. net.http.client (now deprecated, lib/deprecated/net/http/client) is unchanged; cmd.curl and cmd.wget use this one.
 
 ```sh
 shlibs.import net.http.requests data.map.get json

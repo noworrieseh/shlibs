@@ -13,7 +13,7 @@ The HTTP library: two clients and the parts they share. Nothing here depends on 
 | `net.http.date` | HTTP dates: `format` (epoch seconds to IMF-fixdate), `parse` (any of the three forms to epoch seconds) | `lib/net/http/date/DESIGN.md` |
 | `net.http.robots` | robots.txt: `parse` (the rules for a user agent), `allow` (whether they allow a path) | `lib/net/http/robots/DESIGN.md` |
 | `net.http.crawl` | wget `-r` for any client: the walk, with a fetcher function making the requests (below) | here |
-| `net.http.client` | the curl-style client: `fetch`, `get`, `crawl`, results in `HTTP_*`; kept for its own callers | `lib/net/http/client/DESIGN.md` |
+| `net.http.client` | deprecated: the curl-style client (`fetch`, `get`, `crawl`, results in `HTTP_*`), moved to lib/deprecated; not imported by `shlibs.import net.http` | `lib/deprecated/net/http/client/DESIGN.md` |
 | `net.http.requests` | the client designed after Python's requests: sessions that keep their connections, request options and responses as maps; `cmd.curl` and `cmd.wget` use it | `lib/net/http/requests/DESIGN.md` |
 
 Below them, in lib/net/tcp and lib/net/tls: exact reads (`net.tcp.recvfile`), writes that survive a closed
@@ -47,7 +47,10 @@ client's error kinds to its exit statuses instead of reading messages.
 
 The fifth step moved `cmd.wget` onto net.http.requests, crawling through `net.http.requests.crawl`.
 
-Still to do: retire net.http.client; A kept connection whose client cannot check the host name (net.tls.extopen refuses
+The sixth step retired net.http.client to lib/deprecated/net/http/client (lib/deprecated/DESIGN.md): its old
+names still import, and its tests run with `test/run.sh -D`.
+
+Still to do: a kept connection whose client cannot check the host name (net.tls.extopen refuses
 it when the certificate is checked); `net.http.url.parts` still reports its error through `HTTP_ERROR`.
 
 ## Crawling (`net.http.crawl`)

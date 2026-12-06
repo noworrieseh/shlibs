@@ -24,7 +24,7 @@ shlibs.import ext.tls.avail ext.tls.exchange ext.tls.exchangebg ext.tls.watch
 #
 # Which client: the option rules live in the TLS extension library.  What a client can do is probed
 # once per shell (one options probe): a client that calls a close without close_notify an error gets
-# the matching option where it exists (the response is still checked by lib/net/http/client: a short
+# the matching option where it exists (the response is still checked by lib/deprecated/net/http/client: a short
 # body is an error there).  A client without a name-check option checks the chain only; the name is
 # then checked here, on the peer certificate of the same connection (session file,
 # net.tls._hostcheck), and RESPONSE_FILE is emptied when it does not match.

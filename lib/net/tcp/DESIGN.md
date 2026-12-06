@@ -1,6 +1,6 @@
 # lib/net/tcp: network transport
 
-TCP connections and whole request/response exchanges over TCP or TLS, for lib/net/http/client and anything else
+TCP connections and whole request/response exchanges over TCP or TLS, for lib/net/http/requests, the deprecated lib/deprecated/net/http/client and anything else
 that talks to a server. Adapted from bashcurl's `bash_net.sh`, which was bash-only and used `/dev/tcp`.
 
 | function | meaning | files |
@@ -31,7 +31,7 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
 
 ## Decisions
 
-- **Deadlines are absolute** (`net.tcp.deadline`), so one `-m` time limit in lib/net/http/client covers the request and
+- **Deadlines are absolute** (`net.tcp.deadline`), so one `-m` time limit in lib/deprecated/net/http/client covers the request and
   every redirect. `-c` (connect timeout) is relative and per connection.
 - **Which shells have sockets.** bash has `/dev/tcp`, zsh the `zsh/net/tcp` module (`ztcp`); POSIX sh
   has neither. `exchange` uses a program in sh, as bash 3.2 does when there are time limits it cannot
@@ -99,7 +99,7 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   3.3, 3.5, 3.6 and LibreSSL 3.3 (macOS's /usr/bin/openssl):
   - OpenSSL 3 calls a server that closes without close_notify (common, and what test/support/http_server.py
     does) an error after the whole response: `-ignore_unexpected_eof` where it exists. A cut-off body is
-    still caught by lib/net/http/client, which checks the response's framing. LibreSSL and OpenSSL 1.1 do not
+    still caught by lib/deprecated/net/http/client, which checks the response's framing. LibreSSL and OpenSSL 1.1 do not
     treat it as an error.
   - LibreSSL checks no certificate without `-verify DEPTH` (`-verify_return_error` alone accepts any), and
     has no `-verify_hostname` or `-verify_ip`. There the chain is s_client's to check and the name is

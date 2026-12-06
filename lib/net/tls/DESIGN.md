@@ -11,7 +11,7 @@
 | `net.tls.check.start [-b] CHECKS CAFILE` / `.wait CHECKS [ERRVAR]` / `.pending CHECKS` / `.kill CHECKS` | check the open connection's certificate, in the background with `-b`, remembering the chains checked in CHECKS (a map the caller made): a known chain costs only `net.tls.verify -s` |
 | `net.tls.extopen [-k] [-C CAFILE] [-x PROXY] HOST PORT PREFIX HANDLEVAR` | a kept connection through `ext.tls`, as a `net.tcp.helper` connection |
 | `net.tls.handshakewatch HANDLE SECONDS FLAGFILE VAR` | the connect time limit of such a connection: kill it when, at the limit, the external client has shown no sign of a handshake |
-| `net.tls.fetch HOST PORT SNI REQUEST_FILE RESPONSE_FILE [CA_BUNDLE] [INSECURE]` | one connection: open, the request, everything until the server closes, close, verify; RESPONSE_FILE only when the check passes (the response is streamed to `RESPONSE_FILE.part.PID`, mode 600, and moved into place after the check; every failure removes it) |
+| `net.tls.fetch HOST PORT SNI REQUEST_FILE RESPONSE_FILE [CA_BUNDLE] [INSECURE]` | deprecated (lib/deprecated/net/tls/fetch; its only caller was the deprecated net.http.client; `shlibs.import net.tls` no longer imports it): one connection: open, the request, everything until the server closes, close, verify; RESPONSE_FILE only when the check passes (the response is streamed to `RESPONSE_FILE.part.PID`, mode 600, and moved into place after the check; every failure removes it) |
 
 Status 0 ok, 1 failure (`TLS_ERROR`), 2 usage, or a shell with no port (the default `session` file has
 stubs). The code is in `session.bash`, `session.zsh` and `session.sh` (see "zsh" and "POSIX sh" below);
@@ -104,7 +104,7 @@ P-256 and P-384, RSA-PSS and RSA PKCS#1 with SHA-256.
   parsed key: it parses the leaf certificate (no signatures) for the CertificateVerify key. Before,
   a second connection to the same server failed with "CertificateVerify signature failed".
 - **No time limits**: the handshake cannot be made to stop at a deadline without a watchdog process per
-  record, so lib/net/http/client refuses `-c`, `-m` and `-x` with this engine.
+  record, so lib/deprecated/net/http/client refuses `-c`, `-m` and `-x` with this engine.
 
 - **Through an HTTP proxy** (`net.tls.open`'s PROXY, `_proxyconnect`). An https request through an
   `http://` proxy is a plain TCP connection to the proxy, a `CONNECT HOST:PORT` and, after a 2xx reply, the
@@ -272,7 +272,7 @@ shared the machine and both figures are above the table's): `net.tls.open` 0.87 
 `net.tls.fetch` (insecure) 1.43 s and 1.13 s, `net.tls.exchange` 36 ms and 23 ms, `net.tls.verify -s`
 0.66 s and 0.48 s.
 
-Tests: `test/unit/net/tls` (an `openssl s_server -tls1_3` from `test/support/certs.sh` for `net.tls.fetch`, and
+Tests: `test/unit/net/tls` (an `openssl s_server -tls1_3` from `test/support/certs.sh` for `net.tls.fetch`, whose tests in `fetch.test.sh` run only with `test/run.sh -D`, and
 `test/support/http_server.py --tls` for keep-alive, with `/conns` counting connections; `verify.test.sh`
 also runs a P-384 leaf (scheme 1283) and an RSA chain (2052, PKCS#1 chain signatures) from
 `make_more_certs`; bash, bash3, zsh and sh (`pure_crypto`, which needs a connector for sh); several

@@ -1,6 +1,6 @@
-# HTTP (see DESIGN.md): the client-neutral parts (net.http.url, net.http.date, net.http.robots) and
-# the curl-style client (net.http.client).  The requests-style client is imported on its own:
-# shlibs.import net.http.requests.
+# HTTP (see DESIGN.md): the client-neutral parts (net.http.url, net.http.date, net.http.robots ...).
+# The requests-style client is imported on its own: shlibs.import net.http.requests.  The curl-style
+# client net.http.client is deprecated (lib/deprecated/net/http/client): import it by name.
 
 shlibs.log "Entered"
 
@@ -13,6 +13,5 @@ shlibs.import net.http.cookie
 shlibs.import net.http.redirect
 shlibs.import net.http.proxy
 shlibs.import net.http.crawl
-shlibs.import net.http.client
 
 shlibs.log "Done"
