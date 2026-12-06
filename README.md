@@ -37,7 +37,7 @@ Every feature works in every supported shell, POSIX sh included.
 
 ## Notes
 
-- Project is an attempt to build a reliable api library for shell scripts instead of crafting adhoc interfaces to external tools to do something.
+- Project is an attempt to build a reliable api library for shell scripts instead of crafting adhoc interfaces to external tools to do something.  I have had many experiences of trying to bend a tool to my will.
 - Shell scripts are inherently slow.  Library addresses many of the traditional bottlenecks that slow them down like subshells.  External tools are only used when necessary.
 - API namespace still in flux.
 - Why curl in bash?  I work on a number of retro boxes with non-functional TLS.  Instead of installing 3rd party compiled toolsets, it is useful to use existing shells.  Also, curl/wget/jq are regular tools that are used in shell scripts and it is powerful to have direct access to functionality like an http client with session management.
