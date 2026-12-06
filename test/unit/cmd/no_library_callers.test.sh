@@ -7,8 +7,7 @@
 # Left out on purpose: modules that are not part of the library (AGENTS.md).
 _exempt='lib/hellorld
 lib/test
-lib/canada
-lib/server.sh'
+lib/canada'
 
 # cmd.NAME or __cmd_NAME as a word of its own: not part of a longer name (net.cmd.x, my_cmd.x), a
 # path (lib/cmd/curl, $dir/cmd.bash) or a variable ($cmd.x).

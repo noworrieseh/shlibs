@@ -6,10 +6,8 @@
 # Files that still start date, perl or python3 for a time.  Remove an entry when its file is clean.
 _allowed=''
 
-# Not a time query: a test server (python3 -m http.server).
-_exempt='
-lib/server.sh
-'
+# Files that start one of them for something other than a time.  None now.
+_exempt=''
 
 # A command word: at the start of a line or after ; & | ( ` { or then/do/else/elif/if/while/until/!,
 # optionally behind env and VAR=value assignments, and followed by a blank or a closing character.
