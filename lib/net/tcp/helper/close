@@ -7,14 +7,15 @@ shlibs.import ext.proc.sleep
 # net.tcp.helper.open with the same PREFIX.  The FIFOs are kept.
 #   -d   drain, then remove: close the write side first and give COMMAND up to 0.2 s to finish by
 #        itself (a server waiting for EOF writes its reply, a TLS close_notify reaches it), then end it,
-#        and remove PREFIX's files (.in .out .err .child .status) and PREFIX itself when it is a
-#        directory: net.tcp.close in sh, whose PREFIX is a directory of its own for each connection
+#        and remove PREFIX's files (.in .out .err .child .status), and PREFIX itself when it is a
+#        directory (net.tcp.close in sh, which calls this, removes the directory that holds PREFIX)
 # Status 0; 2 for a bad HANDLE.
 #
 # COMMAND is killed by the pid it wrote to PREFIX.child, the supervisor with TERM: a caller that traps
 # TERM hands its handler to the supervisor's shell until it execs, and a TERM that lands then is lost,
-# but the supervisor ends anyway when its COMMAND does (it waits for it).  When PREFIX.child is not
-# there yet, the supervisor gets SIGKILL.
+# but the supervisor ends anyway when its COMMAND does (it waits for it).  PREFIX.child is complete
+# for every handle net.tcp.helper.open returned (COMMAND writes it before it opens the FIFOs); a
+# handle whose PREFIX.child is gone (removed by someone else) gets SIGKILL for its supervisor.
 __net_tcp_helper_close() {
     local __nthC_d=0 __nthC_r __nthC_w __nthC_p __nthC_x __nthC_n= __nthC_s __nthC_i=0
     [ "${1-}" != -d ] || { __nthC_d=1; shift; }
@@ -39,7 +40,7 @@ __NTHC_EOF__
     esac
     wait "$__nthC_p" 2>/dev/null
     if [ "$__nthC_d" = 1 ]; then
-        ext.fs.remove "$__nthC_x.in" "$__nthC_x.out" "$__nthC_x.err" "$__nthC_x.child" "$__nthC_x.status" 2>/dev/null
+        ext.fs.remove "$__nthC_x.in" "$__nthC_x.out" "$__nthC_x.err" "$__nthC_x.child" "$__nthC_x.status" "$__nthC_x.status.t" 2>/dev/null
         [ ! -d "$__nthC_x" ] || ext.fs.remove -r "$__nthC_x" 2>/dev/null
     fi
     return 0

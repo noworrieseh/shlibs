@@ -119,6 +119,27 @@ test_prefix() {
     assert_eq '' "$(ls slots)" "close removed the helper's files"
     assert_rc 2 'net.tcp.open -p'
 }
+# without -p (sh): the files are in a directory of the connection's own, mode 700, inside the library's
+# private directory, never in TMPDIR itself (they used to sit beside a private directory there), and
+# close removes that directory
+test_files_in_a_private_directory() {
+    need && return 0
+    [ "$TEST_SHELL" = sh ] || return 0
+    net_fixture exchange
+    mkdir -m 700 tmp
+    TMPDIR=$TEST_DIR/tmp net.tcp.open 127.0.0.1 "$NET_PORT" fd; assert_eq 0 $? "open"
+    _x=${fd#* * * }
+    case $_x in "$TEST_DIR"/tmp/shlibs-tcp.*/conn.*/c) ;; *) fail "the handle's PREFIX: $_x" ;; esac
+    assert_ok "[ -p '$_x.in' ] && [ -p '$_x.out' ]"
+    _m=$(ls -ld "${_x%/c}" | cut -c1-10)
+    assert_eq drwx------ "$_m" "the connection's directory is private"
+    _top=0; for _f in tmp/*; do case $_f in tmp/shlibs-tcp.*) ;; *) _top=$((_top + 1)) ;; esac; done
+    assert_eq 0 "$_top" "nothing else in TMPDIR: $(ls tmp)"
+    net.tcp.send "$fd" 'request-end'
+    net.tcp.capture "$fd" resp
+    net.tcp.close "$fd"
+    assert_rc 1 "[ -e '${_x%/c}' ]" "close removed the connection's directory"
+}
 test_connection_refused() { assert_rc 1 "net.tcp.open 127.0.0.1 1 fd"; }
 test_bad_arguments() {
     assert_rc 2 "net.tcp.open 127.0.0.1 1"

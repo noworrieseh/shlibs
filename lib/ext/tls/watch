@@ -4,18 +4,19 @@ shlibs.import ext.tool.gnutls.avail ext.tool.gnutls.watch
 
 shlibs.setting ext.tls 'openssl gnutls' 'the TLS client order: any subset or permutation of openssl and gnutls'
 
-# ext.tls.watch SECONDS PREFIX FLAGFILE PID   REPLACES the calling (sub)shell with a sh that waits SECONDS and then looks at PREFIX.err,
-# the messages of a TLS client connection: when they show no sign of a handshake it creates FLAGFILE and kills PID, the
-# helper that holds the connection; when they do it does nothing (net.tls.handshakewatch).  Run it as
-# `( ext.tls.watch S P F PID ) >/dev/null 2>&1 &`.  FLAGFILE.sleep holds the sleep's id while it waits.
+# ext.tls.watch SECONDS PREFIX FLAGFILE PID [DATAFILE]   REPLACES the calling (sub)shell with a sh that waits SECONDS and then looks
+# at PREFIX.err, the messages of a TLS client connection: when they show no sign of a handshake it creates FLAGFILE and kills
+# PID, the helper that holds the connection; when they do it does nothing (net.tls.handshakewatch).  A DATAFILE that is not
+# empty, the client's output, is a handshake too (net.tls.ext -c).  Run it as `( ext.tls.watch S P F PID ) >/dev/null 2>&1 &`.
+# FLAGFILE.sleep holds the sleep's id while it waits; net.tcp.watchdog.stop ends it early, the sleep too.
 #
 # The watchers are tried in the order of the setting ext.tls (SHLIBS_CFG_ext_tls), openssl then gnutls by default.  Both
 # accept either client's signs of a handshake, so the first available tool works whichever client opened the connection.
 # Status 2 (and no exec) for a SECONDS that is not a decimal, a PID that is not digits, a bad setting or an argument count
-# other than four; 3 (and no exec) when no tool could answer.  It returns only on failure.
+# other than four or five; 3 (and no exec) when no tool could answer.  It returns only on failure.
 __ext_tls_watch() {
     local __etw_tools __etw_rc
-    [ $# -eq 4 ] || return 2
+    [ $# -eq 4 ] || [ $# -eq 5 ] || return 2
     case $1 in ''|*[!0123456789.]*|.*|*.|*.*.*) return 2 ;; esac
     case $4 in ''|*[!0123456789]*) return 2 ;; esac
     ext.order "${SHLIBS_CFG_ext_tls-}" 'openssl gnutls' __etw_tools || return 2

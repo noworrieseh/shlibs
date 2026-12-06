@@ -27,6 +27,10 @@ test_deadline_expires() {
     net.tcp.exchange -d "$dl" -e err 127.0.0.1 "$NET_PORT" req resp
     assert_eq 1 $?
     assert_eq 'maximum time exceeded' "$err"
+    # the connector itself was stopped: the reply the server sends at 0.5 s never reaches RESP (the
+    # watchdog used to kill a subshell and leave nc writing to it)
+    sleep 0.8
+    assert_rc 1 "grep -q late-response resp" "the connector outlived the deadline"
 }
 test_deadline_long_enough() {
     net_have_python || { skip_on "$TEST_SHELL" "python3 is needed for the test server" && return 0; }

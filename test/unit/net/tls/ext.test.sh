@@ -89,6 +89,18 @@ test_connect_time_limit() {
     net.tls.ext -C ca.pem -c 3 -e err localhost "$P1" req2 resp2; assert_eq 0 $? "a handshake in time: $err"; assert_eq final "$(body)"
     assert_rc 2 "net.tls.ext -c x localhost 1 req2 resp2"
 }
+# -d: the client itself is killed at the deadline, not a subshell around it (that left s_client
+# connected to the stalling fixture for its whole 3 s)
+test_deadline_kills_the_client() {
+    need_https && return 0
+    net_fixture stall || { fail 'no fixture'; return; }
+    net.tcp.deadline 0.4 dl
+    net.tls.ext -k -d "$dl" -e err 127.0.0.1 "$NET_PORT" req2 resp2; assert_eq 1 $?
+    assert_eq 'maximum time exceeded' "$err"
+    sleep 0.2
+    _n=$(ps -ax -o command= | grep -c "[s]_client.*127.0.0.1:$NET_PORT")
+    assert_eq 0 "$_n" "s_client still running after the deadline"
+}
 # the host-name check in shell code (net.tls._hostcheck), for an s_client without -verify_hostname:
 # forced here on any openssl: the probe found no -verify_hostname or -verify_ip (as on LibreSSL), but
 # -ignore_unexpected_eof, which this OpenSSL needs for the test server

@@ -1,16 +1,33 @@
+shlibs.import shlibs.retvar
 
 # io.fd.open VAR r|w FILE   open FILE for reading (r) or writing (w) on a descriptor the shell is not
 # using, its number in VAR, as exec {VAR}<FILE does in bash 4.1+ and zsh.  Writing does not create or
-# truncate FILE: it must exist (a FIFO, a file opened again).  Close it with io.fd.close.  Status 1
-# when FILE cannot be opened or no descriptor is free, 2 for a bad VAR or mode.
+# truncate FILE: it must exist (a FIFO, a file opened again).  A directory is not opened for reading
+# (open(2) allows it, but every read of it fails).  Close it with io.fd.close.
+#
+# FILE - is standard input for r and standard output for w: VAR is 0 or 1, the shell's own descriptor,
+# not a copy (no descriptor is used up, which matters in dash), and io.fd.close leaves it open.  So a
+# caller treats - like any other FILE; a file named - is opened as ./-.
+#
+# Status 1 when FILE cannot be opened (for -, when standard input or output is closed) or no
+# descriptor is free, 2 for a bad VAR or mode.
 #
 # Portable default (bash before 4.1): the first descriptor from 10 up that is not open, with eval,
 # because a descriptor held in a variable cannot be written before < or > there.  open.bash and
-# open.zsh let the shell pick (exec {var}<FILE); open.sh is dash's, which allows only 3 to 9.
+# open.zsh let the shell pick (exec {var}<FILE); open.sh is dash's, which allows only 3 to 9.  The test
+# that 0 or 1 is open copies it to 9 for the length of a builtin (the shell puts back whatever 9 was):
+# `<&0` alone is not a test, since bash and dash skip a copy of a descriptor onto itself; and 2>/dev/null
+# comes first, so that it already applies when the copy fails.
 __io_fd_open() {
     [ $# -eq 3 ] || return 2
     shlibs.isvarname "$1" || return 2
-    case $2 in r) [ -r "$3" ] || return 1 ;; w) [ -e "$3" ] || return 1 ;; *) return 2 ;; esac
+    case $2:$3 in
+        r:-) true 2>/dev/null 9<&0 || return 1; shlibs.retvar "$1" 0; return ;;
+        w:-) true 2>/dev/null 9>&1 || return 1; shlibs.retvar "$1" 1; return ;;
+        r:*) [ -r "$3" ] && [ ! -d "$3" ] || return 1 ;;
+        w:*) [ -e "$3" ] || return 1 ;;
+        *) return 2 ;;
+    esac
     local __io_fd_n=10
     while [ "$__io_fd_n" -lt 256 ]; do
         if ! { true >&"$__io_fd_n"; } 2>/dev/null && ! { true <&"$__io_fd_n"; } 2>/dev/null; then
@@ -19,7 +36,7 @@ __io_fd_open() {
             else
                 { eval "exec $__io_fd_n>\"\$3\""; } 2>/dev/null || return 1
             fi
-            eval "$1=\$__io_fd_n"
+            shlibs.retvar "$1" "$__io_fd_n"
             return 0
         fi
         __io_fd_n=$((__io_fd_n + 1))

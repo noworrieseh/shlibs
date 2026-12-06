@@ -179,22 +179,14 @@ __cmd_md5sum_checkfiles() {
     fi
     __cmd_md5sum_bad=0
     for __cm5_f in "$@"; do
-        if [ "$__cm5_f" = - ]; then
-            __cmd_md5sum_checkfd 0
-        else
-            if [ ! -r "$__cm5_f" ] || [ -d "$__cm5_f" ]; then
-                __cmd_md5sum_err "$__cm5_f: No such file or directory"
-                __cmd_md5sum_rc=1
-                continue
-            fi
-            io.fd.open __cm5_cfd r "$__cm5_f" || {
-                __cmd_md5sum_err "$__cm5_f: No such file or directory"
-                __cmd_md5sum_rc=1
-                continue
-            }
-            __cmd_md5sum_checkfd "$__cm5_cfd"
-            io.fd.close "$__cm5_cfd"
-        fi
+        # io.fd.open takes - for standard input and refuses a directory
+        io.fd.open __cm5_cfd r "$__cm5_f" || {
+            __cmd_md5sum_err "$__cm5_f: No such file or directory"
+            __cmd_md5sum_rc=1
+            continue
+        }
+        __cmd_md5sum_checkfd "$__cm5_cfd"
+        io.fd.close "$__cm5_cfd"
     done
     if [ "$__cmd_md5sum_bad" -gt 0 ]; then
         if [ "$__cmd_md5sum_bad" -eq 1 ]; then

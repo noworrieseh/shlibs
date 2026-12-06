@@ -28,6 +28,26 @@ test_runs_the_command_on_the_fifos_and_records_child_and_status() {
     case $_ch in ''|*[!0123456789]*) fail "bad child id: $_ch" ;; esac
 }
 
+# PREFIX.child is complete as soon as both FIFO opens return, and names COMMAND itself (it used to be
+# written after the fork, so a reader right after the opens could find it missing or empty)
+test_the_child_file_is_ready_when_the_fifos_open() {
+    mkfifo "$TEST_DIR/r.in" "$TEST_DIR/r.out"
+    ( ext.proc.supervise "$TEST_DIR/r" "$$" cat ) </dev/null >/dev/null 2>&1 &
+    _sv=$!
+    t_track "$_sv"
+    exec 8>"$TEST_DIR/r.in"
+    exec 9<"$TEST_DIR/r.out"
+    _ch=
+    IFS= read -r _ch < "$TEST_DIR/r.child"
+    case $_ch in ''|*[!0123456789]*) fail "no child id at once: '$_ch'" ;; esac
+    _cmd=$(ps -o command= -p "$_ch" 2>/dev/null)
+    assert_eq cat "$_cmd" "the id is the command's"
+    exec 8>&-
+    exec 9<&-
+    wait "$_sv" 2>/dev/null
+    assert_rc 1 "[ -e '$TEST_DIR/r.status.t' ]" "the status was renamed into place"
+}
+
 test_the_commands_exit_status_is_recorded() {
     mkfifo "$TEST_DIR/q.in" "$TEST_DIR/q.out"
     ( ext.proc.supervise "$TEST_DIR/q" "$$" sh -c 'exit 3' ) </dev/null >/dev/null 2>&1 &

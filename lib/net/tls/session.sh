@@ -1109,12 +1109,18 @@ __net_tls_verify() { __net_tls_wrap __net_tls_verify_impl "$@"; }
 __net_tls_close() { __net_tls_close_impl; }
 # net.tls.isopen: see isopen
 __net_tls_isopen() { [ "$__TLS_S_OPEN" -eq 1 ] && [ "$__TLS_S_EOF" -eq 0 ]; }
-# __net_tls_detach   forget the connection without a word to the server: a background verification
-# inherits the socket but does not use it, and closes its copy when the subshell exits.  Unlike bash
-# and zsh, dash closes descriptors in the parent too when a background subshell does `exec N<&-`
-# (its subshell shares the descriptor table), which would break the parent's kept connection and make
-# the next request open a new one.  The connector helper is untouched in either case.
+# __net_tls_detach   forget the connection without a word to the server: its two descriptors are closed
+# in this process only.  For a subshell that runs net.tls.verify while its parent keeps the connection.
+# Not net.tcp.close, as bash and zsh use: in sh that is net.tcp.helper.close -d, which ends the helper
+# the parent's connection runs through and removes its FIFOs.  (This used to close nothing, on the
+# belief that a dash subshell's `exec N<&-` closes the parent's descriptor too: it does not, since a
+# subshell is a forked process; the parent lost its connection because the helper was ended.)
 __net_tls_detach() {
+  local _ntd_r _ntd_w _ntd_p _ntd_x
+  if [ "$__TLS_S_OPEN" -eq 1 ] && __net_tcp_sh_parse "$__TLS_S_FD" _ntd_r _ntd_w _ntd_p _ntd_x; then
+    io.fd.close "$_ntd_r" 2>/dev/null
+    [ "$_ntd_w" = "$_ntd_r" ] || io.fd.close "$_ntd_w" 2>/dev/null
+  fi
   __TLS_S_OPEN=0 __TLS_S_EOF=1 __TLS_S_FD=
   data.array.clear __TLS_S_BUF
   return 0

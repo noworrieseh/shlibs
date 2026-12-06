@@ -113,13 +113,11 @@ __cmd_curl_urlencode_words() {
 # __cmd_curl_filefeed MODE FILE   append FILE (- for standard input) to the body file 8 KB at a time,
 # so that a large data file is never in memory whole: urlencode encodes each piece, data drops its CR,
 # LF and NUL bytes.  The pieces are words from io.fd.readwords, which reads a file or a pipe alike
-# (lib/io).  Status 1 when FILE cannot be opened.
+# (lib/io); io.fd.open takes - for standard input.  Status 1 when FILE cannot be opened.
 __cmd_curl_filefeed() {
-    local __ccf_mode=$1 __ccf_fd=0 __ccf_w __ccf_k __ccf_b
+    local __ccf_mode=$1 __ccf_fd __ccf_w __ccf_k __ccf_b
     data.array.local __ccf_bytes
-    if [ "$2" != - ]; then
-        io.fd.open __ccf_fd r "$2" 2>/dev/null || return 1
-    fi
+    io.fd.open __ccf_fd r "$2" 2>/dev/null || return 1
     while io.fd.readwords "$__ccf_fd" 8192 __ccf_w; do
         if [ "$__ccf_mode" = urlencode ]; then
             __cmd_curl_urlencode_words "$__ccf_w"
@@ -133,7 +131,7 @@ __cmd_curl_filefeed() {
             data.bytes.write __ccf_bytes >>"$__cmd_curl_data"
         fi
     done
-    [ "$__ccf_fd" = 0 ] || io.fd.close "$__ccf_fd"
+    io.fd.close "$__ccf_fd"
     return 0
 }
 
@@ -169,8 +167,9 @@ __cmd_curl_body() {
             case $2 in
                 @*)
                     __cmd_curl_file=${2#@}
-                    [ "$__cmd_curl_file" != - ] || __cmd_curl_file=/dev/stdin
                     if [ "$1" = binary ]; then
+                        # cmd.cat is not lib/io: it is given standard input by its path
+                        [ "$__cmd_curl_file" != - ] || __cmd_curl_file=/dev/stdin
                         cmd.cat "$__cmd_curl_file" >>"$__cmd_curl_data" 2>/dev/null || { __cmd_curl_err "cannot read data file: ${2#@}"; return 1; }
                     else
                         # --data drops CR, LF and NUL bytes, as curl does

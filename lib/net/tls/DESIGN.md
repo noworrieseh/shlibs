@@ -162,8 +162,16 @@ net.http.client and net.http.requests used to have their own copies of these:
   and `-x` uses a local relay from `ext.tcp.forward` (its default order is socat, ncat, python3, changed with
   `SHLIBS_CFG_ext_tcp_forward`).  The error and watchdog patterns accept both clients' messages.
 - **`handshakewatch`** (`ext.tls.watch`) looks for `depth=`, `verify return:` or `verify error:` on s_client's stderr,
-  or `Certificate type:` / `Handshake was completed` / `Fatal error` in gnutls-cli's log, the signs
-  net.tls.ext's `-c` watches for; its process is ended with `net.tcp.watchdog.stop`.
+  or `Certificate type:` / `Handshake was completed` / `Fatal error` in gnutls-cli's log; its process is ended
+  with `net.tcp.watchdog.stop`.
+- **net.tls.ext's limits** (2026-12): with `-d` or `-c` the client runs in the background of the caller's
+  shell (`ext.tls.exchangebg`) and its own pid is what the watchdogs kill: `net.tcp.watchdog.start` for `-d`
+  (flag RESPONSE_FILE.err.deadline: status 124), `ext.tls.watch` with RESPONSE_FILE as its DATAFILE for `-c`
+  (data in the response is a handshake too; flag RESPONSE_FILE.err.timeout: 125).  Both write the flag before
+  they kill and are stopped with SIGKILL.  It used to run a function under `__net_tcp_limited`, whose
+  watchdog killed the subshell running it and left the client going (still writing RESPONSE_FILE), and a
+  `-c` watcher of its own that wrote its flag after the kill, so a TERM from the caller in between turned a
+  connect time-out into "TLS connection failed".
 
 ## bash 3.2
 
@@ -200,11 +208,15 @@ kept request the socket would be gone and every later request would reconnect (t
 connections where one was expected). `__net_tls_sh_remap` moves either descriptor to a free one from
 3, 6, 7, 8 and 9 and returns a new handle, leaving the helper and FIFOs alone. Writing a close_notify
 after the peer has closed gives SIGPIPE in dash, so
-`__net_tls_sendbytes` writes in a subshell with `trap '' PIPE`. A background verifier must not close
-its inherited descriptors: dash's background subshell shares the descriptor table, so `exec N<&-`
-there closes the parent's socket as well and the next kept request reconnect (two or three
-connections where one was expected). `__net_tls_detach` only forgets the session; the child exits
-and drops its copy.
+`__net_tls_sendbytes` writes in a subshell with `trap '' PIPE`. A background verifier closes its
+copies of the connection's two descriptors (`__net_tls_detach`, 2026-12) and then every other descriptor
+above 2 (`io.fd.closefrom`), so for the seconds a check takes it holds no connection of the parent's
+open. It must not call `net.tcp.close`, as bash and zsh do: in sh that is `net.tcp.helper.close -d`,
+which ends the helper the parent's connection runs through and removes its FIFOs, and then the next
+kept request reconnects (two or three connections where one was expected). That, not a shared
+descriptor table, is what broke the parent's connection when the subshell closed: a subshell is a
+forked process, and its `exec N<&-` leaves the parent's descriptor open (checked under dash). The
+detach used to close nothing, on that mistaken reading.
 
 `data.array.local` arrays are global in sh, so every working array has a function prefix
 (`_to_`, `_ra_`, `_te_`, `_tf_`, ...); no caller's variable can be overwritten. Byte arrays are

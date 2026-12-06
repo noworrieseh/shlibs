@@ -40,6 +40,13 @@ test_post_data_and_file() {
     assert_contains "$b" 'method=PUT'
     assert_contains "$b" 'body=from file'
     assert_contains "$b" 'content-type=text/plain'
+    assert_contains "$b" 'content-length=9'
+    # a symlink is measured at its target, the bytes that are sent
+    ln -s data link
+    net.http.client.fetch -X PUT -f link "$(u /echo)"
+    b=$(body)
+    assert_contains "$b" 'body=from file'
+    assert_contains "$b" 'content-length=9'
 }
 test_basic_auth() { need && return 0; net.http.client.fetch -u user:pass "$(u /echo)"; assert_contains "$(body)" 'authorization=Basic dXNlcjpwYXNz'; }
 test_redirects() {

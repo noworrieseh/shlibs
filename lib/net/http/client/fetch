@@ -1,7 +1,7 @@
 
 shlibs.import data.array data.map str.lower str.base64enc net.tcp.deadline net.tcp.exchange net.tls.ext
 shlibs.import net.tls.available net.tls.cabundle
-shlibs.import cmd.cat cmd.wc cmd.mktemp shlibs.printf time.now str.upper str.trim
+shlibs.import cmd.cat cmd.mktemp fs.file.size fs.path.realpath shlibs.printf time.now str.upper str.trim
 shlibs.import net.http.url.parse net.http.url.parts net.http.url.resolve net.http.client.cleanup net.http.client.header
 shlibs.import net.http.message.read net.http.message.head net.http.cookie net.http.redirect net.http.proxy.pick
 shlibs.import net.tls.engine net.tls.check.start net.tls.check.wait net.tls.check.pending io.fd.open io.fd.close
@@ -199,7 +199,11 @@ Connection: $__net_http_client_connhdr
     if [ -n "$__net_http_client_dataf" ]; then
         [ "$__net_http_client_has_ct" = 1 ] || __net_http_client_req="${__net_http_client_req}Content-Type: application/x-www-form-urlencoded
 "
-        cmd.wc --var __net_http_client_blen -c "$__net_http_client_dataf" || { __net_http_client_fail 'could not count request body bytes'; return 1; }
+        # the size from stat, not by reading the file; a -f FILE that is a symlink is measured at its
+        # target, which is what cmd.cat sends below
+        __net_http_client_blenf=$__net_http_client_dataf
+        [ ! -L "$__net_http_client_blenf" ] || fs.path.realpath "$__net_http_client_dataf" __net_http_client_blenf || { __net_http_client_fail 'could not count request body bytes'; return 1; }
+        fs.file.size "$__net_http_client_blenf" __net_http_client_blen || { __net_http_client_fail 'could not count request body bytes'; return 1; }
         [ "$__net_http_client_has_cl" = 1 ] || __net_http_client_req="${__net_http_client_req}Content-Length: $__net_http_client_blen
 "
     fi
@@ -273,7 +277,8 @@ __HTTP_EOF__
         esac
     fi
     HTTP_BODY=$__net_http_client_bodyf
-    cmd.wc --var HTTP_SIZE -c "$HTTP_BODY" || HTTP_SIZE=0
+    # net.http.message.read counted the decoded body as it wrote it
+    data.map.get __net_http_client_resp size HTTP_SIZE || HTTP_SIZE=0
     ext.fs.remove "$__net_http_client_raw" "$__net_http_client_reqf"
     __net_http_client_raw= __net_http_client_reqf= __net_http_client_bodyf=
     return 0

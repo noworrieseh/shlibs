@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the shlibs unit tests in every configured shell.
 #
-#   test/run.sh [-o] [-s "SHELLS"] [-j JOBS] [-p SCALE] [-P] [-L MAX] [-v] [-x] [-l] [-X SELECTOR]... [SELECTOR...]
+#   test/run.sh [-o] [-D] [-s "SHELLS"] [-j JOBS] [-p SCALE] [-P] [-L MAX] [-v] [-x] [-l] [-X SELECTOR]... [SELECTOR...]
 #   test/run.sh -b [-o] [-s "SHELLS"] [-j JOBS] [-X LIBRARY]... [LIBRARY...]
 #
 #   SELECTOR   a library (cmd), a module (data.map) or one function (data.map.get); default:
@@ -10,6 +10,9 @@
 #              test/run.sh -s bash -X shlibs.export -X cmd.  A SELECTOR that matches no test
 #              file is an error, as it is without -X
 #   Options may come before or after the selectors; after -- every word is a selector.
+#   -D         also run the tests of deprecated libraries.  A library retired to lib/deprecated/<path>
+#              keeps its tests at test/unit/<path> (lib/deprecated/DESIGN.md); without -D they are
+#              left out, even when a selector names them (test/run.sh math is an error without -D)
 #   -b         run the benchmarks in test/bench/<library>.bench.sh instead of the
 #              unit tests, and show their figures (implies -v)
 #   -s SHELLS  shells to use, e.g. "zsh bash" (default: all in test/shells.conf)
@@ -52,7 +55,7 @@ cd "$ROOT" || exit 1
 T0=$SECONDS ARGV=""
 [ $# -gt 0 ] && ARGV=$(printf ' %q' "$@")   # the command line, for the log
 
-VERBOSE=0 SHOWX=0 LIST=0 BENCH=0 ORPHANS=0 WANT_SHELLS="" EXCLUDE=()
+VERBOSE=0 SHOWX=0 LIST=0 BENCH=0 ORPHANS=0 DEPRECATED=0 WANT_SHELLS="" EXCLUDE=()
 PERF_SCALE=${TEST_PERF_SCALE:-1} NO_PERF=0 JOBS=${TEST_JOBS:-} BUSY_MAX=${TEST_BUSY_LOAD:-}
 # Options may come before or after the selectors (test/run.sh crypto -X crypto.x509): getopts stops at
 # the first selector, so each one is set aside and getopts starts again on what follows.  After `--`
@@ -60,7 +63,7 @@ PERF_SCALE=${TEST_PERF_SCALE:-1} NO_PERF=0 JOBS=${TEST_JOBS:-} BUSY_MAX=${TEST_B
 SELECTORS=()
 while [ $# -gt 0 ]; do
   OPTIND=1
-  while getopts "s:j:p:PL:bvxloX:h" opt; do
+  while getopts "s:j:p:PL:bvxloDX:h" opt; do
     case $opt in
         s) WANT_SHELLS=$OPTARG ;;
         X) EXCLUDE+=("$OPTARG") ;;
@@ -73,6 +76,7 @@ while [ $# -gt 0 ]; do
         x) SHOWX=1 ;;
         l) LIST=1 ;;
         o) ORPHANS=1 ;;
+        D) DEPRECATED=1 ;;
         *) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
     esac
   done
@@ -163,6 +167,56 @@ else
     done
 fi
 
+# ---- deprecated libraries (-D) ---------------------------------------------
+# A library retired to lib/deprecated/<path> keeps its tests at test/unit/<path>; they run only with -D.
+# Which paths are deprecated follows the loader's fallback: <path> is deprecated when
+# lib/deprecated/<path> exists and lib/<path> (or a shell variant, lib/<path>.<shell>) does not.  So
+# nothing here names a library: retiring another one needs no change to this file.
+# deprecated_roots: the shallowest deprecated paths (math data/float), space separated, in DEPRECATED_ROOTS
+deprecated_roots() {
+    local p r f under
+    DEPRECATED_ROOTS=" "
+    # sorted, so a parent (data, data/float) is seen before what is under it
+    while IFS= read -r p; do
+        p=${p#lib/deprecated/}
+        case ${p##*/} in *.md) continue ;; ?*.*) p=${p%.*} ;; esac   # DESIGN.md; name.bash is name
+        under=0
+        for r in $DEPRECATED_ROOTS; do
+            case $p in "$r"|"$r"/*) under=1; break ;; esac
+        done
+        [ "$under" -eq 1 ] && continue
+        for f in "lib/$p" "lib/$p".*; do [ -e "$f" ] && continue 2; done   # still live under lib/
+        DEPRECATED_ROOTS="$DEPRECATED_ROOTS$p "
+    done < <(find lib/deprecated -mindepth 1 2>/dev/null | LC_ALL=C sort)
+}
+# is_deprecated FILE: status 0 when test FILE (test/unit/...) belongs to a deprecated library
+is_deprecated() {
+    local p=${1#test/unit/} r
+    p=${p%.test.sh}
+    for r in $DEPRECATED_ROOTS; do
+        case $p in "$r"|"$r"/*) return 0 ;; esac
+    done
+    return 1
+}
+
+DEPRECATED_OUT=0 DEPRECATED_ROOTS=" "
+if [ "$BENCH" -eq 0 ] && [ "$DEPRECATED" -eq 0 ]; then
+    deprecated_roots
+    if [ "$DEPRECATED_ROOTS" != " " ]; then
+        KEEP=()
+        for f in "${FILES[@]}"; do
+            if is_deprecated "$f"; then DEPRECATED_OUT=$((DEPRECATED_OUT + 1)); else KEEP+=("$f"); fi
+        done
+        FILES=("${KEEP[@]}")
+    fi
+    if [ "${#FILES[@]}" -eq 0 ] && [ "$DEPRECATED_OUT" -gt 0 ]; then
+        echo "only tests of deprecated libraries (lib/deprecated:${DEPRECATED_ROOTS% }) match; run with -D to include them" >&2
+        exit 2
+    fi
+    [ "$DEPRECATED_OUT" -gt 0 ] &&
+        echo "${DIM}left out $DEPRECATED_OUT test files of deprecated libraries (lib/deprecated:${DEPRECATED_ROOTS% }); -D runs them${OFF}" >&2
+fi
+
 # -X: drop what each excluded selector matches
 if [ "${#EXCLUDE[@]}" -gt 0 ]; then
     DROP=" "
@@ -237,6 +291,8 @@ at() { printf '[+%ss]' $((SECONDS - T0)); }   # time since the run started
     echo "jobs:      $JOBS    perf scale: $PERF_SCALE    perf tests off (-P): $NO_PERF    -v: $VERBOSE  -x: $SHOWX  -o: $ORPHANS"
     echo "selectors: ${*:-(everything)}"
     [ "${#EXCLUDE[@]}" -gt 0 ] && echo "excluded:  ${EXCLUDE[*]}"
+    if [ "$DEPRECATED" -eq 1 ]; then echo "deprecated: included (-D)"
+    elif [ "$DEPRECATED_OUT" -gt 0 ]; then echo "deprecated: $DEPRECATED_OUT files left out (lib/deprecated:${DEPRECATED_ROOTS% }; -D runs them)"; fi
     echo "files:     ${#FILES[@]}"
     printf '  %s\n' "${FILES[@]}"
 } > "$LOG" || exit 1

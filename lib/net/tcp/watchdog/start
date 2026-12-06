@@ -1,4 +1,4 @@
-shlibs.import net.tcp.sleepsecs str.isdigit
+shlibs.import net.tcp.sleepsecs str.isdigit io.fd.closefrom
 shlibs.import ext.fs.remove
 shlibs.import ext.proc.watchdog
 
@@ -12,7 +12,8 @@ shlibs.import ext.proc.watchdog
 #
 # No trap: a caller that traps TERM (a test harness does) passes its handler to the forked child until
 # it execs, and a TERM that lands in that moment is caught there and lost with the exec.  So stop
-# uses SIGKILL, which nothing catches, and kills the sleep by the pid it wrote to SLEEPPIDFILE.
+# uses SIGKILL, which nothing catches, and kills the sleep by the pid it wrote to SLEEPPIDFILE.  The
+# watchdog holds none of the shell's descriptors above 2 (io.fd.closefrom), so it keeps no connection open.
 __net_tcp_watchdog_start() {
     [ $# -eq 4 ] || return 2
     shlibs.isvarname "$4" || return 2
@@ -20,6 +21,6 @@ __net_tcp_watchdog_start() {
     local __ntwS_s
     net.tcp.sleepsecs "$2" __ntwS_s || __ntwS_s=$2      # whole seconds where sleep takes no fractions
     ext.fs.remove "$3.sleep"
-    ( ext.proc.watchdog "$__ntwS_s" "$3" "$1" ) >/dev/null 2>&1 &
+    ( io.fd.closefrom 3; ext.proc.watchdog "$__ntwS_s" "$3" "$1" ) >/dev/null 2>&1 &
     eval "$4=\"\$! \$3.sleep\""
 }

@@ -3,10 +3,17 @@
 # kills PID.  FLAGFILE.sleep holds the sleep's id while it waits.  The topic function has checked the arguments; see
 # ext.proc.watchdog for why this execs.
 #
+# The sleep's process writes its own id to FLAGFILE.sleep, then goes on (execs sleep) only while the
+# watchdog is still alive.  net.tcp.watchdog.stop kills the watchdog, waits for it and then reads the file,
+# so the sleep either wrote its id in time to be killed, or finds the watchdog gone and ends itself; when the
+# watchdog wrote the id after forking (as it did), a stop in between left the sleep running for SECONDS.
+#
 # Status 1 (and no exec) when sh is missing; 2 for a wrong argument count.
 __ext_tool_sh_watchdog() {
     [ $# -eq 3 ] || return 2
     command -v sh >/dev/null 2>&1 || return 1
-    exec sh -c 'sleep "$1" & echo "$!" >"$2.sleep"; wait "$!"; rm -f "$2.sleep"; : >"$2"; kill "$3" 2>/dev/null' \
+    exec sh -c 'sh -c "printf \"%s\\n\" \"\$\$\" >\"\$1\"; kill -0 \"\$PPID\" 2>/dev/null || exit 0; exec sleep \"\$2\"" \
+            shlibs-ext-watchdog-sleep "$2.sleep" "$1" &
+        wait "$!"; rm -f "$2.sleep"; : >"$2"; kill "$3" 2>/dev/null' \
         shlibs-ext-watchdog "$1" "$2" "$3"
 }

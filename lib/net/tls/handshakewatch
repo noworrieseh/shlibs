@@ -1,4 +1,4 @@
-shlibs.import net.tcp.sleepsecs str.isdigit
+shlibs.import net.tcp.sleepsecs str.isdigit io.fd.closefrom
 shlibs.import ext.fs.remove
 shlibs.import ext.tls.watch
 
@@ -7,8 +7,8 @@ shlibs.import ext.tls.watch
 # output (PREFIX.err for s_client) after SECONDS, and when it shows no sign of a handshake (a "depth=", "verify return:"
 # or "verify error:" line, what net.tls.ext -c watches for) it creates FLAGFILE and kills the
 # helper.  VAR gets its handle (as net.tcp.watchdog.start's); net.tcp.watchdog.stop ends it once the
-# response is in.  Status 0; 2
-# for bad arguments.
+# response is in.  Like net.tcp.watchdog.start, it holds none of the shell's descriptors above 2.
+# Status 0; 2 for bad arguments.
 __net_tls_handshakewatch() {
     [ $# -eq 4 ] || return 2
     shlibs.isvarname "$4" || return 2
@@ -19,6 +19,6 @@ __NTHS_EOF__
     str.isdigit "$__nths_p" || return 2
     net.tcp.sleepsecs "$2" __nths_s || __nths_s=$2
     ext.fs.remove "$3.sleep"
-    ( ext.tls.watch "$__nths_s" "$__nths_x" "$3" "$__nths_p" ) >/dev/null 2>&1 &
+    ( io.fd.closefrom 3; ext.tls.watch "$__nths_s" "$__nths_x" "$3" "$__nths_p" ) >/dev/null 2>&1 &
     eval "$4=\"\$! \$3.sleep\""
 }

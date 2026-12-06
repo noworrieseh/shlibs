@@ -9,8 +9,14 @@ shlibs.import ext.fs.mkdir ext.fs.remove
 #
 # The descriptors are io.fd.open's (3..9 in dash, probed in subshells); net.tcp.close ends the
 # connection with net.tcp.helper.close -d.
+#
+# The files live in a directory of the connection's own, conn.XXXXXXXX (mode 700, made with mkdir, so
+# two opens never share one), inside the library's private directory (fs.file.tmpdir shlibs-tcp, mode
+# 700, removed at exit): PREFIX is DIR/c, and net.tcp.close removes DIR.  They used to be PREFIX.in,
+# .out, .err, .child and .status beside a private directory, in $TMPDIR itself, where on a shared /tmp
+# another user could put a symlink in the place of a file the supervisor writes with `>`.
 
-shlibs.import net.tcp.tool net.tcp.helper.open net.tcp.helper.close cmd.mktemp fs.file.cleanup str.isdigit
+shlibs.import net.tcp.tool net.tcp.helper.open net.tcp.helper.close cmd.mktemp fs.file.tmpdir str.isdigit
 
 # __net_tcp_sh_parse HANDLE RFDVAR WFDVAR PIDVAR PREFIXVAR
 # Split a handle, or a plain numeric descriptor from another shell.  Status 2 for a bad handle or
@@ -53,7 +59,7 @@ __net_tcp_sh_wfd() {
 }
 
 __net_tcp_open() {
-    local __nto_dir= __nto_cmd= __nto_v
+    local __nto_dir= __nto_cmd= __nto_v __nto_own= __nto_base __nto_i=0
     if [ "${1-}" = -p ]; then
         [ $# -ge 2 ] && [ -n "$2" ] || return 2
         __nto_dir=$2
@@ -67,19 +73,33 @@ __net_tcp_open() {
     # prefer socat and ncat (ext.tcp.connect); an explicitly configured tool is still honoured.
     net.tcp.tool -H "$1" "$2" __nto_cmd || return 2
     if [ -z "$__nto_dir" ]; then
-        if ! cmd.mktemp --var __nto_dir -u -p "${TMPDIR:-/tmp}" shlibs-tcp.XXXXXXXXXX ||
-           ! ext.fs.mkdir -m 700 "$__nto_dir" 2>/dev/null; then
+        if fs.file.tmpdir shlibs-tcp __nto_base; then
+            # a random name, then mkdir, which fails when it is taken (a sibling subshell in dash draws
+            # the same names: rand.rand's state is copied into it): try a few
+            while [ "$__nto_i" -lt 5 ]; do
+                if cmd.mktemp --var __nto_own -u -p "$__nto_base" conn.XXXXXXXX &&
+                   ext.fs.mkdir -m 700 "$__nto_own" 2>/dev/null; then
+                    break
+                fi
+                __nto_own=
+                __nto_i=$((__nto_i + 1))
+            done
+        fi
+        if [ -z "$__nto_own" ]; then
             TCP_ERROR='could not make a temporary directory'
             return 2
         fi
-        fs.file.cleanup "$__nto_dir" "$__nto_dir.in" "$__nto_dir.out" \
-            "$__nto_dir.err" "$__nto_dir.child" "$__nto_dir.status" 2>/dev/null
+        __nto_dir=$__nto_own/c
     fi
     eval "set -- $__nto_cmd"
     if net.tcp.helper.open -c "$__nto_dir" "$__nto_v" "$@"; then
         return 0
     fi
-    ext.fs.remove "$__nto_dir.in" "$__nto_dir.out" "$__nto_dir.err" "$__nto_dir.child" "$__nto_dir.status" 2>/dev/null
-    [ ! -d "$__nto_dir" ] || ext.fs.remove -r "$__nto_dir" 2>/dev/null
+    if [ -n "$__nto_own" ]; then
+        ext.fs.remove -r "$__nto_own" 2>/dev/null
+    else
+        ext.fs.remove "$__nto_dir.in" "$__nto_dir.out" "$__nto_dir.err" "$__nto_dir.child" \
+            "$__nto_dir.status" "$__nto_dir.status.t" 2>/dev/null
+    fi
     return 1
 }

@@ -26,6 +26,25 @@ test_failures() {
     assert_rc 2 'io.fd.open fd r'
 }
 
+test_a_directory_is_not_opened_for_reading() {
+    mkdir d
+    assert_rc 1 'io.fd.open fd r d' "open(2) allows it, but no read of it works"
+}
+test_dash_is_standard_input_and_output() {
+    assert_out 'fd=0 l=one' 'printf "one\ntwo\n" | (io.fd.open fd r -; IFS= read -r l <&"$fd"; printf "fd=%s l=%s" "$fd" "$l")'
+    assert_out 'fd=1 x' '(io.fd.open fd w -; printf "fd=%s x" "$fd" >&"$fd")'
+}
+test_dash_when_standard_input_or_output_is_closed() {
+    assert_rc 1 'io.fd.open fd r - <&-'
+    assert_rc 1 'io.fd.open fd w - >&-'
+}
+test_a_file_named_dash_is_opened_as_dot_slash_dash() {
+    printf 'z\n' >./-
+    io.fd.open fd r ./-; assert_eq 0 $?
+    IFS= read -r l <&"$fd"; assert_eq z "$l"
+    io.fd.close "$fd"
+}
+
 test_perf() {
     : >f
     case $TEST_SHELL in sh) _budget=5000 ;; bash3) _budget=2000 ;; *) _budget=200 ;; esac   # sh: a subshell a probe

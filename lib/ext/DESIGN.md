@@ -128,8 +128,25 @@ script as an internal argument (a shell setting is not inherited by a child), an
 before importing `ext.tcp.forward`.  The script points `--logfile` at a FIFO and streams it to
 stderr (ERRFILE for `exchange`/`exchangebg`, the inherited stderr of PREFIX.err for a kept connection), so
 the messages arrive live without a second copy at the end.  Both `watch` tools accept both clients' signs of a
-handshake: `ext.tls.watch` has no way to know which tool opened the connection.  Statuses are the tool statuses
+handshake: `ext.tls.watch` has no way to know which tool opened the connection; an optional DATAFILE that is
+not empty (net.tls.ext -c passes its response file) counts as a handshake too.  Statuses are the tool statuses
 of ext.try.
+
+**The exec'ing process tools and their pid files** (`ext.proc.supervise`, `ext.proc.watchdog`, `ext.tls.watch`).
+A pid file is written by the process it names, before that process does what makes the reader look:
+- the supervisor's COMMAND is a small `sh` (`shlibs-ext-supervise-cmd`) that writes its own `$$` to
+  PREFIX.child, then opens the FIFOs and execs COMMAND, so the caller's FIFO opens (net.tcp.helper.open)
+  return only after PREFIX.child is complete.  PREFIX.status is written to PREFIX.status.t and renamed.
+  Before, the supervisor wrote PREFIX.child after the fork, in no order with the opens: under load
+  `net.tcp.helper.open -c` read it missing or empty and called a live connection refused, and
+  `net.tcp.helper.close` fell back to SIGKILL for the supervisor, leaving COMMAND on the FIFOs of a slot
+  that net.http.requests then reused.
+- a watchdog's sleep is a small `sh` (`shlibs-ext-watchdog-sleep`) that writes its own `$$` to FLAGFILE.sleep,
+  checks that the watchdog (`$PPID`) is still alive, and only then execs `sleep`.  net.tcp.watchdog.stop
+  kills the watchdog, waits for it, then reads FLAGFILE.sleep: either the id was there to kill, or the
+  sleep finds its watchdog gone and ends.  Before, the watchdog wrote the id after forking, and a stop in
+  between left the sleep running for the whole time limit.
+Each costs one more `sh` (about 2 ms with macOS's /bin/sh) per connection or watchdog.
 
 The perl and python3 regex providers (`groups`, `resub`, `match`) answer only inside the subset on which they agree
 with POSIX: `ext.text.ereguard` (a helper) rejects alternation, a quantifier after a group, lazy or possessive

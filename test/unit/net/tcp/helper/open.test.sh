@@ -1,6 +1,7 @@
 # import: net.tcp.helper
 # import: net.tcp.write
 # import: fs.file.tmpdir
+# import: io.fd.close
 
 teardown() { [ -z "${H:-}" ] || net.tcp.helper.close "$H"; }
 # a helper that answers each line it reads with "got LINE" (sh, like the connect programs)
@@ -43,6 +44,22 @@ EOT
     net.tcp.helper.close "$H"
     net.tcp.helper.open -c "$d/f" H sh -c 'cat >/dev/null'; assert_eq 0 $? "running"
     assert_ok "[ -s '$d/f.child' ]" "the supervisor wrote the program's pid"
+}
+# a second helper holds none of the first one's descriptors: closing the first connection's write end
+# ends its program's input at once, though the second is still running (it used to inherit that write
+# end, and the first program waited for an end of input that never came)
+test_a_later_helper_does_not_hold_an_earlier_connection() {
+    TMPDIR=$TEST_DIR; fs.file.tmpdir h d
+    net.tcp.helper.open "$d/a" HA cat || { fail 'no first helper'; return; }
+    net.tcp.helper.open "$d/b" H cat || { fail 'no second helper'; return; }
+    read -r RA WA PA XA <<EOT
+$HA
+EOT
+    io.fd.close "$WA"
+    i=0; while [ "$i" -lt 40 ] && [ ! -f "$d/a.status" ]; do sleep 0.05; i=$((i + 1)); done
+    assert_ok "[ -f '$d/a.status' ]" "the first program saw the end of its input"
+    io.fd.close "$RA" 2>/dev/null
+    wait "$PA" 2>/dev/null
 }
 test_bad() { assert_rc 2 'net.tcp.helper.open p'; assert_rc 2 "net.tcp.helper.open p 'bad name' true"; }
 

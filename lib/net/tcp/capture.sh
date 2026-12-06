@@ -1,15 +1,10 @@
 
-# See capture.  The options, watchdog and error messages are the portable default's; only the
-# descriptor handling differs under dash, where the argument is the handle from open.sh.  The deadline
-# path execs cat so the watchdog kills the real reader, not a shell waiting for it.
+# See capture.  The options, watchdog, reader and error messages are the portable default's; only the
+# descriptor handling differs under dash, where the argument is the handle from open.sh.
 
-shlibs.import net.tcp.open ext.fs.cat
+shlibs.import net.tcp.open
 
 shlibs.base
-
-__net_tcp_capture_run() { # RFD FILE
-    ext.fs.cat -x - <&"$1" >"$2"
-}
 
 __net_tcp_capture() {
     __net_tcp_capture_opts "$@" || return 2

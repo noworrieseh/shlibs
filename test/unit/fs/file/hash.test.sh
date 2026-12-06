@@ -49,17 +49,31 @@ test_a_symlink_is_followed() {
     assert_eq 900150983cd24fb0d6963f7d28e17f72 "$(data.bytes.tohex O)"
 }
 
-test_what_is_not_a_regular_file_is_status_1() {
+test_what_cannot_be_opened_is_status_1() {
     data.array.local O
     data.array.fill O 1 2 3
     assert_rc 1 'fs.file.hash md5 nofile O'
     mkdir d; assert_rc 1 'fs.file.hash md5 d O' "a directory is not hashed as an empty file"
-    assert_rc 1 'fs.file.hash md5 /dev/null O' "a device"
-    if command -v mkfifo >/dev/null 2>&1; then
-        mkfifo p; assert_rc 1 'fs.file.hash md5 p O' "a FIFO, without waiting for a writer"
-    fi
     ln -s nofile dangling; assert_rc 1 'fs.file.hash md5 dangling O'
+    assert_rc 1 'fs.file.hash md5 - O <&-' "standard input closed"
     data.array.length O n; assert_eq 3 "$n" "OUTARRAY left alone"
+}
+
+test_a_device_or_a_fifo_is_read_like_a_file() {
+    data.array.local O
+    fs.file.hash md5 /dev/null O; assert_eq 0 $? "a device"
+    assert_eq d41d8cd98f00b204e9800998ecf8427e "$(data.bytes.tohex O)"
+    command -v mkfifo >/dev/null 2>&1 || return 0
+    mkfifo p
+    printf abc >p &
+    fs.file.hash md5 p O; assert_eq 0 $? "a FIFO, read until its writer closes it"
+    wait
+    assert_eq 900150983cd24fb0d6963f7d28e17f72 "$(data.bytes.tohex O)"
+}
+
+test_standard_input_is_left_open() {
+    data.array.local O
+    assert_out open 'printf abc | (fs.file.hash md5 - O; true 2>/dev/null 9<&0 && printf open)'
 }
 
 test_a_file_that_cannot_be_read_is_status_1() {

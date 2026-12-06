@@ -1,5 +1,5 @@
 
-shlibs.import net.tcp.deadline cmd.cat str.isdigit
+shlibs.import net.tcp.deadline cmd.cat str.isdigit ext.fs.cat
 
 # net.tcp.capture [-d DEADLINE_MS] [-e ERRVAR] FD FILE
 #
@@ -8,8 +8,10 @@ shlibs.import net.tcp.deadline cmd.cat str.isdigit
 # 0 is none); -e puts a message in ERRVAR when it fails ("maximum time exceeded", "socket read
 # failed").  Status 1 on failure, 2 for a bad option, FD or name.
 #
-# Portable default: cmd.cat, run under the __net_tcp_limited watchdog when there is a deadline.
-# capture.bash reads NUL-separated pieces with read -t, the time that is left, without a process.
+# Portable default: cmd.cat; with a deadline, cat itself (ext.fs.cat -x execs it) under the
+# __net_tcp_limited watchdog, so the process killed at the deadline is the reader and not a subshell
+# waiting for it.  capture.bash reads NUL-separated pieces with read -t, the time that is left,
+# without a process.
 __net_tcp_capture_opts() {
     __net_tcp_cap_oi=$OPTIND
     __net_tcp_cap_dl=0
@@ -32,7 +34,7 @@ __net_tcp_capture_opts() {
 }
 
 __net_tcp_capture_run() { # FD FILE   (redirections inside, see __net_tcp_limited)
-    cmd.cat <&"$1" >"$2"
+    ext.fs.cat -x - <&"$1" >"$2"
 }
 
 __net_tcp_capture_fail() {

@@ -18,7 +18,9 @@
 #   - openssl s_server as test/support/certs.sh starts it (-cert leaf.pem -key leaf.key -www), when
 #     its working directory is a test directory (shlibs-test.*), checked with lsof where it exists;
 #   - the test harness, test/framework/harness.sh;
-#   - the supervisors of lib/net/tcp's connections (net.tcp.open in sh, net.tcp.helper: shlibs-tcp-helper).
+#   - the supervisors of lib/net/tcp's connections (net.tcp.open in sh, net.tcp.helper: shlibs-ext-supervise,
+#     shlibs-tcp-helper in older checkouts) and lib/net's watchdogs (shlibs-ext-watchdog,
+#     shlibs-ext-handshakewatch, shlibs-ext-gnutls-watch, and their shlibs-ext-watchdog-sleep before it execs sleep).
 # It is an orphan when no test/run.sh is among its ancestors any more: its run ended or was killed
 # before the test's teardown stopped it (a test that exits or crashes skips teardown).  Everything
 # an orphan started (ncat, od, sleep ...) is an orphan too.  A test run that is still going, in this
@@ -98,8 +100,11 @@ scan_ps() {
             # -a: a support file of another checkout (a worktree), known by the names of this one`s
             if (all && f ~ /\/test\/support\/[^\/]+$/) { b = f; sub(/.*\//, "", b); if (index(supnames, " " b " ")) return "test" }
             if (f ~ /(^|\/)test\/framework\/harness\.sh$/) return "test"
-            # the supervisors are `sh -c SCRIPT shlibs-tcp-helper DIR PID ...`: the name is their $0
-            if (c ~ /^[^ ]*sh -c .* shlibs-(tcp|requests)-helper \/[^ ]* [0-9]+( |$)/) return "test"
+            # the supervisors are `sh -c SCRIPT shlibs-ext-supervise DIR PID ...` (shlibs-tcp-helper before
+            # lib/ext): the name is their $0
+            if (c ~ /^[^ ]*sh -c .* shlibs-((tcp|requests)-helper|ext-supervise) \/[^ ]* [0-9]+( |$)/) return "test"
+            # the watchdogs: `sh -c SCRIPT shlibs-ext-watchdog SECONDS FLAGFILE PID` and the like
+            if (c ~ /^[^ ]*sh -c .* shlibs-ext-(watchdog|watchdog-sleep|handshakewatch|gnutls-watch) /) return "test"
             if (f ~ /(^|\/)openssl$/ && c ~ / s_server .*-cert leaf\.pem -key leaf\.key -www/) return "tls?"
             return ""
         }

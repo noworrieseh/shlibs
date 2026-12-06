@@ -73,20 +73,6 @@ __cmd_shasum_one() {
     [ -n "$__csh_hexvar" ] || return 2
     shlibs.isvarname "$__csh_hexvar" || return 2
     case $__csh_alg in 1|256|384) ;; *) return 2 ;; esac
-    if [ "$__csh_path" != - ]; then
-        if [ -d "$__csh_path" ]; then
-            __cmd_shasum_ferr='Is a directory'
-            return 1
-        fi
-        if [ ! -e "$__csh_path" ]; then
-            __cmd_shasum_ferr='No such file or directory'
-            return 1
-        fi
-        if [ ! -r "$__csh_path" ]; then
-            __cmd_shasum_ferr='Permission denied'
-            return 1
-        fi
-    fi
     data.array.local __csh_dig
     case $__csh_alg in
         1)   fs.file.sha1 "$__csh_path" __csh_dig ;;
@@ -96,12 +82,16 @@ __cmd_shasum_one() {
     __csh_rc=$?
     if [ "$__csh_rc" -ne 0 ]; then
         data.array.undeclare __csh_dig 2>/dev/null
-        # for a file, 1 is that it cannot be opened (the checks above passed, so a device or a FIFO, or a
-        # file that went away): the message it always had; anything else is the read failing
-        if [ "$__csh_path" != - ] && [ "$__csh_rc" -eq 1 ]; then
+        # 1 is that PATH could not be opened (- included: io.fd.open takes it); the reason is looked
+        # for only then, so a file that opens costs no tests.  Anything else is the read failing.
+        if [ "$__csh_rc" -ne 1 ]; then
+            __cmd_shasum_ferr='Input/output error'
+        elif [ -d "$__csh_path" ]; then
+            __cmd_shasum_ferr='Is a directory'
+        elif [ -e "$__csh_path" ]; then
             __cmd_shasum_ferr='Permission denied'
         else
-            __cmd_shasum_ferr='Input/output error'
+            __cmd_shasum_ferr='No such file or directory'
         fi
         return 1
     fi
@@ -370,7 +360,7 @@ __cmd_shasum_checkfd() {
 }
 
 __cmd_shasum_checkfiles() {
-    local __csc_f __csc_i=0 __csc_n __csc_cfd __csc_why
+    local __csc_f __csc_i=0 __csc_n __csc_cfd __csc_why __csc_name
     data.map.get __cmd_shasum_args '<file>,#' __csc_n
     [ -n "$__csc_n" ] || __csc_n=0
     if [ "$__csc_n" -eq 0 ]; then
@@ -384,26 +374,21 @@ __cmd_shasum_checkfiles() {
         done
     fi
     for __csc_f in "$@"; do
-        if [ "$__csc_f" = - ]; then
-            __cmd_shasum_checkfd 0 'standard input'
+        # io.fd.open takes - for standard input; the reason for a failure is looked for only then
+        if io.fd.open __csc_cfd r "$__csc_f"; then
+            # shasum's own name for - in its messages
+            __csc_name=$__csc_f
+            [ "$__csc_f" != - ] || __csc_name='standard input'
+            __cmd_shasum_checkfd "$__csc_cfd" "$__csc_name"
+            io.fd.close "$__csc_cfd"
         elif [ -d "$__csc_f" ]; then
             # shasum reads nothing from a directory: no line, so no properly formatted line
             __cmd_shasum_err "$__csc_f: no properly formatted SHA checksum lines found"
             __cmd_shasum_rc=1
         else
-            if [ ! -r "$__csc_f" ]; then
-                if [ -e "$__csc_f" ]; then __csc_why='Permission denied'; else __csc_why='No such file or directory'; fi
-                __cmd_shasum_err "$__csc_f: $__csc_why"
-                __cmd_shasum_rc=2
-                continue
-            fi
-            io.fd.open __csc_cfd r "$__csc_f" || {
-                __cmd_shasum_err "$__csc_f: Permission denied"
-                __cmd_shasum_rc=2
-                continue
-            }
-            __cmd_shasum_checkfd "$__csc_cfd" "$__csc_f"
-            io.fd.close "$__csc_cfd"
+            if [ -e "$__csc_f" ]; then __csc_why='Permission denied'; else __csc_why='No such file or directory'; fi
+            __cmd_shasum_err "$__csc_f: $__csc_why"
+            __cmd_shasum_rc=2
         fi
     done
 }

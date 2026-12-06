@@ -50,12 +50,21 @@ __net_tcp_exchange_fail() {
     return 1
 }
 
-# __net_tcp_exchange_nc_run REQUEST_FILE RESPONSE_FILE COMMAND...   (redirections inside, see __net_tcp_limited)
+# __net_tcp_exchange_nc_run REQUEST_FILE RESPONSE_FILE COMMAND...   run the program, its stdin and stdout
+# the two files.  __net_tcp_exchange_nc_exec is the same in the background under __net_tcp_limited: it
+# execs, so the process the watchdog kills is the program itself (a subshell that only waited for it
+# left it running, writing RESPONSE_FILE, after the exchange had given up).
 __net_tcp_exchange_nc_run() {
     __net_tcp_ex_in=$1
     __net_tcp_ex_out=$2
     shift 2
     "$@" <"$__net_tcp_ex_in" >"$__net_tcp_ex_out" 2>/dev/null
+}
+__net_tcp_exchange_nc_exec() {
+    __net_tcp_ex_in=$1
+    __net_tcp_ex_out=$2
+    shift 2
+    exec "$@" <"$__net_tcp_ex_in" >"$__net_tcp_ex_out" 2>/dev/null
 }
 
 # __net_tcp_exchange_nc HOST PORT REQUEST_FILE RESPONSE_FILE   the exchange through net.tcp.tool's program,
@@ -77,7 +86,7 @@ __net_tcp_exchange_nc() {
     eval "set -- $__net_tcp_ex_cmd"
     if [ "$__net_tcp_ex_dl" -gt 0 ]; then
         __net_tcp_now_ms
-        __net_tcp_limited $((__net_tcp_ex_dl - __net_tcp_now)) __net_tcp_exchange_nc_run "$__net_tcp_ex_req" "$__net_tcp_ex_resp" "$@"
+        __net_tcp_limited $((__net_tcp_ex_dl - __net_tcp_now)) __net_tcp_exchange_nc_exec "$__net_tcp_ex_req" "$__net_tcp_ex_resp" "$@"
     else
         __net_tcp_exchange_nc_run "$__net_tcp_ex_req" "$__net_tcp_ex_resp" "$@"
     fi

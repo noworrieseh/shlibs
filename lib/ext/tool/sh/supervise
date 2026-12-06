@@ -3,20 +3,26 @@
 # PREFIX.in, PREFIX.out and PREFIX.err and watches SCRIPTPID; see ext.proc.supervise for the details.  The topic function
 # has checked the arguments.
 #
+# The order is what makes the files safe to read.  COMMAND's process is a small sh that writes its own pid
+# ($$) to PREFIX.child, then opens the FIFOs and execs COMMAND: the caller's opens of PREFIX.in and PREFIX.out
+# return only once COMMAND has opened them, so by then PREFIX.child is complete (it used to be written by the
+# supervisor after the fork, in no order with the opens, and a loaded machine let net.tcp.helper.open read it
+# missing or empty).  PREFIX.status is written to PREFIX.status.t and renamed, so a reader that sees the file
+# sees the whole status.
+#
 # Status 1 (and no exec) when sh is missing; 2 for fewer than three arguments.
 __ext_tool_sh_supervise() {
     [ $# -ge 3 ] || return 2
     command -v sh >/dev/null 2>&1 || return 1
     exec sh -c 'd=$1 p=$2; shift 2
-        "$@" <"$d.in" >"$d.out" 2>"$d.err" &
+        sh -c "printf \"%s\\n\" \"\$\$\" >\"\$1.child\"; d=\$1; shift; exec \"\$@\" <\"\$d.in\" >\"\$d.out\" 2>\"\$d.err\"" shlibs-ext-supervise-cmd "$d" "$@" &
         n=$!
-        printf "%s\n" "$n" >"$d.child"
         ( while kill -0 "$p" 2>/dev/null; do sleep 2 & wait $!; done; kill "$n" 2>/dev/null ) &
         w=$!
         trap "kill \$n \$w 2>/dev/null; wait \$n; exit 0" TERM
         wait "$n"
         rc=$?
-        printf "%s\n" "$rc" >"$d.status"
+        printf "%s\n" "$rc" >"$d.status.t" && mv -f "$d.status.t" "$d.status"
         kill "$w" 2>/dev/null
         exit $rc' shlibs-ext-supervise "$@"
 }

@@ -1,4 +1,4 @@
-shlibs.import data.map.ismap data.map.get data.map.set fs.file.tmpdir
+shlibs.import data.map.ismap data.map.get data.map.set fs.file.tmpdir io.fd.closefrom
 
 # net.tls.check.start [-b] CHECKS CAFILE   check the certificate of the open connection (net.tls.open,
 # opened with CAFILE): the chain for its server name against CAFILE and the CertificateVerify
@@ -10,6 +10,9 @@ shlibs.import data.map.ismap data.map.get data.map.set fs.file.tmpdir
 #   -b   run the check in a background subshell (the connection is detached there and left alone), so
 #        requests can go on meanwhile: net.tls.check.wait CHECKS waits for it and gives its result,
 #        net.tls.check.pending says whether one is running, net.tls.check.kill ends them
+# The background subshell forgets the connection (__net_tls_detach closes its copy) and closes every
+# other descriptor above 2 too (io.fd.closefrom), so for the seconds a check takes it holds none of the
+# caller's connections open.
 # Status 0 when the check passed (with -b: it started), 1 when it failed (TLS_ERROR) or the
 # background check could not start, 2 for a bad CHECKS.  An insecure connection (-k) passes at once.
 # CHECKS's keys: chains ("|CAFILE|CHAIN|" each), jobs ("PID FILE" per line, FILE holding the result).
@@ -32,7 +35,7 @@ __net_tls_check_start() {
     fs.file.tmpdir shlibs-tls __ntcs_d || return 1
     data.map.get "$1" jobs __ntcs_j
     __ntcs_f=$__ntcs_d/check.$1.$$.${#__ntcs_j}
-    ( __net_tls_detach; __net_tls_verify $__ntcs_skip 2>/dev/null; printf '%s\n%s\n' "$?" "$TLS_ERROR" >"$__ntcs_f" ) </dev/null >/dev/null 2>&1 &
+    ( __net_tls_detach; io.fd.closefrom 3; __net_tls_verify $__ntcs_skip 2>/dev/null; printf '%s\n%s\n' "$?" "$TLS_ERROR" >"$__ntcs_f" ) </dev/null >/dev/null 2>&1 &
     data.map.set "$1" jobs "$__ntcs_j$! $__ntcs_f
 "
 }

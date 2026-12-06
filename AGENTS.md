@@ -286,6 +286,7 @@ test/run.sh map             # one library
 test/run.sh data.map.get         # one function
 test/run.sh -s "zsh bash"   # choose shells (options may go before or after the selectors)
 test/run.sh -X shlibs.export -X cmd   # leave out what a selector matches (repeatable; same forms as selectors)
+test/run.sh -D math         # also run the tests of deprecated libraries (lib/deprecated); left out without -D
 test/run.sh -v              # list each test with measured performance;  -x  list expected failures and skips
 test/run.sh -p 4            # multiply every performance budget by 4 (slow machine); -p 0 skips them
 test/run.sh -P              # do not run the performance tests at all (reported as skipped)
@@ -315,9 +316,10 @@ failure.
 - **No test process may outlive its run.** A test that exits or crashes before its `teardown`, or a run
   that is killed, leaves its servers running (163 had piled up in an afternoon). Before you start tests,
   check with `test/orphans.sh` (status 1 when it finds any): it lists every test server, fixture,
-  `openssl s_server`, harness and connection helper (`shlibs-tcp-helper`, `shlibs-requests-helper`)
-  whose `test/run.sh` is gone, and what they started. Stop them with `test/orphans.sh -k`, or run the
-  tests with `test/run.sh -o`, which does that first and does not run when one cannot be stopped.
+  `openssl s_server`, harness, connection helper (`shlibs-ext-supervise`) and watchdog
+  (`shlibs-ext-watchdog`, `shlibs-ext-handshakewatch`) whose `test/run.sh` is gone, and what they started.
+  Stop them with `test/orphans.sh -k`, or run the tests with `test/run.sh -o`, which does that first
+  and does not run when one cannot be stopped.
   Neither is automatic, because several runs may be testing at once (other agents, other terminals): a
   run whose `run.sh` is still going is never touched, but a harness started without `run.sh`, or a run
   someone killed and still wants to inspect, would be. Do it when you know nothing else is testing, and

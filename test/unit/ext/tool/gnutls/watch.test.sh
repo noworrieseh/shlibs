@@ -37,7 +37,7 @@ test_a_handshake_line_does_nothing() {
 test_status_2_for_a_wrong_argument_count_and_1_without_sh() {
     ext.tool.gnutls.watch; _a=$?
     ext.tool.gnutls.watch 1 p f; _b=$?
-    ext.tool.gnutls.watch 1 p f 1 extra; _c=$?
+    ext.tool.gnutls.watch 1 p f 1 d extra; _c=$?
     mkdir -p "$TEST_DIR/empty"; _p=$PATH; PATH=$TEST_DIR/empty
     ext.tool.gnutls.watch 1 p f 1; _d=$?
     PATH=$_p

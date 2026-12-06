@@ -1,4 +1,4 @@
-shlibs.import io.fd.open io.fd.close net.tcp.sleepsecs
+shlibs.import io.fd.open io.fd.close io.fd.closefrom net.tcp.sleepsecs
 shlibs.import ext.fs.remove ext.fs.mkfifo
 shlibs.import ext.proc.supervise ext.proc.sleep
 
@@ -21,13 +21,17 @@ shlibs.import ext.proc.supervise ext.proc.sleep
 # arguments.
 #
 # The supervisor is a small sh that execs nothing of the shell's (a zsh subshell that exits would run
-# the script's zshexit hooks).  It writes COMMAND's pid to PREFIX.child, waits for COMMAND (so one that
-# fails is reaped at once, not left a zombie that kill -0 reports alive) and writes its exit status to
-# PREFIX.status; a second shell beside it ends COMMAND when the script's pid is gone (checked every
-# 2 s: nc and s_client keep a kept-alive connection open after their input ends, and a script may exit
-# without closing).  On TERM it ends COMMAND and waits for it, so once net.tcp.helper.close has waited
-# for the supervisor no one holds the FIFOs.  COMMAND opens "in" to read, then "out" to write; each
-# open waits for the other side, so the descriptors are opened in the same order.
+# the script's zshexit hooks).  COMMAND's pid is in PREFIX.child before COMMAND opens the FIFOs, so once
+# both descriptors here are open the file is complete (ext.proc.supervise); the supervisor waits for
+# COMMAND (so one that fails is reaped at once, not left a zombie that kill -0 reports alive) and
+# renames its exit status into PREFIX.status, which is never seen half written; a second shell beside
+# it ends COMMAND when the script's pid is gone (checked every 2 s: nc and s_client keep a kept-alive
+# connection open after their input ends, and a script may exit without closing).  On TERM it ends
+# COMMAND and waits for it, so once net.tcp.helper.close has waited for the supervisor no one holds
+# the FIFOs.  COMMAND opens "in" to read, then "out" to write; each open waits for the other side, so
+# the descriptors are opened in the same order.  The supervisor and COMMAND get none of the shell's
+# descriptors above 2 (io.fd.closefrom): a helper that held another connection's write end kept that
+# connection's COMMAND from ever seeing the end of its input.
 __net_tcp_helper_open() {
     local __nthO_c=0 __nthO_p __nthO_v __nthO_pid __nthO_r= __nthO_w= __nthO_s __nthO_ok=0 __nthO_x=
     [ "${1-}" != -c ] || { __nthO_c=1; shift; }
@@ -39,8 +43,8 @@ __net_tcp_helper_open() {
         ext.fs.remove "$__nthO_p.in" "$__nthO_p.out"
         ext.fs.mkfifo "$__nthO_p.in" "$__nthO_p.out" 2>/dev/null || return 1
     fi
-    ext.fs.remove "$__nthO_p.child" "$__nthO_p.status" "$__nthO_p.timedout" "$__nthO_p.connto"
-    ( ext.proc.supervise "$__nthO_p" "$$" "$@" ) </dev/null >/dev/null 2>&1 &
+    ext.fs.remove "$__nthO_p.child" "$__nthO_p.status" "$__nthO_p.status.t" "$__nthO_p.timedout" "$__nthO_p.connto"
+    ( io.fd.closefrom 3; ext.proc.supervise "$__nthO_p" "$$" "$@" ) </dev/null >/dev/null 2>&1 &
     __nthO_pid=$!
     if ! io.fd.open __nthO_w w "$__nthO_p.in" || ! io.fd.open __nthO_r r "$__nthO_p.out"; then
         kill "$__nthO_pid" 2>/dev/null

@@ -1,0 +1,30 @@
+shlibs.import str.isdigit shlibs.optiondisable shlibs.optiondone
+
+# io.fd.closefrom FD   close every descriptor from FD up that this shell has open, as closefrom(2) does.
+# For a subshell that is about to exec a program that outlives the call (a connection's helper, a
+# watchdog, a TLS client), or that runs on its own in the background (a certificate check): without it,
+# the child holds the caller's other connections open, so closing one in the caller sends no end of
+# input to its helper, and a socket stays open after the caller closed it.
+#
+# The open descriptors are the names in /dev/fd (macOS, Linux, the BSDs with fdescfs), read with a
+# glob in this shell, so no process is started; where /dev/fd shows none of them, nothing is closed.
+# The shell's own descriptors can be among them (bash's script, zsh's): call it only in a subshell that
+# then execs or runs code it has already read, never in the main shell.  FD is 3 or more.
+# Status 0; 2 for an FD that is not a number of 3 or more.
+#
+# Portable default (sh, bash --posix): only 3 to 9, the descriptors a POSIX script can name before
+# `>&-` (and the only ones io.fd.open.sh hands out); dash keeps its own above 9, close-on-exec.
+# closefrom.bash closes any number; closefrom.zsh names those above 9 with exec {var}>&-.
+__io_fd_closefrom() {
+    [ $# -eq 1 ] && str.isdigit "$1" && [ "$1" -ge 3 ] || return 2
+    local __io_fd_f __io_fd_n
+    shlibs.optiondisable noglob
+    for __io_fd_f in /dev/fd/*; do
+        __io_fd_n=${__io_fd_f##*/}
+        case $__io_fd_n in ''|*[!0123456789]*|??*) continue ;; esac
+        [ "$__io_fd_n" -ge "$1" ] || continue
+        eval "exec $__io_fd_n>&-"
+    done
+    shlibs.optiondone
+    return 0
+}

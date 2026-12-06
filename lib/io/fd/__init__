@@ -1,10 +1,11 @@
-# Descriptors (see DESIGN.md and ../DESIGN.md): io.fd.open, io.fd.close, io.fd.ready, and reads that
-# never read ahead: io.fd.read, io.fd.readwords, io.fd.copy.
+# Descriptors (see DESIGN.md and ../DESIGN.md): io.fd.open, io.fd.close, io.fd.closefrom, io.fd.ready,
+# and reads that never read ahead: io.fd.read, io.fd.readwords, io.fd.copy.
 
 shlibs.log "Entered"
 
 shlibs.import io.fd.open
 shlibs.import io.fd.close
+shlibs.import io.fd.closefrom
 shlibs.import io.fd.ready
 shlibs.import io.fd.readwords
 shlibs.import io.fd.read
