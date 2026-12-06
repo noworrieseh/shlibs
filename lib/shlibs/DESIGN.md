@@ -252,8 +252,12 @@ it sources, and files it reads, like lib/cmd/curl for its usage). An import that
 (`echo "use shlibs.import x"`) is not followed. An import whose name is computed (`shlibs.import "$x"`)
 cannot be: it is reported on stderr, and at run time it says "not in this bundle". The one computed form
 that is handled is a library `__init__` that imports its modules in a loop (`data.map`, `time`,
-`version`): such a library brings in its whole directory. `lib/shlibs/import`, `install` and `bundled`
-are not copied: the runtime defines them.
+`version`): such a library brings in its whole directory. A variant's `shlibs.base [VARIANT]` line brings
+in the file it starts from (`str/sub.zsh`: `shlibs.base bash` is `str/sub.bash`, `shlibs.base` is
+`str/sub`), and in a zsh bundle that file's imports come before the variant's, as for a file it sources at
+the top level. `lib/shlibs/import`, `install`, `bundled` and `base` are not copied: the runtime defines
+them, and bootstraps `shlibs.base` with log, install and import, because lib/log's variant files call it
+while shlibs/__init__ imports `shlibs.log`.
 
 **Table names.** An imported name with no file that a library's `__aliases__` declares brings in
 that table, as text read through `shlibs.bundled`, and the NEEDS modules of the rows it matches.

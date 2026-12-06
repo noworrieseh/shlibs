@@ -160,6 +160,20 @@ test_library_bundle_can_be_sourced() {
     printf '%s\n' ". \"$TEST_DIR/map\"" 'data.map.global M; data.map.set M k v; data.map.get M k' > "$TEST_DIR/use"
     run 'HOME=/nonexistent "$TEST_SHELL_CMD" "$TEST_DIR/use"'
     assert_eq v "$OUTL" "$ERR"
+    # loading says nothing: lib/log's variant files start from their base (shlibs.base) in every shell
+    assert_eq "" "$ERR"
+}
+
+# a variant that starts from another file (shlibs.base, shlibs.base bash: lib/cmd/cat.zsh) gets it
+# from the bundle
+test_variant_base_is_bundled() {
+    __xt_shell
+    assert_ok 'shlibs.export cmd.cat "$XT_SHELL" "$TEST_DIR/cat" 2>/dev/null'
+    run 'printf "a\nb\n" | HOME=/nonexistent "$TEST_SHELL_CMD" "$TEST_DIR/cat"'
+    assert_eq 0 "$RC" "$ERR"
+    assert_eq "a
+b" "$OUTL"
+    assert_eq "" "$ERR"
 }
 
 test_bundle_refuses_another_shell() {

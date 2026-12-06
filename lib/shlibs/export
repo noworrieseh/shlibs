@@ -5,6 +5,11 @@ shlibs.import fs.file.list
 shlibs.import data.array.local
 shlibs.import data.array.length
 shlibs.import data.array.get
+shlibs.import data.array.append
+shlibs.import data.array.join
+shlibs.import data.map.local
+shlibs.import data.map.set
+shlibs.import data.map.get
 shlibs.import str.squote
 shlibs.import str.replaceall
 shlibs.import ext.fs.chmod
@@ -41,6 +46,11 @@ __shlibs_export() {
     local __sx_mods= __sx_files= __sx_dep= __sx_dyn= __sx_w= __sx_i=0 __sx_len=0 __sx_e= __sx_res=
     local __sx_root= __sx_meta= __sx_l=
     data.array.local __sx_ents
+    # the files' texts, one __shlibs_bundle_tN=... each, joined once at the end: appending each to one
+    # string would copy it every time (a cmd.curl bundle is 1.6 MB)
+    data.array.local __sx_texts
+    # zsh bundles: each file's DEPS by its path, for __shlibs_export_expand
+    data.map.local __sx_depm
     case $__sx_shell in
         bash|zsh|sh) ;;
         *) printf 'shlibs.export: SHELL is bash, zsh or sh, not %s\n' "$__sx_shell" >&2; return 2 ;;
@@ -143,7 +153,7 @@ __shlibs_export() {
                             return 1
                         }
                         ;;
-                    shlibs/import|shlibs/install|shlibs/bundled)
+                    shlibs/import|shlibs/install|shlibs/bundled|shlibs/base)
                         __sx_text="# lib/$__sx_p: the bundle runtime defines this function (lib/shlibs/_bundle)
 "
                         ;;
@@ -153,6 +163,18 @@ __shlibs_export() {
                             return 1
                         }
                         __shlibs_export_scan "$__sx_text" __sx_mods __sx_dep __sx_files __sx_dyn
+                        # a variant's `shlibs.base [VARIANT]` sources the module's default or VARIANT
+                        # file: it goes in, and its imports come first, as for a file sourced at the top
+                        __shlibs_export_base "$__sx_text" "$__sx_p" __sx_w
+                        if [ -n "$__sx_w" ]; then
+                            __sx_files="$__sx_files $__sx_w"
+                            __sx_r=$__sx_w     # a loop over the words: zsh does not split $__sx_w
+                            while [ -n "$__sx_r" ]; do
+                                __sx_e=${__sx_r%% *}
+                                case $__sx_r in *' '*) __sx_r=${__sx_r#* } ;; *) __sx_r= ;; esac
+                                __sx_dep="$__sx_dep f:$__sx_e"
+                            done
+                        fi
                         # its one computed import is a table row's NEEDS, which the walk follows
                         [ "$__sx_p" != shlibs/_aliases ] || __sx_dyn=
                         # what `. FILE` would source comes from the bundle
@@ -194,12 +216,13 @@ __shlibs_export() {
                 __shlibs_export_dynamic "lib/$__sx_p" "$__sx_dyn"
                 __sx_n=$((__sx_n + 1))
                 str.squote "$__sx_text" __sx_text
-                __sx_vars="${__sx_vars}__shlibs_bundle_t$__sx_n=$__sx_text
+                data.array.append __sx_texts "__shlibs_bundle_t$__sx_n=$__sx_text
 "
                 __sx_ids="$__sx_ids        $__sx_p) __sx_n=$__sx_n ;;
 "
                 __sx_meta="$__sx_meta$__sx_n|$__sx_p|$__sx_dep
 "
+                [ "$__sx_shell" != zsh ] || data.map.set __sx_depm "$__sx_p" "$__sx_dep"
                 ;;
         esac
     done
@@ -210,7 +233,7 @@ __shlibs_export() {
     if [ "$__sx_shell" = zsh ]; then
         while IFS= read -r __sx_l; do
             case $__sx_l in *'|'*'|'?*) ;; *) continue ;; esac
-            __shlibs_export_expand "$__sx_meta" "${__sx_l##*|}" __sx_dep
+            __shlibs_export_expand __sx_depm "${__sx_l##*|}" __sx_dep
             [ -z "$__sx_dep" ] || __sx_deps="$__sx_deps        ${__sx_l%%|*}) __shlibs_import$__sx_dep ;;
 "
         done <<SHLIBS_EXPORT_EOF
@@ -226,6 +249,7 @@ SHLIBS_EXPORT_EOF
         sh) __sx_res='#!/bin/sh' ;;
         *) __sx_res="#!/usr/bin/env $__sx_shell" ;;
     esac
+    data.array.join __sx_texts '' __sx_vars
     __sx_res="$__sx_res
 $__sx_head# ---- shlibs bundle: \`shlibs export $__sx_src $__sx_shell\`, $__sx_n library files.  Generated: change
 # the library or the script and export again rather than editing this part.
@@ -305,11 +329,12 @@ __shlibs_export_queue() {
     shlibs.retvar "$3" "${__sxq_q# }"
 }
 
-# __shlibs_export_expand META ITEMS VAR   the modules ITEMS (m:MODULE and f:PATH) import, in order,
-# each with a space before it: an f:PATH is replaced by that file's own items, from META (lines
-# N|PATH|ITEMS), once
+# __shlibs_export_expand MAP ITEMS VAR   the modules ITEMS (m:MODULE and f:PATH) import, in order,
+# each with a space before it: an f:PATH is replaced by that file's own items, from the data.map MAP
+# (PATH -> ITEMS), once.  A map, not a search of the whole list: every variant that starts from its
+# base (shlibs.base) has an f:PATH, and a pattern search of a long string costs its length squared.
 __shlibs_export_expand() {
-    local __sxe_w=$2 __sxe_i __sxe_o= __sxe_seen=' ' __sxe_x
+    local __sxe_w=$2 __sxe_i __sxe_o= __sxe_seen=' ' __sxe_x=
     while :; do
         __sxe_w=${__sxe_w#"${__sxe_w%%[! ]*}"}
         [ -n "$__sxe_w" ] || break
@@ -320,14 +345,8 @@ __shlibs_export_expand() {
             f:*)
                 case $__sxe_seen in *" $__sxe_i "*) continue ;; esac
                 __sxe_seen="$__sxe_seen$__sxe_i "
-                case $1 in
-                    *"|${__sxe_i#f:}|"*)
-                        __sxe_x=${1#*"|${__sxe_i#f:}|"}
-                        __sxe_x=${__sxe_x%%"
-"*}
-                        __sxe_w="$__sxe_x $__sxe_w"
-                        ;;
-                esac
+                data.map.get "$1" "${__sxe_i#f:}" __sxe_x
+                [ -z "$__sxe_x" ] || __sxe_w="$__sxe_x $__sxe_w"
                 ;;
         esac
     done
@@ -390,6 +409,41 @@ SHLIBS_EXPORT_EOF
     shlibs.retvar "$2" "$__sxs_h"
     shlibs.retvar "$3" "$__sxs_r"
     return "$__sxs_found"
+}
+
+# __shlibs_export_base TEXT PATH OUTVAR   the files that the `shlibs.base [VARIANT]` lines of the variant
+# file PATH (under lib/, `str/sub.zsh`) source (lib/shlibs/base): the module's default, PATH without its
+# suffix (`str/sub`), or its VARIANT file (`str/sub.bash`), space-separated.  A line counts when the
+# command is its first word; comments are skipped.  Empty for a default file (no suffix).
+__shlibs_export_base() {
+    local __sxb_l __sxb_v __sxb_s=$2 __sxb_o=
+    case ${__sxb_s##*/} in
+        *.*) __sxb_s=${__sxb_s%.*} ;;
+        *) shlibs.retvar "$3" ""; return 0 ;;
+    esac
+    case $1 in
+        *shlibs.base*) ;;
+        *) shlibs.retvar "$3" ""; return 0 ;;
+    esac
+    while IFS= read -r __sxb_l || [ -n "$__sxb_l" ]; do
+        __sxb_l=${__sxb_l#"${__sxb_l%%[! 	]*}"}
+        case $__sxb_l in
+            shlibs.base|shlibs.base[' 	;']*) ;;
+            *) continue ;;
+        esac
+        __sxb_v=${__sxb_l#shlibs.base}
+        __sxb_v=${__sxb_v%%[;&|#]*}
+        __sxb_v=${__sxb_v#"${__sxb_v%%[! 	]*}"}
+        __sxb_v=${__sxb_v%"${__sxb_v##*[! 	]}"}
+        case $__sxb_v in
+            '') __sxb_o="$__sxb_o $__sxb_s" ;;
+            *[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789]*) ;;
+            *) __sxb_o="$__sxb_o $__sxb_s.$__sxb_v" ;;
+        esac
+    done <<SHLIBS_EXPORT_EOF
+$1
+SHLIBS_EXPORT_EOF
+    shlibs.retvar "$3" "${__sxb_o# }"
 }
 
 # __shlibs_export_scan TEXT MODSVAR DEPSVAR FILESVAR DYNVAR   what a file needs, each list

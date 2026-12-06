@@ -19,6 +19,9 @@
 #   function as it would from `.`.
 # - shlibs.install does nothing, and shlibs.bundled gives library files that are read as data (the
 #   usage text docopt.read takes from lib/cmd/curl).
+# - shlibs.base evaluates the module's default or variant file from the bundle, not from disk; it is
+#   bootstrapped with log, install and import, as the shlibs script loads it before shlibs/__init__
+#   (lib/log's variant files start from their base while shlibs.log is imported).
 
 if [ -n "${ZSH_VERSION-}" ]; then
     setopt aliases
@@ -94,7 +97,8 @@ __shlibs_bundle_source() {
 # sets); a name with no file comes from its library's __aliases__ table, as outside a bundle.  Status 1
 # when NAME is not in the bundle or its file fails.
 __shlibs_bundle_import() {
-    local __sbi_p= __sbi_f= __sbi_r=$1 __sbi_n=
+    # __shlibs_load_stem: empty for a library's __init__, as lib/shlibs/import has it (no shlibs.base there)
+    local __sbi_p= __sbi_f= __sbi_r=$1 __sbi_n= __shlibs_load_stem=
     if alias "$1" >/dev/null 2>&1; then
         case $__shlibs_bootstrapped in
             *" $1 "*)
@@ -147,12 +151,38 @@ __shlibs_bundle_import() {
 __shlibs_bundle_register() {
     # SHLIBS_ALIAS belongs to the file being evaluated: keep an outer import's value (see lib/shlibs/import)
     local __sbr_had=${SHLIBS_ALIAS+x} __sbr_outer=${SHLIBS_ALIAS-} __sbr_f=$3 __sbr_rc=0
+    # the module's file without the shell's suffix, for shlibs.base (as lib/shlibs/import sets it)
+    local __shlibs_load_stem=$SHLIBS_LIB/${1%".$SHLIBS_SHELL_INT"}
     unset SHLIBS_ALIAS
     __shlibs_bundle_source "$SHLIBS_LIB/$1" || __sbr_rc=1
     [ "$__sbr_rc" != 0 ] || [ -z "${SHLIBS_ALIAS-}" ] || __sbr_f=$SHLIBS_ALIAS
     if [ -n "$__sbr_had" ]; then SHLIBS_ALIAS=$__sbr_outer; else unset SHLIBS_ALIAS; fi
     [ "$__sbr_rc" = 0 ] || return 1
     alias "$2=$__sbr_f"
+}
+
+# __shlibs_base [VARIANT]   shlibs.base in a bundle (see lib/shlibs/base): evaluate the default file of
+# the module being imported (FUNC), or its VARIANT file (FUNC.VARIANT), from the bundle's text, here in
+# the caller, as __shlibs_bundle_source does for `. FILE`.  Status: the file's; 1 when the bundle does
+# not hold it; 2 when no module is being imported or VARIANT is not a suffix.
+__shlibs_base() {
+    local __sb_f __sb_n
+    [ -n "${__shlibs_load_stem-}" ] || {
+        __shlibs_log "base: no module is being loaded"
+        return 2
+    }
+    __sb_f=$__shlibs_load_stem
+    case ${1-} in
+        '') ;;
+        *[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789]*) return 2 ;;
+        *) __sb_f=$__sb_f.$1 ;;
+    esac
+    __shlibs_bundle_id "${__sb_f#"$SHLIBS_LIB"/}" __sb_n || {
+        __shlibs_log "base: no file for ${SHLIBS_MODULE-} ${1-default}"
+        return 1
+    }
+    __shlibs_log "BASE ${__sb_f}"
+    __shlibs_bundle_source "$__sb_f"
 }
 
 # __shlibs_import NAME...   shlibs.import in a bundle.  Status 1 when a NAME is not in the bundle.
@@ -181,12 +211,14 @@ __shlibs_bundled() {
     __shlibs_retvar "${2-}" "$__sbd_t" raw
 }
 
-# __shlibs_bundle_start   the bootstrap, as the shlibs script does it: aliases for log, install and
-# import, listed in __shlibs_bootstrapped so that shlibs/__init__ replaces them, then the shlibs library
+# __shlibs_bundle_start   the bootstrap, as the shlibs script does it: aliases for log, install, import
+# and base, listed in __shlibs_bootstrapped so that shlibs/__init__ replaces them, then the shlibs
+# library.  base comes first because __init__ imports shlibs.log, and lib/log's variant files call it.
 __shlibs_bundle_start() {
     alias shlibs.log=__shlibs_log
     alias shlibs.install=__shlibs_install
     alias shlibs.import=__shlibs_import
-    __shlibs_bootstrapped=' shlibs.log shlibs.install shlibs.import '
+    alias shlibs.base=__shlibs_base
+    __shlibs_bootstrapped=' shlibs.log shlibs.install shlibs.import shlibs.base '
     __shlibs_import shlibs
 }
