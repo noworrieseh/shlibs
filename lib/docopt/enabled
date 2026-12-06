@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # docopt.enabled [--var VAR] KEY   status 0 if the last docopt.parse set KEY to "true" in the DOCOPT
 # map (in VAR, for a docopt.parse --var VAR; the default name is the setting docopt.var, see

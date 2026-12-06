@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str._utf8
 
 # str.reverse STRING [OUTVAR]   see reverse.  The sh file: UTF-8 characters are kept whole

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # env.isci   status 0 when running under a CI system: CI set to anything but `false` or `0` (GitHub
 # Actions, GitLab, CircleCI, Travis, Buildkite and most others set CI=true), or one of the variables of

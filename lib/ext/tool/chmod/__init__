@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.chmod: the external chmod command.
 #
 #   ext.tool.chmod.avail          status 0 when chmod is available

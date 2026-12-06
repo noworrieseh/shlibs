@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: net.tcp.open
 # import: net.tcp.close
 # import: net.tcp.send

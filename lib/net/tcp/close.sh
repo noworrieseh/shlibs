@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See close.  Under dash the argument is the connection handle returned by open.sh.  Close the write
 # end first so a TLS close_notify already written reaches the helper, give it a moment to drain, then

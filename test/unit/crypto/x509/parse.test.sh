@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: crypto.x509.parse
 # import: crypto.x509.pem_read
 # import: data.map

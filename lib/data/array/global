@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # POSIX sh has no arrays, so an array NAME is emulated with ordinary variables:
 #   NAME__a_n   the number of elements          NAME__a_0, NAME__a_1, ...   the elements

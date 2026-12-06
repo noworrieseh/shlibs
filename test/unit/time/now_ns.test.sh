@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: time.now_ns
 
 test_prints_nanoseconds() {

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: fs.path.ext
 
 check() { r=x; fs.path.ext "$1" r; assert_eq "$2" "$r" "ext $1"; }

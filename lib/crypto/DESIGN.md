@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/crypto: cryptographic primitives
 
 The primitives a TLS 1.3 client needs, on byte arrays (lib/data/bytes), from bashcurl's `bash_crypto.sh`.

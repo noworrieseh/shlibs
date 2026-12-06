@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import validate._common
 
 # validate.hex HEX   optional 0x prefix and an even number of hex digits

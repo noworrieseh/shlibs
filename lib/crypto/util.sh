@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray data.array.global
 
 # crypto.util: internal helpers.  util.zsh has the zsh ones (__crypto_zchunk and the porter of the

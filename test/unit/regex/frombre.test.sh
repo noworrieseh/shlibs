@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: regex.frombre
 
 check() { regex.frombre "$1" r; assert_eq "$2" "$r" "frombre $1"; }

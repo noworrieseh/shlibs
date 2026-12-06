@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.sysfs.avail
 
 test_found_when_the_directory_exists() {

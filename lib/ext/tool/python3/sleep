@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.python3.sleep SECONDS   wait for SECONDS (time.sleep, which takes fractions).  The topic function has checked the number.
 #

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.replaceallsub
 
 # str.replaceallsub_fast VAR SUB REP   str.replaceallsub without its checks, for hot paths that always

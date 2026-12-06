@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/crypto/x509: certificates
 
 Parsing X.509 certificates and checking a chain and a host name, on byte arrays (lib/data/bytes),

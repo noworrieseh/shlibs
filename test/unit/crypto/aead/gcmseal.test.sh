@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: crypto.aead.gcmseal
 # import: data.bytes.fromhex
 # import: data.bytes.tohex

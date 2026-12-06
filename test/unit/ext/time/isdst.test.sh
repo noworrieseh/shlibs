@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.time.isdst
 
 # Stubs print 1 (perl) or 0 (python3) so the order and fall-through show.  date is not a provider.

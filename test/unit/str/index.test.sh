@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.index
 
 test_first_position() { assert_out 2 "str.index hello l"; assert_out 0 "str.index hello he"; assert_out 4 "str.index hello o"; }

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.sysctl.cpus
 
 test_a_positive_number_when_the_tool_is_there() {

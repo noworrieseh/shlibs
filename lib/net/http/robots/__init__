@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # robots.txt (see DESIGN.md): the rules for a user agent, and whether they allow a path.
 
 shlibs.log "Entered"

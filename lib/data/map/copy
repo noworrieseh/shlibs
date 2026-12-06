@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.copy SRC DST   copy the map SRC into a new map DST (created here with data.map.global).
 # Status 0; 1 when SRC is not a map or DST is already taken (data.map.global refuses it); 2 for a bad

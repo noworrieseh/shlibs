@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # lib/deprecated/math: integer and decimal arithmetic helpers (deprecated; public names stay math.*)
 #

@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/shlibs: the core
 
 The loader (`./shlibs`) sets `SHLIBS_SHELL` (`bash`, `zsh`, `dash`, `ksh`), `SHLIBS_SHELL_INT` (which implementation files to

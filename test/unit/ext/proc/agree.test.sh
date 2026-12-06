@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # import: ext.tool.ps.exists
 # import: ext.tool.perl.exists

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # time.stamp for zsh (see stamp): zsh/datetime's epochtime (seconds, nanoseconds) and strftime, no
 # process.

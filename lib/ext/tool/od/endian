@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.od.endian [OUTVAR]   the byte order of this machine as od(1) reads it, little or big, in OUTVAR or

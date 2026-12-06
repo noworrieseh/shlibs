@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # net.tls.available   status 0 when this shell can run the shell TLS engine (lib/net/tls: bash, 3.2
 # included, and zsh), 1 when it cannot (sh); it loads nothing else.  net.http.client.fetch and net.http.requests use it to pick their

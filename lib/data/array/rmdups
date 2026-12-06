@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # Portable default: see declare.  Keeps the first of each element, compacting in place.

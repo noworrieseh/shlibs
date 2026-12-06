@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.rtrim STRING [OUTVAR]   remove trailing white space
 __str_rtrim() {

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Library code does not know where the library is stored: it may later come from another source than a
 # directory.  Under lib, only the loader's own files (lib/shlibs) read SHLIBS_LIB, and a file is loaded with
 # shlibs.import, shlibs.base, shlibs.text and shlibs.path, never sourced by a path.  The exceptions are the

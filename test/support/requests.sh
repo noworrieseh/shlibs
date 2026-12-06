@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # (not a test) helpers for the lib/net/http/requests tests; they use python3 (and an external TLS client for https), and
 # the tests skip without them.
 #

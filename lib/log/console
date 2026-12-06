@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # log.console ARGUMENT LINE   the console logger type, registered as "console": write LINE to stderr.
 # ARGUMENT is ignored (a target is just `console`).  The stderr logger, the default, is a console

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # crypto.hash.sha256._blocks: the SHA-256 compression, shared by crypto.hash.sha256.update and .final.
 # bash (3.2 and later; one arithmetic command per round, words masked to 32 bits and rotated by doubling

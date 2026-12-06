@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.python3.random COUNT [OUTVAR]   COUNT random bytes from os.urandom as decimal numbers one space apart.

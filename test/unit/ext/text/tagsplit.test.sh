@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.text.tagsplit
 
 test_splits_before_each_tag_and_drops_cr_and_newlines() {

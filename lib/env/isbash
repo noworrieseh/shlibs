@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # env.isbash   status 0 when the shell is bash (in any mode, POSIX mode included: see env.issh).
 __env_isbash() {

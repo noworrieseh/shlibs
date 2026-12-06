@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See session.  bash (3.2 and later): one TLS 1.3 connection kept open between calls, from bashcurl's
 # tls_bash.sh (TLS_AES_128_GCM_SHA256, X25519; no ALPN, resumption or client certificates).

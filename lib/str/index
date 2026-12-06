@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.index STRING SUB [OUTVAR]   the position (0-based, in characters) of the first occurrence of
 # the literal text SUB in STRING; an empty SUB is found at 0.  Status 1 when SUB does not occur

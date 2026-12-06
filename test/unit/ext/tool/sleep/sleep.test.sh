@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.sleep.sleep
 
 test_waits_and_is_status_0() {

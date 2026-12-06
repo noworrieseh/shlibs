@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Commands written in shell code: functions that do what a standard command does, with its options
 # where they make sense, so that a script need not start a process (see DESIGN.md).

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # crypto.hash._state: the text state of the incremental hashes (crypto.hash.md5, .sha1, .sha256 and
 # .sha384: init, update, final), parsed and checked before any of it reaches arithmetic.  Internal:

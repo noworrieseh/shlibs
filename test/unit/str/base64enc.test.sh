@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.base64enc
 
 test_vectors() { for p in ':' 'f:Zg==' 'fo:Zm8=' 'foo:Zm9v' 'foobar:Zm9vYmFy'; do str.base64enc "${p%%:*}" v; assert_eq "${p#*:}" "$v" "[$p]"; done; }

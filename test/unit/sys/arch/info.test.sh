@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: sys.arch.info
 # import: data.array
 # (sys.arch.name, sys.arch.bits, sys.arch.endian, sys.os and sys.distro are imported for the cross-checks)

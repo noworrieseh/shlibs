@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # docopt.usage DOC [OUTVAR]   the help text of a docopt DOC, as -h/--help shows it: DOC without its
 # leading and trailing empty lines, printed with one newline at the end, or stored in OUTVAR (without

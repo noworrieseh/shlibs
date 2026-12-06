@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import validate._common
 
 # validate.base64url TEXT   Base64url with optional padding

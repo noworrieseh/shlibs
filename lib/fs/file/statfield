@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.isvarname ext.fs.size ext.fs.mtime ext.fs.atime ext.fs.ctime ext.fs.mode ext.fs.uid ext.fs.gid ext.fs.nlink ext.fs.file_info
 
 # fs.file.statfield FIELD FILE [OUTVAR]

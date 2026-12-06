@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # data.array.clear NAME...   remove every element of each NAME, keeping the arrays (an absent NAME

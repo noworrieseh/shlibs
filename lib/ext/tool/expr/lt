@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.expr.lt A B   status 0 when A sorts before B in byte order (LC_ALL=C), 3 when it does not, 1 when expr is missing,
 # 2 when expr fails (neither answer).  The x in front keeps expr from reading the strings as numbers or operators.

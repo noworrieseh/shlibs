@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See valid.  bash (3.2 to 5.x): the elements joined by the shell in one expansion ("${A[*]}" with
 # IFS=|), not data.array.join's loop, and no copy of the array:

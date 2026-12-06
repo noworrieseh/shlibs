@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: fs.path.parts
 # import: data.array.get
 # import: data.array.length

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import version._common
 
 # version.normalize VERSION [OUTVAR]   VERSION in its plain form: no v in front, no leading zeros in

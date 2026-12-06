@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.contains
 
 test_substring() { assert_ok "str.contains hello ell"; assert_fails "str.contains hello elo"; }

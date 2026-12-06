@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: data.bytes.unpack
 # import: data.bytes.pack
 # import: data.array

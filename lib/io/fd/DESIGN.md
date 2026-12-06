@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/io/fd: file descriptors the shell picks
 
 | function | meaning | files |

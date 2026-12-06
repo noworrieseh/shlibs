@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import version._common
 
 # version.lt A B   status 0 if version A is lower than version B (<), 1 if not; 2 when one is not a

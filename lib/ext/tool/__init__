@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool: the external commands themselves, one library per tool (ext.tool.date, ext.tool.perl, ...).
 # Callers in lib use a topic library (ext.time, ext.tcp, ext.fs, ...) rather than a tool library; see
 # lib/ext/tool/DESIGN.md.  Importing the whole namespace loads every tool's functions.

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See replace.  ${~2}: zsh treats a variable as a glob pattern only when asked to.
 __str_replace() {

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.isvarname shlibs.retvar
 
 # ext.tool.ioreg.FIELD OUTVAR   OUTVAR gets a system-information fact from IOPlatformExpertDevice, the

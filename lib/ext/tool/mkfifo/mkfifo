@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.mkfifo.mkfifo PATH...   `mkfifo -- PATH...` (BSD and GNU both take the `--`).
 #

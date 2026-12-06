@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import net.tcp.helper.open ext.tls.avail ext.tls.connect
 
 # net.tls.extopen [-k] [-C CAFILE] [-x PROXY_HOST:PORT] HOST PORT PREFIX HANDLEVAR   a kept TLS

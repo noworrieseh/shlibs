@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # data.array.push NAME VALUE...   push VALUE... onto the front of NAME, one at a time: the last

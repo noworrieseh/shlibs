@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See oid_text.  bash 4.3+: namerefs for the array and the output.
 # Every bash: 3.2 to 4.2 run the versions of the nameref functions at the end of this file.

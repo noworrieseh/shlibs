@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # DER (ASN.1) reading on byte arrays (data.bytes): what crypto.sig and crypto.x509 need (see DESIGN.md).
 

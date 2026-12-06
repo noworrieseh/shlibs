@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Usage: cmd.curl [options] [-H HEADER]... [-d DATA]... [--data-raw DATA]...
 #                 [--data-binary DATA]... [--data-urlencode DATA]... [--] [<url>...]
 #

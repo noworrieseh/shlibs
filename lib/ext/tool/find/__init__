@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.find: the external find command.  The public name asks for paths, not for find's own arguments.
 #
 #   ext.tool.find.avail                                       status 0 when find is available

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import net.tls.session
 
 # net.tls.isopen   status 0 when a connection from net.tls.open is open and has not ended, 1 otherwise.

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # fs.path.normpath for zsh: see the default file (same results).  The components are split into an
 # array with ${(s:/:)} and kept on a stack, about twice as fast in zsh as the string loop.  Locals

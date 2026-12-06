@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # System-information questions ioreg can answer.
 FIELD = system_serial_number system_uuid baseboard_product_name baseboard_serial_number chassis_serial_number

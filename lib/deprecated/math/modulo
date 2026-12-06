@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import math._common
 
 # math.modulo X DIV [OUTVAR]   the remainder of X divided by DIV, with the sign of DIV

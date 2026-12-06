@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import math._common
 
 # math.pow BASE EXP [OUTVAR]   BASE to the power of EXP.  BASE may be a decimal;

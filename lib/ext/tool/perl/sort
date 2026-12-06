@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.perl.sort   filter: the lines on standard input in byte order, on standard output; a last line without a
 # newline gets one, as `sort` does.

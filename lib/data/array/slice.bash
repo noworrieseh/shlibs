@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See slice.  bash, bash 3 and zsh (slice.zsh sources this file): the positions are worked out here
 # with one arithmetic command each, and ${SRC[@]:START:LEN} then counts from 0 in both bash and zsh.

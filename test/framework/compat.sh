@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Shell differences the test framework needs, in one place.  Everything else in
 # test/framework sticks to syntax bash 3, bash 4+ and zsh share.  To support a
 # new shell (ksh, dash, ...), add a branch here.

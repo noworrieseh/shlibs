@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: rand.random
 
 # _draws N 'ARGS'   N draws of rand.random ARGS into _lo/_hi (smallest and largest seen); fails on a bad status

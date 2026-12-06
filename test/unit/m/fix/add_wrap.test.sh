@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: m.fix.add_wrap
 . "$TEST_ROOT/test/unit/m/_helpers.sh"
 

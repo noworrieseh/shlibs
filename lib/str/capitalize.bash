@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # bash 4+: case conversion expansion.
 # Written for bash 4.3+: an older bash runs the portable default instead.

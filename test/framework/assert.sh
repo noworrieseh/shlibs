@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Assertions for shlibs tests.  Sourced by harness.sh after shlibs is loaded.
 # A test passes when it finishes with no failed assertion.
 #

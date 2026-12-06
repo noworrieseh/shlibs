@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.bytes.b64dec data.bytes.tostr data.array.local
 
 # str.base64dec STRING [OUTVAR]   deprecated: decode Base64 STRING to text.  Prefer data.bytes.b64dec;

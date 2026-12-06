@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # lib/deprecated/data/float: floating numbers as decimal text and IEEE-754 bits/bytes (deprecated)
 

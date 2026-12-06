@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: fs.path.relpath
 
 check() { fs.path.relpath "$1" "$2" r; assert_eq "$3" "$r" "relpath $1 from $2"; }

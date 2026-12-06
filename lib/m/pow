@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m._dec
 
 # m.pow X N [OUTVAR]   X to the integer power N.  A positive N is exact (m.pow 1.5 3 is 3.375,

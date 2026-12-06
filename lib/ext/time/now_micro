@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order shlibs.isvarname
 shlibs.import ext.tool.date.avail ext.tool.date.now_micro ext.tool.perl.avail ext.tool.perl.now_micro ext.tool.python3.avail ext.tool.python3.now_micro
 

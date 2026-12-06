@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # log.add NAME TARGET [ENTRY...]   add logger NAME writing to TARGET (a registered type, log.types:
 # console, file:PATH, fd:N; PATH may have spaces) with ENTRY... as its levels and rules (info net.tls=debug;

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: net.http.client.fetch
 # import: net.http.client.verify
 # import: net.http.client.close

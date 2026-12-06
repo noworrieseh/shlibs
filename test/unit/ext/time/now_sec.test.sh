@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.time.now_sec
 
 # The stubs print 1000000001 (date), 1000000002 (python3) and 1000000003 (perl), so the value says

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str._case ext.text.case
 
 # str.lower STRING [OUTVAR]   STRING in lower case, stored in OUTVAR or printed.

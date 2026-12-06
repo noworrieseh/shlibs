@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # lib/m/__aliases__: the public names of lib/m that have no file of their own (format: lib/shlibs/_aliases).
 # shlibs.import of one of them makes just that alias; lib/m/fix/__init__ and lib/m/float/__init__ make
 # the m.fix.* and m.float.* rows, lib/m/__init__ all of them.  See lib/m/DESIGN.md, "Names".

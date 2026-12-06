@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order shlibs.isvarname
 shlibs.import ext.tool.nc.avail ext.tool.ncat.avail ext.tool.socat.avail
 shlibs.import ext.tool.nc.connect ext.tool.ncat.connect ext.tool.socat.connect

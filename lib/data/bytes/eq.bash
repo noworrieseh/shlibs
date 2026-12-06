@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See eq.  bash (3.2 to 5.x): data.bytes.valid checks the names and both arrays, then
 # data.bytes.eq_fast compares them.

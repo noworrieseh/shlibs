@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Lisp-style lists built on data.array.* arrays (lib/data/array).  A list is an array whose elements are
 # its items in order, so the empty list is an empty array and there are no dotted pairs or

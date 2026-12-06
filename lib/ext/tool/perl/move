@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.perl.move SOURCE DEST   what `mv -f -- SOURCE DEST` does when both are on one file system: rename(2), into DEST when that is a
 # directory.  The topic function has checked the arguments.

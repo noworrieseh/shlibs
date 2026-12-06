@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # sys.arch.big   status 0 when sys.arch.endian is big, else 1 (also when it is unknown, so
 # "! sys.arch.big" does not mean little-endian: use sys.arch.little for that). Prints nothing.

@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # install.sh   install shlibs from this source tree (a checkout or an unpacked release)
 #
 # Usage:
@@ -33,7 +35,11 @@ die() {
 }
 
 usage() {
-    sed -n '2,/^$/s/^# \{0,1\}//p' "$0"
+    sed -n '2,/^$/{
+/^# Copyright/d
+/^# SPDX-License-Identifier/d
+s/^# \{0,1\}//p
+}' "$0"
 }
 
 # is_ours LINK   status 0 when LINK is a link into share/shlibs, as this script makes bin/shlibs

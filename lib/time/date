@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import time.format
 
 # time.date FORMAT [OUTVAR]   the current local time formatted with strftime(3) FORMAT, in

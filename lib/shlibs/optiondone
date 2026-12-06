@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # shlibs.optiondone   put back the options of the last shlibs.optionenable or shlibs.optiondisable
 # (one group per call).  Status 1 if there is none.

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import version._common
 
 # version.compare A B [OUTVAR]   -1 when version A is lower than B, 0 when they are equal, 1 when

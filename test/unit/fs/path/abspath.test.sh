@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: fs.path
 
 test_relative_path_gets_the_working_directory() {

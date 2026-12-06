@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: shlibs.optionuse shlibs.optiondone
 
 # shlibs.optionuse is the old name of shlibs.optionenable (lib/shlibs/optionuse); the behaviour is

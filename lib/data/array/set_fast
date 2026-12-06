@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.set
 
 # data.array.set_fast NAME INDEX VALUE   data.array.set without its checks, for hot paths whose NAME

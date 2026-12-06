@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/net/http/requests: an HTTP/1.1 client designed after Python's requests
 
 An experiment: net.http.client again, shaped like [requests](https://requests.readthedocs.io/) rather than

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # crypto.hash.sha1._blocks: the SHA-1 compression (FIPS 180-4, section 6.1.2), shared by
 # crypto.hash.sha1.update and .final.  bash (3.2 and later): the four round constants, the message

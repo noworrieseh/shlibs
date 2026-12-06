@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # lib/m/float: IEEE 754 binary floats f16, bf16, f32 and f64 (see lib/m/DESIGN.md).  The modules
 # with a file of their own are imported here; the operations and conversions are names in
 # lib/m/__aliases__, made by shlibs.aliases (only the m.float ones: m.f64.add and the other typed names

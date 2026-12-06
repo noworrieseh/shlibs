@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit
 
 # io.fd.ready FD   status 0 when a read from the descriptor FD would not block: data is waiting, or

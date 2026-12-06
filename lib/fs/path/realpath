@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 shlibs.import fs.path.dirname fs.path.basename
 shlibs.import ext.fs.readlink

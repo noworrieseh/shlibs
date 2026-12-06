@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Signature verification on byte arrays (data.bytes): ECDSA P-256/P-384, RSA PKCS#1 v1.5 and RSA-PSS
 # (see DESIGN.md).  Pure bash 4.3+ and zsh; full portable defaults for bash 3.2 and sh.

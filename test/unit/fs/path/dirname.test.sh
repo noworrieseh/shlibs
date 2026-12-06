@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: fs.path
 
 same_as_dirname() { run "dirname $1"; _e=$OUTL; run "fs.path.dirname $1"; assert_eq "$_e" "$OUTL" "dirname $1"; }

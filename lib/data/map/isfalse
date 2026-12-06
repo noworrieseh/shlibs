@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.isfalse NAME KEY   status 0 if KEY exists and its value is exactly "false"; 1 otherwise, a
 # missing key included (so isfalse is not "not istrue"); 2 for a bad NAME or not two arguments.

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.length data.array.get data.array.set m.fix._fix
 
 # m.fix.wordfix ARRAYVAR   make every element of the data.array ARRAYVAR readable as a number in every

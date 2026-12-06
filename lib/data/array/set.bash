@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray data.array._int
 
 # data.array.set NAME INDEX VALUE   store VALUE at INDEX.  INDEX may be the current length, which

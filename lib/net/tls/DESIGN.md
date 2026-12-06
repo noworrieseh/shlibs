@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/net/tls: pure-shell TLS 1.3 client (bash, 3.2 included, zsh and sh)
 
 | function | meaning |

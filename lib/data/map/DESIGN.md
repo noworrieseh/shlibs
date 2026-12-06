@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/data/map: associative arrays (key/value maps)
 
 Code that needs a map uses `data.map.*` so it runs in every shell. Indexed arrays are `lib/data/array`.

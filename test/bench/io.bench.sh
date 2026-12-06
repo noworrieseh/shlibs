@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Benchmark: the figures lib/io needs from each machine (IO.md, sections 4 and 10).
 #
 #   test/run.sh -b io              all shells in test/shells.conf

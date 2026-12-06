@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.perl.tagsplit FILE   write FILE's text with every NUL and carriage return dropped, every newline turned into a
 # blank and every "<" turned into a newline (see ext.tool.tr.tagsplit).  One perl process.

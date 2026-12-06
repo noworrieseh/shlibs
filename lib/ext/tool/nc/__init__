@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.nc: the external nc command as a TCP connector.
 #   ext.tool.nc.avail                                status 0 when nc is on PATH
 #   ext.tool.nc.connect [-c SECS] [-H] HOST PORT [OUTVAR]  the command that connects (see ext.tool.nc.connect)

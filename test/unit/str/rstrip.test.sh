@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.rstrip
 
 test_removes_trailing_match() { assert_out "hello" "str.rstrip hello.txt .txt"; }

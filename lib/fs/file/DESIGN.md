@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/fs/file: file operations for scripts
 
 Script-level operations on files and directories: reading and writing text, changing a file safely,

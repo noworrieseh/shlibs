@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 shlibs.import data.array.local data.array.length data.array.slice data.bytes.valid str.words
 shlibs.import crypto.hash.sha256.bytes crypto.hash.sha256.init crypto.hash.sha256.update

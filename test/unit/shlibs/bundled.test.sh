@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: shlibs.bundled
 
 # Outside a bundle nothing is bundled (lib/shlibs/_bundle has the other side, tested through

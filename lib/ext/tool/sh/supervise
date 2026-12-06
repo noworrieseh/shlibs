@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.sh.supervise PREFIX SCRIPTPID COMMAND [ARG...]   REPLACES the calling (sub)shell with a sh that runs COMMAND on the FIFOs
 # PREFIX.in, PREFIX.out and PREFIX.err and watches SCRIPTPID; see ext.proc.supervise for the details.  The topic function

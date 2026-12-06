@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # See random.  bash: read -r -d '' -n from /dev/urandom, each NUL counted as a 0; the characters become

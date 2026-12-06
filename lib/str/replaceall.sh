@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str._utf8
 
 # str.replaceall VAR PATTERN REPLACEMENT   see replaceall.  The sh file.

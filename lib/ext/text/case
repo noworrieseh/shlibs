@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
 shlibs.import ext.tool.tr.avail ext.tool.tr.case
 shlibs.import ext.tool.awk.avail ext.tool.awk.case

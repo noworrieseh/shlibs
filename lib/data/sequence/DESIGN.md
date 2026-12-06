@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/data/sequence: integer sequences
 
 A sequence is a start, an end and a step: `data.sequence.new S 1 10 3` is 1 4 7 10. It is never built as

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import json._common
 
 # json.new NAME [object|array]   make NAME an empty JSON document: its root an empty object (the

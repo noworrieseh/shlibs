@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See _state.  zsh: __crypto_hash_state_text is the default's (shlibs.base); the loader puts the
 # words into the caller's array instead, and checks the text inline (a zsh function call costs about

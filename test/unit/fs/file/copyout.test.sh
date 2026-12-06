@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: fs.file.copyout
 
 # Sizes around bash's switch to cat (4096), NULs included.

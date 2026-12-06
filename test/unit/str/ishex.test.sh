@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.ishex
 
 test_hex() { for s in 0 f F 0123456789abcdefABCDEF deadBEEF; do assert_ok "str.ishex '$s'" "[$s]"; done; }

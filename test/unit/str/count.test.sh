@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.count
 
 test_count() { assert_out 3 "str.count a-b-c-d -"; assert_out 0 "str.count abc z"; assert_out 2 "str.count abab ab"; }

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # How bytes move (see DESIGN.md): io.fd (descriptors and reads that never read ahead), io.each.
 
 shlibs.log "Entered"

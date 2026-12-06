@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.perl.sleep SECONDS   wait for SECONDS (perl's four-argument select, which takes fractions).  The topic function has
 # checked the number.

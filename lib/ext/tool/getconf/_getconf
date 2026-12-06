@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.isvarname shlibs.retvar
 
 # ext.tool.getconf.FIELD OUTVAR   OUTVAR gets what `getconf NAME` says for the NAME the public alias

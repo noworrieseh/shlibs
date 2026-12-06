@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import validate._common
 
 # validate.label LABEL   one DNS label, 1-63 chars, alnum at each end

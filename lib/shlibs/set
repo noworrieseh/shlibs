@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.setting
 
 # shlibs.set KEY VALUE   change a setting (see shlibs.setting): later calls of the module's functions

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.urlencode
 
 test_space_and_reserved_characters() { assert_out "a%20b%26c%3Dd" "str.urlencode 'a b&c=d'"; }

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See print.  bash 4.3+: the keys of the native array; the layout is the default's.
 # Written for bash 4.3+: an older bash runs the portable default instead.

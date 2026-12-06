@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 __shlibs_pwd() {
 	if pwd -P > /dev/null 2>&1; then

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # One file fact per public name; _stat holds the GNU format for each.
 STATFIELD = size mtime atime ctime mode owner_id gid nlink

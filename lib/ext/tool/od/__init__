@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.od: bytes as decimal numbers from the external od command.
 #   ext.tool.od.avail                         status 0 when od is on PATH
 #   ext.tool.od.dump FILE OFFSET LIMIT [OUTVAR]   the bytes of a file or stdin as decimal numbers

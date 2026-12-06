@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: data.map
 
 setup() { data.map.global T; data.map.set T color blue; data.map.set T 'a b$(x)]*@' 'v 1'; }

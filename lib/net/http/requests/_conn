@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import net.tcp.open net.tcp.close net.tcp.tool net.tcp.write io.fd.ready
 shlibs.import net.tcp.helper.open net.tcp.helper.alive net.tcp.helper.close net.tls.extopen
 shlibs.import net.http.requests._util ext.tls.avail

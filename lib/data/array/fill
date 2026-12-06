@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # data.array.fill NAME [VALUE...]   make NAME hold exactly these elements, whether or not it exists.

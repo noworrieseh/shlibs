@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs._option
 
 # shlibs.optiondisable OPT...   turn the shell options OPT... off, remembering how to put each one

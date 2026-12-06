@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 current_shell="${BASH:-${ZSH_ARGZERO:-$_}}"
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
 # Usage:
 #   shlibs list
 #   shlibs info <name>

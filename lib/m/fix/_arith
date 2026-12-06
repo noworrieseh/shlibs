@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.fix._fix
 
 # m.fix._arith: __m_fix_arith OP MODE TYPE A [B] [OUTVAR], the arithmetic of m.fix (internals).

@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/regex: regular expressions in every shell
 
 One regex API for all shells, so `cmd.grep` and other libraries need not care which shell runs them.

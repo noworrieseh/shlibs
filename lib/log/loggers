@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # log.loggers [OUTVAR]   the loggers' names, space-separated: stderr first, then the others in the
 # order SHLIBS_LOG defines them (stderr trace audit).  Status 0; 2 for a bad OUTVAR or too many

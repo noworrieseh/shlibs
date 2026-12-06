@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: shlibs
 
 # One setting per test (each test declares its own KEY): a declared setting stays declared.

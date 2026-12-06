@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isint str._utf8
 
 # str.truncate STRING WIDTH SUFFIX [OUTVAR]   see truncate.  The sh file: WIDTH, STRING and SUFFIX are

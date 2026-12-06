@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # (not a test) helpers shared by the array tests; they use only data.array.*, like portable code would.
 
 # contents NAME: the elements, each followed by |   (so "a|b|" for two elements)

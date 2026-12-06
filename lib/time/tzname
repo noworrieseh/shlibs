@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import time.format
 
 # time.tzname [EPOCH] [OUTVAR]   the local timezone abbreviation at EPOCH, in OUTVAR or printed.

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str._utf8
 
 # str.trim STRING [OUTVAR]   see trim.  The sh file: white space includes the Unicode spaces bash and

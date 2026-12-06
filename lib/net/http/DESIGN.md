@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/net/http: HTTP
 
 The HTTP library: two clients and the parts they share. Nothing here depends on which client is used.

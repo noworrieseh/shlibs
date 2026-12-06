@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # crypto.hash.md5._blocks: the MD5 compression (RFC 1321), shared by crypto.hash.md5.update and
 # .final.  bash (3.2 and later): the round constants, the word-index and rotation tables, and one

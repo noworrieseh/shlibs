@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.python3: time and bytes from the external python3 interpreter.
 #   ext.tool.python3.avail                status 0 when python3 is on PATH
 #   ext.tool.python3.now_sec [OUTVAR]     seconds since the epoch

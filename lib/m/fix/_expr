@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.fix._fix
 
 # m.fix._expr: the arithmetic of m.fix's wrapping and bitwise operations, as expression text

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit
 
 # See capture.  bash: the original bash_net.sh loop, read -t with the time that is left (bash reports

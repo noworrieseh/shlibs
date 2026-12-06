@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.set_fast NAME KEY VALUE [KEY VALUE ...] (see set_fast).  zsh: name[$1]=$2 inside eval, the
 # key and value expanded once and used as they are (typeset -g "${name}[$key]=$value" would evaluate

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.int._int
 
 # m.int.fdiv A B [OUTVAR]   A / B rounded down (-7 fdiv 2 is -4), as Python's //.

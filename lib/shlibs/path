@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # shlibs.path NAME OUTVAR   a real file for NAME, to hand to another process
 #

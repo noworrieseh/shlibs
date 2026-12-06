@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.tcp.avail
 
 # See available.  POSIX sh (/bin/dash): yes when a TCP connector is realistically available, since

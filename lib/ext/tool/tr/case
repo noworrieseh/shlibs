@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.tr.case upper|lower LOCALE TEXT OUTVAR   OUTVAR gets TEXT with its letters converted by `tr` in the locale LOCALE

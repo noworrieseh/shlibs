@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # See hkdf for the contract.  bash 4.3+: pure-bash code from bashcurl's bash_crypto.sh (no external

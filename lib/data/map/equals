@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.equals NAME KEY STRING   status 0 if KEY exists and its value is exactly STRING (compared as
 # text, not as a pattern); 1 if the value differs or KEY does not exist (a missing key is not equal

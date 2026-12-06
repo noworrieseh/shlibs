@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Redirects (see DESIGN.md): the method a redirect is followed with, and whether credentials go along.
 # Two rule sets: requests' (the default) and curl's (-c), which net.http.client and cmd.curl follow.
 

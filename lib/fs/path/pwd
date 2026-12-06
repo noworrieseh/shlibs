@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # fs.path.pwd [OUTVAR]   the physical absolute path of the current working directory.
 # Status 0; 2 for a bad OUTVAR name.

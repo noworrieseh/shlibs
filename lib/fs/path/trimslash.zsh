@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 __fs_path_trimslash() {
     setopt localoptions extendedglob

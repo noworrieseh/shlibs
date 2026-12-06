@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See printf.  zsh: printf -v, in the C locale, with octalzeroes so that a number such as 010 is
 # octal as in POSIX (zsh reads it as decimal otherwise).

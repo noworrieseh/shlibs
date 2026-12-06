@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.trimquotes
 
 test_removes_single_and_double_quotes() { assert_out "its q" "str.trimquotes \"it's \\\"q\\\"\""; }

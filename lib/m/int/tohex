@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.int._int
 
 # m.int.tohex X [OUTVAR]   the integer X in lower-case hexadecimal, of any size, with no prefix and a

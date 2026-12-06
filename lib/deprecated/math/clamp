@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import math._common
 
 # math.clamp X MIN MAX [OUTVAR]   X, or MIN when X < MIN, or MAX when X > MAX.

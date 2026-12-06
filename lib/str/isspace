@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.isspace STRING   status 0 when STRING is not empty and holds only white space ([:space:], as
 # str.trim uses: space, tab, newline, carriage return, vertical tab, form feed), 1 when it does

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.count STRING SUB [OUTVAR]   how many times the literal text SUB occurs in STRING, counting
 # non-overlapping occurrences from the left ("aaaa" holds "aa" twice).  An empty SUB counts the gaps

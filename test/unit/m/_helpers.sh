@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Shared by the lib/m tests: m_vectors runs the lines of a test/support/m vector file
 # (written by test/support/m/gen_vectors.py from Python's decimal, fractions and integers).
 

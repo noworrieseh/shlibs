@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import crypto.hash.sha256._blocks crypto.hash._stream
 
 # crypto.hash.sha256.final STATEVAR OUT   finish the incremental SHA-256 in STATEVAR: pad what is left

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # __ext_bytes_opts ARGS...   the options of ext.bytes.dump and ext.bytes.read, parsed once for both.  The
 # caller declares the variables it sets (dynamic scope: `local __ebo_f= __ebo_j= __ebo_n= __ebo_r`):
 #   __ebo_f  the -f FILE argument ('' when there is none)

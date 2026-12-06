@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit
 
 # zsh: the zsh/datetime module's strftime formats the time without a process.

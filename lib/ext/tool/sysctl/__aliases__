@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # System-information questions sysctl can answer.
 FIELD = system_version system_family baseboard_product_name chassis_type chassis_version processor_family processor_manufacturer processor_version processor_frequency

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # crypto.hash.sha384.init STATEVAR   start an incremental SHA-384 in STATEVAR (a scalar variable): then
 # crypto.hash.sha384.update STATEVAR CHUNK for each piece of the message, in order, and

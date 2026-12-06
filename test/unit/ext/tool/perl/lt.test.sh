@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.perl.lt
 
 _have() { command -v perl >/dev/null 2>&1; }

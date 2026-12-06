@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.dd.read FILE OFFSET LIMIT COUNT [OUTVAR]   one read of at most COUNT bytes, as decimal numbers in

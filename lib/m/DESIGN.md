@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/m: one math library
 
 `m` is a single library for numbers in shell scripts: exact decimals, integers of any size, the

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.isspace
 
 test_white_space() { assert_ok "str.isspace ' '"; assert_ok "str.isspace \"\$(printf ' \\t\\r\\f\\v')\""; assert_ok "str.isspace '

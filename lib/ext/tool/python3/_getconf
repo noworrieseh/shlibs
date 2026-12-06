@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.isvarname shlibs.retvar
 
 # ext.tool.python3.FIELD OUTVAR   OUTVAR gets the number os.sysconf gives for the NAME the public alias

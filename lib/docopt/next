@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # docopt.next ITER KEYVAR TYPEVAR ARRAYVAR   the next key of the cursor ITER (docopt.iter) that the last
 # docopt.parse set, into KEYVAR, its docopt type into TYPEVAR and its values into ARRAYVAR (an existing

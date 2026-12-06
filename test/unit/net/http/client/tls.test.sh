@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # net.http.client.fetch over the shell TLS engine (-T shell, net.tls.fetch): the HTTP rules and the CA bundle
 # it applies before the engine runs.  Moved from test/unit/net/tls/fetch.test.sh when net.http.client was
 # deprecated; runs with test/run.sh -D.

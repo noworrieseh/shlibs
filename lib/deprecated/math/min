@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import math._common
 
 # math.min VALUES... [OUTVAR]   the smallest value, returned exactly as it was

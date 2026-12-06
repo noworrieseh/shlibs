@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isint
 
 # time.duration SECONDS [OUTVAR]   a compact human duration such as "1d 2h 3m 4s", in OUTVAR or

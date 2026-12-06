@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # bash and zsh: pattern substitution is built in.
 # Written for bash 4.3+: an older bash runs the portable default instead.

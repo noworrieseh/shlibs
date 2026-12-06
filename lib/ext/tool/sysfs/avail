@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.sysfs.avail   status 0 when the DMI directory of sysfs (/sys/class/dmi/id) can be listed, 1 when it cannot.  Starts
 # no process; sysfs is a file system, not a command.  __ext_tool_sysfs_dmi names another directory (for tests).

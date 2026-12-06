@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.sys: facts about this machine and the user.  Every public function asks a question by name; no caller
 # writes a tool flag, getconf variable, dmidecode keyword or kenv variable.  The internal _uname and _dmi files

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import version._common
 
 # version.bump VERSION major|minor|patch [OUTVAR]   the next version: the number named goes up by

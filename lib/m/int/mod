@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.int._int
 
 # m.int.mod A B [OUTVAR]   the remainder of m.int.fdiv, with the sign of B (-7 mod 2 is 1), as Python's %.

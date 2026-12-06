@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: net.tls.open
 # import: net.tls.close
 # import: net.tls.isopen

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # (internal to lib/data/array) __data_array_int VALUE OUTVAR   VALUE read as a decimal integer, for an
 # index, a count or a slice position: an optional + or -, then ASCII digits (spelled out, so no locale

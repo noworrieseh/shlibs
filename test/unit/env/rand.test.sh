@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: env.rand
 
 # env.rand is an alias of rand.rand (lib/rand); its behaviour is tested there.

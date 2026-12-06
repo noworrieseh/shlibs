@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.isvarname shlibs.retvar
 
 # ext.tool.uname.FIELD OUTVAR   OUTVAR gets one fact from `uname`: system_name (-s), machine (-m),

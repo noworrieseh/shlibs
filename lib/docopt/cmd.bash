@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 _cmd_file=${_DOCOPT_BASH_HELP_FILE:-$0}
 _cmd_dir=${_cmd_file%/*}
 [[ $_cmd_dir == "$_cmd_file" ]] && _cmd_dir=.

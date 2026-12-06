@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isint str._utf8
 
 # str.sub STRING START LEN [OUTVAR]   see sub.  The sh file: positions in characters of UTF-8 text

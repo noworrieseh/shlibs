@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.local
 
 # See _common.  bash 4.3+: the certificate checks behind crypto.x509.* (internal; the public functions

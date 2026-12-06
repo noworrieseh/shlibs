@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.array.isarray NAME   status 0 if NAME is an array: one made by data.array.global (or data.array.clear,
 # data.array.copy ...), even an empty one; 1 if it is not (unset, an ordinary variable, a map); 2 for a

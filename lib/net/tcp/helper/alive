@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import io.fd.ready
 
 # net.tcp.helper.alive HANDLE   status 0 when the connection HANDLE (net.tcp.helper.open) can carry

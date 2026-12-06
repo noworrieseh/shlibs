@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # HTTP proxies (see DESIGN.md): which one a request goes through.
 
 shlibs.log "Entered"

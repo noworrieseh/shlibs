@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isint str._utf8
 
 # str.wrap STRING WIDTH [OUTVAR]   see wrap.  The sh file: widths are counted in characters of UTF-8

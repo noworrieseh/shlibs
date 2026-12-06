@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.ps.comm PID OUTVAR   OUTVAR gets the command name `ps -p PID -o comm=` says, without the leading hyphen of a login shell.

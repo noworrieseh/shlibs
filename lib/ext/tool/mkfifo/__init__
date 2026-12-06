@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.mkfifo: the external mkfifo command.
 #
 #   ext.tool.mkfifo.avail          status 0 when mkfifo is available

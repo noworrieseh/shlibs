@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: version
 
 x() { version.extract "$1" R; assert_eq "$2" "$R" "$1"; }

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.time.monotonic
 
 # time.monotonic [OUTVAR]   microseconds from a monotonic clock, in OUTVAR or printed.

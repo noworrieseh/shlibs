@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: fs.stream.open
 # import: fs.stream.read
 # import: fs.stream.close

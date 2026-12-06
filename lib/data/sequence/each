@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.sequence._split data.array.map
 
 # data.sequence.each SEQ FUNC [ARG...]   call FUNC once for each number of the sequence SEQ, in order:

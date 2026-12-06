@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit ext.bytes.copy
 
 # io.fd.copy FD COUNT [GOTVAR]   copy up to COUNT bytes, NULs included, from the descriptor FD to

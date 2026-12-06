@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str._utf8 shlibs.retvar
 
 # str.len STRING [OUTVAR]   see len.  The sh file: dash counts bytes in ${#s}, so the characters of

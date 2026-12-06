@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.gnustat.avail   status 0 when stat takes GNU formats (`stat -c`), 1 when it is missing or is the BSD stat.  The probe runs once
 # and is remembered; a missing stat is looked for on every call and starts no process.

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.int._int
 
 # m.int.gcd A B [OUTVAR]   the greatest common divisor of A and B, never negative; gcd 0 0 is 0.

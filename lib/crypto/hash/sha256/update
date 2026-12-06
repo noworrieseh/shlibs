@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import crypto.hash.sha256._blocks crypto.hash._stream
 
 # crypto.hash.sha256.update STATEVAR ARRAYVAR   absorb the bytes of the byte array ARRAYVAR into the

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.ieq str._utf8
 
 # str.istartswith STRING PREFIX   see istartswith.  The sh file: the head of STRING is as many

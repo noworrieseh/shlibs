@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # time.parse_duration STRING [OUTVAR]   parse a duration in seconds, in OUTVAR or printed.
 # Accepted forms:
 #   90                 a plain number of seconds

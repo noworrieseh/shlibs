@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # HTTP (see DESIGN.md): the client-neutral parts (net.http.url, net.http.date, net.http.robots ...).
 # The requests-style client is imported on its own: shlibs.import net.http.requests.  The curl-style
 # client net.http.client is deprecated (lib/deprecated/net/http/client): import it by name.

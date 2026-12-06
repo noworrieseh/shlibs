@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # SHA-384 (see lib/crypto/DESIGN.md): crypto.hash.sha384.bytes, the digest of a byte array, and the
 # incremental crypto.hash.sha384.init, .update, .final, for input that should not be in memory whole.
 

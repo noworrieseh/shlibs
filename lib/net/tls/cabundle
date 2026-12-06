@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # net.tls.cabundle VAR [FILE...]   the first readable CA bundle (PEM) into VAR: each FILE given (empty
 # ones are skipped), then $SSL_CERT_FILE, then the usual system places.  The shell TLS engine has no

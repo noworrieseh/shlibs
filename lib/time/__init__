@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Date and time.  Epoch values are seconds since 1970-01-01 UTC unless a name says microseconds
 # (time.now, time.monotonic) or milliseconds/nanoseconds (time.now_ms, time.now_ns).
 #

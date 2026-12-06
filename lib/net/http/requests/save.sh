@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 shlibs.import fs.file.copyout data.map.get net.http.requests._util
 

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import fs.file.statfield
 
 # fs.file.mode FILE [OUTVAR]   the permission bits of FILE in octal, as chmod takes them (`644`,

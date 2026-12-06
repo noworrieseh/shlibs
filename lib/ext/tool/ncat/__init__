@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.ncat: the external ncat command as a TCP connector.
 #   ext.tool.ncat.avail                                status 0 when ncat is on PATH
 #   ext.tool.ncat.connect [-c SECS] [-H] HOST PORT [OUTVAR]  the command that connects (see ext.tool.ncat.connect)

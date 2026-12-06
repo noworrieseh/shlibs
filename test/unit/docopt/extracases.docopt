@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Extra cases for lib/docopt: what docopt-ng's own suite does not cover (numbers in ARGV,
 # options described anywhere, help-text errors, prefixes, duplicate descriptions).
 # Each expected result was produced by docopt-ng 0.9.0 (default_help=False).

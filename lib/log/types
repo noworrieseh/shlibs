@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # log.types [OUTVAR]   the registered logger types' labels, space-separated, in order of registration
 # (console file fd).  Status 0; 2 for a bad OUTVAR or too many arguments.

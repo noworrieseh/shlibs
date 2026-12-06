@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # var.get NAME [OUTVAR]   the value of the variable NAME, in OUTVAR or printed.
 # Status 0 when NAME is set (also to an empty string); 1 when it is unset (the value is then empty);

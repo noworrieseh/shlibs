@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # time.stamp FORMAT [OUTVAR]   the current local time formatted with strftime(3) FORMAT, plus %f for
 # the microseconds (6 digits) and %1f .. %9f for that many digits of the second's fraction (%3f:

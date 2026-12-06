@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.global NAME   create the empty map NAME as a global variable, so it outlives the function that
 # makes it (data.map.local makes one that does not).

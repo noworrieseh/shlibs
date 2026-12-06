@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/cmd: standard commands in shell code
 
 `cmd.*` are pure shell versions of standard commands, with those commands' options, so a script need not

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str._utf8
 
 # str.rindex STRING SUB [OUTVAR]   see rindex.  The sh file: the position of the last SUB in characters

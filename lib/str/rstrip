@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.rstrip STRING PATTERN [OUTVAR]   remove the longest match of the glob PATTERN from the end
 __str_rstrip() {

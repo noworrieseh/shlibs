@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import env.set
 
 # env.default NAME VALUE   set NAME to VALUE when it is unset or empty, and leave it alone otherwise:

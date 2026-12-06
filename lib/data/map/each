@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.each NAME FUNC [ARG...]   call FUNC once for each key of the map NAME:
 #

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: sys.arch.bits
 
 # These tests reload SYS_ARCHINFO and plant values in it, so keep it writable (see

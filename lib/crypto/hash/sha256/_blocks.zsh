@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # See _blocks.  zsh: pure zsh, sharing the round constants of the default (sourced) but not its
 # per-round expressions.  As in sha384.zsh, the compression of one 64-byte block (loading the
 # sixteen words, 64 rounds with the schedule in a circular buffer of 16, adding into _H0.._H7) is

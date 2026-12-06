@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.procfs.avail   status 0 when /proc/cpuinfo can be read, 1 when it cannot.  Starts no process; procfs is a
 # file system, not a command.

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.array.isarray NAME   status 0 if NAME is an indexed array (declared by data.array.global or natively,
 # empty included, global or local to a caller); 1 if not (unset, a scalar, an associative array or

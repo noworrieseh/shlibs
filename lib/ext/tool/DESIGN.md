@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/ext/tool: one library per external command
 
 Every library here wraps one program outside the shell and gives it a shlibs API: `lib/ext/tool/date/` is

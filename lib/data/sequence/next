@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.sequence.next ITER VALVAR   the next number of the cursor ITER (data.sequence.iter) into VALVAR.
 # Runs in the current shell, so a loop body can set variables and `break`:

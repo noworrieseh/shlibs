@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # The one question this tool answers: the paths below a directory.  _find knows the find options.
 ext.tool.find.paths ext.tool.find._find __ext_tool_find_paths

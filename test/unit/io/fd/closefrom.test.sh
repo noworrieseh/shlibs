@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: io.fd
 
 # a subshell that calls it holds none of the caller's descriptors from FD up; the caller keeps them all

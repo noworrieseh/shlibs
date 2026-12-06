@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.isdigit STRING...   status 0 when every STRING is not empty and holds only the digits 0-9, 1 when any
 # is not, 2 when given no argument.  Several STRINGs cost one call, not one call each.  ASCII only: the

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.isvarname shlibs.retvar
 
 # __ext_tool_system_profiler_value DATASET LABEL OUTVAR   the value of LABEL in one system_profiler data

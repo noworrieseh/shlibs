@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.global NAME (see global).  bash 4.3+ and zsh (global.zsh sources this file): typeset -p sees
 # every kind of variable in both, and typeset -gA makes the associative array global.

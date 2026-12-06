@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.nproc.cpus OUTVAR   OUTVAR gets `nproc`, the CPUs this process may run on.

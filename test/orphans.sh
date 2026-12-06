@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # test/orphans.sh [-a] [-k] [-q]
 #
 # Find the processes an earlier test run left behind, or with -a every test process, running tests

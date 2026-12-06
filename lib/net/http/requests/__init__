@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # An HTTP/1.1 client designed after Python's requests (see DESIGN.md): sessions that keep their
 # connections open between requests, responses as maps.  net.http.client is the curl-style client.
 

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.fs.readlink ext.proc.comm
 
 __shlibs_parentshell() {

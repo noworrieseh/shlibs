@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order shlibs.isvarname
 shlibs.import ext.tool.openssl.avail ext.tool.openssl.exchangebg
 shlibs.import ext.tool.gnutls.avail ext.tool.gnutls.exchangebg

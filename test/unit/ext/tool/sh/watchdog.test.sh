@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.sh.watchdog
 
 test_creates_the_flag_file_and_kills_the_pid() {

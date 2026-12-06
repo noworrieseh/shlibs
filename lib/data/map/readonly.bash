@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.readonly NAME   make the map NAME read-only for the rest of the shell's life (see readonly for
 # what fails and how). Status 0; 1 when NAME is not a map; 2 for a bad name.

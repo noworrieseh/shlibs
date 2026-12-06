@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import math._common math.gcd
 
 # math.lcm A B [OUTVAR]   the least common multiple of two integers, always

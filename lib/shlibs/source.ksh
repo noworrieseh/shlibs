@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # shlibs.source FILE [ARG...]   (see source)   ksh93: the file is rewritten as it is read.
 #

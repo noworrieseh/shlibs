@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.od.dump FILE OFFSET LIMIT [OUTVAR]   the bytes of FILE (standard input when FILE is empty), from

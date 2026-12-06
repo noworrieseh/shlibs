@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.expr: the external expr command.  Each function has the name of its topic function in ext.text.
 #
 #   ext.tool.expr.avail          status 0 when expr is on PATH

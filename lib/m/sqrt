@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m._dec
 
 # m.sqrt X [OUTVAR]   the square root of X >= 0, rounded to m.digits significant digits (default

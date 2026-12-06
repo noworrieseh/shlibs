@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.touch: the external touch command.
 #
 #   ext.tool.touch.avail          status 0 when touch is available

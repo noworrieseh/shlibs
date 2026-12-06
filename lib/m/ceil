@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m._dec
 
 # m.ceil X [OUTVAR]   the smallest integer not below X (-2.5 gives -2).

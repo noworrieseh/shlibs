@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.time: time questions answered by whichever external tool is installed.  Each tool has its own
 # library (ext.tool.date, ext.tool.python3, ext.tool.perl) with an avail check (ext.tool.date.avail ...) and the same
 # function names; ext.time validates the order from a setting per function (ext.time.now_sec,

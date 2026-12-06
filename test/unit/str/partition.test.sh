@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.partition
 
 test_first_delimiter() { str.partition key=val=x = k v; assert_eq 0 $?; assert_eq key "$k"; assert_eq val=x "$v"; }

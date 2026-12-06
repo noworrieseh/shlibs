@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.isvarname ext.tcp.connect
 
 shlibs.setting net.tcp.tool auto 'the program that makes TCP connections where the shell has no sockets (sh) or a time limit needs a process: auto (the first of nc, ncat and socat installed), nc, ncat or socat'

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: data.bytes.tohex
 # import: data.bytes.fromhex
 # import: data.array

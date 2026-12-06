@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # lib/json/_dump: the JSON writer shared by json.dump, json.write and json.get (see DESIGN.md).
 
 shlibs.import json._common

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.lpad
 
 test_pads_on_the_left() { assert_out "   ab" "str.lpad ab 5 ' '"; assert_out "00042" "str.lpad 42 5 0"; }

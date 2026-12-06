@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.ps: the external ps command.
 #
 #   ext.tool.ps.avail          status 0 when ps is available

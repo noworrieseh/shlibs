@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # lib/m/int: integers of any size (see lib/m/DESIGN.md).  Sums, products, powers, comparisons and
 # signs of integers are the decimal functions m.add, m.mul, m.pow, m.cmp ...: an integer is a decimal.
 

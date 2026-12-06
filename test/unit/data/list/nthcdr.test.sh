@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: data.list
 # import: data.array
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"

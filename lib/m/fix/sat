@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.fix._conv
 
 # m.fix.sat TYPE X [OUTVAR]   X limited to the type's range (m.fix.sat u8 300 is 255, i8 -1000 is -128).

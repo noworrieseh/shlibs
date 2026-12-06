@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.python3.mkfifo PATH...   what `mkfifo -- PATH...` does: a named pipe with the mode 0666 less the umask, all PATHs tried.
 #

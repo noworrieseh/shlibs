@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: crypto.hash._stream
 # import: crypto.hash.md5.init
 # import: crypto.hash.md5.update

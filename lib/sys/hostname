@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.sys.node_name
 
 # sys.hostname [OUTVAR]   the machine's host name as `uname -n` gives it (it may or may not

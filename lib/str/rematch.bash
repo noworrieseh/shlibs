@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # See rematch.  bash: BASH_REMATCH holds the match and every group (empty for one that did not

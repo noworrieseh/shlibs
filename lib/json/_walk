@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # lib/json/_walk: paths (see DESIGN.md), shared by the json.* functions that take one.
 
 shlibs.import json._common

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See write.  zsh: as write.bash, one printf for the \xHH escapes (__data_bytes_valid_fmt in
 # _common.zsh) and one printf '%b' to write them.

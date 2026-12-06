@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # See x25519 for the contract.  zsh: the pure code of x25519.bash.  The generator of the field

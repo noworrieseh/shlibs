@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.stripall
 
 test_removes_every_occurrence() { assert_out "abc" "str.stripall a-b-c -"; }

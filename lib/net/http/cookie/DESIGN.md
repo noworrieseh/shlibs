@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/net/http/cookie: cookies (RFC 6265) and Netscape cookie files
 
 | function | meaning |

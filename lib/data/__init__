@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Data containers and byte values.
 shlibs.import data.array
 shlibs.import data.map

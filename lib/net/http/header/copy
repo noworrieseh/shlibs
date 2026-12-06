@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.map.set data.map.each
 
 # __net_http_header_copy_set DST KEY VALUE   one header of src, the callback of net.http.header.copy

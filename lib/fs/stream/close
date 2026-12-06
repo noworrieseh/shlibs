@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # fs.stream.close HANDLEVAR   finish with a stream: HANDLEVAR is emptied, so reading from it again is a usage
 # error (status 2 from fs.stream.read).  Closing twice is fine.
 # Status 0; 2 for a bad HANDLEVAR or not exactly one argument.

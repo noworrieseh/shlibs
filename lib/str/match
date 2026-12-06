@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.match STRING PATTERN   status 0 when the whole of STRING matches the glob PATTERN, 1 when it
 # does not, 2 unless given exactly two arguments.  match.zsh adds the ${~2} zsh needs.

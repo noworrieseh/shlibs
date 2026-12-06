@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # bash 5+: $EPOCHREALTIME (seconds with six decimals) needs no process.  It does not exist
 # before bash 5.0, so bash 4.3 and 4.4 use the portable default.

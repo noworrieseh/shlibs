@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.map.keys data.map.ismap data.array.local data.array.length data.array.join shlibs.retvar
 
 # data.map.keylines NAME OUTVAR   the keys of the map NAME, one per line (each followed by a newline),

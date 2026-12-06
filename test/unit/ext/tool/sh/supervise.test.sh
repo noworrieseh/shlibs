@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.sh.supervise
 
 test_status_1_without_exec_when_sh_is_missing() {

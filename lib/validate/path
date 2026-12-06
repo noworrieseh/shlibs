@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # validate.path PATH   a pathname, as a syntax: not empty, and no component (the text between two
 # slashes) longer than 255 bytes, POSIX's NAME_MAX on every common file system.  Whether the file

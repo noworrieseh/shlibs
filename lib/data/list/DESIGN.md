@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/data/list: Lisp-style lists
 
 Lisp-style list functions on top of `data.array.*` (lib/data/array). A list is an ordered sequence of text

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import crypto._expr
 
 # crypto.hash.sha384._blocks: the SHA-384 compression (SHA-512's, FIPS 180-4 section 6.4), shared by

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See hkdf for the contract.  zsh: hkdf.bash without namerefs.  __crypto_hash_hkdf (which only passes
 # names on) comes from hkdf.bash; the steps that read or build arrays are written again, reading with

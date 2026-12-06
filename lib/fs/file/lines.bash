@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # fs.file.lines for bash 4+: see the default.  mapfile -t reads every line in one builtin (a last line

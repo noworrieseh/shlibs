@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # All external tool access for TCP connections goes through lib/ext: no file in lib outside lib/ext
 # starts nc, ncat or socat as a command.  The command line comes from ext.tcp.connect (net.tcp.tool is
 # the setting around it) and net.tcp.helper.open runs whatever command it is given.  The allow-list

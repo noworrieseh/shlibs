@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 __crypto_hash_copy_in() {
     shlibs.isvarname "$1" || return 2
     shlibs.isvarname "$2" || return 2

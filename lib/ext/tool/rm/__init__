@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.rm: the external rm command.
 #
 #   ext.tool.rm.avail          status 0 when rm is available

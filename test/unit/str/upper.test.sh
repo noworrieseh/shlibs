@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.upper
 
 test_uppercases() { assert_out "HELLO WORLD" "str.upper 'HeLLo world'"; }

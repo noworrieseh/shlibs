@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/crypto/asn1: reading DER
 
 The two DER (ASN.1 Distinguished Encoding Rules) readers that `crypto.sig` (an ECDSA signature is a DER

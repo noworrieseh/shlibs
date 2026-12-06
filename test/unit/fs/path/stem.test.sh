@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: fs.path.stem
 
 check() { fs.path.stem "$1" r; assert_eq "$2" "$r" "stem $1"; }

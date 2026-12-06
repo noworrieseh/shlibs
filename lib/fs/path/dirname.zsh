@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # fs.path.dirname for zsh: see the default file (same options and results).  ${1:h} drops the last
 # component, about twice as fast in zsh as the portable loop.

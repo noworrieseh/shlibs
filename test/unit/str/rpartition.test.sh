@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.rpartition
 
 test_last_delimiter() { str.rpartition a.tar.gz . h t; assert_eq 0 $?; assert_eq a.tar "$h"; assert_eq gz "$t"; }

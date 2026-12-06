@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # rand.rand [OUTVAR]   zsh: $RANDOM.
 #

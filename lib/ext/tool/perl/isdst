@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
 
 # ext.tool.perl.isdst [EPOCH [OUTVAR]]   1 when local time at EPOCH is daylight saving time, else 0, from

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.rm.remove [-r] PATH...   `rm -f -- PATH...`, with -r `rm -rf --`: a path that is not there is not an error.  The topic function
 # has checked the arguments.

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: fs.path.normpath
 
 check() { fs.path.normpath "$1" r; assert_eq "$2" "$r" "normpath $1"; }

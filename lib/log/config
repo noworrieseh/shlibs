@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # log.config NAME [OUTVAR]   logger NAME's entries as SHLIBS_LOG gives them (info net.tls=debug), in
 # order; empty for a logger with none (its default is warn).  Entries SHLIBS_LOG had wrong are not

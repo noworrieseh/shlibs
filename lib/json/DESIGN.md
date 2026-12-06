@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/json: JSON documents
 
 Read JSON text into a document, get, set and delete values inside it by a jq-like path, and write it

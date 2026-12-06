@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.copy SRC DST (see copy).  zsh: all keys and values at once.
 shlibs.import data.map.global

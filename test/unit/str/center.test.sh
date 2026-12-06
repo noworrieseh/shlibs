@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.center
 
 test_centres() { assert_out "-ab-" "str.center ab 4 -"; assert_out "-ab--" "str.center ab 5 -" "the odd one on the right"; }

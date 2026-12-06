@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # sys.os [OUTVAR]   normalised OS name, in OUTVAR or printed:
 #   linux, macos, windows (msys, cygwin, mingw), bsd (free, open, net, dragonfly), solaris (and

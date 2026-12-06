@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # sys.distro [OUTVAR]   Linux distribution name from /etc/os-release, in OUTVAR or printed:
 #   debian, ubuntu, linuxmint, fedora, redhat, centos, rocky, almalinux, arch, alpine, or linux when
 #   unknown. Status 0; 2 for a bad OUTVAR name.

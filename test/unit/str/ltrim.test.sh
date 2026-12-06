@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.ltrim
 
 test_leading_only() { assert_out "a b  " "str.ltrim '   a b  '"; }

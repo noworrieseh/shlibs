@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 import select
 import socket
 import sys

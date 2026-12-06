@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See eq_fast.  zsh: copies of the two arrays (zsh has no namerefs), then one arithmetic command
 # per byte, every byte looked at.

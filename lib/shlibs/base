@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # shlibs.base [VARIANT]   load the implementation the file being sourced builds on
 #

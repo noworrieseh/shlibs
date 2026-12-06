@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.hexdump: bytes as decimal numbers from the external hexdump command.
 #   ext.tool.hexdump.avail                         status 0 when hexdump is on PATH
 #   ext.tool.hexdump.dump FILE OFFSET LIMIT [OUTVAR]   the bytes of a file or stdin as decimal numbers

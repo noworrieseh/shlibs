@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.float._ieee
 shlibs.import data.bytes.tohex
 shlibs.import data.array.reverse

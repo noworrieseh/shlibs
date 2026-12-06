@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # time.stamp for bash 4.2+ (see stamp): printf %()T formats the time without a process, and bash 5's
 # EPOCHREALTIME gives the microseconds.  An older bash keeps the default (status 1).

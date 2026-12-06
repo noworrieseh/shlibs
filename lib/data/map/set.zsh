@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See set: the checks, then data.map.set_fast stores.
 shlibs.import data.map.ismap data.map.set_fast

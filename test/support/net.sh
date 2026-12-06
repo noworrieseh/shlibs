@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # (not a test) helpers for tests that need a local server; they use python3, and skip without it.
 #
 #   net_fixture MODE          start test/support/net_fixture.py MODE (one connection), port in NET_PORT;

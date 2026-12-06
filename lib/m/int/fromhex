@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m._dec
 
 # m.int.fromhex HEX [OUTVAR]   the hexadecimal HEX (either case, an optional sign and 0x) as a decimal

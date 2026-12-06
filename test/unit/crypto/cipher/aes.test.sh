@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: crypto.cipher.aes
 # import: data.bytes.fromhex
 # import: data.bytes.tohex

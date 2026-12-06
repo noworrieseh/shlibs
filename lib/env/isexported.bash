@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # env.isexported for bash 4.3+: see the default.  ${NAME@a} (bash 4.4) gives the attribute letters
 # with no process; bash 4.3 has no @a and runs the default's `export -p` match instead.

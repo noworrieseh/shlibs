@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # __shlibs_option_push ON OPT... (see _option).  bash: shopt names and set -o names; the stack is the
 # array __SHLIBS_OPT_STACK.  No subshells: this runs on hot paths such as fs.path.trimslash.

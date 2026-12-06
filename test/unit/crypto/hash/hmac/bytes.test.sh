@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: crypto.hash.hmac.bytes
 # import: str.repeat
 # import: data.bytes.fromhex

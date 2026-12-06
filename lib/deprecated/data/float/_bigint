@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 __data_float_big_norm() {
     local __dfn_s=$1
     # Strip every leading zero in one prefix removal: `${s%%[!0]*}` is the run of zeros, and a

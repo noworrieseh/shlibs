@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.urldecode
 
 test_decodes_percent_escapes() { assert_out "a b&c=d" "str.urldecode 'a%20b%26c%3Dd'"; }

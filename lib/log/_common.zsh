@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # lib/log/_common.zsh: the caller's name, a per-caller cache of each logger's level, (see _common
 # and DESIGN.md).  Everything else is the default's.

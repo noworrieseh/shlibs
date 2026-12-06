@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Same FORMAT parser as the default, plus the checked printf shared by tohex and write.
 shlibs.base

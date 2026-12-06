@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 shlibs.import net.http.requests._util net.http.cookie.load net.http.cookie.save
 

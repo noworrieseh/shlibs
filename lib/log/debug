@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # log.debug MESSAGE...   a developer's message: what a library is doing; shlibs.log is this function
 # Prints "DEBUG caller: MESSAGE" on stderr when SHLIBS_LOG enables debug for the caller (see DESIGN.md).

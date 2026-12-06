@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # One uname fact per question.  _uname asks each tool for that same question and uses its own setting.
 FIELD = system_name machine node_name release

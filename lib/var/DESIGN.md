@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/var: variables by name
 
 Read or assign a variable whose name is held in another variable, without each caller writing its own

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.set_fast NAME KEY VALUE [KEY VALUE ...]   store each pair, as data.map.set does, without its
 # checks: for hot paths whose NAME is a map the caller's own code made, not read-only, with whole

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray ext.text.sort
 
 # Portable default: see declare.  POSIX has no string comparison in test(1), so this uses sort(1)

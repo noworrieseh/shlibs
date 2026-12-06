@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: version
 
 yes_() { for _r in "$@"; do assert_ok "version.satisfies '$V' '$_r'"; done; }

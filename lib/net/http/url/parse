@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 shlibs.import data.map str.rematch str.lower data.array.get net.http.url.parts
 

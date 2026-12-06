@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See exchange.  zsh: without time limits, ztcp (net.tcp.open) and io.fd.copyall; with them, nc as in the
 # default.

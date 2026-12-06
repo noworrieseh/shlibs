@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # cmd.head for zsh: the front end of the default file, with __cmd_head_one in builtins.  A file of
 # up to 1 MB is sliced from ${mapfile[FILE]} (zsh/mapfile); a larger one, or stdin, is read on fd 3
 # (sysread for bytes).

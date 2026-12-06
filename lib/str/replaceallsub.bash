@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See replaceallsub.  bash (3.2 on) and zsh replace in one expansion.  Both SUB and REP are quoted: a
 # quoted SUB is literal text (`*`, `[`, a leading `#` or `%`), and a quoted REP keeps `&` and `\`

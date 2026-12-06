@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.chmod.chmod MODE FILE...   `chmod -- MODE FILE...`.  The topic function has checked MODE.
 #

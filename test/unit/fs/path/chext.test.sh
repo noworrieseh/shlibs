@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: fs.path.chext
 
 check() { fs.path.chext "$1" "$2" r; assert_eq "$3" "$r" "chext $1 $2"; }

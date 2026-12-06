@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.readlink.readlink
 
 test_where_a_link_points_and_with_f_the_full_path() {

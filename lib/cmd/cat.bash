@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import cmd._helpers
 
 # See cat.  bash and zsh: read -r -d '' splits the input at NUL bytes, and each part is written back

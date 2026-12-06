@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # lib/log: messages at five levels to one or more loggers, each of a registered type (console, file,
 # fd), chosen per logger, library and function by SHLIBS_LOG (see DESIGN.md).

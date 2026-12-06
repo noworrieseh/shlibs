@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs._aliases
 
 # shlibs.aliases LIB [PREFIX]   make the names LIB's table (lib/LIB/__aliases__) declares: all of them,

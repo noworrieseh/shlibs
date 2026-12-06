@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Regenerates the lib/m test vectors in this directory from independent Python models:
 # decimal.Decimal and fractions.Fraction for m.* and m.int.*, Python integers for m.fix.*, and an
 # exact-rational IEEE 754 rounding model (below) for m.float.*.  Run it from anywhere:
@@ -546,5 +548,6 @@ def gen_float():
 for name, gen in [('dec', gen_dec), ('int', gen_int), ('fix', gen_fix), ('float', gen_float)]:
     L = gen()
     with open(os.path.join(OUT, name + '.txt'), 'w') as fh:
+        fh.write('# Copyright (c) 2026 Andrew Selkirk\n# SPDX-License-Identifier: MIT\n')
         fh.write('\n'.join(L) + '\n')
     print(name, len(L))

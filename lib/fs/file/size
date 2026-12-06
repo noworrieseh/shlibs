@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import fs.file.statfield
 
 # fs.file.size FILE [OUTVAR]   the size of FILE in bytes (fs.file.statfield size: one stat process; none in

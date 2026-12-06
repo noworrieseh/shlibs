@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.stripzeros STRING [OUTVAR]   STRING without its leading 0s, in OUTVAR or printed.  "007" gives "7",
 # "0" and "000" give the empty string, and a STRING with no leading 0 is unchanged.  This is the cut

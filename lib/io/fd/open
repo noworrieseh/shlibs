@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # io.fd.open VAR r|w FILE   open FILE for reading (r) or writing (w) on a descriptor the shell is not

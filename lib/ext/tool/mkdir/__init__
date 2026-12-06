@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.mkdir: the external mkdir command.
 #
 #   ext.tool.mkdir.avail          status 0 when mkdir is available

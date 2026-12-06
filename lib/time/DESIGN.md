@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/time: date and time
 
 Epoch values are integer seconds since 1970-01-01T00:00:00Z.  A negative epoch is valid.  The

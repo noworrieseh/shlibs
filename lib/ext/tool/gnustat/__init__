@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.gnustat: stat with GNU formats (stat -c): Linux, BusyBox, GNU coreutils on any system.
 #
 #   ext.tool.gnustat.avail               status 0 when gnustat is available

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.upper str._utf8
 
 # str.capitalize STRING [OUTVAR]   see capitalize.  The sh file: the first character is a whole UTF-8

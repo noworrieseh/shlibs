@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.fix._conv
 
 # m.fix.min TYPE [OUTVAR]   the lowest value of the type (m.fix.min i8 is -128).

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import validate._common
 
 # validate.ip ADDRESS   status 0 for an IPv4 or IPv6 literal

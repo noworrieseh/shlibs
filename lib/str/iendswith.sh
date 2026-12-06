@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.ieq str._utf8
 
 # str.iendswith STRING SUFFIX   see iendswith.  The sh file: the tail of STRING is as many characters

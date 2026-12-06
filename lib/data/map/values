@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # data.map.values NAME [ARRAY]   the values, in ARRAY (a data.array) or printed one per line.
 # ARRAY must already be an array (data.array.local / data.array.global): data.map.values fills it,
 # replacing its old elements.  The values keep all their text, including white space and globs.

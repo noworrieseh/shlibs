@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: m.cmp
 . "$TEST_ROOT/test/unit/m/_helpers.sh"
 

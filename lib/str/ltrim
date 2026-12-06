@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.ltrim STRING [OUTVAR]   remove leading white space
 __str_ltrim() {

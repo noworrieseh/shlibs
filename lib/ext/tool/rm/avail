@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.rm.avail   status 0 when the external rm command can be found on PATH, 1 when it cannot.  Prints nothing and
 # starts no process (`command -v` is a builtin in every supported shell).

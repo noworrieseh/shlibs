@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 # time.partsutc EPOCH ARRAY   the UTC calendar parts of EPOCH in ARRAY (must exist, replaced):
 #   0 year, 1 month, 2 day, 3 hour, 4 minute, 5 second,

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit
 
 # ext.tool.date.now_sec [OUTVAR]   seconds since the epoch from the external date command (date +%s), in

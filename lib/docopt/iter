@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # docopt.iter [--var VAR] ITER   start a cursor ITER over the keys of the last docopt.parse (VAR_NAMES, in
 # Usage order; the default VAR is the setting docopt.var, see shlibs.setting): read it with docopt.next.

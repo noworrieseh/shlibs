@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # lib/json/_store: where a document keeps its containers (see DESIGN.md, "Storage").  The rest of
 # lib/json reaches containers only through these functions.  DOC is a checked document name, ID a
 # container id, I an index, VAR a checked variable name.

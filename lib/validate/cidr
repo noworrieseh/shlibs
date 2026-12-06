@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import validate._common
 
 # validate.cidr PREFIX   IPv4 or IPv6 address followed by /0../32 or /0../128

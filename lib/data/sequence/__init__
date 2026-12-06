@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Integer sequences (data.sequence.*): a start, an end and a step, walked one number at a time and never
 # built as a list, so a sequence of a billion numbers is three numbers in one variable.  Positive and

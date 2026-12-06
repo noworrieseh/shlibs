@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # env.shell [OUTVAR]   the shell shlibs is running in, as its file-selection name: bash (any version),
 # zsh or sh (POSIX target).  Status 0; 2 for a bad OUTVAR.

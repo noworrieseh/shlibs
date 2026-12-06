@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: shlibs.source
 
 # shlibs.source FILE [ARG...] runs FILE in the current shell as `.` does.  In bash, zsh and dash it is

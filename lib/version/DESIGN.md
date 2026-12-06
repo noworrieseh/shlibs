@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/version: version numbers
 
 Validate, take apart, compare, sort and bump version numbers, test them against ranges, and find one

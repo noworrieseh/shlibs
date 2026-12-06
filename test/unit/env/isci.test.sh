@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: env.isci
 
 clear_ci() { unset CI JENKINS_URL TEAMCITY_VERSION TF_BUILD CODEBUILD_BUILD_ID BUILD_ID BUILD_NUMBER; }

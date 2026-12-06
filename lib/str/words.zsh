@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # See words.  ${=1} splits on $IFS and drops empty fields, so IFS is set to white space here

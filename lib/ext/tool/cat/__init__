@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.cat: the external cat command.
 #
 #   ext.tool.cat.avail          status 0 when cat is available

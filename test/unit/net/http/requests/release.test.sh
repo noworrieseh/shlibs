@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: net.http.requests
 # import: data.map
 . "$TEST_ROOT/test/unit/net/http/requests/_canned.sh"

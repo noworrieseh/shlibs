@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: cmd.shasum
 
 # Reference digests (NIST vectors; "abc" and the empty message) and the lines the real shasum 6.02 prints.

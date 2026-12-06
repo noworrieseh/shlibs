@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray data.array._int
 
 # data.array.get NAME INDEX [OUTVAR]   the element at INDEX (0 is the first; a negative INDEX counts

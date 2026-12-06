@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import fs.file.size fs.path.realpath str.isdigit
 
 # fs.stream.open HANDLEVAR FILE   open FILE for reading in chunks (fs.stream.read), its handle in HANDLEVAR.

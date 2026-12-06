@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.sysctl.avail   status 0 when sysctl is on PATH, else 1; no process, no output.
 __ext_tool_sysctl_avail() {

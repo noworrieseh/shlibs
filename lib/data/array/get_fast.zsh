@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.array.get_fast NAME INDEX [OUTVAR] (see get_fast).  zsh: arrays count from 1 unless ksh_arrays
 # is set (shlibs.compat sets it), so the subscript is INDEX + 1 or INDEX; [[ -o ]] costs less than

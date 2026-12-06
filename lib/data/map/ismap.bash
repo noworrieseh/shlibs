@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See ismap (NAME...: every NAME must be a map).  bash 4.3+: an associative array (declare -A, global
 # or local to a caller).  bash 5 reads

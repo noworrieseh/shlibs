@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.system_profiler
 
 # _stub_profiler_hw LINES...: an executable $TEST_DIR/bin/system_profiler that answers

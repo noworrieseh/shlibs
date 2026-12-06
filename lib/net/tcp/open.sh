@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.fs.remove
 
 # See open.  dash has no /dev/tcp and no ztcp, so a connection is net.tcp.tool's program (nc, ncat or

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.ord
 
 test_ascii() { assert_out 65 "str.ord A"; assert_out 97 "str.ord abc"; assert_out 32 "str.ord ' '"; assert_out 10 "str.ord '

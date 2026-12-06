@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # log.target NAME [OUTVAR]   logger NAME's target: LABEL or LABEL:ARGUMENT (console, file:PATH, fd:N;
 # the argument as it is, with its spaces; SHLIBS_LOG writes them %20).  Status 0; 1 for an unknown logger; 2 for a bad OUTVAR or a

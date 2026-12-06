@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # The semantic questions this interpreter answers: uname fields and stat fields.
 SYSFIELD = system_name machine node_name release

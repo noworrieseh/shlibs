@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.int._int
 
 # m.int.div A B [OUTVAR]   A / B rounded towards zero (-7 / 2 is -3), as shell arithmetic and C do.

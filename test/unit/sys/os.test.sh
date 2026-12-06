@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: sys.os
 
 # Some tests reload SYS_ARCHINFO, so keep it writable (see __sys_arch_info_load in lib/sys/arch/info).

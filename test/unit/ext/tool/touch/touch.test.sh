@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.touch.touch
 
 test_creates_and_with_t_sets_the_time_in_utc() {

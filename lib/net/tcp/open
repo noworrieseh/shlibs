@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # net.tcp.open [-p PREFIX] HOST PORT FDVAR   open a TCP connection to HOST:PORT and put its file
 # descriptor, open for reading and writing, in FDVAR.  In sh, where FDVAR gets a handle (open.sh), -p

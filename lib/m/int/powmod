@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.int._int
 
 # m.int.powmod B E M [OUTVAR]   B^E mod M, from 0 to M - 1, for E >= 0 and M > 0, of any size

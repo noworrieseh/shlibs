@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Byte arrays: data.array.* arrays whose elements are the numbers 0 to 255, for binary data such as
 # file headers, keys and packed records (see DESIGN.md).

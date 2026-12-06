@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # env.islogin   status 0 when the shell is a login shell (started as -sh, or with -l / --login).
 #

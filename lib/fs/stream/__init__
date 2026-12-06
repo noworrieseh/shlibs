@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Binary files read in chunks, as byte arrays (see DESIGN.md): fs.stream.open, fs.stream.read, fs.stream.close.
 
 shlibs.log "Entered"

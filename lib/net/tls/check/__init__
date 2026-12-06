@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Certificate checks of the shell TLS engine, in the background and remembered (see DESIGN.md).
 
 shlibs.log "Entered"

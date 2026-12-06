@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # See random.  zsh: sysread (zsh/system) from /dev/urandom until COUNT bytes have come, then

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: net.tcp.tool
 . "$TEST_ROOT/test/support/net.sh"
 

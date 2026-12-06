@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit io.fd.copy
 
 # See copyall.  zsh: io.fd.copy in 64 KB steps (read -k, no process) until a step comes back short.

@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # The client behind ext.tool.gnutls.*.  One script so the four functions share the option mapping, the local
 # forwarder for -x from ext.tcp.forward, and the streaming of gnutls-cli's --logfile messages through a FIFO
 # to stderr (exchange and bg put them in ERRFILE; connect inherits the stderr that net.tcp.helper.open

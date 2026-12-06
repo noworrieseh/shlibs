@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See tohex.  zsh: as tohex.bash, one printf over the whole array (__data_bytes_valid_fmt in
 # _common.zsh).

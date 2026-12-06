@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: crypto.hash.sha384.init
 # import: crypto.hash.sha384.final
 # import: data.bytes.tohex

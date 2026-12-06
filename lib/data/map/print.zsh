@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See print.  zsh: the keys of the native array; the layout is the default's.
 shlibs.base

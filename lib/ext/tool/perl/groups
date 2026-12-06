@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar ext.text.ereguard
 
 # ext.tool.perl.groups ERE TEXT OUTVAR   OUTVAR gets the whole leftmost match of ERE in TEXT and its capture groups 1 to 9,

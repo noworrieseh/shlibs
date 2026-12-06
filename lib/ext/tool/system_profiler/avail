@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.system_profiler.avail   status 0 when system_profiler is on PATH, else 1; no process, no output.
 __ext_tool_system_profiler_avail() {

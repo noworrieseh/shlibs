@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.isvarname shlibs.retvar ext.tool.gnustat.avail
 
 # ext.tool.gnustat.FIELD FILE OUTVAR   OUTVAR gets one file fact with GNU formats (stat -c): size, mtime, atime,

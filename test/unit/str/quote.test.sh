@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.quote
 
 test_safe_strings_are_unchanged() { assert_out "abc" "str.quote abc"; assert_out "a/b.c:d=e,f@g%h+i-j_k" "str.quote a/b.c:d=e,f@g%h+i-j_k"; }

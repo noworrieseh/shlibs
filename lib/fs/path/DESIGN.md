@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/fs/path: path strings
 
 Everything except `fs.path.realpath` is a pure string function: it does not touch the filesystem and does

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import json._common
 
 # json.isdoc [-m] NAME [DOCVAR]   status 0 when NAME is a json document or a reference (from

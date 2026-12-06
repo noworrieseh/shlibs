@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.local NAME   make NAME an empty map local to the function that runs it, the same way in every
 # shell: write `data.map.local M` where you would write `local M`, inside a function.

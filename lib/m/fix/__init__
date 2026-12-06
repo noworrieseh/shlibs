@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # lib/m/fix: fixed-width integers i8 ... u64 (see lib/m/DESIGN.md).  The modules with a file of
 # their own are imported here; the operations and their _wrap, _sat and _fast variants are names in
 # lib/m/__aliases__, made by shlibs.aliases (only the m.fix ones: m.i32.add and the other typed names

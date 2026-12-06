@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.perl.rmdir DIR...   what `rmdir -- DIR...` does: every empty DIR is removed, all are tried.
 #

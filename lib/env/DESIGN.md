@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/env: the script's environment
 
 Environment variables, `.env` files, which shell is running, the session and the user. Random numbers

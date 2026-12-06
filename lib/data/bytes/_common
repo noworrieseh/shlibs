@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Shared internals of data.bytes (see DESIGN.md).  The FORMAT parser is used by calcsize, pack and
 # unpack; __data_bytes_valid_fmt is the checked one-printf conversion used by tohex and write (only

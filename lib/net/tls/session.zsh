@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See session.  zsh: the TLS 1.3 client of session.bash (TLS_AES_128_GCM_SHA256, X25519; no ALPN,
 # resumption or client certificates), written again for zsh, on the zsh crypto files (lib/crypto,

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.text.ereguard
 
 test_plain_expressions_are_in_the_subset() {

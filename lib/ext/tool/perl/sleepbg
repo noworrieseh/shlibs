@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.perl.sleepbg SECONDS PIDVAR   start a perl that waits for SECONDS in the background of the calling shell and put its own
 # process id in PIDVAR (see ext.tool.sleep.sleepbg).  The topic function has checked both arguments.

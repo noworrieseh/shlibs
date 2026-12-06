@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit io.fd.copy ext.fs.cat
 
 # See copyall.  bash: the first 4096 bytes with io.fd.copy (read -n, no process), which is all of a

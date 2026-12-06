@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # math.int64dle A B   status 0 when the decimal A is less than or equal to B (both unsigned decimal
 # integers with no leading zeros, at most 20 digits), 1 when A > B.  Shell arithmetic cannot read

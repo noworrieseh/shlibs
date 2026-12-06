@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # (internal to lib/data/sequence) __data_sequence_int VALUE OUTVAR   VALUE as a canonical decimal integer
 # for the start, end or step of a sequence: an optional + or -, then ASCII digits (spelled out, so no

@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/io: how bytes move
 
 Status: `io.fd` (open, close, ready, read, readwords, copy) and `io.each` are built (IO.md stages 1 to 3); their users are `net.tcp.recv` and `recvfile`, `fs.stream`, `fs.file.hash` (and so `fs.file.md5`, `.sha1`, `.sha256`, `.sha384`, `cmd.shasum` and `cmd.md5sum`), `cmd.curl` and the TLS session's streaming (stages 4 to 6). The plan, the reasons and the migration are in IO.md

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # HTML helpers (see DESIGN.md): what a crawler needs from a page.
 

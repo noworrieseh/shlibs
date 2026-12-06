@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.fs: file system work done by external tools.  Every public function asks a question (ext.fs.size,
 # ext.fs.paths, ext.fs.remove, ...); no caller writes a tool flag, stat field argument or find expression.

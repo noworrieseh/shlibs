@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # math.int64 DECIMAL [OUTVAR]   the 64-bit value of the integer DECIMAL, -9223372036854775808 to
 # 18446744073709551615, as text every shell's arithmetic reads back the same: numbers above

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Runs one test file in the shell that executes this script.
 #   <shell> test/framework/harness.sh TESTFILE        (cwd = repository root)
 #

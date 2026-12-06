@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.islower
 
 test_lower() { assert_ok "str.islower abc"; assert_ok "str.islower 'abc-1 x'"; }

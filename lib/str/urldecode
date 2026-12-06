@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.urldecode STRING [OUTVAR]   decode %XX escapes and turn + into a space.  A % that is not
 # followed by two hex digits is left as it is, and so is %00: a shell variable cannot hold a NUL byte.

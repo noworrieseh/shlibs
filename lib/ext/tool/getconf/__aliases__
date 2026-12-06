@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # The only sysconf question a topic asks by name.  The internal _getconf file knows the getconf variable.
 ext.tool.getconf.long_bit ext.tool.getconf._getconf __ext_tool_getconf_getconf LONG_BIT

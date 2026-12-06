@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.sys
 
 # All 26 system-information questions, shared by the settings, the provider aliases and this test.

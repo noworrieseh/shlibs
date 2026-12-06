@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See open.  zsh: ztcp from the zsh/net/tcp module (loaded here) leaves the descriptor in REPLY.
 zmodload zsh/net/tcp 2>/dev/null

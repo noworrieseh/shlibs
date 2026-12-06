@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # X.509 certificates: parsing, chain and name checks (see DESIGN.md).  Pure bash (3.2 and later) and
 # zsh, and a portable default for sh.

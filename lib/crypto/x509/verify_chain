@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import crypto.x509._common data.map.ismap
 
 # crypto.x509.verify_chain HOST CABUNDLE CHAIN [LEAFMAP]   check a certificate chain for HOST against

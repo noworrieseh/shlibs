@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: m.fix.neg_sat
 . "$TEST_ROOT/test/unit/m/_helpers.sh"
 

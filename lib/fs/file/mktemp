@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import rand.rand ext.fs.mkdir
 
 # fs.file.mktemp [-d] [-u] TEMPLATE [OUTVAR]   make a new file (-d: a directory) that no other process can

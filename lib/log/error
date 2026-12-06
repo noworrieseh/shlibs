@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # log.error MESSAGE...   an error: something failed and the caller is giving up or reporting it
 # Prints "ERROR caller: MESSAGE" on stderr when SHLIBS_LOG enables error for the caller (see DESIGN.md).

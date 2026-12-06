@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.awk.lt A B   status 0 when A sorts before B in byte order (the C locale), 3 when it does not, 1 when awk is
 # missing, 2 when awk fails (neither answer).  The strings reach awk through the environment, each behind an x, so

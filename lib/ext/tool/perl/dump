@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.perl.dump FILE OFFSET LIMIT [OUTVAR]   the same as ext.tool.od.dump with perl: the bytes of FILE (standard

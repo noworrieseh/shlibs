@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.fix._fix
 
 # m.fix._conv: range limits and conversions shared by m.fix.from, cast, sat, min and max (internals)

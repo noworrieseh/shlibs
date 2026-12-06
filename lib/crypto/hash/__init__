@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Hash functions on byte arrays (data.bytes): the packages crypto.hash.sha256, crypto.hash.sha384,
 # crypto.hash.sha1 and crypto.hash.md5 (each: bytes, and the incremental init, update, final) and
 # crypto.hash.hmac (HMAC-SHA256: bytes, init, update, final); crypto.hash.hkdf (HKDF-SHA256) and

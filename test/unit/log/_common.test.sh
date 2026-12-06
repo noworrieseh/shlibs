@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: log
 
 # Loggers: what SHLIBS_LOG's @NAME=TARGET sections and the log.timestamp setting do (lib/log/_common).

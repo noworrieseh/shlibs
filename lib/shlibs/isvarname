@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # shlibs.isvarname NAME...   status 0 when every NAME is a valid shell variable name, else 1 (also for
 # no NAME at all).

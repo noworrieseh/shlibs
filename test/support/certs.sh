@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # (not a test) make_certs: an ECDSA P-256 test CA (ca.pem) and a leaf for localhost and 127.0.0.1
 # (leaf.pem, leaf.key) in the current directory, plus a second, unrelated CA (other.pem).
 # tls_server PORTVAR: start openssl s_server -www (TLS 1.3) with the leaf; TLS_SPID; tls_server_stop.

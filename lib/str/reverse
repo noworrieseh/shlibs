@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.reverse STRING [OUTVAR]   STRING with its characters in reverse order
 __str_reverse() {

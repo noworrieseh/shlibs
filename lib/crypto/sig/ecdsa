@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.local data.array.isarray data.array.global
 
 # crypto.sig.ecdsa, portable default: run by dash (bash runs ecdsa.bash, zsh ecdsa.zsh).  See

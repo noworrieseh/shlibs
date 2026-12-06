@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.printf
 
 # Internal helpers of the sh (dash) files of lib/str (not public functions).  dash has no multibyte

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.endswith
 
 test_suffix() { assert_ok "str.endswith fs.file.txt .txt"; assert_fails "str.endswith fs.file.txt .tx"; }

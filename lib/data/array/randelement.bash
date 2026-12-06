@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # data.array.randelement NAME [OUTVAR]   a random element, in OUTVAR or printed; returns 1 for an

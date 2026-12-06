@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Every external command goes through lib/ext: no file in lib outside lib/ext starts one of the tools below
 # as a command (rm, mv, sed, sleep, openssl, od, ...).  Topics: ext.fs, ext.proc, ext.sys, ext.text, ext.bytes,
 # ext.time, ext.tcp, ext.tool.openssl.  The allow-list is empty; the second test fails when a listed file no

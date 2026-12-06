@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.rpad
 
 test_pads_on_the_right() { str.rpad ab 5 ' ' v; assert_eq "ab   " "$v"; assert_out "ab..." "str.rpad ab 5 ."; }

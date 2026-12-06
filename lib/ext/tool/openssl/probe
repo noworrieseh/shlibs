@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # __ext_tool_openssl_probe   the s_client options this openssl has, in __ext_tool_openssl_caps, once per shell (one `s_client -help`):
 # ":vh:" -verify_hostname, ":vip:" -verify_ip, ":eof:" -ignore_unexpected_eof.  OpenSSL 3 reports a server that closes

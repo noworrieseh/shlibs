@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.procfs.cpus OUTVAR   OUTVAR gets the number of "processor" lines in /proc/cpuinfo.  The shell reads the file

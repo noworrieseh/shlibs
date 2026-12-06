@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # See read.  bash (3.2 to 5.x): read -r -d '' in the C locale, without a process: each NUL ends a

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import math._common
 
 # math.sum VALUES... [OUTVAR]   the sum of the values.  A single data.array name

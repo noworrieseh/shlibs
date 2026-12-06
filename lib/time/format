@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.time.format
 
 # time.format EPOCH FORMAT [OUTVAR]   EPOCH formatted with strftime(3) FORMAT, in local time.

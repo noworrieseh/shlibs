@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.rtrim
 
 test_trailing_only() { str.rtrim '   a b  ' v; assert_eq "   a b" "$v"; }

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # See fromstr.  bash: the characters become byte values with __data_bytes_codes (data.bytes._common:

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import rand.rand
 
 # env.rand [OUTVAR]: moved to lib/rand.  env.rand stays as a second name for rand.rand (SHLIBS_ALIAS

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.upper
 
 test_imported_module_exists() { assert_ok 'shlibs.hasmodule str.upper'; }

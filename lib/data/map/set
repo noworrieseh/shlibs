@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.set NAME KEY VALUE [KEY VALUE ...]   store each KEY's VALUE, in order (an existing key is
 # overwritten, so a KEY given twice keeps its last VALUE).  Status 0; 1 when NAME is read-only

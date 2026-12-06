@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See eq_fast.  bash 4.3+: namerefs to the two arrays, no copy; bash 3.2: copies made with one
 # eval.  Then one arithmetic command per byte, every byte looked at.

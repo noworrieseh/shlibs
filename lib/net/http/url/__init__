@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # http and https URLs (see DESIGN.md): split one, resolve a reference against one.
 
 shlibs.log "Entered"

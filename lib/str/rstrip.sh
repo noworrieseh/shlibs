@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str._utf8
 
 # str.rstrip STRING PATTERN [OUTVAR]   see rstrip.  The sh file.

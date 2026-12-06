@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.isvarname shlibs.retvar
 
 # ext.tool.dmidecode.FIELD OUTVAR   OUTVAR gets the first line of `dmidecode -s KEYWORD` that is not a

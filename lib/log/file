@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # log.file PATH LINE   the file logger type, registered as "file": append LINE to PATH (target
 # file:PATH; in SHLIBS_LOG a space in PATH is %20 and a % is %25).  The file is opened and closed for

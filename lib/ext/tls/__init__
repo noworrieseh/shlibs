@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tls: a TLS client for the lib files, answering what they ask, not what the tool is called.  Each function checks
 # its arguments and validates the order from the setting ext.tls (SHLIBS_CFG_ext_tls: openssl gnutls by
 # default), then calls ext.try, which runs ext.tool.<tool>.<function>.  A lib file never

@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/rand: pseudo-random numbers
 
 Moved from lib/env (where `env.rand` and `env.random` remain as aliases of these functions, so older

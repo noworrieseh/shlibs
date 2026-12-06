@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.rindex STRING SUB [OUTVAR]   the position (0-based, in characters) of the last occurrence of
 # the literal text SUB in STRING; an empty SUB is found at the end (the length of STRING).  Status

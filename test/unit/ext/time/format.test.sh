@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.time.format
 
 # The stubs print which tool answered (date: D, perl: P, python3: Y) and record their arguments, so

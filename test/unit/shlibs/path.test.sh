@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: shlibs.path
 
 # A throwaway library under $TEST_DIR/lib, found through SHLIBS_LIB.

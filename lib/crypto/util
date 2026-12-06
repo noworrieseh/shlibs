@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # crypto.util: internal helpers.  util.zsh has the zsh ones (__crypto_zchunk and the porter of the
 # .bash files); this default has none of those, so crypto.util itself reports status 2 here.  What it

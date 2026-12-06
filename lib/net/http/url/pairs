@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.map.ismap data.map.iter data.map.next data.map.iterfree str.urlencode shlibs.retvar
 
 # net.http.url.pairs [-e] SOURCE SEPARATOR OUTVAR   SOURCE as name=value pairs joined by SEPARATOR, in

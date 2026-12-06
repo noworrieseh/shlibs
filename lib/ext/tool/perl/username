@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.perl.username OUTVAR   OUTVAR gets the name of the effective user (getpwuid of perl's $>), the same as `id -un`.

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.replaceallsub_fast
 
 rf() { V=$1; str.replaceallsub_fast V "$2" "$3"; RC=$?; }

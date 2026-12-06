@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.float._common
 
 shlibs.setting DATA_FLOAT.DIV_DIGITS 16 'significant digits kept by data.float.div'

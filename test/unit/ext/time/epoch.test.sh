@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.time.epoch
 
 # Stubs print 11 (date), 22 (perl) or 33 (python3) so the order and fall-through show.  PATH is limited

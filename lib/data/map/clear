@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.clear NAME...   remove every key of each map NAME, keeping the maps.  Every NAME is checked
 # before anything is cleared: status 2 for no NAME or one that is not a map, 1 for a read-only map

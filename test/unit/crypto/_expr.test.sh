@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: crypto._expr
 # import: m.fix.expr
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"

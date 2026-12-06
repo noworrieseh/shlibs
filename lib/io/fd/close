@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit
 
 # io.fd.close FD   close the descriptor FD (from io.fd.open).  0, 1 and 2 are left open (status 0): they

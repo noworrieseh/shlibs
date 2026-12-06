@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.has NAME KEY   status 0 if KEY exists (even with an empty value), 1 if not
 shlibs.import data.map.common

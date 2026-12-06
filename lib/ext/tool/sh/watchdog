@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.sh.watchdog SECONDS FLAGFILE PID   REPLACES the calling (sub)shell with a sh that waits SECONDS, then creates FLAGFILE and
 # kills PID.  FLAGFILE.sleep holds the sleep's id while it waits.  The topic function has checked the arguments; see

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # fs.path.realpath for zsh: see the default file.  The :A modifier resolves every symlink itself (no
 # cd, so no chpwd hooks, and no process); the existence rules of the default are checked first.

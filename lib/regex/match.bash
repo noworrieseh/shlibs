@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # regex.match for bash: see the default.  [[ =~ ]] matches with the C library's regcomp (the same EREs
 # as grep -E), with no process; -i turns on nocasematch for the one test and puts it back.  An ERE

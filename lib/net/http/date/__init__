@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # HTTP dates (see DESIGN.md): epoch seconds to an HTTP date and back.
 
 shlibs.log "Entered"

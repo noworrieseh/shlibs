@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Associative arrays (key/value maps).  The file with no extension is the portable default (the
 # map is emulated with ordinary variables); .bash and .zsh are the fast versions that use the

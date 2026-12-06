@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.gnutls.watch SECONDS PREFIX FLAGFILE PID [DATAFILE]   REPLACES the calling (sub)shell with a sh that waits
 # SECONDS and then looks at PREFIX.err, the messages of a TLS connection opened by ext.tls.connect: when

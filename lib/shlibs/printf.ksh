@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.base
 
 # shlibs.printf (see printf): the default shell-code formatter, with exact 64-bit integers.

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: cmd.shlibs
 
 # Runs the real command line tool with the shell under test.

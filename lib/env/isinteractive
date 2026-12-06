@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # env.isinteractive   status 0 when the shell is interactive (`i` in $-): sourced into a prompt
 # rather than running a script.

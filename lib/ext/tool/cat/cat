@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.cat.cat [-x] FILE...   `cat -- FILE...`; `-` is standard input.  With -x this REPLACES the calling (sub)shell with the cat (see
 # ext.fs.cat).  The topic function has checked the arguments.

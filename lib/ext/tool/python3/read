@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.python3.read FILE OFFSET LIMIT COUNT [OUTVAR]   the same as ext.tool.dd.read with python3: one os.read of

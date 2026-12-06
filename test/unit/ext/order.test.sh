@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.order
 # import: ext.tool.openssl.avail
 # import: ext.tool.gnutls.avail

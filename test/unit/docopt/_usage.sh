@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # (not a test) usage text shared by the docopt tests
 USAGE_NAVAL='Usage:
   prog ship new <name>...

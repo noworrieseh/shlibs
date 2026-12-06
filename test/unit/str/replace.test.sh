@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.replace
 
 # rp INITIAL PATTERN REPLACEMENT: V=INITIAL, then str.replace V ...; RC is its status

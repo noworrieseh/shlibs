@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: time.stamp
 
 # shells with a process-free clock and a fraction: bash 5 (bash, not bash3) and zsh; the others run

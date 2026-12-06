@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.gt
 
 test_byte_order() { assert_ok "str.gt b a"; assert_fails "str.gt a b"; assert_fails "str.gt a a"; assert_ok "str.gt a B"; }

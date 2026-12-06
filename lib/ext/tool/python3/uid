@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.python3.uid OUTVAR   OUTVAR gets the effective user id (os.geteuid), the same as `id -u`.

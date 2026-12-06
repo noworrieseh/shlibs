@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.undeclare NAME...   remove each map NAME
 # Status 0; 1 when any NAME is read-only (data.map.readonly); 2 for no NAME, or when any NAME is not a

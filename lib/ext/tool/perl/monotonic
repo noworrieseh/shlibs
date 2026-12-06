@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
 
 # ext.tool.perl.monotonic [OUTVAR]   microseconds from perl's Time::HiRes::clock_gettime(CLOCK_MONOTONIC), in

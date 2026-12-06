@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # lib/log/_common: what every log.* level shares (see DESIGN.md).  No public functions.
 #

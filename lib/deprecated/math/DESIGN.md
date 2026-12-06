@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/deprecated/math: integer and decimal arithmetic (deprecated)
 
 This library moved from `lib/math` to `lib/deprecated/math`. Its public names stay `math.*`: when

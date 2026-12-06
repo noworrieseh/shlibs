@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/deprecated: retired libraries
 
 Libraries that are no longer recommended live here, in the same subdirectory layout they had under

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # The environment of the script: its variables, .env files, which shell it runs in, its session and
 # its user (see DESIGN.md).  Random numbers moved to lib/rand; env.rand and env.random remain as

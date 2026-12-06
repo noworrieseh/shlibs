@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.get_fast NAME KEY [OUTVAR] (see get_fast).  bash 4.3+: a nameref to the map, no checks.
 # An older bash runs the portable default.

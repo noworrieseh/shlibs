@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # cmd.tail for bash (and bash 3): the front end of the default file, with __cmd_tail_one in builtins:
 # a ring array for the last lines, read -d '' and a substring for bytes, in the C locale.
 shlibs.base

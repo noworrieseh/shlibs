@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Directories in SHLIBS_SOURCES are read in place, next to the library root, and never copied into it (see
 # the store functions in lib/shlibs/exists).  Every test builds throwaway roots under $TEST_DIR:
 #   lib    the library root (SHLIBS_LIB)

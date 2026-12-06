@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Time limits for a helper process (see DESIGN.md): net.tcp.watchdog.start, net.tcp.watchdog.stop.
 
 shlibs.log "Entered"

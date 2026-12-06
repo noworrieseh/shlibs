@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import time.format
 
 # time.weekday EPOCH [OUTVAR]   local weekday, 0 is Sunday and 6 is Saturday, in OUTVAR or

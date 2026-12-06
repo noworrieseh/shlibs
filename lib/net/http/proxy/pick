@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.trim shlibs.retvar
 
 # net.http.proxy.pick [-a] SCHEME HOST PROXY TRUSTENV OUTVAR   the proxy a request to SCHEME (http or

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.trimquotes STRING [OUTVAR]   remove every ' and " character
 __str_trimquotes() {

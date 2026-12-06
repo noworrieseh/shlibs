@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/data/bytes: byte arrays
 
 Binary data as **byte arrays**: `data.array.*` arrays (lib/data/array) whose elements are the numbers 0 to 255,

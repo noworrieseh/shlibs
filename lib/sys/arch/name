@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # sys.arch.name [OUTVAR]   normalised machine architecture from uname -m, in OUTVAR or printed:
 #   amd64, arm64, 386, armv7, ppc, ppc64, ppc64le; anything else is passed through as uname

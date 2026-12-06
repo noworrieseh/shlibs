@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.openssl.watch SECONDS PREFIX FLAGFILE PID [DATAFILE]   REPLACES the calling (sub)shell with a sh that waits SECONDS and then looks at
 # PREFIX.err, the stderr of a TLS connection opened by ext.tls.connect: when it shows no sign of a handshake it creates

@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/docopt: docopt argument parsing
 
 A pure-shell implementation of docopt: it parses `ARGV` against a docopt help text and stores the result

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # See fromhex.  bash (3.2 to 5.x): sixteen digits (eight bytes) per step, as one 64-bit number that

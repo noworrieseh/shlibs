@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m._dec
 
 # m.average VALUE... [OUTVAR]   the mean of the values: their exact sum divided by their count, rounded as

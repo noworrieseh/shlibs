@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.ps.exists
 
 test_this_shell_exists_and_a_huge_id_does_not() {

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.tool.openssl.probe ext.tool.openssl.add
 
 # __ext_tool_openssl_args MODE [-k] [-C CAFILE] [-x PROXY] [-s SESSFILE] HOST PORT   build the s_client words for a connection in

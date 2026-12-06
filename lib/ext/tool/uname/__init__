@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.uname: the external uname command.  Public names answer a question (ext.tool.uname.system_name,
 # ext.tool.uname.machine, ...); only _uname knows the uname flag for each one (see __aliases__).
 #

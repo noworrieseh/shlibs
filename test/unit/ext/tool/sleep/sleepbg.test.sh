@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.sleep.sleepbg
 
 test_pidvar_gets_the_sleeps_own_id() {

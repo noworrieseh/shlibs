@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import fs.file.statfield
 
 # fs.file.mtime FILE [OUTVAR]   when FILE was last modified, in seconds since the epoch (fs.file.statfield

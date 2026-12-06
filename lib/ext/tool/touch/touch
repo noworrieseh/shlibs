@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.touch.touch [-t STAMP] FILE...   `touch -- FILE...`, with -t the stamp [[CC]YY]MMDDhhmm[.ss] read as UTC (TZ=UTC0).  The topic
 # function has checked the arguments.

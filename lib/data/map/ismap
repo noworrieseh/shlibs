@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.ismap NAME...   status 0 if every NAME is a map (made by data.map.global, data.map.local or
 # data.map.copy, empty or not), 1 if at least one is not (unset, an ordinary variable, an array); 2 for no

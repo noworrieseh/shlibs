@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.lt STRING1 STRING2   status 0 when STRING1 sorts before STRING2 in byte order (the C locale:
 # "B" before "a", "10" before "9"; the order data.array.sort uses), 1 when it does not, 2 unless given

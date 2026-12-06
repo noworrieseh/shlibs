@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.fix._fix
 
 # m.fix.tohex TYPE X [OUTVAR]   X's bit pattern as exactly BITS/4 lower-case hex digits, two's

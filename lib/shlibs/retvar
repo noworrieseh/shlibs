@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 __shlibs_retvar() {
     if [ -n "$1" ]; then

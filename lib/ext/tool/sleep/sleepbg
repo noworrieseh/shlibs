@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.sleep.sleepbg SECONDS PIDVAR   start `sleep SECONDS` in the background of the calling shell and put its own
 # process id in PIDVAR.  The topic function has checked both arguments.

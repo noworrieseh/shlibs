@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.array.next ITER INDEXVAR VALVAR   the index and value of the next element of the cursor ITER
 # (data.array.iter) into INDEXVAR and VALVAR; status 0 got one, 1 no more (the cursor is dropped),

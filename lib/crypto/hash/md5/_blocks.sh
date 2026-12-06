@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import crypto._expr
 
 # See _blocks.  sh: pure POSIX shell (dash), no native arrays.  The input bytes come from a

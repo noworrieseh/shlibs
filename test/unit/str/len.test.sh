@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.len
 
 test_length() { assert_out 5 "str.len hello"; assert_out 0 "str.len ''"; }

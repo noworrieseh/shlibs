@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: net.tcp.helper
 # import: net.tcp.write
 # import: fs.file.tmpdir

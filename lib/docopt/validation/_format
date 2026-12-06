@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # The formats of docopt.validation (DESIGN.md): which are known, and whether a value matches one.
 
 shlibs.import validate regex.match str.match

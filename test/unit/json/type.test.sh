@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: json
 
 setup() { json.parse D '{"o":{},"a":[],"s":"","n":0,"t":true,"f":false,"z":null}'; }

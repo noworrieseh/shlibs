@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: shlibs.aliases
 
 # A fixture library t in TEST_DIR (SHLIBS_LIB points there inside each test's subshell): a table

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # log.info MESSAGE...   progress a user may want to see (a connection made, a file written)
 # Prints "INFO caller: MESSAGE" on stderr when SHLIBS_LOG enables info for the caller (see DESIGN.md).

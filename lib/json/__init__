@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # JSON documents in the shell (see DESIGN.md): read and write JSON text, and get, set and delete
 # values inside a document by a jq-like path.  Objects, arrays, strings, numbers, booleans and null,

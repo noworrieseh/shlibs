@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.isvarname shlibs.retvar
 
 # ext.tool.perl.FIELD FILE OUTVAR   OUTVAR gets one file fact from perl's lstat (a symlink is described itself):

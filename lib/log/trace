@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # log.trace MESSAGE...   finer than debug: per-iteration or per-byte detail
 # Prints "TRACE caller: MESSAGE" on stderr when SHLIBS_LOG enables trace for the caller (see DESIGN.md).

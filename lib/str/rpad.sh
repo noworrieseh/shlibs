@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isint str.repeat str._utf8
 
 # str.rpad STRING WIDTH CHAR [OUTVAR]   see rpad.  The sh file: WIDTH and CHAR (one character, which

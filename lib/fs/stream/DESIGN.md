@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/fs/stream: binary files read in chunks
 
 A file read a piece at a time as **byte arrays** (lib/data/bytes), so a program can handle a file

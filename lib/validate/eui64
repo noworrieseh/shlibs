@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import validate._common
 
 # validate.eui64 ADDRESS   64-bit EUI-64 in colon, hyphen, Cisco dot or bare form

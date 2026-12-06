@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: env.with
 
 show() { printf '%s|%s' "${W1-unset}" "${W2-unset}"; }

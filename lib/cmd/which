@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import cmd._helpers
 
 # cmd.which [--var VAR] [-a] [-s] NAME...

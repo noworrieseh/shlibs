@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/net/tcp: network transport
 
 TCP connections and whole request/response exchanges over TCP or TLS, for lib/net/http/requests, the deprecated lib/deprecated/net/http/client and anything else

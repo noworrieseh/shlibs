@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.endswith STRING SUFFIX   status 0 when STRING ends with the literal text SUFFIX (an empty
 # SUFFIX always does), 1 when it does not, 2 unless given exactly two arguments.

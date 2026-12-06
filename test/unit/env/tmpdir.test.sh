@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: env.tmpdir
 
 test_tmpdir_with_slash_dropped() {

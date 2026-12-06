@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/fs/pathlist: directory lists in a variable
 
 Functions for the colon-separated lists the shell and other programs read from a variable: `PATH`,

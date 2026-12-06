@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m._dec
 
 # m.int.isvalid X   status 0 when X is an integer: an m decimal whose value is an integer (12, -0,

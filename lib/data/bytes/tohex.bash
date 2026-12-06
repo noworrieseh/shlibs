@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See tohex.  bash (3.2 to 5.x): one printf '%02x' over the whole array, checked as it is made
 # (__data_bytes_valid_fmt in _common.bash).

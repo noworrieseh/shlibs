@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.readlink.readlink [-f] PATH OUTVAR   OUTVAR gets where a symbolic link points (`readlink --`), or with -f the full path

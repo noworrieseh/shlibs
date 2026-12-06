@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.map.set str.lower str.trim io.fd.copyall fs.file.size net.tcp.recvfile shlibs.printf
 shlibs.printf __net_http_message_cr '\r'
 __net_http_message_nl='

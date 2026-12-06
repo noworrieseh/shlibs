@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.fs.remove ext.fs.move
 
 # See fetch.  bash (3.2 and later): net.tls.open, the request, every byte until the server closes, net.tls.close, then

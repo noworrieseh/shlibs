@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.openssl: the external openssl command as a TLS client (openssl s_client).  The option logic lives here: which
 # s_client options this openssl has is probed once per shell (one `s_client -help`), and the options of a verified
 # connection are built from it.

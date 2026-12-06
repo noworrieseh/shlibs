@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.array.iterfree ITER   drop the cursor ITER (data.array.iter), e.g. after leaving a loop with
 # `break`.  data.array.next drops its cursor itself when it runs out of elements.  Harmless for a

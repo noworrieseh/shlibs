@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray data.array._int
 
 # data.array.remove_at NAME INDEX [OUTVAR] (see remove_at).  bash (3.2 on): the array is rebuilt from

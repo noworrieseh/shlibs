@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order str.isdigit shlibs.retvar shlibs.isvarname
 shlibs.import ext.tool.date.avail ext.tool.date.format ext.tool.perl.avail ext.tool.perl.format ext.tool.python3.avail ext.tool.python3.format
 

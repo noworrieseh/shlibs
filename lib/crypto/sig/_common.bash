@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See _common.  bash 4.3+: the arithmetic of crypto.sig, internal (no public function here).
 # Every bash: 3.2 to 4.2 run the versions of the nameref functions at the end of this file.

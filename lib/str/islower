@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.islower STRING   status 0 when STRING has at least one lower-case letter and no upper-case
 # ones (Python's str.islower), 1 when it does not, 2 unless given exactly one argument.  ASCII

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # docopt.validation.checkall SPEC ARGS KEYVAR [MSGVAR]
 #
 # Check every value in the docopt parse ARGS against SPEC (docopt.validation.add), in ARGS_NAMES

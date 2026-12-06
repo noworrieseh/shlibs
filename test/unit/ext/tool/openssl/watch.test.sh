@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.openssl.watch
 
 test_no_sign_of_a_handshake_creates_the_flag_and_kills_the_pid() {

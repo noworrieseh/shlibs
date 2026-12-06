@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.sleep.sleep SECONDS   wait for SECONDS (`sleep`).  The topic function has checked the number.
 #

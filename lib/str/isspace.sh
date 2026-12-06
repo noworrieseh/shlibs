@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str._utf8
 
 # str.isspace STRING   see isspace.  The sh file: Unicode white space counts too (see trim.sh).

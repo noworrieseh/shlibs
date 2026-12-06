@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # TCP connections and request/response exchanges over TCP (see DESIGN.md).  lib/deprecated/net/http/client builds on
 # these; net.tls.ext is the same exchange over an external TLS client.

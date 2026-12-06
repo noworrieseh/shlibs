@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Callers use the topic functions (ext.fs.remove, ext.text.groups, ext.tcp.connect, ...), never a tool library's
 # function (ext.tool.rm.remove, ext.tool.perl.dump, ext.tool.nc.connect, ...).  A tool library is a directory of
 # lib/ext/tool with an avail file.  Only lib/ext itself, where the topic functions live, calls them.

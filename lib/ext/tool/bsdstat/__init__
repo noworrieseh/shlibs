@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.bsdstat: stat with BSD formats (stat -f): macOS, FreeBSD.
 #
 #   ext.tool.bsdstat.avail               status 0 when bsdstat is available

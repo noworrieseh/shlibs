@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
 
 # ext.tool.perl.parse YEAR MONTH DAY HOUR MINUTE SECOND UTC [OUTVAR]   epoch seconds for those fields, from

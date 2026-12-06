@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Cryptographic primitives on byte arrays (lib/data/bytes), from bashcurl's bash_crypto.sh (see
 # DESIGN.md): pure bash in bash 4.3+; the bash 3.2 and sh defaults are full portable pure-shell ports,

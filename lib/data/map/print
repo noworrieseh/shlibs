@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.print NAME [OUTVAR]   the map NAME as text, one key per line in the map's own order (the order
 # keys were added in bash 3 and sh; the shell's hash order in bash 4.3+ and zsh):

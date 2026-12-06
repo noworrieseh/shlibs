@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # var.set NAME VALUE   see set. zsh: ${(Pt)NAME} names NAME's type and flags ("scalar-readonly"), so a
 # read-only NAME returns 1 before the assignment. The assignment is eval "NAME=\$2", not

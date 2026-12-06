@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Run the shlibs unit tests in every configured shell.
 #
 #   test/run.sh [-o] [-D] [-s "SHELLS"] [-j JOBS] [-p SCALE] [-P] [-L MAX] [-v] [-x] [-l] [-X SELECTOR]... [SELECTOR...]

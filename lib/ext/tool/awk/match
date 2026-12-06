@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.awk.match IGNORECASE ERE TEXT OUTVAR   OUTVAR gets the text of the leftmost, longest match of the POSIX extended

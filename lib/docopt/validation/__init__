@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # docopt.validation: formats for the options and arguments of a docopt parse, registered by the
 # command and checked as it processes them (see DESIGN.md).
 

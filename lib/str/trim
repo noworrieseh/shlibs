@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.trim STRING [OUTVAR]   remove leading and trailing white space
 __str_trim() {

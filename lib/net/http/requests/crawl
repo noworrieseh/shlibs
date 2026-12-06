@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 shlibs.import data.array.local data.array.append data.array.iter data.array.next
 shlibs.import data.map.get data.map.set data.map.local data.map.undeclare net.http.crawl net.http.requests._core net.http.requests.session

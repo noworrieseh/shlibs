@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # fs.file.read for bash (and bash 3, zsh): see the default.  One `read -r -d ''` reads to the end of the
 # file (or the first NUL); its status is 1 at end of file, which is expected and ignored.

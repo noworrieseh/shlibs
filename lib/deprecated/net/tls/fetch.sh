@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.fs.remove ext.fs.move
 
 # See fetch.  POSIX sh (/bin/dash): net.tls.open, the request, every byte until the server closes,

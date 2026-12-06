@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order shlibs.isvarname
 shlibs.import ext.tool.perl.avail ext.tool.perl.monotonic ext.tool.python3.avail ext.tool.python3.monotonic
 

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # See open.  bash 4.1+: exec {var}<FILE lets the shell pick the descriptor.  An older bash runs the

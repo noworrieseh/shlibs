@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Colon-separated directory lists held in a variable: PATH, MANPATH, FPATH, LD_LIBRARY_PATH ...
 # (see DESIGN.md).

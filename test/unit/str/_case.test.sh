@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str._case
 
 test_lower_ascii() { __str_case lower 'HeLLo WORLD-Z'; assert_eq 'hello world-z' "$__str_case_r"; }

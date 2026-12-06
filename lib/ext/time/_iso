@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isint str.isdigit shlibs.isvarname shlibs.retvar
 
 # Internal helpers for the shlibs-owned time syntax used by ext.time.parse and ext.time.parse_iso.

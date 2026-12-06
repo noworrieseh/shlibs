@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # cmd.head for bash (and bash 3): the front end of the default file, with __cmd_head_one in builtins:
 # a read loop for lines, read -N for bytes, in the C locale so a byte is a byte.
 shlibs.base

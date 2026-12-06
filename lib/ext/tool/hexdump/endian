@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.hexdump.endian [OUTVAR]   little or big: `hexdump -e '1/2 "%04x"'` reads two bytes in native order, so

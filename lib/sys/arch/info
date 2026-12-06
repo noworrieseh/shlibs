@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # sys.arch.info                  load the read-only map SYS_ARCHINFO (lib/data/map), once
 # sys.arch.info KEY [OUTVAR]     one value, in OUTVAR or printed; KEY is name, bits, endian, distro or os

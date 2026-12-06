@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Script-level file operations (see DESIGN.md).  Commands such as head, tail, grep and stat are in
 # lib/cmd; path strings in lib/fs/path; binary content in `data.bytes`.

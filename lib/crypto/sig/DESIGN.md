@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/crypto/sig: signature verification
 
 Public-key signature checks on byte arrays (lib/data/bytes): what X.509 certificates and TLS 1.3 use.

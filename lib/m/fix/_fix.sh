@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.base
 
 # POSIX sh (/bin/dash): arithmetic produces -2^63 as a number and reads that number back from a

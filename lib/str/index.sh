@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str._utf8
 
 # str.index STRING SUB [OUTVAR]   see index.  The sh file: the position of the first SUB in characters

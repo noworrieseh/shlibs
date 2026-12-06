@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # See read.  zsh: the whole file in one read (zsh/mapfile, or one cat if the module is missing),

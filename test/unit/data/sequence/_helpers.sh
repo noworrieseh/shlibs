@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Helpers for the data.sequence tests (source it after the `# import:` lines).
 
 # walk SEQ   put the numbers of SEQ into W, each followed by a space, by walking a cursor over it

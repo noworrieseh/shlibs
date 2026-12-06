@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Benchmark: lib/data/map against the shell's own associative arrays.
 #
 #   test/run.sh -b map              all shells in test/shells.conf

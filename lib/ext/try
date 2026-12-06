@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.try FUNCTION "TOOL TOOL ..." ARGS...   run ext.tool.TOOL.FUNCTION ARGS for each TOOL in the list, in order, until one
 # answers: the one loop behind every topic function of lib/ext (ext.time, ext.bytes, ext.fs, ...).

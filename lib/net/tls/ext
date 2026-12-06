@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 shlibs.import net.tcp.deadline net.tcp.sleepsecs net.tcp.watchdog.start net.tcp.watchdog.stop str.isdigit
 shlibs.import ext.fs.remove

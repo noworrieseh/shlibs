@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # See readwords.  bash (3.2 to 5.x): up to 256 bytes with read -r -d '' -n in the C locale, no process.
 # read stops at a NUL, which it takes: the NUL is counted as a 0 and the read goes on.  The characters
 # become byte values with __data_bytes_codes (data.bytes._common) into a local array, joined once.

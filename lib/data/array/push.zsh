@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # data.array.push NAME VALUE...   zsh: ksh_arrays gives the 0-based subscripts the reverse loop

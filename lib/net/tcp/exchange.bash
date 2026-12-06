@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See exchange.  bash: /dev/tcp.  Without time limits the exchange runs here; with them, a coproc
 # worker does it and writes CONNECTED, then DONE (or an error marker), which are read with read -t:

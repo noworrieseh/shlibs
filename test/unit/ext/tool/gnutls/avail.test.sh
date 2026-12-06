@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.gnutls.avail
 
 test_found_when_gnutls_cli_is_on_path() {

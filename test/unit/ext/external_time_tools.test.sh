@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # All external tool access for time goes through lib/ext (see time.md, "Objective"): no file in lib
 # outside lib/ext starts date, perl or python3 as a command.  The allow-list below is empty; a file
 # that must start one of them for a time is added to it with a reason, and the second test fails when

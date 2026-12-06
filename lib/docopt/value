@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # docopt.value [--var VAR] KEY [OUTVAR]   the value the last docopt.parse gave KEY in the DOCOPT map
 # (in VAR, for a docopt.parse --var VAR; the default name is the setting docopt.var, see

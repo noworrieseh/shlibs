@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.bytes.copyrun
 
 # ext.tool.python3.copy COUNT GOTVAR   one read of at most COUNT bytes from standard input (the caller redirects it:

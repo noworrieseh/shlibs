@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.map.ismap data.map.get
 
 # net.tls.check.pending CHECKS   status 0 when a background check of CHECKS (net.tls.check.start -b)

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray data.array.global
 shlibs.import data.array.append data.array.length data.array.get
 shlibs.import data.array.clear

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # m._nat: natural numbers of any size as decimal digit strings (lib/m internals; every shell)
 #
 # A natural is a string of decimal digits with no leading zero ("0" is zero).  Each helper stores

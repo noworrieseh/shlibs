@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.find.paths DIR TYPE NAME NULL   print the paths below DIR, at any depth, with no raw find expression
 # exposed to the caller.  TYPE is empty or f, d or l; NAME is empty or a find -name glob; NULL is -0 for

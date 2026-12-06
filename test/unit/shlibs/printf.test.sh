@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: shlibs.printf
 
 # p EXPECTED FORMAT [ARG...]: shlibs.printf into a variable must give EXPECTED (with status 0)

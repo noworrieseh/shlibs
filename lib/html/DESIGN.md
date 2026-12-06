@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/html: what a crawler needs from HTML
 
 Not an HTML parser: just enough to find a page's links, for `net.http.crawl` (wget's `-r` and `--mirror`).

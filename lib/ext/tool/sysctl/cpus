@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.sysctl.cpus OUTVAR   OUTVAR gets `sysctl -n hw.ncpu` (BSD and macOS).

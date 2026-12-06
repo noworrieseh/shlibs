@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.keys NAME [OUTVAR]   the keys, in OUTVAR (a data.array) or printed one per line.
 # OUTVAR must already be an array (data.array.local / data.array.global): data.map.keys fills it,

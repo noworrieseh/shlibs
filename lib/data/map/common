@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Portable default: associative arrays emulated with ordinary variables.  No arrays, [[ ]], ${!x} or
 # printf -v, so it runs in dash, ksh, bash 3 and every other shell alike.

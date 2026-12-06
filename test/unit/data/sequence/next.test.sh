@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: data.sequence
 . "$TEST_ROOT/test/unit/data/sequence/_helpers.sh"
 

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit shlibs.optiondisable shlibs.optiondone
 
 # See closefrom.  bash (3.2 on) names any descriptor before >&-, so every number from FD up is closed:

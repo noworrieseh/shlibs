@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: net.http.client.crawl
 # import: fs.file.mtime
 . "$TEST_ROOT/test/support/net.sh"

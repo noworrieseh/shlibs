@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.python3.fscopy [-p] SOURCE DEST   what `cp [-p] -- SOURCE DEST` does for a plain file: DEST is made with SOURCE's permission bits (less the
 # umask) or truncated, the bytes are copied, into DEST when that is a directory.  With -p the permission bits, the times

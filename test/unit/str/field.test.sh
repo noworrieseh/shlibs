@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.field
 
 test_fields() { assert_out a "str.field a,b,c , 1"; assert_out b "str.field a,b,c , 2"; assert_out c "str.field a,b,c , 3"; }

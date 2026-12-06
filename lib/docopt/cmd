@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # docopt as a command, compatible with the docopts program: parses ARGV against docopt
 # usage text and prints shell code for the result.  All parsing is done by lib/docopt/parse;
 # this file only handles running it as a command: its own options, version text, reading the

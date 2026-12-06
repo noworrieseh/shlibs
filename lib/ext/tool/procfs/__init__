@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.procfs: the /proc file system, read by the shell itself.
 #
 #   ext.tool.procfs.avail          status 0 when procfs is available

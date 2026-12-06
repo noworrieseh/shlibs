@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # net.http.redirect.method [-c] CODE METHOD OUTVAR   when CODE is a redirect (301, 302, 303, 307, 308),

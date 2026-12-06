@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.text: text work answered by whichever external tool is installed.  Each tool has its own library (ext.tool.sed,
 # ext.tool.awk, ext.tool.tr, ext.tool.sort, ext.tool.expr, ext.tool.perl, ext.tool.python3) with an avail check and the same function names; the functions
 # below check their arguments, validate the order from a setting per function (ext.text.groups, ext.text.sort, ...;

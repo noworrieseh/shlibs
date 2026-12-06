@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: crypto.sig.rsa_pkcs1
 # import: data.bytes.fromhex
 # import: data.array

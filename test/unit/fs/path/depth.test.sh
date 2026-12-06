@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: fs.path.depth
 
 check() { fs.path.depth "$1" r; assert_eq "$2" "$r" "depth $1"; }

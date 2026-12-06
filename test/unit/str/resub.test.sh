@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.resub
 
 test_replaces_every_match() { assert_out "a-b-c" "str.resub 'a1b22c' '[0-9]+' -"; }

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # log.configure NAME [ENTRY...]   replace logger NAME's levels and rules with ENTRY... (none: the
 # default, warn), stderr included: `log.configure stderr info net.tls=debug`.  SHLIBS_LOG is written

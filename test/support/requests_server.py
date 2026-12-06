@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 """The HTTP server of the lib/net/http/requests tests: test/support/http_server.py's handler with keep-alive
 on for plain HTTP as well (requests reuses connections), and a few more paths:
 

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import json._common
 
 # json.lasterror [OUTVAR]   the message of the last json.* failure that logged one ("invalid JSON:

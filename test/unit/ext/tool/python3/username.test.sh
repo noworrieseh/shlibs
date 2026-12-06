@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.python3.username
 
 _have() { command -v python3 >/dev/null 2>&1 && command -v id >/dev/null 2>&1; }

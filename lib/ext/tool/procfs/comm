@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.procfs.comm PID OUTVAR   OUTVAR gets the command name in /proc/PID/comm, read by the shell itself (no process), without

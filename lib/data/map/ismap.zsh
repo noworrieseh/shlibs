@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See ismap (NAME...: every NAME must be a map).  zsh: the (t) type flag is "association",
 # "association-local" ..., no process.

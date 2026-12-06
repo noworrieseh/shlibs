@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Connections through a helper program between two FIFOs (see DESIGN.md): net.tcp.helper.open, alive,
 # close.
 

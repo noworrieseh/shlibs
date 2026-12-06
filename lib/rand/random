@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # rand.random [[MIN] MAX] [OUTVAR]   a uniform pseudo-random integer from MIN to MAX, both included
 #

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 shlibs.import data.array.local data.array.get net.tcp.send net.tcp.recv shlibs.printf
 

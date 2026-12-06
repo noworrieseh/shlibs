@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.python3.cat [-x] FILE...   what `cat -- FILE...` does: the bytes of each FILE in turn (`-` is standard input), the files that can be read
 # still printed when one cannot.  With -x this REPLACES the calling (sub)shell with the python3 (see ext.fs.cat).  The

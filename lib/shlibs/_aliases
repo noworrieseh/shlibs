@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # shlibs._aliases: names a library declares in a table rather than in files (internals of the loader)
 #
 # A library directory may hold a table, __aliases__ (lib/m/__aliases__), of public names that have no file

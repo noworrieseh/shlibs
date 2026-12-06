@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import io.fd.open io.fd.close io.fd.copyall
 
 # fs.file.copyout FILE   the bytes of FILE on standard output, exactly, NUL bytes included; the caller

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: net.tcp.sleepsecs
 
 test_fractions_where_sleep_takes_them() {

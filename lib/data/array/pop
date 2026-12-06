@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.shift
 
 # data.array.pop NAME [OUTVAR]   the stack counterpart of data.array.push: remove element 0 and

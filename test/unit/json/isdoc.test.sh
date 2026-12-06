@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: json
 
 teardown() { json.free D 2>/dev/null; json.free R 2>/dev/null; unset X R; }

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.bsdstat.avail
 
 test_agrees_with_what_stat_takes() {

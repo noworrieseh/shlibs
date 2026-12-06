@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import version._common
 
 # version.minor VERSION [OUTVAR]   the second number of VERSION, without leading zeros, 0 when VERSION

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # lib/m: one math library: exact decimals (m.*), integers of any size (m.int.*), fixed-width
 # integers (m.fix.*) and IEEE binary floats (m.float.*).  See lib/m/DESIGN.md.
 

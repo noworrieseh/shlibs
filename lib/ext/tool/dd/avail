@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.dd.avail   status 0 when the external dd command can be found on PATH, 1 when it cannot.  Prints
 # nothing.  `command -v` is a builtin in every supported shell, so this starts no process.

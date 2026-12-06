@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: net.tls.ext
 # import: time.now
 . "$TEST_ROOT/test/support/certs.sh"

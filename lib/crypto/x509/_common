@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.local data.array.isarray data.array.global
 
 # module state: data.array arrays made once, when the module is loaded (only data.array.global and

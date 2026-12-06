@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.python3.lt A B   status 0 when A sorts before B in byte order, 3 when it does not, 1 when python3 is missing,
 # 2 when python3 fails (neither answer).

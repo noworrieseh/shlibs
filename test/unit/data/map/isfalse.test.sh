@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: data.map
 
 setup() { data.map.declare T; data.map.set T a false; data.map.set T b true; data.map.set T e ""; data.map.set T c ' false'; data.map.set T u 'FALSE'; }

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.fix._fix
 
 # m.fix.toword TYPE X [OUTVAR]   X as text that shell arithmetic reads back as the same 64 bits in

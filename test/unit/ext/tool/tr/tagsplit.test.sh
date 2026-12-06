@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.tr.tagsplit
 
 test_each_tag_starts_a_line_and_cr_is_dropped() {

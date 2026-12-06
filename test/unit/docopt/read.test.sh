@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: docopt
 
 test_extracts_the_usage_block_from_comments() {

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.declare NAME   the old name of data.map.global, kept for now: the same function.
 shlibs.import data.map.global

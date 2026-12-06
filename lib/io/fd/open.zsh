@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # See open.  zsh: exec {var}<FILE (a number above 9 before < or > is read as a command name).

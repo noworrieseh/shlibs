@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/validate: validators for common data types
 
 Predicates for values that arrive as text: network addresses, names, identifiers and scalar

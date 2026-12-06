@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: m.int.powmod
 . "$TEST_ROOT/test/unit/m/_helpers.sh"
 

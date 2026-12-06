@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: fs.file.cleanup
 
 # Each case runs a small script in a new shell of the kind under test, because cleanup happens when

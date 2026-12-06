@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tls.watch
 
 test_status_2_and_no_exec_for_bad_arguments() {

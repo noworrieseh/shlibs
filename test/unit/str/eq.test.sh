@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.eq
 
 test_equal() { assert_ok "str.eq abc abc"; }

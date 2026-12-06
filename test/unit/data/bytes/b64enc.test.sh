@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: data.bytes.b64enc
 # import: data.bytes.fromstr
 # import: data.bytes.read

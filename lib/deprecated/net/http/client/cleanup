@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.fs.remove
 
 # net.http.client.cleanup   remove the body file of the last net.http.client.fetch (HTTP_BODY) and empty HTTP_BODY.  Call it

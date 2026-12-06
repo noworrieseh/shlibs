@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import time.format str.isdigit
 
 # time.dayofyear EPOCH [OUTVAR]   local day of year, 1 to 366, in OUTVAR or printed.

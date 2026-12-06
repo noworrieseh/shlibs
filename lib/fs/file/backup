@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import time.now
 shlibs.import time.format
 shlibs.import ext.fs.copy

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isint
 
 # time.between EPOCH START END   status 0 when START <= EPOCH <= END, 1 otherwise.

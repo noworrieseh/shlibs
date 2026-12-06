@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order
 shlibs.import ext.tool.touch.avail ext.tool.touch.touch
 shlibs.import ext.tool.perl.avail ext.tool.perl.touch

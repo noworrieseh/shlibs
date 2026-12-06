@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See gcmseal for the contract.  zsh: the pure code of gcmseal.bash.  The reduction table, the
 # generator of the GHASH expressions (__crypto_aead_gcm_init), and the wrappers that only pass names

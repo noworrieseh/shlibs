@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # (not a test) helpers for the crypto tests.
 #   pure_crypto             status 0 in the shells with the pure-shell crypto (lib/crypto and
 #                           lib/crypto/x509): bash 3.2 and 4.3+ (.bash files and defaults), zsh (.zsh

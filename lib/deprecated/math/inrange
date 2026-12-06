@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import math._common
 
 # math.inrange X MIN MAX   status 0 when MIN <= X <= MAX, 1 when X is outside,

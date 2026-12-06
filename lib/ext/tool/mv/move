@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.mv.move SOURCE DEST   `mv -f -- SOURCE DEST`: a rename(2) when both are on one file system.  The topic function has checked
 # the arguments.

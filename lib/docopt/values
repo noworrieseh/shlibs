@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # docopt.values [--var VAR] KEY ARRAYVAR
 #
 # Fill ARRAYVAR (an existing data.array) with the values of KEY from the last docopt.parse (from

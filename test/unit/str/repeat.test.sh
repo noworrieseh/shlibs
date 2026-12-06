@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.repeat
 
 test_repeat() { assert_out "ababab" "str.repeat ab 3"; assert_out "" "str.repeat ab 0"; assert_out "x" "str.repeat x 1"; }

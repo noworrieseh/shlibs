@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # zsh: the zsh/datetime module's $epochtime (seconds, nanoseconds) needs no process.
 zmodload -F zsh/datetime p:epochtime 2>/dev/null

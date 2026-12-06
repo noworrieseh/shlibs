@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # lib/shlibs/_option: what shlibs.optionenable and shlibs.optiondisable share (see DESIGN.md).  No
 # public function.

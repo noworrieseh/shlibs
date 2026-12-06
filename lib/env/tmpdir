@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # env.tmpdir [OUTVAR]   the directory for temporary files: $TMPDIR when it is a writable directory
 # (its trailing slash dropped: macOS gives /var/folders/.../T/), else /tmp.

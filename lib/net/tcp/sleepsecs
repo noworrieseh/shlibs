@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.proc.sleep
 
 # net.tcp.sleepsecs SECONDS [OUTVAR]   SECONDS (a decimal: 2, 0.25) as an operand this system's sleep

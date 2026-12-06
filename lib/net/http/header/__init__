@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # HTTP header fields (see DESIGN.md): header lines, and header maps keyed by the lower-case name.
 
 shlibs.log "Entered"

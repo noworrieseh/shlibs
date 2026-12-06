@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit
 
 # See copy.  zsh: read -k COUNT takes that many characters (bytes in the C locale), NULs included,

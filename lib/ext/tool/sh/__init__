@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.sh: scripts run by the external sh command (these EXEC: the calling subshell becomes the sh).
 #
 #   ext.tool.sh.avail          status 0 when sh is available

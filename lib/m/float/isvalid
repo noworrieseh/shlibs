@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.float._flt
 
 # m.float.isvalid FMT X   status 0 when X is a value m.float reads for FMT (a decimal, a hex-float,

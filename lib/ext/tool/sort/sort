@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.sort.sort   filter: the lines on standard input in byte order (LC_ALL=C), on standard output.
 #

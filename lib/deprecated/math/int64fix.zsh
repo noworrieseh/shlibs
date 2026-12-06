@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See int64fix.  zsh: one substitution over every element, matching whole elements only, assigned
 # back with ${(PA)NAME::=...} (set -A would take a leading "-" for an option).

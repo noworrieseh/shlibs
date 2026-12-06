@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.squote STRING [OUTVAR] (see squote).  bash (3.2 on; squote.zsh sources this file): one
 # ${1//\'/...} instead of the default's loop, which scans the rest of the string again at every quote

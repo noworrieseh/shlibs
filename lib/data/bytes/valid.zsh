@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See valid.  zsh: one expansion tests every element at once: ${A:#PATTERN} drops the elements that
 # match PATTERN, the numbers 0 to 255 written without leading zeros, so A is a byte array when

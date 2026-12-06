@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # sys.arch.bits [OUTVAR]   word size of the machine: 64, 32, or unknown; in OUTVAR or printed.
 # Status 0; 1 for "unknown"; 2 for a bad OUTVAR name.

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.kenv: system information from the kenv command (FreeBSD).
 #
 #   ext.tool.kenv.avail                  status 0 when kenv is available

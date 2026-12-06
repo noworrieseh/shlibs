@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # crypto.aead.gcmseal KEY IV AAD PT OUT TAG   AES-128-GCM encryption

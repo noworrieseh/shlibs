@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # var.set NAME VALUE   assign VALUE to the variable NAME, in the caller's scope (so a local of the
 # calling function is assigned, as with a plain NAME=VALUE).

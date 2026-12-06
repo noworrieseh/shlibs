@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.isupper STRING   status 0 when STRING has at least one upper-case letter and no lower-case
 # ones (Python's str.isupper: "ABC-1" is upper case, "123" is not), 1 when it does not, 2 unless

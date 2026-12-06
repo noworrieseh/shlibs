@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Indexed arrays (data.array.*), used only through these functions so that the same code runs in every shell
 # (in bash and zsh an array is an ordinary array, in POSIX sh it is emulated).  Arrays are

@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/str: string functions
 
 Functions that produce a string take an optional last argument, OUTVAR: the result is stored there,

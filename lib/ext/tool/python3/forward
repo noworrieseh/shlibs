@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import fs.file.mktemp
 
 # ext.tool.python3.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR   start a python3 relay that listens on

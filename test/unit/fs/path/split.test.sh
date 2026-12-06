@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: fs.path.split
 
 check() { fs.path.split "$1" d b; assert_eq "$2|$3" "$d|$b" "split $1"; }

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.local str.isdigit
 
 # See ready.  zsh: zselect, from the zsh/zselect module; its result array is a data.array array that

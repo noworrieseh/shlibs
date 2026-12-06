@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.fix._conv
 
 # m.fix.from TYPE X [OUTVAR]   X checked against the type: X itself, in canonical form, when it is in

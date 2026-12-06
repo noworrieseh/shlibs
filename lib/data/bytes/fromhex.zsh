@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # See fromhex.  zsh: as fromhex.bash (256-digit pieces, eight bytes per step), but each step reads two

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # lib/json/_store (see the default file for the functions).  zsh: a whole document is one data.map,
 # DOC__js, with these keys:
 #   ID#      the number of keys of object ID, or the length of array ID

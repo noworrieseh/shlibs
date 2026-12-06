@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar shlibs.isvarname ext.tool.openssl.args
 
 # ext.tool.openssl.connect OUTVAR [-k] [-C CAFILE] [-x PROXY] HOST PORT   OUTVAR gets the command that opens a kept TLS connection to

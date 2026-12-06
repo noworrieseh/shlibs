@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import crypto.x509._common data.map.ismap data.map.get
 
 # crypto.x509.hostmatch MAP HOST   status 0 when HOST is one of the names of the certificate parsed into

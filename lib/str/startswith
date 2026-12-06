@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.startswith STRING PREFIX   status 0 when STRING starts with the literal text PREFIX (an empty
 # PREFIX always does), 1 when it does not, 2 unless given exactly two arguments.

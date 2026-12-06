@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # See rematch.  zsh: $MATCH is the match and $match the groups.  An invalid regex makes [[ =~ ]]

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # data.array.shift NAME [OUTVAR]   remove the first element and put it in OUTVAR (or print it);

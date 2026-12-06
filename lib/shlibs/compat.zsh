@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # zsh: arrays are 1-based and $arr is every element; unquoted scalars are not split.
 # emulate -L also resets any options the caller changed, and everything is restored

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.array.local NAME...   make each NAME an empty array local to the function that runs it, the same way
 # in every shell: write `data.array.local A` where you would write `local A`, inside a function, then fill

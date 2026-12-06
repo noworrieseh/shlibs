@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # __json_refill RESTVAR MIDVAR BUFVAR MOREVAR TMP   the parser reads its text through a window: RESTVAR
 # is the part being parsed, the rest of the text waits in MIDVAR and BUFVAR (how is up to each file).
 # Each call moves the next piece to the end of RESTVAR, and sets MOREVAR to 1 when some text is

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.tool.od.dump
 
 # ext.tool.od.random COUNT [OUTVAR]   COUNT random bytes from /dev/urandom as decimal numbers, as ext.tool.od.dump

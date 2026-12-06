@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.map data.array.local str.isdigit
 
 # io.each READER HANDLE COUNT CALLBACK [ARG...]   read a source a chunk at a time and hand each chunk

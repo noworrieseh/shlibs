@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.python3.exists PID   status 0 when a process with this id exists, whoever owns it: os.kill(PID, 0) either succeeds or is
 # refused with a permission error.  The topic function has checked PID.

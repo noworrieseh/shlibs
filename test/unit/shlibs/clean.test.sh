@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: shlibs.clean
 
 # This deletes a whole library: every test works in a throwaway one under $TEST_DIR and checks that it

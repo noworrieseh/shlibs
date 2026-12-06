@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.ioreg
 
 # _stub_ioreg_lines LINES...: an executable $TEST_DIR/bin/ioreg that prints each LINE on its own line.

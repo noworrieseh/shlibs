@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/data/array: indexed arrays
 
 Portable code never touches an array directly (`${a[i]}`, `a=(...)`, `a+=(...)`): it goes through

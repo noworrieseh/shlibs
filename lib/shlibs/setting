@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # shlibs.setting KEY DEFAULT [DESCRIPTION]   declare a setting: a default that a module's functions
 # use and that a script can change once instead of passing an option on every call.  A module calls

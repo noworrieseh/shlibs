@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Same FORMAT parser as the default, plus the zsh version of the checked printf.
 shlibs.import data.bytes.valid

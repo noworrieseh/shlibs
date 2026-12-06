@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.tool.gnutls.add ext.tcp.avail
 
 shlibs.setting ext.tcp.forward 'socat ncat python3' 'the local relay order: any subset or permutation of socat, ncat and python3'

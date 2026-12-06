@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # log.register LABEL FUNCTION   register a logger type: FUNCTION writes the lines of every logger whose
 # target is LABEL or LABEL:ARGUMENT, called as `FUNCTION ARGUMENT LINE` (ARGUMENT decoded, empty for a

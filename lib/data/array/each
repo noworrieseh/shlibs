@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.array.each NAME FUNC [ARG...]   call FUNC once for each element of the array NAME, in index order:
 #

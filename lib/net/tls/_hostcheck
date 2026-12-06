@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.local
 shlibs.import data.bytes.b64dec data.array.slice data.map.ismap data.map.global crypto.asn1.der_read
 shlibs.import crypto.x509.parse crypto.x509.hostmatch

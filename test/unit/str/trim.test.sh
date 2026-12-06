@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.trim
 
 test_trims_both_ends() { assert_out "a b" "str.trim '   a b  '"; }

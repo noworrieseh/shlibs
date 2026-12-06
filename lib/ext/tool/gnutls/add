@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.squote
 
 # __ext_tool_gnutls_add WORD   append WORD, in single quotes, to __ext_tool_gnutls_a.  Not a public function: the

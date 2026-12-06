@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: crypto.hash.md5.str
 # import: crypto.hash.md5.bytes
 # import: data.bytes.fromhex

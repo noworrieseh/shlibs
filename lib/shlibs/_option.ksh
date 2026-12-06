@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.base
 
 # __shlibs_option_push ON OPT... (see _option): the default, which reads the options that have a letter

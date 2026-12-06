@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.isupper
 
 test_upper() { assert_ok "str.isupper ABC"; assert_ok "str.isupper 'ABC-1 X'"; }

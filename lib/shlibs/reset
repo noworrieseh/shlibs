@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.setting
 
 # shlibs.reset KEY   put a setting (see shlibs.setting) back to the default its module declared.

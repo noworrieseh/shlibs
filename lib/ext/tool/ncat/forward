@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import fs.file.mktemp rand.random str.quote
 
 # ext.tool.ncat.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR   start

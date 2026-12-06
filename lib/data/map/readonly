@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.readonly NAME   make the map NAME read-only for the rest of the shell's life: data.map.get, data.map.has,
 # data.map.keys and data.map.values still work; data.map.set, data.map.delete, data.map.clear and data.map.undeclare return 1 and

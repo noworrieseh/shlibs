@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray data.array._int
 
 # data.array.insert_at NAME INDEX VALUE...   insert the VALUEs, in the order given, before the element

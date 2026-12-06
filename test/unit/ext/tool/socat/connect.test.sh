@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.socat.connect
 
 # socat is a stub in $TEST_DIR/bin while the function runs (it is only looked up, never started), so the

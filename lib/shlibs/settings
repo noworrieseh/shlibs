@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.setting
 
 # shlibs.settings [LIB]   list the declared settings (see shlibs.setting), in the order they were

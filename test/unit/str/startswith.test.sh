@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.startswith
 
 test_prefix() { assert_ok "str.startswith hello he"; assert_fails "str.startswith hello lo"; }

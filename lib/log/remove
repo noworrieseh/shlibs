@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # log.remove NAME   remove logger NAME: SHLIBS_LOG is written again without it (in the form
 # __log_render describes; entries that were wrong are dropped).  The stderr logger cannot be removed:

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m._dec
 
 # m.div A B [OUTVAR]   A / B, rounded to m.digits significant digits (default 16), half to

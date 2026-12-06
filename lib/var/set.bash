@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # var.set NAME VALUE   see set. bash 4.3+: printf -v assigns (no eval). From bash 4.4, ${ref@a} on a
 # nameref shows NAME's attributes, so a read-only NAME returns 1 before the assignment: bash 5's own

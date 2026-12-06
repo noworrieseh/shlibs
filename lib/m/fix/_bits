@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.fix._expr
 
 # m.fix._bits: __m_fix_bit OP TYPE A [B] [OUTVAR], the bitwise operations of m.fix (internals).

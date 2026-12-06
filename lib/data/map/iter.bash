@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.iter NAME ITER   start a cursor ITER over the map NAME: read it with data.map.next.
 # bash 4.3+: an older bash runs the portable default instead (see iter).

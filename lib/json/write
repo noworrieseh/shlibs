@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import json._dump
 shlibs.import json.isdoc
 shlibs.import fs.file.write

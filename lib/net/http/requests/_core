@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 shlibs.import data.map data.map.iter data.map.next data.map.iterfree str.upper str.lower str.base64enc fs.file.copyout fs.file.size fs.file.tmpdir io.fd.open io.fd.close
 shlibs.import net.tcp.deadline net.tcp.watchdog.start net.tcp.watchdog.stop net.tls.available net.tls.cabundle

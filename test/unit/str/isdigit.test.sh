@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.isdigit
 
 test_digits() { assert_ok "str.isdigit 0123456789"; }

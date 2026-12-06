@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit
 
 # See closefrom.  zsh reads `exec 10>&-` as a command named 10 (the exec fails and a subshell would end

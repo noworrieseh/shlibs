@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit ext.time.format
 
 # bash: printf's %(FORMAT)T formats the time without a process.

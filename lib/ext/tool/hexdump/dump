@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.hexdump.dump FILE OFFSET LIMIT [OUTVAR]   the same as ext.tool.od.dump with hexdump(1): `hexdump -v -e '1/1 "%u "'`

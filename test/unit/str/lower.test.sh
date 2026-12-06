@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.lower
 
 test_lowercases() { assert_out "hello world" "str.lower 'HeLLo WORLD'"; }

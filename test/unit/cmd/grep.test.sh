@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: cmd.grep
 . "$TEST_ROOT/test/unit/cmd/_file_fixtures.sh"
 

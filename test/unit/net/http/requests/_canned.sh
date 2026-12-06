@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # (not a test) canned: a response map r as net.http.requests makes it, without a server
 canned() { # STATUS REASON [HEADERS] [BODY]
     data.map.global r 2>/dev/null || data.map.clear r

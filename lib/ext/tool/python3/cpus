@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
 # ext.tool.python3.cpus OUTVAR   OUTVAR gets os.sysconf("SC_NPROCESSORS_ONLN"), the same as `getconf _NPROCESSORS_ONLN`.

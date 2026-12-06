@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.sleep: the external sleep command.
 #
 #   ext.tool.sleep.avail          status 0 when sleep is available

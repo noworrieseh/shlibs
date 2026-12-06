@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.isvarname shlibs.retvar
 
 # ext.tool.python3.file_info [-L] FILE OUTVAR   OUTVAR gets every field of FILE as one line of sixteen words, from

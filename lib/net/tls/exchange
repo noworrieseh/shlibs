@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import net.tls.session
 
 # net.tls.exchange REQUEST_FILE RESPONSE_FILE [HEAD]   send the HTTP request in REQUEST_FILE on the open

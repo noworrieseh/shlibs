@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import cmd._helpers
 
 # See wc.  bash: the input is read in pieces split at NUL bytes (read -r -d '', normally the whole

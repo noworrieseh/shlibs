@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.fs.remove
 # cmd.shlibs [OPTIONS] COMMAND   the shlibs tool: the command line of the shlibs script (list, info,
 # add, remove, help, clean, export), parsed with docopt from the usage in the script's header.  The shlibs

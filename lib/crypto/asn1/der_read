@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Portable default, run by dash (bash runs der_read.bash, zsh der_read.zsh): the byte array is a
 # data.array.* proxy; read it in place.  The output variables are assigned only after the whole

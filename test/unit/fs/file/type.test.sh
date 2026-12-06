@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: fs.file.type
 
 check() { fs.file.type "$1" r; assert_eq "$2" "$r" "type $1"; }

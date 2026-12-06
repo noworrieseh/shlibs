@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
 # See aes for the contract.  zsh: the pure code of aes.bash.  The S-box text, the round constants,

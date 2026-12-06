@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.perl.lt A B   status 0 when A sorts before B in byte order, 3 when it does not, 1 when perl is missing, 2 when
 # perl fails (neither answer).

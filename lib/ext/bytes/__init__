@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.bytes: bytes as decimal numbers, answered by whichever external tool is installed.  Each tool has its
 # own library (ext.tool.od, ext.tool.hexdump, ext.tool.dd, ext.tool.perl, ext.tool.python3) with an avail check and the same
 # function names; ext.bytes checks the arguments, validates the order from a setting per function

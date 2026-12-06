@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.ieq
 
 test_equal_ignoring_case() { assert_ok "str.ieq Hello hELLO"; assert_ok "str.ieq abc abc"; assert_ok "str.ieq '' ''"; }

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.cp.fscopy [-p|-a] SOURCE DEST   `cp [-p|-a] -- SOURCE DEST`.  The topic function has checked the arguments.
 #

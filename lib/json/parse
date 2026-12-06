@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import json._parse
 
 # json.parse NAME TEXT   read the JSON text TEXT (RFC 8259: one value of any type, with white space

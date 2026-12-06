@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.rmdir.rmdir
 
 test_removes_an_empty_directory_and_not_a_full_one() {

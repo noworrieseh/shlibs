@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.gnutls: the external gnutls-cli command as a TLS client.  The option logic of a verified connection
 # (host-name check, CA file, HTTP proxy through ext.tcp.forward) is here; callers use the topic
 # ext.tls, which tries its first configured client and this library when that client cannot answer.

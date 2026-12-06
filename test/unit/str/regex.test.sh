@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.regex
 
 test_prints_the_first_group() { assert_out "123" "str.regex abc123 '([0-9]+)'"; }

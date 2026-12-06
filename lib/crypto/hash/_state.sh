@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See _state.  sh: the text check only (the default's is not POSIX sh as a file: its loader uses
 # arrays); crypto.hash._stream splits the words into positional parameters and checks the counts.

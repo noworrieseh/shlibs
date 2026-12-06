@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tcp: TCP connections through whichever tool is installed.  Each tool has its own library with avail
 # and a function; the settings ext.tcp.connect, ext.tcp.connect_h and ext.tcp.forward
 # (SHLIBS_CFG_ext_tcp_connect, _connect_h and _forward) are the whole tool lists.  There is no -T option.

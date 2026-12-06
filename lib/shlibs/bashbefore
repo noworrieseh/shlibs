@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # shlibs.bashbefore MAJOR [MINOR]   status 0 when the shell is bash older than MAJOR.MINOR (MINOR
 # defaults to 0), 1 otherwise (a newer bash, or not bash at all).  A .bash file whose code needs a

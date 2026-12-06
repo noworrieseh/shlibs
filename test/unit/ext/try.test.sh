@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.try
 # import: ext.tool.date.format
 # import: ext.tool.perl.format

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: cmd._helpers
 
 t() { __cmd_takevar "$@"; r=$?; printf '%s|%s|%s' "$r" "$__cmd_var" "$__cmd_shift"; }

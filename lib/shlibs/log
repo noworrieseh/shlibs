@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # shlibs.log MESSAGE...   a debug message, the tracing every library writes: log.debug MESSAGE...
 # (lib/log/DESIGN.md).  Silent unless SHLIBS_LOG enables debug for the caller (or SHLIBS_DEBUG is set

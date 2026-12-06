@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.fix._fix
 
 # m.fix.fromword TYPE WORD [OUTVAR]   the value of TYPE whose bits a shell arithmetic word holds: WORD

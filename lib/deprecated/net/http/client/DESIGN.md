@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/deprecated/net/http/client: the curl-style HTTP/1.1 client (deprecated)
 
 This library moved from `lib/net/http/client` to `lib/deprecated/net/http/client`. Its public names stay

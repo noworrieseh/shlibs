@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # lib/json/_parse: the JSON reader shared by json.parse, json.read and json.set (see DESIGN.md).
 
 shlibs.import json._common

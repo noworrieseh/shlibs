@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Internal helper of str.lower and str.upper (not a public function): case conversion of ASCII
 # letters in shell code, so the portable default (sh, bash 3.2) runs no process for ASCII text.

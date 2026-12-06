@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.proc: processes, started and watched by external tools (sleep, ps, sh).  The lib files never start these
 # themselves, so one place knows how a system's sleep takes fractions and what ps prints.  Each function checks its

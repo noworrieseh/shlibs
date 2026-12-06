@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.strip
 
 test_removes_first_occurrence_only() { assert_out "ab-c" "str.strip a-b-c -"; }

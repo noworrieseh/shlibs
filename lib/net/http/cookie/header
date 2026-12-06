@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.map.iter data.map.next data.map.iterfree data.map.delete shlibs.printf
 shlibs.printf __net_http_cookie_tab '\t'
 shlibs.import str.lower time.seconds shlibs.retvar

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # (not a test) shared fixtures, copied into each test's scratch directory
 make_fixtures() {
     seq 1 25 > nl.txt

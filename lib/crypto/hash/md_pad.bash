@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray str.isdigit
 
 # See md_pad for the contract.  bash 4.3+: namerefs and native arrays.

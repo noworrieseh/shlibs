@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order
 shlibs.import ext.tool.sh.avail ext.tool.sh.watchdog
 

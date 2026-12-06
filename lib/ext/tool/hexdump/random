@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.tool.hexdump.dump
 
 # ext.tool.hexdump.random COUNT [OUTVAR]   COUNT random bytes from /dev/urandom as ext.tool.hexdump.dump prints them.

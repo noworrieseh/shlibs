@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.mkfifo.mkfifo
 
 test_makes_a_fifo_and_an_existing_one_is_3() {

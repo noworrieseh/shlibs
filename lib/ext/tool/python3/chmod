@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.python3.chmod MODE FILE...   what `chmod -- MODE FILE...` does for an octal MODE of one to four digits: every FILE (a symbolic link is
 # followed) gets exactly those permission bits.  The topic function has checked MODE.

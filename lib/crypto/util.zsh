@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Internal (zsh): helpers for the zsh crypto modules.  __crypto_zchunk, for the generated arithmetic of
 # the hash, cipher, aead and kx files, and the porter that makes the zsh files of crypto.asn1,

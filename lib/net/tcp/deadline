@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 shlibs.import time.now net.tcp.sleepsecs net.tcp.watchdog.start net.tcp.watchdog.stop
 shlibs.import fs.file.tmpdir ext.fs.remove

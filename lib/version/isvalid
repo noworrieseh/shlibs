@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import version._common
 
 # version.isvalid VERSION   status 0 if VERSION is a version number shlibs can compare, 1 if not;

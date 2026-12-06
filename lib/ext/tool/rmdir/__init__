@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.rmdir: the external rmdir command.
 #
 #   ext.tool.rmdir.avail          status 0 when rmdir is available

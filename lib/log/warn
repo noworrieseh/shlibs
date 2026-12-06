@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # log.warn MESSAGE...   a warning: something is wrong but the caller carries on
 # Prints "WARN caller: MESSAGE" on stderr when SHLIBS_LOG enables warn for the caller (see DESIGN.md).

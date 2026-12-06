@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: io.fd.copyall
 # import: io.fd.copy
 # import: io.fd.open

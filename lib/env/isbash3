@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # env.isbash3   status 0 when the shell is bash older than 4.3 (no namerefs, no associative arrays
 # ...): the versions whose .bash files hand over to the portable default (shlibs.bashbefore 4 3).

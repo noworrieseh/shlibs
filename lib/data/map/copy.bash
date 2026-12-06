@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.copy SRC DST (see copy).  bash 4.3+: key by key through namerefs.
 # Written for bash 4.3+: an older bash runs the portable default instead.

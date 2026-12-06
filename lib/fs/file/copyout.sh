@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.fs.cat
 
 # See copyout.  sh (dash): one ext.fs.cat on FILE itself, not on a descriptor.  The default's io.fd.open

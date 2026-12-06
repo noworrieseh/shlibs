@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: data.map
 
 setup() { data.map.declare T; data.map.set T color blue; data.map.set T qty 5; }

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar ext.text.ereguard
 
 # ext.tool.python3.match IGNORECASE ERE TEXT OUTVAR   OUTVAR gets the text of the leftmost match of ERE in TEXT; IGNORECASE is

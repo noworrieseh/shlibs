@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/ext: external tools and the APIs over them
 
 `lib/ext/tool/` holds the libraries that call a program outside the shell (`date`, `perl`, `python3`, `nc`,

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit shlibs.optiondisable shlibs.optiondone
 
 # io.fd.closefrom FD   close every descriptor from FD up that this shell has open, as closefrom(2) does.

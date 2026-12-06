@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/docopt/validation: formats for a docopt parse's values
 
 A command registers a format for each option or argument it wants checked, then checks each one as it

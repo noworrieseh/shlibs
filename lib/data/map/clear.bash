@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.clear NAME... (see clear).  bash 4.3+ (clear.zsh sources this file): assigning () empties a
 # whole associative array at once.  Every NAME is checked before any is cleared.

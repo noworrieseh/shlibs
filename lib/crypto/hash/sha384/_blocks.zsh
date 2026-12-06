@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # See _blocks.  zsh: pure zsh, sharing the round constants of the default (sourced), but not its
 # per-round expressions, for two reasons:
 #   - zsh cannot read back an array element that holds -2^63 (the text "-9223372036854775808" is

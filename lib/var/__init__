@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Variables by name: read or assign a variable whose name is in another variable, without each
 # caller writing its own eval.

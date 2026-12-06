@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m.fix._conv
 
 # m.fix.cast TYPE X [OUTVAR]   X reduced modulo 2^BITS into the type, as a C cast does (m.fix.cast u8

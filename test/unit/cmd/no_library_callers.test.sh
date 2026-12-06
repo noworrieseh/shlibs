@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # No library calls lib/cmd (lib/cmd/DESIGN.md): no file in lib outside lib/cmd names a cmd.* function or a
 # __cmd_* helper, whether in a call or a shlibs.import.  cmd.* functions are for scripts and for the
 # shlibs command links; a library uses the function underneath (fs.file.copyout, fs.file.mktemp,

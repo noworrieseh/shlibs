@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: m
 
 # The names of lib/m/__aliases__ (lib/shlibs/_aliases has the format): `shlibs.import m` makes every

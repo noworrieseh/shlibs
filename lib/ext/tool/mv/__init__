@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.mv: the external mv command.
 #
 #   ext.tool.mv.avail          status 0 when mv is available

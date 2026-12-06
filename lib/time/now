@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import ext.time.now_micro ext.time.now_sec
 
 # time.now [OUTVAR]   microseconds since the epoch (1970-01-01 UTC), in OUTVAR or printed.

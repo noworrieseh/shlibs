@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.array.get_fast NAME INDEX [OUTVAR] (see get_fast).  bash 3.2 on: one eval, no checks.
 __data_array_get_fast() {

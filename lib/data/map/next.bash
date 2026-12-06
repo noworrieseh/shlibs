@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.next ITER KEYVAR VALVAR   the next key and value of the cursor ITER (data.map.iter) into
 # KEYVAR and VALVAR; status 0 got one, 1 no more (the cursor is dropped), 2 bad name or argument

@@ -1,3 +1,7 @@
+<!--
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+-->
 # lib/deprecated/data/float (deprecated)
 
 This library moved from `lib/data/float` to `lib/deprecated/data/float`. Its public names stay

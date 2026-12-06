@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See printf.  bash: printf -v, in the C locale (the caller's LC_ALL comes back on return).  The --
 # keeps a FORMAT that starts with - from being read as an option.

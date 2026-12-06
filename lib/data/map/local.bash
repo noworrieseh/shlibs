@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.local NAME (see local).  bash 4.3+ (local.zsh sources this file): the alias data.map.local is
 # `local -A`, so `data.map.local M` is `local -A M` in the calling function.

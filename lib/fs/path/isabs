@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # fs.path.isabs PATH   status 0 when PATH starts with `/`, else 1 (an empty PATH is not absolute).
 __fs_path_isabs() {

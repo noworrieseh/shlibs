@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # env.issh   status 0 when shlibs runs on its POSIX target (SHLIBS_SHELL_INT is sh): /bin/sh, or bash
 # in POSIX mode.  env.isbash is true there too when the sh is bash.

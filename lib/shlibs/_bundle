@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # lib/shlibs/_bundle: the runtime of a standalone script made by `shlibs export` (shlibs.export copies
 # this file into every bundle; it is not a module and nothing imports it).  It stands in for the
 # shlibs script and lib/shlibs/import: the library files travel inside the bundle as text, one

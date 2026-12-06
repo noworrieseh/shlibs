@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tool.cat.cat
 
 test_writes_files_in_order_and_dash_is_stdin() {

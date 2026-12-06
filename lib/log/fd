@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # log.fd N LINE   the file descriptor logger type, registered as "fd": write LINE to descriptor N, which
 # the script opened (`exec 9>>trace.log`; target fd:9).  No open per line, unlike log.file.  Status 1

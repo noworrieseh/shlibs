@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # crypto.hash.md5.init STATEVAR   start an incremental MD5 in STATEVAR (a scalar variable): then
 # crypto.hash.md5.update STATEVAR CHUNK for each piece of the message, in order, and

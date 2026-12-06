@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # Version numbers: validate, take apart, compare, test against ranges, sort, bump, and find one in
 # a program's --version text.  One file for every shell, POSIX code with no process.

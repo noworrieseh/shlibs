@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # docopt parser, a shlibs module (shlibs.import docopt; docopt.parse [--var VAR] "$doc" "$@").
 # This file only parses.  Running docopt as a command is lib/docopt/cmd, which sources
 # this file.  It follows docopt-ng (github.com/jazzband/docopt-ng, the maintained Python

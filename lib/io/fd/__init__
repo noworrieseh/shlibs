@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Descriptors (see DESIGN.md and ../DESIGN.md): io.fd.open, io.fd.close, io.fd.closefrom, io.fd.ready,
 # reads that never read ahead: io.fd.read, io.fd.readwords, io.fd.copy; and a copy to the end, io.fd.copyall.
 

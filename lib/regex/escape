@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # regex.escape STRING [OUTVAR]   STRING as an ERE that matches exactly that text: each of
 # \ . [ ] ( ) * + ? { } | ^ $ gets a backslash.  Status 0; 2 for a bad OUTVAR.

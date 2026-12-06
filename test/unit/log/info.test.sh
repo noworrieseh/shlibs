@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: log
 
 setup() { SHLIBS_LOG=; SHLIBS_DEBUG=0; }

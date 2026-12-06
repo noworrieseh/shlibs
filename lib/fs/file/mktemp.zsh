@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # See mktemp.  zsh: the default, with -d done by the zf_mkdir builtin (zsh/files), which fails when the
 # name exists, without a process.  Where zsh/files cannot be loaded, the default's ext.fs.mkdir is kept.
 shlibs.base

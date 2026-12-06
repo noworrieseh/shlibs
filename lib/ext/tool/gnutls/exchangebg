@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.isvarname ext.tool.gnutls.args
 
 # ext.tool.gnutls.exchangebg PIDVAR REQUEST_FILE RESPONSE_FILE ERROR_FILE [options] HOST PORT   as

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # __json_refill RESTVAR MIDVAR BUFVAR MOREVAR TMP (see _refill).  bash 3.2 on, and zsh (_refill.zsh
 # sources this file): moves the next 512 characters to the end of RESTVAR, from MIDVAR, which is
 # refilled with 8192 characters of BUFVAR when it runs out (TMP is not used).  Taking a token off the

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import shlibs.printf shlibs.retvar
 shlibs.printf __net_http_message_cr '\r'
 

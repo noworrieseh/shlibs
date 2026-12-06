@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.next ITER KEYVAR VALVAR   the next key and value of the cursor ITER (data.map.iter) into
 # KEYVAR and VALVAR.  Runs in the current shell, so a loop body can set variables and `break`:

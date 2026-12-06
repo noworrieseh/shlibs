@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.isalnum
 
 test_letters_and_digits() { assert_ok "str.isalnum abc123XYZ"; assert_ok "str.isalnum 7"; }

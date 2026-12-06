@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.map.get NAME KEY [OUTVAR]   the value (empty if there is none), in OUTVAR or printed
 shlibs.import data.map.common

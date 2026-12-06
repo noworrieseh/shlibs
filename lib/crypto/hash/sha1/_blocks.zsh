@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # See _blocks.  zsh: pure zsh, sharing the round constants of the default (sourced) but not its
 # per-round expressions.  As in sha256 and md5, the compression of one 64-byte block (loading the
 # sixteen big-endian words, 80 rounds with the schedule in a circular buffer of 16, adding into

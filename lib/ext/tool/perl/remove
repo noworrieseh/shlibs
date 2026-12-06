@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.perl.remove [-r] PATH...   what `rm -f -- PATH...` does, with -r `rm -rf --`: a path that is not there is not an error, a directory
 # needs -r, and a path that cannot be deleted is an error (read-only directories are not made writable).  The topic

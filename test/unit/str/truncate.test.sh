@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.truncate
 
 test_cuts_with_a_suffix() { assert_out "abc..." "str.truncate abcdefgh 6 ..."; }

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit
 
 # See copy.  bash: up to 4096 bytes are read with read -r -d '' -n, which stops after the bytes still

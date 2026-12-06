@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # See capture.  The options, watchdog, reader and error messages are the portable default's; only the
 # descriptor handling differs under dash, where the argument is the handle from open.sh.

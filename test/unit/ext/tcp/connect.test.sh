@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: ext.tcp.connect
 
 # The tools are stubs in $TEST_DIR/bin while the function runs (they are only looked up, never started).

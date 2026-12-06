@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import crypto.x509._common data.map.ismap
 
 # crypto.x509.parse DER MAP   parse the DER certificate in the byte array DER into the data.map MAP (an

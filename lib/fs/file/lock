@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import str.isdigit
 shlibs.import ext.fs.mkdir ext.fs.remove ext.fs.move
 shlibs.import ext.proc.sleep ext.proc.exists

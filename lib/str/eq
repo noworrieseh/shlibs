@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # str.eq STRING1 STRING2   status 0 when the two strings are equal, 1 when they are not, 2 when
 # not given exactly two arguments.  The comparison is literal, like bash's [[ "$1" == "$2" ]]

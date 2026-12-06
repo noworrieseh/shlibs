@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import m._nat
 
 # m._dec: exact decimals for lib/m (internals; every shell)

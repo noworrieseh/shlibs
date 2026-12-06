@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.isint
 
 test_integers() { for n in 0 7 42 -1 +3 007 -0; do assert_ok "str.isint $n" "$n"; done; }

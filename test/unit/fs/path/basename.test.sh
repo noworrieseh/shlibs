@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: fs.path
 
 same_as_basename() { run "basename $1"; _e=$OUTL; run "fs.path.basename $1"; assert_eq "$_e" "$OUTL" "basename $1"; }

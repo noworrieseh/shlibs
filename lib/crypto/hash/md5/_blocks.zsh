@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # See _blocks.  zsh: pure zsh, sharing the round constants, word-index and rotation tables of the
 # default (sourced) but not its per-round expression.  The compression of one 64-byte block (loading
 # the sixteen little-endian words, all 64 rounds, adding into _H0.._H3) is generated once as ONE

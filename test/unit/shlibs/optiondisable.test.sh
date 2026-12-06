@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: shlibs.optiondisable shlibs.optiondone
 # import: shlibs.optionenable
 

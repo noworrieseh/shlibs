@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # HTTP cookies (see DESIGN.md): a jar, a data.map map the caller made, and the rules of RFC 6265 for
 # what a response stores and what a request sends; Netscape cookie files.
 

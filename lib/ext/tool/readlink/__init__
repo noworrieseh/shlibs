@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # ext.tool.readlink: the external readlink command.
 #
 #   ext.tool.readlink.avail          status 0 when readlink is available

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 shlibs.import data.map.ismap data.array.fill
 # data.map.keys NAME [OUTVAR]   the keys, in OUTVAR (a data.array), or one per line

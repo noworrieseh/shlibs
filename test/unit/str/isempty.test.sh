@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.isempty
 
 test_empty() { assert_ok "str.isempty ''"; }

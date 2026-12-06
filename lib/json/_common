@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # lib/json/_common: what the json.* functions share (see DESIGN.md).  No public functions.
 #
 # A document NAME is a set of global variables named after it:

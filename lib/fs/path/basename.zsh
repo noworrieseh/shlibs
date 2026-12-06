@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # fs.path.basename for zsh: see the default file (same options and results).  ${1:t} takes the last
 # component, about twice as fast in zsh as the portable loop.

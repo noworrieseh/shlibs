@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # ext.tool.mkdir.mkdir [-p] [-m MODE] DIR...   `mkdir`, with -p the parents too and no error for a directory that is there, with -m the
 # permissions of the new directory.  The topic function has checked the arguments.

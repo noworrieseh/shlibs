@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 
 # data.array.global NAME [VALUE...]   create the global array NAME with the given elements.  Arrays are
 # indexed from 0 in every shell, and are used only through data.array.*.

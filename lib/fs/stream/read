@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray data.array.clear data.array.length str.words str.isdigit ext.bytes.read ext.bytes.dump
 
 # fs.stream.read HANDLEVAR COUNT ARRAYVAR   the next COUNT bytes of the stream (fewer at the end) into the byte

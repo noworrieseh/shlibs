@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # import: str.rindex
 
 test_last_position() { assert_out 3 "str.rindex hello l"; assert_out 4 "str.rindex abcab b"; assert_out 0 "str.rindex hello h"; }
