@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-24.04, macos-14, macos-15]
+        os: [ubuntu-22.04, ubuntu-24.04, macos-15, macos-26]
         # bash  = bash 5.x (system bash on Linux, Homebrew bash on macOS)
         # zsh   = system/apt zsh
         # sh    = real dash, the POSIX target
@@ -25,8 +25,8 @@ jobs:
         include:
           # bash3 = the 3.2 that macOS ships as /bin/bash; on Linux, GNU bash
           #          3.2.57 built from source (cached)
-          - { os: macos-14,     shell: bash3 }
           - { os: macos-15,     shell: bash3 }
+          - { os: macos-26,     shell: bash3 }
           - { os: ubuntu-22.04, shell: bash3 }
           - { os: ubuntu-24.04, shell: bash3 }
     env:
@@ -106,8 +106,20 @@ jobs:
         # -P: shared runners are too noisy for the performance budgets.
         # The heavy tests are left out, as in a normal full run.
         run: |
+          set -o pipefail
           test/run.sh -s "${{ matrix.shell }}" -P -x \
-            -X shlibs.export -X cmd.wget -X cmd.curl
+            -X shlibs.export -X cmd.wget -X cmd.curl 2>&1 | tee "$RUNNER_TEMP/run.out"
+
+      - name: Annotate failures
+        # Puts the failing tests in a check annotation, so they show on the run
+        # page (and through the API) without opening the log.
+        if: failure()
+        run: |
+          if [ -s "$RUNNER_TEMP/run.out" ]; then
+            msg=$(grep -v '^$' "$RUNNER_TEMP/run.out" | head -n 150 |
+              awk 'BEGIN { ORS = "%0A" } { gsub(/%/, "%25"); gsub(/\r/, "%0D"); print }')
+            echo "::error title=${{ matrix.shell }} on ${{ matrix.os }}::$msg"
+          fi
 
       - name: Upload logs
         if: failure()
