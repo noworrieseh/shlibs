@@ -37,11 +37,49 @@ test_bad_name_is_rejected() {
 }
 
 test_argument_count() {
-    data.array.global ac_A
-    data.array.fill ac_A a b
-    assert_rc 2 'data.array.undeclare' "too few"
-    assert_rc 2 'data.array.undeclare ac_A x' "too many"
-    assert_eq "a|b|" "$(contents ac_A)" "unchanged"
+    assert_rc 2 'data.array.undeclare' "no NAME"
+}
+
+test_several_arrays() {
+    data.array.declare UNQ1 1 2; data.array.declare UNQ2 3; data.array.declare UNQ3
+    data.array.declare keep 9
+    data.array.undeclare UNQ1 UNQ2 UNQ3
+    assert_rc 1 'data.array.isarray UNQ1'
+    assert_rc 1 'data.array.isarray UNQ2'
+    assert_rc 1 'data.array.isarray UNQ3'
+    assert_no_vars UNQ1
+    assert_no_vars UNQ2
+    assert_no_vars UNQ3
+    assert_eq "9|" "$(contents keep)" "other arrays untouched"
+}
+
+test_status_of_several_arrays_is_0() {
+    data.array.declare a 1; data.array.declare b 2
+    data.array.undeclare a b
+    assert_eq 0 "$?"
+}
+
+test_a_bad_name_among_several_removes_nothing() {
+    data.array.declare a 1 2; data.array.declare b 3
+    data.array.undeclare a neverdeclared b
+    assert_eq 2 "$?" "not an array"
+    assert_eq "1|2|" "$(contents a)" "a unchanged"
+    assert_eq "3|" "$(contents b)" "b unchanged"
+    _s=keep
+    data.array.undeclare a _s b
+    assert_eq 2 "$?" "a scalar"
+    assert_eq keep "$_s"
+    assert_eq "1|2|" "$(contents a)" "a unchanged"
+    data.array.undeclare a 'bad name' b
+    assert_eq 2 "$?" "bad name"
+    assert_eq "3|" "$(contents b)" "b unchanged"
+}
+
+test_a_name_given_twice() {
+    data.array.declare a 1 2
+    data.array.undeclare a a
+    assert_eq 0 "$?"
+    assert_rc 1 'data.array.isarray a'
 }
 
 # ---- performance ------------------------------------------------------------

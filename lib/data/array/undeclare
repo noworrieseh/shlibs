@@ -1,10 +1,21 @@
 shlibs.import data.array.isarray
 
+# data.array.undeclare NAME...   remove each array NAME
+# Status 0; 2 for no NAME, or when any NAME is not an array (then none is removed).
+# A NAME given twice is removed once.
+#
 # Portable default: see declare.
 shlibs.import data.array.fill
 __data_array_undeclare() {
-    [ $# -eq 1 ] || return 2
-    data.array.isarray "$1" || return 2
-    data.array.fill "$1"
-    eval "unset ${1}__a_n"
+    [ $# -ge 1 ] || return 2
+    local __dau_n
+    for __dau_n in "$@"; do
+        data.array.isarray "$__dau_n" || return 2
+    done
+    for __dau_n in "$@"; do
+        data.array.isarray "$__dau_n" || continue   # named twice
+        data.array.fill "$__dau_n"
+        eval "unset ${__dau_n}__a_n"
+    done
+    return 0
 }

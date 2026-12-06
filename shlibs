@@ -31,6 +31,9 @@ is_sourced=false
 
 # SHLIBS_LIB, where the library is, is set below by __shlibs_locate: the lib directory next to this script,
 # or the SHLIBS_LIB the caller set.
+# SHLIBS_SOURCES: where else the library may come from, one entry per line.  A directory is read in place,
+# after the library root (SHLIBS_LIB) and never copied; an http entry is fetched into the root by shlibs.install.
+# The core shlibs library must be in the root (the bootstrap below copies it from an entry if it is not).
 SHLIBS_SOURCES=""
 #SHLIBS_SOURCES="http://localhost:8000"
 #SHLIBS_SOURCES="$HOME/Projects/shlibs/lib"

@@ -30,12 +30,12 @@ deprecated one. `shlibs.export` and a bundle's `shlibs.import` do the same, carr
 | function | meaning |
 |---|---|
 | `shlibs.import LIB[.FUNC]` | find the implementation file (`FUNC.<SHLIBS_SHELL_INT>`, else `FUNC`), source it, and create the alias `lib.func` for `__lib_func`; a directory is imported through its `__init__`. A file may set `SHLIBS_ALIAS` to bind a different function. A module whose alias exists is skipped; a missing normal path falls back to `lib/deprecated` (see above) |
-| `shlibs.install LIB` | copy a library from `SHLIBS_SOURCES` (directories, or http with wget) into `SHLIBS_LIB`; a library already under `lib/deprecated` needs no install |
+| `shlibs.install LIB` | make a library available: fetch it from an `http` entry of `SHLIBS_SOURCES` (wget) into `SHLIBS_LIB`, which is the cache. It does nothing for a directory entry: directories are read in place (see "Where the library is stored"), so a library one of them holds is already available (status 0, nothing copied). A library already under `lib/deprecated` is not fetched again. The bootstrap in the `shlibs` script has its own minimal installer that still copies the core `shlibs` package from any entry, because the loader needs it to start |
 | `shlibs.base [VARIANT]` | in a variant file: source the implementation it builds on, the default (`shlibs.base`) or another variant of the same module (`shlibs.base bash`), found as `shlibs.import` finds files, so no path appears in the variant. Status of the sourced file; 1 when there is no such file; 2 for a bad VARIANT or when nothing is loading. A variant that only wants the default for an old shell does not need it: `return 1` (see `shlibs.bashbefore`) |
 | `shlibs.exists NAME [KINDVAR]` | does the library hold NAME (a dotted name), in any variant, in the library or `lib/deprecated`: status 0 and KINDVAR `package` or `module`; 1 and empty when not; 2 for a bad name. Loaded by the bootstrap, because `lib/log` asks it |
 | `shlibs.text NAME [OUTVAR]` | the text of a module (its default file, else the file for this shell) or package (`__init__`), printed or stored; asks `shlibs.bundled` first. For code that reads a library file as data: `docopt.read -m cmd.curl`. Status 1 when there is none, 2 for a bad name or OUTVAR |
 | `shlibs.path NAME OUTVAR` | a real file for NAME, for the one case where a library file is run by another process (`sh "$path"`, lib/ext/tool/gnutls/_client). Status 1 when the library has no file for it (a bundle does not yet) |
-| `shlibs.list [OUTVAR]` / `shlibs.remove NAME` / `shlibs.clean` | the libraries the library holds, one per line; remove a package or a module (all variants) by dotted name (status 1 when not held, 3 when the files could not be deleted); delete the whole installed library (refused for an empty or root `SHLIBS_LIB`). What `shlibs list`, `remove` and `clean` call |
+| `shlibs.list [OUTVAR]` / `shlibs.remove NAME` / `shlibs.clean` | the libraries the library holds (root first, then each directory source, each name once), one per line; remove a package or a module (all variants) by dotted name from the root only (status 1 when the root does not hold it, also when only a directory source does; 3 when the files could not be deleted); delete the whole installed library, the root, never a source (refused for an empty or root `SHLIBS_LIB`). What `shlibs list`, `remove` and `clean` call |
 | `shlibs.register NAME MODULE` / `shlibs.hasmodule NAME` | make a second alias for a module; test whether an alias exists |
 | `shlibs.map FN DEST` | create a function `FN` that calls `DEST` with all its arguments, including ones containing spaces (`DEST "$@"`, quoted in every shell) |
 | `shlibs.hasfunc FILE FN` / `shlibs.getfunc FILE` | whether a file defines a function; list its functions. In bash/zsh a clean sub-shell sources the file; in dash `hasfunc` does the same with `command -v` and `getfunc` lists the POSIX function definitions in the file |
@@ -51,12 +51,20 @@ deprecated one. `shlibs.export` and a bundle's `shlibs.import` do the same, carr
 | `shlibs.bundled FILE [OUTVAR]` | the text of a library file (`$SHLIBS_LIB/...`) when the code runs from such a script and carries FILE; status 1 otherwise (always, outside one). For code that reads a library file as data: `docopt.read` |
 | `shlibs.pwd`, `shlibs.realpath`, `shlibs.which`, `shlibs.parentshell`, `shlibs.running` | small helpers used by the loader and the command line (`fs.path.pwd/basename/dirname/realpath` are the public path functions) |
 
-**Where the library is stored.** Only three small functions in `lib/shlibs/exists` build a path into the library:
-`__shlibs_store_path REL`, `__shlibs_store_root` and `__shlibs_store_name PATH` (the inverse of the first), each setting
-`__shlibs_store_p`. `import`, `install`, `_aliases`, `exists`, `text`, `path`, `list`, `remove` and `clean` use them and
-nothing else, so a library that comes from another source than a directory changes those three. `export` and
-`_bundle` are the exception for now: in a bundle they replace the library with a fake `SHLIBS_LIB`. The rule that
-nothing else reads `SHLIBS_LIB` is a test, `test/unit/shlibs/sourcing.test.sh`.
+**Where the library is stored.** Only the functions in `lib/shlibs/exists` build a path into the library:
+`__shlibs_store_path REL`, `__shlibs_store_local REL`, `__shlibs_store_root` and `__shlibs_store_name PATH` (the inverse of
+the first), each setting `__shlibs_store_p`, and `__shlibs_store_dirs_parse`. `import`, `install`, `_aliases`, `exists`, `text`,
+`path`, `list`, `remove` and `clean` use them and nothing else. The library has a root, `SHLIBS_LIB`, where `install` puts what
+it fetches and where `remove` and `clean` work, and it reads in place the directories listed in `SHLIBS_SOURCES` (one entry
+per line; an `http` entry is fetched by `install` into the root, its cache, and is not searched). A package or module is taken
+whole from the first root that holds any file of it, in any variant: the root first, then the directories in the order listed.
+So a module's variants never come from two roots, a package may be split between roots module by module, a copy in the root
+shadows the same module in a source, and `shlibs.base` finds the default in the root of the variant that asked. With no
+directory in `SHLIBS_SOURCES` nothing beyond the root is looked up (9 us a lookup in bash; with two directories 38 us when
+the root has it, 120-130 us when the second source or nothing does). The directories parsed from `SHLIBS_SOURCES` are cached
+until it or `SHLIBS_LIB` changes. `export` and `_bundle` are the exception for now: in a bundle they replace the library with
+a fake `SHLIBS_LIB`, and `shlibs export` does not look in the directory sources. The rule that nothing else reads `SHLIBS_LIB`
+is a test, `test/unit/shlibs/sourcing.test.sh`; how sources behave is `test/unit/shlibs/sources.test.sh`.
 
 ## `shlibs.compat`
 

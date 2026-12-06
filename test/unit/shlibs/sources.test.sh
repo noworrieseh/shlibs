@@ -64,7 +64,6 @@ test_a_module_is_taken_whole_from_the_first_root_that_holds_it() {
 # the variant of a source and the default beside it: shlibs.base finds the default in the same root
 test_a_variant_starts_from_the_default_of_its_own_root() {
     __ssr_mod "$TEST_DIR/srcA" pe m1 A-default
-    printf 'shlibs.base\n__pe_m1() { echo "variant over $(__pe_m1_default)"; }\n' > /dev/null
     cat > "$TEST_DIR/srcA/pe/m1.$SHLIBS_SHELL_INT" <<'X'
 shlibs.base
 PE_VARIANT=1

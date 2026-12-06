@@ -1,12 +1,24 @@
 
-# Portable default: empty the map and drop its variables.
+# data.map.undeclare NAME...   remove each map NAME
+# Status 0; 1 when any NAME is read-only (data.map.readonly); 2 for no NAME, or when any NAME is not a
+# map (2 wins over 1). On a non-zero status none is removed. A NAME given twice is removed once.
+#
+# Portable default: empty each map and drop its variables.
 shlibs.import data.map.clear
 shlibs.import data.map.common
 shlibs.import data.map.ismap
 __data_map_undeclare() {
-    data.map.ismap "$1" || return 2
-    eval "[ -z \"\${${1}__ro+x}\" ]" || return 1   # data.map.readonly
-    data.map.clear "$1"
-    eval "unset ${1}__tab ${1}__n"
+    [ $# -ge 1 ] || return 2
+    local __dmu_n __dmu_ro=0
+    for __dmu_n in "$@"; do
+        data.map.ismap "$__dmu_n" || return 2
+        eval "[ -z \"\${${__dmu_n}__ro+x}\" ]" || __dmu_ro=1   # data.map.readonly
+    done
+    [ "$__dmu_ro" -eq 0 ] || return 1
+    for __dmu_n in "$@"; do
+        data.map.ismap "$__dmu_n" || continue   # named twice
+        data.map.clear "$__dmu_n"
+        eval "unset ${__dmu_n}__tab ${__dmu_n}__n"
+    done
     return 0
 }
