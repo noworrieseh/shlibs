@@ -1,4 +1,4 @@
-shlibs.import ext.fs.mkdir ext.fs.remove
+shlibs.import ext.fs.remove
 
 # See open.  dash has no /dev/tcp and no ztcp, so a connection is net.tcp.tool's program (nc, ncat or
 # socat) run by net.tcp.helper.open -c, between two FIFOs and a supervisor.  One shell descriptor can only be one end of a
@@ -16,7 +16,7 @@ shlibs.import ext.fs.mkdir ext.fs.remove
 # .out, .err, .child and .status beside a private directory, in $TMPDIR itself, where on a shared /tmp
 # another user could put a symlink in the place of a file the supervisor writes with `>`.
 
-shlibs.import net.tcp.tool net.tcp.helper.open net.tcp.helper.close cmd.mktemp fs.file.tmpdir str.isdigit
+shlibs.import net.tcp.tool net.tcp.helper.open net.tcp.helper.close fs.file.mktemp fs.file.tmpdir str.isdigit
 
 # __net_tcp_sh_parse HANDLE RFDVAR WFDVAR PIDVAR PREFIXVAR
 # Split a handle, or a plain numeric descriptor from another shell.  Status 2 for a bad handle or
@@ -59,7 +59,7 @@ __net_tcp_sh_wfd() {
 }
 
 __net_tcp_open() {
-    local __nto_dir= __nto_cmd= __nto_v __nto_own= __nto_base __nto_i=0
+    local __nto_dir= __nto_cmd= __nto_v __nto_own= __nto_base
     if [ "${1-}" = -p ]; then
         [ $# -ge 2 ] && [ -n "$2" ] || return 2
         __nto_dir=$2
@@ -74,16 +74,9 @@ __net_tcp_open() {
     net.tcp.tool -H "$1" "$2" __nto_cmd || return 2
     if [ -z "$__nto_dir" ]; then
         if fs.file.tmpdir shlibs-tcp __nto_base; then
-            # a random name, then mkdir, which fails when it is taken (a sibling subshell in dash draws
-            # the same names: rand.rand's state is copied into it): try a few
-            while [ "$__nto_i" -lt 5 ]; do
-                if cmd.mktemp --var __nto_own -u -p "$__nto_base" conn.XXXXXXXX &&
-                   ext.fs.mkdir -m 700 "$__nto_own" 2>/dev/null; then
-                    break
-                fi
-                __nto_own=
-                __nto_i=$((__nto_i + 1))
-            done
+            # a directory of its own; fs.file.mktemp draws again when a name is taken (a sibling
+            # subshell in dash draws the same names: rand.rand's state is copied into it)
+            fs.file.mktemp -d "$__nto_base/conn.XXXXXXXX" __nto_own || __nto_own=
         fi
         if [ -z "$__nto_own" ]; then
             TCP_ERROR='could not make a temporary directory'

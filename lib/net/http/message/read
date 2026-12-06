@@ -1,4 +1,4 @@
-shlibs.import data.map.set str.lower str.trim cmd.cat fs.file.size net.tcp.recvfile shlibs.printf
+shlibs.import data.map.set str.lower str.trim io.fd.copyall fs.file.size net.tcp.recvfile shlibs.printf
 shlibs.printf __net_http_message_cr '\r'
 __net_http_message_nl='
 '
@@ -119,7 +119,7 @@ __net_http_message_read() {
                 net.tcp.recvfile "$1" "$__nhmr_cl" "$4" || { eval "${5:-__nhmr_err}=\"response body length mismatch (expected \$__nhmr_cl bytes)\""; return 1; }
                 __nhmr_size=$__nhmr_cl
             else
-                cmd.cat <&"$1" >>"$4" || { eval "${5:-__nhmr_err}='failed reading the response body'"; return 1; }
+                io.fd.copyall "$1" >>"$4" || { eval "${5:-__nhmr_err}='failed reading the response body'"; return 1; }
                 fs.file.size "$4" __nhmr_size || __nhmr_size=0
                 __nhmr_reuse=0
             fi

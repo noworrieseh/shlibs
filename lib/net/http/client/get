@@ -1,5 +1,5 @@
 
-shlibs.import net.http.client.fetch net.http.client.cleanup cmd.cat
+shlibs.import net.http.client.fetch net.http.client.cleanup fs.file.read fs.file.copyout
 
 # net.http.client.get URL [OUTVAR]   the body of URL as text (redirects are followed), in OUTVAR or printed:
 # the short form of net.http.client.fetch for text resources.  Status 1 when the fetch fails or the status is
@@ -11,19 +11,19 @@ __net_http_client_get() {
     if [ -n "$2" ]; then
         shlibs.isvarname "$2" || return 2
     fi
-    __net_http_client_get_out=$2
+    local __nhcg_out=$2 __nhcg_v=
     net.http.client.fetch -L "$1" || return 1
     if [ "$HTTP_STATUS" -ge 400 ]; then
         HTTP_ERROR="HTTP status $HTTP_STATUS"
         net.http.client.cleanup
         return 1
     fi
-    if [ -z "$__net_http_client_get_out" ]; then
-        cmd.cat "$HTTP_BODY"
+    if [ -z "$__nhcg_out" ]; then
+        fs.file.copyout "$HTTP_BODY"
         net.http.client.cleanup
         return 0
     fi
-    cmd.cat --var __net_http_client_get_v "$HTTP_BODY"
+    fs.file.read "$HTTP_BODY" __nhcg_v
     net.http.client.cleanup
-    shlibs.retvar "$__net_http_client_get_out" "$__net_http_client_get_v"
+    shlibs.retvar "$__nhcg_out" "$__nhcg_v"
 }

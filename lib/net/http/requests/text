@@ -1,5 +1,5 @@
 
-shlibs.import cmd.cat data.map.get net.http.requests._util
+shlibs.import fs.file.read fs.file.copyout data.map.get net.http.requests._util
 
 # net.http.requests.text RESP [OUTVAR]   Response.text: the body of the response RESP, in OUTVAR or
 # printed as it is.  A shell variable cannot hold a NUL byte, so binary bodies lose them here:
@@ -16,8 +16,8 @@ __net_http_requests_text() {
         return 1
     fi
     if [ -n "$2" ]; then
-        cmd.cat --var "$2" "$__nrq_tx_f"
+        fs.file.read "$__nrq_tx_f" "$2"
     else
-        cmd.cat "$__nrq_tx_f"
+        fs.file.copyout "$__nrq_tx_f"
     fi
 }

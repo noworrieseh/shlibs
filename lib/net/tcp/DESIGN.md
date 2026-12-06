@@ -8,9 +8,9 @@ that talks to a server. Adapted from bashcurl's `bash_net.sh`, which was bash-on
 | `net.tcp.deadline SECONDS [OUTVAR]` | the absolute deadline SECONDS (a decimal) from now, in ms since the epoch; empty or 0 gives 0, "none" | default only (`time.now`; `__net_tcp_limited` uses `net.tcp.watchdog`) |
 | `net.tcp.open HOST PORT FDVAR` | open a TCP connection; its descriptor in FDVAR. Status 1 connect failed, 2 bad arguments or a missing connector | default fails (2); `.bash` `exec {fd}<>/dev/tcp` (bash 3.2: the first free fd from 10, with `eval`); `.zsh` `ztcp`; `.sh` a two-FIFO connector handle (below) |
 | `net.tcp.close FD` | close a descriptor from `net.tcp.open` | default `eval "exec N>&-"`; `.bash` `exec {fd}>&-`; `.zsh` `ztcp -c`; `.sh` closes both FIFO ends, drains, stops the helper and removes its files |
-| `net.tcp.send FD STRING`, `net.tcp.sendfile FD FILE`, `net.tcp.sendbytes FD ARRAY` | write a string, a file (`cmd.cat`) or a byte array (`data.bytes.write`) | default only; `.sh` writes to the handle's WFD |
+| `net.tcp.send FD STRING`, `net.tcp.sendfile FD FILE`, `net.tcp.sendbytes FD ARRAY` | write a string, a file (`fs.file.copyout`) or a byte array (`data.bytes.write`) | default only; `.sh` writes to the handle's WFD |
 | `net.tcp.recv FD COUNT ARRAY` | exactly COUNT bytes, NULs included, into a byte array; status 1 at end of stream (the array untouched) | one default for every shell: `io.fd.readwords` (lib/io: `read -n` in bash up to 256 bytes, `read -k` in zsh up to 16384, `dd \| od` above and in sh), then one `str.words` only when all COUNT came; `.sh` resolves the handle to its RFD first |
-| `net.tcp.capture [-d DL] [-e ERRVAR] FD FILE` | copy everything until the peer closes to FILE | default `cmd.cat` (with `-d`, `cat` itself through `ext.fs.cat -x`, under the watchdog); `.bash` a `read -t` loop; `.sh` reads the handle's RFD |
+| `net.tcp.capture [-d DL] [-e ERRVAR] FD FILE` | copy everything until the peer closes to FILE | default `io.fd.copyall` (with `-d`, `cat` itself through `ext.fs.cat -x`, under the watchdog); `.bash` a `read -t` loop; `.sh` reads the handle's RFD |
 | `net.tcp.exchange [-c CT] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | connect, send the file REQ, save the whole reply in RESP | default `net.tcp.tool`'s program; `.bash` `/dev/tcp` (a coproc worker when there are limits); `.zsh` `ztcp`, or `net.tcp.tool`'s program when there are limits |
 | `net.tcp.recvfile FD COUNT FILE` | append exactly COUNT bytes from FD to FILE, nothing past them (HTTP bodies) | one default: `io.fd.copy FD COUNT GOT >>FILE` (lib/io: `read -n` in bash up to 4 KB, `read -k` in zsh, `dd` 64 KB at a time above and in sh); status 1 unless GOT is COUNT |
 | `net.tcp.write FD TEXT [FILE]` | TEXT, then FILE's bytes, to FD in one subshell that ignores SIGPIPE: a closed peer is status 1, not the end of the script | every shell |
@@ -53,7 +53,7 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   `net.tcp.exchange` and net.http.requests' helpers.
 - **What /bin/sh needs**, all outside the shell: one of `nc`, `ncat`, `socat` for plain http and for the
   shell TLS engine's byte stream (an external TLS client through `ext.tls` remains the other https transport); `cat`, `wc`,
-  `dd`, `rm`, `mv`, `mkdir` and `sed` (cmd.cat, cmd.wc, chunked bodies, temporary files, str.rematch),
+  `dd`, `rm`, `mv`, `mkdir` and `sed` (io.fd.copyall and fs.file.copyout, chunked bodies, temporary files, str.rematch),
   `sleep` for time limits, and a clock for millisecond deadlines through `ext.time` (`date +%s%N`, else perl, else python3). Never `/dev/tcp`: the default files do not touch it, and bash in POSIX mode (macOS's
   /bin/sh) does not get the `.bash` ones.
 - **Fractions of a second for `sleep` (`ext.proc.sleep`).** The watchdogs sleep for decimals (`sleep 0.2`), which macOS,

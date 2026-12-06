@@ -14,7 +14,7 @@ __net_tcp_capture() {
     __net_tcp_sh_rfd "$1" __ntc_r || return 2
     : >"$2" || return 1
     if [ "$__net_tcp_cap_dl" -eq 0 ]; then
-        cmd.cat <&"$__ntc_r" >"$2" || __net_tcp_capture_fail 'socket read failed'
+        io.fd.copyall "$__ntc_r" >"$2" || __net_tcp_capture_fail 'socket read failed'
         return
     fi
     __net_tcp_now_ms

@@ -1,4 +1,4 @@
-shlibs.import cmd.mktemp
+shlibs.import fs.file.mktemp
 
 # ext.tool.python3.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR   start a python3 relay that listens on
 # 127.0.0.1:0 and connects to HOST:PORT, through an HTTP CONNECT proxy when PROXYHOST is set, and put its
@@ -12,7 +12,7 @@ __ext_tool_python3_forward() {
     [ $# -eq 6 ] || return 2
     eval "$5="; eval "$6="
     command -v python3 >/dev/null 2>&1 || return 1
-    cmd.mktemp --var __epf_out shlibs-python.XXXXXX || return 3
+    fs.file.mktemp shlibs-python.XXXXXX __epf_out || return 3
 
     __epf_code='
 import sys, socket, threading

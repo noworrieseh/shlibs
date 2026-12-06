@@ -6,6 +6,7 @@
 | `io.fd.close FD` | close it; 0, 1 and 2 are left open (status 0) | default `eval "exec N>&-"`; `.bash`, `.zsh` `exec {fd}>&-` |
 | `io.fd.closefrom FD` | close every open descriptor from FD (3 or more) up, as closefrom(2): in a subshell about to exec or run on its own, so it holds none of the caller's connections | the names in `/dev/fd`, by a glob (no process); default (sh) 3..9 only; `.bash` any number; `.zsh` `exec {fd}>&-` above 9, `POSIX_BUILTINS` off |
 | `io.fd.ready FD` | status 0 when a read would not block (data waiting, or the other end closed) | default: 1 (cannot tell); `.bash` `read -t 0`; `.zsh` `zselect` |
+| `io.fd.read`, `io.fd.readwords`, `io.fd.copy`, `io.fd.copyall` | the reads (lib/io/DESIGN.md) | |
 
 Moved out of lib/net/http/requests (`_fd`) into lib/fs/fd, and from there into lib/io/fd (IO.md, stage 1;
 no aliases for the old names). lib/net/http/requests uses them for the FIFOs of its helper connections and

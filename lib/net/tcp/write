@@ -1,4 +1,4 @@
-shlibs.import cmd.cat str.isdigit
+shlibs.import fs.file.copyout str.isdigit
 
 # net.tcp.write FD TEXT [FILE]   write TEXT (no newline added), then the bytes of FILE when it is named,
 # to the descriptor FD, as one request: what a client sends on a kept connection.  Status 1 when a
@@ -9,6 +9,6 @@ __net_tcp_write() {
     # (no `exit` in the subshell: zsh would run the script's zshexit hooks there, fs.file.cleanup's too)
     (
         trap '' PIPE
-        printf '%s' "$2" && { [ -z "${3-}" ] || cmd.cat "$3"; }
+        printf '%s' "$2" && { [ -z "${3-}" ] || fs.file.copyout "$3"; }
     ) >&"$1" 2>/dev/null
 }

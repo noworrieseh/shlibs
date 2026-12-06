@@ -25,7 +25,9 @@ for text.
 | `fs.file.backup FILE [OUTVAR]` | copy to `FILE.YYYYmmdd-HHMMSS.bak` (`.N.bak` if taken), mode and times kept | cp (+ the clock in sh) |
 | `fs.file.lock LOCKDIR [TIMEOUT]` | take a mkdir lock holding `$$`; retry every 0.1 s for TIMEOUT seconds; break a stale lock | mkdir (+ sleep) |
 | `fs.file.unlock LOCKDIR` | release it, only if `$$` holds it | rm, rmdir |
-| `fs.file.tmpdir NAME VAR` | a private directory for this process (NAME.random in `$TMPDIR`, mode 700), made once and removed at exit; names inside it need not be random | `cmd.mktemp -u` and `mkdir` on the first call for NAME |
+| `fs.file.mktemp [-d] [-u] TEMPLATE [OUTVAR]` | a new file (`-d` directory) that no other process made first, mode 600 (700); the trailing X's of TEMPLATE become random letters and digits; a TEMPLATE with no `/` is made in `$TMPDIR` (else /tmp); `-u` only finds a free name. Status 1 when nothing could be made (missing or unwritable directory, 100 names taken), nothing printed. `cmd.mktemp` is a front end over it | a file: one subshell per try (umask 077, noclobber: O_EXCL); a directory: one mkdir through `ext.fs.mkdir`, `.zsh`: the `zf_mkdir` builtin, no process |
+| `fs.file.tmpdir NAME VAR` | a private directory for this process (NAME.random in `$TMPDIR`, mode 700), made once and removed at exit; names inside it need not be random | `fs.file.mktemp -d` on the first call for NAME |
+| `fs.file.copyout FILE` | the bytes of FILE on standard output, exactly (NULs included); the caller redirects (`>&"$fd"`, `>"$copy"`); `-` is standard input. Status 1 when FILE cannot be opened (missing, a directory, no permission) or the copy failed, nothing printed. What library code uses where a script would write `cat FILE` | `io.fd.open`, `io.fd.copyall`, `io.fd.close`: no process up to 4096 bytes in bash, none in zsh; `.sh` one `ext.fs.cat` on FILE itself, so it takes none of dash's descriptors 3 to 9 (a net.tcp connection in sh holds two) |
 | `fs.file.cleanup PATH...` | removes the paths (`ext.fs.remove -r`) when the script exits; an earlier EXIT trap still runs | one subshell on the first call (bash, sh) |
 | `fs.file.glob PATTERN ARRAY` | glob matches into ARRAY; no match is an empty array (nullglob in every shell) | none |
 | `fs.file.list [-a] [-t f\|d\|l] DIR ARRAY` | entry names of DIR, sorted; `-a` dot names (first); `-t` regular files, directories or symlinks | none |
@@ -50,7 +52,9 @@ check `__fs_file_writable` (in `write`) first.
 
 - **file or cmd.** A function that does what a command does, with that command's options, belongs in
   lib/cmd; these have no single command behind them (or wrap one with a different interface, like
-  `fs.file.find`, which fills an array instead of printing). `cmd.touch` keeps the command's interface
+  `fs.file.find`, which fills an array instead of printing). No library calls lib/cmd (lib/cmd/DESIGN.md),
+  so what a library needs from a command lives here, and the `cmd.*` front end calls it: `cmd.mktemp` is
+  options and messages over `fs.file.mktemp`; `fs.file.copyout` is the library's `cat FILE`. `cmd.touch` keeps the command's interface
   and refuses an existing file; `fs.file.touch` is the script-level create-and-update operation.
 - **file digests.** One engine, `fs.file.hash ALGO`, composes `io.fd` and `io.each` with the incremental hashes;
   `md5`, `sha1`, `sha256` and `sha384` are aliases of it with the algorithm filled in. They are not commands:
@@ -68,7 +72,7 @@ check `__fs_file_writable` (in `write`) first.
 - **Exact text.** `read` keeps trailing newlines and `write` adds none, so `fs.file.read f s; fs.file.write g
   "$s"` copies a text file exactly. `lines`/`writelines` are the line-oriented pair.
 - **atomicwrite** creates its temporary name itself (`.NAME.<pid>.<rand>.tmp` beside FILE, made with
-  noclobber so an existing file is never reused) instead of using `cmd.mktemp`, because a
+  noclobber so an existing file is never reused) instead of using `fs.file.mktemp`, because a
   new FILE must get the caller's umask, not mktemp's 600. An existing FILE's permission bits are copied
   with chmod; its owner is not (only root could). A symlink is resolved with `fs.path.realpath` so the link
   survives and its target is replaced.

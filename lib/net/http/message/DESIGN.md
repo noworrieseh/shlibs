@@ -13,7 +13,8 @@ connection) in a map the caller made.
 
 - **Exactly the message.** The status line and headers come from `read` (bash and zsh read a pipe or socket a
   byte at a time), a Content-Length body or a chunk from `net.tcp.recvfile`, exactly that many bytes; a
-  body with neither runs to the end of the stream (`cmd.cat`) and the connection is not kept.
+  body with neither runs to the end of the stream (`io.fd.copyall`, which may read ahead: nothing comes
+  after it) and the connection is not kept.
 - **RFC 9112's framing rules**: conflicting Content-Length fields, more than one Transfer-Encoding, one
   that is not chunked, or both are errors; 1xx interim responses are skipped (101 is an error); HEAD,
   204, 205 and 304 have no body.

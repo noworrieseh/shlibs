@@ -99,7 +99,7 @@ process's private directory (`fs.file.tmpdir shlibs-requests`). Their DESIGN.md 
 in each shell; this one says how requests puts them together.
 
 Internal files (`_name`) are imported like modules and their functions are called by their `__` names.
-`save.sh` puts the `cmd.cat` copy in a subshell with stderr redirected first and returns the documented
+`save.sh` puts the `fs.file.copyout` copy in a subshell with stderr redirected first and returns the documented
 status 1 when the destination cannot be created; dash reports such a redirection failure as 2. Measured
 under dash with `test/run.sh -v -s sh net.http.requests.save net.http.requests.get`: `save.sh` 2.3 ms/call
 (budget 10 ms) and a GET on a kept connection 19.5 ms/call (budget 250 ms).
@@ -134,10 +134,10 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   `_conn` stores it as `tcp RFD WFD PID PREFIX` and closes it with `net.tcp.close` (which removes the
   slot's FIFOs; the next connection makes them again). Its connect is checked when it opens
   (`net.tcp.helper.open -c`), unlike the `nc` kind's.
-- **File names without cmd.mktemp.** The library's directory is made once per process with a random
+- **File names without fs.file.mktemp.** The library's directory is made once per process with a random
   name and mode 700, so names inside it need not be random: a response's body is `body.RESPVAR`
   (reused, and emptied, by the next request into the same map), the shell TLS engine's files are
-  `tls.req` and `tls.raw`. `cmd.mktemp` cost 4 to 5 ms a call. The one caveat: a background job and
+  `tls.req` and `tls.raw`. `cmd.mktemp` cost 4 to 5 ms a call then; its core, now `fs.file.mktemp`, about 2 ms. The one caveat: a background job and
   its parent that make requests into response maps of the same name share the body file.
 - **Reading a response without reading past it** is what makes a second request possible:
   `net.http.message.read`, whose exact body reads are `net.tcp.recvfile` (`dd` in sh, `read -n` up to 4 KB

@@ -1,5 +1,5 @@
 shlibs.import cmd._helpers
-shlibs.import rand.rand
+shlibs.import fs.file.mktemp
 
 # cmd.mktemp [--var VAR] [-d] [-q] [-u] [-p DIR] [-t ...] [TEMPLATE...]
 #
@@ -17,11 +17,12 @@ shlibs.import rand.rand
 # Status 0; 1 when nothing could be created (no writable directory, too few X's, 100 names taken);
 # 2 for a bad option or VAR.
 #
-# One file for every shell.  Each try for a file runs in a subshell with umask 077 and noclobber
-# (set -C), under which the shells open it with O_EXCL, so an existing file is never reused; the
-# caller's umask and options are left alone.  A directory (-d) needs a mkdir that fails when the
-# name exists: only zsh has one built in (mktemp.zsh); elsewhere -d gives status 2, since no shell
-# can make a directory on its own.
+# A front end over fs.file.mktemp, which makes the name and the file (O_EXCL through noclobber, in a
+# subshell with umask 077, so the caller's umask and options are left alone): this file reads the
+# options, places each TEMPLATE as this system's mktemp does, and prints the messages.  A directory
+# (-d) needs a mkdir that fails when the name exists: only zsh has one built in (mktemp.zsh, where
+# fs.file.mktemp uses zf_mkdir); elsewhere -d gives status 2, since no shell can make a directory on
+# its own and a cmd.* never runs the binary for it.
 __cmd_mktemp() {
     __cmd_takevar "$@" || return 2
     shift "$__cmd_shift"
@@ -90,7 +91,7 @@ __cmd_mktemp() {
     __cmk_out=
     __cmk_rc=0
     for __cmk_tpl in "$@"; do
-        # the trailing X's
+        # the trailing X's: GNU mktemp needs three
         __cmk_base=$__cmk_tpl
         __cmk_k=0
         while :; do case $__cmk_base in *X) __cmk_base=${__cmk_base%X}; __cmk_k=$((__cmk_k + 1)) ;; *) break ;; esac; done
@@ -99,34 +100,17 @@ __cmd_mktemp() {
             __cmk_rc=1
             continue
         fi
-        case $__cmk_tpl in */*) __cmk_pd=${__cmk_tpl%/*}; __cmk_pd=${__cmk_pd:-/} ;; *) __cmk_pd=. ;; esac
+        # a TEMPLATE with no / is in the current directory (fs.file.mktemp would put it in $TMPDIR)
+        case $__cmk_tpl in */*) __cmk_path=$__cmk_tpl ;; *) __cmk_path=./$__cmk_tpl ;; esac
+        __cmk_pd=${__cmk_path%/*}; __cmk_pd=${__cmk_pd:-/}
         if [ ! -d "$__cmk_pd" ] || [ ! -w "$__cmk_pd" ]; then
             if [ -n "$__cmk_d" ]; then __cmk_what=directory; else __cmk_what=file; fi
             __cmk_bad "failed to create $__cmk_what via template '$__cmk_tpl': No such file or directory"
             __cmk_rc=1
             continue
         fi
-        __cmk_try=0
-        __cmk_ok=
-        while [ "$__cmk_try" -lt 100 ]; do
-            __cmk_name=$__cmk_base
-            __cmk_i=0
-            while [ "$__cmk_i" -lt "$__cmk_k" ]; do
-                __cmk_char
-                __cmk_name=$__cmk_name$__cmk_c
-                __cmk_i=$((__cmk_i + 1))
-            done
-            if [ -n "$__cmk_u" ]; then
-                [ -e "$__cmk_name" ] || [ -L "$__cmk_name" ] || { __cmk_ok=1; break; }
-            elif [ -n "$__cmk_d" ]; then
-                __cmk_mkdir "$__cmk_name" && { __cmk_ok=1; break; }
-            else
-                (umask 077; set -C; : >"$__cmk_name") 2>/dev/null && { __cmk_ok=1; break; }
-            fi
-            [ "$__cmk_k" -gt 0 ] || break
-            __cmk_try=$((__cmk_try + 1))
-        done
-        if [ -n "$__cmk_ok" ]; then
+        if fs.file.mktemp ${__cmk_d:+-d} ${__cmk_u:+-u} -- "$__cmk_path" __cmk_name; then
+            [ "$__cmk_path" = "$__cmk_tpl" ] || __cmk_name=${__cmk_name#./}
             __cmk_out=$__cmk_out$__cmk_name'
 '
         else
@@ -151,28 +135,9 @@ __cmk_bad() {
 
 __cmk_clean() {
     unset __cmk_v __cmk_what __cmk_d __cmk_q __cmk_u __cmk_p __cmk_hasp __cmk_t __cmk_pre __cmk_fb __cmk_x __cmk_a \
-          __cmk_dir __cmk_n __cmk_out __cmk_rc __cmk_tpl __cmk_base __cmk_k __cmk_pd __cmk_try __cmk_ok \
-          __cmk_name __cmk_i __cmk_c __cmk_r __cmk_s
+          __cmk_dir __cmk_n __cmk_out __cmk_rc __cmk_tpl __cmk_base __cmk_k __cmk_pd __cmk_path __cmk_name
 }
 
-# one random letter or digit in __cmk_c: 6 bits of rand.rand pick a group of 8 and one in it (the two
-# values past the 62 letters and digits are drawn again)
-__cmk_char() {
-    while :; do
-        rand.rand __cmk_r
-        __cmk_r=$((__cmk_r % 64))
-        [ "$__cmk_r" -lt 62 ] && break
-    done
-    case $((__cmk_r / 8)) in
-        0) __cmk_s=ABCDEFGH ;; 1) __cmk_s=IJKLMNOP ;; 2) __cmk_s=QRSTUVWX ;; 3) __cmk_s=YZabcdef ;;
-        4) __cmk_s=ghijklmn ;; 5) __cmk_s=opqrstuv ;; 6) __cmk_s=wxyz0123 ;; *) __cmk_s=456789 ;;
-    esac
-    __cmk_r=$((__cmk_r % 8))
-    while [ "$__cmk_r" -gt 0 ]; do __cmk_s=${__cmk_s#?}; __cmk_r=$((__cmk_r - 1)); done
-    __cmk_c=${__cmk_s%"${__cmk_s#?}"}
-}
-
-# whether -d can be done (__cmk_canmkdir), and making the directory, mode 700 (__cmk_mkdir NAME):
-# not in shell code by default; mktemp.zsh provides them with zsh's mkdir builtin
+# whether -d can be done without a process (__cmk_canmkdir): not by default; mktemp.zsh says yes when
+# zsh's mkdir builtin is there
 __cmk_canmkdir() { return 1; }
-__cmk_mkdir() { return 1; }

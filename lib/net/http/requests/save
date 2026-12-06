@@ -1,5 +1,5 @@
 
-shlibs.import cmd.cat data.map.get net.http.requests._util
+shlibs.import fs.file.copyout data.map.get net.http.requests._util
 
 # net.http.requests.save RESP FILE   write the body of the response RESP to FILE, byte for byte (NULs
 # included): what iterating Response.iter_content into a file does.  Status 0; 1 when RESP has no
@@ -12,5 +12,5 @@ __net_http_requests_save() {
     data.map.get "$1" body __nrq_sv_f
     [ -n "$__nrq_sv_f" ] && [ -f "$__nrq_sv_f" ] || return 1
     [ "$__nrq_sv_f" != "$2" ] || return 0
-    { cmd.cat "$__nrq_sv_f" >"$2"; } 2>/dev/null
+    { fs.file.copyout "$__nrq_sv_f" >"$2"; } 2>/dev/null
 }

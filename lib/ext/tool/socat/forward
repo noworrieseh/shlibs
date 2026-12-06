@@ -1,4 +1,4 @@
-shlibs.import cmd.mktemp
+shlibs.import fs.file.mktemp
 
 # ext.tool.socat.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR   start
 #   socat -d -d TCP-LISTEN:0,bind=127.0.0.1,reuseaddr,fork TCP:HOST:PORT
@@ -14,7 +14,7 @@ __ext_tool_socat_forward() {
     [ $# -eq 6 ] || return 2
     eval "$5="; eval "$6="
     command -v socat >/dev/null 2>&1 || return 1
-    cmd.mktemp --var __esf_log shlibs-socat.XXXXXX || return 3
+    fs.file.mktemp shlibs-socat.XXXXXX __esf_log || return 3
 
     __esf_left='TCP-LISTEN:0,bind=127.0.0.1,reuseaddr,fork'
     case $1 in

@@ -1,18 +1,17 @@
-shlibs.import cmd.mktemp fs.file.cleanup
-shlibs.import ext.fs.mkdir
+shlibs.import fs.file.mktemp fs.file.cleanup
 
 # fs.file.tmpdir NAME VAR   a private directory for this process, for the files a library keeps while
 # the script runs: NAME.XXXXXXXXXX (random) in $TMPDIR (else /tmp), mode 700, made on the first call
 # for NAME and removed when the script exits (fs.file.cleanup); later calls give the same path,
-# until it is removed.  Names inside it need not be random, so a library saves cmd.mktemp's cost (4
-# to 5 ms) on every file.  NAME is letters, digits, "-", "_" and ".".  Status 1 when it cannot be
-# made, 2 for a bad NAME or VAR.  A subshell gets the same directory: two processes that write the
+# until it is removed.  Names inside it need not be random, so a library saves fs.file.mktemp's cost
+# (about 2 ms) on every file.  NAME is letters, digits, "-", "_" and ".".  Status 1 when it cannot
+# be made, 2 for a bad NAME or VAR.  A subshell gets the same directory: two processes that write the
 # same name inside it share the file.
 __fs_file_tmpdir() {
     [ $# -eq 2 ] || return 2
     shlibs.isvarname "$2" || return 2
     case $1 in ''|*[!A-Za-z0-9._-]*|.|..) return 2 ;; esac
-    local __fs_td_k=__fs_file_tmpdir_ __fs_td_r=$1 __fs_td_p __fs_td_n=0
+    local __fs_td_k=__fs_file_tmpdir_ __fs_td_r=$1 __fs_td_p
     # the cache variable: NAME with "-" and "." spelled as _2d and _2e (their ASCII codes)
     while [ -n "$__fs_td_r" ]; do
         case $__fs_td_r in
@@ -24,13 +23,7 @@ __fs_file_tmpdir() {
     done
     eval "__fs_td_p=\${$__fs_td_k-}"
     if [ -z "$__fs_td_p" ] || [ ! -d "$__fs_td_p" ]; then
-        # cmd.mktemp makes files only: a random name (-u), then mkdir, which fails when the name exists
-        while :; do
-            [ "$__fs_td_n" -lt 5 ] || return 1
-            cmd.mktemp --var __fs_td_p -u -p "" "$1.XXXXXXXXXX" || return 1
-            ext.fs.mkdir -m 700 "$__fs_td_p" 2>/dev/null && break
-            __fs_td_n=$((__fs_td_n + 1))
-        done
+        fs.file.mktemp -d "$1.XXXXXXXXXX" __fs_td_p || return 1
         fs.file.cleanup "$__fs_td_p"
         eval "$__fs_td_k=\$__fs_td_p"
     fi

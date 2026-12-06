@@ -5,6 +5,7 @@
 shlibs.log "Entered"
 
 shlibs.import fs.file.read
+shlibs.import fs.file.copyout
 shlibs.import fs.file.write        # before append, writelines, atomicwrite, ensureline: __fs_file_writable
 shlibs.import fs.file.append
 shlibs.import fs.file.lines
@@ -17,6 +18,7 @@ shlibs.import fs.file.backup
 shlibs.import fs.file.lock
 shlibs.import fs.file.unlock
 shlibs.import fs.file.cleanup
+shlibs.import fs.file.mktemp
 shlibs.import fs.file.tmpdir
 shlibs.import fs.file.glob
 shlibs.import fs.file.list

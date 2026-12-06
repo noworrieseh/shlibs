@@ -1,0 +1,21 @@
+shlibs.import io.fd.open io.fd.close io.fd.copyall
+
+# fs.file.copyout FILE   the bytes of FILE on standard output, exactly, NUL bytes included; the caller
+# redirects, as in fs.file.copyout "$f" >&"$fd" or fs.file.copyout "$f" >"$copy".  FILE may be a file,
+# FIFO or device; - is standard input (io.fd.open handles it, so there is no branch for it here).  For
+# text into a variable use fs.file.read; to copy one path to another with its mode, ext.fs.copy.
+# Status 0; 1 when FILE cannot be opened (missing, unreadable, a directory) or the copy failed; 2 for
+# anything but one non-empty FILE.  Nothing is printed on a failure.
+#
+# Default (bash, zsh): io.fd.open, io.fd.copyall, io.fd.close.  So no process for a file of up to 4096
+# bytes in bash, and none at all in zsh.  copyout.sh (dash) runs one ext.fs.cat on FILE, which uses none
+# of dash's few descriptors.
+__fs_file_copyout() {
+    [ $# -eq 1 ] && [ -n "$1" ] || return 2
+    local __fs_fco_fd __fs_fco_rc
+    io.fd.open __fs_fco_fd r "$1" 2>/dev/null || return 1
+    io.fd.copyall "$__fs_fco_fd"
+    __fs_fco_rc=$?
+    io.fd.close "$__fs_fco_fd"
+    [ "$__fs_fco_rc" -eq 0 ] || return 1
+}

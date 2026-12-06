@@ -1,8 +1,7 @@
-# cmd.mktemp for zsh: the default, with -d done by the zf_mkdir builtin (zsh/files), which fails
-# when the name exists, as mktemp needs.
+# cmd.mktemp for zsh: the default, with -d allowed when the zf_mkdir builtin (zsh/files) is there;
+# fs.file.mktemp (mktemp.zsh) then makes the directory with it, without a process.
 shlibs.base
 
 zmodload -F zsh/files b:zf_mkdir 2>/dev/null
 
 __cmk_canmkdir() { (( ${+builtins[zf_mkdir]} )); }
-__cmk_mkdir() { zf_mkdir -m 700 -- "$1" 2>/dev/null; }

@@ -1,8 +1,8 @@
 
-# See exchange.  zsh: without time limits, ztcp (net.tcp.open) and cmd.cat; with them, nc as in the
+# See exchange.  zsh: without time limits, ztcp (net.tcp.open) and io.fd.copyall; with them, nc as in the
 # default.
 shlibs.base
-shlibs.import net.tcp.open net.tcp.close net.tcp.sendfile cmd.cat
+shlibs.import net.tcp.open net.tcp.close net.tcp.sendfile io.fd.copyall
 
 __net_tcp_exchange() {
     __net_tcp_exchange_opts "$@" || return 2
@@ -19,7 +19,7 @@ __net_tcp_exchange() {
         __net_tcp_exchange_fail 'failed writing TCP request'
         return
     fi
-    if ! cmd.cat <&"$fd" >"$4"; then
+    if ! io.fd.copyall "$fd" >"$4"; then
         net.tcp.close "$fd"
         __net_tcp_exchange_fail 'failed while exchanging TCP data'
         return

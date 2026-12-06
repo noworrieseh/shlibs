@@ -1,0 +1,22 @@
+shlibs.import str.isdigit ext.fs.cat
+
+# io.fd.copyall FD   copy everything left on the descriptor FD, NULs included, to standard output, raw,
+# until the source ends: a file at its end, a pipe or socket when the writer closes it.  The caller
+# redirects, as in io.fd.copyall "$fd" >>"$file", so io knows nothing about files.  There is no COUNT,
+# so it may read ahead of what it writes: use it only where nothing comes after the end (a connection
+# that is closed afterwards, a whole file), and io.fd.copy where the rest must stay on FD.  It blocks
+# until the end.
+# Status 0 when the end was reached (no byte at all is fine); 2 for a bad FD or argument count; 3 when
+# the source or the output failed, or no tool could copy.
+#
+# Portable default (sh): one process, ext.fs.cat - on the descriptor (cat, else perl or python3).
+# copyall.bash reads up to 4096 bytes itself first (io.fd.copy: the shell's read, no process) and
+# starts ext.fs.cat only when more is left: bash reads a pipe or socket one byte per system call
+# (1 MiB took 0.36 s, cat 3 ms), while 4096 bytes from a file cost 0.44 ms in bash 5.3 and 2.3 ms in
+# 3.2, about what the cat costs (2.2 ms).  copyall.zsh reads everything itself, read -k in 64 KB steps
+# (io.fd.copy): faster than the process at every size measured (1 MiB in 10 to 20 ms).
+__io_fd_copyall() {
+    [ $# -eq 1 ] || return 2
+    str.isdigit "$1" || return 2
+    ext.fs.cat - <&"$1" || return 3
+}

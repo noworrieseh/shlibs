@@ -1,5 +1,5 @@
 
-shlibs.import data.map data.map.iter data.map.next data.map.iterfree str.upper str.lower str.base64enc cmd.cat fs.file.size fs.file.tmpdir io.fd.open io.fd.close
+shlibs.import data.map data.map.iter data.map.next data.map.iterfree str.upper str.lower str.base64enc fs.file.copyout fs.file.size fs.file.tmpdir io.fd.open io.fd.close
 shlibs.import net.tcp.deadline net.tcp.watchdog.start net.tcp.watchdog.stop net.tls.available net.tls.cabundle
 shlibs.import net.tls.check.start net.tls.check.wait net.tls.check.pending net.tls.check.kill net.tls.handshakewatch
 shlibs.import net.http.url.parse net.http.url.resolve net.http.url.pairs net.http.header net.http.message.read
@@ -277,10 +277,10 @@ __net_http_requests_exchange() {
             # lib/net/tls takes the request from a file and gives back the response's bytes, framed
             fs.file.tmpdir shlibs-requests __nrq_x_d
             # (the directory is the library's own, mode 700, and lib/net/tls has one connection:
-            # fixed names are safe, and cost no cmd.mktemp)
+            # fixed names are safe, and cost no fs.file.mktemp)
             __nrq_x_req=$__nrq_x_d/tls.req __nrq_x_raw=$__nrq_x_d/tls.raw
             printf '%s' "$__nrq_x_head$__nrq_x_body" >"$__nrq_x_req"
-            [ -z "$__nrq_x_bf" ] || cmd.cat "$__nrq_x_bf" >>"$__nrq_x_req"
+            [ -z "$__nrq_x_bf" ] || fs.file.copyout "$__nrq_x_bf" >>"$__nrq_x_req"
             __nrq_x_got=0
             [ "$__nrq_x_m" != HEAD ] || __nrq_x_got=1
             if __net_tls_exchange "$__nrq_x_req" "$__nrq_x_raw" "$__nrq_x_got" 2>/dev/null; then
@@ -610,7 +610,7 @@ __net_http_requests_main_run() {
     fi
     fs.file.tmpdir shlibs-requests __nrq_d || { __net_http_requests_fail "$__nrq_resp" ConnectionError 'could not create a temporary directory'; return 1; }
     # the body file is named after the response map: the library's directory is private (mode 700),
-    # so no cmd.mktemp is needed, and a map reused for the next request reuses its file
+    # so no fs.file.mktemp is needed, and a map reused for the next request reuses its file
     __nrq_bodyf=$__nrq_d/body.$__nrq_resp
     : >"$__nrq_bodyf" || { __net_http_requests_fail "$__nrq_resp" ConnectionError 'could not create a temporary file'; return 1; }
     data.map.set "$__nrq_resp" body "$__nrq_bodyf"

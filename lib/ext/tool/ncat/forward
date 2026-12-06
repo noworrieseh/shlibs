@@ -1,4 +1,4 @@
-shlibs.import cmd.mktemp rand.random str.quote
+shlibs.import fs.file.mktemp rand.random str.quote
 
 # ext.tool.ncat.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR   start
 #   ncat -v --listen 127.0.0.1 PORT --sh-exec 'ncat HOST PORT'
@@ -31,7 +31,7 @@ __ext_tool_ncat_forward() {
     __enf_try=0
     while [ $__enf_try -lt 10 ]; do
         rand.random 49152 65535 __enf_port || return 3
-        cmd.mktemp --var __enf_log shlibs-ncat.XXXXXX || return 3
+        fs.file.mktemp shlibs-ncat.XXXXXX __enf_log || return 3
         ncat -v --listen 127.0.0.1 "$__enf_port" --sh-exec "$__enf_inner" >/dev/null 2>"$__enf_log" &
         __enf_pid=$!
 

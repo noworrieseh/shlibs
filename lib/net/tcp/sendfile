@@ -1,9 +1,9 @@
 
-shlibs.import cmd.cat str.isdigit
+shlibs.import fs.file.copyout str.isdigit
 
 # net.tcp.sendfile FD FILE   copy FILE, byte for byte, to the descriptor FD.  Status 1 when FILE cannot
 # be read or the write fails, 2 for an FD that is not a number.
 __net_tcp_sendfile() {
     str.isdigit "$1" || return 2
-    cmd.cat "$2" >&"$1"
+    fs.file.copyout "$2" >&"$1"
 }

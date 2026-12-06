@@ -57,8 +57,13 @@ Call a `__` function only where there is no public name to use:
 - the loader itself in `lib/shlibs`
 - where a function's *name* is needed rather than a call: `SHLIBS_ALIAS=__data_map_global`, `command -v __net_tls_fetch`
 
-Prefer shlibs functions to external commands: `str.lower` rather than `tr`, `cmd.grep` rather than `grep`.
+Prefer shlibs functions to external commands: `str.lower` rather than `tr`, `regex.match` rather than `grep`.
 Starting a process costs about 750 us. Most shlibs functions cost a few.
+
+A module in `lib/` never calls `cmd.*` (lib/cmd/DESIGN.md): those are commands, for scripts and the
+`shlibs` links. Use the function underneath: `fs.file.copyout` for `cat FILE`, `io.fd.copyall` to read a
+descriptor to its end, `fs.file.read`, `fs.file.size`, `fs.file.mktemp`, `regex.match`. A script may call
+`cmd.*` freely.
 
 Prefer existing shlibs functions to re-implementing what they do, in scripts and in modules alike:
 `shlibs.retvar` to store a result rather than your own `printf -v` or `eval`, `shlibs.isvarname` to check a
@@ -83,7 +88,7 @@ supported shells share. That means POSIX sh, plus `local`.
 | `${s,,}`, `${s^^}` | `str.lower "$s" v`, `str.upper "$s" v` |
 | `printf -v v ...`, `v=$(printf ...)` | `shlibs.printf v ...` |
 | `${!name}` | `eval "v=\$$name"` (after `shlibs.isvarname "$name"`) |
-| `<(cmd)` | a here-document, or a temporary file from `cmd.mktemp` |
+| `<(cmd)` | a here-document, or a temporary file from `fs.file.mktemp` |
 | `for x in $str` (split on spaces) | `str.words`/`str.split` into an array; zsh does not split unquoted variables |
 
 Things to know:

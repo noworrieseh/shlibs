@@ -17,7 +17,7 @@ data.array.clear __fs_file_cleanup_paths
 # fs.file.cleanup PATH...
 #
 # Remove each PATH (rm -rf: files or whole directories) when the script exits, for temporary files
-# and directories made with cmd.mktemp.  Paths are removed in the reverse order of registration,
+# and directories made with fs.file.mktemp.  Paths are removed in the reverse order of registration,
 # then any EXIT trap that was set before the first fs.file.cleanup runs, so an existing trap is kept.
 # Relative paths are made absolute now, so a later cd does not change what is removed.
 # Status 0; 2 for no PATH, an empty one, or `/`.

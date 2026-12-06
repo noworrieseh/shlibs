@@ -1,0 +1,99 @@
+shlibs.import rand.rand ext.fs.mkdir
+
+# fs.file.mktemp [-d] [-u] TEMPLATE [OUTVAR]   make a new file (-d: a directory) that no other process can
+# have made first, readable and writable by its owner only (600; 700 for a directory), and give its path,
+# in OUTVAR or printed.  The trailing X's of TEMPLATE are replaced by random letters and digits (use six or
+# more; with none, TEMPLATE is the name, tried once).  A TEMPLATE with no / is made in $TMPDIR (else /tmp);
+# one with a / is used as it is (`./job.XXXXXX` for the current directory).  -u only finds a name that
+# does not exist now and creates nothing (unsafe: another process can take it first).  The caller removes
+# what was made (fs.file.cleanup does it at exit; fs.file.tmpdir is the cheaper choice for many files).
+# Status 0; 1 when nothing could be made: the directory is missing or not writable, or 100 names were
+# taken (OUTVAR is emptied); 2 for a bad option, no TEMPLATE, or a bad OUTVAR.  Nothing is printed on a
+# failure.
+#
+# Default (bash, sh): a file is created in a subshell with umask 077 and noclobber (set -C), under which
+# the shells open it with O_EXCL, so the caller's umask and options are left alone (one subshell per try,
+# about 1 ms); a directory by ext.fs.mkdir -m 700, which fails when the name exists.  mktemp.zsh makes
+# the directory with the zf_mkdir builtin (zsh/files), without a process.  The characters come from
+# rand.rand: 62 letters and digits.  This was the core of cmd.mktemp, which is now a front end over it.
+__fs_file_mktemp() {
+    local __fs_fmt_d= __fs_fmt_u= __fs_fmt_tpl __fs_fmt_tmp __fs_fmt_base __fs_fmt_k=0 __fs_fmt_pd \
+          __fs_fmt_name= __fs_fmt_i __fs_fmt_try=0 __fs_fmt_ok= __fs_fmt_c __fs_fmt_r __fs_fmt_s
+    while [ $# -gt 0 ]; do
+        case $1 in
+            -d) __fs_fmt_d=1 ;;
+            -u) __fs_fmt_u=1 ;;
+            -du|-ud) __fs_fmt_d=1 __fs_fmt_u=1 ;;
+            --) shift; break ;;
+            -?*) return 2 ;;
+            *) break ;;
+        esac
+        shift
+    done
+    [ $# -eq 1 ] || [ $# -eq 2 ] || return 2
+    [ -n "$1" ] || return 2
+    [ $# -lt 2 ] || shlibs.isvarname "$2" || return 2
+    case $1 in
+        */*) __fs_fmt_tpl=$1 ;;
+        *)   __fs_fmt_tmp=${TMPDIR:-/tmp}
+             while :; do case $__fs_fmt_tmp in ?*/) __fs_fmt_tmp=${__fs_fmt_tmp%/} ;; *) break ;; esac; done
+             __fs_fmt_tpl=$__fs_fmt_tmp/$1 ;;
+    esac
+    __fs_fmt_pd=${__fs_fmt_tpl%/*}
+    [ -n "$__fs_fmt_pd" ] || __fs_fmt_pd=/
+    if [ -d "$__fs_fmt_pd" ] && [ -w "$__fs_fmt_pd" ]; then
+        __fs_fmt_base=$__fs_fmt_tpl
+        while :; do
+            case $__fs_fmt_base in
+                *X) __fs_fmt_base=${__fs_fmt_base%X}; __fs_fmt_k=$((__fs_fmt_k + 1)) ;;
+                *) break ;;
+            esac
+        done
+        while [ "$__fs_fmt_try" -lt 100 ]; do
+            __fs_fmt_name=$__fs_fmt_base
+            __fs_fmt_i=0
+            while [ "$__fs_fmt_i" -lt "$__fs_fmt_k" ]; do
+                __fs_file_mktemp_char
+                __fs_fmt_name=$__fs_fmt_name$__fs_fmt_c
+                __fs_fmt_i=$((__fs_fmt_i + 1))
+            done
+            if [ -n "$__fs_fmt_u" ]; then
+                [ -e "$__fs_fmt_name" ] || [ -L "$__fs_fmt_name" ] || { __fs_fmt_ok=1; break; }
+            elif [ -n "$__fs_fmt_d" ]; then
+                __fs_file_mktemp_dir "$__fs_fmt_name" && { __fs_fmt_ok=1; break; }
+            else
+                (umask 077; set -C; : >"$__fs_fmt_name") 2>/dev/null && { __fs_fmt_ok=1; break; }
+            fi
+            [ "$__fs_fmt_k" -gt 0 ] || break
+            __fs_fmt_try=$((__fs_fmt_try + 1))
+        done
+    fi
+    if [ -z "$__fs_fmt_ok" ]; then
+        [ $# -lt 2 ] || eval "$2="
+        return 1
+    fi
+    shlibs.retvar "${2-}" "$__fs_fmt_name"
+}
+
+# __fs_file_mktemp_char   one random letter or digit in __fs_fmt_c (the caller's local): 6 bits of
+# rand.rand pick a group of 8 and one in it (the two values past the 62 letters and digits are drawn
+# again)
+__fs_file_mktemp_char() {
+    while :; do
+        rand.rand __fs_fmt_r
+        __fs_fmt_r=$((__fs_fmt_r % 64))
+        [ "$__fs_fmt_r" -lt 62 ] && break
+    done
+    case $((__fs_fmt_r / 8)) in
+        0) __fs_fmt_s=ABCDEFGH ;; 1) __fs_fmt_s=IJKLMNOP ;; 2) __fs_fmt_s=QRSTUVWX ;; 3) __fs_fmt_s=YZabcdef ;;
+        4) __fs_fmt_s=ghijklmn ;; 5) __fs_fmt_s=opqrstuv ;; 6) __fs_fmt_s=wxyz0123 ;; *) __fs_fmt_s=456789 ;;
+    esac
+    __fs_fmt_r=$((__fs_fmt_r % 8))
+    while [ "$__fs_fmt_r" -gt 0 ]; do __fs_fmt_s=${__fs_fmt_s#?}; __fs_fmt_r=$((__fs_fmt_r - 1)); done
+    __fs_fmt_c=${__fs_fmt_s%"${__fs_fmt_s#?}"}
+}
+
+# __fs_file_mktemp_dir NAME   make the directory NAME, mode 700; status 1 when it exists or cannot be made
+__fs_file_mktemp_dir() {
+    ext.fs.mkdir -m 700 "$1" 2>/dev/null
+}

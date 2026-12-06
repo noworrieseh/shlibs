@@ -5,6 +5,15 @@ start a process for them, and a link named after one to the `shlibs` script (`ln
 drop-in for the command (lib/shlibs/DESIGN.md). They are not wrappers: a `cmd.*` never falls back to the
 binary for an option it does not implement.
 
+**No library calls lib/cmd.** `cmd.*` are for scripts and for the `shlibs` links: nothing in lib/ outside
+lib/cmd names a `cmd.*` function or a `__cmd_*` helper, in a call or a `shlibs.import`
+(test/unit/cmd/no_library_callers.test.sh; comments and DESIGN.md files may). A library uses the function
+underneath, and where a command's work is something libraries need, that work lives in the library and
+the `cmd.*` is a front end over it: `cmd.mktemp` is options, placement and messages over
+`fs.file.mktemp`. What libraries use instead of the others: `fs.file.copyout FILE` for `cat FILE`,
+`io.fd.copyall FD` for reading a descriptor to its end, `fs.file.read` for a file into a variable,
+`fs.file.size` for `wc -c`, `regex.match` and `str.*` for `grep`. lib/cmd itself may call any library.
+
 Three rules hold for every command:
 
 - **Options are the command's own.** Same letters, same meanings, same output. Where BSD (macOS) and GNU
@@ -40,7 +49,7 @@ set file times) and `mktemp -d` outside zsh (no shell can make a directory witho
 | `cmd.head [--var VAR] [-n N \| -c N \| -N] [-q \| -v] [FILE...]` | first N lines (default 10) or bytes; `==> FILE <==` headers for several FILEs, `-q` never, `-v` always | read loop; `-c` runs head | builtins only |
 | `cmd.tail [--var VAR] [-n [+]N \| -c [+]N \| -N \| +N] [-q \| -v] [FILE...]` | last N lines or bytes, or from N on with `+N`; headers as head. `-f -F -r -b` give 2 | ring of variables; `-c` runs tail | builtins only |
 | `cmd.grep [--var VAR] [OPTION...] PATTERN [FILE...]` | `-G -E -F -e -i -y -v -x -w -c -l -L -n -h -H -o -q -s -m NUM`; BRE by default. `-r -A -B -C -f -P -z`, back references and the GNU escapes `\< \> \b \w \s` give 2, as does `-o` with `-v` or `-w` | one file for every shell, on lib/regex; fixed strings without `-i -w -o` use case patterns | |
-| `cmd.mktemp [--var VAR] [-dqu] [-p DIR] [-t ...] [TEMPLATE...]` | trailing X's replaced by random characters; `-p ''` means `$TMPDIR`; `-t` as the system has it | one file; `-d` gives 2 | `.zsh`: `-d` with `zf_mkdir` |
+| `cmd.mktemp [--var VAR] [-dqu] [-p DIR] [-t ...] [TEMPLATE...]` | trailing X's replaced by random characters; `-p ''` means `$TMPDIR`; `-t` as the system has it | options and messages over `fs.file.mktemp`; `-d` gives 2 | `.zsh`: `-d` allowed (`fs.file.mktemp` uses `zf_mkdir`) |
 | `cmd.touch [--var VAR] [-c] FILE...` | creates missing files with `: >>`; `-c` does not create. An existing FILE, or any other option, gives 2 | one file for every shell | |
 | `cmd.which [--var VAR] [-a] [-s] NAME...` | the executable each NAME runs, from `$PATH`; `-a` all matches, `-s` silent | one file, `[ -f ]` and `[ -x ]`, no process | |
 | `cmd.stat [--var VAR] ARG...` | exactly the system's stat: `cmd.bsdstat` on macOS and the BSDs, `cmd.gnustat` elsewhere | runs stat | |
