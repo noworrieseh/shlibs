@@ -1,0 +1,118 @@
+name: test
+
+# Run the shlibs unit tests on every check-in (push to any branch).
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.shell }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04, macos-14, macos-15]
+        # bash  = bash 5.x (system bash on Linux, Homebrew bash on macOS)
+        # zsh   = system/apt zsh
+        # sh    = real dash, the POSIX target
+        shell: [bash, zsh, sh]
+        include:
+          # bash3 = the 3.2 that macOS ships as /bin/bash; on Linux, GNU bash
+          #          3.2.57 built from source (cached)
+          - { os: macos-14,     shell: bash3 }
+          - { os: macos-15,     shell: bash3 }
+          - { os: ubuntu-22.04, shell: bash3 }
+          - { os: ubuntu-24.04, shell: bash3 }
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          # zsh and dash are the shells under test; socat/ncat are the TCP
+          # connectors dash needs; python3, openssl and perl are used by tests.
+          sudo apt-get install -y zsh dash socat ncat python3 openssl perl
+
+      - name: Install tools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install socat
+
+      - name: Cache bash 3.2 (Linux)
+        if: runner.os == 'Linux' && matrix.shell == 'bash3'
+        id: bash3cache
+        uses: actions/cache@v4
+        with:
+          path: ~/bash-3.2
+          key: bash-3.2.57-${{ matrix.os }}
+
+      - name: Build bash 3.2 (Linux)
+        if: runner.os == 'Linux' && matrix.shell == 'bash3' && steps.bash3cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get install -y build-essential
+          curl -fsSL https://ftp.gnu.org/gnu/bash/bash-3.2.57.tar.gz | tar xz
+          cd bash-3.2.57
+          # modern gcc rejects some 1990s C by default, hence gnu89
+          ./configure --prefix="$HOME/bash-3.2" --without-bash-malloc \
+            CFLAGS='-O2 -std=gnu89 -Wno-implicit-function-declaration'
+          make -j"$(nproc)"
+          make install
+
+      - name: Install newer bash (macOS, Homebrew)
+        if: runner.os == 'macOS' && matrix.shell == 'bash'
+        run: |
+          brew install bash
+          "$(brew --prefix)/bin/bash" --version | head -n 1
+          "$(brew --prefix)/bin/bash" -c '[ "${BASH_VERSINFO[0]}" -ge 5 ]'
+
+      - name: Configure shells
+        # test/shells.conf names macOS paths; write one that fits this runner.
+        # Only this CI checkout is changed, nothing is committed.
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            printf '%s\n' \
+              "bash   $(brew --prefix)/bin/bash" \
+              "bash3  /bin/bash" \
+              "zsh    zsh" \
+              "sh     /bin/dash" > test/shells.conf
+          else
+            printf '%s\n' \
+              "bash   /bin/bash" \
+              "bash3  $HOME/bash-3.2/bin/bash" \
+              "zsh    zsh" \
+              "sh     /bin/dash" > test/shells.conf
+          fi
+          cat test/shells.conf
+
+      - name: Shell version
+        run: |
+          case "${{ matrix.shell }}" in
+            bash|bash3) "$(awk '$1 == "${{ matrix.shell }}" { print $2 }' test/shells.conf)" --version | head -n 1 ;;
+            zsh)        zsh --version ;;
+            sh)         ls -l /bin/dash; dpkg -s dash 2>/dev/null | grep '^Version' || true ;;
+          esac
+
+      - name: Run tests
+        # -P: shared runners are too noisy for the performance budgets.
+        # The heavy tests are left out, as in a normal full run.
+        run: |
+          test/run.sh -s "${{ matrix.shell }}" -P -x \
+            -X shlibs.export -X cmd.wget -X cmd.curl
+
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.shell }}-${{ matrix.os }}
+          path: test/logs/
+          if-no-files-found: ignore
