@@ -30,7 +30,7 @@ library asks a question and never supplies a flag.  The topic library does the s
 `mv`, `mkdir`, `sed`, `tr`, `sleep`, `ps`, `id`, `uname`, `openssl` and the rest of the list in
 `test/unit/ext/external_tools.test.sh`).  Builtins (`kill`, `wait`, `read`, `command -v`) are not external.
 **Exempt:** `lib/shlibs/{install,getfunc,hasfunc,which,_bundle}` (they run before or beside the loader, so no ext
-function is there) and `lib/server.sh` (a standalone test server).
+function is there).
 
 A helper that only computes a value is not an ext interface: it belongs with the computation (`lib/m` for
 arithmetic) and ext calls it when it needs to shape a tool's argument.  For example `ext.tool.nc.connect` and
