@@ -137,7 +137,6 @@ machine, and `-P` skips them.
 
 - [GUIDE.md](GUIDE.md): writing shlibs scripts and modules
 - [SHELLS.md](SHELLS.md): differences between the supported shells, and how shlibs handles them
-- [SOURCING.md](SOURCING.md): design notes on how library files are located and sourced
 - `lib/<library>/DESIGN.md`: one per library
 
 ## License
