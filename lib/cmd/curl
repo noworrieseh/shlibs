@@ -45,8 +45,8 @@ shlibs.import ext.fs.remove
 
 shlibs.import net.http.requests data.array io.fd.open io.fd.close io.fd.readwords data.bytes.write data.bytes.valid data.bytes.fromstr cmd.cat cmd.mktemp shlibs.printf
 shlibs.import cmd._helpers str.words
-shlibs.import data.map.get data.map.set data.map.has data.map.equals data.map.istrue
-shlibs.import docopt docopt.validation data.map.local data.map.undeclare data.array.local data.array.undeclare
+shlibs.import data.map.get data.map.set data.map.has
+shlibs.import docopt docopt.enabled docopt.iter docopt.next docopt.validation data.map.local data.map.undeclare data.array.local data.array.undeclare data.array.each data.array.get
 
 # cmd.curl [OPTIONS] URL   a small curl, on net.http.requests (from bashcurl).  Messages go to stderr as
 # "cmd.curl: ..." (a usage error is docopt's message: "docopt: ...").  Its exit statuses are the curl
@@ -298,67 +298,47 @@ __cmd_curl_status() {
 # __cmd_curl_die STATUS MESSAGE   print MESSAGE (as __cmd_curl_err does) and finish with STATUS
 __cmd_curl_die() { __cmd_curl_err "$2"; __cmd_curl_finish "$1"; }
 
-# __cmd_curl_given KEY   status 0 when docopt gave the option or argument KEY a value (its value in
-# __cmd_curl_v), or KEY is a flag that was given
-__cmd_curl_given() {
-    __cmd_curl_v=
-    if data.map.equals __cmd_curl_args_TYPE "$1" str; then
-        data.map.get __cmd_curl_args "$1" __cmd_curl_v
-        return 0
-    fi
-    data.map.istrue __cmd_curl_args "$1"
-}
-
 __cmd_curl_main() {
     __cmd_curl_data= __cmd_curl_dataset=0 __cmd_curl_silent=0 __cmd_curl_showerr=0 __cmd_curl_sess=
     __cmd_curl_method= __cmd_curl_url= __cmd_curl_out= __cmd_curl_dumpf= __cmd_curl_wout= __cmd_curl_jar=
     __cmd_curl_cookiefile= __cmd_curl_agent= __cmd_curl_hdrs=
-    # --var: our own maps, whatever the caller's docopt.var; -h/--help/--version are ordinary flags
-    # (docopt would exit the caller's script)
+
+    #  Validate arguments
     local SHLIBS_CFG_docopt_repeat=last DOCOPT_NO_HELP=1 DOCOPT_OPTIONS_FIRST=0
     docopt.parse --var __cmd_curl_args "$__cmd_curl_doc" "$@" || { __cmd_curl_finish 2; return; }
-    data.map.istrue __cmd_curl_args --silent && __cmd_curl_silent=1
-    data.map.istrue __cmd_curl_args --show-error && __cmd_curl_showerr=1
-    if data.map.istrue __cmd_curl_args --help; then docopt.usage "$__cmd_curl_doc"; __cmd_curl_finish 0; return; fi
-    if data.map.istrue __cmd_curl_args --version; then printf 'cmd.curl 1.0 (shlibs)\n'; __cmd_curl_finish 0; return; fi
+    # -h and --version win over everything else, as in curl: before the values are checked or used
+    if docopt.enabled --var __cmd_curl_args --help; then docopt.usage "$__cmd_curl_doc"; __cmd_curl_finish 0; return; fi
+    if docopt.enabled --var __cmd_curl_args --version; then printf 'cmd.curl 1.0 (shlibs)\n'; __cmd_curl_finish 0; return; fi
     __cmd_curl_formats
+    docopt.validation.checkall __cmd_curl_spec __cmd_curl_args __cmd_curl_k __cmd_curl_l
+    case $? in
+        0) ;;
+        3) __cmd_curl_die 26 "option $__cmd_curl_k: $__cmd_curl_l"; return ;;
+        *) __cmd_curl_die 2 "option $__cmd_curl_k: $__cmd_curl_l"; return ;;
+    esac
 
     # the request: net.http.requests' options, with curl's defaults where they differ from requests'
     data.map.set __cmd_curl_opts allow_redirects false
     data.map.set __cmd_curl_opts max_redirects 50
 
-    # each option, in usage order: its values checked against their formats, then what it does
-    data.array.length __cmd_curl_args_NAMES __cmd_curl_n
-    __cmd_curl_i=0
-    while [ "$__cmd_curl_i" -lt "$__cmd_curl_n" ]; do
-        data.array.get __cmd_curl_args_NAMES "$__cmd_curl_i" __cmd_curl_k
-        __cmd_curl_i=$((__cmd_curl_i + 1))
-        docopt.validation.check __cmd_curl_spec __cmd_curl_args "$__cmd_curl_k" __cmd_curl_l
-        case $? in
-            0) ;;
-            3) __cmd_curl_die 26 "option $__cmd_curl_k: $__cmd_curl_l"; return ;;
-            *) __cmd_curl_die 2 "option $__cmd_curl_k: $__cmd_curl_l"; return ;;
-        esac
+    __cmd_curl_add_header() { __cmd_curl_hdrs="$__cmd_curl_hdrs$2$__cmd_curl_nl"; }
+    __cmd_curl_take_last()  { __cmd_curl_v=$2; }
+    __cmd_curl_add_data()   { __cmd_curl_body "$1" "$3"; }
+
+    # each option that docopt set, in usage order: its type in __cmd_curl_t, a list's values (and a
+    # string's, one) in __cmd_curl_vals; a string's value is also in __cmd_curl_v
+    docopt.iter --var __cmd_curl_args __cmd_curl_c
+    while docopt.next __cmd_curl_c __cmd_curl_k __cmd_curl_t __cmd_curl_vals; do
+        __cmd_curl_v=
+        [ "$__cmd_curl_t" != str ] || data.array.get __cmd_curl_vals 0 __cmd_curl_v
         case $__cmd_curl_k in
-            # lists: every value
-            --header|--data|--data-raw|--data-binary|--data-urlencode|'<url>')
-                data.map.get __cmd_curl_args "$__cmd_curl_k,#" __cmd_curl_en
-                __cmd_curl_ei=0
-                while [ "$__cmd_curl_ei" -lt "${__cmd_curl_en:-0}" ]; do
-                    data.map.get __cmd_curl_args "$__cmd_curl_k,$__cmd_curl_ei" __cmd_curl_ev
-                    __cmd_curl_ei=$((__cmd_curl_ei + 1))
-                    case $__cmd_curl_k in
-                        --header) __cmd_curl_hdrs="$__cmd_curl_hdrs$__cmd_curl_ev$__cmd_curl_nl" ;;
-                        '<url>') __cmd_curl_url=$__cmd_curl_ev ;;        # several: the last one (curl fetches each)
-                        --data) __cmd_curl_body data "$__cmd_curl_ev" || { __cmd_curl_finish 26; return; } ;;
-                        *) __cmd_curl_body "${__cmd_curl_k#--data-}" "$__cmd_curl_ev" || { __cmd_curl_finish 26; return; } ;;
-                    esac
-                done
-                continue
-                ;;
-        esac
-        __cmd_curl_given "$__cmd_curl_k" || continue
-        case $__cmd_curl_k in
+            --silent)          __cmd_curl_silent=1 ;;
+            --show-error)      __cmd_curl_showerr=1 ;;
+            --header)          data.array.each __cmd_curl_vals __cmd_curl_add_header ;;
+            '<url>')           data.array.each __cmd_curl_vals __cmd_curl_take_last; __cmd_curl_url=$__cmd_curl_v ;;
+            --data)            data.array.each __cmd_curl_vals __cmd_curl_add_data data || { __cmd_curl_finish 26; return; } ;;
+            --data-raw|--data-binary|--data-urlencode)
+                               data.array.each __cmd_curl_vals __cmd_curl_add_data "${__cmd_curl_k#--data-}" || { __cmd_curl_finish 26; return; } ;;
             --request)         __cmd_curl_method=$__cmd_curl_v ;;
             --user-agent)      __cmd_curl_agent=$__cmd_curl_v ;;
             --user)            data.map.set __cmd_curl_opts auth "$__cmd_curl_v" ;;
@@ -382,8 +362,10 @@ __cmd_curl_main() {
             --write-out)       __cmd_curl_wout=$__cmd_curl_v ;;
         esac
     done
+
     # -k wins over --cacert, as in curl
-    ! data.map.istrue __cmd_curl_args --insecure || data.map.set __cmd_curl_opts verify false
+    ! docopt.enabled --var __cmd_curl_args --insecure || data.map.set __cmd_curl_opts verify false
+
     [ -n "$__cmd_curl_url" ] || { docopt.usage "$__cmd_curl_doc" >&2; __cmd_curl_finish 2; return; }
 
     # the headers: curl's User-Agent, Content-Type for a body (unless -H gives one), then each -H
@@ -393,8 +375,9 @@ __cmd_curl_main() {
         __cmd_curl_l="${__cmd_curl_l}Content-Type: application/x-www-form-urlencoded$__cmd_curl_nl"
     fi
     data.map.set __cmd_curl_opts headers "$__cmd_curl_l$__cmd_curl_hdrs"
+
     # the method: -I is HEAD whatever -X says; else -X, or POST with a body
-    if data.map.istrue __cmd_curl_args --head; then
+    if docopt.enabled --var __cmd_curl_args --head; then
         __cmd_curl_method=HEAD
     elif [ -z "$__cmd_curl_method" ]; then
         __cmd_curl_method=GET
@@ -430,7 +413,7 @@ __cmd_curl_main() {
     [ "$__cmd_curl_dumpf" = - ] || __cmd_curl_dumptarget=$__cmd_curl_dumpf
     data.map.get __cmd_curl_resp status_code __cmd_curl_k
     data.map.get __cmd_curl_resp body __cmd_curl_bodyf
-    if data.map.istrue __cmd_curl_args --fail && [ "$__cmd_curl_k" -ge 400 ]; then
+    if docopt.enabled --var __cmd_curl_args --fail && [ "$__cmd_curl_k" -ge 400 ]; then
         __cmd_curl_err "HTTP response code $__cmd_curl_k"
         ( __cmd_curl_dump ) 2>/dev/null || { __cmd_curl_die 23 "cannot write $__cmd_curl_dumpf"; return; }
         __cmd_curl_writeout
@@ -440,7 +423,7 @@ __cmd_curl_main() {
     __cmd_curl_target=/dev/stdout
     if [ -n "$__cmd_curl_out" ]; then
         __cmd_curl_target=$__cmd_curl_out
-    elif data.map.istrue __cmd_curl_args --remote-name; then
+    elif docopt.enabled --var __cmd_curl_args --remote-name; then
         data.map.get __cmd_curl_resp url __cmd_curl_rn
         __cmd_curl_rn=${__cmd_curl_rn%%\#*}
         __cmd_curl_rn=${__cmd_curl_rn%%\?*}
@@ -457,9 +440,9 @@ __cmd_curl_main() {
     fi
     # The output commands run in a subshell with stderr first: dash ends on a failed output
     # redirection in the main shell.
-    if data.map.istrue __cmd_curl_args --head; then
+    if docopt.enabled --var __cmd_curl_args --head; then
         ( __cmd_curl_headers_out ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_die 23 'failed writing response output'; return; }
-    elif data.map.istrue __cmd_curl_args --include; then
+    elif docopt.enabled --var __cmd_curl_args --include; then
         ( __cmd_curl_headers_out; cmd.cat "$__cmd_curl_bodyf" ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_die 23 'failed writing response output'; return; }
     else
         ( cmd.cat "$__cmd_curl_bodyf" ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_die 23 'failed writing response output'; return; }
@@ -477,12 +460,12 @@ __cmd_curl_main() {
 __cmd_curl() {
     local __cmd_curl_agent __cmd_curl_b __cmd_curl_bodyf __cmd_curl_cookiefile __cmd_curl_data __cmd_curl_dataset
     local __cmd_curl_dumpf __cmd_curl_dumptarget __cmd_curl_ei __cmd_curl_en __cmd_curl_ev __cmd_curl_f
-    local __cmd_curl_file __cmd_curl_h __cmd_curl_hdrs __cmd_curl_i __cmd_curl_jar __cmd_curl_k __cmd_curl_key
-    local __cmd_curl_l __cmd_curl_method __cmd_curl_n __cmd_curl_o __cmd_curl_out __cmd_curl_r __cmd_curl_rn
+    local __cmd_curl_c __cmd_curl_file __cmd_curl_h __cmd_curl_hdrs __cmd_curl_jar __cmd_curl_k __cmd_curl_key
+    local __cmd_curl_l __cmd_curl_method __cmd_curl_o __cmd_curl_out __cmd_curl_r __cmd_curl_rn
     local __cmd_curl_sess __cmd_curl_showerr __cmd_curl_silent __cmd_curl_target __cmd_curl_url __cmd_curl_v
-    local __cmd_curl_w __cmd_curl_wout __cmd_curl_rc __cmd_curl_nl='
+    local __cmd_curl_t __cmd_curl_w __cmd_curl_wout __cmd_curl_rc __cmd_curl_nl='
 '
-    data.array.local __cmd_curl_bytes __cmd_curl_args_NAMES
+    data.array.local __cmd_curl_bytes __cmd_curl_args_NAMES __cmd_curl_vals
     data.map.local __cmd_curl_args
     data.map.local __cmd_curl_args_TYPE
     data.map.local __cmd_curl_spec          # the formats of curl's options (docopt.validation)
@@ -495,5 +478,6 @@ __cmd_curl() {
     data.map.undeclare __cmd_curl_opts 2>/dev/null
     data.array.undeclare __cmd_curl_bytes 2>/dev/null
     data.array.undeclare __cmd_curl_args_NAMES 2>/dev/null
+    data.array.undeclare __cmd_curl_vals 2>/dev/null
     return "$__cmd_curl_rc"
 }

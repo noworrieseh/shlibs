@@ -1,0 +1,29 @@
+# docopt.validation.checkall SPEC ARGS KEYVAR [MSGVAR]
+#
+# Check every value in the docopt parse ARGS against SPEC (docopt.validation.add), in ARGS_NAMES
+# order (the order docopt.parse gives).  A key with no format, a flag, a count, and an argument that
+# was not given are not checked (as docopt.validation.check).  Status 0 when all values match; 1 or 3
+# at the first that does not, with that key in KEYVAR and the reason in MSGVAR (without the key, as
+# check gives it); 2 for bad arguments.
+shlibs.import data.array.length data.array.get docopt.validation.check
+__docopt_validation_checkall() {
+    [ $# -ge 3 ] && [ $# -le 4 ] || return 2
+    shlibs.isvarname "$3" || return 2
+    [ -z "$4" ] || shlibs.isvarname "$4" || return 2
+    local __dva_spec=$1 __dva_args=$2 __dva_keyvar=$3 __dva_msgvar=${4-}
+    local __dva_n __dva_i=0 __dva_key __dva_msg __dva_rc
+    data.array.length "${__dva_args}_NAMES" __dva_n || return 2
+    while [ "$__dva_i" -lt "${__dva_n:-0}" ]; do
+        data.array.get "${__dva_args}_NAMES" "$__dva_i" __dva_key
+        __dva_msg=
+        docopt.validation.check "$__dva_spec" "$__dva_args" "$__dva_key" __dva_msg
+        __dva_rc=$?
+        if [ "$__dva_rc" -ne 0 ]; then
+            shlibs.retvar "$__dva_keyvar" "$__dva_key"
+            [ -z "$__dva_msgvar" ] || shlibs.retvar "$__dva_msgvar" "$__dva_msg"
+            return "$__dva_rc"
+        fi
+        __dva_i=$((__dva_i + 1))
+    done
+    return 0
+}

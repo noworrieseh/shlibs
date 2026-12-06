@@ -1,0 +1,46 @@
+# docopt.values [--var VAR] KEY ARRAYVAR
+#
+# Fill ARRAYVAR (an existing data.array) with the values of KEY from the last docopt.parse (from
+# VAR for a docopt.parse --var VAR; the default name is the setting docopt.var): the elements of a
+# list KEY (<name>..., an option that may repeat: KEY,0 ... KEY,N-1), in order.  A scalar KEY gives
+# one element.  Status 0; 1 when KEY is not a key of the last parse (ARRAYVAR is set empty); 2 for
+# wrong arguments, a bad name, or ARRAYVAR/VAR not the right kind.
+#
+# One file for every shell.
+shlibs.import data.array.fill
+shlibs.import data.array.isarray
+shlibs.import data.map.get
+shlibs.import data.map.has
+shlibs.import data.map.equals
+shlibs.import data.map.ismap
+shlibs.import shlibs.setting
+shlibs.setting docopt.var DOCOPT 'the maps docopt.parse fills and docopt.value and docopt.enabled read: NAME, NAME_TYPE and NAME_NAMES'
+__docopt_values() {
+    local __dovs_m=${SHLIBS_CFG_docopt_var:-DOCOPT}
+    case ${1-} in
+        --var)   [ $# -ge 2 ] || return 2; __dovs_m=$2; shift 2 ;;
+        --var=*) __dovs_m=${1#--var=}; shift ;;
+    esac
+    data.map.ismap "$__dovs_m" || return 2
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$2" || return 2
+    data.array.isarray "$2" || return 2
+    local __dovs_key=$1 __dovs_out=$2 __dovs_n=0 __dovs_i=0 __dovs_e="" __dovs_rc=0
+    if data.map.equals "${__dovs_m}_TYPE" "$__dovs_key" list; then
+        data.map.get "$__dovs_m" "$__dovs_key,#" __dovs_n
+        set --
+        while [ "$__dovs_i" -lt "${__dovs_n:-0}" ]; do
+            data.map.get "$__dovs_m" "$__dovs_key,$__dovs_i" __dovs_e
+            set -- "$@" "$__dovs_e"
+            __dovs_i=$((__dovs_i + 1))
+        done
+        data.array.fill "$__dovs_out" "$@"
+    elif data.map.has "$__dovs_m" "$__dovs_key"; then
+        data.map.get "$__dovs_m" "$__dovs_key" __dovs_e
+        data.array.fill "$__dovs_out" "$__dovs_e"
+    else
+        data.array.fill "$__dovs_out"
+        __dovs_rc=1
+    fi
+    return "$__dovs_rc"
+}

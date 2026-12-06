@@ -1,0 +1,32 @@
+
+# docopt.iter [--var VAR] ITER   start a cursor ITER over the keys of the last docopt.parse (VAR_NAMES, in
+# Usage order; the default VAR is the setting docopt.var, see shlibs.setting): read it with docopt.next.
+#
+#   docopt.parse --var A "$doc" "$@" || exit 2
+#   data.array.local vals
+#   docopt.iter --var A it
+#   while docopt.next it key type vals; do ...; done
+#
+# The cursor is a data.array.iter cursor over the array VAR_NAMES, so data.array.iterfree drops one that
+# a loop left with `break` (docopt.next drops its own at the end).  Calling docopt.iter again on the same
+# ITER starts over.  Status 0; 2 for a bad ITER (also one named VAR, VAR_TYPE or VAR_NAMES, which would
+# replace the results), the wrong number of arguments, a VAR that is not a map or a parse that left no VAR_NAMES.
+#
+# One file for every shell.
+shlibs.import data.array.iter
+shlibs.import data.map.ismap
+shlibs.import shlibs.setting
+shlibs.setting docopt.var DOCOPT 'the maps docopt.parse fills and docopt.value and docopt.enabled read: NAME, NAME_TYPE and NAME_NAMES'
+__docopt_iter() {
+    local __doi_m=${SHLIBS_CFG_docopt_var:-DOCOPT}
+    case ${1-} in
+        --var)   [ $# -ge 2 ] || return 2; __doi_m=$2; shift 2 ;;
+        --var=*) __doi_m=${1#--var=}; shift ;;
+    esac
+    [ $# -eq 1 ] || return 2
+    shlibs.isvarname "$1" "$__doi_m" || return 2
+    # the cursor must not replace the results it walks
+    case $1 in "$__doi_m"|"${__doi_m}_TYPE"|"${__doi_m}_NAMES") return 2 ;; esac
+    data.map.ismap "$__doi_m" || return 2
+    data.array.iter "${__doi_m}_NAMES" "$1"
+}

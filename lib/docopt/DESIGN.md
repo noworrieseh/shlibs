@@ -30,7 +30,10 @@ docopt-ng is docopt (github.com/docopt/docopt master, whose suite it extends) wi
 | `usage` | `docopt.usage DOC [OUTVAR]`: the help text of DOC as `-h`/`--help` shows it, DOC without its leading and trailing empty lines, printed with one newline (or stored in OUTVAR without it); status 2 for wrong arguments. `docopt.parse` prints its help with it (and fills `DOCOPT_HELP_OUTPUT` with it in `DOCOPT_CLI_MODE`), and a caller that handles `-h` itself (`DOCOPT_NO_HELP=1`, as `cmd.curl` does) calls it for its help and its usage errors (`docopt.usage "$doc" >&2`); one file for every shell, no process |
 | `enabled` | `docopt.enabled [--var VAR] KEY`: status 0 if the last parse set KEY to `true` in DOCOPT (a command or flag that was given), 1 otherwise (false, a value, a count, or no such KEY), 2 for not one argument; `data.map.istrue DOCOPT KEY`, one file for every shell |
 | `value` | `docopt.value [--var VAR] KEY [OUTVAR]`: the value the last parse gave KEY in DOCOPT (true/false, a count, text, empty for None); a list KEY gives its elements one per line; status 1 when KEY is not a key of the parse, 2 for wrong arguments; one file for every shell |
-| `__init__` | imports `read`, `parse`, `enabled`, `value` and `usage` |
+| `values` | `docopt.values [--var VAR] KEY ARRAYVAR`: fill ARRAYVAR (an existing `data.array`) with the values of KEY (a list's elements, in order, or one scalar); status 1 when KEY is not a key of the parse (ARRAYVAR set empty), 2 for wrong arguments; one file for every shell |
+| `iter` | `docopt.iter [--var VAR] ITER`: start a cursor ITER over the keys of the last parse (a `data.array.iter` cursor over `VAR_NAMES`); status 2 for a bad ITER (also one named VAR, `VAR_TYPE` or `VAR_NAMES`, which would replace the results), wrong arguments or a VAR that is not a map; one file for every shell |
+| `next` | `docopt.next ITER KEYVAR TYPEVAR ARRAYVAR`: the next key the parse set, its type and its values (in an existing `data.array`); see "Walking the keys that are set"; status 1 at the end, 2 for wrong arguments; one file for every shell |
+| `__init__` | imports `read`, `parse`, `enabled`, `value`, `values`, `iter`, `next` and `usage` |
 | `validation/` | `docopt.validation.add` and `check`: formats for a parse's values, registered by the command (its own package, `shlibs.import docopt.validation`; lib/docopt/validation/DESIGN.md) |
 
 ## Results
@@ -80,6 +83,50 @@ before `"$@"` (`curl -X GET "$@"`), expect the last one to win. `shlibs.set doco
 it drops from the matcher's list every occurrence but the last of each single option. Anything else
 than `error` or `last` is status 2. `lib/docopt/cmd` always parses with `error`, as docopts does. In
 `last` mode the docopt-ng suite differs in exactly one case, `usage: prog [options] [-a]` with `-aa`.
+
+## Walking the keys that are set: `docopt.iter` and `docopt.next`
+
+A command that turns each option it was given into something (a request option, a setting) walks the
+result instead of asking for every key in the usage:
+
+```sh
+data.array.local vals                       # the caller declares it; docopt.next only fills it
+docopt.iter --var args it
+while docopt.next it key type vals; do
+    case $key in
+        --header) data.array.each vals add_header ;;
+        --name)   data.array.get vals 0 name ;;
+    esac
+done
+```
+
+Keys come in `VAR_NAMES` order (Usage order, not ARGV order), options, arguments and commands alike (an
+option's key starts with `-`). `docopt.next` skips what the parse did not set and gives the rest in one
+shape, whatever the docopt type:
+
+| type | set when | `ARRAYVAR` |
+|---|---|---|
+| `bool` | `true` | empty |
+| `int` | a count above 0 | one element, the count |
+| `str` | it has a value | one element (it may be empty) |
+| `list` | one element or more | the elements, in order |
+
+False, 0, `none` and an empty list are not returned.
+
+- **"Set" includes defaults.** docopt does not say whether ARGV or `[default: x]` gave a `str` its value,
+  so an option with a default is always returned. A caller that must tell the two apart cannot, from the
+  result maps alone.
+- **Values are an array, not a string.** `docopt.value` joins a list's elements with newlines, which loses
+  a value that holds one (`-d $'a\nb'`); the array keeps every value intact.
+- **The cursor is `data.array.iter`'s.** `docopt.iter` is a cursor over `VAR_NAMES`, so `break` leaves it
+  behind and `data.array.iterfree` drops it; `docopt.next` finds the maps from the array's name. A cursor
+  named VAR, `VAR_TYPE` or `VAR_NAMES` is refused: it would replace the results.
+- **No arrays made for the caller**, as everywhere in shlibs: `ARRAYVAR` must be a
+  `data.array` that exists (status 2 otherwise), as `docopt.values` requires.
+- **Not covered:** ARGV order across keys (which would fix `cmd.curl`'s `-d`/`--data-raw` ordering) needs
+  the parser to record where each option was given; the result maps do not have it.
+
+`docopt.validation.checkall` is a walk over the same `VAR_NAMES`; it is not built on `docopt.next` yet.
 
 ## How `parse` works
 

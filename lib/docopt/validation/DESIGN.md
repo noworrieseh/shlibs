@@ -15,14 +15,15 @@ docopt.validation.add spec --cookie 'glob:*=*' file        # alternatives: a coo
 docopt.validation.add spec --data fn:my_check_data
 
 docopt.parse --var args "$doc" "$@" || exit 2
-docopt.validation.check spec args --max-time msg
-case $? in 1) echo "usage: --max-time: $msg"; exit 2 ;; 3) echo "$msg"; exit 1 ;; esac
+docopt.validation.checkall spec args key msg
+case $? in 1) echo "usage: $key: $msg"; exit 2 ;; 3) echo "$msg"; exit 1 ;; esac
 ```
 
 | function | |
 |---|---|
 | `docopt.validation.add SPEC KEY FORMAT [FORMAT...]` | register KEY's formats in SPEC; several are alternatives, tried in order; adding KEY again replaces them; status 2 for an unknown format, a format with a newline, no format, an empty KEY or a SPEC that is not a map |
 | `docopt.validation.check SPEC ARGS KEY [MSGVAR]` | check every value ARGS has for KEY (each element of a list): 0 valid, 1 a value matches none of KEY's formats, 3 a file format failed at the file, 2 bad arguments; with 1 and 3, MSGVAR says why (the last format's reason) |
+| `docopt.validation.checkall SPEC ARGS KEYVAR [MSGVAR]` | check every key in ARGS (usage order, from `ARGS_NAMES`); 0 when all match, else the first failing key in KEYVAR and its reason in MSGVAR, with that key's 1 or 3 status; 2 for bad arguments |
 
 Formats:
 
@@ -70,9 +71,9 @@ Formats:
 
 | file | |
 |---|---|
-| `add`, `check` | the public functions |
+| `add`, `check`, `checkall` | the public functions |
 | `_format` | the formats: `__docopt_validation_known` (for `add`), `__docopt_validation_match` (for `check`) |
-| `__init__` | imports `add` and `check` |
+| `__init__` | imports `add`, `check` and `checkall` |
 
-Tests: `test/unit/docopt/validation/` (add, check: every format, alternatives, lists, statuses 1 and 3,
+Tests: `test/unit/docopt/validation/` (add, check, checkall: every format, alternatives, lists, statuses 1 and 3,
 outfile creating nothing, wrong arguments, test_perf).

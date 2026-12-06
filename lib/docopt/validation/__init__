@@ -3,5 +3,6 @@
 
 shlibs.import docopt.validation.add
 shlibs.import docopt.validation.check
+shlibs.import docopt.validation.checkall
 
 __DOCOPT_VALIDATION_INIT=1

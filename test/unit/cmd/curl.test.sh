@@ -32,6 +32,12 @@ test_no_state_between_calls() {
     for a in __cmd_curl_bytes __cmd_curl_args_NAMES; do run "data.array.isarray $a"; assert_ne 0 "$RC" "$a is gone"; done
 }
 test_help_and_version() { run "cmd.curl --help"; assert_eq 0 "$RC"; assert_contains "$OUT" 'Usage: cmd.curl'; run "cmd.curl --version"; assert_contains "$OUT" 'cmd.curl 1.0'; }
+# --help and --version win over a bad value or an unreadable data file, as in curl
+test_help_and_version_come_first() {
+    run "cmd.curl --help -d @/nonexistent http://x/"; assert_eq 0 "$RC"; assert_contains "$OUT" 'Usage: cmd.curl'
+    run "cmd.curl -X '' --help"; assert_eq 0 "$RC"; assert_contains "$OUT" 'Usage: cmd.curl'
+    run "cmd.curl --max-time abc --version"; assert_eq 0 "$RC"; assert_contains "$OUT" 'cmd.curl 1.0'
+}
 test_usage_errors() {
     run "cmd.curl"; assert_eq 2 "$RC"
     run "cmd.curl --bogus http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'unknown option: --bogus'
