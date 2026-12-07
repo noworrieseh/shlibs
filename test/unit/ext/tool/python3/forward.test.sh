@@ -19,7 +19,7 @@ test_the_relay_reports_its_port() {
     _p=$PATH; PATH=$TEST_DIR/bin
     ext.tool.python3.forward h 80 '' '' fpid fport; _rc=$?
     _a=$(_args)
-    kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null
+    [ -z "$fpid" ] || { kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null; }
     PATH=$_p
     assert_eq 0 "$_rc"
     assert_eq 54321 "$fport"
@@ -32,7 +32,7 @@ test_the_proxy_addresses_reach_the_relay() {
     _p=$PATH; PATH=$TEST_DIR/bin
     ext.tool.python3.forward example.org 443 px 3128 fpid fport; _rc=$?
     _a=$(_args)
-    kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null
+    [ -z "$fpid" ] || { kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null; }
     PATH=$_p
     assert_eq 0 "$_rc"
     assert_eq 54321 "$fport"

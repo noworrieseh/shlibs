@@ -19,7 +19,7 @@ test_a_direct_relay_uses_tcp_listen() {
     _p=$PATH; PATH=$TEST_DIR/bin
     ext.tool.socat.forward h 80 '' '' fpid fport; _rc=$?
     _a=$(_args)
-    kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null
+    [ -z "$fpid" ] || { kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null; }
     PATH=$_p
     assert_eq 0 "$_rc"
     assert_eq 12345 "$fport"
@@ -32,7 +32,7 @@ test_a_proxy_uses_socats_proxy_address() {
     _p=$PATH; PATH=$TEST_DIR/bin
     ext.tool.socat.forward example.org 443 px 3128 fpid fport; _rc=$?
     _a=$(_args)
-    kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null
+    [ -z "$fpid" ] || { kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null; }
     PATH=$_p
     assert_eq 0 "$_rc"
     assert_eq 12345 "$fport"
@@ -44,7 +44,7 @@ test_an_ipv6_target_is_bracketed() {
     _p=$PATH; PATH=$TEST_DIR/bin
     ext.tool.socat.forward ::1 443 '' '' fpid fport
     _a=$(_args)
-    kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null
+    [ -z "$fpid" ] || { kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null; }
     PATH=$_p
     assert_eq 'TCP:[::1]:443 ' "${_a##*fork }"
 }

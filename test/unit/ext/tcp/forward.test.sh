@@ -26,7 +26,7 @@ _first() {
     _p=$PATH; PATH=$TEST_DIR/bin
     ext.tcp.forward "$@" h 80 fpid fport; _rc=$?
     PATH=$_p
-    kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null
+    [ -z "$fpid" ] || { kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null; }
 }
 
 test_socat_then_ncat_then_python3() {
@@ -53,7 +53,7 @@ test_a_proxy_reaches_socat() {
     ext.tcp.forward -x px:3128 h 80 fpid fport; _rc=$?
     _a=$(cat "$TEST_DIR/args")
     PATH=$_p
-    kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null
+    [ -z "$fpid" ] || { kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null; }
     assert_eq 0 "$_rc"
     assert_contains "$_a" 'PROXY:px:h:80,proxyport=3128'
 }

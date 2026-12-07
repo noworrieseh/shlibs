@@ -19,7 +19,7 @@ test_a_direct_relay_uses_sh_exec() {
     _p=$PATH; PATH=$TEST_DIR/bin
     ext.tool.ncat.forward h 80 '' '' fpid fport; _rc=$?
     _a=$(_args)
-    kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null
+    [ -z "$fpid" ] || { kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null; }
     PATH=$_p
     assert_eq 0 "$_rc"
     assert_nonempty "$fpid"
@@ -35,7 +35,7 @@ test_a_proxy_uses_ncats_http_proxy() {
     _p=$PATH; PATH=$TEST_DIR/bin
     ext.tool.ncat.forward h 443 px 3128 fpid fport; _rc=$?
     _a=$(_args)
-    kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null
+    [ -z "$fpid" ] || { kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null; }
     PATH=$_p
     assert_eq 0 "$_rc"
     case $_a in

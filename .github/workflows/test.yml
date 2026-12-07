@@ -41,8 +41,9 @@ jobs:
         run: |
           sudo apt-get update
           # zsh and dash are the shells under test; socat/ncat are the TCP
-          # connectors dash needs; python3, openssl and perl are used by tests.
-          sudo apt-get install -y zsh dash socat ncat python3 openssl perl
+          # connectors dash needs; python3, openssl and perl are used by tests;
+          # gnutls-bin is the gnutls-cli the ext.tool.gnutls tests expect.
+          sudo apt-get install -y zsh dash socat ncat python3 openssl perl gnutls-bin
 
       - name: Install tools (macOS)
         if: runner.os == 'macOS'
@@ -102,13 +103,34 @@ jobs:
             sh)         ls -l /bin/dash; dpkg -s dash 2>/dev/null | grep '^Version' || true ;;
           esac
 
+      - name: Diagnostics
+        # Reported as an annotation, which can be read without opening the log.
+        run: |
+          out=$(
+            echo "uname: $(uname -a)"
+            command -v sw_vers >/dev/null && echo "macOS: $(sw_vers -productVersion)"
+            echo "openssl: $(command -v openssl) = $(openssl version 2>&1)"
+            echo "perl SIGPIPE on entry: $(perl -e 'print defined $SIG{PIPE} ? $SIG{PIPE} : q(default)')"
+            echo "parent: $(ps -o pid=,comm= -p "$PPID" 2>&1)"
+            echo "pid1: $(ps -o comm= -p 1 2>&1)"
+            echo "cpus: $( (nproc || sysctl -n hw.ncpu) 2>/dev/null)  load: $( (cat /proc/loadavg || sysctl -n vm.loadavg) 2>/dev/null)"
+            echo "gnutls-cli: $(command -v gnutls-cli || echo none)"
+            env | grep -E '^(SSL_|CURL_CA|REQUESTS_CA|NODE_EXTRA|LANG=|LC_|HOMEBREW_PREFIX=)' || true
+            echo "tmp: $TMPDIR / $RUNNER_TEMP"
+          )
+          echo "::notice title=diagnostics ${{ matrix.shell }} on ${{ matrix.os }}::$(printf '%s\n' "$out" | awk 'BEGIN { ORS = "%0A" } { gsub(/%/, "%25"); gsub(/\r/, "%0D"); print }')"
+
       - name: Run tests
         # -P: shared runners are too noisy for the performance budgets.
         # The heavy tests are left out, as in a normal full run.
+        # The runner starts steps with SIGPIPE ignored, and an ignored signal is
+        # inherited, which the signal tests cannot tell from a broken pipe: put
+        # the default disposition back before run.sh starts.
         run: |
           set -o pipefail
-          test/run.sh -s "${{ matrix.shell }}" -P -x \
-            -X shlibs.export -X cmd.wget -X cmd.curl 2>&1 | tee "$RUNNER_TEMP/run.out"
+          perl -e '$SIG{PIPE} = q(DEFAULT); exec @ARGV' -- \
+            test/run.sh -s "${{ matrix.shell }}" -P -x \
+              -X shlibs.export -X cmd.wget -X cmd.curl 2>&1 | tee "$RUNNER_TEMP/run.out"
 
       - name: Annotate failures
         # Puts the failing tests in a check annotation, so they show on the run
@@ -116,10 +138,12 @@ jobs:
         if: failure()
         run: |
           if [ -s "$RUNNER_TEMP/run.out" ]; then
-            msg=$(grep -v '^$' "$RUNNER_TEMP/run.out" | head -n 150 |
-              awk 'BEGIN { ORS = "%0A" } { gsub(/%/, "%25"); gsub(/\r/, "%0D"); print }')
+            msg=$(awk 'NR <= 150 && NF { gsub(/%/, "%25"); gsub(/\r/, "%0D"); printf "%s%%0A", $0 }' "$RUNNER_TEMP/run.out")
             echo "::error title=${{ matrix.shell }} on ${{ matrix.os }}::$msg"
+          else
+            echo "::error title=${{ matrix.shell }} on ${{ matrix.os }}::run.sh printed nothing"
           fi
+          true
 
       - name: Upload logs
         if: failure()
