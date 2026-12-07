@@ -1,4 +1,5 @@
-shlibs.import ext.fs.mkdir
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
 # Usage: cmd.wget [options] [--header STRING]... [-e COMMAND]... [-n LETTERS]... [--] [<url>...]
 #
 # Download files with the shlibs HTTP client (lib/net/http/requests).  Its status is what wget's would be:
@@ -38,11 +39,12 @@ shlibs.import ext.fs.mkdir
 # and ext the external client's trust store.  Without -O, the final URL's last path part is saved in the
 # current directory (index.html for none); with -r, each file is saved as host/path under it.
 
-shlibs.import net.http.requests data.array cmd.cat cmd._helpers
+shlibs.import ext.fs.mkdir
+shlibs.import net.http.requests data.array fs.file.copyout
 shlibs.import net.http.url.parts net.http.date.format net.http.date.parse fs.file.mtime fs.file.setmtime
 shlibs.import net.tcp.deadline
-shlibs.import data.map.get data.map.set data.map.equals data.map.istrue data.map.ismap str.lower
-shlibs.import docopt data.map.local data.map.undeclare data.array.local data.array.undeclare
+shlibs.import data.map.get data.map.set data.map.ismap str.lower
+shlibs.import docopt docopt.enabled docopt.iter docopt.next docopt.validation data.map.local data.map.undeclare data.array.local data.array.undeclare data.array.each data.array.get
 
 # cmd.wget [OPTIONS] URL   a small wget, on net.http.requests (from bashcurl).  Messages go to stderr
 # as "cmd.wget: ..." (a usage error is docopt's message: "docopt: ...").  Exit statuses are wget's:
@@ -52,10 +54,16 @@ shlibs.import docopt data.map.local data.map.undeclare data.array.local data.arr
 # of the statuses other than 0 and 1 the lowest wins, as in wget.  The kind of failure comes from
 # the response map's error, error_type and error_cause (lib/net/http/requests).
 #
+# The options: docopt parses them; docopt.validation checks each value against the format registered
+# for it (__cmd_wget_formats), and a value that fails is a usage error (status 2) before anything is
+# used; __cmd_wget_main then turns each option docopt set into wget's own setting (docopt.iter and
+# docopt.next walk them).
+#
 # The options are parsed by docopt from the usage text below, which is also what --help prints
 # (docopt.read of this file, once, when it is sourced).  docopt.repeat is last here, as in wget: an
 # option given twice that is not a list keeps its last value (-O a -O b is b).  A usage error is
-# docopt's status 64, returned as wget's 2.
+# docopt's status 64, returned as wget's 2.  -h and --version win over everything else: before any
+# value is checked.
 #
 # -np and -nH: in wget, -n is a short option whose value is a set of letters (-nH, -np, -nHp), and so
 # it is here: -n LETTERS, H for --no-host-directories and p for --no-parent (other letters: status 2).
@@ -63,8 +71,6 @@ shlibs.import docopt data.map.local data.map.undeclare data.array.local data.arr
 # -m is -r -N -l inf, but an -l given with it wins wherever it is (in wget the later one wins).
 
 docopt.read -m cmd.wget __cmd_wget_doc
-
-__cmd_wget_usage() { printf '%s\n' "$__cmd_wget_doc"; }
 
 # __cmd_wget_code REASON   wget's status for a failure reason (a response's error, or a line of
 # net.http.crawl's failures): 5 a certificate that could not be verified, 4 a network failure, 3 a
@@ -122,52 +128,89 @@ __cmd_wget_finish() {
     return "$1"
 }
 
-# __cmd_wget_opt KEY OUTVAR   the value of option KEY in OUTVAR (empty when not given); status 2 for
-# an empty value (wget's options need a value)
-__cmd_wget_opt() {
-    data.map.get __cmd_wget_args "$1" "$2"
-    eval "[ -n \"\$$2\" ]" && return 0
-    data.map.equals __cmd_wget_args_TYPE "$1" str || return 0     # not given: none
-    __cmd_wget_die "option $1 requires an argument"
+# __cmd_wget_bad MSGVAR TEXT   the reason a value was refused, in MSGVAR when there is one; status 1
+__cmd_wget_bad() { [ -z "$1" ] || shlibs.retvar "$1" "$2"; return 1; }
+
+# __cmd_wget_formats   register the formats of wget's options in __cmd_wget_spec (docopt.validation):
+# what each option's value must be.  They are checked for every option the parse set (defaults
+# included) before any is used, and one that fails is a usage error (status 2): a value of the wrong
+# form, and a CA bundle that cannot be read.  A time limit is checked here, but a header the server
+# would refuse, or a host that does not resolve, is only found when the request runs.
+__cmd_wget_formats() {
+    docopt.validation.add __cmd_wget_spec --output-document str
+    docopt.validation.add __cmd_wget_spec --directory-prefix str
+    docopt.validation.add __cmd_wget_spec --user-agent fn:__cmd_wget_check_agent
+    docopt.validation.add __cmd_wget_spec --header fn:__cmd_wget_check_header
+    docopt.validation.add __cmd_wget_spec --ca-certificate infile
+    docopt.validation.add __cmd_wget_spec --timeout fn:__cmd_wget_check_seconds
+    docopt.validation.add __cmd_wget_spec --max-time fn:__cmd_wget_check_seconds
+    docopt.validation.add __cmd_wget_spec --max-redirect uinteger
+    docopt.validation.add __cmd_wget_spec --proxy str
+    docopt.validation.add __cmd_wget_spec --tls 'enum:shell|ext'
+    docopt.validation.add __cmd_wget_spec --level 'enum:inf' uinteger
+    docopt.validation.add __cmd_wget_spec --cut-dirs uinteger
+    docopt.validation.add __cmd_wget_spec --execute fn:__cmd_wget_check_execute
+    docopt.validation.add __cmd_wget_spec -n fn:__cmd_wget_check_letters
 }
 
-# __cmd_wget_each KEY CMD [ARG...]   CMD ARG... VALUE for each value of the list option KEY, in
-# order; status 2 when CMD fails or a value is empty
-__cmd_wget_each() {
-    __cmd_wget_ek=$1; shift
-    data.map.get __cmd_wget_args "$__cmd_wget_ek,#" __cmd_wget_en
-    __cmd_wget_ei=0
-    while [ "$__cmd_wget_ei" -lt "${__cmd_wget_en:-0}" ]; do
-        data.map.get __cmd_wget_args "$__cmd_wget_ek,$__cmd_wget_ei" __cmd_wget_ev
-        [ -n "$__cmd_wget_ev" ] || { __cmd_wget_die "option $__cmd_wget_ek requires an argument"; return; }
-        "$@" "$__cmd_wget_ev" || return 2
-        __cmd_wget_ei=$((__cmd_wget_ei + 1))
+# The fn: formats, each __cmd_wget_check_X VALUE MSGVAR: status 0, or 1 with the reason in MSGVAR
+# (docopt.validation).  The messages leave the option out: __cmd_wget_main adds it.
+__cmd_wget_check_agent() {
+    case $1 in
+        '') __cmd_wget_bad "$2" 'blank argument where content is expected' ;;
+        *"$__cmd_wget_cr"*|*"$__cmd_wget_nl"*) __cmd_wget_bad "$2" 'user agent cannot contain line breaks' ;;
+    esac
+}
+__cmd_wget_check_header() {
+    case $1 in
+        '') __cmd_wget_bad "$2" 'blank argument where content is expected' ;;
+        *"$__cmd_wget_cr"*|*"$__cmd_wget_nl"*) __cmd_wget_bad "$2" 'header values cannot contain line breaks' ;;
+        *:*) ;;
+        *) __cmd_wget_bad "$2" 'invalid HTTP header' ;;
+    esac
+}
+# -T and --max-time: the seconds net.http.requests takes (digits and one point), which is what its
+# time limits are made from (validate.unumber would also let 1e3 and +5 through, to fail later)
+__cmd_wget_check_seconds() {
+    __net_tcp_secs_to_ms "$1" || __cmd_wget_bad "$2" "expected a non-negative number: $1"
+}
+# -e COMMAND: only robots=on and robots=off (and wget's other spellings of them)
+__cmd_wget_check_execute() {
+    local __cwx_v
+    __cmd_wget_robotsval "$1" __cwx_v || __cmd_wget_bad "$2" "unsupported -e command: $1 (only robots=on|off)"
+}
+# -n LETTERS: H (--no-host-directories) and p (--no-parent), as in wget; any other letter is refused
+__cmd_wget_check_letters() {
+    local __cwl_s=$1
+    [ -n "$__cwl_s" ] || { __cmd_wget_bad "$2" 'blank argument where content is expected'; return; }
+    while [ -n "$__cwl_s" ]; do
+        case $__cwl_s in
+            [Hp]*) ;;
+            *) __cmd_wget_bad "$2" "unsupported option: -n$1"; return ;;
+        esac
+        __cwl_s=${__cwl_s#?}
     done
 }
 
-__cmd_wget_header() {
+# __cmd_wget_robotsval VALUE OUTVAR   0 or 1 in OUTVAR for a robots=... command; status 1 for any other
+__cmd_wget_robotsval() {
     case $1 in
-        *"$__cmd_wget_cr"*|*'
-'*) __cmd_wget_die 'header values cannot contain line breaks' ;;
-        *:*) data.array.append __cmd_wget_hdrs "$1" ;;
-        *) __cmd_wget_die 'invalid HTTP header' ;;
+        robots=off|robots=0|robots=no) shlibs.retvar "$2" 0 ;;
+        robots=on|robots=1|robots=yes) shlibs.retvar "$2" 1 ;;
+        *) return 1 ;;
     esac
 }
-__cmd_wget_execute() {
-    case $1 in
-        robots=off|robots=0|robots=no) __cmd_wget_robots=0 ;;
-        robots=on|robots=1|robots=yes) __cmd_wget_robots=1 ;;
-        *) __cmd_wget_die "unsupported -e command: $1 (only robots=on|off)" ;;
-    esac
-}
-# -n LETTERS: each letter one option, as in wget
-__cmd_wget_no() {
-    __cmd_wget_letters=$1
+
+# What each list option does with its values (data.array.each: INDEX VALUE; the values were checked):
+# -H headers are collected, -e commands run in order, -n letters each set an option
+__cmd_wget_add_header()  { data.array.append __cmd_wget_hdrs "$2"; }
+__cmd_wget_add_execute() { __cmd_wget_robotsval "$2" __cmd_wget_robots; }
+__cmd_wget_add_letters() {
+    __cmd_wget_letters=$2
     while [ -n "$__cmd_wget_letters" ]; do
         case $__cmd_wget_letters in
             H*) __cmd_wget_nh=1 ;;
             p*) __cmd_wget_np=1 ;;
-            *) __cmd_wget_die "unsupported option: -n$1"; return ;;
         esac
         __cmd_wget_letters=${__cmd_wget_letters#?}
     done
@@ -189,63 +232,67 @@ __cmd_wget_main() {
     __cmd_wget_outset=0 __cmd_wget_prefix=. __cmd_wget_ct= __cmd_wget_mt= __cmd_wget_max=20
     __cmd_wget_agent='Wget/1.0 (cmd.wget)' __cmd_wget_proxy= __cmd_wget_engine= __cmd_wget_url=
     __cmd_wget_rec=0 __cmd_wget_level=5 __cmd_wget_ts=0 __cmd_wget_np=0 __cmd_wget_nh=0 __cmd_wget_cut=0
-    __cmd_wget_robots=1
+    __cmd_wget_robots=1 __cmd_wget_lv=
+
+    #  Validate arguments
     # --var: our own maps, whatever the caller's docopt.var; -h/--help/--version are ordinary flags
     # (docopt would exit the caller's script)
     local SHLIBS_CFG_docopt_repeat=last DOCOPT_NO_HELP=1 DOCOPT_OPTIONS_FIRST=0
     docopt.parse --var __cmd_wget_args "$__cmd_wget_doc" "$@" || return 2
 
-    if data.map.istrue __cmd_wget_args --help; then __cmd_wget_usage; return 0; fi
-    if data.map.istrue __cmd_wget_args --version; then printf 'cmd.wget 1.0 (shlibs)\n'; return 0; fi
-    data.map.istrue __cmd_wget_args --quiet && __cmd_wget_quiet=1
-    data.map.istrue __cmd_wget_args --server-response && __cmd_wget_server=1
-    data.map.istrue __cmd_wget_args --no-check-certificate && __cmd_wget_insecure=1
-    data.map.istrue __cmd_wget_args --timestamping && __cmd_wget_ts=1
-    data.map.istrue __cmd_wget_args --recursive && __cmd_wget_rec=1
-    data.map.istrue __cmd_wget_args --mirror && __cmd_wget_rec=1 __cmd_wget_ts=1 __cmd_wget_level=0
-    data.map.istrue __cmd_wget_args --no-parent && __cmd_wget_np=1
-    data.map.istrue __cmd_wget_args --no-host-directories && __cmd_wget_nh=1
+    # -h and --version win over everything else, as in curl: before the values are checked or used
+    if docopt.enabled --var __cmd_wget_args --help; then docopt.usage "$__cmd_wget_doc"; return 0; fi
+    if docopt.enabled --var __cmd_wget_args --version; then printf 'cmd.wget 1.0 (shlibs)\n'; return 0; fi
+    __cmd_wget_formats
+    docopt.validation.checkall __cmd_wget_spec __cmd_wget_args __cmd_wget_k __cmd_wget_l ||
+        { __cmd_wget_die "option $__cmd_wget_k: $__cmd_wget_l"; return; }
 
-    __cmd_wget_opt --output-document __cmd_wget_out &&
-    __cmd_wget_opt --directory-prefix __cmd_wget_prefix &&
-    __cmd_wget_opt --user-agent __cmd_wget_agent &&
-    __cmd_wget_opt --ca-certificate __cmd_wget_cacert &&
-    __cmd_wget_opt --timeout __cmd_wget_ct &&
-    __cmd_wget_opt --max-time __cmd_wget_mt &&
-    __cmd_wget_opt --max-redirect __cmd_wget_max &&
-    __cmd_wget_opt --proxy __cmd_wget_proxy &&
-    __cmd_wget_opt --tls __cmd_wget_engine &&
-    __cmd_wget_opt --level __cmd_wget_lv &&
-    __cmd_wget_opt --cut-dirs __cmd_wget_cut || return 2
-    [ -z "$__cmd_wget_out" ] || __cmd_wget_outset=1
-    case $__cmd_wget_agent in *"$__cmd_wget_cr"*|*'
-'*) __cmd_wget_die 'user agent cannot contain line breaks'; return ;; esac
-    if [ -n "$__cmd_wget_cacert" ] && [ ! -r "$__cmd_wget_cacert" ]; then
-        __cmd_wget_die "cannot read CA certificate bundle: $__cmd_wget_cacert"; return
-    fi
-    case $__cmd_wget_max in *[!0123456789]*) __cmd_wget_die 'max-redirect must be a nonnegative integer'; return ;; esac
-    case $__cmd_wget_cut in *[!0123456789]*) __cmd_wget_die 'cut-dirs must be a nonnegative integer'; return ;; esac
-    case $__cmd_wget_engine in ''|ext|shell) ;; *) __cmd_wget_die "unsupported TLS engine: $__cmd_wget_engine (use shell or ext)"; return ;; esac
+    # each option that docopt set, in usage order: its type in __cmd_wget_ty, a list's values (and a
+    # string's, one) in __cmd_wget_vals; a string's value is also in __cmd_wget_v
+    docopt.iter --var __cmd_wget_args __cmd_wget_c
+    while docopt.next __cmd_wget_c __cmd_wget_k __cmd_wget_ty __cmd_wget_vals; do
+        __cmd_wget_v=
+        [ "$__cmd_wget_ty" != str ] || data.array.get __cmd_wget_vals 0 __cmd_wget_v
+        case $__cmd_wget_k in
+            --quiet)                __cmd_wget_quiet=1 ;;
+            --server-response)      __cmd_wget_server=1 ;;
+            --no-check-certificate) __cmd_wget_insecure=1 ;;
+            --timestamping)         __cmd_wget_ts=1 ;;
+            --recursive)            __cmd_wget_rec=1 ;;
+            --mirror)               __cmd_wget_rec=1 __cmd_wget_ts=1 __cmd_wget_level=0 ;;
+            --no-parent)            __cmd_wget_np=1 ;;
+            --no-host-directories)  __cmd_wget_nh=1 ;;
+            --output-document)      __cmd_wget_out=$__cmd_wget_v __cmd_wget_outset=1 ;;
+            --directory-prefix)     __cmd_wget_prefix=$__cmd_wget_v ;;
+            --user-agent)           __cmd_wget_agent=$__cmd_wget_v ;;
+            --ca-certificate)       __cmd_wget_cacert=$__cmd_wget_v ;;
+            --timeout)              __cmd_wget_ct=$__cmd_wget_v ;;
+            --max-time)             __cmd_wget_mt=$__cmd_wget_v ;;
+            --max-redirect)         __cmd_wget_max=$__cmd_wget_v ;;
+            --proxy)                __cmd_wget_proxy=$__cmd_wget_v ;;
+            --tls)                  __cmd_wget_engine=$__cmd_wget_v ;;
+            --level)                __cmd_wget_lv=$__cmd_wget_v ;;      # after the loop: it wins over -m
+            --cut-dirs)             __cmd_wget_cut=$__cmd_wget_v ;;
+            --header)               data.array.each __cmd_wget_vals __cmd_wget_add_header ;;
+            --execute)              data.array.each __cmd_wget_vals __cmd_wget_add_execute ;;
+            -n)                     data.array.each __cmd_wget_vals __cmd_wget_add_letters ;;
+            '<url>')
+                data.array.length __cmd_wget_vals __cmd_wget_n
+                [ "$__cmd_wget_n" -le 1 ] || { __cmd_wget_die 'only one URL is supported'; return; }
+                data.array.get __cmd_wget_vals 0 __cmd_wget_url ;;
+        esac
+    done
+    # -m is -r -N -l inf, but an -l given with it wins wherever it is
     case $__cmd_wget_lv in
         '') ;;
         inf) __cmd_wget_level=0 ;;
-        *[!0123456789]*) __cmd_wget_die "invalid level: $__cmd_wget_lv"; return ;;
         *) __cmd_wget_level=$__cmd_wget_lv ;;
     esac
-    __cmd_wget_each --header __cmd_wget_header &&
-    __cmd_wget_each --execute __cmd_wget_execute &&
-    __cmd_wget_each -n __cmd_wget_no || return 2
 
-    data.map.get __cmd_wget_args '<url>,#' __cmd_wget_n
-    [ "${__cmd_wget_n:-0}" -le 1 ] || { __cmd_wget_die 'only one URL is supported'; return; }
-    [ "${__cmd_wget_n:-0}" -eq 0 ] || data.map.get __cmd_wget_args '<url>,0' __cmd_wget_url
     if [ -z "$__cmd_wget_url" ]; then
-        __cmd_wget_usage >&2
+        docopt.usage "$__cmd_wget_doc" >&2
         return 2
     fi
-    for __cmd_wget_v in "$__cmd_wget_ct" "$__cmd_wget_mt"; do
-        [ -z "$__cmd_wget_v" ] || __net_tcp_secs_to_ms "$__cmd_wget_v" || { __cmd_wget_die 'timeouts must be nonnegative numbers'; return; }
-    done
     if [ "$__cmd_wget_rec" = 1 ]; then
         [ "$__cmd_wget_outset" = 0 ] || { __cmd_wget_die '-O cannot be used with -r or -m'; return; }
         [ "$__cmd_wget_server" = 0 ] || { __cmd_wget_die '-S cannot be used with -r or -m'; return; }
@@ -343,7 +390,7 @@ __cmd_wget_main() {
     data.map.get __cmd_wget_resp body __cmd_wget_bodyf
     data.map.get __cmd_wget_resp size __cmd_wget_size
     if [ "$__cmd_wget_dest" = - ]; then
-        cmd.cat "$__cmd_wget_bodyf" || { __cmd_wget_msg 'failed writing response output'; __cmd_wget_finish 3; return; }
+        fs.file.copyout "$__cmd_wget_bodyf" || { __cmd_wget_msg 'failed writing response output'; __cmd_wget_finish 3; return; }
     else
         __cmd_wget_dir=${__cmd_wget_dest%/*}
         [ "$__cmd_wget_dir" != "$__cmd_wget_dest" ] || __cmd_wget_dir=.
@@ -351,7 +398,7 @@ __cmd_wget_main() {
             ext.fs.mkdir -p "$__cmd_wget_dir" || { __cmd_wget_msg "cannot create directory $__cmd_wget_dir"; __cmd_wget_finish 3; return; }
         fi
         # stderr first, in a subshell: dash ends on a failed output redirection in the main shell.
-        ( cmd.cat "$__cmd_wget_bodyf" ) 2>/dev/null >"$__cmd_wget_dest" || { __cmd_wget_msg "cannot write $__cmd_wget_dest"; __cmd_wget_finish 3; return; }
+        ( fs.file.copyout "$__cmd_wget_bodyf" ) 2>/dev/null >"$__cmd_wget_dest" || { __cmd_wget_msg "cannot write $__cmd_wget_dest"; __cmd_wget_finish 3; return; }
         if net.http.requests.header __cmd_wget_resp last-modified __cmd_wget_t && net.http.date.parse "$__cmd_wget_t" __cmd_wget_t; then
             fs.file.setmtime "$__cmd_wget_dest" "$__cmd_wget_t"
         fi
@@ -412,31 +459,31 @@ __WGET_FAILS_EOF__
 
 # cmd.wget keeps nothing between calls, as the binary it emulates: its variables are locals of
 # this function (the helpers below see them: shells scope dynamically), and its maps and arrays (the
-# docopt results, the request's options, the crawl's results and the -H headers) are made here and
-# removed before it returns.  In bash 3.2 and sh data.map.local and data.array.local make globals,
-# which the undeclares remove.
+# docopt results, the formats, the request's options, the crawl's results, the option values and the
+# -H headers) are made here and removed before it returns.  In bash 3.2 and sh data.map.local and
+# data.array.local make globals, which the undeclares remove.
 __cmd_wget() {
-    local __cmd_wget_agent __cmd_wget_best __cmd_wget_bodyf __cmd_wget_cacert __cmd_wget_cause
+    local __cmd_wget_agent __cmd_wget_best __cmd_wget_bodyf __cmd_wget_c __cmd_wget_cacert __cmd_wget_cause
     local __cmd_wget_code __cmd_wget_ct __cmd_wget_cr __cmd_wget_cut __cmd_wget_dest __cmd_wget_dir
-    local __cmd_wget_e __cmd_wget_ei __cmd_wget_ek __cmd_wget_en __cmd_wget_engine
-    local __cmd_wget_ev __cmd_wget_fails __cmd_wget_final __cmd_wget_h __cmd_wget_host __cmd_wget_hdrt
-    local __cmd_wget_hosthdr __cmd_wget_i __cmd_wget_insecure __cmd_wget_lc __cmd_wget_level
+    local __cmd_wget_e __cmd_wget_engine
+    local __cmd_wget_fails __cmd_wget_final __cmd_wget_h __cmd_wget_host __cmd_wget_hdrt
+    local __cmd_wget_hosthdr __cmd_wget_i __cmd_wget_insecure __cmd_wget_k __cmd_wget_l __cmd_wget_lc __cmd_wget_level
     local __cmd_wget_letters __cmd_wget_lv __cmd_wget_max __cmd_wget_mt __cmd_wget_n __cmd_wget_name __cmd_wget_nh
     local __cmd_wget_nl __cmd_wget_np __cmd_wget_out __cmd_wget_outset __cmd_wget_path
     local __cmd_wget_port __cmd_wget_pre __cmd_wget_prefix __cmd_wget_proxy __cmd_wget_quiet
     local __cmd_wget_r __cmd_wget_rc __cmd_wget_rec __cmd_wget_robots __cmd_wget_scheme
-    local __cmd_wget_server __cmd_wget_size __cmd_wget_status __cmd_wget_t __cmd_wget_ts
+    local __cmd_wget_server __cmd_wget_size __cmd_wget_status __cmd_wget_t __cmd_wget_ts __cmd_wget_ty
     local __cmd_wget_url __cmd_wget_v
     # a carriage return, to refuse header and agent values that hold one; and a newline for headers
     eval "__cmd_wget_cr=\$'\\r'" 2>/dev/null
     [ "${#__cmd_wget_cr}" = 1 ] || __cmd_wget_cr=$(printf '\r')
     __cmd_wget_nl='
 '
-    data.array.local __cmd_wget_hdrs __cmd_wget_args_NAMES __cmd_wget_so
-    data.map.local __cmd_wget_args __cmd_wget_args_TYPE __cmd_wget_opts __cmd_wget_res
+    data.array.local __cmd_wget_hdrs __cmd_wget_args_NAMES __cmd_wget_so __cmd_wget_vals
+    data.map.local __cmd_wget_args __cmd_wget_args_TYPE __cmd_wget_opts __cmd_wget_res __cmd_wget_spec
     __cmd_wget_main "$@"
     __cmd_wget_rc=$?
-    data.map.undeclare __cmd_wget_args __cmd_wget_args_TYPE __cmd_wget_opts __cmd_wget_res 2>/dev/null
-    data.array.undeclare __cmd_wget_hdrs __cmd_wget_args_NAMES __cmd_wget_so 2>/dev/null
+    data.map.undeclare __cmd_wget_args __cmd_wget_args_TYPE __cmd_wget_opts __cmd_wget_res __cmd_wget_spec 2>/dev/null
+    data.array.undeclare __cmd_wget_hdrs __cmd_wget_args_NAMES __cmd_wget_so __cmd_wget_vals 2>/dev/null
     return "$__cmd_wget_rc"
 }

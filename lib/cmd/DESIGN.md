@@ -176,11 +176,20 @@ name, the same on every system and with no process in zsh, use `fs.file.statfiel
   lib/docopt/DESIGN.md, "The cache".
 - **`wget` parses with docopt** too, the same way as `curl` (`--var __cmd_wget_args`, `docopt.repeat=last`,
   `DOCOPT_NO_HELP=1`, status 64 returned as 2; unknown options are docopt's `docopt: unknown option: -x`).
+  `-h` and `--version` win over everything else, before any value is checked. The values are then checked
+  by `docopt.validation` (`__cmd_wget_formats`; a failure is status 2, `cmd.wget: option --tls: expected
+  one of shell, ext`): `str` for `-O -P --proxy` (a blank value is refused), `uinteger` for
+  `--max-redirect` and `--cut-dirs`, `enum:inf` or `uinteger` for `-l`, `enum:shell|ext` for `--tls`,
+  `infile` for `--ca-certificate` (a bundle that cannot be read is refused at once, unlike curl's `file`),
+  and `fn:` checks for `-U`, `--header` (no line breaks, a colon), `-T` and `--max-time` (the seconds
+  net.http.requests takes: `unumber` would let `1e3` and `+5` through to fail later), `-e` and `-n`.
+  `docopt.iter` and `docopt.next` then walk the options that were set and turn each into wget's own
+  setting; `-l` is applied after the walk so that it wins over `-m` wherever it is given.
   `-np` and `-nH` are what they are in wget: `-n LETTERS`, a short option whose value is a set of letters
   (`-nH`, `-np`, `-nHp`; `-rnHp` bundles), `H` for `--no-host-directories` and `p` for `--no-parent`; any
-  other letter is status 2. `--header` and `-e` are lists. An `-l` given with `-m` wins wherever it is
-  (in wget the later one wins). New with docopt: attached values (`-Ofile`), bundles (`-qO file`),
-  options after the URL, unique long-option prefixes.
+  other letter is status 2. `--header` and `-e` are lists. New with docopt: attached values (`-Ofile`),
+  bundles (`-qO file`), options after the URL, unique long-option prefixes. Output is written with
+  `fs.file.copyout`, not `cmd.cat`.
 - **`--tls ENGINE`** in both commands is net.http.requests' `engine`: `shell` (lib/net/tls, in bash 3.2
   included, zsh and dash/sh) or `ext`. With no `--tls`, both use the shell engine. An https proxy
   is passed to `ext.tls`'s CONNECT with that engine, and made by the shell engine itself (`net.tls.open`'s

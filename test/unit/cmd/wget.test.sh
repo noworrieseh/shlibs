@@ -27,13 +27,19 @@ u() { printf 'http://127.0.0.1:%s%s' "$HTTP_PORT" "$1"; }
 test_no_state_between_calls() {
     need && return 0
     cmd.wget -q --header='X-A: 1' -O out "$(u /echo)"; assert_eq 0 $?
-    for v in __cmd_wget_url __cmd_wget_agent __cmd_wget_n __cmd_wget_i __cmd_wget_h __cmd_wget_rc; do
+    for v in __cmd_wget_url __cmd_wget_agent __cmd_wget_n __cmd_wget_i __cmd_wget_h __cmd_wget_rc __cmd_wget_c __cmd_wget_k __cmd_wget_ty; do
         eval "[ -z \"\${$v+x}\" ]" || fail "$v is still set"
     done
-    for m in __cmd_wget_args __cmd_wget_args_TYPE __cmd_wget_opts __cmd_wget_res; do run "data.map.ismap $m"; assert_ne 0 "$RC" "$m is gone"; done
-    for a in __cmd_wget_hdrs __cmd_wget_args_NAMES __cmd_wget_so; do run "data.array.isarray $a"; assert_ne 0 "$RC" "$a is gone"; done
+    for m in __cmd_wget_args __cmd_wget_args_TYPE __cmd_wget_opts __cmd_wget_res __cmd_wget_spec; do run "data.map.ismap $m"; assert_ne 0 "$RC" "$m is gone"; done
+    for a in __cmd_wget_hdrs __cmd_wget_args_NAMES __cmd_wget_so __cmd_wget_vals; do run "data.array.isarray $a"; assert_ne 0 "$RC" "$a is gone"; done
 }
 test_help_and_version() { run "cmd.wget --help"; assert_eq 0 "$RC"; assert_contains "$OUT" 'Usage: cmd.wget'; run "cmd.wget --version"; assert_contains "$OUT" 'cmd.wget 1.0'; }
+# --help and --version win over a bad value, as in curl
+test_help_and_version_come_first() {
+    run "cmd.wget --help -O '' http://x/"; assert_eq 0 "$RC"; assert_contains "$OUT" 'Usage: cmd.wget'
+    run "cmd.wget -T abc --version"; assert_eq 0 "$RC"; assert_contains "$OUT" 'cmd.wget 1.0'
+    run "cmd.wget --tls=gnutls --help"; assert_eq 0 "$RC"; assert_contains "$OUT" 'Usage: cmd.wget'
+}
 # a header or user agent holding a carriage return or a newline is refused before anything is sent
 test_line_breaks_refused() {
     cr=$(printf '\r')
@@ -117,14 +123,17 @@ test_argument_validation() {
     run "cmd.wget"; assert_eq 2 "$RC"
     run "cmd.wget -x http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'unknown option: -x'
     run "cmd.wget -nv http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'unsupported option: -nv'
-    run "cmd.wget -O '' http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'requires an argument'
+    run "cmd.wget -O '' http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'option --output-document: blank argument'
     run "cmd.wget http://a/ http://b/"; assert_eq 2 "$RC"
     run "cmd.wget --max-redirect=x http://a/"; assert_eq 2 "$RC"
     run "cmd.wget --header=nocolon http://a/"; assert_eq 2 "$RC"
     run "cmd.wget --header= http://a/"; assert_eq 2 "$RC"
     run "cmd.wget -P '' http://a/"; assert_eq 2 "$RC"
     run "cmd.wget --proxy http://a/"; assert_eq 2 "$RC" "--proxy takes the URL as its value: no URL left"
-    run "cmd.wget --tls=gnutls http://a/"; assert_eq 2 "$RC"
+    run "cmd.wget --tls=gnutls http://a/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'option --tls: expected one of shell, ext'
+    run "cmd.wget -l many -r http://a/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'option --level:'
+    run "cmd.wget -nHv http://a/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'option -n: unsupported option: -nHv'
+    run "cmd.wget -n '' http://a/"; assert_eq 2 "$RC"
     run "cmd.wget --ca-certificate=/nonexistent http://a/"; assert_eq 2 "$RC"
 }
 
@@ -133,7 +142,7 @@ test_timeouts() {
     need && return 0
     run "cmd.wget --max-time=0.2 '$(u /delay)'"; assert_eq 4 "$RC"; assert_contains "$ERR" 'no response within 0.2 seconds'   # net.http.requests' message
     cmd.wget -q -T 3 --max-time 5 "$(u /delay)"; assert_eq 0 $?; assert_eq delayed "$(cat delay)"
-    run "cmd.wget --timeout=x http://a/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'nonnegative numbers'
+    run "cmd.wget --timeout=x http://a/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'non-negative number'
     run "cmd.wget --max-time=-1 http://a/"; assert_eq 2 "$RC"
 }
 # --proxy: the test server answers an absolute target itself, so it can stand in for a proxy
