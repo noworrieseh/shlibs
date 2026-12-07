@@ -1,0 +1,135 @@
+name: release
+
+# Build the standalone installer (mkinstaller.sh) and smoke-test it on Linux and macOS. On a version tag it
+# also publishes the installer, with its checksum, to the GitHub release for the tag:
+#   git tag v0.1.0 && git push origin v0.1.0     (the tag must be v + the contents of VERSION)
+# Pushes to main that touch the installer only build and test it; nothing is published.
+on:
+  push:
+    tags:
+      - 'v*'
+    branches:
+      - main
+    paths:
+      - mkinstaller.sh
+      - install.sh
+      - shlibs
+      - VERSION
+      - .github/workflows/release.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build installer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches VERSION
+        id: ver
+        run: |
+          version=$(head -n 1 VERSION)
+          case $GITHUB_REF in
+            refs/tags/*)
+              if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+                echo "::error::tag $GITHUB_REF_NAME does not match VERSION ($version): expected v$version"
+                exit 1
+              fi ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build the installer
+        run: |
+          sh ./mkinstaller.sh -o "dist/shlibs-${{ steps.ver.outputs.version }}-install.sh"
+          cd dist
+          sha256sum "shlibs-${{ steps.ver.outputs.version }}-install.sh" > SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: dist/
+          if-no-files-found: error
+
+  smoke:
+    name: install on ${{ matrix.os }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04, macos-15, macos-26]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: dist
+
+      - name: Install into a temporary prefix and check it
+        run: |
+          installer="$PWD/dist/shlibs-${{ needs.build.outputs.version }}-install.sh"
+          prefix="$RUNNER_TEMP/prefix"
+          # the installer runs its own post-install check (. shlibs in every shell found, #!/usr/bin/env shlibs,
+          # shlibs -V) and fails when it does not pass
+          sh "$installer" --prefix "$prefix"
+          test -x "$prefix/bin/shlibs"
+          grep -qx "__shlibs_home='$prefix/share/shlibs/${{ needs.build.outputs.version }}'" \
+            "$prefix/share/shlibs/current/shlibs"
+
+      - name: Reinstall and uninstall
+        run: |
+          installer="$PWD/dist/shlibs-${{ needs.build.outputs.version }}-install.sh"
+          prefix="$RUNNER_TEMP/prefix"
+          sh "$installer" --prefix "$prefix" > /dev/null
+          sh "$installer" --uninstall --prefix "$prefix"
+          test ! -e "$prefix/bin/shlibs"
+          test ! -e "$prefix/share/shlibs"
+
+  release:
+    name: publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write           # create the release and upload its files
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: dist
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          # a tag with a suffix (v1.0.0-rc1) is a prerelease
+          case $VERSION in *-*) pre=--prerelease ;; *) pre= ;; esac
+          cat > notes.md <<NOTES
+          Standalone installer: one script with shlibs $VERSION inside.
+
+          \`\`\`sh
+          curl -fsSLO https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/shlibs-$VERSION-install.sh
+          sh shlibs-$VERSION-install.sh              # into ~/.local, or /usr/local as root; --prefix DIR for elsewhere
+          \`\`\`
+
+          \`--help\` shows the rest, \`--uninstall\` removes it. Check the download against \`SHA256SUMS\`.
+
+          ---
+          NOTES
+          # shellcheck disable=SC2086
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "shlibs $VERSION" \
+            --notes-file notes.md \
+            --generate-notes \
+            $pre \
+            "dist/shlibs-$VERSION-install.sh" \
+            dist/SHA256SUMS
