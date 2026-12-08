@@ -3,6 +3,10 @@ name: release
 # Build the standalone installer (mkinstaller.sh) and smoke-test it on Linux and macOS. On a version tag it
 # also publishes the installer, with its checksum, to the GitHub release for the tag:
 #   git tag v0.1.0 && git push origin v0.1.0     (the tag must be v + the contents of VERSION)
+# A stable version tag (no suffix) also moves the tag `latest` to that commit and updates the release `latest`
+# with the installer as shlibs-install.sh, so https://github.com/OWNER/REPO/releases/download/latest/shlibs-install.sh
+# is always the newest stable installer (the site's `curl .../install | sh` downloads it). A prerelease
+# (v1.0.0-rc1) does not move it.
 # Pushes to main that touch the installer only build and test it; nothing is published.
 on:
   push:
@@ -133,3 +137,49 @@ jobs:
             $pre \
             "dist/shlibs-$VERSION-install.sh" \
             dist/SHA256SUMS
+
+  latest:
+    name: update latest
+    # a prerelease (v1.0.0-rc1) does not move latest
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    needs: [build, release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency: latest-release
+    permissions:
+      contents: write           # move the tag, edit the release and upload its files
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: dist
+
+      - name: Move the latest tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          # the same installer, under a name without the version
+          cp "dist/shlibs-$VERSION-install.sh" dist/shlibs-install.sh
+          (cd dist && sha256sum shlibs-install.sh > SHA256SUMS)
+
+          # point the tag latest at this commit (create it the first time)
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/latest" > /dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/latest" \
+              -f sha="$GITHUB_SHA" -F force=true > /dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref=refs/tags/latest -f sha="$GITHUB_SHA" > /dev/null
+          fi
+
+          # the release latest follows the tag; --latest=false keeps the versioned release as GitHub's Latest
+          title="shlibs latest ($VERSION)"
+          notes="The newest stable release, $VERSION, under names without a version, so that releases/download/latest/shlibs-install.sh always finds it. The release workflow replaces these files on each release. See v$VERSION for the changes."
+          if gh release view latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release edit latest --repo "$GITHUB_REPOSITORY" \
+              --title "$title" --notes "$notes" --latest=false
+          else
+            gh release create latest --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "$title" --notes "$notes" --latest=false
+          fi
+          gh release upload latest dist/shlibs-install.sh dist/SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"

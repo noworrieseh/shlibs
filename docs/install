@@ -1,0 +1,45 @@
+#!/bin/sh
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+# install   download the latest shlibs release installer, run it, and remove it
+#
+# Usage:
+#   curl -fsSL https://noworrieseh.github.io/shlibs/install | sh
+#   curl -fsSL https://noworrieseh.github.io/shlibs/install | sh -s -- --prefix /opt/shlibs
+#
+# Everything after `sh -s --` goes to the installer: --prefix DIR, --destdir DIR, --uninstall, --help.
+# The installer is the release called `latest`, which the release workflow keeps on the newest stable version.
+# It reads its own archive, so it has to be a file, not a pipe: this script saves it in a temporary
+# directory, runs it from there and deletes the directory.
+#
+# POSIX sh (dash, bash 3.2), with curl or wget, mktemp and rm.
+
+url=https://github.com/noworrieseh/shlibs/releases/download/latest/shlibs-install.sh
+
+die() {
+    printf 'shlibs-install: %s\n' "$*" >&2
+    exit 1
+}
+
+main() {
+    if command -v curl >/dev/null 2>&1; then
+        fetch() { curl -fsSL "$1"; }
+    elif command -v wget >/dev/null 2>&1; then
+        fetch() { wget -qO- "$1"; }
+    else
+        die "curl or wget is needed"
+    fi
+
+    tmp=$(mktemp -d "${TMPDIR:-/tmp}/shlibs-install.XXXXXX") || die "cannot create a temporary directory"
+    trap 'rm -rf "$tmp"' EXIT
+    trap 'exit 1' HUP INT TERM
+
+    printf 'Downloading %s\n' "${url##*/}"
+    fetch "$url" > "$tmp/shlibs-install.sh" || die "cannot download $url"
+
+    # stdin is the rest of this script when piped: keep the installer away from it
+    sh "$tmp/shlibs-install.sh" "$@" </dev/null
+}
+
+# the whole script is read before anything runs, so a download cut short does nothing
+main "$@"
