@@ -68,7 +68,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-24.04, macos-15, macos-26]
+        # macOS is off for now: its runners are scarce and take a long time to start.
+        # To turn it back on, add macos-15 and macos-26 to this list.
+        os: [ubuntu-22.04, ubuntu-24.04]
     steps:
       - uses: actions/download-artifact@v4
         with:
