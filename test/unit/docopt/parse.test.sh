@@ -399,7 +399,8 @@ test_var_equals_form_and_options_first() {
     docopt.parse --var=OPTS 'Usage: p [-v] <x>' -v a
     assert_eq 0 "$?"
     data.map.get OPTS -v _v; assert_eq true "$_v" "--var=OPTS"
-    docopt_parse_options_first --var OPTS 'Usage: p [-v] <x> [<rest>...]' a -v
+    local DOCOPT_OPTIONS_FIRST=1
+    docopt.parse --var OPTS 'Usage: p [-v] <x> [<rest>...]' a -v
     assert_eq 0 "$?"
     data.map.get OPTS '<rest>,0' _v; assert_eq -v "$_v" "options first with --var"
 }

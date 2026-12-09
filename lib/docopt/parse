@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 # docopt parser, a shlibs module (shlibs.import docopt; docopt.parse [--var VAR] "$doc" "$@").
-# This file only parses.  Running docopt as a command is lib/docopt/cmd, which sources
+# This file only parses.  Running docopt as a command is lib/cmd/docopts, which sources
 # this file.  It follows docopt-ng (github.com/jazzband/docopt-ng, the maintained Python
 # docopt) and passes its language-agnostic test suite, testcases.docopt; see DESIGN.md.
 # Uses shell builtins only; it never runs a process.
@@ -32,17 +32,17 @@
 #   DOCOPT_VERSION=TEXT      enables --version, which prints TEXT and exits
 #   DOCOPT_CLI_MODE=1        return instead of printing and exiting: help sets
 #                            DOCOPT_HELP_REQUESTED and DOCOPT_HELP_OUTPUT, --version sets
-#                            DOCOPT_VERSION_REQUESTED (this is how lib/docopt/cmd uses it)
+#                            DOCOPT_VERSION_REQUESTED (this is how lib/cmd/docopts uses it)
 #
-# This file does not know which shell it runs in; that is shlibs' job.  Shell
-# differences come from shlibs: shlibs.compat (bash-style word splitting), data.array.* (indexed
+# This file knows which shell it runs in in one place only: __docopt_parse, which turns sh_word_split
+# on in zsh.  Other shell differences come from shlibs: data.array.* (indexed
 # arrays) and data.map.* (associative arrays).  Keep it that way: do not test for a
-# shell here, never index an array directly (${a[i]}, a+=(...), local -a), and use those
+# shell elsewhere here, never index an array directly (${a[i]}, a+=(...), local -a), and use those
 # functions instead of BASH_REMATCH, read -a, ${!array[@]} and similar.  data.array.* arrays are
 # global variables in sh, so the recursive functions (the usage grammar, the matcher) keep
 # their own state in locals and strings and only append to or read the tables.
 
-shlibs.import shlibs.compat data.map data.array shlibs.setting str.chr str.replaceallsub_fast str.count
+shlibs.import shlibs.optionenable shlibs.optiondone data.map data.array shlibs.setting str.chr str.replaceallsub_fast str.count
 shlibs.import str.trim str.isupper docopt.usage validate.float
 shlibs.setting docopt.var DOCOPT 'the maps docopt.parse fills and docopt.value and docopt.enabled read: NAME, NAME_TYPE and NAME_NAMES'
 shlibs.setting docopt.repeat error 'an option given more than once that the usage does not let repeat: error, or last (the last one is used)'
@@ -88,12 +88,19 @@ data.map.global _DO_BYLONG
 data.map.global _DO_NAMEID
 data.map.global _DO_DUPS
 data.map.global _DL_ID
-# the tables (data.array arrays): global like the maps above, shared by the recursive grammar and
-# matcher; _docopt_reset empties them for each DOC
-for __docopt_t in _DO_SHORT _DO_LONG _DO_ARGC _DO_DEFT _DO_DEF _DO_DOC _DO_NID _DN _DL_KIND _DL_NAME _DL_OPT _DL_ACC _DA; do
-    data.array.isarray "$__docopt_t" || data.array.global "$__docopt_t"
-done
-unset __docopt_t
+data.array.global _DO_SHORT
+data.array.global _DO_LONG
+data.array.global _DO_ARGC
+data.array.global _DO_DEFT
+data.array.global _DO_DEF
+data.array.global _DO_DOC
+data.array.global _DO_NID
+data.array.global _DN
+data.array.global _DL_KIND
+data.array.global _DL_NAME
+data.array.global _DL_OPT
+data.array.global _DL_ACC
+data.array.global _DA
 
 _docopt_reset() {
     data.array.clear _DO_SHORT _DO_LONG _DO_ARGC _DO_DEFT _DO_DEF _DO_DOC _DO_NID \
@@ -841,7 +848,7 @@ _docopt_names() {
 # [options], fix_repeating_arguments, and what _docopt_last and _docopt_results need about each
 # leaf) is done by _docopt_build and kept: a parse with the same DOC as the last build reuses it.
 # Only ARGV changes the tables, and only by adding an unknown option (Python's parse_argv does), which
-# makes the parse fail; _docopt_parse then drops the cache (_DC_DO_N), so the next parse rebuilds.
+# makes the parse fail; __docopt_parse then drops the cache (_DC_DO_N), so the next parse rebuilds.
 #   _DC_DOC     the DOC built (unset: no cache)       _DC_ROOT   the root pattern node
 #   _DC_DO_N    _DO_N after the build                  _DC_SINGLE " NID ..." of the single options
 #   _DC_RECS    a record per leaf (_docopt_results)    _DC_NAMES  the leaf names, one per line
@@ -903,18 +910,19 @@ _docopt_build() {
 
 # ---- the parser --------------------------------------------------------------------
 
-# API: docopt_parse [--var VAR] DOC ARG...
+# API: docopt.parse [--var VAR] DOC ARG...
 # Populates DOCOPT, DOCOPT_TYPE and DOCOPT_NAMES (VAR, VAR_TYPE and VAR_NAMES with --var VAR; the
 # default name is the setting docopt.var).
 # Returns 64, with a docopt: message on stderr, when the usage text is malformed or the arguments
 # do not match it; 2 for a bad VAR (not a name, or a variable that is not a map) or a bad
 # docopt.repeat.
-# __docopt_parse is the shlibs entry point (docopt.parse); docopt_parse is the
-# standalone name. Both run the parser under the options shlibs.compat sets up.
-__docopt_parse() { shlibs.compat _docopt_parse "$@"; }
-docopt_parse() { __docopt_parse "$@"; }
-
-_docopt_parse() {
+# __docopt_parse is the shlibs entry point (docopt.parse), the only one.
+# Options-first is the variable DOCOPT_OPTIONS_FIRST=1, set as a local by the caller.
+# Everything below splits unquoted expansions into words (IFS, `for x in $list`, `set -- $list`), which zsh
+# does only with sh_word_split: in zsh it is on from after the checks of the arguments until the end.  The
+# rest of the function runs once inside `while :; do ... done`, so that it has one way out where
+# shlibs.optiondone puts the option back: what would be a return is `__pp_st=N; break`.
+__docopt_parse() {
     local _DP_VAR=${SHLIBS_CFG_docopt_var:-DOCOPT} __pp_repeat=${SHLIBS_CFG_docopt_repeat:-error}
     case $__pp_repeat in
         error|last) ;;
@@ -931,57 +939,55 @@ _docopt_parse() {
     data.map.ismap "${_DP_VAR}_TYPE" || data.map.global "${_DP_VAR}_TYPE" ||
         { docopt_usage_error "result variable ${_DP_VAR}_TYPE is already a variable that is not a map"; return 2; }
     [ "$#" -ge 1 ] || { docopt_usage_error 'usage string required'; return 64; }
-    local __pp_doc=$1 __pp_root __pp_rc __pp_bad
+    local __pp_doc=$1 __pp_root __pp_rc __pp_bad __pp_st=0 __pp_zsh=0
     # every function below splits words on this IFS
     local IFS=" $_DO_TAB$_DO_NL"
     shift
+    if [ -n "${ZSH_VERSION-}" ]; then shlibs.optionenable sh_word_split && __pp_zsh=1; fi
     DOCOPT_HELP_REQUESTED=0
     data.map.clear "$_DP_VAR" "${_DP_VAR}_TYPE"
     data.array.isarray "${_DP_VAR}_NAMES" || data.array.global "${_DP_VAR}_NAMES"   # a result, global as documented
     data.array.clear "${_DP_VAR}_NAMES"
 
-    if [ -z "${_DC_DOC+x}" ] || [ "$_DC_DOC" != "$__pp_doc" ]; then
-        _docopt_build "$__pp_doc" || return 64
-    fi
-    __pp_root=$_DC_ROOT
-
-    _docopt_parse_argv "$@"; __pp_rc=$?
-    # an unknown option was added to the tables: they no longer describe DOC alone
-    [ "$_DO_N" -eq "$_DC_DO_N" ] || unset _DC_DOC
-    [ "$__pp_rc" -eq 0 ] || return 64
-
-    # Python's extras: -h/--help and --version are acted on before matching
-    if [ "$_DA_HELP" -ne 0 ] && [ "${DOCOPT_NO_HELP:-0}" != 1 ]; then
-        DOCOPT_HELP_REQUESTED=1
-        # the help text is docopt.usage's: DOC without its leading and trailing empty lines
-        if [ "${DOCOPT_CLI_MODE:-0}" = 1 ]; then docopt.usage "$__pp_doc" DOCOPT_HELP_OUTPUT; return 0; fi
-        docopt.usage "$__pp_doc"
-        exit 0
-    fi
-    if [ "$_DA_VERSION" -ne 0 ] && [ "${DOCOPT_NO_HELP:-0}" != 1 ] && [ -n "${DOCOPT_VERSION:-}" ]; then
-        if [ "${DOCOPT_CLI_MODE:-0}" = 1 ]; then DOCOPT_VERSION_REQUESTED=1; return 0; fi
-        printf '%s\n' "$DOCOPT_VERSION"
-        exit 0
-    fi
-
-    [ "$__pp_repeat" = last ] && _docopt_last
-    _M_C=''
-    if ! _dm "$__pp_root"; then __pp_bad=1; else __pp_bad=0; fi
-    case $_M_L in *.*) __pp_bad=1 ;; esac
-    if [ "$__pp_bad" -ne 0 ]; then
-        if [ -n "$_DA_AMBIG" ]; then docopt_usage_error "$_DA_AMBIG"
-        elif [ -n "$_DA_UNKNOWN" ]; then docopt_usage_error "unknown option: $_DA_UNKNOWN"
-        else docopt_usage_error 'arguments do not match Usage patterns'
+    while :; do
+        if [ -z "${_DC_DOC+x}" ] || [ "$_DC_DOC" != "$__pp_doc" ]; then
+            _docopt_build "$__pp_doc" || { __pp_st=64; break; }
         fi
-        return 64
-    fi
-    _docopt_results
-    return 0
-}
+        __pp_root=$_DC_ROOT
 
-# Parse with docopts' -O behavior: after the first positional argument, all
-# remaining tokens are positional even when they begin with a dash.
-docopt_parse_options_first() {
-    local DOCOPT_OPTIONS_FIRST=1
-    __docopt_parse "$@"
+        _docopt_parse_argv "$@"; __pp_rc=$?
+        # an unknown option was added to the tables: they no longer describe DOC alone
+        [ "$_DO_N" -eq "$_DC_DO_N" ] || unset _DC_DOC
+        [ "$__pp_rc" -eq 0 ] || { __pp_st=64; break; }
+
+        # Python's extras: -h/--help and --version are acted on before matching
+        if [ "$_DA_HELP" -ne 0 ] && [ "${DOCOPT_NO_HELP:-0}" != 1 ]; then
+            DOCOPT_HELP_REQUESTED=1
+            # the help text is docopt.usage's: DOC without its leading and trailing empty lines
+            if [ "${DOCOPT_CLI_MODE:-0}" = 1 ]; then docopt.usage "$__pp_doc" DOCOPT_HELP_OUTPUT; break; fi
+            docopt.usage "$__pp_doc"
+            exit 0
+        fi
+        if [ "$_DA_VERSION" -ne 0 ] && [ "${DOCOPT_NO_HELP:-0}" != 1 ] && [ -n "${DOCOPT_VERSION:-}" ]; then
+            if [ "${DOCOPT_CLI_MODE:-0}" = 1 ]; then DOCOPT_VERSION_REQUESTED=1; break; fi
+            printf '%s\n' "$DOCOPT_VERSION"
+            exit 0
+        fi
+
+        [ "$__pp_repeat" = last ] && _docopt_last
+        _M_C=''
+        if ! _dm "$__pp_root"; then __pp_bad=1; else __pp_bad=0; fi
+        case $_M_L in *.*) __pp_bad=1 ;; esac
+        if [ "$__pp_bad" -ne 0 ]; then
+            if [ -n "$_DA_AMBIG" ]; then docopt_usage_error "$_DA_AMBIG"
+            elif [ -n "$_DA_UNKNOWN" ]; then docopt_usage_error "unknown option: $_DA_UNKNOWN"
+            else docopt_usage_error 'arguments do not match Usage patterns'
+            fi
+            __pp_st=64; break
+        fi
+        _docopt_results
+        break
+    done
+    [ "$__pp_zsh" -eq 0 ] || shlibs.optiondone
+    return "$__pp_st"
 }

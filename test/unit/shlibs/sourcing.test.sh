@@ -8,11 +8,11 @@
 # Files that source a file by its path, and why.
 #   lib/ext/tool/gnutls/_client   a child process (sh _client ...): it starts shlibs from SHLIBS_SRC, which the
 #                                 loader exports
-#   lib/docopt/cmd*               docopt as a command: it finds the loader next to itself, or in SHLIBS_SRC
+#   lib/cmd/docopts*              docopt as a command: it finds the loader next to itself, or in SHLIBS_SRC
 _allowed='lib/ext/tool/gnutls/_client
-lib/docopt/cmd
-lib/docopt/cmd.bash
-lib/docopt/cmd.sh'
+lib/cmd/docopts
+lib/cmd/docopts.bash
+lib/cmd/docopts.sh'
 
 # A command word `.` or `source` followed by an argument: at the start of a line or after ; & | ( ` { or
 # then/do/else/elif.

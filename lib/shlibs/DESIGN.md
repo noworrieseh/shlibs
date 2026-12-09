@@ -160,7 +160,7 @@ only records what was declared. That gives three things for free:
   calls only; `shlibs.set` called there changes the local, like any assignment.
 - **Presets.** A value assigned (or exported by a parent process) before the module is imported is kept
   by the declaration. Code that must not follow a caller's setting passes the value explicitly
-  (`lib/docopt/cmd` parses with `--var DOCOPT`).
+  (`lib/cmd/docopts` parses with `--var DOCOPT`).
 
 An explicit option on a call (`--var VAR`) always wins over the setting. Values are copied, never
 evaluated, and the registry does not validate them: a local can hold anything, so the module checks the
@@ -384,7 +384,7 @@ runs in that function's scope, so OUTVARs reach its locals).
 Costs (ksh93u+ on an M-series Mac): rewriting a file takes about 0.6 ms (it was 1.7 ms before the cutter
 skipped lines; 100 files: 0.06 s, against 0.03 s to read them; the whole library, 1150 files: about
 0.7 s). `. ./shlibs` with the core: 0.10 s, against 0.02-0.07 s in the other shells, which read each file
-once; `lib/docopt/cmd` (about 100 files): 0.33 s, against 0.17 s in bash. A
+once; `lib/cmd/docopts` (about 100 files): 0.33 s, against 0.17 s in bash. A
 call of a function with locals costs about 3 us for the frame plus about 2.5 us per local (saved and put back):
 `str.trim`-style calls take about 14 us, against 8 in bash 5 and 3.5 in ksh without the emulation.
 

@@ -54,7 +54,7 @@ test_outvar_holds_the_same_text() {
 }
 
 test_same_as_awk_on_real_files() {
-    for f in "$TEST_ROOT/lib/docopt/cmd" "$TEST_ROOT/shlibs" "$TEST_ROOT/lib/cmd/shlibs"; do
+    for f in "$TEST_ROOT/lib/cmd/docopts" "$TEST_ROOT/shlibs" "$TEST_ROOT/lib/cmd/shlibs"; do
         [ -f "$f" ] || { fail "no $f"; continue; }
         expect=$(awk 'BEGIN{u=0} /^# Usage:/{if(!u)u=1} {if(u==1){l=$0; sub("^# ","",l); sub("^#","",l); print l}} /^$/{if(u==1)u=2}' "$f")
         assert_eq "$expect" "$(docopt.read "$f")" "$f"

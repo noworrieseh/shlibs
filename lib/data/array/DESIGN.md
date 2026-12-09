@@ -182,7 +182,7 @@ nothing. `get_fast` and `set_fast` check nothing.
 - **zsh:** `${$name[@]}` inside `eval` is read as a subscript of `$name`; write `${${name}[@]}`.
   `set -A name --foo` drops a first word that starts with `-`.
 - **`pop` on a sparse bash array** compacts it (indexes 0..n-2). zsh arrays are never sparse.
-- **Users:** `lib/str` (`str.words` builds an `data.array.*` array), `lib/docopt/cmd` (sorts its output
+- **Users:** `lib/str` (`str.words` builds an `data.array.*` array), `lib/cmd/docopts` (sorts its output
   keys) and `lib/docopt/parse` (all its tables).
 
 ## Cursors (`data.array.iter`, `next`, `iterfree`)

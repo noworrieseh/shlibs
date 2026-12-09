@@ -28,8 +28,8 @@ docopt-ng is docopt (github.com/docopt/docopt master, whose suite it extends) wi
 
 | file | what it is |
 |---|---|
-| `parse` | the parser, a library (`shlibs.import docopt`; `docopt.parse [--var VAR] DOC [ARG...]`, also `docopt_parse`, and `docopt_parse_options_first`). One POSIX file for every shell (see "Shell neutrality"). Run directly it prints a message and exits 2 |
-| `cmd` | the docopts-compatible command (`cmd -h USAGE : ARGS`, `-A NAME`, `-G PREFIX`, `-V`, `--debug`, `-O`, `-H`, `-s SEP`, `--no-declare`, `--no-mangle`); it loads shlibs itself, so it can be run as `lib/docopt/cmd`. The file keeps the `# Usage:` block and hands the work to `cmd.bash` (bash/zsh) or `cmd.sh` (sh). The code it prints uses `data.array.*` / `data.map.*`, so `eval "$output"` works in every shell |
+| `parse` | the parser, a library (`shlibs.import docopt`; `docopt.parse [--var VAR] DOC [ARG...]`, the only entry point; options-first is `local DOCOPT_OPTIONS_FIRST=1`). One POSIX file for every shell (see "Shell neutrality"). Run directly it prints a message and exits 2 |
+| `cmd` | the docopts-compatible command (`cmd -h USAGE : ARGS`, `-A NAME`, `-G PREFIX`, `-V`, `--debug`, `-O`, `-H`, `-s SEP`, `--no-declare`, `--no-mangle`); it loads shlibs itself, so it can be run as `lib/cmd/docopts`. The file keeps the `# Usage:` block and hands the work to `cmd.bash` (bash/zsh) or `cmd.sh` (sh). The code it prints uses `data.array.*` / `data.map.*`, so `eval "$output"` works in every shell |
 | `read` | `docopt.read [-m] FILE [OUTVAR]`: prints (or stores in OUTVAR, as `$(...)` would) the first comment block that starts with `# Usage:` and ends at the first empty line, with one level of `#` removed; one file for every shell, a `read` loop with no process (it was awk); status 1 for an unreadable FILE. With `-m`, FILE is the name of a library module or package (`-m cmd.curl`) and the text comes from `shlibs.text`, so the caller need not know where the library is stored. A library FILE that a standalone script made by `shlibs export` carries (`-m cmd.curl`, which is not on disk there) is read from the bundle: `shlibs.text` asks `shlibs.bundled` first |
 | `usage` | `docopt.usage DOC [OUTVAR]`: the help text of DOC as `-h`/`--help` shows it, DOC without its leading and trailing empty lines, printed with one newline (or stored in OUTVAR without it); status 2 for wrong arguments. `docopt.parse` prints its help with it (and fills `DOCOPT_HELP_OUTPUT` with it in `DOCOPT_CLI_MODE`), and a caller that handles `-h` itself (`DOCOPT_NO_HELP=1`, as `cmd.curl` does) calls it for its help and its usage errors (`docopt.usage "$doc" >&2`); one file for every shell, no process |
 | `enabled` | `docopt.enabled [--var VAR] KEY`: status 0 if the last parse set KEY to `true` in DOCOPT (a command or flag that was given), 1 otherwise (false, a value, a count, or no such KEY), 2 for not one argument; `data.map.istrue DOCOPT KEY`, one file for every shell |
@@ -55,7 +55,7 @@ With `--var VAR` (or `--var=VAR`) first, the three are `VAR`, `VAR_TYPE` and `VA
 `VAR_TYPE` are made global maps unless they are maps already (status 2 for a bad name or a variable
 that is not a map). The default name, `DOCOPT`, is the setting `docopt.var` (lib/shlibs/DESIGN.md,
 "Settings"): after `shlibs.set docopt.var ARGS`, calls without `--var` use `ARGS`, `ARGS_TYPE` and
-`ARGS_NAMES`; `local SHLIBS_CFG_docopt_var=ARGS` does it for one function. `lib/docopt/cmd` always
+`ARGS_NAMES`; `local SHLIBS_CFG_docopt_var=ARGS` does it for one function. `lib/cmd/docopts` always
 parses with `--var DOCOPT`. Read a value with `data.map.get DOCOPT KEY OUTVAR`. The keys are exactly Python's: the options, arguments and
 commands of Usage, plus the described options that `[options]` stands for. An option that is only
 described, with no `[options]` in Usage, is not in the result (and is an error if given).
@@ -85,7 +85,7 @@ before `"$@"` (`curl -X GET "$@"`), expect the last one to win. `shlibs.set doco
 
 `_docopt_last` does it in one pass before matching: after `_docopt_fix` has marked which leaves repeat,
 it drops from the matcher's list every occurrence but the last of each single option. Anything else
-than `error` or `last` is status 2. `lib/docopt/cmd` always parses with `error`, as docopts does. In
+than `error` or `last` is status 2. `lib/cmd/docopts` always parses with `error`, as docopts does. In
 `last` mode the docopt-ng suite differs in exactly one case, `usage: prog [options] [-a]` with `-aa`.
 
 ## Walking the keys that are set: `docopt.iter` and `docopt.next`
@@ -135,7 +135,10 @@ False, 0, `none` and an empty list are not returned.
 ## How `parse` works
 
 It is a port of `docopt.py`, function for function; the comments name the Python function each part
-follows. `docopt_parse` runs `_docopt_parse` through `shlibs.compat`:
+follows. `docopt.parse` (`__docopt_parse`, the only entry point) is one function; in zsh it turns `sh_word_split` on
+(`shlibs.optionenable`) after checking its arguments, which the parser needs because it splits unquoted
+strings into words, and puts it back (`shlibs.optiondone`) at its single exit (the rest of the function runs
+once inside a `while :` loop, so each exit is a `break`):
 
 1. **Sections** (`_docopt_doc_sections`: `parse_docstring_sections`, `lint_docstring`): the usage section
    is the first line with the word `usage:` (any case), from after its last `usage:`, and the indented lines
@@ -176,7 +179,7 @@ that are not described, which `[options]` never takes.
 
 ARGV changes the tables in one case: an unknown option is added to them (Python's `parse_argv` does
 this), and that parse then fails to match. The tables would then know that option, so the next parse
-would report "arguments do not match" instead of "unknown option". `_docopt_parse` compares `_DO_N`
+would report "arguments do not match" instead of "unknown option". `__docopt_parse` compares `_DO_N`
 with `_DC_DO_N` after reading ARGV and drops the cache when it grew; a malformed DOC is never cached.
 One DOC is kept: a script that alternates between two usages rebuilds each time, which costs what a
 parse cost before the cache.
@@ -217,8 +220,7 @@ The first character of a short-option bundle is cut inline with `${s%"${s#?}"}`:
 
 It never indexes an array itself (`${a[i]}`, `a+=(...)`, `local -a`). `data.array.*` arrays are global
 variables in `sh`, so the recursive functions (the grammar, `_docopt_mult`, `_dm`) keep their state in
-locals and strings and only append to or read the tables. A guard, `_DOCOPT_LOADED`, makes sourcing
-`parse` a second time a no-op.
+locals and strings and only append to or read the tables.
 
 History: the dash port first lived beside the bash/zsh file as `parse.sh` and `parse.bash`, with `parse`
 a dispatcher. The POSIX file was measured 4-6% slower on a cached parse and 6-12% slower on a first
@@ -239,10 +241,21 @@ Gotchas met here:
 
 ## `cmd`
 
-Everything about running as a command: the option parsing, `-V` (reads `lib/docopt/VERSION` when present),
-help text, reading usage from stdin (`-h -`, `-s SEP`), and the code it prints. The help is the `# Usage:`
+Everything about running as a command except the parsing: `-V` (reads `lib/docopt/VERSION` when present),
+help text, reading usage from stdin (`-h -`, `-s SEP`), and the code it prints. Its own options are
+parsed by docopt, as `cmd.curl`'s are: `docopt.parse --var _docopt_cli_args` (with `DOCOPT_OPTIONS_FIRST=1`) against the
+`# Usage:` block, then a `docopt.iter`/`docopt.next` walk that turns each option it set into a variable.
+Options-first is what makes the `:` work: it is the first word that is neither an option nor an option's
+value, so it ends cmd's options, and everything after it is `<argv>`, handed back whole (even `--debug` or
+`-A`) and re-quoted with `str.squote` into the `"$@"` of the parse of the arguments. That is a second
+docopt build per run (the cache keeps one DOC), about 20 to 60 ms on a busy Mac. A usage error in cmd's
+own options is docopt's (status 64, `docopt: ...`): no Usage line allows `-A` with `-G` or `--no-declare`
+without `-A`, so those are rejected by the usage text itself. One call is answered before the parse: `-h`,
+`--help`, `-V` or `--version` as the only argument (docopt cannot make an option's value optional). The
+older `-h=MSG` spellings are gone: `-h=x` is the value `=x`, as in Python docopt. The help is the `# Usage:`
 comment block at the top of `cmd`, read by `docopt.read`, so that block must stay one unbroken run of
-comment lines (a non-comment line ends it). It works only from `DOCOPT`, `DOCOPT_TYPE` and `DOCOPT_NAMES`:
+comment lines (a non-comment line ends it), and, being also cmd's own usage, it follows docopt's rules for
+help text. It works only from `DOCOPT`, `DOCOPT_TYPE` and `DOCOPT_NAMES`:
 bool and int values are printed bare, str quoted, None empty. The quoting is `str.squote`: always single
 quotes, with an internal `'` written `'\''`. Output order is fixed: `_docopt_cli_sorted_keys` puts plain
 keys and list elements first and `KEY,#` last, each in byte order, using `data.array.sort`, so all shells
@@ -272,7 +285,7 @@ bash 5.3, 16 ms in bash 3.2, 10 ms in zsh, 19 ms in `sh`. `sh` used to take 220 
 portable `str.regex` runs `sed`; nothing here runs a process now. The same test now measures the cached
 path (the DOC is constant) at 2.7 ms in bash 5.3, 8.5 ms in bash 3.2, 1.9 ms in zsh and 3.2 ms in
 `sh`, so its budget is 50 ms. The 221 reference cases take about a second in each shell (they are all
-different DOCs, so the cache does not help them). Running `lib/docopt/cmd` is 53-78 ms, dominated by
+different DOCs, so the cache does not help them). Running `lib/cmd/docopts` is 53-78 ms, dominated by
 starting the shell and loading shlibs.
 
 One POSIX `parse` against the former bash/zsh file (Naval Fate, macOS, best of three; a first parse
