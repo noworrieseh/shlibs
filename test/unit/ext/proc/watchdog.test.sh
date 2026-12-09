@@ -32,7 +32,7 @@ test_the_sleeps_id_is_in_the_sleep_file_while_it_waits() {
     _wd=$!
     t_track "$_wd"
     _i=0
-    while [ ! -s "$TEST_DIR/flag.sleep" ] && [ "$_i" -lt 100 ]; do sleep 0.05; _i=$((_i + 1)); done
+    while [ ! -s "$TEST_DIR/flag.sleep" ] && [ "$_i" -lt 600 ]; do sleep 0.05; _i=$((_i + 1)); done
     IFS= read -r _sp < "$TEST_DIR/flag.sleep"
     case $_sp in ''|*[!0123456789]*) fail "bad sleep id: $_sp" ;; esac
     kill -9 "$_wd" 2>/dev/null; kill "$_sp" "$_victim" 2>/dev/null

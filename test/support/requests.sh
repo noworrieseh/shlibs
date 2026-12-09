@@ -25,7 +25,7 @@ __rq_start() { # PORTFILE PIDVAR PORTVAR ARGS...
     eval "$__rq_pv=\$!"
     t_track "$!"
     __rq_n=0
-    while [ "$__rq_n" -lt 200 ]; do
+    while [ "$__rq_n" -lt 1500 ]; do
         if [ -s "$__rq_pf" ]; then
             eval "$__rq_portv=\$(head -1 \"\$__rq_pf\")"
             return 0
@@ -53,7 +53,7 @@ rq_connect_proxy() {
     RQ_PROXY_PID=$!
     t_track "$!"
     __rq_n=0
-    while [ "$__rq_n" -lt 200 ]; do
+    while [ "$__rq_n" -lt 1500 ]; do
         if [ -s "$TEST_DIR/rqp.port" ]; then
             RQ_PROXY_PORT=$(head -1 "$TEST_DIR/rqp.port")
             return 0

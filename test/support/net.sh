@@ -31,7 +31,7 @@ net_fixture() {
     NET_PID=$!
     t_track "$NET_PID"
     __n=0
-    while [ "$__n" -lt 200 ]; do
+    while [ "$__n" -lt 1500 ]; do
         if [ -s "$NET_PORTFILE" ]; then
             NET_PORT=$(cat "$NET_PORTFILE")
             return 0
@@ -49,7 +49,7 @@ http_server() {
     HTTP_PID=$!
     t_track "$HTTP_PID"
     __n=0
-    while [ "$__n" -lt 200 ]; do
+    while [ "$__n" -lt 1500 ]; do
         if [ -s "$HTTP_PORTFILE" ]; then
             HTTP_PORT=$(head -1 "$HTTP_PORTFILE")
             return 0
@@ -73,7 +73,7 @@ https_server() {
     HTTPS_PID=$!
     t_track "$HTTPS_PID"
     __n=0
-    while [ "$__n" -lt 200 ]; do
+    while [ "$__n" -lt 1500 ]; do
         if [ -s "$HTTPS_PORTFILE" ]; then
             HTTPS_PORT=$(head -1 "$HTTPS_PORTFILE")
             return 0

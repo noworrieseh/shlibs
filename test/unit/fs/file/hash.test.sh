@@ -67,7 +67,9 @@ test_a_device_or_a_fifo_is_read_like_a_file() {
     assert_eq d41d8cd98f00b204e9800998ecf8427e "$(data.bytes.tohex O)"
     command -v mkfifo >/dev/null 2>&1 || return 0
     mkfifo p
-    printf abc >p &
+    # the writer keeps the FIFO a moment after writing: bash 3.2 does not retry an open interrupted by a
+    # signal, and the writer's exit (SIGCHLD) must not come while the reader's open is still returning
+    { printf abc; sleep 0.3; } >p &
     fs.file.hash md5 p O; assert_eq 0 $? "a FIFO, read until its writer closes it"
     wait
     assert_eq 900150983cd24fb0d6963f7d28e17f72 "$(data.bytes.tohex O)"

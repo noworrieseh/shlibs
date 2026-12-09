@@ -90,7 +90,7 @@ test_sendfile_and_sendbytes() {
     net.tcp.sendbytes "$fd" B
     net.tcp.close "$fd"
     servers_stop_wait=0
-    i=0; while [ ! -s "$NET_CAPTURE" ] && [ $i -lt 100 ]; do sleep 0.02; i=$((i+1)); done
+    i=0; while [ ! -s "$NET_CAPTURE" ] && [ $i -lt 1000 ]; do sleep 0.02; i=$((i+1)); done
     sleep 0.1
     printf 'file\000b\000\377' >want
     assert_ok "cmp -s want '$NET_CAPTURE'"

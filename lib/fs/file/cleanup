@@ -5,7 +5,7 @@ shlibs.import data.array.append
 shlibs.import data.array.length
 shlibs.import data.array.get
 shlibs.import data.array.clear
-shlibs.import ext.fs.remove
+shlibs.import ext.fs.remove fs.file.mktemp
 # module state: data.array arrays made once, when the module is loaded (only data.array.global and
 # data.array.local make arrays)
 for __shlibs_arr in __fs_file_cleanup_paths; do
@@ -57,10 +57,14 @@ __fs_file_cleanup() {
         __fcl_traps=$(trap)
     else
         __fcl_traps=
-        __fcl_f=$(command mktemp "${TMPDIR:-/tmp}/shlibs-cleanup.XXXXXX" 2>/dev/null) || __fcl_f=
-        if [ -n "$__fcl_f" ]; then
-            if trap >"$__fcl_f" 2>/dev/null; then __fcl_traps=$(command cat "$__fcl_f"); fi
-            command rm -f -- "$__fcl_f"
+        if fs.file.mktemp 'shlibs-cleanup.XXXXXX' __fcl_f; then
+            if trap >|"$__fcl_f" 2>/dev/null; then
+                while IFS= read -r __fcl_l; do
+                    __fcl_traps=$__fcl_traps$__fcl_l'
+'
+                done <"$__fcl_f"
+            fi
+            ext.fs.remove "$__fcl_f"
         fi
         unset __fcl_f
     fi
