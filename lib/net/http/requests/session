@@ -24,8 +24,9 @@ shlibs.import net.http.cookie.load net.http.cookie.set net.http.header.load data
 #   -E ENGINE     TLS engine: shell (lib/net/tls, TLS 1.3 in shell code, bash, zsh and sh: no time
 #                 limits; an https proxy is a CONNECT the engine makes itself; without -C or -k it trusts net.tls.cabundle's
 #                 bundle; its certificate check
-#                 is paid once per connection) or ext (ext.tls).  Default: shell; a request it
-#                 cannot do (a time limit) is refused, not moved to ext
+#                 is paid once per connection) or ext (ext.tls).  Default: shell (ext where the shell
+#                 engine does not run: net.tls.available); a request it cannot do (a time limit) is
+#                 refused, not moved to ext
 #   -n            ignore $http_proxy, $https_proxy, $no_proxy ... (trust_env=False);  -N  use them (default)
 #   -b COOKIES    cookies sent to every host: "name=value; ..." or the name of a map (cookies=); or a
 #                 Netscape cookie file (curl -b FILE: a readable file, and no "=" in the name), loaded

@@ -47,11 +47,12 @@ __docopt_validation_match() {
         enum:*)
             __dvm_x="|${1#enum:}|"
             case $__dvm_x in *"|$__dvm_v|"*) [ -n "$__dvm_v" ] && return 0 ;; esac
-            # the choices, comma-separated, for the message
+            # the choices, comma-separated, for the message.  '|' quoted: a bare | in a ksh93 pattern
+            # separates alternatives, so ${x%%|*} would remove everything and this loop never end
             __dvm_x=${1#enum:} __dvm_d=
             while :; do
                 case $__dvm_x in
-                    *'|'*) __dvm_d="$__dvm_d${__dvm_x%%|*}, "; __dvm_x=${__dvm_x#*|} ;;
+                    *'|'*) __dvm_d="$__dvm_d${__dvm_x%%'|'*}, "; __dvm_x=${__dvm_x#*'|'} ;;
                     *) __dvm_d=$__dvm_d$__dvm_x; break ;;
                 esac
             done

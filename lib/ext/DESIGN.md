@@ -430,6 +430,9 @@ Costs: od 3.1, hexdump 3.4, xxd -p 3.0 (hex; the conversion loop makes it lose, 
 - date and perl follow `LC_TIME`, python3 did not until `locale.setlocale` is called (`ext.tool.python3.format` calls it).
 - `ext.tool.python` is an earlier, unfinished directory (`now_sec`, `now_millis`, unused) and is not part of this design.
 - A directory given to `ext.tool.od.dump` is not an error (od exits 0); `ext.bytes.dump` and `.read` check the file first (status 3).
+- `sleep` is a builtin in ksh93, so `ext.tool.sleep` would not start a process there, and `sleepbg`'s `$!` would be
+  a ksh subshell's.  The `.ksh` files (`avail`, `sleep`, `sleepbg`) find the program with `whence -p sleep` and
+  run it by its path, so the pid `sleepbg` gives is the sleep's own, as a watchdog that kills it expects.
 
 ## Tests
 

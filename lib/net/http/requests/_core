@@ -40,7 +40,13 @@ __net_http_requests_newsession() {
     data.map.set "$1" error ''           # why net.http.requests.verify failed
     data.map.set "$1" max_redirects 30
     data.map.set "$1" trust_env 1
-    data.map.set "$1" engine shell         # the shell TLS engine; ext only when asked for (-E, engine)
+    # the shell TLS engine; ext only when asked for (-E, engine), or where the shell engine does not run
+    # (net.tls.available: ksh93, whose crypto is not ported yet), as net.tls.available's contract says
+    if net.tls.available; then
+        data.map.set "$1" engine shell
+    else
+        data.map.set "$1" engine ext
+    fi
     data.map.set "$1" auth ''
     data.map.set "$1" proxy_http ''
     data.map.set "$1" proxy_https ''

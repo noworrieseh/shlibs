@@ -16,9 +16,12 @@ test_waits_and_takes_a_fraction() {
     assert_eq 00 "$_a$_b"
 }
 
+# a program in PATH, not a function: in ksh93 sleep is a builtin, and sleep.ksh runs the program by its path
 test_a_sleep_that_fails_is_status_1() {
-    sleep() { return 1; }
+    _stub_tool sleep 'exit 1'
+    _p=$PATH; PATH=$TEST_DIR/bin:$_p
     ext.proc.sleep 0.25; _rc=$?
+    PATH=$_p
     assert_eq 1 "$_rc"
 }
 

@@ -51,7 +51,7 @@ _stub_tool() {
 }
 
 test_default_uses_the_microseconds_of_ext_time() {
-    skip_on "bash zsh" "a clock variable, no ext.time" && return 0
+    skip_on "bash zsh ksh" "a clock in the shell (ksh: printf %(%s %N)T), no ext.time" && return 0
     _stub_tool date 'echo 1000000000001000000'
     _p=$PATH; PATH=$TEST_DIR/bin
     time.now v; _rc=$?
@@ -61,7 +61,7 @@ test_default_uses_the_microseconds_of_ext_time() {
 }
 
 test_default_whole_seconds_when_no_tool_has_microseconds() {
-    skip_on "bash zsh" "a clock variable, no ext.time" && return 0
+    skip_on "bash zsh ksh" "a clock in the shell (ksh: printf %(%s %N)T), no ext.time" && return 0
     # BSD date: no %N, so only +%s works
     _stub_tool date 'case "$1" in +%s) echo 1000000001;; *) echo 1000000000N;; esac'
     _p=$PATH; PATH=$TEST_DIR/bin
@@ -72,7 +72,7 @@ test_default_whole_seconds_when_no_tool_has_microseconds() {
 }
 
 test_default_no_tool_at_all() {
-    skip_on "bash zsh" "a clock variable, no ext.time" && return 0
+    skip_on "bash zsh ksh" "a clock in the shell (ksh: printf %(%s %N)T), no ext.time" && return 0
     v=stale
     _p=$PATH; PATH=/nonexistent
     time.now v; _rc=$?
@@ -89,6 +89,7 @@ test_perf() {
     case $TEST_SHELL in
         # portable default: ext.time.now_micro, one date process per call (about 2 ms on macOS)
         bash3|sh) _budget=25000 ;;
+        ksh) _budget=250 ;;      # printf %()T in a $(...), no process: about 48 us
         *) _budget=50 ;;         # a clock variable, no process
     esac
     assert_perf "$_budget" 20 'time.now t'

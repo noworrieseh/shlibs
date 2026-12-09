@@ -2,12 +2,16 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 # docopt as a command, compatible with the docopts program: parses ARGV against docopt
-# usage text and prints shell code for the result.  All parsing is done by lib/docopt/parse;
-# this file only handles running it as a command: its own options, version text, reading the
-# usage from stdin, and the code it emits.  It loads shlibs itself.
+# usage text and prints shell code for the result.  All parsing is done by lib/docopt/parse,
+# the arguments it is given and its own options alike; this file only handles running it as a
+# command: version text, reading the usage from stdin, and the code it emits.  It loads shlibs
+# itself.
 #
 # The help text is the usage block below; docopt.read extracts it (from "# Usage:" to the
-# first empty line), so it must stay one unbroken block of comment lines.
+# first empty line), so it must stay one unbroken block of comment lines.  It is also the usage
+# this command's own options are parsed with (cmd.bash and cmd.sh, options-first, so the ':'
+# ends them), so docopt's rules for help text apply to it: a line whose first non-blank is -
+# describes an option, and the words usage: and options: start sections.
 # Usage:
 #   docopt.bash [options] -h <msg> : [<argv>...]
 #   docopt.bash [options] [--no-declare] -A <name> -h <msg> : [<argv>...]
@@ -60,6 +64,16 @@ _cmd_dir=${_cmd_file%/*}
 _DOCOPT_BASH_HELP_FILE=$_cmd_file
 if [ -n "${BASH_VERSION-}" ] || [ -n "${ZSH_VERSION-}" ]; then
     . "$_cmd_dir/cmd.bash" "$@"
+elif [ -n "${KSH_VERSION-}" ] && (eval '[ -n "${.sh.version-}" ]') 2>/dev/null; then
+    # ksh93 parses a dot script whole, so cmd.sh's imports would not reach its own functions: the
+    # loader is started here, and cmd.sh read through shlibs.source (by its function's name: this
+    # if was parsed before the loader made any alias).  cmd.sh leaves a loaded loader alone.
+    if [ -r "$_cmd_dir/../../shlibs" ]; then
+        . "$_cmd_dir/../../shlibs"
+    else
+        . "$SHLIBS_SRC"
+    fi
+    __shlibs_source "$_cmd_dir/cmd.sh" "$@"
 else
     . "$_cmd_dir/cmd.sh" "$@"
 fi

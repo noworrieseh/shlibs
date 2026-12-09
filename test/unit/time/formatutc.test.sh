@@ -33,6 +33,7 @@ test_bad_variable_name() {
 test_perf() {
     case $TEST_SHELL in
         bash3|sh) _budget=50000 ;;  # the portable default runs perl (about 12 ms on macOS)
+        ksh) _budget=20000 ;;       # UTC is ext.time.format in ksh (format.ksh): one date, about 4 ms
         *) _budget=1000 ;;
     esac
     assert_perf "$_budget" 100 "time.formatutc 1700000000 '%Y' v"

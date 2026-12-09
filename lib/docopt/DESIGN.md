@@ -149,7 +149,8 @@ follows. `docopt_parse` runs `_docopt_parse` through `shlibs.compat`:
    builds the pattern tree. An option in Usage that no `options:` section describes is added to the option
    table: a flag unless written `--opt=<v>`, so in `-t <y>` the `<y>` is an argument.
 4. **ARGV** (`_docopt_parse_argv`): `--` and everything after it are arguments (a `[--]` in Usage is a
-   command that matches it), a word that is a number (`_da_isnumber`) is an argument, long options may be
+   command that matches it), a word that is a number (`_da_isnumber`: `validate.float`, plus the white space
+   and underscore rules of Python's `float()`) is an argument, long options may be
    abbreviated to a unique prefix, unknown options are kept (they then fail to match).
 5. `[options]` gets the described options not elsewhere in Usage (each description, so one described twice
    is there twice); `-h`/`--help` and `--version` are acted
@@ -258,7 +259,11 @@ arrays required of the caller.
 
 `cmd` is a dispatcher like `parse`: it keeps the help block, then sources `cmd.bash` (bash/zsh) or
 `cmd.sh` (sh). Both emit the same code and read the help block from the file named by
-`_DOCOPT_BASH_HELP_FILE`.
+`_DOCOPT_BASH_HELP_FILE`. ksh93 runs `cmd.sh` too, but parses a dot script whole, so the imports at its
+top would not reach its functions: `cmd` starts the loader itself and reads `cmd.sh` with
+`__shlibs_source` (the rewrite of lib/shlibs/DESIGN.md, "ksh"), and `cmd.sh` skips loading when
+`__shlibs_import` exists. Running it takes about 0.33 s in ksh93 (reading and rewriting its 100 or so
+library files: about 0.1 s), against 0.17 s in bash on the same busy machine.
 
 ## Performance
 

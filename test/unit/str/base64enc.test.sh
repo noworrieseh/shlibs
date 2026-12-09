@@ -12,7 +12,7 @@ test_bad_output_variable_name() { assert_rc 2 "str.base64enc a 'bad name'"; }
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=10000 _n=20 ;;   # data.bytes.fromstr runs od
+        sh|ksh) _budget=10000 _n=20 ;;   # data.bytes.fromstr runs od
         bash3) _budget=2500 _n=200 ;;   # about 900 us: bash 3.2 is slower at the printf -v per byte
         *) _budget=1000 _n=200 ;;
     esac

@@ -4,9 +4,15 @@
 # import: ext.tcp.avail
 
 # the shell TLS engine runs in bash (3.2 included), zsh and sh (with nc, ncat or socat)
-test_available() { assert_rc 0 net.tls.available; }
+test_available() {
+    case $TEST_SHELL in
+        ksh) assert_rc 1 net.tls.available ;;   # the shell engine needs crypto's 64-bit words, not in ksh93 yet
+        *) assert_rc 0 net.tls.available ;;
+    esac
+}
 
 test_an_explicit_tool_replaces_the_ext_connect_order() {
+    skip_on ksh 'net.tls.available is 1 in ksh93 whatever the tool (test_available)' && return 0
     mkdir -p "$TEST_DIR/bin"
     printf '#!/bin/sh\nexit 0\n' > "$TEST_DIR/bin/socat"
     chmod +x "$TEST_DIR/bin/socat"

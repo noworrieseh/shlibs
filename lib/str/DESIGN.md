@@ -39,7 +39,7 @@ Conventions for every function:
 |---|---|---|
 | `str.eq S1 S2` | equal; literal, glob characters are not patterns | default |
 | `str.ieq S1 S2` | equal ignoring case | default: equal or different-length strings are settled at once, otherwise both go through `str.lower` (shell code for ASCII in `sh` and bash 3; a process each only for other text) |
-| `str.lt S1 S2`, `str.gt S1 S2` | S1 sorts before (after) S2 in byte order, the order `data.array.sort` uses (`B` before `a`, `10` before `9`) | default runs `expr` (one process: test(1) has no ordering in POSIX); `.bash` (`.zsh` sources it) uses `[[ < ]]` with `local LC_ALL=C`; `gt` calls `lt` |
+| `str.lt S1 S2`, `str.gt S1 S2` | S1 sorts before (after) S2 in byte order, the order `data.array.sort` uses (`B` before `a`, `10` before `9`) | default runs `expr` (one process: test(1) has no ordering in POSIX); `.bash` (`.zsh` sources it) uses `[[ < ]]` with `local LC_ALL=C`; `.ksh` sources the `.bash` file (`shlibs.base bash`); `gt` calls `lt` |
 | `str.startswith S PREFIX`, `str.endswith S SUFFIX`, `str.contains S SUB` | literal; an empty PREFIX, SUFFIX or SUB is always found | default |
 | `str.istartswith S PREFIX`, `str.iendswith S SUFFIX` | the same, ignoring case; on `str.sub` + `str.ieq` (ASCII text needs no process) | default |
 | `str.match S PAT` | the whole of S matches the glob PAT | default; `.zsh` (`${~2}`) |
@@ -67,7 +67,7 @@ All tests return 2 unless given exactly the arguments shown (`str.isdigit` takes
 
 | function | meaning | files |
 |---|---|---|
-| `str.lower S [OUTVAR]`, `str.upper S [OUTVAR]` | | default: ASCII text converted in shell code by `str._case` (no process, about 120 us on bash 3.2), other text through `tr` (a process; a `.` after S keeps trailing newlines); `.bash` (`${1,,}`), `.zsh` (`${(L)1}`). bash 3 uses the default: case conversion needs bash 4 |
+| `str.lower S [OUTVAR]`, `str.upper S [OUTVAR]` | | default: ASCII text converted in shell code by `str._case` (no process, about 120 us on bash 3.2), other text through `tr` (a process; a `.` after S keeps trailing newlines); `.bash` (`${1,,}`), `.zsh` (`${(L)1}`), `.ksh` (`typeset -l`, `-u`; UTF-8 too). bash 3 uses the default: case conversion needs bash 4 |
 | `str.capitalize S [OUTVAR]` | first character upper case, the rest unchanged (bash's `${s^}`; Python also lowers the rest) | default: `str.upper` on one character (no process for ASCII); `.bash` (`${1^}`), `.zsh` |
 
 ### Removing and replacing
@@ -91,6 +91,7 @@ All tests return 2 unless given exactly the arguments shown (`str.isdigit` takes
 |---|---|---|
 | `str.chr N [OUTVAR]` | the byte with value N, 1 to 255 (0 cannot be held in a variable) | one file: an octal escape through `shlibs.printf` |
 | `str.repeat S COUNT [OUTVAR]` | S repeated COUNT (0 or more) times, built by doubling | default |
+| `str.append NAME S` | S added to the end of the variable NAME (unset counts as empty), in place like `str.replace`; prints nothing; status 2 for a bad NAME or not exactly two arguments, NAME unchanged. S is never evaluated, split or matched. It has no locals, so NAME may be any variable, even a reserved `__str_*` one or a local of the caller | default: `eval "NAME=${NAME-}$2"` after `shlibs.isvarname`; `.bash` (`.zsh` sources it) `eval "NAME+=$2"`, which does not copy the current value first: 20000 appends of 10 bytes took 3.2 s in the default, 0.2 s with `+=` (bash and zsh). A `declare -i` variable is not supported |
 | `str.lpad`, `str.rpad`, `str.center S WIDTH CHAR [OUTVAR]` | pad with CHAR (one character; empty means a space) to WIDTH characters; `center` puts an odd remainder on the right; a longer S is unchanged | default, uses `str.repeat` |
 | `str.truncate S WIDTH SUFFIX [OUTVAR]` | S cut to WIDTH characters, SUFFIX (`...` or empty) taking the last ones; status 2 if SUFFIX is longer than WIDTH and S must be cut | default, uses `str.sub` |
 | `str.reverse S [OUTVAR]` | characters in reverse order | default (a loop); `.zsh` (`${(j::)${(@Oa)${(@s::)1}}}`) |
@@ -113,8 +114,8 @@ All tests return 2 unless given exactly the arguments shown (`str.isdigit` takes
 
 | function | meaning | files |
 |---|---|---|
-| `str.regex S REGEX [OUTVAR]` | capture group 1 (empty if none) in OUTVAR or printed; status 0 match, 1 no match (OUTVAR emptied), 2 bad OUTVAR or REGEX | default `sed -E` (two processes); `.bash` (`[[ =~ ]]`, `BASH_REMATCH`), `.zsh` (`$match`) |
-| `str.rematch S REGEX ARRAYVAR` | the match (element 0) and every group (1, 2, ...; empty when it took no part) into ARRAYVAR | default `sed -E`, at most nine groups; `.bash` (`BASH_REMATCH`), `.zsh` (`$MATCH`, `$match`) |
+| `str.regex S REGEX [OUTVAR]` | capture group 1 (empty if none) in OUTVAR or printed; status 0 match, 1 no match (OUTVAR emptied), 2 bad OUTVAR or REGEX | default `sed -E` (two processes); `.bash` (`[[ =~ ]]`, `BASH_REMATCH`), `.zsh` (`$match`), `.ksh` (`.sh.match`; `regex.match` tells a bad REGEX from no match) |
+| `str.rematch S REGEX ARRAYVAR` | the match (element 0) and every group (1, 2, ...; empty when it took no part) into ARRAYVAR | default `sed -E`, at most nine groups; `.bash` (`BASH_REMATCH`), `.zsh` (`$MATCH`, `$match`), `.ksh` (`.sh.match`, which drops trailing groups that took no part: the groups are counted in REGEX, lib/regex/DESIGN.md) |
 | `str.resub S REGEX REP [OUTVAR]` | every match replaced by REP in sed syntax (`&`, `\1` to `\9`, `\&`, `\\`); status 0 whether or not it matched, 2 for a bad REGEX or REP | one file: `sed -E` in every shell (see Decisions) |
 
 The `sed` versions treat S line by line (`^` and `$` match at each line), and S must not hold the bytes

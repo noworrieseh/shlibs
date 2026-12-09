@@ -166,7 +166,7 @@ test_map_undeclared_since_iter() {
 }
 
 test_works_when_ksh_arrays_is_set() {
-    skip_on "bash bash3 sh" "ksh_arrays is a zsh option" && return 0
+    skip_on "bash bash3 sh ksh" "ksh_arrays is a zsh option" && return 0
     data.map.global M; data.map.set M alpha 1 beta 2
     setopt localoptions ksh_arrays
     n=0

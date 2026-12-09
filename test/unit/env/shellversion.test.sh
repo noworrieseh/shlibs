@@ -13,6 +13,7 @@ test_version() {
             assert_empty "$r"
             ;;
         zsh) assert_eq 0 "$_rc"; assert_eq "$ZSH_VERSION" "$r" ;;
+        ksh) assert_eq 0 "$_rc"; assert_eq "$KSH_VERSION" "$r" ;;   # ksh93: the same text as ${.sh.version}
         *)   assert_eq 0 "$_rc"; assert_eq "$BASH_VERSION" "$r" ;;
     esac
 }

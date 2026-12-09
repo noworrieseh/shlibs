@@ -1,0 +1,14 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import validate._common
+
+# validate.float TEXT   validate.number, or inf, infinity or nan with an optional sign, in any case.
+# As C99 strtod and Python float() spell a floating-point value, less what they add on top: no hex
+# floats, no underscores and no surrounding white space.
+__validate_float() {
+    [ $# -eq 1 ] || return 2
+    case ${1#[-+]} in
+        [Ii][Nn][Ff]|[Ii][Nn][Ff][Ii][Nn][Ii][Tt][Yy]|[Nn][Aa][Nn]) return 0 ;;
+    esac
+    __validate_isnumber "$1"
+}

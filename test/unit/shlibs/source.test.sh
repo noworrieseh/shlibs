@@ -24,6 +24,20 @@ test_status_is_the_last_command_or_a_return() {
     assert_eq 1 "$SRC_R" "nothing after the return ran"
 }
 
+# $? goes on from one top-level command to the next (ksh runs them one eval at a time), and the first
+# sees the caller's: `cmd; exit $?` at the end of a script must exit with cmd's status
+test_the_status_goes_on_between_commands() {
+    _src 'false' 'SRC_S1=$?' '(exit 4)' 'SRC_S2=$?'
+    shlibs.source "$TEST_DIR/f.sh"
+    assert_eq 1 "$SRC_S1"
+    assert_eq 4 "$SRC_S2"
+    _src 'SRC_S0=$?'
+    (exit 3); shlibs.source "$TEST_DIR/f.sh"
+    assert_eq 3 "$SRC_S0" "the first command sees the caller's status"
+    : > "$TEST_DIR/f.sh"
+    assert_rc 0 '(exit 5); shlibs.source "$TEST_DIR/f.sh"' "an empty file is 0"
+}
+
 test_arguments_are_the_positional_parameters() {
     _src 'SRC_A="$#:$1:$2"'
     shlibs.source "$TEST_DIR/f.sh" one "two words"
@@ -85,6 +99,21 @@ test_words_of_a_local_line() {
          '}'
     shlibs.source "$TEST_DIR/f.sh"
     assert_out 'a b|c d|e f|g;h' '__src_w'
+}
+
+# a local line continued with a backslash: every name on it is local (crypto.x509's parser has such lines)
+test_a_local_line_continued_on_the_next() {
+    _src '__src_c() {' \
+         '    local __src_a=$1 __src_b \' \
+         '        __src_c=3 __src_d' \
+         '    echo "$__src_a|$__src_c"' \
+         '}'
+    shlibs.source "$TEST_DIR/f.sh"
+    __src_a=outer __src_c=outerc
+    assert_out 'one|3' '__src_c one'
+    __src_c one >/dev/null
+    assert_eq outer "$__src_a"
+    assert_eq outerc "$__src_c" "a name on the continued line comes back too"
 }
 
 test_a_function_defined_inside_a_function() {

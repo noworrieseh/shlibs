@@ -19,6 +19,7 @@ need() {
 # parent's connection (and in sh the helper it runs through) is untouched.  No server or crypto: the
 # session is given a stand-in connection, a cat between FIFOs in sh, a plain descriptor elsewhere.
 test_detach_closes_only_its_copy() {
+    skip_on ksh 'the shell TLS engine does not run in ksh93 yet: its __net_tls_detach is the stub' && return 0
     shlibs.import net.tls.session
     if [ "$TEST_SHELL" = sh ]; then
         net.tcp.helper.open "$TEST_DIR/d" _h cat || { fail "no helper"; return; }

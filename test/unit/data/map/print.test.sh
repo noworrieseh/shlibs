@@ -24,7 +24,7 @@ test_printed() {
 }
 
 test_emulated_order_is_insertion_order() {
-    skip_on "bash zsh" "native arrays keep their own hash order" && return 0
+    skip_on "bash zsh ksh" "native arrays keep their own order (hash order; sorted in ksh93)" && return 0
     data.map.print T R
     assert_eq "$(printf 'T = {\n    name = Andrew\n    color = blue\n}')" "$R"
 }

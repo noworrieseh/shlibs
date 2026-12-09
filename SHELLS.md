@@ -323,12 +323,50 @@ rewrites each file as it is read. Two ksh93 rules make that necessary (details a
 - **A dot script is parsed whole**, so an alias an import makes at the top of a file is not seen by the
   functions below it. The rewrite runs the file one top-level command at a time.
 
-So a module needs no ksh file of its own unless ksh can do the job better or needs other syntax:
-`shlibs/_option.ksh` (ksh's `set +o` format) and `shlibs/printf.ksh` (exact 64-bit integers, below) are the
-only ones so far. `data.array.*` and `data.map.*` run the portable emulation, as in dash (global
-`local` arrays and maps); native ksh arrays are the obvious next step for speed. A ksh script's own
+So a module needs no ksh file of its own unless ksh can do the job better or needs other syntax. The
+`.ksh` files so far:
+
+- `shlibs/_option.ksh` (ksh's `set +o` format) and `shlibs/printf.ksh` (exact 64-bit integers, below).
+- `io/fd/open.ksh`, `close.ksh`, `closefrom.ksh`: ksh93 takes only one digit in `N<`, so fds are opened
+  with `exec {var}<`. Those fds are close-on-exec, and ksh keeps its own fds (the script, saved stdout
+  and stderr) at 10 and above, so `io.fd.closefrom` closes only the fds `io.fd.open` registered
+  (lib/io/fd/DESIGN.md).
+- `ext/tool/sleep/*.ksh`: `sleep` is a ksh93 builtin, so the program is run by its path (`whence -p`).
+  A background builtin `sleep` is a ksh subshell, whose pid is not the sleep's.
+- `regex/match.ksh`, `str/regex.ksh`, `str/rematch.ksh`: `[[ =~ ]]` and `.sh.match`, no fork
+  (lib/regex/DESIGN.md).
+- `str/lt.ksh`, `str/upper.ksh`, `str/lower.ksh`: `[[ < ]]`, `typeset -u` and `typeset -l`.
+- `time/now.ksh`, `time/format.ksh`: ksh's `printf %(...)T`, in a builtin command substitution (no fork).
+- `sys/hostname.ksh`: caches `uname -n`.
+- `data/array/*.ksh`, `data/map/*.ksh`, `str/words.ksh`: native indexed and associative arrays.
+- `net/tcp/open.ksh`, `close.ksh`, `write.ksh`: ksh93's own `/dev/tcp`, as in bash; `write` forks its
+  subshell, because `trap '' PIPE` hides the failed write there (lib/net/tcp/DESIGN.md).
+
+`data.array.*` and `data.map.*` use ksh93's own arrays (`.ksh` files; lib/data/array/DESIGN.md and
+lib/data/map/DESIGN.md, "ksh93"), and `data.array.local` and `data.map.local` are real locals there,
+through the frames of the `local` emulation. A ksh script's own
 `local` in a POSIX function is plain `typeset`: keep the code in a file read with `shlibs.source`, or use
 `function NAME {` with `typeset`.
+
+Portable code that ksh93 reads differently from the other shells; quote these, as the defaults now do:
+
+- **Patterns.** A bare `|` or `&` in a `${x%pat}`-style pattern is ksh's alternation or AND, so
+  `${x%%|*}` removes everything and a loop that splits on it never ends (`docopt.validation`'s enum
+  message and `html.links` did that). Write `${x%%'|'*}`, `${x%%\&*}`. A bare `)` in a pattern does not
+  parse.
+- **fds.** `exec 12<file` is a command named `12`; a failed `exec` redirection ends the script (wrap
+  it: `{ command exec ...; } 2>/dev/null`), and `exec ... 2>/dev/null` makes that redirection permanent.
+- **Subshells.** `( ... )` and `$( ... )` are virtual: no fork, so closing an fd there can close the
+  parent's until something forces a fork (`ulimit -t unlimited` does). `cd` to the directory ksh thinks
+  it is already in does nothing, even if that directory was removed and made again.
+- **Arithmetic** is floating point (below); `read -t 0` reads.
+- **Arrays.** `NAME=()` makes an empty compound variable, not an empty array (use `unset NAME; typeset -a
+  NAME`), and in a function `NAME+=()` with an empty list leaves NAME no longer an array. `unset
+  "NAME[$KEY]"` does nothing for a key holding `[`, `]` or `\`.
+- **Statuses and builtins.** A job killed by signal N has the status 256+N, not 128+N. `kill` is slow
+  (about 1.1 ms, even `kill -0`). ksh93 predefines aliases, among them `r` (`hist -s`), `type`, `hash`,
+  `stop`, `history`, `integer` and `float`, which beat a function of the same name (the test framework
+  removes `r`).
 
 What ksh93 cannot do yet, and why those libraries are skipped there:
 
@@ -337,10 +375,12 @@ What ksh93 cannot do yet, and why those libraries are skipped there:
   hash, data.bytes pack/unpack, data.sequence's largest numbers and rand.random's wide ranges depend on
   64-bit words (data.sequence's tests of 18-digit numbers loop forever). Porting them means 32-bit limbs
   in `.ksh` files.
-- **Not investigated yet.** io.fd (and fs.file.copyout, which uses it), net (TCP, TLS, HTTP), ext (the
-  perl providers of ext.fs disagree with the others; ext.tool.sleep), docopt's command-line tests
-  (`docopt.cli`) and `docopt.validation.check` (a test that does not finish) fail; html.links hangs;
-  env.shellversion does not know ksh's version string.
+- **The shell TLS engine.** net (TCP, HTTP, `net.tls.ext`) runs, but the TLS engine in shell code needs
+  crypto: `net.tls.available` is 1, and `net.http.requests` sessions default to the ext engine (an
+  external client: openssl, gnutls-cli). The ext engine's own host-name check, for an openssl without
+  `-verify_hostname` (LibreSSL, macOS's /usr/bin/openssl), parses the certificate with crypto.x509, so it
+  fails there too. crypto's defaults (`crypto/util`) also assume native arrays, which ksh does not use
+  for `data.array` (its `.sh` files would fit the emulation, not its defaults).
 - **The caller's name.** As in dash, there is no call stack, so `log.*` rules for one function or library
   apply only globally.
 - **Bundles.** `shlibs export` writes bundles for bash, zsh and sh only, and the bundle loader

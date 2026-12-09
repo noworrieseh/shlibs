@@ -74,6 +74,6 @@ test_bad() {
 test_perf() {
     head -c 100 /dev/urandom >in
     total=0 calls=0
-    case $TEST_SHELL in sh) _budget=25000 ;; *) _budget=5000 ;; esac   # sh: a dd and od per read
+    case $TEST_SHELL in sh|ksh) _budget=25000 ;; *) _budget=5000 ;; esac   # sh, ksh: a dd and od per read
     assert_perf "$_budget" 10 'io.fd.open fd r in; io.each io.fd.read "$fd" 64 count total; io.fd.close "$fd"' '100 bytes in two chunks'
 }

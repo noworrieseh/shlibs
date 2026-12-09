@@ -13,7 +13,7 @@ test_uid() {
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=5000 ;;   # dash has no EUID: one id -u process, about 1.4 ms
+        sh|ksh) _budget=5000 ;;   # dash and ksh93 have no EUID: one id -u process, about 1.4 ms
         *)  _budget=250 ;;
     esac
     assert_perf "$_budget" 500 'env.uid u'

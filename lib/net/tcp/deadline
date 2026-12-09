@@ -68,6 +68,8 @@ __net_tcp_limited() {
     # waited for; CMD's own stderr was set when it started, so nothing of its is lost
     wait "$__ntl_pid" 2>/dev/null
     __ntl_rc=$?
+    # ksh93 gives a job killed by signal N the status 256+N; the other shells, and callers, 128+N
+    [ "$__ntl_rc" -le 256 ] || __ntl_rc=$((__ntl_rc - 128))
     net.tcp.watchdog.stop "$__ntl_wd"
     if [ -e "$__ntl_f" ]; then
         ext.fs.remove "$__ntl_f"

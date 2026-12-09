@@ -18,6 +18,7 @@ test_bad() { assert_rc 2 "net.tcp.helper.alive 'x y z'"; }
 test_perf() {
     TMPDIR=$TEST_DIR; fs.file.tmpdir h d
     net.tcp.helper.open "$d/p" H sh -c 'cat >/dev/null'
-    case $TEST_SHELL in sh|bash3) _budget=1000 ;; *) _budget=500 ;; esac
+    # ksh93u+'s kill builtin takes about 1.1 ms, even kill -0 (measured on macOS)
+    case $TEST_SHELL in sh|bash3) _budget=1000 ;; ksh) _budget=5000 ;; *) _budget=500 ;; esac
     assert_perf "$_budget" 50 "net.tcp.helper.alive \"\$H\""
 }

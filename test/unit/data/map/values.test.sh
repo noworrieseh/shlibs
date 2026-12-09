@@ -122,7 +122,7 @@ test_print_empty_prints_nothing() {
 }
 
 test_works_when_ksh_arrays_is_set() {
-    skip_on "bash bash3 sh" "ksh_arrays is a zsh option" && return 0
+    skip_on "bash bash3 sh ksh" "ksh_arrays is a zsh option" && return 0
     data.map.declare T
     data.map.set T alpha 1
     data.map.set T beta 2

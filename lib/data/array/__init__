@@ -39,7 +39,9 @@
 #   data.array.iter <name> <iter>             start a cursor over the array
 #   data.array.next <iter> <indexvar> <valvar>  its next index and value: while data.array.next it i v; do ...; done
 #   data.array.iterfree <iter>                drop a cursor left with `break`
-#   data.array.each <name> <func> [<arg>...]  call <func> <arg>... <index> <value> for each element
+#   data.array.each [--index] <name> <func> [<arg>...]  call <func> <arg>... <value> for each element
+#                                             (<value> <index> with --index); or <name> alone and a
+#                                             here-document: run it for each, $1 the value ($2 the index)
 #
 # Without <outvar> a result is printed.  A bad array name, variable name or index returns 2;
 # an index out of range, or an empty array for pop/shift/randelement, returns 1.

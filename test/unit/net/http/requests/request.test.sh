@@ -80,6 +80,7 @@ test_https_certificate_errors() {
     rq_o verify false; net.http.requests.get "$(rq_s /)" O r; assert_eq 0 $?
 }
 test_https_shell_engine_keeps_the_connection() {
+    skip_on ksh 'the shell TLS engine does not run in ksh93 yet (net.tls.available)' && return 0
     need_https && return 0
     net.http.requests.session S -E shell -C ca.pem
     rq_o session S; net.http.requests.get "$(rq_s /)" O r; assert_eq 0 $?; body; assert_eq 'hello from bashcurl tests' "$v"
@@ -90,6 +91,7 @@ test_https_shell_engine_keeps_the_connection() {
 # an https proxy is a CONNECT the shell engine makes itself: one TLS connection kept through the tunnel,
 # with the real host as its server name
 test_https_shell_engine_through_proxy() {
+    skip_on ksh 'the shell TLS engine does not run in ksh93 yet (net.tls.available)' && return 0
     need_https && return 0
     skip_if_busy "the proxy fixture closes a tunnel idle for 15 s, and the shell TLS engine can be slower" && return 0
     rq_connect_proxy || { fail 'no CONNECT proxy fixture'; return; }
@@ -103,6 +105,7 @@ test_https_shell_engine_through_proxy() {
 # a proxy that cannot be reached is a reported ConnectionError that names the proxy, never a silent move
 # to the ext engine
 test_https_shell_engine_proxy_down() {
+    skip_on ksh 'the shell TLS engine does not run in ksh93 yet (net.tls.available)' && return 0
     need_https && return 0
     rq_o proxy 'http://127.0.0.1:1' verify ca.pem engine shell
     net.http.requests.get "$(rq_s /)" O r; assert_eq 1 $?
@@ -140,7 +143,11 @@ test_connect_timeout() {
     rq_o verify false connect_timeout 0.5 engine ext; net.http.requests.get "https://127.0.0.1:$NET_PORT/" O r; assert_eq 1 $?
     g error_type; assert_eq ConnectTimeout "$v"
     rq_o verify false connect_timeout 0.5; net.http.requests.get "https://127.0.0.1:$NET_PORT/" O r; assert_eq 1 $?
-    g error_type; assert_eq ValueError "$v" 'the default engine, shell, has no time limits: refused, not moved to ext'
+    g error_type
+    case $TEST_SHELL in
+        ksh) assert_eq ConnectTimeout "$v" 'the default engine is ext where the shell engine does not run' ;;
+        *) assert_eq ValueError "$v" 'the default engine, shell, has no time limits: refused, not moved to ext' ;;
+    esac
     servers_stop
 }
 # a time limit makes every shell use the helper (net.tcp.tool's program between FIFOs): each one installed

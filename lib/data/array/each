@@ -1,50 +1,110 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-# data.array.each NAME FUNC [ARG...]   call FUNC once for each element of the array NAME, in index order:
+# data.array.each [--index] NAME FUNC [ARG...]   call FUNC once for each element of the array NAME, in
+# data.array.each [--index] NAME <<'EOF'         index order, or run the shell code of a here-document
+#                                                (the body) for each one:
 #
-#   show() { printf '%s: %s: %s\n' "$1" "$2" "$3"; }
-#   data.array.each A show item                  # show item 0 a, show item 1 b, ...
+#   show() { printf '%s: %s\n' "$1" "$2"; }
+#   data.array.each A show item                  # show item a, show item b, ...
+#   data.array.each A str.len                    # str.len a, str.len b, ...: prints each length
 #
-# FUNC is called as `FUNC ARG... INDEX VALUE`: your ARGs first, then the element's index (from 0) and its
-# value, as data.array.next gives them.  The values reach FUNC intact (spaces, newlines, empty strings,
-# glob characters, $(...)): nothing is split or evaluated.  FUNC may be a dotted public name such as
-# a.b.c, which a variable cannot call (an alias is not expanded when its name comes from a variable),
-# so it is turned into its function __a_b_c, as data.array.map and fs.file.each do; any other function
-# or command is called as it is.  FUNC runs in the current shell, so it can set variables, change the
-# array, or call data.array.each again, on the same array too.
+#   data.array.each A <<'EOF'
+#       if [ "$1" = apple ]; then echo "found an apple"; fi
+#   EOF
 #
-# When FUNC returns non-zero the loop stops there and data.array.each returns that status (a caller
-# who needs to tell it from a usage error uses a status other than 2).  The array is read live, as
-# data.array.next reads it: an element pushed during the walk is visited, one removed or inserted
+# FUNC is called as `FUNC ARG... VALUE`: your ARGs first, then the element's value; with --index also its
+# index (from 0) after the value, `FUNC ARG... VALUE INDEX`.  The value keeps its place whether or not
+# the index is asked for, so a function that wants only values, a library function among them, is
+# called as it is.  The values reach FUNC intact (spaces, newlines, empty strings, glob characters,
+# $(...)): nothing is split or evaluated.  FUNC may be a dotted public name such as a.b.c, which a
+# variable cannot call (an alias is not expanded when its name comes from a variable), so it is turned
+# into its function __a_b_c, as data.array.map and fs.file.each do; any other function or command is
+# called as it is.  FUNC runs in the current shell, so it can set variables, change the array, or call
+# data.array.each again, on the same array too.
+#
+# The body (NAME is the only argument after --index) is read from standard input once, then run for each
+# element with `eval`, in the current shell and inside data.array.each, with $1 the value (and $2 the
+# index with --index); only the body is evaluated, never a value.  It can call any function with any
+# arguments, public dotted names included.  Quote the delimiter (<<'EOF'): without the quotes $1 and $2
+# are expanded, to the caller's, when data.array.each is called.  The body's status counts as FUNC's
+# does, so a test is written with `if`, not `&&` (a failed `[ ] &&` would stop the walk); `continue` goes
+# on to the next element, `break` stops with status 0 and `return N` with N.  No `local` in the body: it
+# would belong to data.array.each, keep its value from one element to the next, and be a global in ksh93
+# (the loader only rewrites the `local` lines of the files it reads), so declare what the body uses in
+# the calling function.  A body line that starts with `local` is refused (status 2); one later in a line
+# is not seen.  The body sees data.array.each's own variables (__dae_*: do not use those names), and the
+# here-document is standard input for the whole call, so the body cannot read the caller's.
+#
+# When FUNC (or the body) returns non-zero the loop stops there and data.array.each returns that status
+# (a caller who needs to tell it from a usage error uses a status other than 2).  The array is read live,
+# as data.array.next reads it: an element pushed during the walk is visited, one removed or inserted
 # before the cursor shifts the later ones.  data.array.copy first for a walk over a fixed set.
 #
-# Status 0: FUNC ran for every element (an empty array included, FUNC never called).  2: fewer than two
-# arguments, a NAME that is not an array, a FUNC that is not a name of letters, digits, _ and dots or
-# that is not a function or command, or an array undeclared during the walk (the elements before it
-# were handled).  Otherwise FUNC's own status.  Nothing is checked or called for a status-2 start.
+# Status 0: every element was handled (an empty array included, FUNC or the body never run), or the body
+# ran `break`.  2: no NAME, a NAME that is not an array, a FUNC that is not a name of letters, digits, _
+# and dots or that is not a function or command; for a body, standard input a terminal, an empty body, a
+# line of it that starts with `local`, or a body that does not parse; or an array undeclared during the
+# walk (the elements before it were handled).  Otherwise FUNC's or the body's own status.  Nothing is run
+# for a status-2 start.  --index is the only option, and only as the first argument.
 #
 # One file for every shell: it is the loop `data.array.iter` / `data.array.next` that every shell
-# already runs, and its cursor is one local variable, so nested calls cannot meet.
-shlibs.import data.array.iter data.array.next data.array.iterfree data.array.map
+# already runs, and its cursor is one local variable, so nested calls cannot meet.  The body is checked
+# for a syntax error once, in a subshell: an `eval` that does not parse ends a dash (or POSIX bash)
+# script, so it is parsed there as the body of a throwaway function, never run.  That one subshell a call
+# (not an element) is a documented exception to GUIDE.md's rule against subshells.
+shlibs.import data.array.iter data.array.next data.array.iterfree data.array.map data.array.isarray
 __data_array_each() {
-    [ $# -ge 2 ] || return 2
-    __data_array_map_func "$2" || return 2           # sets __data_array_map_f (a function name)
-    type "$__data_array_map_f" >/dev/null 2>&1 || return 2
-    local __dae_a=$1 __dae_f=$__data_array_map_f __dae_c __dae_i __dae_v __dae_rc
-    shift 2
+    local __dae_x= __dae_a __dae_f= __dae_b= __dae_l __dae_t __dae_c __dae_i __dae_v __dae_rc=0
+    if [ "${1-}" = --index ]; then __dae_x=1; shift; fi
+    __dae_a=${1-}
+    case $# in
+    0) return 2 ;;
+    1)                                                  # the body, from a here-document
+        data.array.isarray "$__dae_a" || return 2
+        [ ! -t 0 ] || return 2                          # no here-document: do not wait on a terminal
+        while IFS= read -r __dae_l || [ -n "$__dae_l" ]; do     # and a last line without a newline
+            __dae_t=${__dae_l#"${__dae_l%%[![:blank:]]*}"}
+            case $__dae_t in local|local[[:blank:]]*) __dae_rc=2 ;; esac
+            __dae_b=$__dae_b$__dae_l'
+'
+        done
+        [ "$__dae_rc" -eq 0 ] && [ -n "$__dae_b" ] || return 2
+        ( eval "__dae_chk() {
+$__dae_b
+}" ) 2>/dev/null || return 2
+        shift ;;
+    *)
+        __data_array_map_func "$2" || return 2       # sets __data_array_map_f (a function name)
+        type "$__data_array_map_f" >/dev/null 2>&1 || return 2
+        __dae_f=$__data_array_map_f
+        shift 2 ;;
+    esac
     data.array.iter "$__dae_a" __dae_c || return 2
     while :; do
         data.array.next __dae_c __dae_i __dae_v
         __dae_rc=$?
         [ "$__dae_rc" -eq 0 ] || break
-        "$__dae_f" "$@" "$__dae_i" "$__dae_v" || {
+        if [ -n "$__dae_b" ]; then
+            if [ -n "$__dae_x" ]; then set -- "$__dae_v" "$__dae_i"; else set -- "$__dae_v"; fi
+            eval "$__dae_b"
+        elif [ -n "$__dae_x" ]; then
+            "$__dae_f" "$@" "$__dae_v" "$__dae_i"
+        else
+            "$__dae_f" "$@" "$__dae_v"
+        fi || {
             __dae_rc=$?
             data.array.iterfree __dae_c
             return "$__dae_rc"
         }
     done
-    if [ "$__dae_rc" -eq 1 ]; then return 0; fi     # the cursor ran out: a clean end
+    # 0: the body ran `break`.  1: the cursor ran out, and next has already dropped it; do not iterfree
+    # it again: in bash an unset from another function then reaches the caller's variable of the same
+    # name, which for a body's nested data.array.each is the outer walk's cursor.  2: the array is gone.
+    case $__dae_rc in
+    0) data.array.iterfree __dae_c; return 0 ;;
+    1) return 0 ;;
+    esac
     data.array.iterfree __dae_c
-    return 2                                        # the array is gone
+    return 2
 }

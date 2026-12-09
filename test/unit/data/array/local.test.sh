@@ -18,8 +18,8 @@ test_scope() {
     _f() { data.array.local LS; data.array.append LS v; }
     _f
     case $TEST_SHELL in
-        sh|ksh)
-            # no arrays in POSIX sh, and ksh runs the same emulation: the array is global there (see lib/data/array/local)
+        sh)
+            # no arrays in POSIX sh: the array is global there (see lib/data/array/local)
             assert_ok 'data.array.isarray LS' ;;
         *)
             assert_rc 1 'data.array.isarray LS' "gone after the function returns" ;;
@@ -38,7 +38,7 @@ test_each_call_starts_empty() {
 }
 
 test_does_not_touch_a_global_of_the_same_name() {
-    skip_on "sh ksh" "data.array.local is global in sh and ksh (the portable emulation)" && return 0
+    skip_on sh "data.array.local is global in sh (the portable emulation)" && return 0
     data.array.global GL outer
     _f() { data.array.local GL; data.array.append GL inner; }
     _f

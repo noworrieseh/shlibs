@@ -108,6 +108,7 @@ test_deadline_kills_the_client() {
 # forced here on any openssl: the probe found no -verify_hostname or -verify_ip (as on LibreSSL), but
 # -ignore_unexpected_eof, which this OpenSSL needs for the test server
 test_hostcheck_in_shell() {
+    skip_on ksh 'the host check parses the certificate with crypto.x509, not ported to ksh93 yet' && return 0
     need_https && return 0
     case $(openssl s_client -help 2>&1) in *-ignore_unexpected_eof*) __ext_tool_openssl_caps=:eof: ;; *) __ext_tool_openssl_caps=: ;; esac
     net.tls.ext -C ca.pem -e err localhost "$P1" req2 resp2; assert_eq 0 $? "$err"; assert_eq final "$(body)"
@@ -122,6 +123,7 @@ test_hostcheck_in_shell() {
 }
 # macOS's /usr/bin/openssl is LibreSSL: no -verify_hostname, and no check at all without -verify
 test_libressl() {
+    skip_on ksh 'the host check parses the certificate with crypto.x509, not ported to ksh93 yet' && return 0
     case $(/usr/bin/openssl version 2>/dev/null) in LibreSSL*) ;; *) skip_on "$TEST_SHELL" "/usr/bin/openssl is not LibreSSL" && return 0 ;; esac
     need_https && return 0
     other_server || { fail 'no second server'; return; }

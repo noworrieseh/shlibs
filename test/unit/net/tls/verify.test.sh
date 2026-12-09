@@ -8,6 +8,7 @@
 teardown() { net.tls.close; servers_stop; }
 
 test_without_a_session() {
+    skip_on ksh 'the shell TLS engine does not run in ksh93 yet (net.tls.available)' && return 0
     net.tls.close
     net.tls.verify; assert_eq 1 $?; assert_eq 'the shell TLS engine needs a CA bundle or insecure mode' "$TLS_ERROR"
 }

@@ -2,6 +2,12 @@
 # SPDX-License-Identifier: MIT
 # import: io.fd
 
+# is descriptor N open in this shell: a copy of it onto 9 for one simple command, with no other
+# redirection (the callers run it with stderr already sent to /dev/null).  Not { printf x >&N; }
+# 2>/dev/null: ksh93 puts the 2 it saves for that redirection on the lowest free descriptor from 10 up,
+# which is N when N was just closed; and not [ -e /dev/fd/N ], which ksh93 answers yes for a closed N.
+_isopen() { true 9>&"$1"; }
+
 # a subshell that calls it holds none of the caller's descriptors from FD up; the caller keeps them all
 test_closes_in_the_subshell_only() {
     : >a; : >b
@@ -9,7 +15,7 @@ test_closes_in_the_subshell_only() {
     io.fd.open _fb w b
     ( io.fd.closefrom 3
       for _n in "$_fa" "$_fb"; do
-          if { printf x >&"$_n"; } 2>/dev/null; then echo "open $_n"; fi
+          if _isopen "$_n"; then echo "open $_n"; fi
       done
       echo done ) >out 2>/dev/null
     assert_eq done "$(cat out)" "the subshell holds neither"
@@ -24,7 +30,11 @@ test_an_execed_program_inherits_none() {
     ( exec sh -c '[ -e "/dev/fd/$1" ] && echo open || echo closed' sh "$_fa" ) >before 2>/dev/null
     ( io.fd.closefrom 3; exec sh -c '[ -e "/dev/fd/$1" ] && echo open || echo closed' sh "$_fa" ) >after 2>/dev/null
     io.fd.close "$_fa"
-    assert_eq open "$(cat before)" "without it the program inherits the descriptor"
+    case $TEST_SHELL in
+        # ksh93 makes the descriptors above 2 that exec opens close-on-exec: never inherited
+        ksh) assert_eq closed "$(cat before)" "ksh93 does not pass it on" ;;
+        *) assert_eq open "$(cat before)" "without it the program inherits the descriptor" ;;
+    esac
     assert_eq closed "$(cat after)"
 }
 # descriptors below FD stay open in the subshell
@@ -34,8 +44,8 @@ test_from_fd_up_only() {
     io.fd.open _fb w b
     if [ "$_fa" -lt "$_fb" ]; then _lo=$_fa _hi=$_fb; else _lo=$_fb _hi=$_fa; fi
     ( io.fd.closefrom "$_hi"
-      { printf x >&"$_lo"; } 2>/dev/null && echo lo-open
-      { printf x >&"$_hi"; } 2>/dev/null && echo hi-open
+      _isopen "$_lo" && echo lo-open
+      _isopen "$_hi" && echo hi-open
       : ) >out 2>/dev/null
     assert_eq lo-open "$(cat out)"
     io.fd.close "$_fa"; io.fd.close "$_fb"
@@ -45,7 +55,7 @@ test_with_noglob() {
     : >a
     io.fd.open _fa w a
     set -f
-    ( io.fd.closefrom 3; { printf x >&"$_fa"; } 2>/dev/null && echo open; case $- in *f*) echo noglob ;; esac ) >out 2>/dev/null
+    ( io.fd.closefrom 3; _isopen "$_fa" && echo open; case $- in *f*) echo noglob ;; esac ) >out 2>/dev/null
     set +f
     assert_eq noglob "$(cat out)"
     io.fd.close "$_fa"

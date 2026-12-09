@@ -34,22 +34,26 @@
 # the parts that must run in the caller's scope are POSIX functions that only use __sk_ globals.
 
 # ---- emulated locals: the runtime -----------------------------------------------------------------
-# __sk_n saved entries: __sk_nm[i] the name, __sk_v[i] its value, __sk_s[i] 1 when it was set.
+# __sk_n saved entries: __sk_nm[i] the name, __sk_v[i] its value, __sk_s[i] 1 when it was set.  An
+# array or map local (data.array.local, data.map.local: their .ksh files push in the caller's frame) is
+# __sk_s[i]=p with __sk_v[i] the `typeset -p` of the name before it (empty: it was not set).
 # __sk_d frames: __sk_f[k] the __sk_n at which frame k began.  __sk_q: a status a `local` line reads.
 typeset -a __sk_f __sk_nm __sk_s __sk_v
 __sk_n=0 __sk_d=0 __sk_q=0
 
 # __shlibs_kleave STATUS   end the current frame: put back, newest first, every variable saved since it
-# began (assigned back, or unset when it was not set), then return STATUS.
+# began (assigned back, unset when it was not set, or for an array or map unset and remade from its
+# `typeset -p`), then return STATUS.
 __shlibs_kleave() {
     __sk_r=$1 __sk_t=${__sk_f[--__sk_d]}
     while (( __sk_n > __sk_t )); do
         (( __sk_n-- ))
-        if [[ -n ${__sk_s[__sk_n]} ]]; then
-            eval "${__sk_nm[__sk_n]}=\${__sk_v[__sk_n]}"
-        else
-            unset "${__sk_nm[__sk_n]}"
-        fi
+        case ${__sk_s[__sk_n]} in
+            1) eval "${__sk_nm[__sk_n]}=\${__sk_v[__sk_n]}" ;;
+            p) unset "${__sk_nm[__sk_n]}"
+               [[ -z ${__sk_v[__sk_n]} ]] || eval "${__sk_v[__sk_n]}" ;;
+            *) unset "${__sk_nm[__sk_n]}" ;;
+        esac
     done
     return $__sk_r
 }
@@ -121,10 +125,11 @@ function __shlibs_klocal {
 # (text, not code: a test writes module files with them).  Pass 2 turns each such definition into the
 # wrapper and NAME__sk, rewrites the `local` lines, and ends a command where the next line starts at the
 # left margin with something that can begin a command and the text so far parses (checked by defining a
-# throwaway function with it as the body: parsed, not run).
+# throwaway function with it as the body: parsed, not run).  Comments and blank lines go with the
+# command that follows them, so a header comment block costs no checks (each one used to fail).
 typeset -a __sk_ck __sk_cn
 function __shlibs_ktransform {
-    typeset file=$1 line rest name chunk= hd= w open=
+    typeset file=$1 line rest name chunk= hd= w open= code=
     typeset -i d=$2 i j n=0 c=0 tabs cur=-1
     typeset -a lines def text wrap
     if [[ ! -f $file || ! -r $file ]]; then
@@ -145,17 +150,21 @@ function __shlibs_ktransform {
             if [[ $line == "$w" ]]; then hd=${hd#* }; fi
             continue
         fi
+        # most lines have none of these: nothing more to find in them (one case, a few us)
+        case $line in *'()'*|*local*|*'}'*|*'<<'*) ;; *) continue ;; esac
         if [[ $line == *([[:space:]])[A-Za-z_]*([A-Za-z0-9_])'()'*([[:space:]])'{'* ]]; then
             rest=${line##*([[:space:]])}
             def[i]=${rest%%'()'*}
             w=${line%%[![:space:]]*}
             rest=${rest#*'{'}
-            [[ $rest == *([[:space:]])local@([[:space:]]*|) ]] && wrap[i]=1
+            # a body that starts with `local`, or has a data.array.local or data.map.local (they save in
+            # the frame of the function that runs them: lib/data/array/local.ksh)
+            [[ $rest == *([[:space:]])local@([[:space:]]*|) || $rest == *data.@(array|map).local@([[:space:]]*|) ]] && wrap[i]=1
             # a body that does not end on this line stays open until its `}` line
             if [[ $rest != *'}'*([[:space:]]|';') ]]; then
                 open="$i:${#w} $open" cur=i
             fi
-        elif [[ $line == *([[:space:]])local@([[:space:]]*|) ]]; then
+        elif [[ $line == *([[:space:]])local@([[:space:]]*|) || $line == *data.@(array|map).local@([[:space:]]*|) ]]; then
             (( cur >= 0 )) && wrap[cur]=1
         elif [[ -n $open && $line == *([[:space:]])'}'*([[:space:]]|';'|'#'*) ]]; then
             w=${line%%[![:space:]]*}
@@ -189,11 +198,18 @@ function __shlibs_ktransform {
     done
     # pass 2
     for (( i = 0; i < n; i++ )); do
-        line=${lines[i]}
-        if [[ -n ${text[i]-} ]]; then
+        line=${lines[i]} j=i
+        # a local line continued with a backslash (`local a=$1 b \` then more names): one line, as the shell
+        # reads it, so that every name is saved; the lines it took join this one (j: its index)
+        if [[ $line == *'\' && -z ${text[i]-} && ( -n ${wrap[i]-} || $line == *([[:space:]])local@([[:space:]]*|) ) ]]; then
+            while [[ $line == *[!\\]'\' ]] && (( i + 1 < n )); do
+                line=${line%?}${lines[++i]}
+            done
+        fi
+        if [[ -n ${text[j]-} || $line != *local* && -z ${wrap[j]-} ]]; then
             :
-        elif [[ -n ${wrap[i]-} ]]; then
-            name=${def[i]}
+        elif [[ -n ${wrap[j]-} ]]; then
+            name=${def[j]}
             rest=${line#*"$name"'()'}
             line="${line%%"$name"'()'*}$name() { __sk_f[__sk_d++]=\$__sk_n ${name}__sk \"\$@\" && __shlibs_kleave 0 || __shlibs_kleave \$?; }; ${name}__sk()$rest"
             rest=${line#*"${name}__sk()"*([[:space:]])'{'}
@@ -201,22 +217,29 @@ function __shlibs_ktransform {
                 __shlibs_klocal "$rest"
                 line=${line%"$rest"}$__sk_line
             fi
-        elif [[ -z ${def[i]-} && $line == *([[:space:]])local@([[:space:]]*|) ]]; then
+        elif [[ -z ${def[j]-} && $line == *([[:space:]])local@([[:space:]]*|) ]]; then
             __shlibs_klocal "$line"
             line=$__sk_line
         fi
         chunk+=$line$'\n'
+        # comments and blank lines join the command after them: a chunk of only those is never checked
+        [[ -n $code || $line == ?(*([[:space:]])'#'*) ]] || code=1
         if (( i + 1 < n )); then
-            case ${lines[i+1]} in
-                ''|[[:space:]]*|'}'*|')'*|';;'*|'|'*|'&'*|fi|fi[[:space:]\;\)\|\&]*|done*|esac*|else*|elif*|then*|do|do[[:space:]]*)
-                    continue ;;
+            [[ -n $code ]] || continue
+            # the next line cannot start a command when it starts with one of these, or with a keyword
+            # that continues one.  On its first character, then its first word: a single case with every
+            # alternative cost about 15 us a line in ksh93, most of the time a file took.
+            rest=${lines[i+1]}
+            case ${rest:0:1} in
+                ''|[[:space:]]|'#'|'}'|')'|';'|'|'|'&') continue ;;
+                [defit]) case ${rest%%[!a-z]*} in fi|done|esac|else|elif|then|do) continue ;; esac ;;
             esac
             command eval "function __shlibs_kcheck {
 $chunk
 }" 2>/dev/null || continue
         fi
         __sk_ck[d][c++]=$chunk
-        chunk=
+        chunk= code=
     done
     __sk_cn[d]=$c
     unset -f __shlibs_kcheck
@@ -227,12 +250,17 @@ $chunk
 # __sk_sd is the depth of nested sources (a module imports others while it is read); each depth keeps its
 # own commands, position (__sk_ci) and status (__sk_cs).  The commands run in __shlibs_krun, a POSIX
 # function: they are in the caller's scope, as `.` would run them, and a `return N` at the file's top
-# level returns from it with N.
+# level returns from it with N.  $? goes on from one command to the next as it would in one file (the
+# loader's own steps between them would reset it: `cmd; exit $?` read 0), set by __shlibs_kstatus just
+# before each eval; the first command sees the status the caller had.
 typeset -a __sk_ci __sk_cs
 __sk_sd=0
+__shlibs_kstatus() { return "$1"; }
 __shlibs_source() {
+    __sk_q=$?
     [[ $# -gt 0 ]] || return 2
     (( __sk_sd++ ))
+    __sk_cs[__sk_sd]=$__sk_q
     if ! __shlibs_ktransform "$1" $__sk_sd; then
         (( __sk_sd-- ))
         return 1
@@ -244,8 +272,10 @@ __shlibs_source() {
     return ${__sk_cs[__sk_sd+1]}
 }
 __shlibs_krun() {
-    __sk_ci[__sk_sd]=0 __sk_cs[__sk_sd]=0
+    __sk_ci[__sk_sd]=0
+    (( __sk_cn[__sk_sd] )) || return 0               # a file with no commands: 0, as for `.`
     while (( __sk_ci[__sk_sd] < __sk_cn[__sk_sd] )); do
+        __shlibs_kstatus "${__sk_cs[__sk_sd]}"
         eval "${__sk_ck[__sk_sd][__sk_ci[__sk_sd]++]}"
         __sk_cs[__sk_sd]=$?
     done

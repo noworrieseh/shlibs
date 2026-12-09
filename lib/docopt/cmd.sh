@@ -13,7 +13,10 @@
 _cmd_file=${_DOCOPT_BASH_HELP_FILE:-$0}
 _cmd_dir=${_cmd_file%/*}
 if [ "$_cmd_dir" = "$_cmd_file" ]; then _cmd_dir=.; fi
-if [ -r "$_cmd_dir/../../shlibs" ]; then
+# lib/docopt/cmd has started the loader already in ksh93, and reads this file through it
+if command -v __shlibs_import >/dev/null 2>&1; then
+    :
+elif [ -r "$_cmd_dir/../../shlibs" ]; then
     . "$_cmd_dir/../../shlibs"
 elif [ -r ./shlibs ]; then
     . ./shlibs
@@ -25,7 +28,9 @@ unset _cmd_dir
 
 # The parser (lib/docopt/parse) imports what this file also uses: shlibs.compat,
 # data.map.*, data.array.*.  str.regex is used by _docopt_cli_mangle, str.squote
-# to emit values.  Kept to the same import list as the bash/zsh command.
+# to emit values and to give <argv> back as words.  docopt.iter and docopt.next walk the
+# options docopt.parse set for this command's own usage.  Kept to the same import list as
+# the bash/zsh command.
 shlibs.import docopt
 shlibs.import data.array data.map str.regex str.squote
 # scratch arrays for the key order (_docopt_cli_sorted_keys): made once here, emptied on each use
@@ -62,17 +67,6 @@ _docopt_cli_dash_to_underscore() {
         esac
     done
     REPLY=$__dcu_out
-}
-
-# Is $1 a value that may follow -h/-V (not ':' and not an option-looking word)?
-_docopt_cli_is_value_token() {
-    [ "$#" -gt 0 ] || return 1
-    [ "$1" != : ] || return 1
-    case $1 in
-        -) return 0 ;;
-        -*) return 1 ;;
-        *) return 0 ;;
-    esac
 }
 
 _docopt_cli_read_stdin() {
@@ -278,10 +272,23 @@ _docopt_cli_emit_globals() {
     done
 }
 
+# _docopt_cli_quote_arg VALUE   data.array.each calls it for each word docopt gave for <argv>: VALUE,
+# single-quoted, is added to _docopt_cli_argv, so eval "set -- $_docopt_cli_argv" gives the words back whole
+_docopt_cli_quote_arg() {
+    str.squote "$1" _docopt_cli_q
+    _docopt_cli_argv=$_docopt_cli_argv" $_docopt_cli_q"
+}
+
+# This command's own options are docopt's too: docopt.parse reads them against the usage block at the top of
+# lib/docopt/cmd (_DOCOPT_BASH_HELP_TEXT), as cmd.curl reads its own, and the loop below turns each one it
+# set into a variable.  They are parsed options-first, so the ':' (the first word that is no option and no
+# option's value) ends them and every word after it is <argv>, the arguments to parse, which docopt hands
+# back whole even when a word looks like one of these options.  A usage error is docopt's (status 64): an
+# unknown option, no ':', and what no Usage line allows, such as -A with -G or --no-declare without -A.
 _docopt_cli_main() {
     local help_msg=''
     local version_msg=''
-    local separator='----'
+    local separator=''
     local assoc_name=''
     local prefix=''
     local no_declare=0
@@ -289,8 +296,6 @@ _docopt_cli_main() {
     local no_help=0
     local options_first=0
     local debug=0
-    local colon_seen=0
-    local token
     local input
     local rest
     local key
@@ -298,45 +303,55 @@ _docopt_cli_main() {
     local debug_value
     local i
     local n
-    # after the ':' the rest of "$@" are the arguments to parse (nothing below shifts them)
-    while [ "$#" -gt 0 ]; do
-        token=$1; shift
-        if [ "$token" = : ]; then colon_seen=1; break; fi
-        case $token in
-            -h|--help)
-                if _docopt_cli_is_value_token "$@"; then help_msg=$1; shift
-                else printf '%s\n' "$_DOCOPT_BASH_HELP_TEXT"; return 0; fi ;;
-            -h=*) help_msg=${token#-h=} ;;
-            --help=*) help_msg=${token#--help=} ;;
-            -V|--version)
-                if _docopt_cli_is_value_token "$@"; then version_msg=$1; shift
-                else printf 'docopt.bash %s\n' "$_DOCOPT_BASH_VERSION"; return 0; fi ;;
-            -V=*) version_msg=${token#-V=} ;;
-            --version=*) version_msg=${token#--version=} ;;
-            -s|--separator)
-                [ "$#" -gt 0 ] || { docopt_usage_error "missing value for $token"; return 64; }
-                separator=$1; shift ;;
-            -s=*) separator=${token#-s=} ;;
-            --separator=*) separator=${token#--separator=} ;;
-            -O|--options-first) options_first=1 ;;
-            -H|--no-help) no_help=1 ;;
-            -A)
-                [ "$#" -gt 0 ] || { docopt_usage_error 'missing value for -A'; return 64; }
-                assoc_name=$1; shift ;;
-            -A=*) assoc_name=${token#-A=} ;;
-            -G)
-                [ "$#" -gt 0 ] || { docopt_usage_error 'missing value for -G'; return 64; }
-                prefix=$1; shift ;;
-            -G=*) prefix=${token#-G=} ;;
+    local v
+    local type
+    local cursor
+    local _docopt_cli_argv=''
+    local _docopt_cli_q
+    # docopts' rules, whatever the caller's docopt.repeat is (it may come from the environment).  The
+    # DOCOPT_* settings are for this command's own parse now, and set again below for the arguments' parse
+    local SHLIBS_CFG_docopt_repeat=error
+    local DOCOPT_NO_HELP=1
+    local DOCOPT_VERSION=''
+    local DOCOPT_CLI_MODE=0
+    # docopt.parse --var's results for this command's own options: this call's locals, never globals
+    # (in sh, data.array.local and data.map.local make globals: this command exits right after)
+    data.array.local _docopt_cli_args_NAMES _docopt_cli_vals
+    data.map.local _docopt_cli_args _docopt_cli_args_TYPE
+
+    # An option that takes a value must be given one, as far as docopt is concerned.  -h or -V alone is how
+    # this command is asked for its help or its version ("With no message"), so that one-word call is
+    # answered here; every other form goes to docopt
+    if [ "$#" -eq 1 ]; then
+        case $1 in
+            -h|--help) printf '%s\n' "$_DOCOPT_BASH_HELP_TEXT"; return 0 ;;
+            -V|--version) printf 'docopt.bash %s\n' "$_DOCOPT_BASH_VERSION"; return 0 ;;
+        esac
+    fi
+    docopt_parse_options_first --var _docopt_cli_args "$_DOCOPT_BASH_HELP_TEXT" "$@" || return $?
+    # each option docopt set, in usage order: its type in type, its values (a string's is one) in
+    # _docopt_cli_vals; a string's value is also in v
+    docopt.iter --var _docopt_cli_args cursor
+    while docopt.next cursor key type _docopt_cli_vals; do
+        v=
+        [ "$type" != str ] || data.array.get _docopt_cli_vals 0 v
+        case $key in
+            --help) help_msg=$v ;;
+            --version) version_msg=$v ;;
+            --separator) separator=$v ;;
+            --options-first) options_first=1 ;;
+            --no-help) no_help=1 ;;
             --no-declare) no_declare=1 ;;
             --no-mangle) no_mangle=1 ;;
             --debug) debug=1 ;;
-            *) docopt_usage_error "unknown docopt.bash option: $token"; return 64 ;;
+            -A) assoc_name=$v ;;
+            -G) prefix=$v ;;
+            '<argv>') data.array.each _docopt_cli_vals _docopt_cli_quote_arg ;;
         esac
     done
-    [ "$colon_seen" -ne 0 ] || { docopt_usage_error "expected ':' before target arguments"; return 64; }
+    # the arguments to parse become this function's own "$@"
+    eval "set -- $_docopt_cli_argv"
     [ -n "$help_msg" ] || { printf '%s\n' "$_DOCOPT_BASH_HELP_TEXT"; return 0; }
-    if [ -n "$assoc_name" ] && [ -n "$prefix" ]; then docopt_usage_error '-A and -G cannot be used together'; return 64; fi
 
     if [ "$help_msg" = - ] && [ "$version_msg" = - ]; then
         [ -n "$separator" ] || { docopt_usage_error 'separator cannot be empty'; return 64; }
@@ -357,11 +372,9 @@ _docopt_cli_main() {
         if [ "$version_msg" = - ]; then version_msg=$input; fi
     fi
 
-    local DOCOPT_NO_HELP="$no_help"
-    local DOCOPT_VERSION="$version_msg"
-    local DOCOPT_CLI_MODE=1
-    # docopts' rules, whatever the caller's docopt.repeat is (it may come from the environment)
-    local SHLIBS_CFG_docopt_repeat=error
+    DOCOPT_NO_HELP=$no_help
+    DOCOPT_VERSION=$version_msg
+    DOCOPT_CLI_MODE=1
     DOCOPT_VERSION_REQUESTED=0
     DOCOPT_HELP_OUTPUT=''
     # --var DOCOPT: this file reads DOCOPT, whatever docopt.var is (it may come from the environment)

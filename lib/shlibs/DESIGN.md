@@ -341,7 +341,12 @@ both are handled in one place, `shlibs.source` (`source.ksh`), so the library's 
    function returns, recursion keeps each level's value. Two differences, both as in dash, which the
    portable code already allows for: a `local x` without a value keeps the outer value (bash empties it), and
    so `data.map.ismap` cannot tell a bare local from an unset name. A `local` line that reads `$?` gets the
-   status from before its saves (`__sk_q`). Only lines that start with `local` are rewritten: a `local` in
+   status from before its saves (`__sk_q`). A `local` line that ends in a backslash is joined with the lines
+   that continue it first, so the names there are saved too (`test_a_local_line_continued_on_the_next`).
+   A function with a `data.array.local` or `data.map.local` line is wrapped too, even without a `local`
+   line: their `.ksh` files save the old array or map in its frame as `typeset -p` text, which
+   `__shlibs_kleave` evals back (lib/data/array/DESIGN.md, "ksh93").
+   Only lines that start with `local` are rewritten: a `local` in
    the middle of a line (`if x; then local y; fi`) runs as the alias `local=typeset`, which is not local in
    a POSIX function, and `test_ported_libraries_start_every_local_on_its_line` (source.test.sh) keeps the
    ported libraries free of them. Here-documents are left alone (a test writes module files with them).
@@ -355,6 +360,20 @@ both are handled in one place, `shlibs.source` (`source.ksh`), so the library's 
    `eval` strings; and a bare `)` in a pattern (`${x%) = *}`) does not parse in ksh93, so it is quoted
    (`${x%') = '*}`; lib/cmd/shasum, `export`).
 
+   The status goes on from one command to the next as `.` would carry it: before each `eval`,
+   `__shlibs_kstatus N` (a function that returns N) sets `$?` to the last command's status, so a file
+   whose second command is `exit $?` or `[ $? -eq 0 ]` sees the first's; and `shlibs.source` sets it to
+   the caller's `$?` before the first command, in every shell (`__shlibs_source_status` in the default;
+   `test_the_status_goes_on_between_commands`).
+
+   Checking costs a parse, so the cutter avoids it: a line is only a candidate end when the next one
+   starts at the margin, and is not checked when that next line starts with something that cannot begin a
+   command (a space, `#`, `}`, `)`, `;`, `|`, `&`, `then`, `do`, `fi`, `else`, `elif`, `done`, `esac`,
+   tested on the first character before the first word: one `case` with all of them cost about 15 us a
+   line in ksh93). Comment and blank lines join the command after them, so a chunk of only those is never
+   checked; and in the first pass (finding `local`s and functions) a line with none of `()`, `local`, `}` or
+   `<<` is skipped on one `case`.
+
 The loader's own few `local`s run before `source.ksh` exists: in ksh the loader defines a function `local`
 (typeset; the bootstrap's functions only run at the top level) and the alias `local=typeset` for the code
 that is read after it. A script's own code is read line by line by ksh, so its imports work as in bash; a
@@ -362,8 +381,10 @@ that is read after it. A script's own code is read line by line by ksh, so its i
 file it reads with `shlibs.source`, or uses `function NAME {` with `typeset` (a library function it calls
 runs in that function's scope, so OUTVARs reach its locals).
 
-Costs (ksh93u+ on an M-series Mac): rewriting a file takes about 1.7 ms (the whole library, 1150 files: 2 s;
-`. ./shlibs` with the core: 0.13 s against 0.02-0.07 s in the other shells, which read each file once). A
+Costs (ksh93u+ on an M-series Mac): rewriting a file takes about 0.6 ms (it was 1.7 ms before the cutter
+skipped lines; 100 files: 0.06 s, against 0.03 s to read them; the whole library, 1150 files: about
+0.7 s). `. ./shlibs` with the core: 0.10 s, against 0.02-0.07 s in the other shells, which read each file
+once; `lib/docopt/cmd` (about 100 files): 0.33 s, against 0.17 s in bash. A
 call of a function with locals costs about 3 us for the frame plus about 2.5 us per local (saved and put back):
 `str.trim`-style calls take about 14 us, against 8 in bash 5 and 3.5 in ksh without the emulation.
 
@@ -376,9 +397,9 @@ Other ksh93 details found on the way:
   builtin printf rounds the same way. `printf.ksh` keeps a decimal argument as text and works out `%u %o %x
   %X` of a negative or 16-digit number in 32-bit halves. The libraries that need exact 64-bit arithmetic (m,
   crypto and the hashes, data.bytes pack/unpack, data.sequence's largest numbers, rand.random's wide
-  ranges) are not ported: test/shells.conf skips them for ksh (`skip=`), with descriptors (io, net, ext)
-  and a few modules.
-- `$(...)` of builtins runs without a fork (about 12 us), unlike bash.
+  ranges) are not ported: test/shells.conf skips them for ksh (`skip=`); net runs with the ext TLS engine.
+- `$(...)` of builtins runs without a fork (about 12-20 us), unlike bash: `time.now` and `time.format`
+  use `$(printf '%(...)T')` (lib/time/DESIGN.md).
 - Options: `set +o` is one line (`set --default --noglob --pipefail ...`, the options that are on), and
   `set -o` a table; the one-letter options are the same letters in `$-` as in sh. `_option.ksh` reads the
   no-letter ones from that line (`__shlibs_option_was`); the default's stack and `optiondone` serve ksh as

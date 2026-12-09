@@ -27,6 +27,6 @@ test_bad() { assert_rc 2 'net.tcp.recvfile x 1 f'; assert_rc 2 'net.tcp.recvfile
 
 test_perf() {
     printf '%0100d' 0 >in
-    case $TEST_SHELL in sh) _budget=15000 ;; *) _budget=1500 ;; esac   # sh: a dd
+    case $TEST_SHELL in sh|ksh) _budget=15000 ;; *) _budget=1500 ;; esac   # sh, ksh: a dd
     assert_perf "$_budget" 20 ': >got; io.fd.open fd r in; net.tcp.recvfile "$fd" 100 got; io.fd.close "$fd"' '100 bytes'
 }

@@ -20,6 +20,6 @@ test_bad_arguments() {
 
 test_perf() {
     canned 200 OK hello
-    case $TEST_SHELL in sh) _budget=10000 ;; *) _budget=1000 ;; esac   # sh: cmd.cat runs cat
+    case $TEST_SHELL in sh|ksh) _budget=10000 ;; *) _budget=1000 ;; esac   # sh, ksh: cmd.cat runs cat
     assert_perf "$_budget" 50 'net.http.requests.save r out'
 }

@@ -46,7 +46,7 @@
 
 shlibs.import ext.fs.remove
 shlibs.import net.http.requests data.array io.fd.open io.fd.close io.fd.readwords data.bytes.write data.bytes.valid data.bytes.fromstr fs.file.copyout fs.file.mktemp shlibs.printf
-shlibs.import str.words
+shlibs.import str.words str.append
 shlibs.import data.map.get data.map.set data.map.has
 shlibs.import docopt docopt.enabled docopt.iter docopt.next docopt.validation data.map.local data.map.undeclare data.array.local data.array.undeclare data.array.each data.array.get
 
@@ -322,9 +322,9 @@ __cmd_curl_main() {
     data.map.set __cmd_curl_opts allow_redirects false
     data.map.set __cmd_curl_opts max_redirects 50
 
-    __cmd_curl_add_header() { __cmd_curl_hdrs="$__cmd_curl_hdrs$2$__cmd_curl_nl"; }
-    __cmd_curl_take_last()  { __cmd_curl_v=$2; }
-    __cmd_curl_add_data()   { __cmd_curl_body "$1" "$3"; }
+    __cmd_curl_add_header() { __cmd_curl_hdrs="$__cmd_curl_hdrs$1$__cmd_curl_nl"; }
+    __cmd_curl_take_last()  { __cmd_curl_v=$1; }
+    __cmd_curl_add_data()   { __cmd_curl_body "$1" "$2"; }
 
     # each option that docopt set, in usage order: its type in __cmd_curl_t, a list's values (and a
     # string's, one) in __cmd_curl_vals; a string's value is also in __cmd_curl_v
@@ -336,6 +336,7 @@ __cmd_curl_main() {
             --silent)          __cmd_curl_silent=1 ;;
             --show-error)      __cmd_curl_showerr=1 ;;
             --header)          data.array.each __cmd_curl_vals __cmd_curl_add_header ;;
+            #--header)          data.array.each __cmd_curl_vals str.append  ;;
             '<url>')           data.array.each __cmd_curl_vals __cmd_curl_take_last; __cmd_curl_url=$__cmd_curl_v ;;
             --data)            data.array.each __cmd_curl_vals __cmd_curl_add_data data || { __cmd_curl_finish 26; return; } ;;
             --data-raw|--data-binary|--data-urlencode)

@@ -16,17 +16,17 @@ assign; without it the result is printed (a subshell costs about 750 us, an outp
 | function | meaning |
 |---|---|
 | `data.array.global NAME [VALUE...]` | create NAME, a global array, with these elements, so it outlives the function that makes it; status 1 if NAME is already taken, by an array or any other variable (`data.array.undeclare` it first, or `data.array.clear` to empty it). With `data.array.local` it is one of the only two functions that create an array. `data.array.declare` is its old name, kept for now (the same function) |
-| `data.array.local NAME...` | inside a function, make each NAME an empty array local to that function: write `data.array.local A` where you would write `local A`, then fill it with `data.array.append`. bash (4.3+ and 3.2) and zsh: the alias `data.array.local` is `local -a`, so the shell reads it as `local -a A` in your function, a real local that is gone when it returns. sh: no arrays, and an emulated array is several variables one `local` cannot cover, so there the array is global: `data.array.local` creates it with `data.array.global`, or empties it when it is already an array (a function can run it on every call); it outlives the function, and functions that call each other share an array of the same name |
+| `data.array.local NAME...` | inside a function, make each NAME an empty array local to that function: write `data.array.local A` where you would write `local A`, then fill it with `data.array.append`. bash (4.3+ and 3.2) and zsh: the alias `data.array.local` is `local -a`, so the shell reads it as `local -a A` in your function, a real local that is gone when it returns. ksh93: a function (`local.ksh`) that saves the old NAME in the frame shlibs.source keeps for the calling function and puts it back when that function returns: a real local too ("ksh93" below). sh: no arrays, and an emulated array is several variables one `local` cannot cover, so there the array is global: `data.array.local` creates it with `data.array.global`, or empties it when it is already an array (a function can run it on every call); it outlives the function, and functions that call each other share an array of the same name |
 | `data.array.undeclare NAME...` | remove each array NAME. Status 2 for no NAME or when any NAME is not an array; then none is removed. A NAME given twice is removed once |
 | `data.array.copy SRC DST` | copy SRC into a new array DST; status 1 when DST is taken (it is created with `data.array.global`), 2 when SRC is not an array |
 | `data.array.concat NAME SRC...` | append the elements of each SRC to NAME, in order; NAME may also be a SRC. NAME and every SRC must be arrays (status 2 otherwise; `data.array.clear NAME` first to replace) |
 | `data.array.clear NAME...` | remove every element of each NAME, keep the arrays. Every NAME must already be an array (`data.array.isarray`); all are checked first, and no NAME, a bad name or one that is not an array is status 2 with nothing cleared. One call for many arrays saves a call each (docopt's `_docopt_reset` clears 13) |
 | `data.array.fill NAME [VALUE...]` | replace the elements of NAME, which must be an array (status 2 otherwise), with exactly VALUE...; the shared primitive used by `global`, `clear`, `repeat`, `slice` and `map` |
-| `data.array.isarray NAME` | status 0 if NAME is an array, an empty one included; 1 if not (unset, an ordinary variable, a map); 2 bad name. Native: an indexed array made by `data.array.declare` or by the shell (global or local to a caller): `${NAME@a}` in bash 5, `${(tP)1}` in zsh, in bash 4.4 `${NAME@a}` when it shows `a` and `declare -p` in a subshell otherwise (4.4 loses the flags of an empty array, so only that case forks), `compgen -A arrayvar -X '!NAME'` in bash 3.2 (about 42 us, no fork and no maps to exclude), `declare -p` in a subshell in bash 4.0 to 4.3 (about 850 us: no `@a`, and compgen would also list maps). Default: `NAME__a_n` is set |
+| `data.array.isarray NAME` | status 0 if NAME is an array, an empty one included; 1 if not (unset, an ordinary variable, a map); 2 bad name. Native: an indexed array made by `data.array.declare` or by the shell (global or local to a caller): `${NAME@a}` in bash 5, `${(tP)1}` in zsh, in bash 4.4 `${NAME@a}` when it shows `a` and `declare -p` in a subshell otherwise (4.4 loses the flags of an empty array, so only that case forks), `compgen -A arrayvar -X '!NAME'` in bash 3.2 (about 42 us, no fork and no maps to exclude), `declare -p` in a subshell in bash 4.0 to 4.3 (about 850 us: no `@a`, and compgen would also list maps). ksh93 `${@NAME}` (its attributes; `typeset +p` for an empty array, which shows none there). Default: `NAME__a_n` is set |
 | `data.array.length NAME [OUTVAR]` | number of elements |
 | `data.array.get NAME INDEX [OUTVAR]` | element at INDEX; a negative INDEX counts from the end (`-1` is the last) |
 | `data.array.set NAME INDEX VALUE` | store at INDEX; INDEX equal to the length appends |
-| `data.array.get_fast NAME INDEX [OUTVAR]` / `data.array.set_fast NAME INDEX VALUE` | `get` and `set` without their checks, for hot paths whose arguments the caller's own code made: INDEX from 0 to the length - 1 (`set_fast`: to the length, which appends), no negative INDEX; `get_fast` past the end gives an empty string with status 0. Nothing is checked: in bash an OUTVAR such as `x[$(cmd)]`, or an INDEX that is not a number, would run a command, so never pass outside text. bash (3.2 on): one `eval`; zsh: `${(P)1}`, the subscript INDEX + 1, or INDEX under `ksh_arrays` (tested with `[[ -o ]]`, cheaper than `emulate -L`); the portable default (sh) is `get`/`set` themselves (`SHLIBS_ALIAS`). Measured on macOS, us per call: get 45 → 14 (bash 5.3), 34 → 11 (zsh), 56 → 24 (bash 3.2); set 30 → 9, 20 → 9, 39 → 21. Used by lib/json/_store |
+| `data.array.get_fast NAME INDEX [OUTVAR]` / `data.array.set_fast NAME INDEX VALUE` | `get` and `set` without their checks, for hot paths whose arguments the caller's own code made: INDEX from 0 to the length - 1 (`set_fast`: to the length, which appends), no negative INDEX; `get_fast` past the end gives an empty string with status 0. Nothing is checked: in bash an OUTVAR such as `x[$(cmd)]`, or an INDEX that is not a number, would run a command, so never pass outside text. bash (3.2 on): one `eval`; zsh: `${(P)1}`, the subscript INDEX + 1, or INDEX under `ksh_arrays` (tested with `[[ -o ]]`, cheaper than `emulate -L`); the portable default (sh) is `get`/`set` themselves (`SHLIBS_ALIAS`). Measured on macOS, us per call: get 45 → 14 (bash 5.3), 34 → 11 (zsh), 56 → 24 (bash 3.2); set 30 → 9, 20 → 9, 39 → 21. Used by lib/json/_store and lib/docopt/parse (every INDEX there is a number the parser made; about a quarter off a parse in bash and zsh) |
 | `data.array.append NAME VALUE...` | add VALUE... to the end of NAME, in the order given |
 | `data.array.push NAME VALUE...` / `data.array.pop NAME [OUTVAR]` | the stack pair: push VALUE... onto the front of NAME one at a time (the last VALUE is element 0, the top), and pop element 0 into OUTVAR or print it. `pop` is `shift` (`SHLIBS_ALIAS`); `push` reverses its VALUEs and prepends them in one assignment |
 | `data.array.unshift NAME VALUE...` / `data.array.shift NAME [OUTVAR]` | add VALUE... at the front in the order given (the first VALUE is element 0), or remove element 0 — the same removal as `pop` |
@@ -43,7 +43,7 @@ assign; without it the result is printed (a subshell costs about 750 us, an outp
 | `data.array.iter NAME ITER` | start a cursor in the variable ITER over the array NAME (see "Cursors"); status 2 for a NAME that is not an array, a bad ITER, or ITER equal to NAME. Calling it again on the same ITER starts over. One file for every shell |
 | `data.array.next ITER INDEXVAR VALVAR` | the index and value of the next element, in the current shell (no subshell), so `data.array.iter A it; while data.array.next it i v; do ...; done` can set variables and `break`. Status 0 got one; 1 no more (the cursor is dropped, INDEXVAR and VALVAR are left alone); 2 bad name or argument count, ITER given again as INDEXVAR or VALVAR (the result would replace the cursor), no such cursor, or the array was undeclared since `iter`. The array is read live (see "Cursors") |
 | `data.array.iterfree ITER` | drop a cursor left behind by `break`; harmless when it is already gone; one file for every shell |
-| `data.array.each NAME FUNC [ARG...]` | call `FUNC ARG... INDEX VALUE` for each element in index order, in the current shell (see "Each"); FUNC may be a public dotted name or any function or command. A non-zero status from FUNC stops the loop and is returned. Status 0 every element handled (an empty array included); 2 for fewer than two arguments, a NAME that is not an array, a FUNC that is not a name of letters, digits, `_` and dots or is not a function or command, or an array undeclared during the walk; otherwise FUNC's own status. One file for every shell |
+| `data.array.each [--index] NAME FUNC [ARG...]` / `data.array.each [--index] NAME <<'EOF'` | call `FUNC ARG... VALUE` for each element in index order, in the current shell, or run the shell code of a here-document (the body) for each, with `$1` the value; `--index` adds the index after the value (`FUNC ARG... VALUE INDEX`, the body's `$2`), so the value never moves (see "Each"); FUNC may be a public dotted name or any function or command, a library function such as `str.len` included. A non-zero status from FUNC or the body stops the loop and is returned; in the body `continue` goes on, `break` stops with status 0 and `return N` with N. No `local` in the body (declare its variables in the caller). Status 0 every element handled (an empty array included) or a `break`; 2 for no NAME, a NAME that is not an array, a FUNC that is not a name of letters, digits, `_` and dots or is not a function or command, a body that is missing (standard input a terminal), empty, has a line starting with `local` or does not parse, or an array undeclared during the walk; otherwise FUNC's or the body's own status. One file for every shell |
 
 Status: 0 ok; 1 name taken (`declare`, `copy`'s DST), index out of range (`get`, `remove_at`, `insert_at`), or `pop`/`shift`/`randelement` on an empty array (OUTVAR is left
 empty); 2 bad array name, variable name or index, or a NAME that is not an array.
@@ -70,7 +70,7 @@ empty strings, glob characters, `$(...)`, quotes. There are no holes: `set` beyo
 
 | file | used when | what it is |
 |---|---|---|
-| `NAME` (no extension) | `sh`: dash and bash in POSIX mode; `ksh` (ksh93, through shlibs.source: lib/shlibs/DESIGN.md, "ksh") | POSIX emulation (below) |
+| `NAME` (no extension) | `sh`: dash and bash in POSIX mode | POSIX emulation (below) |
 | `NAME.bash` | bash 4.3+ | native arrays |
 | `NAME.zsh` | zsh | native arrays, 1-based, so `get`, `set`, `shift`, `push`, `reverse`, `rmdups`, `randelement`, `sort` are written out; for `append`, `declare`, `undeclare`, `clear`, `length`, `unshift`, `join` it sources `NAME.bash`; `concat` sources `NAME` and sets `noksharrays` locally |
 | `_int` | every shell (internal) | `__data_array_int VALUE OUTVAR`: an index, count or slice position read as a decimal integer (see "Indexes and counts") |
@@ -79,6 +79,35 @@ empty strings, glob characters, `$(...)`, quotes. There are no holes: `set` beyo
 
 All variants define the same function, `__data_array_NAME`, except `pop`, whose alias is
 `__data_array_shift`.
+
+## ksh93
+
+ksh93 (through shlibs.source: lib/shlibs/DESIGN.md, "ksh") has its own `NAME.ksh` for every module but
+`declare`, `pop`, `iter`, `iterfree`, `each` and `_int`, which work as they are. An array is reached by
+name with `eval` (about 3 us; `typeset -n` costs the same, but in a POSIX function it is a global that a
+nested call would point elsewhere). The functions that call nothing back keep their working values in
+globals with a prefix of their own (`__dag_i`, `__daf_n` ...), so they pay for no frame. What differs from
+bash:
+
+- **`NAME=()` is not an empty array** in ksh93 but an empty compound variable (`typeset -C`), which
+  `isarray` refuses. An array is emptied with `unset NAME; typeset -a NAME`, and every assignment of a list
+  that can be empty is guarded (`fill`, `shift`, `remove_at`, `slice`, `map`, `str.words`).
+- **`NAME+=()` with nothing in the parentheses**, run in a function, left NAME no longer an array
+  (ksh93u+): `append` and `concat` skip an empty list.
+- **The type test.** `${@NAME}` gives a variable's attributes without a command substitution (`typeset -a`,
+  about 5 us), but an indexed array with no elements has none there; then `typeset +p NAME` settles it (a
+  builtin in `$(...)`, no fork, about 15 us).
+- **`data.array.local`** cannot be the alias `local -a`: ksh93 has no `local`. shlibs.source gives a frame
+  to every function with a `data.array.local` or `data.map.local` line, as to one with a `local` line, and
+  `local.ksh`, which has no frame of its own, pushes onto that frame the name and `typeset -p NAME` (an entry
+  marked `p`); `__shlibs_kleave` unsets NAME and evals that text when the function returns. About 25 us a
+  name. Outside such a function (at the top level, or in a function the loader did not read) it makes a
+  global.
+- `sort` is `set -s`, the shell's own sort of the positional parameters, under a local `LC_ALL=C` (byte
+  order); `rmdups` keeps the elements it has seen in an associative array.
+
+Measured on macOS (ksh93u+, a busy machine), us per call: `get` 11, `append` 7, `data.array.local` and an
+`append` in a function 47.
 
 ## Indexes, counts and arguments
 
@@ -192,19 +221,25 @@ on a 1000-element array; the last column is `iter` + `iterfree`):
 
 ## Each (`data.array.each`)
 
-`data.array.each A FUNC [ARG...]` is the loop `iter` / `next` / `iterfree` written once: it calls
-`FUNC ARG... INDEX VALUE` for every element, so a caller that does not need `break` or a loop of its own
-writes a function instead.
+`data.array.each [--index] A FUNC [ARG...]` is the loop `iter` / `next` / `iterfree` written once: it
+calls `FUNC ARG... VALUE` for every element, or `FUNC ARG... VALUE INDEX` with `--index`, so a caller
+that does not need `break` or a loop of its own writes a function instead, or passes one it already has.
 
 ```sh
-show() { printf '%s: %s: %s\n' "$1" "$2" "$3"; }
-data.array.each A show item            # show item 0 a, show item 1 b, ...
+show() { printf '%s: %s\n' "$1" "$2"; }
+data.array.each A show item            # show item a, show item b, ...
+data.array.each A str.len              # prints each element's length
+data.array.each --index A show         # show a 0, show b 1, ...
 ```
 
 - **The call shape** follows `fs.file.each FILE FUNC [ARG...]` (`FUNC ARG... LINE`) and `io.each`: the
-  caller's ARGs first, the item last. The item is the pair `next` gives, INDEX then VALUE, so the same
-  function works from a hand-written `next` loop. A callback that wants only the value takes it as its
-  last argument.
+  caller's ARGs first, then the item. The item is the value; `--index` adds the index **after** it, so
+  the value is in the same place whether or not the index is asked for (the body's `$1`, either way),
+  and a function that takes a value first and an output variable or other arguments after it is not
+  passed something in between. It used to be the pair `next` gives, INDEX then VALUE, but no caller in
+  lib used the index (cmd.wget, cmd.curl and docopt's cli all took the value), and that order kept
+  library functions such as `str.len VALUE [OUTVAR]` from being passed as FUNC. `--index` is the only
+  option, and only as the first argument; anywhere else it is an ordinary word (a FUNC or an ARG).
 - **FUNC** is resolved by `data.array.map`'s helper `__data_array_map_func`, as `io.each` does: a dotted
   public name such as `a.b.c` is called as `__a_b_c` (an alias is not expanded when a name is called from
   a variable), any other name as it is. A name that does not exist as a function or command is status 2
@@ -219,15 +254,75 @@ data.array.each A show item            # show item 0 a, show item 1 b, ...
 - **Built on the public cursor, one file for every shell.** The cursor is a `local` of `each`, one
   variable `"NAME POS"`, so nested walks (FUNC calls `data.array.each` again, even on the same array) do
   not meet, and nothing is left behind however the call ends (`next` drops the cursor at the end,
-  `iterfree` on the other two ways out). A native `each.bash` that skips the `next` call per element is
-  possible, but has not been measured to be worth a second file (AGENTS.md).
+  `iterfree` on the other ways out, but not after `next` ran out: see "The body" below). A native
+  `each.bash` that skips the `next` call per element is possible, but has not been measured to be worth
+  a second file (AGENTS.md).
 
 Figures from `test/run.sh -v data.array.each`: one call over 10 elements with `true` as FUNC is 871 us in
 bash 5.3, 861 in bash 3.2, 546 in zsh and 619 in dash, 55 to 85 us an element (`next`'s cost, above, plus
 the call).
 
+### The body (`data.array.each NAME <<'EOF'`)
+
+With NAME as its only argument (after `--index`, if given), `each` reads the loop body from standard
+input, a here-document, and runs it for each element: the inline form of a FUNC, for a loop that does
+not deserve a function of its own, and for calls that need arguments after the value (`str.len "$1"
+n`), which a FUNC would need a wrapper for. `$1` is the value, and `$2` the index with `--index`.
+
+```sh
+count_apples() {
+    local n=0                          # the body's variables are the caller's
+    data.array.each "$1" <<'EOF'
+        if [ "$1" = apple ]; then n=$((n + 1)); fi
+EOF
+    echo "$n"
+}
+```
+
+- **The trigger** is the argument count: one argument was a usage error (status 2) before, so no call
+  that worked changes meaning. The test harness runs with standard input `/dev/null`, where a missing
+  body reads as an empty one.
+- **How it runs.** The body is read once (`read -r`, line by line, in every shell), then for each
+  element `set -- VALUE [INDEX]; eval "$body"` inside `each`, in the same loop as FUNC (one or two
+  `[ -n ]` an element tell the forms apart). Only the body is evaluated: the value arrives as `$1` (and
+  the index as `$2`), intact.
+  Being parsed where it runs, the body can call public dotted names (their aliases) with any arguments.
+  A function defined once from the body would be parsed once, but function names are global, so a body
+  that runs `each` with a body of its own would replace the outer one; per-element `eval` keeps each
+  call's body in its own local.
+- **Status** is FUNC's rule: the body's status (its last command's) stops the walk when non-zero. A test
+  is written with `if`, not `&&`: `[ "$1" = x ] && ...` is status 1 for every other element and would
+  stop at the first. The body controls the walk itself with `continue`, `break` (status 0) and
+  `return N` (status N, straight out of `each`; the cursor is a local, so skipping `iterfree` leaves
+  nothing behind).
+- **No `local` in the body.** The body runs inside `each`, so its `local` would belong to `each`: in bash,
+  zsh and dash it would last the whole walk (a bare `local x` keeps the last element's value), and in
+  ksh93 it would be a global, because the loader rewrites only the `local` lines of the files it reads
+  and leaves here-document text alone (lib/shlibs/DESIGN.md, "ksh"). Declare what the body uses in the
+  calling function, as above. A body line that starts with `local` is refused with status 2 before
+  anything runs; a `local` later in a line (`if ...; then local x; fi`) is not seen.
+- **Checks before the walk**, all status 2 with nothing run: NAME not an array; standard input a terminal
+  (no here-document: `each` does not wait for typed input); an empty body; a `local` line; a body that
+  does not parse. The parse check is the one subshell, a call and not an element, and **a documented
+  exception to GUIDE.md's rule against subshells**: an `eval` that does not parse ends a dash (and POSIX
+  bash) script, `eval` being a special builtin, so the body is parsed in a subshell as the body of a
+  throwaway function `__dae_chk`, never run, and only its status is seen.
+- **The end of the walk.** After the loop, `__dae_rc` holds `next`'s last status: 1 when the cursor ran
+  out, 2 when the array is gone, and now 0 when the body ran `break`. `each` frees the cursor for 0 and 2
+  but not for 1: `next` has already unset it, and in bash an unset from another function (`iterfree`)
+  then reaches the caller's variable of the same name, which for a body's nested `each` is the outer
+  walk's cursor (freeing it there stopped the outer walk after its first element, with status 2;
+  `test_body_nested_on_the_same_array` and the FUNC nesting tests catch it).
+- **Limits, documented in the file:** quote the delimiter (`<<'EOF'`; unquoted, `$1` and `$2` are the
+  caller's, expanded once when `each` is called, and nothing can tell); the body sees `each`'s own
+  `__dae_*` variables (do not use those names); the here-document is standard input for the whole call,
+  so the body cannot read the caller's. ksh93's `eval` parses the whole body before running any of it,
+  so an import inside the body would come too late there; imports belong at the top of the file anyway.
+
+Not measured yet: the body form's cost (`test_perf_body` has a provisional budget; the host was busy).
+
 ## Tests
 
-`test/unit/data/array/*.test.sh` (all shells, `iter`/`next` and `each` included (each: ARG order, a stop status, nested walks on one array, awkward elements and ARGs): awkward elements, an append and a remove during the walk, nested cursors, an array undeclared mid-walk, `ksh_arrays` in zsh; they use only `data.array.*` through `_helpers.sh`). The `sh` shell
+`test/unit/data/array/*.test.sh` (all shells, `iter`/`next` and `each` included (each: ARG order, VALUE first and `--index` after it, a library function as FUNC, a stop status, nested walks on one array, awkward elements and ARGs; the body form, with and without `--index`: order, awkward elements, status, continue/break/return, caller state, a nested body walk, the local, syntax and empty-body refusals): awkward elements, an append and a remove during the walk, nested cursors, an array undeclared mid-walk, `ksh_arrays` in zsh; they use only `data.array.*` through `_helpers.sh`). The `sh` shell
 in `test/shells.conf` runs `/bin/dash` against the default files; all of them pass, with the documented
 `data.array.local` global-instead-of-local case skipped there.

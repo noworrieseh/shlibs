@@ -10,14 +10,14 @@ that talks to a server. Adapted from bashcurl's `bash_net.sh`, which was bash-on
 | function | meaning | files |
 |---|---|---|
 | `net.tcp.deadline SECONDS [OUTVAR]` | the absolute deadline SECONDS (a decimal) from now, in ms since the epoch; empty or 0 gives 0, "none" | default only (`time.now`; `__net_tcp_limited` uses `net.tcp.watchdog`) |
-| `net.tcp.open HOST PORT FDVAR` | open a TCP connection; its descriptor in FDVAR. Status 1 connect failed, 2 bad arguments or a missing connector | default fails (2); `.bash` `exec {fd}<>/dev/tcp` (bash 3.2: the first free fd from 10, with `eval`); `.zsh` `ztcp`; `.sh` a two-FIFO connector handle (below) |
-| `net.tcp.close FD` | close a descriptor from `net.tcp.open` | default `eval "exec N>&-"`; `.bash` `exec {fd}>&-`; `.zsh` `ztcp -c`; `.sh` closes both FIFO ends, drains, stops the helper and removes its files |
+| `net.tcp.open HOST PORT FDVAR` | open a TCP connection; its descriptor in FDVAR. Status 1 connect failed, 2 bad arguments or a missing connector | default fails (2); `.bash` `exec {fd}<>/dev/tcp` (bash 3.2: the first free fd from 10, with `eval`); `.zsh` `ztcp`; `.sh` a two-FIFO connector handle (below); `.ksh` `exec {fd}<>/dev/tcp`, the descriptor added to io.fd's list for `io.fd.closefrom` |
+| `net.tcp.close FD` | close a descriptor from `net.tcp.open` | default `eval "exec N>&-"`; `.bash` `exec {fd}>&-`; `.zsh` `ztcp -c`; `.sh` closes both FIFO ends, drains, stops the helper and removes its files; `.ksh` `io.fd.close` |
 | `net.tcp.send FD STRING`, `net.tcp.sendfile FD FILE`, `net.tcp.sendbytes FD ARRAY` | write a string, a file (`fs.file.copyout`) or a byte array (`data.bytes.write`) | default only; `.sh` writes to the handle's WFD |
 | `net.tcp.recv FD COUNT ARRAY` | exactly COUNT bytes, NULs included, into a byte array; status 1 at end of stream (the array untouched) | one default for every shell: `io.fd.readwords` (lib/io: `read -n` in bash up to 256 bytes, `read -k` in zsh up to 16384, `dd \| od` above and in sh), then one `str.words` only when all COUNT came; `.sh` resolves the handle to its RFD first |
 | `net.tcp.capture [-d DL] [-e ERRVAR] FD FILE` | copy everything until the peer closes to FILE | default `io.fd.copyall` (with `-d`, `cat` itself through `ext.fs.cat -x`, under the watchdog); `.bash` a `read -t` loop; `.sh` reads the handle's RFD |
 | `net.tcp.exchange [-c CT] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | connect, send the file REQ, save the whole reply in RESP | default `net.tcp.tool`'s program; `.bash` `/dev/tcp` (a coproc worker when there are limits); `.zsh` `ztcp`, or `net.tcp.tool`'s program when there are limits |
 | `net.tcp.recvfile FD COUNT FILE` | append exactly COUNT bytes from FD to FILE, nothing past them (HTTP bodies) | one default: `io.fd.copy FD COUNT GOT >>FILE` (lib/io: `read -n` in bash up to 4 KB, `read -k` in zsh, `dd` 64 KB at a time above and in sh); status 1 unless GOT is COUNT |
-| `net.tcp.write FD TEXT [FILE]` | TEXT, then FILE's bytes, to FD in one subshell that ignores SIGPIPE: a closed peer is status 1, not the end of the script | every shell |
+| `net.tcp.write FD TEXT [FILE]` | TEXT, then FILE's bytes, to FD in one subshell that ignores SIGPIPE: a closed peer is status 1, not the end of the script | default; `.ksh` a forked subshell that SIGPIPE ends (below) |
 | `net.tcp.helper.open [-c] PREFIX HANDLEVAR COMMAND...` / `.alive HANDLE` / `.close [-d] HANDLE` | a connection through a helper program (nc, ncat, socat, an external TLS client) between the FIFOs PREFIX.in and PREFIX.out: "RFD WFD PID PREFIX"; `-c` checks that it connected, `close -d` drains and removes the files. net.tcp.open in sh is this | every shell (`io.fd`) |
 | `net.tcp.watchdog.start PID SECONDS FLAGFILE VAR` / `.stop HANDLE` | after SECONDS, create FLAGFILE and kill PID (a helper's supervisor); VAR gets a handle, "WATCHPID SLEEPPIDFILE" | every shell |
 | `net.tcp.tool [-c SECS] [-H] HOST PORT OUTVAR` | the command that connects (stdin to the connection, the connection to stdout), as quoted words for `eval "set -- $OUTVAR"`; `-H` for a caller that keeps reading after its input ends (prefers a tool that half-closes); `TCP_ERROR` when none is installed | default only: the setting `net.tcp.tool` (below) around `ext.tcp.connect`, which builds the command for `nc`, `ncat` or `socat` |
@@ -42,6 +42,13 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   enforce (no coproc). `nc -w` takes whole seconds, so the connect timeout is rounded up and the deadline
   is kept by the watchdog. The sh `open` does not emulate a socket: it makes a real connection with a
   helper program between two FIFOs (below), which is also what the shell TLS engine needs.
+- **ksh93** has `/dev/tcp` as bash does: `open.ksh` opens a descriptor there, and the defaults (`recv`,
+  `send`, `capture`, `recvfile`) read and write it, as in bash 3.2; `exchange` uses the program, as in sh.
+  Two ksh93u+ differences mattered. A job killed by signal N has the status 256+N, so
+  `__net_tcp_limited` (deadline) turns a status above 256 into 128+N. And `trap '' PIPE` makes its
+  `printf` report no error for a write to a closed peer, and in an unforked ("virtual") subshell the
+  failed write crashed ksh: `write.ksh` forks the subshell (`ulimit -t unlimited`) and lets SIGPIPE end
+  it. Its `kill` builtin takes about 1.1 ms, even `kill -0`, which `net.tcp.helper.alive` pays.
 - **The program, for /bin/sh** (`net.tcp.tool`): none is POSIX, and systems differ, so it is the setting
   `net.tcp.tool`: `auto` (the default: the first of `nc`, `ncat`, `socat` installed) or one of them
   (`shlibs.set net.tcp.tool socat`, or `SHLIBS_CFG_net_tcp_tool=socat`). The command for each program is

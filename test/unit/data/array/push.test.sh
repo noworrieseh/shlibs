@@ -57,7 +57,7 @@ test_works_under_shlibs_compat() {
 
 # ksh_arrays is the zsh option that makes arrays 0-based; push.zsh must leave it as it found it.
 test_works_when_ksh_arrays_is_set() {
-    skip_on "bash bash3 sh" "ksh_arrays is a zsh option" && return 0
+    skip_on "bash bash3 sh ksh" "ksh_arrays is a zsh option" && return 0
     data.array.declare a x
     setopt localoptions ksh_arrays
     data.array.push a 1 2

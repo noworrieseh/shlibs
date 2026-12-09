@@ -33,6 +33,7 @@ lib/sys/
   hostname        sys.hostname, with the uname -n fallback and its shared helper
   hostname.bash   sys.hostname from $HOSTNAME, no process
   hostname.zsh    sys.hostname from $HOST, no process
+  hostname.ksh    sys.hostname: uname -n once, kept in __sys_hostname_ksh (ksh93 has no such variable)
   nproc           sys.nproc
   vendor          sys.vendor
   distro          sys.distro
@@ -48,9 +49,10 @@ lib/sys/
     big           sys.arch.big
 ```
 
-One default file per function, with two exceptions: `hostname.bash` and `hostname.zsh` source the
+One default file per function, with three exceptions: `hostname.bash` and `hostname.zsh` source the
 default for the fallback and then read the shell's own host-name variable instead of starting
-`uname`. The defaults are POSIX (no `local`, arrays or `[[ ]]`) and shell-neutral; their only cost is
+`uname`; `hostname.ksh` sources it too and keeps the first answer, as the shells' variables are set
+once when they start. The defaults are POSIX (no `local`, arrays or `[[ ]]`) and shell-neutral; their only cost is
 the processes they start, which caching removes. Internal names are prefixed (`__sys_os_n`,
 `__sys_arch_n`, `__sys_arch_info_*`, `__sys_hostname_uname`, ...), so nothing leaks into the caller's
 namespace.

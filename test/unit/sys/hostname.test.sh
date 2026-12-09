@@ -21,6 +21,7 @@ test_bad_outvar() {
 test_perf() {
     case $TEST_SHELL in
         bash|bash3|zsh) _b=50 ;;  # the shell variable is already here
+        ksh) _b=50 ;;             # uname -n once, then the kept answer
         sh) _b=10000 ;;          # the portable default runs uname -n
     esac
     assert_perf "$_b" 200 'sys.hostname h'

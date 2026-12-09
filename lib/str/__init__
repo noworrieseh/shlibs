@@ -56,6 +56,7 @@ shlibs.import str.replaceall
 # building
 shlibs.import str.chr
 shlibs.import str.repeat
+shlibs.import str.append
 shlibs.import str.lpad
 shlibs.import str.rpad
 shlibs.import str.center

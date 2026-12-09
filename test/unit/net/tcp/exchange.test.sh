@@ -62,7 +62,7 @@ test_perf() {
     net_have_python || { skip_on "$TEST_SHELL" "python3 is needed for the test server" && return 0; }
     # one connection to a refused port: no server needed
     case $TEST_SHELL in
-        bash3|sh) _budget=30000 ;;   # nc: one process
+        bash3|sh|ksh) _budget=30000 ;;   # nc: one process
         zsh) _budget=10000 ;;        # ztcp
         *) _budget=1000 ;;
     esac

@@ -34,6 +34,7 @@ shlibs.import validate.uuidv4
 shlibs.import validate.port
 shlibs.import validate.integer
 shlibs.import validate.number
+shlibs.import validate.float
 shlibs.import validate.uinteger
 shlibs.import validate.unumber
 shlibs.import validate.hex

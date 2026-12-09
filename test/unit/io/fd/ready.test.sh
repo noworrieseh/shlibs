@@ -8,7 +8,7 @@ test_data_waiting() {
     io.fd.ready "$fd"; rc=$?
     io.fd.close "$fd"
     case $TEST_SHELL in
-        sh|bash3) assert_eq 1 "$rc" "this shell cannot tell" ;;
+        sh|bash3|ksh) assert_eq 1 "$rc" "this shell cannot tell" ;;  # ksh93: read -t 0 takes the line it finds
         *) assert_eq 0 "$rc" "a file is always ready" ;;
     esac
 }

@@ -201,12 +201,12 @@ __cmd_wget_robotsval() {
     esac
 }
 
-# What each list option does with its values (data.array.each: INDEX VALUE; the values were checked):
+# What each list option does with its values (data.array.each: VALUE; the values were checked):
 # -H headers are collected, -e commands run in order, -n letters each set an option
-__cmd_wget_add_header()  { data.array.append __cmd_wget_hdrs "$2"; }
-__cmd_wget_add_execute() { __cmd_wget_robotsval "$2" __cmd_wget_robots; }
+__cmd_wget_add_header()  { data.array.append __cmd_wget_hdrs "$1"; }
+__cmd_wget_add_execute() { __cmd_wget_robotsval "$1" __cmd_wget_robots; }
 __cmd_wget_add_letters() {
-    __cmd_wget_letters=$2
+    __cmd_wget_letters=$1
     while [ -n "$__cmd_wget_letters" ]; do
         case $__cmd_wget_letters in
             H*) __cmd_wget_nh=1 ;;

@@ -96,6 +96,7 @@ test_a_link_with_another_name_runs_the_command_line() {
 test_perf() {
     case $TEST_SHELL in
         sh) _budget=2500000 _n=1 ;;   # loads docopt with the portable defaults: about 0.6 s on macOS
+        ksh) _budget=1250000 _n=3 ;;  # rewrites each file it reads (lib/shlibs/DESIGN.md, "ksh"): about 0.3 s
         *) _budget=250000 _n=3 ;;
     esac
     assert_perf "$_budget" "$_n" '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" list' 'shlibs list as a command'

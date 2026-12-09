@@ -40,6 +40,7 @@ validate.cidr 2001:db8::/32 && echo prefix
 | `validate.port PORT` | decimal 0-65535, no leading zeros |
 | `validate.integer INT` | optional `+` or `-` and decimal digits; leading zeros are allowed |
 | `validate.number NUMBER` | decimal with optional fraction and exponent (`-2.5E-2`, `.5`, `1.`); no `inf` or `nan` |
+| `validate.float TEXT` | `validate.number`, or `inf`, `infinity` or `nan` with an optional sign, in any case; no hex floats, underscores or white space |
 | `validate.uinteger INT` | `validate.integer` without a minus sign: not negative (`0`, `+7`) |
 | `validate.unumber NUMBER` | `validate.number` without a minus sign: not negative (`2.5`, `1e-3`) |
 | `validate.hex HEX` | optional `0x`/`0X` and an even number of hex digits |
@@ -82,6 +83,11 @@ variable (`__validate_ipv6_side`, `__validate_uuid_canonical`).
   part is dot-atom or one quoted string at the very start; quoted-pair escapes are allowed. Domain
   literals must be a bare IP inside brackets (`user@[::1]`). Comments, folding whitespace, SMTPUTF8
   and the `IPv6:` prefix inside brackets are not accepted.
+- **`number` and `float` are separate.** `validate.number` is plain decimal text, the form most
+  configuration values and JSON numbers take, so it rejects `inf` and `nan`. `validate.float` adds those
+  spellings for callers that must accept whatever a floating-point parser would (C99 `strtod`, Python
+  `float()`). Python's other extras (underscores, surrounding white space, Unicode digits) and C's hex
+  floats are left out on purpose: they are quirks of one implementation, not part of the text form.
 - **Luhn and cards are separate.** `validate.luhn` checks the checksum alone over 1-19 digits, so
   the published 11-digit test vector works. `validate.creditcard` adds the 13-19 digit card range.
   Neither checks issuer prefixes or length-by-brand.

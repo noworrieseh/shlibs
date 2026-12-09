@@ -42,19 +42,8 @@
 # global variables in sh, so the recursive functions (the usage grammar, the matcher) keep
 # their own state in locals and strings and only append to or read the tables.
 
-# This file can be sourced more than once (shlibs imports it, and so does lib/docopt/cmd);
-# only the first time may define anything.
-[ -n "${_DOCOPT_LOADED-}" ] && return 0
-_DOCOPT_LOADED=1
-
-# This is a library: it needs the aliases shlibs creates (data.map.*, data.array.*, shlibs.compat)
-# to exist before the functions below are defined.
-if ! alias shlibs.import >/dev/null 2>&1; then
-    echo "docopt/parse is a shlibs library: use shlibs.import docopt, or run lib/docopt/cmd" >&2
-    return 2 2>/dev/null || exit 2
-fi
 shlibs.import shlibs.compat data.map data.array shlibs.setting str.chr str.replaceallsub_fast str.count
-shlibs.import str.trim str.isupper docopt.usage
+shlibs.import str.trim str.isupper docopt.usage validate.float
 shlibs.setting docopt.var DOCOPT 'the maps docopt.parse fills and docopt.value and docopt.enabled read: NAME, NAME_TYPE and NAME_NAMES'
 shlibs.setting docopt.repeat error 'an option given more than once that the usage does not let repeat: error, or last (the last one is used)'
 
@@ -86,6 +75,11 @@ docopt_usage_error() { printf 'docopt: %s\n' "$1" >&2; return 64; }
 # _M_L: " N.a" for an argument, " N.oNID" for an option, where N indexes _DA (with a trailing
 # space).  Tags have no white space or glob characters, so searching and removing are
 # parameter expansions.  The matcher's "collected" list is the string _M_C of " LEAF:N".
+#
+# Every table read below is data.array.get_fast, which checks nothing: its INDEX is always a number this
+# file made (an option entry, a node or leaf number, or an index into _DA taken from _M_L or _M_C, which
+# hold only tags written here, never ARGV text).  Keep it so: in bash an INDEX from outside would be
+# evaluated as arithmetic.
 
 data.map.global DOCOPT
 data.map.global DOCOPT_TYPE
@@ -430,7 +424,7 @@ _dp_leaf_word() {
 # _dp_optleaf ENTRY: the Option leaf node for an option entry, in REPLY (" node")
 _dp_optleaf() {
     local __ol_s __ol_l __ol_nid
-    data.array.get _DO_SHORT "$1" __ol_s; data.array.get _DO_LONG "$1" __ol_l; data.array.get _DO_NID "$1" __ol_nid
+    data.array.get_fast _DO_SHORT "$1" __ol_s; data.array.get_fast _DO_LONG "$1" __ol_l; data.array.get_fast _DO_NID "$1" __ol_nid
     _dl_get P "${__ol_l:-$__ol_s}" "$1"
     _DP_OPTS=$_DP_OPTS"$__ol_nid "
     _dn_add "P $REPLY $__ol_nid"; REPLY=" $REPLY"
@@ -445,7 +439,7 @@ _dp_long() {
     if data.map.has _DO_BYLONG "$__lo_long"; then
         _docopt_ambiguous "$__lo_long" && return 1
         data.map.get _DO_BYLONG "$__lo_long" __lo_i
-        data.array.get _DO_ARGC "$__lo_i" __lo_argc
+        data.array.get_fast _DO_ARGC "$__lo_i" __lo_argc
         if [ "$__lo_argc" -eq 0 ]; then
             [ "$__lo_eq" -ne 0 ] && { _DP_ERR="$__lo_long must not have an argument"; return 1; }
         elif [ "$__lo_eq" -eq 0 ]; then
@@ -468,7 +462,7 @@ _dp_shorts() {
         if data.map.has _DO_BYSHORT "$__sh_s"; then
             _docopt_ambiguous "$__sh_s" && return 1
             data.map.get _DO_BYSHORT "$__sh_s" __sh_i
-            data.array.get _DO_ARGC "$__sh_i" __sh_argc
+            data.array.get_fast _DO_ARGC "$__sh_i" __sh_argc
             if [ "$__sh_argc" -ne 0 ]; then
                 if [ -z "$__sh_left" ]; then
                     case ${_DT%% *} in ''|--) _DP_ERR="$__sh_s requires argument"; return 1 ;; esac
@@ -488,7 +482,7 @@ _dp_shorts() {
 # _da_option ENTRY VALUE: append a parsed option to _DA and _M_L, noting -h, --help, --version
 _da_option() {
     local __ao_nid __ao_s __ao_l
-    data.array.get _DO_NID "$1" __ao_nid; data.array.get _DO_SHORT "$1" __ao_s; data.array.get _DO_LONG "$1" __ao_l
+    data.array.get_fast _DO_NID "$1" __ao_nid; data.array.get_fast _DO_SHORT "$1" __ao_s; data.array.get_fast _DO_LONG "$1" __ao_l
     case ${__ao_l:-$__ao_s} in
         -h|--help) _DA_HELP=1 ;;
         --version) _DA_VERSION=1 ;;
@@ -496,42 +490,29 @@ _da_option() {
     data.array.append _DA "$2"; _M_L=$_M_L"$_DA_N.o$__ao_nid "; _DA_N=$((_DA_N + 1))
 }
 
-# _da_isnumber WORD: does Python's float() accept WORD?  docopt-ng takes a word like -1, -2.5,
-# -1e3, -1_000 or -inf for an argument, not an option.
+# _da_isnumber WORD: does docopt-ng take WORD for an argument, not an option?  It does where Python's
+# float() accepts it (-1, -2.5, -1e3, -1_000, -inf, -nan: docopt-ng's isanumber).  validate.float is the
+# grammar; this adds what float() allows on top of it: white space around the word, and a single
+# underscore between two digits.  (Unicode digits, which float() also takes, are not matched.)
 _da_isnumber() {
-    local __nu_s __nu_m __nu_e=''
-    str.trim "$1" __nu_s; __nu_s=${__nu_s#[-+]}
+    # most words here are options (-v): a number starts with a digit, a dot, or the i of inf / n of nan
+    case ${1#[-+]} in [0123456789.iInN]*) ;; *) return 1 ;; esac
+    local __nu_s
+    str.trim "$1" __nu_s
     case $__nu_s in
-        [Ii][Nn][Ff]|[Ii][Nn][Ff][Ii][Nn][Ii][Tt][Yy]|[Nn][Aa][Nn]) return 0 ;;
+        *_*)
+            case $__nu_s in _*|*_|*[!0123456789]_*|*_[!0123456789]*) return 1 ;; esac
+            str.replaceallsub_fast __nu_s _ '' || : ;;
     esac
-    __nu_m=${__nu_s%%[eE]*}
-    if [ "$__nu_m" != "$__nu_s" ]; then
-        __nu_e=${__nu_s#*[eE]}; __nu_e=${__nu_e#[-+]}
-        _da_digits "$__nu_e" || return 1
-    fi
-    case $__nu_m in
-        *.*) case $__nu_m in *.*.*) return 1 ;; esac
-             [ -z "${__nu_m%%.*}" ] || _da_digits "${__nu_m%%.*}" || return 1
-             [ -z "${__nu_m#*.}" ] || _da_digits "${__nu_m#*.}" || return 1
-             [ "$__nu_m" != . ] ;;
-        *) _da_digits "$__nu_m" ;;
-    esac
-}
-
-# _da_digits WORD: digits, with single underscores between them (Python's float())
-_da_digits() {
-    case $1 in
-        ''|*[!0123456789_]*|_*|*_|*__*) return 1 ;;
-    esac
-    return 0
+    validate.float "$__nu_s"
 }
 
 # _da_prefix LONG: the one long option that LONG is a prefix of, in REPLY; empty if there is none
 # or more than one (docopt-ng then treats LONG as an unknown option; _DA_AMBIG says why)
 _da_prefix() {
-    local __pf_i=0 __pf_l __pf_found='' __pf_names=''
-    while [ "$__pf_i" -lt "$_DO_N" ]; do
-        data.array.get _DO_LONG "$__pf_i" __pf_l
+    local __pf_c __pf_i __pf_l __pf_found='' __pf_names=''
+    data.array.iter _DO_LONG __pf_c
+    while data.array.next __pf_c __pf_i __pf_l; do
         if [ -n "$__pf_l" ]; then
             case $__pf_l in
                 "$1"*)
@@ -541,12 +522,20 @@ _da_prefix() {
                     ;;
             esac
         fi
-        __pf_i=$((__pf_i + 1))
     done
     case $__pf_found in
         *' '?*) [ -n "$_DA_AMBIG" ] || _DA_AMBIG="$1 is not a unique prefix: $__pf_names?"; REPLY=''; return 0 ;;
     esac
     REPLY=${__pf_found% }
+}
+
+# _da_rest ARG...: every ARG is an argument, in order: what follows --, or what follows the first
+# positional argument with DOCOPT_OPTIONS_FIRST.  (A single positional argument is appended inline in
+# _docopt_parse_argv: it happens for every one, and a call here would cost more than it saves.)
+_da_rest() {
+    while [ "$#" -gt 0 ]; do
+        data.array.append _DA "$1"; _M_L=$_M_L"$_DA_N.a "; _DA_N=$((_DA_N + 1)); shift
+    done
 }
 
 # _docopt_parse_argv ARG...: ARGV into _DA and _M_L.  Status 64 on an error.
@@ -558,7 +547,7 @@ _docopt_parse_argv() {
         case $__pa_t in
             --)
                 # -- and everything after it are arguments (a [--] in Usage is a command)
-                while [ "$#" -gt 0 ]; do data.array.append _DA "$1"; _M_L=$_M_L"$_DA_N.a "; _DA_N=$((_DA_N + 1)); shift; done
+                _da_rest "$@"
                 break ;;
             --*)
                 shift
@@ -576,8 +565,8 @@ _docopt_parse_argv() {
                     fi
                     __pa_i=$REPLY
                 else
-                    data.array.get _DO_ARGC "$__pa_i" __pa_argc
-                    data.array.get _DO_LONG "$__pa_i" __pa_long
+                    data.array.get_fast _DO_ARGC "$__pa_i" __pa_argc
+                    data.array.get_fast _DO_LONG "$__pa_i" __pa_long
                     if [ "$__pa_argc" -eq 0 ]; then
                         [ "$__pa_eq" -eq 0 ] || { docopt_usage_error "$__pa_long must not have an argument"; return 64; }
                         __pa_v=true
@@ -599,7 +588,7 @@ _docopt_parse_argv() {
                         if data.map.has _DO_BYSHORT "$__pa_s"; then
                             _docopt_ambiguous "$__pa_s" && { docopt_usage_error "$_DP_ERR"; return 64; }
                             data.map.get _DO_BYSHORT "$__pa_s" __pa_i
-                            data.array.get _DO_ARGC "$__pa_i" __pa_argc
+                            data.array.get_fast _DO_ARGC "$__pa_i" __pa_argc
                             if [ "$__pa_argc" -eq 0 ]; then __pa_v=true
                             elif [ -n "$__pa_left" ]; then __pa_v=$__pa_left; __pa_left=''
                             elif [ "$#" -eq 0 ] || [ "$1" = -- ]; then docopt_usage_error "$__pa_s requires argument"; return 64
@@ -617,7 +606,7 @@ _docopt_parse_argv() {
         esac
         # DOCOPT_OPTIONS_FIRST and positional arguments; a numeric -WORD falls through here
         if [ "${DOCOPT_OPTIONS_FIRST:-0}" = 1 ]; then
-            while [ "$#" -gt 0 ]; do data.array.append _DA "$1"; _M_L=$_M_L"$_DA_N.a "; _DA_N=$((_DA_N + 1)); shift; done
+            _da_rest "$@"
             break
         else
             data.array.append _DA "$__pa_t"; _M_L=$_M_L"$_DA_N.a "; _DA_N=$((_DA_N + 1)); shift
@@ -636,7 +625,7 @@ _docopt_parse_argv() {
 _DP_ONE='=1 ' _DP_TWO='=2 '
 _docopt_mult() {
     local __mu_i __mu_t __mu_k __mu_r=' ' __mu_e __mu_l __mu_two
-    data.array.get _DN "$1" __mu_i
+    data.array.get_fast _DN "$1" __mu_i
     __mu_t=${__mu_i%% *}
     case $__mu_t in
         A|C|P) __mu_l=${__mu_i#? }; REPLY=" ${__mu_l%% *}=1 "; return 0 ;;
@@ -670,12 +659,12 @@ _docopt_fix() {
     for __fx_e in $REPLY; do
         case $__fx_e in *=2) ;; *) continue ;; esac
         __fx_l=${__fx_e%=*}
-        data.array.get _DL_KIND "$__fx_l" __fx_k
+        data.array.get_fast _DL_KIND "$__fx_l" __fx_k
         case $__fx_k in
             A) data.array.set _DL_ACC "$__fx_l" l ;;
             C) data.array.set _DL_ACC "$__fx_l" i ;;
             P)
-                data.array.get _DL_OPT "$__fx_l" __fx_o; data.array.get _DO_ARGC "$__fx_o" __fx_argc
+                data.array.get_fast _DL_OPT "$__fx_l" __fx_o; data.array.get_fast _DO_ARGC "$__fx_o" __fx_argc
                 if [ "$__fx_argc" -ne 0 ]; then data.array.set _DL_ACC "$__fx_l" l; else data.array.set _DL_ACC "$__fx_l" i; fi ;;
         esac
     done
@@ -719,7 +708,7 @@ _docopt_last() {
 _dm() {
     local __dm_i __dm_t __dm_x __dm_p __dm_n __dm_v __dm_k
     local __dm_l0=$_M_L __dm_c0=$_M_C __dm_best=-1 __dm_bl __dm_bc __dm_prev __dm_times=0 __dm_ok
-    data.array.get _DN "$1" __dm_i
+    data.array.get_fast _DN "$1" __dm_i
     __dm_t=${__dm_i%% *}
     case $__dm_t in
         A)
@@ -731,7 +720,7 @@ _dm() {
             case $_M_L in *'.a '*) ;; *) return 1 ;; esac
             __dm_p=${_M_L%%'.a '*}; __dm_n=${__dm_p##* }
             __dm_x=${__dm_i#C }
-            data.array.get _DA "$__dm_n" __dm_v
+            data.array.get_fast _DA "$__dm_n" __dm_v
             [ "$__dm_v" = "${__dm_x#* }" ] || return 1
             _M_L="${__dm_p% *} ${_M_L#*'.a '}"; _M_C=$_M_C" ${__dm_x%% *}:$__dm_n"
             return 0 ;;
@@ -810,7 +799,7 @@ _docopt_results() {
             s)
                 if [ -n "$__rs_ms" ]; then
                     if [ "$__rs_argc" -ne 0 ]; then
-                        data.array.get _DA "${__rs_ms##* }" __rs_v; _docopt_set "$__rs_name" str "$__rs_v"
+                        data.array.get_fast _DA "${__rs_ms##* }" __rs_v; _docopt_set "$__rs_name" str "$__rs_v"
                     else _docopt_set "$__rs_name" bool true
                     fi
                 elif [ "$__rs_argc" -eq 0 ]; then _docopt_set "$__rs_name" bool false
@@ -827,7 +816,7 @@ _docopt_results() {
                     case $__rs_w in *f*) ;; *) set +f ;; esac
                 else
                     set --
-                    for __rs_e in $__rs_ms; do data.array.get _DA "$__rs_e" __rs_v; set -- "$@" "$__rs_v"; done
+                    for __rs_e in $__rs_ms; do data.array.get_fast _DA "$__rs_e" __rs_v; set -- "$@" "$__rs_v"; done
                 fi
                 __rs_j=0
                 for __rs_v in "$@"; do data.map.set "$_DP_VAR" "$__rs_name,$__rs_j" "$__rs_v"; __rs_j=$((__rs_j + 1)); done
@@ -862,7 +851,7 @@ str.chr 2 _DC_FS
 # malformed DOC (nothing is cached)
 _docopt_build() {
     local __bd_i __bd_s __bd_kids='' __bd_doco __bd_nid __bd_l __bd_k __bd_acc __bd_o __bd_argc
-    local __bd_deft __bd_def __bd_name
+    local __bd_deft __bd_def __bd_name __bd_c
     unset _DC_DOC
     _docopt_reset
     _DP_ERR='' _DP_OPTS=' ' _DP_SHORTCUTS=''
@@ -879,14 +868,12 @@ _docopt_build() {
     # docopt-ng: an option described twice is there twice)
     if [ -n "$_DP_SHORTCUTS" ]; then
         __bd_s=$_DP_OPTS
-        __bd_i=0
-        while [ "$__bd_i" -lt "$_DO_N" ]; do
-            data.array.get _DO_DOC "$__bd_i" __bd_doco
-            [ "$__bd_doco" = 1 ] || { __bd_i=$((__bd_i + 1)); continue; }
-            data.array.get _DO_NID "$__bd_i" __bd_nid
-            case $__bd_s in *" $__bd_nid "*) __bd_i=$((__bd_i + 1)); continue ;; esac
+        data.array.iter _DO_DOC __bd_c
+        while data.array.next __bd_c __bd_i __bd_doco; do
+            [ "$__bd_doco" = 1 ] || continue
+            data.array.get_fast _DO_NID "$__bd_i" __bd_nid
+            case $__bd_s in *" $__bd_nid "*) continue ;; esac
             _dp_optleaf "$__bd_i"; __bd_kids=$__bd_kids$REPLY
-            __bd_i=$((__bd_i + 1))
         done
         for __bd_s in $_DP_SHORTCUTS; do data.array.set _DN "$__bd_s" "S$__bd_kids"; done
     fi
@@ -894,21 +881,20 @@ _docopt_build() {
     _docopt_fix "$_DC_ROOT"
 
     _DC_SINGLE=' ' _DC_RECS='' _DC_NAMES=''
-    __bd_l=0
-    while [ "$__bd_l" -lt "$_DL_N" ]; do
-        data.array.get _DL_KIND "$__bd_l" __bd_k; data.array.get _DL_NAME "$__bd_l" __bd_name
-        data.array.get _DL_ACC "$__bd_l" __bd_acc
+    data.array.iter _DL_KIND __bd_c
+    while data.array.next __bd_c __bd_l __bd_k; do
+        data.array.get_fast _DL_NAME "$__bd_l" __bd_name
+        data.array.get_fast _DL_ACC "$__bd_l" __bd_acc
         __bd_argc=0 __bd_deft=b __bd_def=''
         if [ "$__bd_k" = P ]; then
-            data.array.get _DL_OPT "$__bd_l" __bd_o
-            data.array.get _DO_ARGC "$__bd_o" __bd_argc
-            data.array.get _DO_DEFT "$__bd_o" __bd_deft; data.array.get _DO_DEF "$__bd_o" __bd_def
-            if [ "$__bd_acc" = s ]; then data.array.get _DO_NID "$__bd_o" __bd_nid; _DC_SINGLE=$_DC_SINGLE"$__bd_nid "; fi
+            data.array.get_fast _DL_OPT "$__bd_l" __bd_o
+            data.array.get_fast _DO_ARGC "$__bd_o" __bd_argc
+            data.array.get_fast _DO_DEFT "$__bd_o" __bd_deft; data.array.get_fast _DO_DEF "$__bd_o" __bd_def
+            if [ "$__bd_acc" = s ]; then data.array.get_fast _DO_NID "$__bd_o" __bd_nid; _DC_SINGLE=$_DC_SINGLE"$__bd_nid "; fi
         fi
         [ "$__bd_k" = A ] && __bd_argc=1
         _DC_RECS="$_DC_RECS$__bd_l$_DC_FS$__bd_acc$_DC_FS$__bd_argc$_DC_FS$__bd_deft$_DC_FS$__bd_name$_DC_FS$__bd_def$_DO_NL"
         _DC_NAMES=$_DC_NAMES$__bd_name$_DO_NL
-        __bd_l=$((__bd_l + 1))
     done
     _DC_DO_N=$_DO_N
     _DC_DOC=$1

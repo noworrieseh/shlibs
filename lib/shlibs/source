@@ -8,14 +8,18 @@
 # a script, the shebang mode of ./shlibs or the test harness reads a file of its own code that follows
 # shlibs' conventions (`local`, and aliases made by imports at its top).  FILE's status is the status of its
 # last command, or the N of a `return N` at its top level (a .bash variant hands an old bash the default
-# that way).  Status 2 without a FILE.
+# that way).  Status 2 without a FILE.  As with `.`, the file's first command sees the caller's $?
+# (__shlibs_source_status puts it back just before the `.`).
 #
 # bash, zsh and sh (this default): `.` itself.  ksh93 (source.ksh) reads the file through a rewrite, because
 # ksh93 has no `local` and parses a dot script whole before it runs any of it, so an alias that the file's
 # own imports make would not reach the functions below them: see lib/shlibs/DESIGN.md, "ksh".
 __shlibs_source() {
+    local __shlibs_source_q=$? __shlibs_source_f
     [ $# -gt 0 ] || return 2
-    local __shlibs_source_f=$1
+    __shlibs_source_f=$1
     shift
+    __shlibs_source_status "$__shlibs_source_q"
     . "$__shlibs_source_f"
 }
+__shlibs_source_status() { return "$1"; }

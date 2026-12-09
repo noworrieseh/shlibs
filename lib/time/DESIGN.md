@@ -67,12 +67,14 @@ value, and 2 for a usage error such as a bad number or variable name.
 
 | file | used when | what it is |
 |---|---|---|
-| `now` (no extension) | bash 3.2 to 4.4, dash, ksh, ... | `ext.time.now_micro` (lib/ext: `date +%s%N` cut to microseconds, else perl `Time::HiRes`, else python3), one process per call (about 2 ms on macOS); when none has microseconds, `ext.time.now_sec` (whole seconds, status 1); when none works at all, empty and status 1 |
+| `now` (no extension) | bash 3.2 to 4.4, dash, ... | `ext.time.now_micro` (lib/ext: `date +%s%N` cut to microseconds, else perl `Time::HiRes`, else python3), one process per call (about 2 ms on macOS); when none has microseconds, `ext.time.now_sec` (whole seconds, status 1); when none works at all, empty and status 1 |
 | `now.bash` | bash 5+ | `$EPOCHREALTIME`, no process; bash 4.3 and 4.4 source `now` |
 | `now.zsh` | zsh | `$epochtime` from `zsh/datetime`, no process |
+| `now.ksh` | ksh93 | `$(printf '%(%s %N)T' now)`: a builtin in `$(...)`, no process in ksh93 (about 50 us); microseconds cut from `%N` as text |
 | `format` (no extension) | bash 3.2, `sh`, ... | `ext.time.format` (lib/ext): `date`, else perl `POSIX::strftime`, else python3, for the current time and for an arbitrary epoch |
 | `format.bash` | bash 4.3+ | `printf '%(FORMAT)T'`; negative epochs fall back to perl |
 | `format.zsh` | zsh | `strftime` from `zsh/datetime` |
+| `format.ksh` | ksh93 | ksh's own `printf '%(FORMAT)T'` only where it agrees with strftime: local time with `TZ` unset, an epoch of 0 or more, and the conversions listed in the file (no `%k %l %P`, no widths, no `\` or `)`); UTC, any `TZ` and the rest go to `ext.time.format` (see Gotchas) |
 | `stamp` (no extension) | bash 3.2-4.1, `sh` | one `ext.time.format` process per call; `%N` goes after a marker in the same format and its digits are cut to each `%f`/`%Nf` (zeros when the tool prints no digits, as perl and python3 do); holds `__time_stamp_fmt`, which turns `%f`/`%Nf` into a marker (or zeros) so a second's formatted text can be reused |
 | `stamp.bash` | bash 4.2+ | `printf %()T`, bash 5's `EPOCHREALTIME` for the fraction (4.2-4.4: zeros); caches the last second's text per FORMAT and `TZ` (the conversion costs 100-200 us on macOS with `TZ` unset) |
 | `stamp.zsh` | zsh | `strftime` and `epochtime` from `zsh/datetime`, nanoseconds; the same cache |
@@ -141,6 +143,10 @@ helpers; only `parseutc` and `formatutc` call them directly outside their own mo
 - In bash, a plain `TZ=UTC0` assignment does not affect the `printf '%()T'` builtin; it must be
   exported or used as a command prefix.  Library code uses `TZ=UTC0 printf` for UTC.  Tests that
   need a local zone set `export TZ=...` explicitly.
+- ksh93's `%()T` is not strftime(3): it has its own zone tables (America/Vancouver in November printed
+  MST), and once it has formatted in `UTC0` it stays in UTC even after `TZ` changes again. So
+  `format.ksh` uses it only with `TZ` unset and never for UTC, and `formatutc` and any set `TZ` take one
+  `ext.time.format` process in ksh, as in `sh`.
 - `time.now_ns` is derived from `time.now` and therefore has microsecond resolution: its last
   three digits are always zero.  Do not use it as a real nanosecond clock.
 - The portable `time.now` is one process: `ext.time.now_micro` runs `date +%s%N` (macOS and GNU both have `%N`) and cuts

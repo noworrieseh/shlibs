@@ -159,6 +159,9 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   flag file it leaves says Timeout, and the connection is dropped. The shell TLS engine has no time
   limits (lib/net/tls): an https request with one needs `engine ext`; on the default engine it is
   refused (ValueError), never moved to ext.
+- **Where the shell engine does not run** (`net.tls.available` is 1: ksh93, whose crypto is not ported),
+  a new session's engine is ext, so https works there with the defaults; an explicit `-E shell` still
+  fails (ConnectionError, "not available in this shell").
 - **The connect time limit** (`-c`, requests' connect timeout) also needs a process, so it rules out the
   shell's own sockets and the shell TLS engine, as `-t` does. For `nc` connections it is `net.tcp.tool -c`:
   `nc -w` and `ncat -w` (whole seconds, rounded up) or socat's `connect-timeout=`; a new connection that

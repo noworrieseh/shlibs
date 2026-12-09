@@ -14,11 +14,11 @@ Code that needs a map uses `data.map.*` so it runs in every shell. Indexed array
 | function | meaning |
 |---|---|
 | `data.map.global NAME` | create an empty map as a global variable, so it outlives the function that makes it; status 1 when NAME is already taken, by a map or any other variable (`data.map.undeclare` it first). `data.map.declare` is its old name, kept for now (the same function) |
-| `data.map.local NAME...` | inside a function, make each NAME an empty map local to that function: write `data.map.local M` where you would write `local M`. bash 4.3+ and zsh: the alias `data.map.local` is `local -A`, so the shell reads it as `local -A M` in your function, a real local that is gone when it returns. bash 3.2 to 4.2, sh and ksh (which runs this emulation too): no associative arrays here, and an emulated map is several variables one `local` cannot cover, so there the map is global: `data.map.local` creates it with `data.map.global`, or empties it when it is already a map (a function can run it on every call); it outlives the function, and functions that call each other share a map of the same name |
+| `data.map.local NAME...` | inside a function, make each NAME an empty map local to that function: write `data.map.local M` where you would write `local M`. bash 4.3+ and zsh: the alias `data.map.local` is `local -A`, so the shell reads it as `local -A M` in your function, a real local that is gone when it returns. ksh93: `local.ksh` saves the old NAME in the calling function's frame and puts it back when that function returns, as `data.array.local` does (lib/data/array/DESIGN.md, "ksh93"): a real local too. bash 3.2 to 4.2 and sh: no associative arrays here, and an emulated map is several variables one `local` cannot cover, so there the map is global: `data.map.local` creates it with `data.map.global`, or empties it when it is already a map (a function can run it on every call); it outlives the function, and functions that call each other share a map of the same name |
 | `data.map.undeclare NAME...` | remove each map NAME. Status 1 when any NAME is read-only, 2 for no NAME or when any NAME is not a map (2 wins over 1); on a non-zero status none is removed. A NAME given twice is removed once |
 | `data.map.copy SRC DST` | copy SRC into a new map DST (created with `data.map.global`; a copy of a read-only map is writable); status 1 when DST is taken, 2 when SRC is not a map |
 | `data.map.readonly NAME` | make the map read-only until the shell ends: reads work, `set`, `delete`, `clear`, `undeclare` return 1 and change nothing; status 2 when NAME is not a map |
-| `data.map.ismap NAME...` | status 0 if every NAME is a map (made by `data.map.global`, `data.map.local` or `data.map.copy`, empty or not; natively, any associative array), 1 if at least one is not (unset, an ordinary variable, an array); 2 for no NAME or a bad name. Every NAME is checked, so a bad name gives 2 even when it follows one that is not a map (the same rule as `data.map.clear`: 2 beats 1). One NAME is the case every other `data.map.*` function uses. bash 5 `${NAME@a}`, zsh `${(tP)1}`, the default `NAME__tab`; bash 4.4 `${NAME@a}` when it shows `A`, else `declare -p` in a subshell (only an empty map, or a name that is not one, forks); bash 4.3 always `declare -p` in a subshell |
+| `data.map.ismap NAME...` | status 0 if every NAME is a map (made by `data.map.global`, `data.map.local` or `data.map.copy`, empty or not; natively, any associative array), 1 if at least one is not (unset, an ordinary variable, an array); 2 for no NAME or a bad name. Every NAME is checked, so a bad name gives 2 even when it follows one that is not a map (the same rule as `data.map.clear`: 2 beats 1). One NAME is the case every other `data.map.*` function uses. bash 5 `${NAME@a}`, zsh `${(tP)1}`, ksh93 `${@NAME}`, the default `NAME__tab`; bash 4.4 `${NAME@a}` when it shows `A`, else `declare -p` in a subshell (only an empty map, or a name that is not one, forks); bash 4.3 always `declare -p` in a subshell |
 | `data.map.clear NAME...` | remove every key of each map, keep the maps. Every NAME is checked before any is cleared: no NAME or one that is not a map is status 2, a read-only map (`data.map.readonly`) status 1, and then nothing is cleared |
 | `data.map.get NAME KEY [OUTVAR]` | the value; a missing key gives an empty string |
 | `data.map.set NAME KEY VALUE [KEY VALUE ...]` | store each pair, in order; an existing key is overwritten (a key given twice keeps its last value); status 2, with nothing stored, when a KEY has no VALUE |
@@ -53,9 +53,10 @@ a newline. Code that needs key/value pairs should use `data.map.next` or `data.m
 
 | file | used when | what it is |
 |---|---|---|
-| `NAME` (no extension) | everything that has no native version: bash 3.2 to 4.2, dash, ksh | emulation with ordinary variables (below) |
+| `NAME` (no extension) | everything that has no native version: bash 3.2 to 4.2, dash | emulation with ordinary variables (below) |
 | `NAME.bash` | bash 4.3+ | a native associative array reached through a nameref (`local -n __data_map_ref=$1`) |
 | `NAME.zsh` | zsh | a native associative array reached with `${(P)1}` |
+| `NAME.ksh` | ksh93 | a native associative array reached with `eval` ("ksh93" below) |
 | `common` | imported (`data.map.common`) by every default file, so that one map function can be imported alone | the helpers `__data_map_check`, `__data_map_assign`, `__data_map_find` |
 
 `declare.zsh`, `undeclare.zsh` and `clear.zsh` source the `.bash` file (identical code). All variants
@@ -169,6 +170,27 @@ for `SYS_ARCHINFO`.
 - bash 3: `data.array.get` on a missing key must clear OUTVAR, or callers that reuse a variable see a stale
   value (this broke docopt).
 
+## ksh93
+
+ksh93 (through shlibs.source: lib/shlibs/DESIGN.md, "ksh") has a `NAME.ksh` for every module with a `.bash`
+one; `istrue`, `isfalse`, `keylines`, `iterfree`, `each` and `declare` work as they are, and `__init__`
+does not load `common`. A map is reached by name with `eval`, the key always expanded inside the subscript
+when the eval runs (`eval "v=\${$1[\$2]}"`), never put in its text. As in lib/data/array (DESIGN.md,
+"ksh93"): `${@NAME}` is the type test (`typeset -A` for a map, empty or not), working values are globals
+with a prefix, and `data.map.local` is a real local through shlibs.source's frame.
+
+- **Keys holding `[`, `]` or `\`** cannot be removed with `unset` in ksh93u+: it reports success and the
+  key stays, whatever the quoting. `delete` builds the map again without such a key; any other key is one
+  `unset "NAME[$KEY]"`.
+- **The empty key** is a key in ksh93 (bash refuses it): `set_fast` skips it, as the default does.
+- **Order**: ksh93 lists the keys sorted; `keys`, `values`, `print` and the cursors follow it (no order is
+  promised).
+- Read-only maps: `NAME__ro` and `typeset -r`, as in bash.
+
+Measured on macOS (ksh93u+, a busy machine), us per call, against the emulation ksh ran before: `get` 87 →
+7, `set` 110 → 9, `has` 75 → 6, `data.map.local` and a `set` in a function 226 → 36, a copy of 13 keys 315
+→ 36.
+
 ## Cursors (`data.map.iter`, `next`, `iterfree`)
 
 `keys` and `values` cannot be walked in pairs safely: keys that hold white space are split by the
@@ -234,9 +256,10 @@ Figures from `test/run.sh -v data.map.iter data.map.next data.map.iterfree`, us 
 ## Each (`data.map.each`)
 
 `data.map.each M FUNC [ARG...]` is the `iter` / `next` / `iterfree` loop written once: it calls
-`FUNC ARG... KEY VALUE` for every key, with the same call shape, FUNC resolution and status rules as
-`data.array.each` (see "Each" in `lib/data/array/DESIGN.md`; the item is the pair `data.map.next` gives, KEY
-then VALUE). It takes its FUNC resolver, `__data_array_map_func`, from `data.array.map`, as `io.each` does.
+`FUNC ARG... KEY VALUE` for every key, with the FUNC resolution and status rules of `data.array.each` (see
+"Each" in `lib/data/array/DESIGN.md`); the item is the pair `data.map.next` gives, KEY then VALUE.
+(`data.array.each` now passes the value first, and the index after it only with `--index`.) It takes its
+FUNC resolver, `__data_array_map_func`, from `data.array.map`, as `io.each` does.
 
 ```sh
 show() { printf '%s: %s = %s\n' "$1" "$2" "$3"; }

@@ -107,14 +107,15 @@ __html_l_parse() {
     done
 }
 
-# __html_l_unent   decode the common entities in __html_l_av
+# __html_l_unent   decode the common entities in __html_l_av.  The & in the patterns is escaped: ksh93 reads
+# a bare & in a pattern as its AND operator, so ${x%%&*} never matched there and the loop never ended.
 __html_l_unent() {
     __html_l_u=
     while :; do
         case $__html_l_av in
             *'&'*)
-                __html_l_u=$__html_l_u${__html_l_av%%&*}
-                __html_l_av=\&${__html_l_av#*&}
+                __html_l_u=$__html_l_u${__html_l_av%%\&*}
+                __html_l_av=\&${__html_l_av#*\&}
                 case $__html_l_av in
                     '&amp;'*) __html_l_u=$__html_l_u'&'; __html_l_av=${__html_l_av#'&amp;'} ;;
                     '&lt;'*) __html_l_u=$__html_l_u'<'; __html_l_av=${__html_l_av#'&lt;'} ;;
