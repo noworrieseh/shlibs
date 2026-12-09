@@ -3,7 +3,7 @@
 # import: data.map
 # import: data.array
 
-# Callbacks are called as: FUNC ARG... KEY VALUE
+# Callbacks are called as: FUNC ARG... KEY VALUE (a body: $1 KEY, $2 VALUE)
 # The order of a map's keys is not defined, so these tests never depend on it.
 copyto() { data.map.set "$1" "$2" "$3"; }               # ARG=destination map KEY VALUE
 count() { E_N=$((E_N + 1)); }
@@ -207,6 +207,202 @@ test_bad_arguments() {
     assert_no_vars __data_map_each
 }
 
+# ---- the body: a here-document run for each key ($1 KEY, $2 VALUE) ------------------------------------
+
+count_in_the_caller() {                                 # state declared in the calling function
+    local n=0
+    data.map.each "$1" <<'EOF'
+        n=$((n + 1))
+EOF
+    E_N=$n
+}
+
+test_body_visits_every_pair_once() {
+    data.map.global M; data.map.set M a 1 b 2 c 3
+    data.map.global R
+    data.map.each M <<'EOF'
+        data.map.set R "$1" "$2"
+EOF
+    rc=$?
+    assert_eq 0 "$rc"
+    data.map.get R a v; assert_eq 1 "$v"
+    data.map.get R b v; assert_eq 2 "$v"
+    data.map.get R c v; assert_eq 3 "$v"
+    E_N=
+    count_in_the_caller M
+    assert_eq 3 "$E_N" "three keys, each once"
+    if [ -n "${n+x}" ]; then fail "the caller's local n was left behind"; fi
+}
+
+test_body_hostile_keys_and_values_round_trip() {
+    set -- 'sp ace' '$(touch pwned)' 'q"uo'"'"'te' 'br]acket' '*' '@' '-lead' '(i)x' 'tab	tab' 'new
+line' '\n'
+    E_COUNT=$#
+    data.map.global M
+    for key in "$@"; do data.map.set M "$key" "v:$key"; done
+    E_N=0; E_BAD=0
+    data.map.each M <<'EOF'
+        compare M "$1" "$2"
+EOF
+    assert_eq "$E_COUNT" "$E_N" "every key visited once"
+    assert_eq 0 "$E_BAD" "every value is the map's own"
+    if [ -e pwned ]; then fail "a key or value was executed"; fi
+}
+
+test_body_status_stops_the_loop() {
+    data.map.global M; data.map.set M a 1 b 2 c 3
+    E_N=0
+    data.map.each M <<'EOF'
+        E_N=$((E_N + 1))
+        [ "$E_N" -lt 2 ]
+EOF
+    rc=$?
+    assert_eq 1 "$rc" "the status of the body's last command"
+    assert_eq 2 "$E_N" "the third key is not visited"
+    assert_no_vars __data_map_each
+}
+
+test_body_if_keeps_the_loop_going() {
+    data.map.global M; data.map.set M a 1 b 2 c 3
+    E_N=0
+    data.map.each M <<'EOF'
+        if [ "$2" = 2 ]; then E_N=$((E_N + 1)); fi
+EOF
+    rc=$?
+    assert_eq 0 "$rc"
+    assert_eq 1 "$E_N"
+}
+
+test_body_continue_break_and_return() {
+    data.map.global M; data.map.set M a 1 b 2 c 3
+    E_N=0
+    data.map.each M <<'EOF'
+        if [ "$1" = b ]; then continue; fi
+        E_N=$((E_N + 1))
+EOF
+    rc=$?
+    assert_eq 0 "$rc"
+    assert_eq 2 "$E_N" "continue skips b"
+    E_N=0
+    data.map.each M <<'EOF'
+        E_N=$((E_N + 1))
+        break
+EOF
+    rc=$?
+    assert_eq 0 "$rc" "break is status 0"
+    assert_eq 1 "$E_N"
+    assert_no_vars __data_map_each
+    E_N=0
+    data.map.each M <<'EOF'
+        E_N=$((E_N + 1))
+        return 7
+EOF
+    rc=$?
+    assert_eq 7 "$rc" "return N is status N"
+    assert_eq 1 "$E_N"
+    assert_no_vars __data_map_each "the cursor a return leaves is freed"
+}
+
+test_body_nested_on_the_same_map() {
+    data.map.global M; data.map.set M a 1 b 2 c 3
+    E_N=0
+    data.map.each M <<'EOF'
+        data.map.each M <<'IN'
+E_N=$((E_N + 1))
+IN
+EOF
+    rc=$?
+    assert_eq 0 "$rc"
+    assert_eq 9 "$E_N" "3 outer keys, each running a 3-key walk"
+    E_N=0
+    data.map.each M <<'EOF'
+        data.map.each M inner
+EOF
+    assert_eq 9 "$E_N" "a body running a FUNC walk"
+    E_N=0
+    data.map.each M <<'EOF'
+        data.map.each M <<'IN'
+E_N=$((E_N + 1))
+return 5
+IN
+EOF
+    rc=$?
+    assert_eq 5 "$rc" "an inner return stops the outer walk too, through the body's status"
+    assert_eq 1 "$E_N"
+    assert_no_vars __data_map_each
+}
+
+test_body_map_undeclared_during_the_walk_is_status_2() {
+    data.map.global M; data.map.set M a 1 b 2 c 3
+    E_N=0
+    data.map.each M <<'EOF'
+        E_N=$((E_N + 1))
+        data.map.undeclare M
+EOF
+    rc=$?
+    assert_eq 2 "$rc"
+    assert_eq 1 "$E_N"
+    assert_no_vars __data_map_each
+}
+
+test_body_with_local_is_status_2_and_never_runs() {
+    data.map.global M; data.map.set M a 1
+    E_N=0
+    data.map.each M <<'EOF'
+        E_N=$((E_N + 1))
+        local x=1
+EOF
+    rc=$?
+    assert_eq 2 "$rc"
+    assert_eq 0 "$E_N"
+    assert_no_vars __data_map_each
+}
+
+test_body_that_does_not_parse_is_status_2_and_never_runs() {
+    data.map.global M; data.map.set M a 1
+    E_N=0
+    data.map.each M <<'EOF'
+        E_N=$((E_N + 1))
+        if then fi (
+EOF
+    rc=$?
+    assert_eq 2 "$rc"
+    assert_eq 0 "$E_N"
+    if type __data_heredoc_chk >/dev/null 2>&1; then fail "the check's function was left behind"; fi
+}
+
+test_body_bad_arguments() {
+    data.map.global M; data.map.set M a 1
+    assert_rc 2 'data.map.each M </dev/null' "no body"
+    data.map.each M <<'EOF'
+EOF
+    rc=$?
+    assert_eq 2 "$rc" "an empty here-document"
+    data.map.each nosuchmap <<'EOF'
+        :
+EOF
+    rc=$?
+    assert_eq 2 "$rc" "not a map"
+    data.array.global NOTMAP x
+    data.map.each NOTMAP <<'EOF'
+        :
+EOF
+    rc=$?
+    assert_eq 2 "$rc" "an array is not a map"
+    assert_no_vars __data_map_each
+}
+
+test_body_leaves_nothing_behind() {
+    data.map.global M; data.map.set M a 1 b 2
+    data.map.each M <<'EOF'
+        :
+EOF
+    assert_no_vars __data_map_each
+    assert_no_vars __dme_
+    assert_no_vars __dml_
+    assert_no_vars __dh_
+}
+
 # ---- performance ------------------------------------------------------------
 
 # One call over 10 keys costs 1083 us in bash 5.3, 1569 in bash 3.2, 750 in zsh, 783 in dash (measured):
@@ -216,4 +412,20 @@ test_perf() {
     data.map.global P
     data.map.set P k1 v k2 v k3 v k4 v k5 v k6 v k7 v k8 v k9 v k10 v
     assert_perf 5000 50 'data.map.each P true' 'each of 10 keys'
+}
+
+perf_body() {                                           # 10 keys (test_perf_body)
+    data.map.each P <<'EOF'
+        :
+EOF
+}
+
+# The body form adds one subshell a call (the syntax check, in data.heredoc --code;
+# ksh93 does not fork for it) and an eval a key.  One call over 10 keys costs 1831 us in bash 5.3, 2428 in
+# bash 3.2, 1475 in zsh, 1243 in dash and 628 in ksh93 (measured).  The budget is about 4 times the
+# slowest.
+test_perf_body() {
+    data.map.global P
+    data.map.set P k1 v k2 v k3 v k4 v k5 v k6 v k7 v k8 v k9 v k10 v
+    assert_perf 10000 50 'perf_body' 'each body over 10 keys'
 }

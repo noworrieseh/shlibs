@@ -28,7 +28,8 @@
 #   data.map.iter <name> <iter>               start a cursor over the map
 #   data.map.next <iter> <keyvar> <valvar>    its next key and value: while data.map.next it k v; do ...; done
 #   data.map.iterfree <iter>                  drop a cursor left with `break`
-#   data.map.each <name> <func> [<arg>...]    call <func> <arg>... <key> <value> for each key
+#   data.map.each <name> <func> [<arg>...]    call <func> <arg>... <key> <value> for each key; or <name>
+#                                             alone and a here-document: run it for each, $1 the key, $2 the value
 #
 
 shlibs.log "Entered"

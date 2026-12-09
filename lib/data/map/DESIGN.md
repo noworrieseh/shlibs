@@ -34,7 +34,7 @@ Code that needs a map uses `data.map.*` so it runs in every shell. Indexed array
 | `data.map.iter NAME ITER` | start a cursor in the variable ITER over the map NAME (see "Cursors"); status 2 for a NAME that is not a map, a bad ITER, or ITER equal to NAME. Calling it again on the same ITER starts over |
 | `data.map.next ITER KEYVAR VALVAR` | the next key and value of the cursor, in the current shell (no subshell), so `data.map.iter M it; while data.map.next it k v; do ...; done` can set variables and `break`. Status 0 got one; 1 no more (the cursor is dropped, KEYVAR and VALVAR are left alone); 2 bad name or argument count, ITER given again as KEYVAR or VALVAR (the result would replace the cursor), no such cursor, or the map was undeclared since `iter`. Keys that hold white space, newlines or any other text arrive intact |
 | `data.map.iterfree ITER` | drop a cursor left behind by `break`; harmless when it is already gone; one file for every shell |
-| `data.map.each NAME FUNC [ARG...]` | call `FUNC ARG... KEY VALUE` for each key of the map, in the current shell (see "Each"); FUNC may be a public dotted name or any function or command. A non-zero status from FUNC stops the loop and is returned. The walk is `iter`'s: the keys the map had at the start, a deleted one skipped, an added one not visited, the order not defined. Status 0 every key handled (an empty map included); 2 for fewer than two arguments, a NAME that is not a map, a FUNC that is not a name of letters, digits, `_` and dots or is not a function or command, or a map undeclared during the walk; otherwise FUNC's own status. One file for every shell |
+| `data.map.each NAME FUNC [ARG...]` / `data.map.each NAME <<'EOF'` | call `FUNC ARG... KEY VALUE` for each key of the map, in the current shell, or run the shell code of a here-document (the body) for each, with `$1` the key and `$2` the value (see "Each"); FUNC may be a public dotted name or any function or command. A non-zero status from FUNC or the body stops the loop and is returned; in the body `continue` goes on, `break` stops with status 0 and `return N` with N. No `local` in the body (declare its variables in the caller). The walk is `iter`'s: the keys the map had at the start, a deleted one skipped, an added one not visited, the order not defined. Status 0 every key handled (an empty map included) or a `break`; 2 for no argument, a NAME that is not a map, a FUNC that is not a name of letters, digits, `_` and dots or is not a function or command, a body that is missing (standard input a terminal), empty, has a line starting with `local` or does not parse, or a map undeclared during the walk; otherwise FUNC's or the body's own status. One file for every shell |
 
 Status: 0 ok, 1 not found (`has`), not equal (`equals`, `istrue`, `isfalse`), name taken (`declare`, `copy`'s
 DST), read-only map (writes), 2 bad name, or a NAME that is not a map: every function but `declare` and
@@ -264,7 +264,26 @@ FUNC resolver, `__data_array_map_func`, from `data.array.map`, as `io.each` does
 ```sh
 show() { printf '%s: %s = %s\n' "$1" "$2" "$3"; }
 data.map.each M show entry             # show entry k1 v1, show entry k2 v2, ...
+
+data.map.each M <<'EOF'                # the body: $1 the key, $2 the value
+    if [ -z "$2" ]; then echo "$1 is empty"; fi
+EOF
 ```
+
+**The body** is `data.array.each`'s ("The body" in `lib/data/array/DESIGN.md`), with the map's item:
+`$1` the key and `$2` the value, the order FUNC gets them in. A map item always has both, so there is no
+option (the array's `--index` exists because an element's index is optional). The same rules hold: one
+argument means a body; it is read and checked once, before the walk, by `data.heredoc --code`
+(lib/data/DESIGN.md: standard input a terminal, an empty body, a line starting with `local`, a body
+that does not parse: status 2, nothing run; the parse check is the one subshell, the documented exception
+to GUIDE.md's rule); the body's status counts as FUNC's, so a test is written with `if`; `continue`,
+`break` (status 0) and `return N` (status N); no `local` in the body, its variables declared in the
+caller; it sees `data.map.each`'s own `__dme_*` and `__dml_*` variables. It runs inside
+`__data_map_each_loop`, so a `return N` leaves the loop function and `data.map.each` still lowers the
+depth. Unlike the array's local cursor, the map's cursor is a global (below), which a `return N` would
+leave behind: `data.map.each` frees it after a body walk (`iterfree` of a cursor already gone does
+nothing). `break` leaves the loop with `next`'s status 0, which the loop now reads as a clean end and
+frees the cursor for.
 
 **The cursor is named for the nesting depth.** The array version keeps its cursor in a `local`, which is
 enough for a nested walk. A map's cannot be: the native cursors (`iter.bash`, `iter.zsh`) keep the key list
@@ -281,8 +300,9 @@ the cursor to one name makes the three nested-walk tests fail in all four shells
 
 Figures from `test/run.sh -v data.map.each`: one call over 10 keys with `true` as FUNC is 1083 us in bash 5.3,
 1569 in bash 3.2, 750 in zsh and 783 in dash, 75 to 155 us a key (the cost of `iter` and `next`, above, plus
-the call). A native `each.bash` over the key list is possible but has not been measured to be worth a
-second file (AGENTS.md).
+the call). The body form (`:`): 1831 us in bash 5.3, 2428 in bash 3.2, 1475 in zsh, 1243 in dash and 628 in
+ksh93, most of the difference the parse check's subshell, once a call. A native `each.bash` over the key
+list is possible but has not been measured to be worth a second file (AGENTS.md).
 
 ## Users
 
@@ -293,7 +313,7 @@ jars and request options with `data.map.iter`/`data.map.next` (and `data.map.eac
 
 ## Tests and benchmark
 
-`test/unit/data/map/*.test.sh` (all shells, `iter`/`next` and `each` included (each: ARG order, a stop status, nested walks on one map and on two, three levels deep, a delete and an add during the walk, nothing left behind): the same hostile keys, a delete and an add during the walk, nested cursors, a map undeclared mid-walk, `ksh_arrays` in zsh; including a hostile-key round trip that also checks that
+`test/unit/data/map/*.test.sh` (all shells, `iter`/`next` and `each` included (each: ARG order, the body form ($1 key, $2 value, status, continue/break/return, nested bodies, the cursor a return leaves freed, the local, syntax and empty-body refusals), a stop status, nested walks on one map and on two, three levels deep, a delete and an add during the walk, nothing left behind): the same hostile keys, a delete and an add during the walk, nested cursors, a map undeclared mid-walk, `ksh_arrays` in zsh; including a hostile-key round trip that also checks that
 no key was executed; `bash3` and `sh` run them against the default files). The `sh` target runs
 `/bin/dash` against the defaults; its only skips are the zsh `ksh_arrays` case, the global-instead-of-local
 `data.map.local` case, and the invisible bare-local case above. `test/run.sh -b map`

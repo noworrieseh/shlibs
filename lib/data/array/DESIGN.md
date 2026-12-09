@@ -301,12 +301,13 @@ EOF
   and leaves here-document text alone (lib/shlibs/DESIGN.md, "ksh"). Declare what the body uses in the
   calling function, as above. A body line that starts with `local` is refused with status 2 before
   anything runs; a `local` later in a line (`if ...; then local x; fi`) is not seen.
-- **Checks before the walk**, all status 2 with nothing run: NAME not an array; standard input a terminal
-  (no here-document: `each` does not wait for typed input); an empty body; a `local` line; a body that
-  does not parse. The parse check is the one subshell, a call and not an element, and **a documented
-  exception to GUIDE.md's rule against subshells**: an `eval` that does not parse ends a dash (and POSIX
-  bash) script, `eval` being a special builtin, so the body is parsed in a subshell as the body of a
-  throwaway function `__dae_chk`, never run, and only its status is seen.
+- **Checks before the walk**, all status 2 with nothing run: NAME not an array, then the body is read by
+  `data.heredoc --code` (lib/data/DESIGN.md): standard input a terminal (no here-document: `each` does
+  not wait for typed input); an empty body (`data.heredoc`'s status 1, a usage error here); a `local`
+  line; a body that does not parse. The parse check is the one subshell, a call and not an element, and
+  **a documented exception to GUIDE.md's rule against subshells**: an `eval` that does not parse ends a
+  dash (and POSIX bash) script, `eval` being a special builtin, so `data.heredoc` parses the body in a
+  subshell as the body of a throwaway function, never run, and only its status is seen.
 - **The end of the walk.** After the loop, `__dae_rc` holds `next`'s last status: 1 when the cursor ran
   out, 2 when the array is gone, and now 0 when the body ran `break`. `each` frees the cursor for 0 and 2
   but not for 1: `next` has already unset it, and in bash an unset from another function (`iterfree`)
@@ -319,7 +320,10 @@ EOF
   so the body cannot read the caller's. ksh93's `eval` parses the whole body before running any of it,
   so an import inside the body would come too late there; imports belong at the top of the file anyway.
 
-Not measured yet: the body form's cost (`test_perf_body` has a provisional budget; the host was busy).
+Figures from `test/run.sh -v data.array.each` for the body form (`:` as the body): one call over 10
+elements is 1605 us in bash 5.3, 1725 in bash 3.2, 1292 in zsh, 1064 in dash and 474 in ksh93, 450 to 850
+us more than the FUNC form; most of that is the parse check's subshell, once a call, so a long array pays
+it once. `data.map.each` reads its body the same way, with the public `data.heredoc --code`.
 
 ## Tests
 

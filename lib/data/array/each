@@ -49,30 +49,20 @@
 # for a status-2 start.  --index is the only option, and only as the first argument.
 #
 # One file for every shell: it is the loop `data.array.iter` / `data.array.next` that every shell
-# already runs, and its cursor is one local variable, so nested calls cannot meet.  The body is checked
-# for a syntax error once, in a subshell: an `eval` that does not parse ends a dash (or POSIX bash)
-# script, so it is parsed there as the body of a throwaway function, never run.  That one subshell a call
-# (not an element) is a documented exception to GUIDE.md's rule against subshells.
+# already runs, and its cursor is one local variable, so nested calls cannot meet.  The body is read and
+# checked by `data.heredoc --code` (the `local` lines, and a parse check in a subshell, once a call: a
+# documented exception to GUIDE.md's rule against subshells, see lib/data/DESIGN.md).
 shlibs.import data.array.iter data.array.next data.array.iterfree data.array.map data.array.isarray
+shlibs.import data.heredoc
 __data_array_each() {
-    local __dae_x= __dae_a __dae_f= __dae_b= __dae_l __dae_t __dae_c __dae_i __dae_v __dae_rc=0
+    local __dae_x= __dae_a __dae_f= __dae_b= __dae_c __dae_i __dae_v __dae_rc
     if [ "${1-}" = --index ]; then __dae_x=1; shift; fi
     __dae_a=${1-}
     case $# in
     0) return 2 ;;
     1)                                                  # the body, from a here-document
         data.array.isarray "$__dae_a" || return 2
-        [ ! -t 0 ] || return 2                          # no here-document: do not wait on a terminal
-        while IFS= read -r __dae_l || [ -n "$__dae_l" ]; do     # and a last line without a newline
-            __dae_t=${__dae_l#"${__dae_l%%[![:blank:]]*}"}
-            case $__dae_t in local|local[[:blank:]]*) __dae_rc=2 ;; esac
-            __dae_b=$__dae_b$__dae_l'
-'
-        done
-        [ "$__dae_rc" -eq 0 ] && [ -n "$__dae_b" ] || return 2
-        ( eval "__dae_chk() {
-$__dae_b
-}" ) 2>/dev/null || return 2
+        data.heredoc --code __dae_b || return 2         # 1 (empty) as well as 2 is a usage error here
         shift ;;
     *)
         __data_array_map_func "$2" || return 2       # sets __data_array_map_f (a function name)

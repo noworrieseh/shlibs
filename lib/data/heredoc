@@ -1,0 +1,60 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# data.heredoc [--code] [OUTVAR]   read a here-document (standard input, to its end) into OUTVAR, or print it:
+#
+#   data.heredoc text <<'EOF'
+#   two lines
+#   of text
+#   EOF
+#
+# The text is the lines as they came, joined by newlines: every line's own newline is kept but the last
+# one's, so printing it (data.heredoc with no OUTVAR, or printf '%s\n' "$text") gives back the
+# here-document.  Blank lines, leading blanks, backslashes and quotes are kept (read -r, IFS empty); a
+# last line without a newline (standard input that is not a here-document) is read too.  Quote the
+# delimiter (<<'EOF') for the text as written: unquoted, the shell expands $... and `...` in it first.
+#
+# --code: the text is shell code that the caller will run with `eval` inside one of its functions, as
+# data.array.each and data.map.each run a loop body.  It is refused (status 2, OUTVAR left alone) when a
+# line starts with `local` (that would be the caller's local, kept from one run to the next, and a
+# global in ksh93, whose loader rewrites only the `local` lines of the files it reads; one later in a
+# line is not seen), or when it does not parse.
+#
+# Status 0: a text, in OUTVAR or printed.  1: an empty text (an empty here-document, or standard input
+# already at its end): OUTVAR emptied.  2: more than one OUTVAR, a bad OUTVAR name, standard input a
+# terminal (no here-document: data.heredoc does not wait for typed input), or with --code a text
+# refused as code.  --code is the only option, and only as the first argument.
+#
+# One file for every shell: a `read -r` loop, which takes a here-document a line at a time (dash a byte
+# at a time when it is a pipe): fine for the few lines of a loop body, slow for a large text.  The
+# --code parse check is a subshell, once a call: the text becomes the body of a throwaway function,
+# __data_heredoc_chk, defined there and never run, because an `eval` that does not parse ends a dash (or
+# POSIX bash) script, `eval` being a special builtin.  It is a documented exception to GUIDE.md's rule
+# against subshells (lib/data/DESIGN.md).
+__data_heredoc() {
+    local __dh_c= __dh_t= __dh_n= __dh_l __dh_s __dh_rc=0
+    if [ "${1-}" = --code ]; then __dh_c=1; shift; fi
+    [ $# -le 1 ] || return 2
+    [ -z "${1-}" ] || shlibs.isvarname "$1" || return 2
+    [ ! -t 0 ] || return 2
+    while IFS= read -r __dh_l || [ -n "$__dh_l" ]; do
+        if [ -n "$__dh_c" ]; then
+            __dh_s=${__dh_l#"${__dh_l%%[![:blank:]]*}"}
+            case $__dh_s in local|local[[:blank:]]*) __dh_rc=2 ;; esac
+        fi
+        __dh_t=$__dh_t$__dh_n$__dh_l
+        __dh_n='
+'
+    done
+    if [ -z "$__dh_t" ]; then
+        [ -z "${1-}" ] || shlibs.retvar "$1" ''
+        return 1
+    fi
+    [ "$__dh_rc" -eq 0 ] || return 2
+    if [ -n "$__dh_c" ]; then
+        ( eval "__data_heredoc_chk() {
+$__dh_t
+}" ) 2>/dev/null || return 2
+    fi
+    shlibs.retvar "${1-}" "$__dh_t"
+}

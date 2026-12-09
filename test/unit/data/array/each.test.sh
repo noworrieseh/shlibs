@@ -388,7 +388,7 @@ EOF
     rc=$?
     assert_eq 2 "$rc"
     assert_eq 0 "$E_N"
-    if type __dae_chk >/dev/null 2>&1; then fail "the check's function was left behind"; fi
+    if type __data_heredoc_chk >/dev/null 2>&1; then fail "the check's function was left behind"; fi
 }
 
 test_body_bad_arguments() {
@@ -435,11 +435,11 @@ perf_body() {
 EOF
 }
 
-# The body form adds one subshell a call (the syntax check, about 900 us where it forks: bash, zsh, dash;
-# ksh93 does not fork for it) and an eval an element.  Not measured yet: the host was busy when it was
-# written.  The budget is provisional, about 4 times an estimated 2 ms; set it from figures taken on an
-# idle host (test/run.sh -v data.array.each).
+# The body form adds one subshell a call (the syntax check; ksh93 does not fork for it) and an eval an
+# element.  One call over 10 elements costs 1605 us in bash 5.3, 1725 in bash 3.2, 1292 in zsh, 1064 in
+# dash and 474 in ksh93 (measured): about 450 to 850 us more than FUNC, most of it the subshell.  The
+# budget is about 4 times the slowest.
 test_perf_body() {
     data.array.global P a b c d e f g h i j
-    assert_perf 8000 50 'perf_body' 'each body over 10 elements'
+    assert_perf 7000 50 'perf_body' 'each body over 10 elements'
 }

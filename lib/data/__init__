@@ -1,9 +1,10 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-# Data containers and byte values.
+# Data containers and byte values, and data.heredoc (a here-document into a variable).
 shlibs.import data.array
 shlibs.import data.map
 shlibs.import data.list
 shlibs.import data.bytes
+shlibs.import data.heredoc
 # data.float is deprecated, under lib/deprecated, and is no longer imported with data
 shlibs.import data.sequence
