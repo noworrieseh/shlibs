@@ -6,58 +6,62 @@
 # command: version text, reading the usage from stdin, and the code it emits.  Run it as cmd.docopts,
 # or through a link named docopts to the shlibs script (ln -s .../shlibs docopts).
 #
-# The help text is the usage block below; docopt.read -m cmd.docopts extracts it (from "# Usage:" to the
-# first empty line), so it must stay one unbroken block of comment lines.  It is also the usage
-# this command's own options are parsed with (options-first, so the ':'
-# ends them), so docopt's rules for help text apply to it: a line whose first non-blank is -
-# describes an option, and the words usage: and options: start sections.
+# The help is the docopts program's own, word for word: its first line (added in the code below, as
+# docopt.read starts at "# Usage:") and then the usage block that follows, which docopt.read -m cmd.docopts
+# extracts from "# Usage:" to the first empty line, so it must stay one unbroken block of comment lines.
+# The block is also the usage this command's own options are parsed with (options-first, so the ':'
+# ends them), so docopt's rules for help text apply to it: a line whose first non-blank is - describes
+# an option, and the words usage: and options: start sections.
 # Usage:
-#   docopt.bash [options] -h <msg> : [<argv>...]
-#   docopt.bash [options] [--no-declare] -A <name> -h <msg> : [<argv>...]
-#   docopt.bash [options] -G <prefix> -h <msg> : [<argv>...]
-#   docopt.bash [options] --no-mangle -h <msg> : [<argv>...]
-#
-# Description:
-#   Parse argv according to docopt Usage text. This file can also be used as a
-#   shlibs library (docopt.parse); the results are stored in the array DOCOPT.
+#   docopts [options] -h <msg> : [<argv>...]
+#   docopts [options] [--no-declare] -A <name>   -h <msg> : [<argv>...]
+#   docopts [options] -G <prefix>  -h <msg> : [<argv>...]
+#   docopts [options] --no-mangle  -h <msg> : [<argv>...]
 #
 # Options:
-#   -h <msg>, --help=<msg>   The help message in docopt format. With no message,
-#                            display this help. If - is given, read from stdin.
-#   -V <msg>, --version=<msg>
-#                            Version text. With no message, display parser version.
-#   -s <str>, --separator=<str>
-#                            Separator for help and version text read from stdin.
-#                            [default: ----]
-#   -O, --options-first      Treat all arguments after the first positional as
-#                            positional arguments.
-#   -H, --no-help            Do not handle --help and --version specially.
-#   -A <name>                Emit an associative array named <name> (bash 4+/zsh).
-#   -G <prefix>              Emit mangled global variables with this prefix.
-#   --no-mangle              Keep full names in global output (not eval-safe).
-#   --no-declare             Omit the declare -A line; use with -A.
-#   --debug                  Print parsed values and generated output.
-#
-# Library API:
-#   shlibs.import docopt
-#   docopt.parse USAGE [ARG...]
-#   local DOCOPT_OPTIONS_FIRST=1       (before docopt.parse: -O)
-#
-# Docopt syntax:
-#   The full docopt language, matched the way Python docopt matches it.
-#
-# Results:
-#   As Python docopt: options and commands are true or false, or a count when
-#   they repeat; valued options and positionals are strings, empty when not
-#   given; repeated values are arrays (KEY,# and KEY,index with -A).
-#
-# Requirements:
-#   Needs shlibs (a link to the shlibs script loads it) and runs in every shell shlibs supports.
+#   -h <msg>, --help=<msg>        The help message in docopt format.
+#                                 Without argument outputs this help.
+#                                 If - is given, read the help message from
+#                                 standard input.
+#                                 If no argument is given, print docopts's own
+#                                 help message and quit.
+#   -V <msg>, --version=<msg>     A version message.
+#                                 If - is given, read the version message from
+#                                 standard input.  If the help message is also
+#                                 read from standard input, it is read first.
+#                                 If no argument is given, print docopts's own
+#                                 version message and quit.
+#   -s <str>, --separator=<str>   The string to use to separate the help message
+#                                 from the version message when both are given
+#                                 via standard input. [default: ----]
+#   -O, --options-first           Disallow interspersing options and positional
+#                                 arguments: all arguments starting from the
+#                                 first one that does not begin with a dash will
+#                                 be treated as positional arguments.
+#   -H, --no-help                 Don't handle --help and --version specially.
+#   -A <name>                     Export the arguments as a Bash 4+ associative
+#                                 array called <name>.
+#   -G <prefix>                   Don't use associative array but output
+#                                 Bash 3.2 compatible GLOBAL variables assignment:
+#                                   <prefix>_{mangled_args}={parsed_value}
+#                                 Can be used with numeric incompatible options
+#                                 as well.  See also: --no-mangle
+#   --no-mangle                   Output parsed option not suitable for bash eval.
+#                                 Full option names are kept. Rvalue is still
+#                                 shellquoted. Extra parsing is required.
+#   --no-declare                  Don't output 'declare -A <name>', used only
+#                                 with -A argument.
+#   --debug                       Output extra parsing information for debugging.
+#                                 Output cannot be used in bash eval.
 
-shlibs.import docopt data.array data.map str.squote str.replaceall shlibs.retvar
+shlibs.import docopt data.array data.map str.squote str.replaceall str.trim shlibs.retvar
 
-# The usage text above, read once when this file is sourced.
+# The help text, read once when this file is sourced: the block above, after the line the docopts program
+# prints before its usage.
 docopt.read -m cmd.docopts __cmd_docopts_doc
+__cmd_docopts_doc="Shell interface for docopt, the CLI description language.
+
+$__cmd_docopts_doc"
 
 # __cmd_docopts_usage_error MESSAGE   docopt's usage error line on stderr; status 64
 __cmd_docopts_usage_error() {
@@ -80,33 +84,35 @@ __cmd_docopts_read_stdin() {
     shlibs.retvar "$1" "$__cdr_data"
 }
 
-# __cmd_docopts_sorted_keys   the keys of the parsed arguments (__cmd_docopts_res) in a fixed order, in the
-# array __cmd_docopts_keys, so the code we print does not depend on how the shell lists a map: plain keys
-# (including list elements KEY,N) first, then the list lengths (KEY,#), each in byte order.  Built from
-# the names array, not data.map.keys, so the order is fixed; the lists are data.array.* arrays, so
-# data.array.sort works the same in every shell.
+# __cmd_docopts_sorted_keys   the keys of the parsed arguments (__cmd_docopts_res) in the order the docopts
+# program prints them, in the array __cmd_docopts_keys, so the code we print does not depend on how the shell lists a
+# map: the names in byte order (an uppercase letter before a lowercase one) and, where a name is a list, its
+# elements KEY,N and then its length KEY,# right there.  Built from the names array, not data.map.keys, so
+# the order is fixed; the names are sorted by data.array.sort, which works the same in every shell.
 __cmd_docopts_sorted_keys() {
-    local __cds_name __cds_type __cds_it __cds_i __cds_j __cds_count
-    data.array.clear __cmd_docopts_plain __cmd_docopts_counts
-    data.array.iter __cmd_docopts_res_NAMES __cds_it
-    while data.array.next __cds_it __cds_i __cds_name; do
+    local __cds_name __cds_type __cds_i __cds_j __cds_count __cds_n
+    data.array.clear __cmd_docopts_plain
+    data.array.concat __cmd_docopts_plain __cmd_docopts_res_NAMES
+    data.array.sort __cmd_docopts_plain
+    data.array.clear __cmd_docopts_keys
+    data.array.length __cmd_docopts_plain __cds_n
+    __cds_i=0
+    while [ "$__cds_i" -lt "$__cds_n" ]; do
+        data.array.get __cmd_docopts_plain "$__cds_i" __cds_name
         data.map.get __cmd_docopts_res_TYPE "$__cds_name" __cds_type
         if [ "$__cds_type" = list ]; then
             data.map.get __cmd_docopts_res "$__cds_name,#" __cds_count
             __cds_j=0
             while [ "$__cds_j" -lt "$__cds_count" ]; do
-                data.array.append __cmd_docopts_plain "$__cds_name,$__cds_j"
+                data.array.append __cmd_docopts_keys "$__cds_name,$__cds_j"
                 __cds_j=$((__cds_j + 1))
             done
-            data.array.append __cmd_docopts_counts "$__cds_name,#"
+            data.array.append __cmd_docopts_keys "$__cds_name,#"
         else
-            data.array.append __cmd_docopts_plain "$__cds_name"
+            data.array.append __cmd_docopts_keys "$__cds_name"
         fi
+        __cds_i=$((__cds_i + 1))
     done
-    data.array.sort __cmd_docopts_plain
-    data.array.sort __cmd_docopts_counts
-    data.array.clear __cmd_docopts_keys
-    data.array.concat __cmd_docopts_keys __cmd_docopts_plain __cmd_docopts_counts
 }
 
 # __cmd_docopts_kind KEY OUTVAR   what KEY of the parsed arguments holds: its type (bool, int, str, none),
@@ -140,6 +146,7 @@ __cmd_docopts_mangle() {
             __cdm_result=${__cdm_result%>}
             ;;
         -[!-]) __cdm_result=${__cdm_key#-} ;;
+        --) __cdm_result=$__cdm_key ;;
         --*) __cdm_result=${__cdm_key#--} ;;
         *) __cdm_result=$__cdm_key ;;
     esac
@@ -179,10 +186,13 @@ __cmd_docopts_emit_assoc() {
     done
 }
 
-# __cmd_docopts_emit_globals PREFIX NOMANGLE   print the code that sets one variable per result
+# __cmd_docopts_emit_globals PREFIX NOMANGLE   print the code that sets one variable per result.  Nothing is
+# printed unless every name is good (a variable name, and no two keys with the same one), so a caller that
+# evals the output never runs a part of it.
 __cmd_docopts_emit_globals() {
     local __cdg_prefix=$1 __cdg_nomangle=$2 __cdg_key __cdg_base __cdg_value __cdg_name __cdg_qvalue
-    local __cdg_count __cdg_i __cdg_elem __cdg_kind __cdg_s __cdg_ns __cdg_used=' '
+    local __cdg_count __cdg_i __cdg_elem __cdg_kind __cdg_s __cdg_ns __cdg_used=' ' __cdg_out='' __cdg_nl='
+'
     __cmd_docopts_sorted_keys
     data.array.length __cmd_docopts_keys __cdg_ns
     __cdg_s=0
@@ -210,22 +220,26 @@ __cmd_docopts_emit_globals() {
                 # declared (data.array.local NAME) is filled, otherwise it is made global first, as
                 # NAME=value makes a scalar global.  data.array.fill then replaces it in every shell, so the
                 # output can be eval'd more than once, in dash as well as bash and zsh.
-                printf 'data.array.isarray %s || data.array.global %s; data.array.fill %s' "$__cdg_name" "$__cdg_name" "$__cdg_name"
+                __cdg_out=$__cdg_out"data.array.isarray $__cdg_name || data.array.global $__cdg_name; data.array.fill $__cdg_name"
                 __cdg_i=0
                 while [ "$__cdg_i" -lt "$__cdg_count" ]; do
                     data.map.get __cmd_docopts_res "$__cdg_base,$__cdg_i" __cdg_elem
                     str.squote "$__cdg_elem" __cdg_qvalue
-                    printf ' %s' "$__cdg_qvalue"
+                    __cdg_out=$__cdg_out" $__cdg_qvalue"
                     __cdg_i=$((__cdg_i + 1))
                 done
-                printf '\n'
+                __cdg_out=$__cdg_out$__cdg_nl
                 ;;
-            bool|int) printf '%s=%s\n' "$__cdg_name" "$__cdg_value" ;;
-            none) printf '%s=\n' "$__cdg_name" ;;
-            *) str.squote "$__cdg_value" __cdg_qvalue; printf '%s=%s\n' "$__cdg_name" "$__cdg_qvalue" ;;
+            bool|int) __cdg_out=$__cdg_out${__cdg_name}=$__cdg_value$__cdg_nl ;;
+            none) __cdg_out=$__cdg_out${__cdg_name}=$__cdg_nl ;;
+            *)
+                str.squote "$__cdg_value" __cdg_qvalue
+                __cdg_out=$__cdg_out${__cdg_name}=$__cdg_qvalue$__cdg_nl
+                ;;
         esac
         __cdg_s=$((__cdg_s + 1))
     done
+    printf '%s' "$__cdg_out"
 }
 
 # __cmd_docopts_quote_arg VALUE   data.array.each calls it for each word docopt gave for <argv>: VALUE,
@@ -233,6 +247,98 @@ __cmd_docopts_emit_globals() {
 __cmd_docopts_quote_arg() {
     str.squote "$1" __cmd_docopts_q
     __cmd_docopts_argv=$__cmd_docopts_argv" $__cmd_docopts_q"
+}
+
+# __cmd_docopts_version   the text of -V without a message.  It has the layout of the docopts program's: a
+# line for the program, one for its build, then who wrote it and under which license.  The two lines that describe
+# the Go program's build (its commit, its Go version) describe this one here.
+__cmd_docopts_version() {
+    printf '%s\n' 'cmd.docopts shlibs v0.1.0'
+}
+
+# __cmd_docopts_join ARRAY OUTVAR   the elements of ARRAY, one space apart, between [ and ]: a list as the
+# docopts program shows it with --debug
+__cmd_docopts_join() {
+    local __cdj_n __cdj_i=0 __cdj_e __cdj_s=''
+    data.array.length "$1" __cdj_n
+    while [ "$__cdj_i" -lt "$__cdj_n" ]; do
+        data.array.get "$1" "$__cdj_i" __cdj_e
+        if [ "$__cdj_i" -eq 0 ]; then __cdj_s=$__cdj_e; else __cdj_s=$__cdj_s' '$__cdj_e; fi
+        __cdj_i=$((__cdj_i + 1))
+    done
+    shlibs.retvar "$2" "[$__cdj_s]"
+}
+
+# __cmd_docopts_debug_row KEY VALUE   one line of --debug's output: KEY right-aligned in 20 columns, ' : ', VALUE
+__cmd_docopts_debug_row() {
+    printf '%20s : %s\n' "$1" "$2"
+}
+
+# __cmd_docopts_debug_flag N KEY   a row for KEY that is true when the flag N is set and false when it is not
+__cmd_docopts_debug_flag() {
+    if [ "$1" -ne 0 ]; then __cmd_docopts_debug_row "$2" true; else __cmd_docopts_debug_row "$2" false; fi
+}
+
+# __cmd_docopts_debug_options   the first part of --debug's output, as the docopts program prints it before it
+# parses the arguments: its own options (sorted as bytes; <nil> for one not given), the arguments to parse, the
+# help text it has now (doc, without the white space around it, as the program shows it; the --help row is as
+# given), and the version text (bash_version, as the program names it).  It reads
+# __cdx_* of __cmd_docopts_main, which calls it.
+__cmd_docopts_debug_options() {
+    local __cdd_x __cdd_doc
+    printf '################## golang ##################\n'
+    __cmd_docopts_debug_flag 1 --debug
+    __cmd_docopts_debug_row --help "$__cdx_helparg"
+    __cmd_docopts_debug_flag "$__cdx_nodeclare" --no-declare
+    __cmd_docopts_debug_flag "$__cdx_nohelp" --no-help
+    __cmd_docopts_debug_flag "$__cdx_nomangle" --no-mangle
+    __cmd_docopts_debug_flag "$__cdx_optionsfirst" --options-first
+    __cmd_docopts_debug_row --separator "$__cdx_separator"
+    if [ "$__cdx_versionnil" -ne 0 ]; then __cdd_x='<nil>'; else __cdd_x=$__cdx_versionarg; fi
+    __cmd_docopts_debug_row --version "$__cdd_x"
+    if [ "$__cdx_assocnil" -ne 0 ]; then __cdd_x='<nil>'; else __cdd_x=$__cdx_assoc; fi
+    __cmd_docopts_debug_row -A "$__cdd_x"
+    if [ "$__cdx_prefixnil" -ne 0 ]; then __cdd_x='<nil>'; else __cdd_x=$__cdx_prefix; fi
+    __cmd_docopts_debug_row -G "$__cdd_x"
+    __cmd_docopts_debug_row : true
+    __cmd_docopts_debug_row '<argv>' "$__cdx_argvshow"
+    str.trim "$__cdx_help" __cdd_doc
+    __cmd_docopts_debug_row doc "$__cdd_doc"
+    __cmd_docopts_debug_row bash_version "$__cdx_version"
+}
+
+# __cmd_docopts_debug_results   the second part of --debug's output: the parsed arguments (__cmd_docopts_res), by
+# key in byte order, a list as [a b c] and a value that is not set as <nil>, then a line of dashes; the code follows
+__cmd_docopts_debug_results() {
+    local __cdb_name __cdb_type __cdb_value __cdb_elem __cdb_n __cdb_i __cdb_j __cdb_count
+    printf '################## bash ##################\n'
+    data.array.clear __cmd_docopts_plain
+    data.array.concat __cmd_docopts_plain __cmd_docopts_res_NAMES
+    data.array.sort __cmd_docopts_plain
+    data.array.length __cmd_docopts_plain __cdb_n
+    __cdb_i=0
+    while [ "$__cdb_i" -lt "$__cdb_n" ]; do
+        data.array.get __cmd_docopts_plain "$__cdb_i" __cdb_name
+        data.map.get __cmd_docopts_res_TYPE "$__cdb_name" __cdb_type
+        case $__cdb_type in
+            list)
+                data.map.get __cmd_docopts_res "$__cdb_name,#" __cdb_count
+                __cdb_value=''
+                __cdb_j=0
+                while [ "$__cdb_j" -lt "$__cdb_count" ]; do
+                    data.map.get __cmd_docopts_res "$__cdb_name,$__cdb_j" __cdb_elem
+                    if [ "$__cdb_j" -eq 0 ]; then __cdb_value=$__cdb_elem; else __cdb_value=$__cdb_value' '$__cdb_elem; fi
+                    __cdb_j=$((__cdb_j + 1))
+                done
+                __cdb_value="[$__cdb_value]"
+                ;;
+            none) __cdb_value='<nil>' ;;
+            *) data.map.get __cmd_docopts_res "$__cdb_name" __cdb_value ;;
+        esac
+        __cmd_docopts_debug_row "$__cdb_name" "$__cdb_value"
+        __cdb_i=$((__cdb_i + 1))
+    done
+    printf '%s\n' '----------------------------------------'
 }
 
 # This command's own options are docopt's too: docopt.parse reads them against the usage block at the top of
@@ -244,8 +350,10 @@ __cmd_docopts_quote_arg() {
 __cmd_docopts_main() {
     local __cdx_help='' __cdx_version='' __cdx_separator='' __cdx_assoc='' __cdx_prefix=''
     local __cdx_nodeclare=0 __cdx_nomangle=0 __cdx_nohelp=0 __cdx_optionsfirst=0 __cdx_debug=0
-    local __cdx_input __cdx_rest __cdx_key __cdx_qvalue __cdx_dvalue __cdx_i __cdx_n __cdx_v __cdx_type __cdx_cursor
-    local __cdx_parserversion=unknown
+    local __cdx_input __cdx_rest __cdx_key __cdx_qvalue __cdx_v __cdx_type __cdx_cursor
+    local __cdx_helparg='' __cdx_versionarg='' __cdx_versionnil=1 __cdx_assocnil=1 __cdx_prefixnil=1
+    local __cdx_argvshow='[]' __cdx_nl='
+'
     # docopts' rules, whatever the caller's docopt.repeat is (it may come from the environment).  The
     # DOCOPT_* settings are for this command's own parse now, and set again below for the arguments' parse
     local SHLIBS_CFG_docopt_repeat=error
@@ -259,7 +367,7 @@ __cmd_docopts_main() {
     if [ "$#" -eq 1 ]; then
         case $1 in
             -h|--help) printf '%s\n' "$__cmd_docopts_doc"; return 0 ;;
-            -V|--version) printf 'docopt.bash %s\n' "$__cdx_parserversion"; return 0 ;;
+            -V|--version) __cmd_docopts_version; return 0 ;;
         esac
     fi
     docopt.parse --var __cmd_docopts_opts "$__cmd_docopts_doc" "$@" || return $?
@@ -271,20 +379,26 @@ __cmd_docopts_main() {
         [ "$__cdx_type" != str ] || data.array.get __cmd_docopts_vals 0 __cdx_v
         case $__cdx_key in
             --help) __cdx_help=$__cdx_v ;;
-            --version) __cdx_version=$__cdx_v ;;
+            --version) __cdx_version=$__cdx_v; [ "$__cdx_type" = none ] || __cdx_versionnil=0 ;;
             --separator) __cdx_separator=$__cdx_v ;;
             --options-first) __cdx_optionsfirst=1 ;;
             --no-help) __cdx_nohelp=1 ;;
             --no-declare) __cdx_nodeclare=1 ;;
             --no-mangle) __cdx_nomangle=1 ;;
             --debug) __cdx_debug=1 ;;
-            -A) __cdx_assoc=$__cdx_v ;;
-            -G) __cdx_prefix=$__cdx_v ;;
-            '<argv>') data.array.each __cmd_docopts_vals __cmd_docopts_quote_arg ;;
+            -A) __cdx_assoc=$__cdx_v; [ "$__cdx_type" = none ] || __cdx_assocnil=0 ;;
+            -G) __cdx_prefix=$__cdx_v; [ "$__cdx_type" = none ] || __cdx_prefixnil=0 ;;
+            '<argv>')
+                data.array.each __cmd_docopts_vals __cmd_docopts_quote_arg
+                __cmd_docopts_join __cmd_docopts_vals __cdx_argvshow
+                ;;
         esac
     done
     # the arguments to parse become this function's own "$@"
     eval "set -- $__cmd_docopts_argv"
+    # as given: - is not yet the text it stands for (--debug shows both)
+    __cdx_helparg=$__cdx_help
+    __cdx_versionarg=$__cdx_version
     [ -n "$__cdx_help" ] || { printf '%s\n' "$__cmd_docopts_doc"; return 0; }
 
     if [ "$__cdx_help" = - ] && [ "$__cdx_version" = - ]; then
@@ -299,12 +413,17 @@ __cmd_docopts_main() {
         case $__cdx_rest in
             *"$__cdx_separator"*) __cmd_docopts_usage_error 'too many help/version sections on stdin'; return 64 ;;
         esac
+        # the newline before the separator and the one after it belong to neither text
+        case $__cdx_help in *"$__cdx_nl") __cdx_help=${__cdx_help%?} ;; esac
+        case $__cdx_rest in "$__cdx_nl"*) __cdx_rest=${__cdx_rest#?} ;; esac
         __cdx_version=$__cdx_rest
     elif [ "$__cdx_help" = - ] || [ "$__cdx_version" = - ]; then
         __cmd_docopts_read_stdin __cdx_input
         if [ "$__cdx_help" = - ]; then __cdx_help=$__cdx_input; fi
         if [ "$__cdx_version" = - ]; then __cdx_version=$__cdx_input; fi
     fi
+    # --debug's first part is printed before the arguments are parsed, so a usage error comes after it
+    if [ "$__cdx_debug" -ne 0 ]; then __cmd_docopts_debug_options; fi
 
     DOCOPT_NO_HELP=$__cdx_nohelp
     DOCOPT_VERSION=$__cdx_version
@@ -325,18 +444,7 @@ __cmd_docopts_main() {
         printf 'echo %s\nexit 0\n' "$__cdx_qvalue"
         return 0
     fi
-    if [ "$__cdx_debug" -ne 0 ]; then
-        printf 'docopt.bash debug: parsed arguments\n'
-        __cmd_docopts_sorted_keys
-        data.array.length __cmd_docopts_keys __cdx_n
-        __cdx_i=0
-        while [ "$__cdx_i" -lt "$__cdx_n" ]; do
-            data.array.get __cmd_docopts_keys "$__cdx_i" __cdx_key
-            data.map.get __cmd_docopts_res "$__cdx_key" __cdx_dvalue
-            printf '  %s = %s\n' "$__cdx_key" "$__cdx_dvalue"
-            __cdx_i=$((__cdx_i + 1))
-        done
-    fi
+    if [ "$__cdx_debug" -ne 0 ]; then __cmd_docopts_debug_results; fi
     if [ -n "$__cdx_assoc" ]; then
         __cmd_docopts_emit_assoc "$__cdx_assoc" "$__cdx_nodeclare"
     else
@@ -351,12 +459,12 @@ __cmd_docopts_main() {
 __cmd_docopts() {
     local __cmd_docopts_argv='' __cmd_docopts_q __cmd_docopts_rc
     data.array.local __cmd_docopts_opts_NAMES __cmd_docopts_res_NAMES __cmd_docopts_vals
-    data.array.local __cmd_docopts_plain __cmd_docopts_counts __cmd_docopts_keys
+    data.array.local __cmd_docopts_plain __cmd_docopts_keys
     data.map.local __cmd_docopts_opts __cmd_docopts_opts_TYPE     # docopt.parse --var: this command's own options
     data.map.local __cmd_docopts_res __cmd_docopts_res_TYPE       # docopt.parse --var: the arguments' results
     __cmd_docopts_main "$@"
     __cmd_docopts_rc=$?
     data.map.undeclare __cmd_docopts_opts __cmd_docopts_opts_TYPE __cmd_docopts_res __cmd_docopts_res_TYPE 2>/dev/null
-    data.array.undeclare __cmd_docopts_opts_NAMES __cmd_docopts_res_NAMES __cmd_docopts_vals __cmd_docopts_plain __cmd_docopts_counts __cmd_docopts_keys 2>/dev/null
+    data.array.undeclare __cmd_docopts_opts_NAMES __cmd_docopts_res_NAMES __cmd_docopts_vals __cmd_docopts_plain __cmd_docopts_keys 2>/dev/null
     return "$__cmd_docopts_rc"
 }

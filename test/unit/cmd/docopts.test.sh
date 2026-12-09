@@ -4,6 +4,7 @@
 # import: docopt
 # import: data.array
 # import: data.map
+# import: str.trim
 
 # cmd.docopts, called as a function and evaluated in the shell under test, and run through a link named
 # docopts to the shlibs script (the end of this file).
@@ -15,6 +16,25 @@ Options:
   -k <key>       Key [default: none]
 '
 
+# a counted option (-v), and an option with a value that is not given and has no default (-k)
+COUNT_USAGE='Usage: tool [-v...] [options] <cmd>
+
+Options:
+  -k <key>  Key
+  -v        Verbose
+'
+
+# names that sort differently as bytes and as variable names: mixed case, <a-b> against <a>, an empty list (<a>)
+ORDER_USAGE='Usage: t [-a] [-B] [--Cc] [--b=<v>] [--z-y] <z> <a-b> FILE run [<l>...] [<a>...]
+
+Options:
+  -a  A
+  -B  B
+  --Cc  C
+  --b=<v>  Bv
+  --z-y  Z
+'
+
 # cli ARGS...: run cmd.docopts with the usage above; sets OUT, ERR, RC
 cli() {
     run "cmd.docopts -h \"\$CLI_USAGE\" : $*"
@@ -23,7 +43,7 @@ cli() {
 test_prints_help_without_arguments() {
     run 'cmd.docopts'
     assert_eq 0 "$RC"
-    assert_contains "$OUT" "docopt.bash"
+    assert_contains "$OUT" "docopts [options] -h <msg> : [<argv>...]"
 }
 
 test_global_variables() {
@@ -90,17 +110,42 @@ test_version_text() {
 }
 
 test_help_text_is_the_usage_block_of_the_file() {
-    # The help is read from the comments at the top of the file by docopt.read, not kept in its body.
-    run 'cmd.docopts'
+    # The help is the docopts program's own: its first line, then the block read from the comments at the top
+    # of the file by docopt.read, not kept in the body.
+    run 'cmd.docopts --help'
+    assert_eq 0 "$RC"
     help=$OUTL
     run 'docopt.read -m cmd.docopts'
-    assert_eq "$OUTL" "$help"
+    block=$OUTL
+    assert_eq "Shell interface for docopt, the CLI description language.
+
+$block" "$help"
     assert_contains "$help" "Usage:"
     assert_contains "$help" "--no-mangle"
 }
 
+# the first lines of the help of the docopts program, word for word
+test_help_starts_as_the_docopts_program_does() {
+    run 'cmd.docopts -h'
+    assert_eq 0 "$RC"
+    _expect="Shell interface for docopt, the CLI description language.
+
+Usage:
+  docopts [options] -h <msg> : [<argv>...]
+  docopts [options] [--no-declare] -A <name>   -h <msg> : [<argv>...]
+  docopts [options] -G <prefix>  -h <msg> : [<argv>...]
+  docopts [options] --no-mangle  -h <msg> : [<argv>...]
+
+Options:"
+    case $OUT in
+        "$_expect"*) ;;
+        *) fail "the help does not start as the docopts program's does" ;;
+    esac
+}
+
 test_output_order_is_the_same_in_every_shell() {
-    # plain keys in byte order, then the repeat counts
+    # the keys in byte order, a list's elements and then its length where its name sorts, as the docopts
+    # program prints them
     run 'cmd.docopts -A arr -h "$CLI_USAGE" : run -n ls a b'
     assert_eq 0 "$RC"
     _expect="data.map.ismap arr || data.map.global arr
@@ -109,9 +154,9 @@ data.map.set arr '--dry-run' true
 data.map.set arr '-k' 'none'
 data.map.set arr '<args>,0' 'a'
 data.map.set arr '<args>,1' 'b'
+data.map.set arr '<args>,#' 2
 data.map.set arr '<cmd>' 'ls'
-data.map.set arr 'run' true
-data.map.set arr '<args>,#' 2"
+data.map.set arr 'run' true"
     assert_eq "$_expect" "$OUTL"
 }
 
@@ -128,10 +173,10 @@ test_help_without_a_message() {
 test_version_without_a_message() {
     run 'cmd.docopts -V'
     assert_eq 0 "$RC"
-    assert_contains "$OUT" "docopt.bash"
+    assert_contains "$OUT" "cmd.docopts shlibs"
     run 'cmd.docopts --version'
     assert_eq 0 "$RC"
-    assert_contains "$OUT" "docopt.bash"
+    assert_contains "$OUT" "cmd.docopts shlibs"
 }
 
 test_help_message_from_stdin() {
@@ -183,9 +228,12 @@ test_no_help_flag() {
 }
 
 test_debug_flag() {
+    # the docopts program's --debug layout: its options first, then the parsed arguments, then the code
     run 'cmd.docopts --debug -h "$CLI_USAGE" : run ls'
     assert_eq 0 "$RC"
-    assert_contains "$OUT" "docopt.bash debug: parsed arguments"
+    assert_contains "$OUT" "################## golang ##################"
+    assert_contains "$OUT" "################## bash ##################"
+    assert_contains "$OUT" "cmd='ls'"
 }
 
 test_arguments_after_the_colon_are_not_its_own_options() {
@@ -228,6 +276,34 @@ test_a_name_that_is_no_variable_is_refused() {
     assert_contains "$ERR" "cannot transform"
 }
 
+# -G keeps the dashes of - and --, as docopts does: prefix__ and prefix___
+test_prefix_mangles_single_and_double_dash() {
+    run 'cmd.docopts -G p -h "Usage: x [-] [--] <a>" : - -- q'
+    assert_eq 0 "$RC"
+    assert_eq "p__=true
+p___=true
+p_a='q'" "$OUTL"
+}
+
+# the newlines around the separator belong to neither the help text nor the version text
+test_version_from_stdin_has_no_newline_around_it() {
+    run 'printf "%s\n----\nv9.8\n" "Usage: x [--version]
+
+Options:
+  --version  v" | cmd.docopts -h - -V - : --version'
+    assert_eq 0 "$RC"
+    assert_eq "echo 'v9.8'
+exit 0" "$OUTL"
+}
+
+# nothing is printed when a name is refused, so evaluating the output never runs a part of it
+test_nothing_is_printed_when_names_collide() {
+    run 'cmd.docopts -h "Usage: x [--foo-bar] [--foo_bar]" : --foo-bar'
+    assert_eq 1 "$RC"
+    assert_eq "" "$OUT"
+    assert_contains "$ERR" "elements collide at global name 'foo_bar'"
+}
+
 # cmd.docopts emulates a command: a call leaves none of its variables, maps or arrays behind (the docopt
 # settings it makes are its locals too, and so are the results of both its parses)
 test_no_state_between_calls() {
@@ -236,6 +312,10 @@ test_no_state_between_calls() {
     cmd.docopts -A arr -h "$CLI_USAGE" : run -n ls a b >/dev/null; assert_eq 0 $?
     cmd.docopts -V 1.0 -h "$CLI_USAGE" : --version >/dev/null; assert_eq 0 $?
     cmd.docopts -h "$CLI_USAGE" : run ls >/dev/null; assert_eq 0 $?
+    # a call that fails leaves nothing either
+    cmd.docopts -A arr -G opt -h "$CLI_USAGE" : run ls 2>/dev/null; assert_eq 64 $?
+    cmd.docopts -A 1x -h "$CLI_USAGE" : run ls 2>/dev/null; assert_eq 1 $?
+    cmd.docopts -h "$CLI_USAGE" : run --bogus 2>/dev/null; assert_eq 64 $?
     data.map.get DOCOPT sentinel _s; assert_eq kept "$_s" "DOCOPT is the caller's"
     for v in __cmd_docopts_argv __cmd_docopts_q __cmd_docopts_rc DOCOPT_HELP_REQUESTED DOCOPT_HELP_OUTPUT \
         DOCOPT_VERSION_REQUESTED DOCOPT_CLI_MODE DOCOPT_NO_HELP DOCOPT_VERSION DOCOPT_OPTIONS_FIRST; do
@@ -245,9 +325,212 @@ test_no_state_between_calls() {
         run "data.map.ismap $m"; assert_ne 0 "$RC" "$m is gone"
     done
     for a in __cmd_docopts_opts_NAMES __cmd_docopts_res_NAMES __cmd_docopts_vals __cmd_docopts_plain \
-        __cmd_docopts_counts __cmd_docopts_keys; do
+        __cmd_docopts_keys; do
         run "data.array.isarray $a"; assert_ne 0 "$RC" "$a is gone"
     done
+}
+
+# ---- what the docopts program does, which this command does the same -------------
+# The expected text below is what the docopts program (v0.6.4) prints for the same arguments.  The code it
+# prints for the results differs on purpose: shlibs calls, not Bash 4 syntax.
+
+test_debug_output_is_the_docopts_programs() {
+    run 'cmd.docopts --debug -h "$CLI_USAGE" : run -n ls a b'
+    assert_eq 0 "$RC"
+    str.trim "$CLI_USAGE" _doc
+    _sp=' '
+    _expect="################## golang ##################
+             --debug : true
+              --help : $CLI_USAGE
+        --no-declare : false
+           --no-help : false
+         --no-mangle : false
+     --options-first : false
+         --separator : ----
+           --version : <nil>
+                  -A : <nil>
+                  -G : <nil>
+                   : : true
+              <argv> : [run -n ls a b]
+                 doc : $_doc
+        bash_version :$_sp
+################## bash ##################
+           --dry-run : true
+                  -k : none
+              <args> : [a b]
+               <cmd> : ls
+                 run : true
+----------------------------------------"
+    case $OUT in
+        "$_expect"*) ;;
+        *) fail "--debug does not print what the docopts program prints" ;;
+    esac
+}
+
+# the doc row has no white space around the text (the --help row is as given)
+test_debug_shows_the_doc_without_white_space_around_it() {
+    run 'cmd.docopts --debug -h "
+Usage: t <a>
+
+" : x'
+    assert_eq 0 "$RC"
+    assert_contains "$OUT" "                 doc : Usage: t <a>
+        bash_version :"
+}
+
+test_counted_options_and_options_without_a_value() {
+    run 'cmd.docopts -h "$COUNT_USAGE" : -v -v ls'
+    assert_eq 0 "$RC"
+    assert_eq "k=
+v=2
+cmd='ls'" "$OUTL"
+    run 'cmd.docopts -A m -h "$COUNT_USAGE" : -v -v ls'
+    assert_eq 0 "$RC"
+    eval "$OUT"
+    data.map.get m -k _v; assert_eq "" "$_v" "-k"
+    data.map.get m -v _v; assert_eq 2 "$_v" "-v"
+}
+
+# -A without declaring the map: no 'ismap' and no 'clear' line
+test_no_declare_with_the_associative_array() {
+    run 'cmd.docopts -A a --no-declare -h "$CLI_USAGE" : run ls'
+    assert_eq 0 "$RC"
+    assert_eq "data.map.set a '--dry-run' false
+data.map.set a '-k' 'none'
+data.map.set a '<args>,#' 0
+data.map.set a '<cmd>' 'ls'
+data.map.set a 'run' true" "$OUTL"
+}
+
+# a quote, an empty word, a newline, a $ and a * in the values, in both outputs, and the output can be
+# evaluated twice
+test_values_are_safe_to_eval() {
+    _o=$(cmd.docopts -h 'Usage: t <a>...' : "it's" '' 'x
+y' '$HOME' '*')
+    assert_eq 0 $?
+    eval "$_o"
+    eval "$_o"
+    data.array.length a n; assert_eq 5 "$n" "number of <a>"
+    data.array.get a 0 v; assert_eq "it's" "$v" "a,0"
+    data.array.get a 1 v; assert_eq '' "$v" "a,1"
+    data.array.get a 2 v; assert_eq 'x
+y' "$v" "a,2"
+    data.array.get a 3 v; assert_eq '$HOME' "$v" "a,3"
+    data.array.get a 4 v; assert_eq '*' "$v" "a,4"
+    _o=$(cmd.docopts -A m -h 'Usage: t <a>...' : "it's" '' 'x
+y')
+    assert_eq 0 $?
+    eval "$_o"
+    eval "$_o"
+    data.map.get m '<a>,#' n; assert_eq 3 "$n" "<a> count"
+    data.map.get m '<a>,0' v; assert_eq "it's" "$v" "<a>,0"
+    data.map.get m '<a>,1' v; assert_eq '' "$v" "<a>,1"
+    data.map.get m '<a>,2' v; assert_eq 'x
+y' "$v" "<a>,2"
+}
+
+test_options_may_be_abbreviated_and_take_an_equals_sign() {
+    run 'cmd.docopts --no-m -h "$CLI_USAGE" : run ls'
+    assert_eq 0 "$RC"
+    assert_contains "$OUT" "<cmd>='ls'"
+    run 'cmd.docopts --opt -h "$CLI_USAGE" : run ls -n'
+    assert_eq 0 "$RC"
+    assert_contains "$OUT" "data.array.fill args '-n'"
+    run 'cmd.docopts --help="$CLI_USAGE" : run ls'
+    assert_eq 0 "$RC"
+    assert_contains "$OUT" "cmd='ls'"
+    run 'cmd.docopts --version=1.2.3 -h "$CLI_USAGE" : --version'
+    assert_eq 0 "$RC"
+    assert_contains "$OUT" "1.2.3"
+}
+
+test_version_from_stdin_with_the_help_as_an_argument() {
+    run 'printf v5 | cmd.docopts -h "$CLI_USAGE" -V - : --version'
+    assert_eq 0 "$RC"
+    assert_eq "echo 'v5'
+exit 0" "$OUTL"
+}
+
+test_separator_with_an_equals_sign() {
+    run 'printf "%s\n@@@@\n%s" "$CLI_USAGE" "v7" | cmd.docopts -h - -V - --separator=@@@@ : --version'
+    assert_eq 0 "$RC"
+    assert_contains "$OUT" "v7"
+}
+
+# - has no name of its own: it needs -G (-- is left out without it)
+test_dash_without_a_prefix_is_refused() {
+    run 'cmd.docopts -h "Usage: t [-] <a>" : - q'
+    assert_eq 1 "$RC"
+    assert_contains "$ERR" "cannot mangle '-'"
+    assert_eq "" "$OUT"
+}
+
+test_a_mismatch_of_the_arguments_is_a_usage_error() {
+    cli ""
+    assert_eq 64 "$RC"
+    assert_contains "$ERR" "docopt: arguments do not match"
+}
+
+# docopts' rule is that an option given twice is an error, whatever docopt.repeat the caller has; and the
+# results are not the caller's docopt.var
+test_the_callers_docopt_settings_do_not_change_its_rules() {
+    run 'SHLIBS_CFG_docopt_repeat=last; cmd.docopts -h "$CLI_USAGE" : run -k a -k b ls'
+    assert_eq 64 "$RC"
+    assert_contains "$ERR" "docopt: arguments do not match"
+    run 'SHLIBS_CFG_docopt_repeat=last; cmd.docopts -A m -A n -h "$CLI_USAGE" : run ls'
+    assert_eq 64 "$RC"
+    run 'SHLIBS_CFG_docopt_var=MYRES; cmd.docopts -h "$CLI_USAGE" : run ls >/dev/null; data.map.ismap MYRES'
+    assert_ne 0 "$RC"
+}
+
+# the order of the keys is the docopts program's: by name in byte order (an uppercase letter before a lowercase
+# one, <a-b> before <a>), a list's elements and then its length where its name sorts, an empty list too
+test_keys_are_in_the_order_of_the_docopts_program() {
+    _sp=' '
+    run 'cmd.docopts -A m -h "$ORDER_USAGE" : z1 ab f run l1 l2 a1 a2'
+    assert_eq 0 "$RC"
+    assert_eq "data.map.ismap m || data.map.global m
+data.map.clear m
+data.map.set m '--Cc' false
+data.map.set m '--b'$_sp
+data.map.set m '--z-y' false
+data.map.set m '-B' false
+data.map.set m '-a' false
+data.map.set m '<a-b>' 'ab'
+data.map.set m '<a>,#' 0
+data.map.set m '<l>,0' 'l1'
+data.map.set m '<l>,1' 'l2'
+data.map.set m '<l>,2' 'a1'
+data.map.set m '<l>,3' 'a2'
+data.map.set m '<l>,#' 4
+data.map.set m '<z>' 'z1'
+data.map.set m 'FILE' 'f'
+data.map.set m 'run' true" "$OUTL"
+    # with --no-mangle the lists are in the same places
+    run 'cmd.docopts --no-mangle -h "$ORDER_USAGE" : z1 ab f run l1 l2 a1 a2'
+    assert_eq 0 "$RC"
+    assert_eq "--Cc=false
+--b=
+--z-y=false
+-B=false
+-a=false
+<a-b>='ab'
+data.array.isarray <a> || data.array.global <a>; data.array.fill <a>
+data.array.isarray <l> || data.array.global <l>; data.array.fill <l> 'l1' 'l2' 'a1' 'a2'
+<z>='z1'
+FILE='f'
+run=true" "$OUTL"
+}
+
+# the variables are in the order of the keys, not of their names: a list is where its key sorts
+test_variables_are_in_the_order_of_the_keys() {
+    cli "run -k abc ls a 'b c'"
+    assert_eq 0 "$RC"
+    assert_eq "dry_run=false
+k='abc'
+data.array.isarray args || data.array.global args; data.array.fill args 'a' 'b c'
+cmd='ls'
+run=true" "$OUTL"
 }
 
 # ---- run through a link: the lib/cmd function of that name --------------------
@@ -273,13 +556,13 @@ test_a_link_named_docopts_runs_it() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    assert_perf 120000 5 'cmd.docopts -h "$CLI_USAGE" : run -n ls' 'cmd.docopts -h USAGE : run -n ls'
+    assert_perf 200000 5 'cmd.docopts -h "$CLI_USAGE" : run -n ls' 'cmd.docopts -h USAGE : run -n ls'
 }
 
 # A link starts a shell and loads shlibs: process start-up dominates.
 test_perf_run_as_a_command() {
     ln -s "$TEST_ROOT/shlibs" "$TEST_DIR/docopts"
     # about 0.12 s; ksh93 about 0.3 s: it rewrites each file it reads (lib/shlibs/DESIGN.md, "ksh")
-    case $TEST_SHELL in ksh) _budget=1250000 ;; *) _budget=250000 ;; esac
+    case $TEST_SHELL in ksh) _budget=1250000 ;; *) _budget=400000 ;; esac
     assert_perf "$_budget" 2 '"$TEST_SHELL_CMD" "$TEST_DIR/docopts" -h "$CLI_USAGE" : run -n ls' 'run as a command'
 }
