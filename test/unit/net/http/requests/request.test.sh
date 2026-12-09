@@ -93,7 +93,7 @@ test_https_shell_engine_keeps_the_connection() {
 test_https_shell_engine_through_proxy() {
     skip_on ksh 'the shell TLS engine does not run in ksh93 yet (net.tls.available)' && return 0
     need_https && return 0
-    skip_if_busy "the proxy fixture closes a tunnel idle for 15 s, and the shell TLS engine can be slower" && return 0
+    skip_if_busy "the proxy fixture closes a tunnel idle for 120 s, and the shell TLS engine can be slower" && return 0
     rq_connect_proxy || { fail 'no CONNECT proxy fixture'; return; }
     net.http.requests.session S -E shell -C ca.pem -x "http://127.0.0.1:$RQ_PROXY_PORT"
     rq_o session S; net.http.requests.get "$(rq_s /)" O r; assert_eq 0 $?

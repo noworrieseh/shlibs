@@ -21,8 +21,9 @@ __net_tls_proxyconnect() {
     data.array.local __ntpc_a
     case $2 in *:*) __ntpc_t="[$2]:$3" ;; esac       # an IPv6 literal is bracketed in a CONNECT target
     shlibs.printf __ntpc_req 'CONNECT %s HTTP/1.1\r\nHost: %s\r\n\r\n' "$__ntpc_t" "$__ntpc_t"
-    # a connector that was refused but too slow for net.tcp.helper.open -c shows as a proxy that is gone (sh)
-    net.tcp.send "$__ntpc_fd" "$__ntpc_req" || {
+    # a connector that was refused but too slow for net.tcp.helper.open -c shows as a proxy that is gone (sh);
+    # the write ignores SIGPIPE, which would otherwise end the caller's shell when the connector has exited
+    ( trap '' PIPE; net.tcp.send "$__ntpc_fd" "$__ntpc_req" ) 2>/dev/null || {
         if net.tcp.helper.refused "$__ntpc_fd"; then TLS_ERROR="failed to connect to proxy $4"; else TLS_ERROR="failed writing CONNECT to proxy $4"; fi
         return 1
     }
