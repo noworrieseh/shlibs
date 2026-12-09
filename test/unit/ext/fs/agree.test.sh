@@ -46,6 +46,10 @@ _tree() {
 }
 
 _fresh() {
+    # a case can leave a directory of mode 0 behind (mkdir -m 0), which the rm of some systems (macOS 15) cannot enter.
+    # Out of w first: ksh93 skips a cd to the directory $PWD already names, so it would stay in the deleted one.
+    cd "$TEST_DIR" || return 1
+    chmod -R u+rwx "$TEST_DIR/w" 2>/dev/null
     rm -rf "$TEST_DIR/w"; mkdir -p "$TEST_DIR/w/d/e" "$TEST_DIR/w/empty"; cd "$TEST_DIR/w" || return 1
     printf 'one' > a; printf 'two' > d/b; printf 'three' > d/e/c; chmod 640 a; ln -s a lnk; ln -s nowhere dangling
 }
@@ -89,6 +93,7 @@ test_copy() {
 test_mkdir() {
     _agree mkdir mkdir -- n; _agree mkdir mkdir -- d; _agree mkdir mkdir -p -- d x/y/z; _agree mkdir mkdir -- x/y
     _agree mkdir mkdir -m 700 -- n; _agree mkdir mkdir -p -m 750 -- x/y; _agree mkdir mkdir -m 0 -- n
+    chmod -R u+rwx "$TEST_DIR/w" 2>/dev/null   # so that the harness can remove it
 }
 test_rmdir() {
     _agree rmdir rmdir -- empty; _agree rmdir rmdir -- d; _agree rmdir rmdir -- nothing empty; _agree rmdir rmdir -- a

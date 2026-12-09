@@ -5,11 +5,23 @@ shlibs.import shlibs.retvar
 # ext.tool.tr.case upper|lower LOCALE TEXT OUTVAR   OUTVAR gets TEXT with its letters converted by `tr` in the locale LOCALE
 # (LC_ALL) knows the letters; trailing newlines are kept (a . after TEXT keeps $(...) from dropping them).
 #
-# Status 0; 1 when tr is missing (OUTVAR cleared); 2 for another first word; 3 when tr fails (OUTVAR cleared).
+# Status 0; 1 when tr is missing, or cannot convert a UTF-8 letter in a UTF-8 LOCALE (GNU coreutils' and busybox's tr
+# change bytes, not characters, and would leave É as it is: the next tool answers; OUTVAR cleared); 2 for another first
+# word; 3 when tr fails (OUTVAR cleared).
 __ext_tool_tr_case() {
     [ $# -eq 4 ] || return 2
     local __etc_v
     command -v tr >/dev/null 2>&1 || { eval "$4="; return 1; }
+    case $1 in upper|lower) ;; *) return 2 ;; esac
+    case $2 in
+        *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*)
+            if [ -z "${__ext_tool_tr_mb:-}" ]; then
+                # once: does this tr turn É (UTF-8) into é?
+                __etc_v=$(printf '\303\211' | LC_ALL=$2 tr '[:upper:]' '[:lower:]' 2>/dev/null)
+                if [ "$__etc_v" = "$(printf '\303\251')" ]; then __ext_tool_tr_mb=yes; else __ext_tool_tr_mb=no; fi
+            fi
+            [ "$__ext_tool_tr_mb" = yes ] || { eval "$4="; return 1; } ;;
+    esac
     case $1 in
         upper) __etc_v=$(printf '%s.' "$3" | LC_ALL=$2 tr '[:lower:]' '[:upper:]') ;;
         lower) __etc_v=$(printf '%s.' "$3" | LC_ALL=$2 tr '[:upper:]' '[:lower:]') ;;

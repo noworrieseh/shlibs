@@ -21,7 +21,8 @@ test_output_matches_wc() {
 test_var_counts_only() {
     cmd.wc --var n -c bin; assert_eq 17 "$n"
     cmd.wc --var n -l nonl; assert_eq 0 "$n" "a last line without a newline is not counted"
-    cmd.wc --var n -w nulword; assert_eq 3 "$n" "a NUL is part of a word"
+    cmd.wc --var n -w nulword
+    assert_eq "$(LC_ALL=C wc -w <nulword | tr -d ' ')" "$n" "a NUL: part of a word for BSD wc (3), skipped by GNU wc (2)"
     cmd.wc --var n text; assert_eq '2 3 14' "$n"
     printf 'a b\nc\n' | { cmd.wc --var n -w; echo "$n"; } >out; assert_eq 3 "$(cat out)"
 }

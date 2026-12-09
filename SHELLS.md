@@ -447,8 +447,9 @@ test_print_mode_values_vary`.
 listing characters match whole characters. Still on bytes: a `[...]` range or character class meant
 to match non-ASCII characters (`[à-ü]`, `[[:alpha:]]` for `é`), and any pattern that names more than
 127 different non-ASCII characters. The Unicode white space dash recognises is the set bash and zsh use
-on macOS; glibc's `[:space:]` leaves out the no-break spaces, so bash on Linux can disagree with dash
-for U+00A0, U+2007 and U+202F.
+on macOS. glibc's `[:space:]` leaves out the no-break spaces (U+00A0, U+2007 and U+202F), so `str.isspace`,
+`str.trim`, `str.ltrim`, `str.rtrim` and `str.wrap` in bash and zsh count those three themselves: all
+three shells agree on every platform.
 
 ### Pure-shell crypto and TLS are slow in dash
 

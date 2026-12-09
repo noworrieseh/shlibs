@@ -3,7 +3,25 @@
 
 # str.trim STRING [OUTVAR]   remove leading and trailing white space
 __str_trim() {
-    local __str_trim_s
-    __str_trim_s=${1#"${1%%[![:space:]]*}"}
-    shlibs.retvar "$2" "${__str_trim_s%"${__str_trim_s##*[![:space:]]}"}"
+    # glibc's [:space:] leaves out the no-break spaces (U+00A0, U+2007, U+202F) that macOS counts as white space
+    local __str_trim_s=$1 __str_trim_t
+    while :; do
+        __str_trim_t=${__str_trim_s#"${__str_trim_s%%[![:space:]]*}"}
+        case $__str_trim_t in
+            $'\302\240'*)     __str_trim_s=${__str_trim_t#$'\302\240'} ;;
+            $'\342\200\207'*) __str_trim_s=${__str_trim_t#$'\342\200\207'} ;;
+            $'\342\200\257'*) __str_trim_s=${__str_trim_t#$'\342\200\257'} ;;
+            *) break ;;
+        esac
+    done
+    while :; do
+        __str_trim_s=${__str_trim_t%"${__str_trim_t##*[![:space:]]}"}
+        case $__str_trim_s in
+            *$'\302\240')     __str_trim_t=${__str_trim_s%$'\302\240'} ;;
+            *$'\342\200\207') __str_trim_t=${__str_trim_s%$'\342\200\207'} ;;
+            *$'\342\200\257') __str_trim_t=${__str_trim_s%$'\342\200\257'} ;;
+            *) break ;;
+        esac
+    done
+    shlibs.retvar "$2" "$__str_trim_s"
 }

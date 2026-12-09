@@ -1,12 +1,13 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 # Connections through a helper program between two FIFOs (see DESIGN.md): net.tcp.helper.open, alive,
-# close.
+# close, refused.
 
 shlibs.log "Entered"
 
 shlibs.import net.tcp.helper.open
 shlibs.import net.tcp.helper.alive
 shlibs.import net.tcp.helper.close
+shlibs.import net.tcp.helper.refused
 
 shlibs.log "Done"

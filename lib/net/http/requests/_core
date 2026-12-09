@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 shlibs.import data.map data.map.iter data.map.next data.map.iterfree str.upper str.lower str.base64enc fs.file.copyout fs.file.size fs.file.tmpdir io.fd.open io.fd.close
-shlibs.import net.tcp.deadline net.tcp.watchdog.start net.tcp.watchdog.stop net.tls.available net.tls.cabundle
+shlibs.import net.tcp.deadline net.tcp.watchdog.start net.tcp.watchdog.stop net.tcp.helper.refused net.tls.available net.tls.cabundle
 shlibs.import net.tls.check.start net.tls.check.wait net.tls.check.pending net.tls.check.kill net.tls.handshakewatch
 shlibs.import net.http.url.parse net.http.url.resolve net.http.url.pairs net.http.header net.http.message.read
 shlibs.import net.http.message.head net.http.cookie net.http.redirect net.http.proxy.pick
@@ -336,9 +336,12 @@ __net_http_requests_exchange() {
         if [ "$__nrq_x_fresh" = 1 ] && [ "$__nrq_x_got" = 0 ]; then
             # nothing ever came on a new connection: it did not connect (the client says why; a helper
             # that gave up after the connect time limit, nc -w, is a ConnectTimeout).  The shell's own
-            # socket (kind tcp) had connected already: there, nothing at all is an empty reply.
+            # socket (kind tcp) had connected already: there, nothing at all is an empty reply, unless the
+            # connector is a helper that was refused (sh): net.tcp.helper.open -c saw it exit too late.
             __nrq_x_err="failed to connect to $__nrq_x_host:$__nrq_x_port" __nrq_x_cause=connect
-            [ "$__nrq_x_kind" != tcp ] || __nrq_x_err="empty reply from $__nrq_x_host:$__nrq_x_port" __nrq_x_cause=empty
+            if [ "$__nrq_x_kind" = tcp ] && ! net.tcp.helper.refused "${__nrq_x_conn#* }"; then
+                __nrq_x_err="empty reply from $__nrq_x_host:$__nrq_x_port" __nrq_x_cause=empty
+            fi
             if [ -n "$__nrq_x_t0" ]; then
                 __net_tcp_now_ms
                 __net_tcp_secs_to_ms "$__nrq_x_ct"

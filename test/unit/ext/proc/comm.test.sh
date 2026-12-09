@@ -19,6 +19,7 @@ test_the_name_of_this_shell() {
 }
 
 test_the_leading_hyphen_of_a_login_shell_is_dropped() {
+    local SHLIBS_CFG_ext_proc_comm=ps   # the ps stub below; procfs would answer first on Linux
     _stub_tool ps 'echo "-bash"'
     _p=$PATH; PATH=$TEST_DIR/bin:$_p
     ext.proc.comm 1 v
@@ -34,6 +35,7 @@ test_a_process_that_is_not_there_is_status_1_and_outvar_cleared() {
 }
 
 test_status_2_and_no_process_for_bad_arguments() {
+    local SHLIBS_CFG_ext_proc_comm=ps
     _stub_tool ps 'echo x'
     _p=$PATH; PATH=$TEST_DIR/bin:$_p
     ext.proc.comm; _a=$?

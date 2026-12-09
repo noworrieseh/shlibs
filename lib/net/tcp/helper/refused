@@ -1,0 +1,34 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+shlibs.import net.tcp.sleepsecs
+
+# net.tcp.helper.refused HANDLE   status 0 when the connection HANDLE (net.tcp.helper.open) never connected: its
+# program exited with a nonzero status, which is how nc, ncat and socat report a refused port.  1 when it did not
+# (it exited with 0, the peer closed the connection after it was made), 2 for anything but a helper handle.
+#
+# net.tcp.helper.open -c decides after a fixed 30 ms, so a program that is slow to notice the refusal (a loaded
+# machine) is taken for a connection and shows up as a connection that gives nothing back.  A caller that finds its
+# connection dead (end of file before any data, a first write that fails) asks here: the exit status the supervisor
+# records in PREFIX.status is the answer, where the shell's own guess was the clock.  It waits up to about 0.3 s for
+# the status of a program that is just then exiting.
+__net_tcp_helper_refused() {
+    local __nthR_p __nthR_x= __nthR_i=0 __nthR_s __nthR_pid
+    case $1 in
+        *' '*' '*' '?*) ;;
+        *) return 2 ;;
+    esac
+    __nthR_p=${1#* }; __nthR_p=${__nthR_p#* }
+    __nthR_pid=${__nthR_p%% *}
+    [ "$__nthR_pid" != 0 ] || return 2     # the record of a shell with sockets of its own: no helper
+    __nthR_p=${__nthR_p#* }
+    net.tcp.sleepsecs 0.01 __nthR_s
+    while [ ! -f "$__nthR_p.status" ] && [ "$__nthR_i" -lt 30 ]; do
+        ext.proc.sleep "$__nthR_s" 2>/dev/null
+        __nthR_i=$((__nthR_i + 1))
+    done
+    [ -f "$__nthR_p.status" ] || return 1
+    IFS= read -r __nthR_x <"$__nthR_p.status" 2>/dev/null
+    case $__nthR_x in ''|0) return 1 ;; esac
+    return 0
+}

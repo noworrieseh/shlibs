@@ -18,7 +18,7 @@ unset __shlibs_arr
 shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.bytes.tohex data.array.repeat data.array.local data.array.concat data.array.slice data.array.clear data.array.fill data.array.append data.array.get data.array.set data.array.length data.array.join shlibs.printf shlibs.retvar str.lower str.trim
 shlibs.import crypto.hash.sha256.bytes crypto.hash.hmac.bytes crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
 shlibs.import crypto.x509.verify_chain crypto.x509.parse crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss crypto.hash.sha384.bytes
-shlibs.import data.map.local data.map.get net.tcp.open net.tcp.close net.tcp.recv
+shlibs.import data.map.local data.map.get net.tcp.open net.tcp.close net.tcp.recv net.tcp.helper.refused
 shlibs.import io.fd.open io.fd.read io.fd.close io.each
 shlibs.import net.tls._proxyconnect
 shlibs.import ext.time.now_sec
@@ -428,11 +428,26 @@ __net_tls_open_impl() {
   data.array.length _to_hello _to_n
   data.array.fill _to_rec 22 3 1 $(( (_to_n >> 8) & 255 )) $(( _to_n & 255 ))
   data.array.concat _to_rec _to_hello || { __net_tls_hs_fail 'failed writing ClientHello' "$_to_fd"; return 1; }
-  __net_tls_sendbytes "$_to_fd" _to_rec || { __net_tls_hs_fail 'failed writing ClientHello' "$_to_fd"; return 1; }
+  __net_tls_sendbytes "$_to_fd" _to_rec || {
+    # a connector that was refused but too slow for net.tcp.helper.open -c: the refusal shows here
+    if net.tcp.helper.refused "$_to_fd"; then
+      __net_tls_hs_fail "failed to connect to ${proxy:+proxy }$_to_ch:$_to_cp" "$_to_fd"
+    else
+      __net_tls_hs_fail 'failed writing ClientHello' "$_to_fd"
+    fi
+    return 1
+  }
   # TLS 1.3 middlebox compatibility CCS belongs after ClientHello and before
   # the client's Finished; sending it here keeps slow pure-shell checks from holding middleboxes up.
   data.array.fill _to_ccs 20 3 3 0 1 1
-  __net_tls_sendbytes "$_to_fd" _to_ccs || { __net_tls_hs_fail 'failed writing ChangeCipherSpec' "$_to_fd"; return 1; }
+  __net_tls_sendbytes "$_to_fd" _to_ccs || {
+    if net.tcp.helper.refused "$_to_fd"; then
+      __net_tls_hs_fail "failed to connect to ${proxy:+proxy }$_to_ch:$_to_cp" "$_to_fd"
+    else
+      __net_tls_hs_fail 'failed writing ChangeCipherSpec' "$_to_fd"
+    fi
+    return 1
+  }
 
   data.array.slice _to_hello 0 '' __TLS_TRANSCRIPT || return 2
   data.array.clear __TLS_HS_BUF || return 2

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import data.array.local data.array.get net.tcp.send net.tcp.recv shlibs.printf
+shlibs.import data.array.local data.array.get net.tcp.send net.tcp.recv net.tcp.helper.refused shlibs.printf
 
 # (internal to lib/net/tls) the HTTP CONNECT of a connection through a proxy, for the three session
 # files (session.bash, session.zsh, session.sh), which import this one default file: it keeps to POSIX
@@ -21,9 +21,16 @@ __net_tls_proxyconnect() {
     data.array.local __ntpc_a
     case $2 in *:*) __ntpc_t="[$2]:$3" ;; esac       # an IPv6 literal is bracketed in a CONNECT target
     shlibs.printf __ntpc_req 'CONNECT %s HTTP/1.1\r\nHost: %s\r\n\r\n' "$__ntpc_t" "$__ntpc_t"
-    net.tcp.send "$__ntpc_fd" "$__ntpc_req" || { TLS_ERROR="failed writing CONNECT to proxy $4"; return 1; }
+    # a connector that was refused but too slow for net.tcp.helper.open -c shows as a proxy that is gone (sh)
+    net.tcp.send "$__ntpc_fd" "$__ntpc_req" || {
+        if net.tcp.helper.refused "$__ntpc_fd"; then TLS_ERROR="failed to connect to proxy $4"; else TLS_ERROR="failed writing CONNECT to proxy $4"; fi
+        return 1
+    }
     while :; do
-        net.tcp.recv "$__ntpc_fd" 1 __ntpc_a || { TLS_ERROR="proxy $4 closed the connection before answering CONNECT"; return 1; }
+        net.tcp.recv "$__ntpc_fd" 1 __ntpc_a || {
+            if [ "$__ntpc_n" -eq 0 ] && net.tcp.helper.refused "$__ntpc_fd"; then TLS_ERROR="failed to connect to proxy $4"; else TLS_ERROR="proxy $4 closed the connection before answering CONNECT"; fi
+            return 1
+        }
         data.array.get __ntpc_a 0 __ntpc_b
         __ntpc_n=$((__ntpc_n + 1))
         [ "$__ntpc_n" -le 65536 ] || { TLS_ERROR="proxy $4 sent too long a reply to CONNECT"; return 1; }

@@ -89,7 +89,7 @@ of `ext.time.now_sec`, sharing that question's setting.
 | `ext.fs` | `remove`: rm perl python3; `move`: mv perl python3; `copy`: cp perl python3; `mkdir`: mkdir perl python3; `rmdir`: rmdir perl python3; `chmod`: chmod perl python3; `touch`: touch perl python3; `mkfifo`: mkfifo perl python3; `cat`: cat perl python3; `readlink`: readlink perl python3; `size`, `mtime`, `atime`, `ctime`, `mode`, `uid`, `gid`, `nlink`: gnustat bsdstat perl python3; `file_info`: gnustat bsdstat python3; `paths`: find |
 | `ext.proc` | `sleep`, `sleepbg`: sleep perl python3; `exists`: ps perl python3; `comm`: procfs ps; `watchdog`, `supervise`: sh (these EXEC) |
 | `ext.sys` | `system_name`, `machine`, `node_name`, `release`: uname perl python3; `long_bit`: getconf python3; `uid`, `username`: id perl python3; `cpus`: getconf nproc sysctl procfs python3; `endian`: od hexdump perl python3; each of the 26 DMI questions has its own cheapest-first order from the table below |
-| `ext.text` | `groups`, `resub`: sed perl python3; `match`: awk perl python3; `case`: tr awk (ASCII text only); `tagsplit`: tr perl python3; `sort`: sort perl python3; `lt`: expr awk perl python3 |
+| `ext.text` | `groups`, `resub`: sed perl python3; `match`: awk perl python3; `case`: tr awk perl (awk: ASCII text only; perl: UTF-8 locales, for a tr that changes bytes, not characters); `tagsplit`: tr perl python3; `sort`: sort perl python3; `lt`: expr awk perl python3 |
 | `ext.tls` | `ext.tls`: openssl gnutls (all of `exchange`, `exchangebg`, `connect`, `watch`, `avail`; each tool's option logic is in its own library, including openssl's once-per-shell probe) |
 
 The DMI questions are the full `dmidecode -s` family, with underscores in the semantic names and the `-s`

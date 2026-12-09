@@ -13,6 +13,7 @@
 #   ext.tool.perl.fscopy [-p] SOURCE DEST               cp a plain file (ext.fs.copy)
 #   ext.tool.perl.random COUNT [OUTVAR]                random bytes
 #   ext.tool.perl.endian [OUTVAR]                      little or big
+#   ext.tool.perl.case upper|lower LOCALE TEXT OUTVAR  TEXT in upper or lower case, UTF-8 letters included (ext.text.case)
 
 shlibs.log "Entered"
 
@@ -31,6 +32,7 @@ shlibs.import ext.tool.perl.read
 shlibs.import ext.tool.perl.copy
 shlibs.import ext.tool.perl.random
 shlibs.import ext.tool.perl.endian
+shlibs.import ext.tool.perl.case
 shlibs.import ext.tool.perl.sort
 shlibs.import ext.tool.perl.lt
 shlibs.import ext.tool.perl.tagsplit

@@ -60,7 +60,7 @@ jobs:
       - name: Build bash 3.2 (Linux)
         if: runner.os == 'Linux' && matrix.shell == 'bash3' && steps.bash3cache.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get install -y build-essential
+          sudo apt-get install -y build-essential bison
           curl -fsSL https://ftp.gnu.org/gnu/bash/bash-3.2.57.tar.gz | tar xz
           cd bash-3.2.57
           # modern gcc rejects some 1990s C by default, hence gnu89
@@ -138,7 +138,7 @@ jobs:
         if: failure()
         run: |
           if [ -s "$RUNNER_TEMP/run.out" ]; then
-            msg=$(awk 'NR <= 150 && NF { gsub(/%/, "%25"); gsub(/\r/, "%0D"); printf "%s%%0A", $0 }' "$RUNNER_TEMP/run.out")
+            msg=$(LC_ALL=C awk 'NR <= 150 && NF { gsub(/%/, "%25"); gsub(/\r/, "%0D"); printf "%s%%0A", $0 }' "$RUNNER_TEMP/run.out" || true)
             echo "::error title=${{ matrix.shell }} on ${{ matrix.os }}::$msg"
           else
             echo "::error title=${{ matrix.shell }} on ${{ matrix.os }}::run.sh printed nothing"

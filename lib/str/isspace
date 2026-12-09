@@ -7,7 +7,19 @@
 __str_isspace() {
     [ $# -eq 1 ] || return 2
     case $1 in
-        ''|*[![:space:]]*) return 1 ;;
+        '') return 1 ;;
+        *[![:space:]]*)
+            # glibc's [:space:] leaves out the no-break spaces (U+00A0, U+2007, U+202F) that macOS counts as
+            # white space: with none in the string it is not white space, else take them out and look again
+            local __str_isspace_s=$1
+            case $__str_isspace_s in
+                *$'\302\240'*|*$'\342\200\207'*|*$'\342\200\257'*) ;;
+                *) return 1 ;;
+            esac
+            __str_isspace_s=${__str_isspace_s//$'\302\240'/}
+            __str_isspace_s=${__str_isspace_s//$'\342\200\207'/}
+            __str_isspace_s=${__str_isspace_s//$'\342\200\257'/}
+            case $__str_isspace_s in *[![:space:]]*) return 1 ;; esac ;;
     esac
     return 0
 }

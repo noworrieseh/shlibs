@@ -3,5 +3,16 @@
 
 # str.rtrim STRING [OUTVAR]   remove trailing white space
 __str_rtrim() {
-    shlibs.retvar "$2" "${1%"${1##*[![:space:]]}"}"
+    # glibc's [:space:] leaves out the no-break spaces (U+00A0, U+2007, U+202F) that macOS counts as white space
+    local __str_rtrim_s=$1 __str_rtrim_t
+    while :; do
+        __str_rtrim_t=${__str_rtrim_s%"${__str_rtrim_s##*[![:space:]]}"}
+        case $__str_rtrim_t in
+            *$'\302\240')     __str_rtrim_s=${__str_rtrim_t%$'\302\240'} ;;
+            *$'\342\200\207') __str_rtrim_s=${__str_rtrim_t%$'\342\200\207'} ;;
+            *$'\342\200\257') __str_rtrim_s=${__str_rtrim_t%$'\342\200\257'} ;;
+            *) break ;;
+        esac
+    done
+    shlibs.retvar "$2" "$__str_rtrim_t"
 }

@@ -51,7 +51,19 @@ __fs_file_cleanup() {
         trap '__fs_file_cleanup_run' EXIT
         return 0
     fi
-    __fcl_traps=$(trap)
+    # dash clears the traps in a command substitution, so $(trap) lists none there (bash lists the parent's):
+    # outside bash the list goes through a file, written by the builtin in this shell
+    if [ -n "${BASH_VERSION-}" ]; then
+        __fcl_traps=$(trap)
+    else
+        __fcl_traps=
+        __fcl_f=$(command mktemp "${TMPDIR:-/tmp}/shlibs-cleanup.XXXXXX" 2>/dev/null) || __fcl_f=
+        if [ -n "$__fcl_f" ]; then
+            if trap >"$__fcl_f" 2>/dev/null; then __fcl_traps=$(command cat "$__fcl_f"); fi
+            command rm -f -- "$__fcl_f"
+        fi
+        unset __fcl_f
+    fi
     while IFS= read -r __fcl_l; do
         case $__fcl_l in
             'trap -- '*' EXIT') eval "__fs_file_cleanup_grab ${__fcl_l#trap }" ;;

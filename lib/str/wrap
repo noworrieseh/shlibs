@@ -18,6 +18,14 @@ __str_wrap() {
     str.isint "$2" __str_wrap_w || return 2
     [ "$__str_wrap_w" -ge 1 ] || return 2
     __str_wrap_s=$1
+    # glibc's [:space:] leaves out the no-break spaces (U+00A0, U+2007, U+202F) that macOS counts as white
+    # space; the words are joined by one plain space, so make them plain spaces first
+    case $__str_wrap_s in
+        *$'\302\240'*|*$'\342\200\207'*|*$'\342\200\257'*)
+            __str_wrap_s=${__str_wrap_s//$'\302\240'/ }
+            __str_wrap_s=${__str_wrap_s//$'\342\200\207'/ }
+            __str_wrap_s=${__str_wrap_s//$'\342\200\257'/ } ;;
+    esac
     __str_wrap_out=
     __str_wrap_line=
     while :; do

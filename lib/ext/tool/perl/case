@@ -1,0 +1,32 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+shlibs.import shlibs.retvar
+
+# ext.tool.perl.case upper|lower LOCALE TEXT OUTVAR   OUTVAR gets TEXT with its letters converted by perl, which knows
+# every Unicode letter where GNU's tr changes bytes only; trailing newlines are kept (a . after TEXT keeps $(...) from
+# dropping them).  One letter for one letter, like tr and awk: a letter whose other case is longer (ß in upper case is
+# SS) stays as it is, so the text keeps its length.
+#
+# Only for a UTF-8 LOCALE that is not one of the languages whose letters i and I change differently (tr, az, lt);
+# otherwise the status is 1 and the next tool answers.  Status 0; 1 when perl is missing or LOCALE is outside the
+# subset (OUTVAR cleared); 2 for another first word; 3 when perl fails (OUTVAR cleared).
+__ext_tool_perl_case() {
+    [ $# -eq 4 ] || return 2
+    local __epc_v __epc_p
+    case $1 in
+        upper) __epc_p='s/(.)/my $c = uc $1; length($c) == 1 ? $c : $1/gse' ;;
+        lower) __epc_p='s/(.)/my $c = lc $1; length($c) == 1 ? $c : $1/gse' ;;
+        *) return 2 ;;
+    esac
+    command -v perl >/dev/null 2>&1 || { eval "$4="; return 1; }
+    case $2 in
+        tr|tr_*|tr.*|tr@*|az|az_*|az.*|az@*|lt|lt_*|lt.*|lt@*) eval "$4="; return 1 ;;
+    esac
+    case $2 in
+        *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*) ;;
+        *) eval "$4="; return 1 ;;
+    esac
+    __epc_v=$(printf '%s.' "$3" | command perl -CS -pe "$__epc_p" 2>/dev/null) || { eval "$4="; return 3; }
+    shlibs.retvar "$4" "${__epc_v%.}" raw
+}

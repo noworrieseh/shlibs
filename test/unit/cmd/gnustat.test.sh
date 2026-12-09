@@ -9,12 +9,24 @@ setup() {
     mkdir d
 }
 
+# _octal rwxr-xr-x: the octal mode of nine rwx characters (no special bits).
+_octal() {
+    printf '%s' "$1" | awk '{ for (i = 0; i < 3; i++) { v = 0
+        if (substr($0, i * 3 + 1, 1) == "r") v += 4
+        if (substr($0, i * 3 + 2, 1) == "w") v += 2
+        if (substr($0, i * 3 + 3, 1) == "x") v += 1
+        printf "%d", v } }'
+}
+
 # the formatting path, forced on any system
 test_formats() {
     OUT=$(__SHLIBS_STAT_RENDER=1 cmd.gnustat -c '%s %a %A %F %n %N %f %h' f e l d)
+    # a symlink has no mode of its own to choose: macOS gives it 755 from the umask, Linux always 777
+    _la=$(ls -ld l | cut -c1-10); _lm=$(_octal "${_la#?}")
+    _lh=$(awk -v m="$_lm" 'BEGIN { printf "%x", 40960 + substr(m, 1, 1) * 64 + substr(m, 2, 1) * 8 + substr(m, 3, 1) }')
     assert_eq "5 4755 -rwsr-xr-x regular file f 'f' 89ed 1
 0 644 -rw-r--r-- regular empty file e 'e' 81a4 1
-1 755 lrwxr-xr-x symbolic link l 'l' -> 'f' a1ed 1
+1 $_lm $_la symbolic link l 'l' -> 'f' $_lh 1
 $(__SHLIBS_STAT_RENDER=1 cmd.gnustat -c '%s' d) 755 drwxr-xr-x directory d 'd' 41ed $(__SHLIBS_STAT_RENDER=1 cmd.gnustat -c '%h' d)" "$OUT"
 }
 

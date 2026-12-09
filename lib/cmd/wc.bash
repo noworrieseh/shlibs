@@ -18,7 +18,8 @@ __cmd_wc_count() {
         __cmd_wc_l=$((__cmd_wc_l + ${#__cmd_wc_s}))
         if (( __cmd_wc_dow )); then
             __cmd_wc_t=$__cmd_wc_t$__cmd_wc_p
-            [[ $__cmd_wc_more -eq 0 ]] || __cmd_wc_t=${__cmd_wc_t}x
+            # a NUL is a word character for BSD wc; GNU wc skips it (it is not printable)
+            [[ $__cmd_wc_more -eq 0 || $__SHLIBS_CMD_FLAVOR == gnu ]] || __cmd_wc_t=${__cmd_wc_t}x
         fi
         [[ $__cmd_wc_more -eq 1 ]] || break
     done
@@ -37,6 +38,7 @@ __cmd_wc_count() {
 __cmd_wc() {
     __cmd_takevar "$@" || return 2
     shift "$__cmd_shift"
+    __cmd_flavor   # the counting below depends on it
     local __cmd_wc_v=$__cmd_var __cmd_wc_a __cmd_wc_f __cmd_wc_line __cmd_wc_out= __cmd_wc_nums LC_ALL=C
     local -i __cmd_wc_dol=0 __cmd_wc_dow=0 __cmd_wc_doc=0 __cmd_wc_k=0 __cmd_wc_rc=0 __cmd_wc_width=1 \
              __cmd_wc_tl=0 __cmd_wc_tw=0 __cmd_wc_tc=0 __cmd_wc_nfiles __cmd_wc_min=1 __cmd_wc_sel
@@ -64,7 +66,9 @@ __cmd_wc() {
     for __cmd_wc_f in "$@"; do
         if [[ $__cmd_wc_f == - ]]; then
             __cmd_wc_count
-            __cmd_wc_min=7
+            # GNU sizes the columns from the file when stdin is a regular file (wc <FILE), like a FILE
+            # argument, and uses at least 7 for a pipe or a terminal
+            [[ -f /dev/stdin ]] || __cmd_wc_min=7
         elif [[ -r $__cmd_wc_f && ! -d $__cmd_wc_f ]]; then
             __cmd_wc_count <"$__cmd_wc_f"
             [[ -f $__cmd_wc_f ]] || __cmd_wc_min=7

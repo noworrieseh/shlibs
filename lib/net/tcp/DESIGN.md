@@ -167,14 +167,17 @@ net.http.requests' `nc` and `ext` connections (net.tls.extopen) are all `net.tcp
   watchdog, so a stop at any moment leaves no sleep (ext/DESIGN.md). net.tls.handshakewatch, net.tls.ext and
   `__net_tcp_limited` work the same way.
 
-**Known issue: a refused connection can look like a connection.**  `net.tcp.helper.open -c` decides after 30 ms:
-a program that has exited with a nonzero status is a failed connect, one still running is a connection.  A
-program that is slow to start and notice the refusal (a loaded machine, as in a parallel test run) is, probably (the cause is inferred, not confirmed), still
-running at 30 ms, so the refusal shows up later as an empty reply.  Seen as sh failures of
-`net.http.requests.get test_connection_refused` and `request test_error_cause` ("empty reply from 127.0.0.1:1"
-instead of "failed to connect"), only in a full parallel run: both pass alone.  Waiting longer would charge
-every successful connect the same wait, and there is no portable way to ask a connector whether it connected,
-so this is left as it is.
+**A refused connection can look like a connection, so the callers ask the helper.**  `net.tcp.helper.open -c`
+decides after 30 ms: a program that has exited with a nonzero status is a failed connect, one still running is
+a connection.  A program that is slow to start and notice the refusal (a loaded machine, as in a parallel test
+run or on a shared CI runner) is still running at 30 ms, so the refusal shows up later as a connection that
+gives nothing back: an empty reply, or a ClientHello or CONNECT that cannot be written.  Waiting longer would
+charge every successful connect the same wait, so the check stays at 30 ms and `net.tcp.helper.refused HANDLE`
+settles the question when a connection turns out dead: it reads the exit status the supervisor records in
+`PREFIX.status` (waiting up to about 0.3 s for it), and status 0 means the connector was refused.  The callers
+that report "failed to connect" use it: `net.http.requests` (a fresh connection that gave nothing back),
+`net.tls` `session.sh` (the ClientHello and the ChangeCipherSpec writes) and `_proxyconnect` (before any byte of
+the proxy's reply).  A numeric descriptor (bash, zsh) is not a helper handle and gets status 2.
 
 ## The sh connection handle
 

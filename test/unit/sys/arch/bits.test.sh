@@ -51,6 +51,7 @@ test_unknown_arch_uses_getconf() {
 }
 
 test_unknown_is_status_1() {
+    local SHLIBS_CFG_ext_sys_long_bit=getconf   # no python3 fallback: it can answer LONG_BIT on Linux
     getconf() { return 1; }
     __sys_arch_info_load ''
     sys.arch.bits _v

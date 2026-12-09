@@ -3,5 +3,16 @@
 
 # str.ltrim STRING [OUTVAR]   remove leading white space
 __str_ltrim() {
-    shlibs.retvar "$2" "${1#"${1%%[![:space:]]*}"}"
+    # glibc's [:space:] leaves out the no-break spaces (U+00A0, U+2007, U+202F) that macOS counts as white space
+    local __str_ltrim_s=$1 __str_ltrim_t
+    while :; do
+        __str_ltrim_t=${__str_ltrim_s#"${__str_ltrim_s%%[![:space:]]*}"}
+        case $__str_ltrim_t in
+            $'\302\240'*)     __str_ltrim_s=${__str_ltrim_t#$'\302\240'} ;;
+            $'\342\200\207'*) __str_ltrim_s=${__str_ltrim_t#$'\342\200\207'} ;;
+            $'\342\200\257'*) __str_ltrim_s=${__str_ltrim_t#$'\342\200\257'} ;;
+            *) break ;;
+        esac
+    done
+    shlibs.retvar "$2" "$__str_ltrim_t"
 }

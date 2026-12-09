@@ -21,6 +21,7 @@
 # import: ext.tool.tr.tagsplit
 # import: ext.tool.tr.case
 # import: ext.tool.awk.case
+# import: ext.tool.perl.case
 
 # Every installed provider of a topic function gives the same answer wherever it answers at all (status 0 or 3);
 # a provider that declines (status 1 or 2) is not compared.  The first provider in each list is the reference.
@@ -154,10 +155,16 @@ test_case_agree() {
     for _l in C POSIX en_US.UTF-8 de_DE.UTF-8 tr_TR.UTF-8 nonexistent; do
         for _d in upper lower; do
             for _x in 'Hello, World' 'abcXYZ 019' 'iI' 'a	b' "$(printf 'ab\n\n.')" ''; do
-                _call tr case "$_d" "$_l" "$_x" _ref
-                _call awk case "$_d" "$_l" "$_x" _o 2>/dev/null; _rc=$?
-                [ "$_rc" != 127 ] || fail "tool function not found: awk case"
-                [ "$_rc" = 1 ] || _cmp "case $_d $_l '$_x'" "$_ref" "$_o"
+                # tr is the reference; a tr that cannot convert UTF-8 letters (GNU's changes bytes) declines in a
+                # UTF-8 locale, and awk is the reference where it answers
+                _call tr case "$_d" "$_l" "$_x" _ref; _rc=$?
+                [ "$_rc" != 127 ] || fail "tool function not found: tr case"
+                if [ "$_rc" != 0 ]; then _call awk case "$_d" "$_l" "$_x" _ref 2>/dev/null || continue; fi
+                for _t in awk perl; do
+                    _call $_t case "$_d" "$_l" "$_x" _o 2>/dev/null; _rc=$?
+                    [ "$_rc" != 127 ] || fail "tool function not found: $_t case"
+                    [ "$_rc" = 1 ] || _cmp "case $_d $_l '$_x' ($_t)" "$_ref" "$_o"
+                done
             done
         done
     done

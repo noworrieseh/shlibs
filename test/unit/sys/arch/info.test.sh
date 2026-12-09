@@ -56,6 +56,7 @@ test_key_into_variable() {
 }
 
 test_unknown_key_value_is_status_1() {
+    local SHLIBS_CFG_ext_sys_long_bit=getconf   # no python3 fallback: it can answer LONG_BIT on Linux
     getconf() { return 1; }
     __sys_arch_info_load i86pc
     sys.arch.info bits _b
@@ -142,6 +143,7 @@ test_rows() {
 }
 
 test_unknown_is_status_1() {
+    local SHLIBS_CFG_ext_sys_long_bit=getconf   # no python3 fallback: it can answer LONG_BIT on Linux
     getconf() { return 1; }
     _no_endian_tool
     __sys_arch_info_load ''

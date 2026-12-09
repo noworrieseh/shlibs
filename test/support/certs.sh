@@ -7,13 +7,19 @@
 # RSA chain: rsaca.pem (RSA-2048 CA, self-signed) and rsaleaf.pem/.key (RSA-2048, localhost, signed by
 # rsaca with sha256WithRSAEncryption), and rsaleaf384.pem, the same key signed with sha384WithRSAEncryption.
 have_openssl() { command -v openssl >/dev/null 2>&1; }
+# _mk_ca KEYFILE CN OUTFILE: a self-signed CA certificate for the key.  The extensions come from a config
+# file of our own: OpenSSL 1.1's default openssl.cnf already adds basicConstraints, and -addext on top of
+# that gives a certificate with the extension twice, which is not accepted as a CA ("unable to get local
+# issuer certificate").
+_mk_ca() {
+    printf '[req]\ndistinguished_name=dn\nprompt=no\nx509_extensions=v3\n[dn]\nCN=%s\n[v3]\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign\n' "$2" >"$3.cnf" &&
+    openssl req -x509 -new -key "$1" -sha256 -days 2 -config "$3.cnf" -out "$3" 2>/dev/null
+}
 make_certs() {
     openssl ecparam -name prime256v1 -genkey -noout -out ca.key 2>/dev/null &&
-    openssl req -x509 -new -key ca.key -sha256 -days 2 -subj /CN=TestCA -out ca.pem \
-        -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign' 2>/dev/null &&
+    _mk_ca ca.key TestCA ca.pem &&
     openssl ecparam -name prime256v1 -genkey -noout -out other.key 2>/dev/null &&
-    openssl req -x509 -new -key other.key -sha256 -days 2 -subj /CN=OtherCA -out other.pem \
-        -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign' 2>/dev/null &&
+    _mk_ca other.key OtherCA other.pem &&
     openssl ecparam -name prime256v1 -genkey -noout -out leaf.key 2>/dev/null &&
     openssl req -new -key leaf.key -subj /CN=localhost -out leaf.csr 2>/dev/null &&
     printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\n' >ext &&
@@ -34,8 +40,7 @@ make_more_certs() {
     openssl req -new -key leaf384.key -subj /CN=localhost -out leaf384.csr 2>/dev/null &&
     openssl x509 -req -in leaf384.csr -CA ca.pem -CAkey ca.key -CAcreateserial -sha256 -days 1 -extfile ext -out leaf384.pem 2>/dev/null &&
     openssl genrsa -out rsaca.key 2048 2>/dev/null &&
-    openssl req -x509 -new -key rsaca.key -sha256 -days 2 -subj /CN=TestRSACA -out rsaca.pem \
-        -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign' 2>/dev/null &&
+    _mk_ca rsaca.key TestRSACA rsaca.pem &&
     openssl genrsa -out rsaleaf.key 2048 2>/dev/null &&
     openssl req -new -key rsaleaf.key -subj /CN=localhost -out rsaleaf.csr 2>/dev/null &&
     openssl x509 -req -in rsaleaf.csr -CA rsaca.pem -CAkey rsaca.key -CAcreateserial -sha256 -days 1 -extfile ext -out rsaleaf.pem 2>/dev/null &&

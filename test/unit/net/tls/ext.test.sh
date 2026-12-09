@@ -8,8 +8,9 @@
 have_openssl_server() { command -v openssl >/dev/null 2>&1; }
 setup() {
     have_openssl_server || return 0
-    openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 1 -subj /CN=localhost \
-        -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' >/dev/null 2>&1
+    # a config file for the SAN: LibreSSL's req has no -addext
+    printf '[req]\ndistinguished_name=dn\nprompt=no\nx509_extensions=v3\n[dn]\nCN=localhost\n[v3]\nsubjectAltName=DNS:localhost,IP:127.0.0.1\n' >srv.cnf
+    openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 1 -config srv.cnf >/dev/null 2>&1
     printf 'HTTP/1.0 200 OK\r\n\r\ntls-body' >page
     # a one-shot TLS server: answers with page
     port=$((20000 + $$ % 20000))
