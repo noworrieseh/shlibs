@@ -30,8 +30,9 @@ test_deadline_expires() {
     assert_eq 1 $?
     assert_eq 'maximum time exceeded' "$err"
     # the connector itself was stopped: the reply the server sends at 0.5 s never reaches RESP (the
-    # watchdog used to kill a subshell and leave nc writing to it)
-    sleep 0.8
+    # watchdog used to kill a subshell and leave nc writing to it).  The fixture exits once it has
+    # tried to send it: wait for that (a fixed 0.8 s let a slow fixture send after the check)
+    wait "$NET_PID" 2>/dev/null; NET_PID=
     assert_rc 1 "grep -q late-response resp" "the connector outlived the deadline"
 }
 test_deadline_long_enough() {

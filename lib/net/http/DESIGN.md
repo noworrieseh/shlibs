@@ -22,7 +22,7 @@ The HTTP library: two clients and the parts they share. Nothing here depends on 
 
 Below them, in lib/net/tcp and lib/net/tls: exact reads (`net.tcp.recvfile`), writes that survive a closed
 peer (`net.tcp.write`), connections through a helper program between FIFOs (`net.tcp.helper`), time-limit
-watchdogs (`net.tcp.watchdog`, `net.tls.handshakewatch`), the default TLS engine (`net.tls.engine`), kept
+watchdogs (`proc.watchdog`, `net.tls.handshakewatch`), the default TLS engine (`net.tls.engine`), kept
 external TLS client connections (`net.tls.extopen`) and background certificate checks with a chain cache
 (`net.tls.check`); in lib/io, descriptors (`io.fd`); and in lib/fs, a private directory per process
 (`fs.file.tmpdir`).

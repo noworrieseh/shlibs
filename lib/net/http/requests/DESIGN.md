@@ -98,7 +98,7 @@ set), the proxy choice (`net.http.proxy.pick`), the background
 certificate checks and the chain cache (`net.tls.check`, on the session's `SESSION__tls`), kept external-client
 connections (`net.tls.extopen`) and their connect limit (`net.tls.handshakewatch`), exact reads
 (`net.tcp.recvfile`), writes that survive a closed peer (`net.tcp.write`), helper connections between
-FIFOs (`net.tcp.helper`), time-limit watchdogs (`net.tcp.watchdog`), descriptors (`io.fd`) and the
+FIFOs (`net.tcp.helper`), time-limit watchdogs (`proc.watchdog`), descriptors (`io.fd`) and the
 process's private directory (`fs.file.tmpdir shlibs-requests`). Their DESIGN.md files say how each works
 in each shell; this one says how requests puts them together.
 

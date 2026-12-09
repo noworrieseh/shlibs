@@ -1,0 +1,15 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+# proc.watchdog: time limits for a process that outlives one call (see lib/proc/DESIGN.md, "Watchdogs").
+#
+#   proc.watchdog.start PID SECONDS FLAGFILE VAR   after SECONDS, create FLAGFILE and kill PID; VAR gets the handle
+#   proc.watchdog.stop HANDLE                      end it early (and its sleep), and wait for it
+#   proc.watchdog.wait HANDLE                      wait until it is done: 0 it fired, 1 it did not
+
+shlibs.log "Entered"
+
+shlibs.import proc.watchdog.start
+shlibs.import proc.watchdog.stop
+shlibs.import proc.watchdog.wait
+
+shlibs.log "Done"

@@ -15,35 +15,8 @@ test_conversions() {
     __net_tcp_secs_to_ms 08.5; assert_eq 8500 "$__net_tcp_ms"
     __net_tcp_ms_to_secs 1250; assert_eq 1.250 "$__net_tcp_secs"
     __net_tcp_ms_to_secs 7; assert_eq 0.007 "$__net_tcp_secs"
-}
-test_limited_kills_a_slow_command() {
-    __net_tcp_limited 200 sleep 3; assert_eq 124 $?
-    __net_tcp_limited 2000 true; assert_eq 0 $?
-    __net_tcp_limited 2000 false; assert_eq 1 $?
-    __net_tcp_limited 0 true; assert_eq 124 $?
-}
-# the process killed is the one that runs: a function that execs its program is stopped with it
-_lim_exec() { exec sleep 7.317; }
-test_limited_stops_an_execing_function() {
-    __net_tcp_limited 200 _lim_exec; assert_eq 124 $?
-    sleep 0.1
-    _n=$(ps -ax -o command= | grep -c '^sleep 7.317$')
-    assert_eq 0 "$_n" "the program outlived its time limit"
-}
-# a quick command leaves no watchdog sleep running (a TERM before the old watchdog's trap left one)
-test_limited_leaves_no_sleep() {
-    i=0; while [ "$i" -lt 20 ]; do __net_tcp_limited 6217 true; i=$((i + 1)); done
-    sleep 0.3
-    _n=$(ps -ax -o command= | grep -c '^sleep 6.217$')
-    assert_eq 0 "$_n" "watchdog sleeps left running"
-}
-# a command that ends by a signal of its own is not a time-out (nc on SIGPIPE used to read as one)
-test_limited_signal_is_not_a_timeout() {
-    __net_tcp_limited 3000 sh -c 'kill -PIPE $$'; assert_eq 141 $?
-}
-# a command killed at its time limit leaves nothing on stderr (bash 3.2 reported the killed job there)
-test_limited_kill_is_silent() {
-    run "__net_tcp_limited 200 sleep 3"; assert_eq 124 "$RC"; assert_eq '' "$ERR"
+    __net_tcp_ms_to_secs 0; assert_eq 0.000 "$__net_tcp_secs"
+    __net_tcp_ms_to_secs -40; assert_eq 0.000 "$__net_tcp_secs"
 }
 test_bad_arguments() { assert_rc 2 "net.tcp.deadline x"; assert_rc 2 "net.tcp.deadline 1.2.3"; assert_rc 2 "net.tcp.deadline -1"; assert_rc 2 "net.tcp.deadline 1 'bad name'"; }
 

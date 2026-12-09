@@ -1,8 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import time.now net.tcp.sleepsecs net.tcp.watchdog.start net.tcp.watchdog.stop
-shlibs.import fs.file.tmpdir ext.fs.remove
+shlibs.import time.now
 
 # net.tcp.deadline SECONDS [OUTVAR]   the moment SECONDS (a decimal such as 2.5) from now, in
 # milliseconds since the epoch, in OUTVAR or printed: the absolute deadline that net.tcp.exchange,
@@ -14,18 +13,9 @@ shlibs.import fs.file.tmpdir ext.fs.remove
 #   __net_tcp_now_ms                  the time in milliseconds, in __net_tcp_now
 #   __net_tcp_secs_to_ms S            a decimal number of seconds in milliseconds, in __net_tcp_ms
 #   __net_tcp_ms_to_secs MS           milliseconds as seconds with three decimals, in __net_tcp_secs
-#   __net_tcp_limited MS COMMAND...   run COMMAND, killing it after MS milliseconds; its status, or 124
-#                                 when its time ran out (status 1 when no flag file could be made).
-#                                 COMMAND runs in the background under net.tcp.watchdog.start, whose
-#                                 flag file (in fs.file.tmpdir shlibs-tcp) tells a time-out from a
-#                                 COMMAND that ended by a signal of its own (nc on SIGPIPE).  The
-#                                 watchdog kills $!, so COMMAND must BE the process to stop: an
-#                                 external command, or a function that ends by exec'ing it
-#                                 (__net_tcp_exchange_nc_exec, ext.fs.cat -x).  A function that runs the
-#                                 program as a child leaves it running when its subshell is killed.
-#                                 A background command gets /dev/null as stdin in a non-interactive
-#                                 shell, so COMMAND does its own redirections (a function name works;
-#                                 an alias does not).
+#                                 (0.000 for MS of 0 or less: a deadline already passed)
+# A time limit for one command is proc.limit SECONDS COMMAND... (it was __net_tcp_limited MS COMMAND... here
+# until 2026-12-09): capture and exchange give it the time left until their deadline, from __net_tcp_ms_to_secs.
 __net_tcp_now_ms() {
     time.now __net_tcp_now || :
     __net_tcp_now=$((__net_tcp_now / 1000))
@@ -46,36 +36,13 @@ __net_tcp_secs_to_ms() {
 }
 
 __net_tcp_ms_to_secs() {
+    if [ "$1" -le 0 ]; then __net_tcp_secs=0.000; return 0; fi
     __net_tcp_secs_f=$(($1 % 1000))
     case $__net_tcp_secs_f in
         ?) __net_tcp_secs_f=00$__net_tcp_secs_f ;;
         ??) __net_tcp_secs_f=0$__net_tcp_secs_f ;;
     esac
     __net_tcp_secs=$(($1 / 1000)).$__net_tcp_secs_f
-}
-
-__net_tcp_limited() {
-    local __ntl_ms=$1 __ntl_d __ntl_pid __ntl_f __ntl_wd __ntl_rc
-    shift
-    [ "$__ntl_ms" -gt 0 ] || return 124
-    fs.file.tmpdir shlibs-tcp __ntl_d || return 1
-    __net_tcp_ms_to_secs "$__ntl_ms"
-    "$@" &
-    __ntl_pid=$!
-    __ntl_f=$__ntl_d/limited.$__ntl_pid
-    net.tcp.watchdog.start "$__ntl_pid" "$__net_tcp_secs" "$__ntl_f" __ntl_wd
-    # 2>/dev/null: bash 3.2 reports a killed job ("... Terminated: 15") on the shell's stderr when it is
-    # waited for; CMD's own stderr was set when it started, so nothing of its is lost
-    wait "$__ntl_pid" 2>/dev/null
-    __ntl_rc=$?
-    # ksh93 gives a job killed by signal N the status 256+N; the other shells, and callers, 128+N
-    [ "$__ntl_rc" -le 256 ] || __ntl_rc=$((__ntl_rc - 128))
-    net.tcp.watchdog.stop "$__ntl_wd"
-    if [ -e "$__ntl_f" ]; then
-        ext.fs.remove "$__ntl_f"
-        return 124
-    fi
-    return "$__ntl_rc"
 }
 
 __net_tcp_deadline() {

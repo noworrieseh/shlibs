@@ -1,0 +1,17 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.retvar
+
+# ext.tool.ps.ppids OUTVAR   OUTVAR gets one line "PID PPID" for every process, from one `ps -A -o pid= -o ppid=` (POSIX
+# options: the same on macOS, procps and BusyBox; the lines may start with blanks).  The list is taken at one moment and includes
+# the ps itself, a child of the calling shell that has ended by the time it is read.
+#
+# Status 0; 1 when ps is missing or lists nothing (OUTVAR cleared); 2 for a wrong argument count.
+__ext_tool_ps_ppids() {
+    [ $# -eq 1 ] || return 2
+    local __etpp_v
+    command -v ps >/dev/null 2>&1 || { eval "$1="; return 1; }
+    __etpp_v=$(command ps -A -o pid= -o ppid= 2>/dev/null)
+    [ -n "$__etpp_v" ] || { eval "$1="; return 1; }
+    shlibs.retvar "$1" "$__etpp_v"
+}

@@ -1,0 +1,22 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# proc.latch.wait FD   (the waiter) wait until the latch held on FD (proc.latch.hold) is released, and take the release: one
+# line read from the FIFO.  A release that came before the wait is there already and returns at once; otherwise the read blocks
+# in the kernel until one comes, with no polling.  The shells read a FIFO a byte at a time (measured in bash 3.2 and 5, zsh,
+# dash and ksh93: `read` leaves what follows its line), so each wait takes exactly one release and leaves the others.
+#
+# A wait has no time limit of its own: give it one from another process (a watchdog that sends a signal this shell traps, or
+# one that releases the latch itself).  A signal this shell traps ends the wait (the trap runs within 0.1 s in every shell),
+# with one gap in dash and bash 3.2: a signal that comes in the instant the read starts (the shell has checked for signals
+# and not yet blocked) is not seen until the read returns; measured about once in 300 tries.  A sender that must end the wait
+# for certain also releases the latch, or sends the signal again; the trap then runs as the read returns.
+#
+# Status 0 released; 1 the read ended without a line (a trapped signal); 2 for an FD that is not a number, or an argument count
+# other than one.
+__proc_latch_wait() {
+    [ $# -eq 1 ] || return 2
+    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    local __plw_x
+    read -r __plw_x 2>/dev/null <&"$1" || return 1
+}

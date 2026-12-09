@@ -1,0 +1,30 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import str.isdigit
+
+# proc.watchdog.wait HANDLE   wait until the watchdog HANDLE (from proc.watchdog.start or net.tls.handshakewatch:
+# "WATCHPID FLAGFILE.sleep") is done, and say how it ended.  Status 0: it fired, so FLAGFILE exists and the PID it watched
+# was killed (FLAGFILE is created first, so it is there by the time the PID's end can be seen).  1: it ended without firing
+# (stopped with proc.watchdog.stop, or net.tls.handshakewatch saw a handshake).  2: a bad HANDLE, or a watchdog that is still
+# running but is not a child of this shell (started in a subshell), which `wait` cannot wait for.
+#
+# This replaces a caller's fixed sleep, or a poll for FLAGFILE, after the watchdog's time: the watchdog is a background job
+# of the shell that started it, so `wait` returns exactly when it has finished.  A watchdog already waited for
+# (proc.watchdog.stop waits for it) gives its result at once.  Moved from net.tcp.watchdog.wait (2026-12-09).
+__proc_watchdog_wait() {
+    local __pwW_p=${1%% *} __pwW_f __pwW_rc
+    str.isdigit "$__pwW_p" || return 2
+    __pwW_f=${1#"$__pwW_p"}
+    __pwW_f=${__pwW_f# }
+    case $__pwW_f in *.sleep) __pwW_f=${__pwW_f%.sleep} ;; *) return 2 ;; esac
+    while :; do
+        wait "$__pwW_p" 2>/dev/null
+        __pwW_rc=$?
+        # a child is reaped by the wait, so kill -0 fails for it afterwards; still there is a watchdog that is not this
+        # shell's child (127 at once), or a wait that a trapped signal cut short (see proc.wait)
+        kill -0 "$__pwW_p" 2>/dev/null || break
+        [ "$__pwW_rc" -ne 127 ] || return 2
+    done
+    [ -e "$__pwW_f" ] && return 0
+    return 1
+}

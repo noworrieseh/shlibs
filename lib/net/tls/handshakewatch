@@ -8,8 +8,8 @@ shlibs.import ext.tls.watch
 # connection (net.tls.extopen), which has none of its own: a background process looks at the client's
 # output (PREFIX.err for s_client) after SECONDS, and when it shows no sign of a handshake (a "depth=", "verify return:"
 # or "verify error:" line, what net.tls.ext -c watches for) it creates FLAGFILE and kills the
-# helper.  VAR gets its handle (as net.tcp.watchdog.start's); net.tcp.watchdog.stop ends it once the
-# response is in.  Like net.tcp.watchdog.start, it holds none of the shell's descriptors above 2.
+# helper.  VAR gets its handle (as proc.watchdog.start's); proc.watchdog.stop ends it once the
+# response is in.  Like proc.watchdog.start, it holds none of the shell's descriptors above 2.
 # Status 0; 2 for bad arguments.
 __net_tls_handshakewatch() {
     [ $# -eq 4 ] || return 2

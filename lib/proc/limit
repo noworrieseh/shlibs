@@ -1,0 +1,41 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import proc._helpers proc.start proc.wait proc.watchdog.start proc.watchdog.stop
+shlibs.import fs.file.tmpdir ext.fs.remove
+
+# proc.limit SECONDS CMD [ARG...]   run CMD ARG... with a time limit of SECONDS (a decimal), and give its status; 124 when
+# its time ran out and it was killed.  CMD runs in the background of this shell under a watchdog (proc.watchdog.start),
+# with this shell's descriptors (a CMD may read a descriptor it is given) and stdin /dev/null, and this shell waits for it:
+# the moment it ends, the watchdog is stopped.  The watchdog's flag file (in fs.file.tmpdir shlibs-proc) tells a time-out
+# from a CMD that ended by a signal of its own (nc on SIGPIPE).  SECONDS 0 gives 124 at once, without running CMD.  Moved
+# from net.tcp's private __net_tcp_limited MS COMMAND... (2026-12-09), which took milliseconds.
+#
+# The watchdog kills the process the handle names, so CMD must BE the process to stop: an external command (exec'd in the
+# background subshell, proc.start's way), or a function that ends by exec'ing its program (__net_tcp_exchange_nc_exec,
+# ext.fs.cat -x); a function that runs its program as a child leaves the program running when the subshell is killed.  CMD
+# runs in a ( ) subshell, never as `f &` (bash 3.2 would exec a `command X` inside it: lib/proc/DESIGN.md).  A public
+# dotted name is called as its function.
+#
+# Status: CMD's (128+N for signal N); 124 on a time-out; 1 when no flag file could be made (nothing is run); 2 for a bad
+# SECONDS or a CMD that is not a command, function or builtin (nothing is run).
+__proc_limit() {
+    [ $# -ge 2 ] || return 2
+    local __pli_ms __pli_c __pli_d __pli_p __pli_f __pli_w __pli_s __pli_rc
+    __proc_ms "$1" __pli_ms || return 2
+    __proc_cmd "$2" __pli_c || return 2
+    shift 2
+    [ "$__pli_ms" -gt 0 ] || return 124
+    fs.file.tmpdir shlibs-proc __pli_d || return 1
+    ( __proc_start_run "$__pli_c" "$@" ) &
+    __pli_p=$!
+    __pli_f=$__pli_d/limited.$__pli_p
+    __proc_secs "$__pli_ms" __pli_s
+    proc.watchdog.start "$__pli_p" "$__pli_s" "$__pli_f" __pli_w
+    proc.wait "$__pli_p" __pli_rc
+    proc.watchdog.stop "$__pli_w"
+    if [ -e "$__pli_f" ]; then
+        ext.fs.remove "$__pli_f"
+        return 124
+    fi
+    return "$__pli_rc"
+}

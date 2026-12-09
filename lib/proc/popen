@@ -1,0 +1,60 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import proc._helpers proc.start proc.latch.hold proc.latch.release proc.latch.drop
+shlibs.import shlibs.isvarname shlibs.retvar io.fd.open io.fd.closefrom fs.file.tmpdir ext.fs.mkfifo ext.fs.remove
+
+# proc.popen FDVAR HANDLEVAR CMD [ARG...]   run CMD ARG... in the background with its stdout on a pipe, and open the pipe's
+# read end on a descriptor whose number goes in FDVAR: a command's output as a descriptor, which sh has no other way to get
+# (no process substitution), read with read, io.fd.read or io.fd.copy and closed with io.fd.close.  HANDLEVAR gets the
+# handle for proc.wait (CMD's status) and proc.stop.  The reader sees the end of the output when CMD has finished writing.
+#
+# The pipe is a FIFO in a private directory (fs.file.tmpdir shlibs-proc), removed once both ends are open.  The open of its
+# read end waits for CMD's side to open it, and CMD's side does not exit before that open has returned: it holds a latch that
+# this shell releases after its open (proc.latch).  Without it, a CMD that ended at once could end (SIGCHLD) while the open
+# was still returning, and bash 5 restarts the open, which then waits for good (lib/io/fd/DESIGN.md, "FIFOs").  So CMD runs
+# as a child of the background subshell, not exec'd in it: the handle is the subshell's, whose status is CMD's; proc.stop -t
+# stops CMD with it.  CMD reads /dev/null and holds none of this shell's descriptors above 2; its stderr is this call's.  A
+# public dotted name is called as its function; zsh drops the script's zshexit hooks in the subshell (start.zsh).
+#
+# Status 0; 1 when the FIFO cannot be made or opened (nothing is left running); 2 for a bad FDVAR or HANDLEVAR, or a CMD that
+# is not a command, function or builtin (nothing is started).
+__proc_popen() {
+    [ $# -ge 3 ] || return 2
+    shlibs.isvarname "$1" "$2" || return 2
+    local __ppo_fv=$1 __ppo_hv=$2 __ppo_c __ppo_d __ppo_k=1 __ppo_p __ppo_l __ppo_h __ppo_fd
+    __proc_cmd "$3" __ppo_c || return 2
+    shift 3
+    fs.file.tmpdir shlibs-proc __ppo_d || return 1
+    # a name of its own: mkfifo fails when either is there (another popen of this script, in another subshell)
+    while ! ext.fs.mkfifo "$__ppo_d/popen.$__ppo_k" "$__ppo_d/popen.$__ppo_k.go" 2>/dev/null; do
+        __ppo_k=$((__ppo_k + 1))
+        [ "$__ppo_k" -le 1000 ] || return 1
+    done
+    __ppo_p=$__ppo_d/popen.$__ppo_k
+    if ! proc.latch.hold "$__ppo_p.go" __ppo_l; then
+        ext.fs.remove "$__ppo_p" "$__ppo_p.go"
+        return 1
+    fi
+    # the latch is opened before the pipe, so it is held by CMD's side once this shell's open of the pipe returns
+    ( __proc_child_init
+      io.fd.closefrom 3
+      exec 3<"$__ppo_p.go" >"$__ppo_p" || exit 126
+      "$__ppo_c" "$@" 3<&-
+      __ppo_k=$?
+      read -r __ppo_d <&3
+      exit "$__ppo_k" ) </dev/null &
+    __ppo_h=$!
+    if ! io.fd.open __ppo_fd r "$__ppo_p"; then
+        kill "$__ppo_h" 2>/dev/null
+        proc.latch.release "$__ppo_p.go"
+        wait "$__ppo_h" 2>/dev/null
+        proc.latch.drop "$__ppo_l"
+        ext.fs.remove "$__ppo_p" "$__ppo_p.go"
+        return 1
+    fi
+    proc.latch.release "$__ppo_p.go"
+    proc.latch.drop "$__ppo_l"
+    ext.fs.remove "$__ppo_p" "$__ppo_p.go"
+    shlibs.retvar "$__ppo_fv" "$__ppo_fd"
+    shlibs.retvar "$__ppo_hv" "$__ppo_h"
+}

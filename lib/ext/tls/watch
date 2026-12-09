@@ -10,7 +10,7 @@ shlibs.setting ext.tls 'openssl gnutls' 'the TLS client order: any subset or per
 # at PREFIX.err, the messages of a TLS client connection: when they show no sign of a handshake it creates FLAGFILE and kills
 # PID, the helper that holds the connection; when they do it does nothing (net.tls.handshakewatch).  A DATAFILE that is not
 # empty, the client's output, is a handshake too (net.tls.ext -c).  Run it as `( ext.tls.watch S P F PID ) >/dev/null 2>&1 &`.
-# FLAGFILE.sleep holds the sleep's id while it waits; net.tcp.watchdog.stop ends it early, the sleep too.
+# FLAGFILE.sleep holds the sleep's id while it waits; proc.watchdog.stop ends it early, the sleep too.
 #
 # The watchers are tried in the order of the setting ext.tls (SHLIBS_CFG_ext_tls), openssl then gnutls by default.  Both
 # accept either client's signs of a handshake, so the first available tool works whichever client opened the connection.

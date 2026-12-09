@@ -1,8 +1,9 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import io.fd.open io.fd.close io.fd.closefrom net.tcp.sleepsecs
+shlibs.import io.fd.open io.fd.close io.fd.closefrom
 shlibs.import ext.fs.remove ext.fs.mkfifo
-shlibs.import ext.proc.supervise ext.proc.sleep
+shlibs.import ext.proc.supervise
+shlibs.import proc.latch.release proc.wait
 
 # net.tcp.helper.open [-c] PREFIX HANDLEVAR COMMAND...   run COMMAND as a connection: in the background,
 # its stdin read from the FIFO PREFIX.in, its stdout written to the FIFO PREFIX.out, its stderr to
@@ -10,15 +11,18 @@ shlibs.import ext.proc.supervise ext.proc.sleep
 # socket.  For a program that connects (nc, ncat, socat from net.tcp.tool; the external TLS client
 # from net.tls.extopen) where the shell has no sockets (net.tcp.open in sh is this), or where a time
 # limit needs a process to kill.  HANDLEVAR gets "RFD WFD PID PREFIX": read the connection on RFD,
-# write it on WFD (net.tcp.write); PID is the supervisor's (net.tcp.helper.alive, net.tcp.watchdog.start);
+# write it on WFD (net.tcp.write); PID is the supervisor's (net.tcp.helper.alive, proc.watchdog.start);
 # net.tcp.helper.close ends it.  PREFIX is the last field, so it may hold spaces; its directory must
 # be private (fs.file.tmpdir, or a directory of the caller's).
-#   -c   check that COMMAND connected: after 30 ms, a COMMAND that has exited with a nonzero status
-#        (a refused port) is a failure; one still running, or one that exited 0 (the peer closed at
-#        once: its data is still in the FIFO), is a connection.  Without -c a failed connect shows as
-#        a connection that gives nothing back.
-# The FIFOs are made when they do not exist and kept (net.tcp.helper.close without -d), so a caller
-# that hands out PREFIXes again (a slot of a connection that was closed) pays for mkfifo once.
+#   -c   check that COMMAND has not already failed: once both FIFOs are open, a COMMAND that has exited
+#        with a nonzero status (a refused port) is a failure; one still running, or one that exited 0 (the
+#        peer closed at once: its data is still in the FIFO), is a connection.  There is no delay, so
+#        this says only what is true at that moment: a COMMAND that has not yet noticed the refusal is a
+#        connection, and the refusal shows later as a connection that gives nothing back, which
+#        net.tcp.helper.refused then tells apart.  Without -c a failed connect is never noticed here.
+# The FIFOs (PREFIX.in, PREFIX.out and PREFIX.ack) are made when they do not exist and kept
+# (net.tcp.helper.close without -d), so a caller that hands out PREFIXes again (a slot of a connection
+# that was closed) pays for mkfifo once.
 # Status 1 when the FIFOs cannot be made or opened, or (-c) COMMAND did not connect; 2 for bad
 # arguments.
 #
@@ -26,7 +30,11 @@ shlibs.import ext.proc.supervise ext.proc.sleep
 # the script's zshexit hooks).  COMMAND's pid is in PREFIX.child before COMMAND opens the FIFOs, so once
 # both descriptors here are open the file is complete (ext.proc.supervise); the supervisor waits for
 # COMMAND (so one that fails is reaped at once, not left a zombie that kill -0 reports alive) and
-# renames its exit status into PREFIX.status, which is never seen half written; a second shell beside
+# renames its exit status into PREFIX.status, which is never seen half written, and does not exit before
+# this function has released the latch PREFIX.ack (proc.latch.release; the supervisor holds it from before it
+# starts COMMAND), after both its opens returned (the supervisor is this
+# shell's child: its exit while an open here was still returning, COMMAND having failed at once, let
+# bash 5 restart the open, which then waited for good for a COMMAND that was gone); a second shell beside
 # it ends COMMAND when the script's pid is gone (checked every 2 s: nc and s_client keep a kept-alive
 # connection open after their input ends, and a script may exit without closing).  On TERM it ends
 # COMMAND and waits for it, so once net.tcp.helper.close has waited for the supervisor no one holds
@@ -41,11 +49,11 @@ __net_tcp_helper_open() {
     shlibs.isvarname "$2" || return 2
     __nthO_p=$1 __nthO_v=$2
     shift 2
-    if [ ! -p "$__nthO_p.in" ] || [ ! -p "$__nthO_p.out" ]; then
-        ext.fs.remove "$__nthO_p.in" "$__nthO_p.out"
-        ext.fs.mkfifo "$__nthO_p.in" "$__nthO_p.out" 2>/dev/null || return 1
+    if [ ! -p "$__nthO_p.in" ] || [ ! -p "$__nthO_p.out" ] || [ ! -p "$__nthO_p.ack" ]; then
+        ext.fs.remove "$__nthO_p.in" "$__nthO_p.out" "$__nthO_p.ack"
+        ext.fs.mkfifo "$__nthO_p.in" "$__nthO_p.out" "$__nthO_p.ack" 2>/dev/null || return 1
     fi
-    ext.fs.remove "$__nthO_p.child" "$__nthO_p.status" "$__nthO_p.status.t" "$__nthO_p.timedout" "$__nthO_p.connto"
+    ext.fs.remove "$__nthO_p.child" "$__nthO_p.status" "$__nthO_p.status.t" "$__nthO_p.timedout" "$__nthO_p.connto" "$__nthO_p.waited"
     ( io.fd.closefrom 3; ext.proc.supervise "$__nthO_p" "$$" "$@" ) </dev/null >/dev/null 2>&1 &
     __nthO_pid=$!
     if ! io.fd.open __nthO_w w "$__nthO_p.in" || ! io.fd.open __nthO_r r "$__nthO_p.out"; then
@@ -54,17 +62,24 @@ __net_tcp_helper_open() {
         [ -z "$__nthO_w" ] || io.fd.close "$__nthO_w"
         return 1
     fi
+    proc.latch.release "$__nthO_p.ack"                # both opens are done: the supervisor may exit
     if [ "$__nthO_c" = 1 ]; then
-        # a COMMAND about to fail is still alive when probed at once: wait a short, fixed time first
-        net.tcp.sleepsecs 0.03 __nthO_s
-        ext.proc.sleep "$__nthO_s" 2>/dev/null
+        # COMMAND's status is in PREFIX.status once the supervisor has it.  Without it: COMMAND running
+        # (kill -0 on its pid, complete in PREFIX.child now that both opens are done) is a connection;
+        # COMMAND gone means the supervisor is writing its status and exiting (the latch is released), so
+        # wait for the supervisor, whose status is COMMAND's.  No clock: the answer is the state now.
         if [ -f "$__nthO_p.status" ]; then
-            IFS= read -r __nthO_x <"$__nthO_p.status" 2>/dev/null
-            [ "$__nthO_x" != 0 ] || __nthO_ok=1
+            IFS= read -r __nthO_x <"$__nthO_p.status" 2>/dev/null || __nthO_x=
         else
-            IFS= read -r __nthO_x <"$__nthO_p.child" 2>/dev/null || __nthO_x=
-            [ -z "$__nthO_x" ] || ! kill -0 "$__nthO_x" 2>/dev/null || __nthO_ok=1
+            IFS= read -r __nthO_s <"$__nthO_p.child" 2>/dev/null || __nthO_s=
+            if [ -z "$__nthO_s" ] || kill -0 "$__nthO_s" 2>/dev/null; then
+                __nthO_x=0
+            else
+                proc.wait "$__nthO_pid" __nthO_x
+                : >"$__nthO_p.waited"      # reaped here: net.tcp.helper.close and .alive leave its pid alone
+            fi
         fi
+        [ "$__nthO_x" != 0 ] || __nthO_ok=1
         if [ "$__nthO_ok" = 0 ]; then
             io.fd.close "$__nthO_r"
             io.fd.close "$__nthO_w"

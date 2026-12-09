@@ -18,6 +18,8 @@ __io_fd_open() {
         w:-) true 2>/dev/null 9>&1 || return 1; __io_fd_n=1 ;;
         r:*) [[ -r $3 && ! -d $3 ]] || return 1; { command exec {__io_fd_n}<"$3"; } 2>/dev/null || return 1 ;;
         w:*) [[ -e $3 ]] || return 1; { command exec {__io_fd_n}>"$3"; } 2>/dev/null || return 1 ;;
+        rw:-) return 2 ;;
+        rw:*) [[ -e $3 && ! -d $3 ]] || return 1; { command exec {__io_fd_n}<>"$3"; } 2>/dev/null || return 1 ;;
         *) return 2 ;;
     esac
     case $3 in -) ;; *) __io_fd_ksh_fds="${__io_fd_ksh_fds:- }$__io_fd_n " ;; esac

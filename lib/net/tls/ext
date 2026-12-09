@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import net.tcp.deadline net.tcp.sleepsecs net.tcp.watchdog.start net.tcp.watchdog.stop str.isdigit
+shlibs.import net.tcp.deadline net.tcp.sleepsecs proc.watchdog.start proc.watchdog.stop proc.wait str.isdigit
 shlibs.import ext.fs.remove
 shlibs.import ext.tls.avail ext.tls.exchange ext.tls.exchangebg ext.tls.watch
 
@@ -17,7 +17,7 @@ shlibs.import ext.tls.avail ext.tls.exchange ext.tls.exchangebg ext.tls.watch
 # "maximum time exceeded", "certificate verification failed: REASON" (REASON as the external client, or
 # crypto.x509.hostmatch, gives it), "TLS connection failed".  Status 1 on failure, 2 for a bad option
 # or argument.  One file for every shell: the external client is the process.  With -d or -c it runs in the
-# background of this shell (ext.tls.exchangebg), so the watchdogs kill the client itself: net.tcp.watchdog.start
+# background of this shell (ext.tls.exchangebg), so the watchdogs kill the client itself: proc.watchdog.start
 # for -d, ext.tls.watch for -c (both write their flag before they kill, and are stopped with SIGKILL).
 #
 # If the first configured client is missing, ext.tls uses the next one; that client may check the
@@ -39,7 +39,7 @@ SHLIBS_ALIAS=__net_tls_extengine
 # (ext.tls.exchange); status 124 when the absolute DEADLINE_MS (0: none) passed, 125 when CONNECT_MS (0: none)
 # ran out before the handshake started (no certificate line in ERR_FILE, which is RESPONSE_FILE.err, and no data
 # in RESPONSE_FILE).  With a limit the client runs in the background of this shell, so the process each watchdog
-# kills is the client: under the old __net_tcp_limited a subshell running this function was killed and the
+# kills is the client: under the old __net_tcp_limited (now proc.limit) a subshell running this function was killed and the
 # client left running.
 __net_tls_ext_run() {
     local __ntxr_rq=$1 __ntxr_rs=$2 __ntxr_ef=$3 __ntxr_cms=$4 __ntxr_dl=$5 __ntxr_pid __ntxr_rc __ntxr_s
@@ -59,7 +59,7 @@ __net_tls_ext_run() {
     ext.tls.exchangebg __ntxr_pid "$__ntxr_rq" "$__ntxr_rs" "$__ntxr_ef" "$@" || return 1
     if [ "$__ntxr_dl" -gt 0 ]; then
         __net_tcp_ms_to_secs "$__ntxr_dl"
-        net.tcp.watchdog.start "$__ntxr_pid" "$__net_tcp_secs" "$__ntxr_ef.deadline" __ntxr_wd
+        proc.watchdog.start "$__ntxr_pid" "$__net_tcp_secs" "$__ntxr_ef.deadline" __ntxr_wd
     fi
     if [ "$__ntxr_cms" -gt 0 ]; then
         # connected: data arrived, or the client showed the certificate (ext.tls.watch: "depth=", "verify
@@ -70,10 +70,11 @@ __net_tls_ext_run() {
         ( ext.tls.watch "$__ntxr_s" "$__ntxr_rs" "$__ntxr_ef.timeout" "$__ntxr_pid" "$__ntxr_rs" ) >/dev/null 2>&1 &
         __ntxr_cw="$! $__ntxr_ef.timeout.sleep"
     fi
-    wait "$__ntxr_pid" 2>/dev/null       # (bash 3.2 reports a killed job: see net.tcp.deadline)
-    __ntxr_rc=$?
-    [ -z "$__ntxr_wd" ] || net.tcp.watchdog.stop "$__ntxr_wd"
-    [ -z "$__ntxr_cw" ] || net.tcp.watchdog.stop "$__ntxr_cw"
+    # proc.wait: a trapped signal does not cut the wait short, ksh93's 256+N is mapped, bash 3.2 does not
+    # report the killed job
+    proc.wait "$__ntxr_pid" __ntxr_rc 2>/dev/null || __ntxr_rc=1
+    [ -z "$__ntxr_wd" ] || proc.watchdog.stop "$__ntxr_wd"
+    [ -z "$__ntxr_cw" ] || proc.watchdog.stop "$__ntxr_cw"
     if [ -e "$__ntxr_ef.deadline" ]; then
         ext.fs.remove "$__ntxr_ef.deadline" "$__ntxr_ef.timeout"
         return 124

@@ -1,0 +1,56 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import ext.fs.move ext.fs.remove proc.gone proc.latch.release
+
+# Internal helpers of proc.sem (not a public function): the records of who holds a token, and giving back the tokens of
+# holders that have ended.  A record is an empty file PATH.holders/PID.K (K counts the tokens one PID holds: 1, 2, ...).
+# See lib/proc/DESIGN.md, "Semaphores".
+
+# __proc_sem_record PATH PID   write a record: PID holds one more token of PATH.
+__proc_sem_record() {
+    local __psrc_k=1
+    while [ -e "$1.holders/$2.$__psrc_k" ]; do __psrc_k=$((__psrc_k + 1)); done
+    : >"$1.holders/$2.$__psrc_k" 2>/dev/null
+}
+
+# __proc_sem_unrecord PATH PID   remove one record of PID (the one with the highest K); nothing when it has none.
+__proc_sem_unrecord() {
+    local __psu_k=1
+    [ -e "$1.holders/$2.1" ] || return 0
+    while [ -e "$1.holders/$2.$((__psu_k + 1))" ]; do __psu_k=$((__psu_k + 1)); done
+    ext.fs.remove "$1.holders/$2.$__psu_k"
+}
+
+# __proc_sem_giveback PATH   give back the token of every record whose holder has ended (proc.gone: gone, or a zombie).
+# kill -0 first: a holder it finds is taken as running, so a live one costs no process; only one it does not find (gone,
+# or another user's) is asked about with proc.gone.  Two processes may reclaim at once: a record is claimed by renaming it
+# to RECORD.claimed (mv: a rename is atomic, and only one rename of a file can succeed; the others find no
+# source), then its token is posted and the claimed file removed, so a token is given back once.  A reclaimer that dies
+# between the rename and the post loses that token.  (A first version claimed with mkdir RECORD.claim and removed the record
+# and the claim after the post; a second reclaimer that had seen the record before the removal could then make the claim
+# again and post a second token: measured, four reclaims at once gave back 4 or 5 tokens for 3 records.)  With no record,
+# the pattern itself comes back from the glob and fails the -f test; zsh would stop the script there instead, so _holders.zsh
+# globs with (N).  Status 0.
+__proc_sem_giveback() {
+    local __psc_f
+    [ -d "$1.holders" ] || return 0
+    for __psc_f in "$1.holders"/*; do
+        __proc_sem_giveone "$1" "$__psc_f"
+    done
+    return 0
+}
+
+# __proc_sem_giveone PATH RECORD   give back RECORD's token when its holder has ended (see __proc_sem_giveback).
+__proc_sem_giveone() {
+    local __psc_n __psc_p
+    [ -f "$2" ] || return 0
+    __psc_n=${2##*/}
+    __psc_p=${__psc_n%%.*}
+    case $__psc_p in ''|*[!0123456789]*) return 0 ;; esac
+    case $__psc_n in *.claimed) return 0 ;; esac
+    kill -0 "$__psc_p" 2>/dev/null && return 0
+    proc.gone "$__psc_p" || return 0
+    ext.fs.move "$2" "$2.claimed" 2>/dev/null || return 0
+    proc.latch.release "$1"
+    ext.fs.remove "$2.claimed"
+}

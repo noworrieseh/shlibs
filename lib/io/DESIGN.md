@@ -14,7 +14,7 @@ the bytes mean (`data.bytes`, `crypto`). `fs` and `net` import `io`; `io` import
 
 | function | meaning |
 |---|---|
-| `io.fd.open`, `io.fd.close`, `io.fd.ready` | moved from `fs.fd`, unchanged |
+| `io.fd.open`, `io.fd.close`, `io.fd.ready` | moved from `fs.fd`; `io.fd.open` has an `rw` mode (2026-12) for a FIFO end that must not wait (fd/DESIGN.md, "FIFOs") |
 | `io.fd.read FD COUNT ARRAYVAR` | up to COUNT bytes from the descriptor FD into the byte array ARRAYVAR |
 | `io.fd.readwords FD COUNT OUTVAR [GOTVAR]` | the same read as text, the byte values one space apart on one line (what `io.fd.read` puts in the array), and how many came; for sh code that takes bytes as words, and for `net.tcp.recv`, which assigns its array only when every byte came |
 | `io.fd.copy FD COUNT [GOTVAR]` | up to COUNT bytes from FD to standard output, raw; the caller redirects (`>>"$file"`); GOTVAR gets the number copied, so a caller that needs all COUNT can tell (`net.tcp.recvfile`) |

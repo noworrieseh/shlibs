@@ -6,7 +6,7 @@
 
 | function | meaning | files |
 |---|---|---|
-| `io.fd.open VAR r\|w FILE` | open FILE on a free descriptor, its number in VAR (writing needs an existing FILE: a FIFO; a directory is not opened for reading). FILE `-` is standard input (r, VAR 0) or output (w, VAR 1) | default: probe 10..255 with `eval`; `.bash` (4.1+), `.zsh` and `.ksh` `exec {var}<FILE`; `.sh` probe 3..9 in subshells |
+| `io.fd.open VAR r\|w\|rw FILE` | open FILE on a free descriptor, its number in VAR (writing needs an existing FILE: a FIFO; a directory is not opened). FILE `-` is standard input (r, VAR 0) or output (w, VAR 1). `rw` (`<>`) on a FIFO never waits for the other end (see "FIFOs") | default: probe 10..255 with `eval`; `.bash` (4.1+), `.zsh` and `.ksh` `exec {var}<FILE`; `.sh` probe 3..9 in subshells |
 | `io.fd.close FD` | close it; 0, 1 and 2 are left open (status 0) | default `eval "exec N>&-"`; `.bash`, `.zsh`, `.ksh` `exec {fd}>&-` |
 | `io.fd.closefrom FD` | close every open descriptor from FD (3 or more) up, as closefrom(2): in a subshell about to exec or run on its own, so it holds none of the caller's connections | the names in `/dev/fd`, by a glob (no process); default (sh) 3..9 only; `.bash` any number; `.zsh` `exec {fd}>&-` above 9, `POSIX_BUILTINS` off; `.ksh` only the descriptors `io.fd.open` gave (below) |
 | `io.fd.ready FD` | status 0 when a read would not block (data waiting, or the other end closed) | default: 1 (cannot tell; ksh too); `.bash` `read -t 0`; `.zsh` `zselect` |
@@ -24,6 +24,19 @@ for responses saved in a file; lib/net/tcp's helper connections use them too.
   test, as bash and dash skip a copy onto the same descriptor. A file named `-` is opened as `./-`.
 - **Directories** are refused for reading: open(2) allows it, but every read fails, and a caller such as
   fs.file.hash would otherwise take a directory for an empty file.
+- **FIFOs** (2026-12). `r` and `w` wait until the other end is opened, as open(2) does, and a shell can
+  give such an open no time limit. Two rules follow, for library code and callers alike:
+  - never pair the open with a process of your own that opens the other end and exits at once. Its exit
+    (SIGCHLD) can come while the open is still returning: bash 5 restarts the open, which then waits for
+    good for a peer that is gone, and bash 3.2 fails it with EINTR. A full test run under load hung in
+    net.tcp.write's test this way, and net.tcp.helper.open could hang a script when its COMMAND failed
+    at once. The peer has to stay until the open has returned: ext.proc.supervise reads a line from a
+    third FIFO, PREFIX.ack, which net.tcp.helper.open writes once both its opens are done (a handshake;
+    no delay can make this safe, only less likely to fail).
+  - to hold an end with no process on the other, open it `rw` (`exec N<>FIFO`): it never waits, and the
+    descriptor is a reader and a writer at once, so a write end opened afterwards returns at once and a
+    read on it never sees the end while it is open. Not POSIX for a FIFO, but macOS and Linux allow it.
+    `rw` is refused for `-` (status 2).
 - **dash** accepts only descriptors 0 to 9 before `<` or `>`, and a failed redirection on a compound
   command exits the shell, so `open.sh` probes 3..9, each in a subshell.
 - **bash before 4.1** has no `{var}` redirections and runs the portable default: a descriptor in a

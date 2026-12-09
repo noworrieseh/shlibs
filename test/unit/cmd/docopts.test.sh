@@ -231,18 +231,21 @@ test_a_name_that_is_no_variable_is_refused() {
 # cmd.docopts emulates a command: a call leaves none of its variables, maps or arrays behind (the docopt
 # settings it makes are its locals too, and so are the results of both its parses)
 test_no_state_between_calls() {
+    # the default results (DOCOPT, docopt.var) are the caller's: its parses use --var and leave them alone
+    data.map.set DOCOPT sentinel kept
     cmd.docopts -A arr -h "$CLI_USAGE" : run -n ls a b >/dev/null; assert_eq 0 $?
     cmd.docopts -V 1.0 -h "$CLI_USAGE" : --version >/dev/null; assert_eq 0 $?
     cmd.docopts -h "$CLI_USAGE" : run ls >/dev/null; assert_eq 0 $?
+    data.map.get DOCOPT sentinel _s; assert_eq kept "$_s" "DOCOPT is the caller's"
     for v in __cmd_docopts_argv __cmd_docopts_q __cmd_docopts_rc DOCOPT_HELP_REQUESTED DOCOPT_HELP_OUTPUT \
         DOCOPT_VERSION_REQUESTED DOCOPT_CLI_MODE DOCOPT_NO_HELP DOCOPT_VERSION DOCOPT_OPTIONS_FIRST; do
         eval "[ -z \"\${$v+x}\" ]" || fail "$v is still set"
     done
-    for m in __cmd_docopts_opts __cmd_docopts_opts_TYPE __cmd_docopts_res __cmd_docopts_res_TYPE DOCOPT DOCOPT_TYPE; do
+    for m in __cmd_docopts_opts __cmd_docopts_opts_TYPE __cmd_docopts_res __cmd_docopts_res_TYPE; do
         run "data.map.ismap $m"; assert_ne 0 "$RC" "$m is gone"
     done
     for a in __cmd_docopts_opts_NAMES __cmd_docopts_res_NAMES __cmd_docopts_vals __cmd_docopts_plain \
-        __cmd_docopts_counts __cmd_docopts_keys DOCOPT_NAMES; do
+        __cmd_docopts_counts __cmd_docopts_keys; do
         run "data.array.isarray $a"; assert_ne 0 "$RC" "$a is gone"
     done
 }
@@ -270,13 +273,13 @@ test_a_link_named_docopts_runs_it() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    assert_perf 250000 5 'cmd.docopts -h "$CLI_USAGE" : run -n ls' 'cmd.docopts -h USAGE : run -n ls'
+    assert_perf 120000 5 'cmd.docopts -h "$CLI_USAGE" : run -n ls' 'cmd.docopts -h USAGE : run -n ls'
 }
 
 # A link starts a shell and loads shlibs: process start-up dominates.
 test_perf_run_as_a_command() {
     ln -s "$TEST_ROOT/shlibs" "$TEST_DIR/docopts"
-    # 26 to 58 ms (sh starts the slowest); ksh93 about 0.3 s: it rewrites each file it reads (lib/shlibs/DESIGN.md, "ksh")
+    # about 0.12 s; ksh93 about 0.3 s: it rewrites each file it reads (lib/shlibs/DESIGN.md, "ksh")
     case $TEST_SHELL in ksh) _budget=1250000 ;; *) _budget=250000 ;; esac
     assert_perf "$_budget" 2 '"$TEST_SHELL_CMD" "$TEST_DIR/docopts" -h "$CLI_USAGE" : run -n ls' 'run as a command'
 }

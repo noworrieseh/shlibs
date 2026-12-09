@@ -2,17 +2,25 @@
 # SPDX-License-Identifier: MIT
 shlibs.import shlibs.retvar
 
-# io.fd.open VAR r|w FILE   open FILE for reading (r) or writing (w) on a descriptor the shell is not
-# using, its number in VAR, as exec {VAR}<FILE does in bash 4.1+ and zsh.  Writing does not create or
-# truncate FILE: it must exist (a FIFO, a file opened again).  A directory is not opened for reading
-# (open(2) allows it, but every read of it fails).  Close it with io.fd.close.
+# io.fd.open VAR r|w|rw FILE   open FILE for reading (r), writing (w) or both (rw) on a descriptor the
+# shell is not using, its number in VAR, as exec {VAR}<FILE does in bash 4.1+ and zsh.  Writing does not
+# create or truncate FILE: it must exist (a FIFO, a file opened again).  A directory is not opened (open(2)
+# allows reading one, but every read of it fails).  Close it with io.fd.close.
+#
+# A FIFO: r and w wait until the other end is opened, as open(2) does.  Never pair such an open with a
+# process of your own (a background job) that opens the other end and exits at once: its exit (SIGCHLD)
+# can come while the open is still returning, and bash 5 restarts the open, which then waits for good
+# for a peer that is gone (bash 3.2 fails it instead).  Keep the peer until your open has returned (a
+# line on a third FIFO it waits for, as ext.proc.supervise's PREFIX.ack), or use rw, which never waits:
+# the descriptor is then a reader and a writer of the FIFO at once (so a read on it never sees the end
+# while it is open).  rw on a FIFO is not POSIX, but every system shlibs runs on allows it.
 #
 # FILE - is standard input for r and standard output for w: VAR is 0 or 1, the shell's own descriptor,
 # not a copy (no descriptor is used up, which matters in dash), and io.fd.close leaves it open.  So a
 # caller treats - like any other FILE; a file named - is opened as ./-.
 #
 # Status 1 when FILE cannot be opened (for -, when standard input or output is closed) or no
-# descriptor is free, 2 for a bad VAR or mode.
+# descriptor is free, 2 for a bad VAR or mode (rw with -).
 #
 # Portable default (bash before 4.1): the first descriptor from 10 up that is not open, with eval,
 # because a descriptor held in a variable cannot be written before < or > there.  open.bash and
@@ -28,16 +36,18 @@ __io_fd_open() {
         w:-) true 2>/dev/null 9>&1 || return 1; shlibs.retvar "$1" 1; return ;;
         r:*) [ -r "$3" ] && [ ! -d "$3" ] || return 1 ;;
         w:*) [ -e "$3" ] || return 1 ;;
+        rw:-) return 2 ;;
+        rw:*) [ -e "$3" ] && [ ! -d "$3" ] || return 1 ;;
         *) return 2 ;;
     esac
     local __io_fd_n=10
     while [ "$__io_fd_n" -lt 256 ]; do
         if ! { true >&"$__io_fd_n"; } 2>/dev/null && ! { true <&"$__io_fd_n"; } 2>/dev/null; then
-            if [ "$2" = r ]; then
-                { eval "exec $__io_fd_n<\"\$3\""; } 2>/dev/null || return 1
-            else
-                { eval "exec $__io_fd_n>\"\$3\""; } 2>/dev/null || return 1
-            fi
+            case $2 in
+                r) { eval "exec $__io_fd_n<\"\$3\""; } 2>/dev/null || return 1 ;;
+                w) { eval "exec $__io_fd_n>\"\$3\""; } 2>/dev/null || return 1 ;;
+                *) { eval "exec $__io_fd_n<>\"\$3\""; } 2>/dev/null || return 1 ;;
+            esac
             shlibs.retvar "$1" "$__io_fd_n"
             return 0
         fi

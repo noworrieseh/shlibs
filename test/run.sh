@@ -25,6 +25,12 @@
 #              $TEST_PERF_SCALE): 4 on a slow machine, 0 skips performance tests
 #   -P         do not run the performance tests (test_perf*) at all; they are reported as
 #              skipped (faster than -p 0, which still runs each test's setup)
+#   -T SECONDS the time limit of one job, a test file in one shell (default 900, or
+#              $TEST_JOB_TIMEOUT; 0: none).  A job over it is stopped (TERM, then KILL 2 s later,
+#              with every process under it) and reported as a test file that did not run to
+#              completion, naming the test that was running, so a test that hangs (a FIFO open that
+#              never returns) cannot hold up the run forever.  The slowest files take a few minutes
+#              on a busy host (cmd.curl about 6)
 #   -L MAX     the host is busy when its 1-minute load average is above MAX (default: half the
 #              CPUs, or $TEST_BUSY_LOAD; "off": never).  The load is read once, before any test
 #              starts (the run's own work would count afterwards).  On a busy host the performance
@@ -59,13 +65,14 @@ T0=$SECONDS ARGV=""
 
 VERBOSE=0 SHOWX=0 LIST=0 BENCH=0 ORPHANS=0 DEPRECATED=0 WANT_SHELLS="" EXCLUDE=()
 PERF_SCALE=${TEST_PERF_SCALE:-1} NO_PERF=0 JOBS=${TEST_JOBS:-} BUSY_MAX=${TEST_BUSY_LOAD:-}
+JOB_TIMEOUT=${TEST_JOB_TIMEOUT:-900}
 # Options may come before or after the selectors (test/run.sh crypto -X crypto.x509): getopts stops at
 # the first selector, so each one is set aside and getopts starts again on what follows.  After `--`
 # everything is a selector.
 SELECTORS=()
 while [ $# -gt 0 ]; do
   OPTIND=1
-  while getopts "s:j:p:PL:bvxloDX:h" opt; do
+  while getopts "s:j:p:PL:T:bvxloDX:h" opt; do
     case $opt in
         s) WANT_SHELLS=$OPTARG ;;
         X) EXCLUDE+=("$OPTARG") ;;
@@ -73,6 +80,7 @@ while [ $# -gt 0 ]; do
         p) PERF_SCALE=$OPTARG ;;
         P) NO_PERF=1 ;;
         L) BUSY_MAX=$OPTARG ;;
+        T) JOB_TIMEOUT=$OPTARG ;;
         b) BENCH=1 VERBOSE=1 ;;
         v) VERBOSE=1 ;;
         x) SHOWX=1 ;;
@@ -100,6 +108,9 @@ if [ -z "$JOBS" ]; then
 fi
 case $JOBS in
     ''|*[!0-9]*|0) echo "-j: JOBS must be a positive integer, got '$JOBS'" >&2; exit 2 ;;
+esac
+case $JOB_TIMEOUT in
+    ''|*[!0-9]*) echo "-T: SECONDS must be a whole number (0: no limit), got '$JOB_TIMEOUT'" >&2; exit 2 ;;
 esac
 NCPU=$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 1)
 [ -n "$BUSY_MAX" ] || BUSY_MAX=$(awk -v n="$NCPU" 'BEGIN { print n / 2 }')
@@ -294,7 +305,7 @@ at() { printf '[+%ss]' $((SECONDS - T0)); }   # time since the run started
     fi
     if [ "$BENCH" -eq 1 ]; then echo "mode:      benchmarks"; else echo "mode:      unit tests"; fi
     printf 'shells:   '; for j in "${!SHELL_NAMES[@]}"; do printf ' %s=%s' "${SHELL_NAMES[$j]}" "${SHELL_CMDS[$j]}"; done; echo
-    echo "jobs:      $JOBS    perf scale: $PERF_SCALE    perf tests off (-P): $NO_PERF    -v: $VERBOSE  -x: $SHOWX  -o: $ORPHANS"
+    echo "jobs:      $JOBS    perf scale: $PERF_SCALE    perf tests off (-P): $NO_PERF    -v: $VERBOSE  -x: $SHOWX  -o: $ORPHANS    job time limit (-T): ${JOB_TIMEOUT}s"
     echo "selectors: ${*:-(everything)}"
     [ "${#EXCLUDE[@]}" -gt 0 ] && echo "excluded:  ${EXCLUDE[*]}"
     if [ "$DEPRECATED" -eq 1 ]; then echo "deprecated: included (-D)"
@@ -323,8 +334,42 @@ TMP=$(mktemp -d "${TMPDIR:-/tmp}/shlibs-run.XXXXXX") || exit 1
 log "work dir:  $TMP  (job K writes K.out while it runs; removed when the run ends)"
 log ""
 log "== jobs and results =="
+# descendants PID...: every process below the PIDs (children, their children, ...), from one ps
+descendants() {
+    ps -A -o pid= -o ppid= 2>/dev/null | awk -v roots="$*" '
+        { kids[$2] = kids[$2] " " $1 }
+        END {
+            n = split(roots, q, " ")
+            for (i = 1; i <= n; i++) {
+                m = split(kids[q[i]], c, " ")
+                for (j = 1; j <= m; j++) { q[++n] = c[j]; printf "%s ", c[j] }
+            }
+        }'
+}
+# stop_pids PID...: TERM, then KILL 2 s later those still there (a teardown that hangs, a child that
+# ignores TERM).
+stop_pids() {
+    [ $# -gt 0 ] || return 0
+    kill -TERM "$@" 2>/dev/null
+    __sp_i=0
+    while [ "$__sp_i" -lt 20 ]; do
+        __sp_left=
+        for __sp_p in "$@"; do
+            kill -0 "$__sp_p" 2>/dev/null || continue
+            case $(ps -o stat= -p "$__sp_p" 2>/dev/null) in Z*|'') ;; *) __sp_left=1 ;; esac   # a zombie has exited
+        done
+        [ -n "$__sp_left" ] || return 0
+        sleep 0.1; __sp_i=$((__sp_i + 1))
+    done
+    kill -KILL "$@" 2>/dev/null
+    return 0
+}
+# Stopping the run stops every job's whole tree: a job is a subshell that runs the harness, which runs
+# each test in a subshell of its own.  Signalling the jobs alone (kill $(jobs -p)) reached neither: a
+# harness waiting on a test that was stuck (a FIFO open that never returned) was left running, with
+# its test, for good.
 trap '[ "$FINISHED" = 1 ] || log "$(at) == stopped before it finished: $(date "+%Y-%m-%d %H:%M:%S %z") =="
-      kill $(jobs -p) 2>/dev/null; rm -rf "$TMP"' EXIT
+      __jp=$(jobs -p); [ -z "$__jp" ] || stop_pids $__jp $(descendants $__jp); rm -rf "$TMP"' EXIT
 trap 'exit 130' INT TERM
 TOTAL_FAIL=0
 SUMMARY=()
@@ -339,7 +384,7 @@ NFILES=${#FILES[@]}
 NJOBS=$((NFILES * ${#SHELL_NAMES[@]}))
 mkfifo "$TMP/done" || exit 1
 exec 3<>"$TMP/done"
-NEXT=0 RUNNING=0 DONE=() JSTART=()
+NEXT=0 RUNNING=0 DONE=() JSTART=() JPID=() STOPPED=()
 # job_name K: "shell label" of job K, for the log
 job_name() { printf '%s %s' "${SHELL_NAMES[$(($1 / NFILES))]}" "$(file_label "${FILES[$(($1 % NFILES))]}")"; }
 file_label() {
@@ -359,12 +404,41 @@ launch() {
     JSTART[$__k]=$SECONDS
     { run_file $((__k / NFILES)) "${FILES[$((__k % NFILES))]}" "$TMP/$__k.out" "$TMP/$__k.err"
       echo "$__k" >&3; } &
+    JPID[$__k]=$!
     log "$(at) start job $__k: $(job_name "$__k")  (pid $!, output $TMP/$__k.out)"
 }
-reap() {  # wait for one running job to finish
-    read -r __d <&3 || { echo "test/run.sh: lost track of running jobs" >&2; exit 1; }
+# reap: wait for one running job to finish.  With a time limit (-T) the wait is in 5 s steps, and a
+# job over the limit is stopped between them: everything under its subshell (the harness and what it
+# runs), not the subshell, which then reports the job done as usual.
+reap() {
+    while :; do
+        if [ "$JOB_TIMEOUT" -eq 0 ]; then
+            read -r __d <&3 && break
+        else
+            __r0=$SECONDS
+            read -r -t 5 __d <&3 && break
+            __rc=$?
+            # a time-out: a status above 128 in bash 4+, 1 after the 5 s in bash 3.2 (fd 3 is open
+            # for writing here too, so it never reaches its end)
+            if [ "$__rc" -gt 128 ] || [ $((SECONDS - __r0)) -ge 4 ]; then stop_overdue; continue; fi
+        fi
+        echo "test/run.sh: lost track of running jobs" >&2; exit 1
+    done
     DONE[$__d]=1 RUNNING=$((RUNNING - 1))
     log "$(at) done  job $__d: $(job_name "$__d")  ($((SECONDS - ${JSTART[$__d]:-$T0}))s)"
+}
+stop_overdue() {
+    __so_k=0
+    while [ "$__so_k" -lt "$NEXT" ]; do
+        if [ -z "${DONE[$__so_k]}" ] && [ -z "${STOPPED[$__so_k]}" ] &&
+           [ $((SECONDS - ${JSTART[$__so_k]})) -ge "$JOB_TIMEOUT" ]; then
+            STOPPED[$__so_k]=1
+            log "$(at) time limit: job $__so_k: $(job_name "$__so_k") ran over ${JOB_TIMEOUT}s (-T), stopping it"
+            stop_pids $(descendants "${JPID[$__so_k]}")
+            printf 'test/run.sh: stopped after the %ss time limit (-T)\n' "$JOB_TIMEOUT" >> "$TMP/$__so_k.err"
+        fi
+        __so_k=$((__so_k + 1))
+    done
 }
 fill() { while [ "$RUNNING" -lt "$JOBS" ] && [ "$NEXT" -lt "$NJOBS" ]; do launch; done; }
 collect() { while [ -z "${DONE[$1]}" ]; do reap; fill; done; }   # until job $1 is done

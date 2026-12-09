@@ -7,7 +7,8 @@ shlibs.import ext.tool.gnutls.avail ext.tool.gnutls.exchangebg
 shlibs.setting ext.tls 'openssl gnutls' 'the TLS client order: any subset or permutation of openssl and gnutls'
 
 # ext.tls.exchangebg PIDVAR REQFILE RESPFILE ERRFILE [options] HOST PORT   as ext.tls.exchange, in the background; PIDVAR gets the
-# client's own process id, so `kill` ends the connection and `wait` collects its status.  Call it in the shell that waits.
+# client's own process id, a child of this shell and so a proc handle: proc.wait collects its status, proc.stop ends the
+# connection (`wait` and `kill` where proc is not loaded).  Call it in the shell that waits.
 #
 # The clients are tried in the order of the setting ext.tls (SHLIBS_CFG_ext_tls), openssl then gnutls by default.  Status 0
 # when it started; 1 when the client was refused for want of -s; 2 for a bad option, argument, setting or PIDVAR that is not

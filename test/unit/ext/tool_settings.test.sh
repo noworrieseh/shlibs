@@ -24,7 +24,8 @@ test_every_topic_order_is_declared() {
         ext.fs.remove ext.fs.move ext.fs.copy ext.fs.mkdir ext.fs.rmdir ext.fs.chmod ext.fs.touch \
         ext.fs.mkfifo ext.fs.cat ext.fs.readlink ext.fs.size ext.fs.mtime ext.fs.atime ext.fs.ctime \
         ext.fs.mode ext.fs.uid ext.fs.gid ext.fs.nlink ext.fs.file_info ext.fs.paths \
-        ext.proc.sleep ext.proc.sleepbg ext.proc.exists ext.proc.comm ext.proc.watchdog ext.proc.supervise \
+        ext.proc.sleep ext.proc.sleepbg ext.proc.exists ext.proc.comm ext.proc.state ext.proc.children \
+        ext.proc.watchdog ext.proc.supervise \
         ext.sys.system_name ext.sys.machine ext.sys.node_name ext.sys.release ext.sys.long_bit \
         ext.sys.uid ext.sys.username ext.sys.cpus ext.sys.endian \
         ext.text.groups ext.text.resub ext.text.match ext.text.case ext.text.sort ext.text.lt ext.text.tagsplit \
@@ -64,6 +65,7 @@ test_a_bad_setting_is_status_2_and_starts_nothing() {
     local SHLIBS_CFG_ext_fs_file_info='bad tool' SHLIBS_CFG_ext_fs_paths='bad tool'
     local SHLIBS_CFG_ext_proc_sleep='bad tool' SHLIBS_CFG_ext_proc_sleepbg='bad tool'
     local SHLIBS_CFG_ext_proc_exists='bad tool' SHLIBS_CFG_ext_proc_comm='bad tool'
+    local SHLIBS_CFG_ext_proc_state='bad tool' SHLIBS_CFG_ext_proc_children='bad tool'
     local SHLIBS_CFG_ext_proc_watchdog='bad tool' SHLIBS_CFG_ext_proc_supervise='bad tool'
     local SHLIBS_CFG_ext_sys_system_name='bad tool' SHLIBS_CFG_ext_sys_machine='bad tool'
     local SHLIBS_CFG_ext_sys_node_name='bad tool' SHLIBS_CFG_ext_sys_release='bad tool'
@@ -137,6 +139,8 @@ test_a_bad_setting_is_status_2_and_starts_nothing() {
     ext.proc.sleepbg 0 t; _record
     ext.proc.exists 1; _record
     ext.proc.comm 1 t; _record
+    ext.proc.state 1 t; _record
+    ext.proc.children 1 t; _record
     ext.proc.watchdog 0 "$TEST_DIR/flag" 1; _record
     ext.proc.supervise "$TEST_DIR/pre" 1 cat; _record
     ext.sys.system_name t; _record

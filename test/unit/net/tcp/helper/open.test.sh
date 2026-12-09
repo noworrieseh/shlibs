@@ -34,10 +34,26 @@ EOT
 '
     IFS= read -r l <&"$R"; assert_eq 'got x' "$l"
 }
-# -c: a program that fails at once is a failed open; one that runs, or exits 0, is a connection
+# -c: a program that has failed once both FIFOs are open is a failed open; one that runs, or exits 0, is a
+# connection.  There is no delay, so a program that fails just after the opens is a connection whose refusal
+# net.tcp.helper.refused tells: either is right (noted over 20 tries).  The opens return before the program
+# has run, so in practice every refusal is told after the open (2026-12-09: 20 of 20 in each shell).
 test_connect_check() {
     TMPDIR=$TEST_DIR; fs.file.tmpdir h d
-    assert_rc 1 "net.tcp.helper.open -c '$d/f' H sh -c 'exit 1'" "refused"
+    _i=0 _early=0 _late=0
+    while [ "$_i" -lt 20 ]; do
+        net.tcp.helper.open -c "$d/f" H sh -c 'exit 1'; _rc=$?
+        if [ "$_rc" = 0 ]; then
+            net.tcp.helper.refused "$H"; assert_eq 0 $? "refused, told after the open ($_i)"
+            net.tcp.helper.close "$H"
+            _late=$((_late + 1))
+        else
+            assert_eq 1 "$_rc" "refused ($_i)"
+            _early=$((_early + 1))
+        fi
+        _i=$((_i + 1))
+    done
+    note "refused: $_early at the open, $_late after it"
     net.tcp.helper.open -c "$d/f" H sh -c 'printf "bye\n"'; assert_eq 0 $? "closed at once: still a connection"
     read -r R W P X <<EOT
 $H

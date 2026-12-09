@@ -1,0 +1,30 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import io.fd.open io.fd.close proc.sem._holders
+
+# proc.sem.wait PATH [PID]   take one token of the semaphore PATH (proc.sem.new), waiting for one if there is none.  Any
+# process may call it: it opens PATH for reading and writing (never waits), first gives back the tokens of holders that have
+# ended (proc.sem.reclaim), then reads one newline, which blocks in the kernel until a token is there; the shells read a FIFO a
+# byte at a time, so each wait takes one token.  With PID, it records that PID holds the token (PATH.holders/PID.K), so that
+# when PID ends without posting it back, the next wait, post or reclaim gives it back; proc.sem.post PATH PID removes the record.
+# Without PID nothing is recorded and a token lost with its holder stays lost.  proc.sem.run records for you.
+#
+# A wait has no time limit; a signal this shell traps ends it without a token (in dash and bash 3.2, not one that comes in the
+# instant the read starts: see proc.latch.wait).  A holder that ends while every other process
+# is blocked in its wait is noticed only by the next wait, post or reclaim.
+#
+# Status 0 when a token was taken; 1 when PATH is not a FIFO (never made, or dropped with its path) or the wait was ended by a
+# trapped signal (no token taken); 2 for an empty PATH, a PID that is not digits, or a wrong argument count.
+__proc_sem_wait() {
+    [ $# -ge 1 ] && [ $# -le 2 ] && [ -n "$1" ] || return 2
+    case ${2-1} in ''|*[!0123456789]*) return 2 ;; esac
+    local __psw_fd __psw_x __psw_rc=1
+    [ -p "$1" ] || return 1
+    io.fd.open __psw_fd rw "$1" || return 1
+    __proc_sem_giveback "$1"
+    if read -r __psw_x 2>/dev/null <&"$__psw_fd"; then __psw_rc=0; fi
+    io.fd.close "$__psw_fd"
+    [ "$__psw_rc" -eq 0 ] || return 1
+    [ -z "${2-}" ] || __proc_sem_record "$1" "$2"
+    return 0
+}

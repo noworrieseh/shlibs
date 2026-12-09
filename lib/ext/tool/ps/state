@@ -1,0 +1,20 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.retvar
+
+# ext.tool.ps.state PID OUTVAR   OUTVAR gets the first letter of `ps -o stat= -p PID` (macOS and the BSDs print "Ss", "R+", "Z";
+# procps the same letters on Linux): the process's state.  stat is not in POSIX's list of -o fields, but every ps shlibs runs
+# with has it.  The topic function has checked PID.
+#
+# Status 0; 1 when ps is missing; 2 for a wrong argument count; 3 when ps ran and says nothing (no such process; OUTVAR
+# cleared).
+__ext_tool_ps_state() {
+    [ $# -eq 2 ] || return 2
+    local __etps_v
+    command -v ps >/dev/null 2>&1 || { eval "$2="; return 1; }
+    __etps_v=$(command ps -o stat= -p "$1" 2>/dev/null)
+    __etps_v=${__etps_v#"${__etps_v%%[! ]*}"}
+    __etps_v=${__etps_v%"${__etps_v#?}"}
+    [ -n "$__etps_v" ] || { eval "$2="; return 3; }
+    shlibs.retvar "$2" "$__etps_v"
+}

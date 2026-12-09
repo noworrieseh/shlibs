@@ -1,0 +1,34 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import proc._helpers str.isdigit io.fd.closefrom
+shlibs.import ext.fs.remove
+shlibs.import ext.proc.watchdog
+
+# proc.watchdog.start PID SECONDS FLAGFILE VAR   a watchdog for a time limit: a background process that, after SECONDS (a
+# decimal), creates FLAGFILE and kills PID (TERM).  VAR gets its handle, "WATCHPID FLAGFILE.sleep"; proc.watchdog.wait
+# HANDLE waits for it to be done and says whether it fired, proc.watchdog.stop HANDLE ends it early, its sleep too.  The
+# caller tells a time-out from another failure by FLAGFILE (or by proc.watchdog.wait).  For a process that outlives one
+# call (a connection helper's supervisor, a TLS client); for one command, proc.limit runs it under a watchdog and waits.
+# Moved from net.tcp.watchdog.start (2026-12-09), which it replaces.
+#
+# SECONDS is given to sleep in a form it takes: unchanged where sleep takes fractions, rounded up to whole seconds
+# elsewhere (__proc_secs), so a time limit is never cut short.  The watchdog is an exec'd sh (ext.proc.watchdog): a zsh
+# subshell that ends with `exit` would run the script's zshexit hooks, and fs.file.cleanup's would remove the caller's
+# temporary directory.  It holds none of the shell's descriptors above 2 (io.fd.closefrom), so it keeps no connection open.
+#
+# No trap: a caller that traps TERM (a test harness does) passes its handler to the forked child until it execs, and a TERM
+# that lands in that moment is caught there and lost with the exec.  So proc.watchdog.stop uses SIGKILL, which nothing
+# catches, and kills the sleep by the id the sleep wrote to FLAGFILE.sleep (ext/DESIGN.md).
+#
+# Status 0; 2 for a PID that is not digits, a SECONDS that is not a decimal, a bad VAR or a wrong argument count.
+__proc_watchdog_start() {
+    [ $# -eq 4 ] || return 2
+    shlibs.isvarname "$4" || return 2
+    str.isdigit "$1" || return 2
+    local __pws_ms __pws_s
+    __proc_ms "$2" __pws_ms || return 2
+    __proc_secs "$__pws_ms" __pws_s
+    ext.fs.remove "$3.sleep"
+    ( io.fd.closefrom 3; ext.proc.watchdog "$__pws_s" "$3" "$1" ) >/dev/null 2>&1 &
+    eval "$4=\"\$! \$3.sleep\""
+}

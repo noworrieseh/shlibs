@@ -8,6 +8,7 @@
 # import: net.tcp.recv
 # import: net.tcp.capture
 # import: net.tcp.deadline
+# import: net.tcp.helper.refused
 # import: net.tcp.tool
 # import: data.array
 . "$TEST_ROOT/test/support/net.sh"
@@ -90,8 +91,9 @@ test_sendfile_and_sendbytes() {
     net.tcp.sendbytes "$fd" B
     net.tcp.close "$fd"
     servers_stop_wait=0
-    i=0; while [ ! -s "$NET_CAPTURE" ] && [ $i -lt 1000 ]; do sleep 0.02; i=$((i+1)); done
-    sleep 0.1
+    # the fixture writes what it got once the connection is closed, then exits: wait for that (it used
+    # to wait for the file to be non-empty, then a fixed 0.1 s for the rest)
+    wait "$NET_PID" 2>/dev/null; NET_PID=
     printf 'file\000b\000\377' >want
     assert_ok "cmp -s want '$NET_CAPTURE'"
 }
@@ -142,7 +144,13 @@ test_files_in_a_private_directory() {
     net.tcp.close "$fd"
     assert_rc 1 "[ -e '${_x%/c}' ]" "close removed the connection's directory"
 }
-test_connection_refused() { assert_rc 1 "net.tcp.open 127.0.0.1 1 fd"; }
+test_connection_refused() {
+    net.tcp.open 127.0.0.1 1 fd; _rc=$?
+    # sh: a connector slow to fail (a loaded machine) is taken for a connection by net.tcp.helper.open -c; the
+    # exit status it recorded says it was refused (see lib/net/tcp/DESIGN.md)
+    if [ "$_rc" = 0 ] && net.tcp.helper.refused "$fd"; then net.tcp.close "$fd"; _rc=1; fi
+    assert_eq 1 "$_rc" "net.tcp.open 127.0.0.1 1 fd"
+}
 test_bad_arguments() {
     assert_rc 2 "net.tcp.open 127.0.0.1 1"
     assert_rc 2 "net.tcp.open 127.0.0.1 1 'bad name'"

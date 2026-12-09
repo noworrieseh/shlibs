@@ -1,0 +1,24 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import ext.fs.remove
+
+# proc.latch.release PATH   (the other side) release the latch PATH: write one line (a newline) to the FIFO.  The FIFO is
+# opened for reading and writing (`<>`), so this never waits, whether or not the waiter is reading yet: the line stays in the
+# FIFO until proc.latch.wait takes it.  One byte is written at once (a write of up to PIPE_BUF bytes is atomic), so releases
+# from several processes never mix.
+#
+# A release that no holder hears is lost: one before proc.latch.hold (the FIFO keeps nothing while no descriptor is open on it),
+# or after proc.latch.drop.  When the holder has removed PATH (proc.latch.drop with PATH), that shows: status 1.  If the holder
+# removes it between this call's test and its open, the open makes a plain file in its place, which is removed again (status 1).
+#
+# Status 0 written; 1 when PATH is not a FIFO (never held, or dropped and removed) or the write failed; 2 for an empty PATH or
+# an argument count other than one.  Prints nothing.
+__proc_latch_release() {
+    [ $# -eq 1 ] && [ -n "$1" ] || return 2
+    [ -p "$1" ] || return 1
+    # 2>/dev/null first, so it applies when the open fails
+    printf '\n' 2>/dev/null 1<>"$1" || return 1
+    [ -p "$1" ] && return 0
+    ext.fs.remove "$1"
+    return 1
+}

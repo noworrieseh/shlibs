@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import net.tcp.deadline net.tcp.tool str.isdigit
+shlibs.import net.tcp.deadline net.tcp.tool str.isdigit proc.limit
 
 # net.tcp.exchange [-c CONNECT_TIMEOUT] [-d DEADLINE_MS] [-e ERRVAR] HOST PORT REQUEST_FILE RESPONSE_FILE
 #
@@ -15,7 +15,7 @@ shlibs.import net.tcp.deadline net.tcp.tool str.isdigit
 #
 # Portable default (sh, bash 3.2): one process, the program net.tcp.tool picks (nc, ncat or socat:
 # the setting net.tcp.tool); -c is its connect time limit (nc -w: whole seconds, rounded up, which
-# nc also applies to reads after the request is sent), -d the __net_tcp_limited watchdog.
+# nc also applies to reads after the request is sent), -d proc.limit.
 # exchange.bash: /dev/tcp, with a coproc worker that reports its progress, so the connect timeout
 # and the deadline are kept apart (as bash_net.sh did).  exchange.zsh: ztcp without time limits,
 # nc with them.
@@ -53,7 +53,7 @@ __net_tcp_exchange_fail() {
 }
 
 # __net_tcp_exchange_nc_run REQUEST_FILE RESPONSE_FILE COMMAND...   run the program, its stdin and stdout
-# the two files.  __net_tcp_exchange_nc_exec is the same in the background under __net_tcp_limited: it
+# the two files.  __net_tcp_exchange_nc_exec is the same in the background under proc.limit: it
 # execs, so the process the watchdog kills is the program itself (a subshell that only waited for it
 # left it running, writing RESPONSE_FILE, after the exchange had given up).
 __net_tcp_exchange_nc_run() {
@@ -88,7 +88,8 @@ __net_tcp_exchange_nc() {
     eval "set -- $__net_tcp_ex_cmd"
     if [ "$__net_tcp_ex_dl" -gt 0 ]; then
         __net_tcp_now_ms
-        __net_tcp_limited $((__net_tcp_ex_dl - __net_tcp_now)) __net_tcp_exchange_nc_exec "$__net_tcp_ex_req" "$__net_tcp_ex_resp" "$@"
+        __net_tcp_ms_to_secs $((__net_tcp_ex_dl - __net_tcp_now))
+        proc.limit "$__net_tcp_secs" __net_tcp_exchange_nc_exec "$__net_tcp_ex_req" "$__net_tcp_ex_resp" "$@"
     else
         __net_tcp_exchange_nc_run "$__net_tcp_ex_req" "$__net_tcp_ex_resp" "$@"
     fi

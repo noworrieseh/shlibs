@@ -1,0 +1,30 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.retvar
+
+# ext.tool.procfs.ppids OUTVAR   OUTVAR gets one line "PID PPID" for every process in /proc, read by the shell itself (no
+# process): the parent is the second field after the command name in /proc/PID/stat (the command name is in parentheses and
+# may hold spaces and parentheses, so the fields are counted from the last ") ").  A process that ends while the files are
+# read is left out.  __ext_tool_procfs_root names another /proc, for tests.  One file per process: about as costly as one ps
+# where a few hundred processes run, more where thousands do.
+#
+# Status 0; 1 when /proc cannot be read or lists no process (OUTVAR cleared); 2 for a wrong argument count.
+__ext_tool_procfs_ppids() {
+    [ $# -eq 1 ] || return 2
+    local __etfp_d=${__ext_tool_procfs_root:-/proc} __etfp_f __etfp_l __etfp_p __etfp_v=
+    [ -r "$__etfp_d/self/stat" ] || { eval "$1="; return 1; }
+    for __etfp_f in "$__etfp_d"/[0123456789]*/stat; do
+        __etfp_l=
+        IFS= read -r __etfp_l 2>/dev/null <"$__etfp_f" || [ -n "$__etfp_l" ] || continue
+        case $__etfp_l in *') '?*' '?*) ;; *) continue ;; esac
+        __etfp_p=${__etfp_f%/stat}
+        __etfp_p=${__etfp_p##*/}
+        __etfp_l=${__etfp_l##*') '}
+        __etfp_l=${__etfp_l#* }
+        __etfp_l=${__etfp_l%% *}
+        __etfp_v="$__etfp_v$__etfp_p $__etfp_l
+"
+    done
+    [ -n "$__etfp_v" ] || { eval "$1="; return 1; }
+    shlibs.retvar "$1" "$__etfp_v"
+}

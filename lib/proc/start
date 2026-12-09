@@ -1,0 +1,41 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.isvarname shlibs.retvar io.fd.closefrom proc._helpers
+
+# proc.start HANDLEVAR CMD [ARG...]   run CMD ARG... in the background and put its handle in HANDLEVAR, for proc.wait,
+# proc.alive and proc.stop.  The handle is a string the caller keeps (today the process id: no table stands behind it).
+#
+# The process reads /dev/null and holds none of this shell's descriptors above 2 (io.fd.closefrom): a process that held a
+# FIFO's write end would keep its reader from ever seeing the end.  Its stdout and stderr are this call's, so a caller
+# sends them elsewhere with `proc.start h cmd >log 2>&1`; CMD does its own other redirections.
+#
+# CMD is an external command, a shell function or a builtin.  A public dotted name (data.map.get, an alias) is called as its
+# function (__data_map_get): aliases are not expanded in a name held in a variable.  An external command is exec'd in the
+# background subshell, so the handle is the command's own id and a signal reaches the command itself.  A function or a builtin
+# runs in that subshell, and the handle is the subshell's id: a function that starts a program as a child of its own leaves
+# that program running when only the subshell is stopped (stop it with proc.stop -t, or end the function by exec'ing the
+# program).  zsh: the subshell first drops the script's zshexit hooks, which a subshell that calls `exit` would run
+# (fs.file.cleanup's would remove the script's temporary directory; start.zsh).
+#
+# Status 0; 2 for a bad HANDLEVAR, no CMD, a CMD that starts with - or that is not a command, function or builtin (nothing is
+# started).
+__proc_start() {
+    [ $# -ge 2 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    local __pst_v=$1 __pst_c
+    __proc_cmd "$2" __pst_c || return 2
+    shift 2
+    ( io.fd.closefrom 3; __proc_start_run "$__pst_c" "$@" ) </dev/null &
+    shlibs.retvar "$__pst_v" "$!"
+}
+
+# __proc_start_run CMD [ARG...]   (in the background subshell) exec CMD when it is an external command, which `command -v`
+# names by a path; run it here when it is a function or builtin, which it names by itself.
+__proc_start_run() {
+    case $(command -v "$1" 2>/dev/null) in */*) exec "$@" ;; esac
+    "$@"
+}
+
+# __proc_child_init   (first thing in a background subshell that runs shell code and may end with `exit`) nothing here;
+# start.zsh drops the script's zshexit hooks, which such a subshell would run in zsh (proc.popen calls it).
+__proc_child_init() { :; }

@@ -146,9 +146,11 @@ net.http.client and net.http.requests used to have their own copies of these:
   client checks each new connection once, and remembers its chain per CA bundle (CHECKS's `chains`,
   "|CAFILE|CHAIN|" each): a reconnect to the same server only checks the CertificateVerify signature. The
   chain is remembered when the check starts, so a reconnect during a background check does not start a
-  second full one; a failed check forgets them all. A background check runs in a subshell after
-  `__net_tls_detach`, writes "STATUS\nMESSAGE" to a file in `fs.file.tmpdir shlibs-tls`, and is listed
-  in CHECKS's `jobs` ("PID FILE" per line) until `wait`. The engine is imported on the first `start`, not
+  second full one; a failed check forgets them all. A background check is started with `proc.start`
+  (no descriptor of the caller's above 2, stdin /dev/null), runs `__net_tls_detach` and the check, writes
+  "STATUS\nMESSAGE" to a file in `fs.file.tmpdir shlibs-tls`, and is listed in CHECKS's `jobs` ("HANDLE
+  FILE" per line) until `wait` (`proc.wait`, which a trapped signal does not cut short) or `kill`
+  (`proc.stop`: TERM, then KILL after 2 s, waited for). The engine is imported on the first `start`, not
   when the file loads (it is large).
 - **`extopen`** needs a client that checks the host name itself: with a certificate to check and a
   client that cannot (probed when a connection opens, `s_client -help` for openssl), it returns 3
@@ -167,12 +169,12 @@ net.http.client and net.http.requests used to have their own copies of these:
   `SHLIBS_CFG_ext_tcp_forward`).  The error and watchdog patterns accept both clients' messages.
 - **`handshakewatch`** (`ext.tls.watch`) looks for `depth=`, `verify return:` or `verify error:` on s_client's stderr,
   or `Certificate type:` / `Handshake was completed` / `Fatal error` in gnutls-cli's log; its process is ended
-  with `net.tcp.watchdog.stop`.
+  with `proc.watchdog.stop`.
 - **net.tls.ext's limits** (2026-12): with `-d` or `-c` the client runs in the background of the caller's
-  shell (`ext.tls.exchangebg`) and its own pid is what the watchdogs kill: `net.tcp.watchdog.start` for `-d`
+  shell (`ext.tls.exchangebg`) and its own pid is what the watchdogs kill: `proc.watchdog.start` for `-d`
   (flag RESPONSE_FILE.err.deadline: status 124), `ext.tls.watch` with RESPONSE_FILE as its DATAFILE for `-c`
   (data in the response is a handshake too; flag RESPONSE_FILE.err.timeout: 125).  Both write the flag before
-  they kill and are stopped with SIGKILL.  It used to run a function under `__net_tcp_limited`, whose
+  they kill and are stopped with SIGKILL.  It used to run a function under `__net_tcp_limited` (now `proc.limit`), whose
   watchdog killed the subshell running it and left the client going (still writing RESPONSE_FILE), and a
   `-c` watcher of its own that wrote its flag after the kill, so a TERM from the caller in between turned a
   connect time-out into "TLS connection failed".

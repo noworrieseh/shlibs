@@ -1,23 +1,25 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order
+shlibs.import ext.tool.procfs.avail ext.tool.procfs.exists
 shlibs.import ext.tool.ps.avail ext.tool.ps.exists
 shlibs.import ext.tool.perl.avail ext.tool.perl.exists
 shlibs.import ext.tool.python3.avail ext.tool.python3.exists
 
-shlibs.setting ext.proc.exists 'ps perl python3' 'the tool order for ext.proc.exists'
+shlibs.setting ext.proc.exists 'procfs ps perl python3' 'the tool order for ext.proc.exists'
 
 # ext.proc.exists PID   status 0 when a process with this id exists, whoever owns it; `kill -0` cannot say that for another
-# user's process.  Prints nothing.
+# user's process.  Prints nothing.  A zombie (a process that has ended and is not yet waited for) exists; ext.proc.state
+# tells it apart.
 #
-# The tools are tried in the order of the setting ext.proc.exists (SHLIBS_CFG_ext_proc_exists), ps, perl,
-# python3 by default.  Status 0 when it exists; 1 when there is none; 2 for an id that is not digits, an
+# The tools are tried in the order of the setting ext.proc.exists (SHLIBS_CFG_ext_proc_exists), procfs (no process: a test
+# for /proc/PID), ps, perl, python3 by default.  Status 0 when it exists; 1 when there is none; 2 for an id that is not digits, an
 # argument count other than one or a bad setting (no process is started); 3 when no tool could answer.
 __ext_proc_exists() {
     local __epe_rc __epe_tools
     [ $# -eq 1 ] || return 2
     case $1 in ''|*[!0123456789]*) return 2 ;; esac
-    ext.order "${SHLIBS_CFG_ext_proc_exists-}" 'ps perl python3' __epe_tools || return 2
+    ext.order "${SHLIBS_CFG_ext_proc_exists-}" 'procfs ps perl python3' __epe_tools || return 2
     __ext_try exists "$__epe_tools" "$1"
     __epe_rc=$?
     case $__epe_rc in

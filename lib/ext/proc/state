@@ -1,0 +1,34 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
+shlibs.import ext.tool.procfs.avail ext.tool.procfs.state
+shlibs.import ext.tool.ps.avail ext.tool.ps.state
+
+shlibs.setting ext.proc.state 'procfs ps' 'the tool order for ext.proc.state'
+
+# ext.proc.state PID [OUTVAR]   the state of a process as one letter, in OUTVAR or printed: the first letter of ps's STAT
+# column, or the state field of /proc/PID/stat.  The letters are the system's: R running, S sleeping, T stopped and Z a
+# zombie (it has ended and its parent has not waited for it yet) everywhere; D (Linux) or U (macOS) waiting in the kernel; I
+# idle; X dead (Linux, briefly).  What callers need is mostly Z: `kill -0` succeeds for a zombie, so it cannot tell a process
+# that runs from one that has ended (lib/proc's alive and gone ask this).
+#
+# The tools are tried in the order of the setting ext.proc.state (SHLIBS_CFG_ext_proc_state), procfs (no process: the shell
+# reads the file) then ps by default.  Status 0; 1 when there is no such process (OUTVAR cleared); 2 for an id that is not
+# digits, an OUTVAR that is not a name, a wrong argument count or a bad setting (no process is started); 3 when no tool could
+# answer (OUTVAR cleared).
+__ext_proc_state() {
+    local __epst_o= __epst_rc __epst_tools
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
+    ext.order "${SHLIBS_CFG_ext_proc_state-}" 'procfs ps' __epst_tools || return 2
+    __ext_try state "$__epst_tools" "$1" __epst_o
+    __epst_rc=$?
+    case $__epst_rc in
+        0) shlibs.retvar "${2:-}" "$__epst_o"; return ;;
+        3) __epst_rc=1 ;;
+        1) __epst_rc=3 ;;
+    esac
+    [ -z "${2:-}" ] || eval "$2="
+    return "$__epst_rc"
+}

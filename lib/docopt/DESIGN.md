@@ -29,7 +29,6 @@ docopt-ng is docopt (github.com/docopt/docopt master, whose suite it extends) wi
 | file | what it is |
 |---|---|
 | `parse` | the parser, a library (`shlibs.import docopt`; `docopt.parse [--var VAR] DOC [ARG...]`, the only entry point; options-first is `local DOCOPT_OPTIONS_FIRST=1`). One POSIX file for every shell (see "Shell neutrality"). Run directly it prints a message and exits 2 |
-| `cmd` | the docopts-compatible command (`cmd -h USAGE : ARGS`, `-A NAME`, `-G PREFIX`, `-V`, `--debug`, `-O`, `-H`, `-s SEP`, `--no-declare`, `--no-mangle`); it loads shlibs itself, so it can be run as `lib/cmd/docopts`. The file keeps the `# Usage:` block and hands the work to `cmd.bash` (bash/zsh) or `cmd.sh` (sh). The code it prints uses `data.array.*` / `data.map.*`, so `eval "$output"` works in every shell |
 | `read` | `docopt.read [-m] FILE [OUTVAR]`: prints (or stores in OUTVAR, as `$(...)` would) the first comment block that starts with `# Usage:` and ends at the first empty line, with one level of `#` removed; one file for every shell, a `read` loop with no process (it was awk); status 1 for an unreadable FILE. With `-m`, FILE is the name of a library module or package (`-m cmd.curl`) and the text comes from `shlibs.text`, so the caller need not know where the library is stored. A library FILE that a standalone script made by `shlibs export` carries (`-m cmd.curl`, which is not on disk there) is read from the bundle: `shlibs.text` asks `shlibs.bundled` first |
 | `usage` | `docopt.usage DOC [OUTVAR]`: the help text of DOC as `-h`/`--help` shows it, DOC without its leading and trailing empty lines, printed with one newline (or stored in OUTVAR without it); status 2 for wrong arguments. `docopt.parse` prints its help with it (and fills `DOCOPT_HELP_OUTPUT` with it in `DOCOPT_CLI_MODE`), and a caller that handles `-h` itself (`DOCOPT_NO_HELP=1`, as `cmd.curl` does) calls it for its help and its usage errors (`docopt.usage "$doc" >&2`); one file for every shell, no process |
 | `enabled` | `docopt.enabled [--var VAR] KEY`: status 0 if the last parse set KEY to `true` in DOCOPT (a command or flag that was given), 1 otherwise (false, a value, a count, or no such KEY), 2 for not one argument; `data.map.istrue DOCOPT KEY`, one file for every shell |
@@ -55,8 +54,8 @@ With `--var VAR` (or `--var=VAR`) first, the three are `VAR`, `VAR_TYPE` and `VA
 `VAR_TYPE` are made global maps unless they are maps already (status 2 for a bad name or a variable
 that is not a map). The default name, `DOCOPT`, is the setting `docopt.var` (lib/shlibs/DESIGN.md,
 "Settings"): after `shlibs.set docopt.var ARGS`, calls without `--var` use `ARGS`, `ARGS_TYPE` and
-`ARGS_NAMES`; `local SHLIBS_CFG_docopt_var=ARGS` does it for one function. `lib/cmd/docopts` always
-parses with `--var DOCOPT`. Read a value with `data.map.get DOCOPT KEY OUTVAR`. The keys are exactly Python's: the options, arguments and
+`ARGS_NAMES`; `local SHLIBS_CFG_docopt_var=ARGS` does it for one function. `cmd.docopts` always
+parses with `--var` maps of its own. Read a value with `data.map.get DOCOPT KEY OUTVAR`. The keys are exactly Python's: the options, arguments and
 commands of Usage, plus the described options that `[options]` stands for. An option that is only
 described, with no `[options]` in Usage, is not in the result (and is an error if given).
 Types follow Python: a flag or a command is a bool, or an int count when it can repeat; an option that takes a
@@ -85,7 +84,7 @@ before `"$@"` (`curl -X GET "$@"`), expect the last one to win. `shlibs.set doco
 
 `_docopt_last` does it in one pass before matching: after `_docopt_fix` has marked which leaves repeat,
 it drops from the matcher's list every occurrence but the last of each single option. Anything else
-than `error` or `last` is status 2. `lib/cmd/docopts` always parses with `error`, as docopts does. In
+than `error` or `last` is status 2. `cmd.docopts` always parses with `error`, as docopts does. In
 `last` mode the docopt-ng suite differs in exactly one case, `usage: prog [options] [-a]` with `-aa`.
 
 ## Walking the keys that are set: `docopt.iter` and `docopt.next`

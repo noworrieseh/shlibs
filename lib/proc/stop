@@ -1,0 +1,121 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import proc._helpers proc.gone
+shlibs.import io.fd.closefrom fs.file.tmpdir
+shlibs.import ext.proc.children ext.proc.watchdog ext.fs.remove
+
+# proc.stop [-t] [-k SECONDS] HANDLE...   stop processes: TERM to each, then KILL to what has not ended SECONDS later (-k, a
+# decimal; 2 by default), and wait for them.  -t stops each one's whole tree: its descendants, as ext.proc.children -r lists
+# them before any signal is sent, get the same TERM and KILL.  A process that traps TERM can end in its own way within the
+# grace; one that ignores it, or that loses it (a TERM that lands in a child between fork and exec is caught by the handler it
+# inherited and lost with the exec), is ended by the KILL.
+#
+# Waiting, not sleeping: this shell's own children are waited for with `wait`, which returns the moment each ends; the KILL at
+# the end of the grace comes from a watchdog (ext.proc.watchdog -s KILL, a background sh with its own sleep), which this call
+# ends, with its sleep, as soon as everything has ended.  So a process that ends on TERM costs no time beyond its own, and the
+# grace is used only by one that does not.  Processes that are not this shell's children (a tree's descendants, a handle from
+# another subshell) cannot be waited for, so for those proc.gone polls, until the grace and one second more have passed.
+# Children are reaped by the wait, so proc.wait gives no status for them afterwards (in bash, zsh and ksh93 it still does).
+#
+# Status 0 when everything has ended (or was gone already); 1 when a process has not ended even after the KILL (one stuck in
+# the kernel, D) or the watchdog's file could not be made (everything was KILLed at once then); 2 for a bad option, SECONDS or
+# HANDLE (nothing is sent); 3 with -t when no tool could list the descendants (the HANDLEs themselves were stopped).  Prints
+# nothing: bash 3.2 reports a job ended by the TERM ("Terminated: 15") on the shell's stderr as soon as the next job starts (the
+# watchdog), so this runs with stderr on /dev/null.
+__proc_stop() {
+    __proc_stop_run "$@" 2>/dev/null
+}
+
+__proc_stop_run() {
+    local __pso_t= __pso_k=2 __pso_ms __pso_h __pso_p __pso_r __pso_kids __pso_all= __pso_sent= __pso_rest= __pso_rc=0
+    local __pso_d __pso_f __pso_w= __pso_s __pso_wrc
+    while [ $# -gt 0 ]; do
+        case $1 in
+            -t) __pso_t=1; shift ;;
+            -k) [ $# -ge 2 ] || return 2; __pso_k=$2; shift 2 ;;
+            --) shift; break ;;
+            -*) return 2 ;;
+            *) break ;;
+        esac
+    done
+    [ $# -ge 1 ] || return 2
+    __proc_ms "$__pso_k" __pso_ms || return 2
+    for __pso_h in "$@"; do
+        __pso_p=${__pso_h%% *}
+        case $__pso_p in ''|0|*[!0123456789]*) return 2 ;; esac
+    done
+    # the processes: the handles, then (-t) each one's tree, taken while it is whole; each id once
+    for __pso_h in "$@"; do
+        __pso_p=${__pso_h%% *}
+        case " $__pso_all " in *" $__pso_p "*) ;; *) __pso_all=${__pso_all:+$__pso_all }$__pso_p ;; esac
+        [ -n "$__pso_t" ] || continue
+        ext.proc.children -r "$__pso_p" __pso_kids
+        case $? in 0|1) ;; *) __pso_rc=3; continue ;; esac
+        while [ -n "$__pso_kids" ]; do
+            __pso_r=${__pso_kids%% *}
+            __pso_kids=${__pso_kids#"$__pso_r"}
+            __pso_kids=${__pso_kids# }
+            case " $__pso_all " in *" $__pso_r "*) ;; *) __pso_all="$__pso_all $__pso_r" ;; esac
+        done
+    done
+    # TERM; what is not there any more (or not this shell's to signal) needs no grace
+    __pso_r=$__pso_all
+    while [ -n "$__pso_r" ]; do
+        __pso_p=${__pso_r%% *}
+        __pso_r=${__pso_r#"$__pso_p"}
+        __pso_r=${__pso_r# }
+        ! kill -TERM "$__pso_p" 2>/dev/null || __pso_sent=${__pso_sent:+$__pso_sent }$__pso_p
+    done
+    if [ -n "$__pso_sent" ]; then
+        if fs.file.tmpdir shlibs-proc __pso_d; then
+            # named after the first process: unique among live processes, and a zombie's id is not reused before its wait.
+            # The watchdog writes both files afresh; this call removes them.
+            __pso_f=$__pso_d/stop.${__pso_sent%% *}
+            __proc_secs "$__pso_ms" __pso_s
+            # the ids are digits and spaces only (checked above): safe to split with eval, as zsh does not split a variable
+            eval "( io.fd.closefrom 3; ext.proc.watchdog -s KILL \"\$__pso_s\" \"\$__pso_f\" $__pso_sent ) >/dev/null 2>&1 &"
+            __pso_w=$!
+        else
+            eval "kill -KILL $__pso_sent 2>/dev/null"
+            __pso_rc=1
+        fi
+    fi
+    # wait for this shell's children; the others are polled
+    __pso_r=$__pso_all
+    while [ -n "$__pso_r" ]; do
+        __pso_p=${__pso_r%% *}
+        __pso_r=${__pso_r#"$__pso_p"}
+        __pso_r=${__pso_r# }
+        while :; do
+            wait "$__pso_p" 2>/dev/null
+            __pso_wrc=$?
+            kill -0 "$__pso_p" 2>/dev/null || break
+            # still there: not this shell's child (127), or a trapped signal cut the wait short
+            if [ "$__pso_wrc" -eq 127 ]; then
+                __pso_rest=${__pso_rest:+$__pso_rest }$__pso_p
+                break
+            fi
+        done
+    done
+    __proc_ms "$__pso_k" __pso_ms
+    __pso_ms=$((__pso_ms + 1000))
+    __proc_secs "$__pso_ms" __pso_s
+    __pso_r=$__pso_rest
+    while [ -n "$__pso_r" ]; do
+        __pso_p=${__pso_r%% *}
+        __pso_r=${__pso_r#"$__pso_p"}
+        __pso_r=${__pso_r# }
+        proc.gone "$__pso_p" "$__pso_s" || __pso_rc=1
+    done
+    # end the watchdog (a no-op when it has fired) and its sleep, by the id the sleep wrote (ext.proc.watchdog)
+    if [ -n "$__pso_w" ]; then
+        kill -KILL "$__pso_w" 2>/dev/null
+        wait "$__pso_w" 2>/dev/null
+        if [ -f "$__pso_f.sleep" ]; then
+            IFS= read -r __pso_s 2>/dev/null <"$__pso_f.sleep"
+            case $__pso_s in ''|*[!0123456789]*) ;; *) kill "$__pso_s" 2>/dev/null ;; esac
+        fi
+        ext.fs.remove "$__pso_f" "$__pso_f.sleep"
+    fi
+    return "$__pso_rc"
+}

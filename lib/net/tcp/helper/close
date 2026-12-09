@@ -3,13 +3,18 @@
 shlibs.import io.fd.close net.tcp.sleepsecs
 shlibs.import ext.fs.remove
 shlibs.import ext.proc.sleep
+shlibs.import proc.wait proc.watchdog.start proc.watchdog.stop
 
 # net.tcp.helper.close [-d] HANDLE   end the connection HANDLE (net.tcp.helper.open): close its
 # descriptors, end COMMAND and the supervisor and wait for it, so the FIFOs are free for the next
 # net.tcp.helper.open with the same PREFIX.  The FIFOs are kept.
 #   -d   drain, then remove: close the write side first and give COMMAND up to 0.2 s to finish by
-#        itself (a server waiting for EOF writes its reply, a TLS close_notify reaches it), then end it,
-#        and remove PREFIX's files (.in .out .err .child .status), and PREFIX itself when it is a
+#        itself (a server waiting for EOF writes its reply, a TLS close_notify reaches it), then end it;
+#        the close returns the moment COMMAND ends (it waits for the supervisor, which ends with it, while a
+#        watchdog stops COMMAND at 0.2 s: a COMMAND that never ends on end of input, as nc on a kept-alive
+#        connection, is why there is a bound).  From another subshell than the one that opened it (the
+#        supervisor is not its child) it looks for PREFIX.status every 10 ms instead.  Then
+#        and remove PREFIX's files (.in .out .ack .err .child .status), and PREFIX itself when it is a
 #        directory (net.tcp.close in sh, which calls this, removes the directory that holds PREFIX)
 # Status 0; 2 for a bad HANDLE.
 #
@@ -17,9 +22,10 @@ shlibs.import ext.proc.sleep
 # TERM hands its handler to the supervisor's shell until it execs, and a TERM that lands then is lost,
 # but the supervisor ends anyway when its COMMAND does (it waits for it).  PREFIX.child is complete
 # for every handle net.tcp.helper.open returned (COMMAND writes it before it opens the FIFOs); a
-# handle whose PREFIX.child is gone (removed by someone else) gets SIGKILL for its supervisor.
+# handle whose PREFIX.child is gone (removed by someone else) gets SIGKILL for its supervisor.  A supervisor that
+# net.tcp.helper.refused has waited for (PREFIX.waited) is neither signalled nor waited for again.
 __net_tcp_helper_close() {
-    local __nthC_d=0 __nthC_r __nthC_w __nthC_p __nthC_x __nthC_n= __nthC_s __nthC_i=0
+    local __nthC_d=0 __nthC_r __nthC_w __nthC_p __nthC_x __nthC_n= __nthC_s __nthC_i=0 __nthC_wd __nthC_done=0
     [ "${1-}" != -d ] || { __nthC_d=1; shift; }
     [ $# -eq 1 ] || return 2
     read -r __nthC_r __nthC_w __nthC_p __nthC_x <<__NTHC_EOF__
@@ -27,22 +33,37 @@ $1
 __NTHC_EOF__
     case $__nthC_r:$__nthC_w:$__nthC_p in *[!0123456789:]*|:*|*::*|*:) return 2 ;; esac
     io.fd.close "$__nthC_w" 2>/dev/null
-    if [ "$__nthC_d" = 1 ]; then
-        net.tcp.sleepsecs 0.01 __nthC_s
-        while [ "$__nthC_i" -lt 20 ] && [ ! -f "$__nthC_x.status" ]; do
-            ext.proc.sleep "$__nthC_s" 2>/dev/null
-            __nthC_i=$((__nthC_i + 1))
-        done
+    IFS= read -r __nthC_n <"$__nthC_x.child" 2>/dev/null || __nthC_n=
+    case $__nthC_n in *[!0123456789]*) __nthC_n= ;; esac
+    # net.tcp.helper.refused waited for the supervisor already: its pid is not ours to signal or wait for
+    [ ! -f "$__nthC_x.waited" ] || __nthC_done=1
+    if [ "$__nthC_d" = 1 ] && [ "$__nthC_done" = 0 ] && [ -n "$__nthC_n" ] && [ ! -f "$__nthC_x.status" ]; then
+        # the supervisor ends when COMMAND does (its latch was released by the open): wait for it, and let a
+        # watchdog end COMMAND at the bound.  proc.wait says 2 for a supervisor that is not this shell's child.
+        if proc.watchdog.start "$__nthC_n" 0.2 "$__nthC_x.drain" __nthC_wd; then
+            proc.wait "$__nthC_p" __nthC_s 2>/dev/null && __nthC_done=1
+            if [ "$__nthC_done" = 0 ]; then
+                net.tcp.sleepsecs 0.01 __nthC_s
+                while [ "$__nthC_i" -lt 20 ] && [ ! -f "$__nthC_x.status" ]; do
+                    ext.proc.sleep "$__nthC_s" 2>/dev/null
+                    __nthC_i=$((__nthC_i + 1))
+                done
+            fi
+            proc.watchdog.stop "$__nthC_wd"
+            ext.fs.remove "$__nthC_x.drain"
+        fi
     fi
     io.fd.close "$__nthC_r" 2>/dev/null
-    IFS= read -r __nthC_n <"$__nthC_x.child" 2>/dev/null || __nthC_n=
-    case $__nthC_n in
-        ''|*[!0123456789]*) kill -9 "$__nthC_p" 2>/dev/null ;;
-        *) kill "$__nthC_n" 2>/dev/null; kill "$__nthC_p" 2>/dev/null ;;
-    esac
-    wait "$__nthC_p" 2>/dev/null
+    if [ "$__nthC_done" = 0 ]; then
+        # (a supervisor already waited for is not signalled: its pid may be another process's by now)
+        case $__nthC_n in
+            '') kill -9 "$__nthC_p" 2>/dev/null ;;
+            *) kill "$__nthC_n" 2>/dev/null; kill "$__nthC_p" 2>/dev/null ;;
+        esac
+        wait "$__nthC_p" 2>/dev/null
+    fi
     if [ "$__nthC_d" = 1 ]; then
-        ext.fs.remove "$__nthC_x.in" "$__nthC_x.out" "$__nthC_x.err" "$__nthC_x.child" "$__nthC_x.status" "$__nthC_x.status.t" 2>/dev/null
+        ext.fs.remove "$__nthC_x.in" "$__nthC_x.out" "$__nthC_x.ack" "$__nthC_x.err" "$__nthC_x.child" "$__nthC_x.status" "$__nthC_x.status.t" "$__nthC_x.drain" "$__nthC_x.waited" 2>/dev/null
         [ ! -d "$__nthC_x" ] || ext.fs.remove -r "$__nthC_x" 2>/dev/null
     fi
     return 0

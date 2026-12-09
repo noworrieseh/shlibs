@@ -1,0 +1,24 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.retvar
+
+# ext.tool.procfs.state PID OUTVAR   OUTVAR gets the state letter of a process (R, S, D, Z, T, ...): the field after the command
+# name in /proc/PID/stat, read by the shell itself (no process).  The command name is in parentheses and may hold spaces and
+# parentheses of its own, so the state is the first character after the last ") ".  __ext_tool_procfs_root names another
+# /proc, for tests.  The topic function has checked PID.
+#
+# Status 0; 1 when /proc exists but this process's stat file cannot be read (hidepid) or does not look like one (OUTVAR
+# cleared); 2 for a wrong argument count; 3 when /proc exists and the process does not (OUTVAR cleared).
+__ext_tool_procfs_state() {
+    [ $# -eq 2 ] || return 2
+    local __etfs_l= __etfs_r=${__ext_tool_procfs_root:-/proc}
+    [ -r "$__etfs_r/self/stat" ] || { eval "$2="; return 1; }
+    [ -d "$__etfs_r/$1" ] || { eval "$2="; return 3; }
+    [ -r "$__etfs_r/$1/stat" ] || { eval "$2="; return 1; }
+    # 2>/dev/null first: the process can end, and its files go, between the test and the read
+    IFS= read -r __etfs_l 2>/dev/null <"$__etfs_r/$1/stat" || [ -n "$__etfs_l" ] || { eval "$2="; return 3; }
+    case $__etfs_l in *') '?*) ;; *) eval "$2="; return 1 ;; esac
+    __etfs_l=${__etfs_l##*') '}
+    __etfs_l=${__etfs_l%"${__etfs_l#?}"}
+    shlibs.retvar "$2" "$__etfs_l"
+}

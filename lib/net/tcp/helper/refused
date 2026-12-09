@@ -1,19 +1,26 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-
-shlibs.import net.tcp.sleepsecs
+shlibs.import net.tcp.sleepsecs ext.proc.sleep proc.wait
 
 # net.tcp.helper.refused HANDLE   status 0 when the connection HANDLE (net.tcp.helper.open) never connected: its
 # program exited with a nonzero status, which is how nc, ncat and socat report a refused port.  1 when it did not
-# (it exited with 0, the peer closed the connection after it was made), 2 for anything but a helper handle.
+# (it exited with 0, the peer closed the connection after it was made, or it is still running), 2 for anything but a
+# helper handle.
 #
-# net.tcp.helper.open -c decides after a fixed 30 ms, so a program that is slow to notice the refusal (a loaded
-# machine) is taken for a connection and shows up as a connection that gives nothing back.  A caller that finds its
-# connection dead (end of file before any data, a first write that fails) asks here: the exit status the supervisor
-# records in PREFIX.status is the answer, where the shell's own guess was the clock.  It waits up to about 0.3 s for
-# the status of a program that is just then exiting.
+# net.tcp.helper.open -c decides the moment both FIFOs are open, so a program that has not yet noticed the refusal
+# (it has only just started; a loaded machine) is taken for a connection and shows up as a connection that gives
+# nothing back.  A caller that finds its connection dead (end of file before any data, a first write that fails) asks
+# here: the exit status the supervisor records in PREFIX.status is the answer, where the open could not yet know.
+#
+# The question usually comes as the program is exiting, before the status is written.  Once the program is gone
+# (kill -0 on its pid in PREFIX.child), the supervisor is writing the status and exiting (its latch was released by
+# the open), so this waits for the supervisor (proc.wait) and has the answer the moment it exists.  The supervisor is
+# then reaped, so this writes PREFIX.waited, and net.tcp.helper.close and .alive leave its pid alone (it may be
+# another process's by then).  While the program still runs (it may be in the act of exiting), or from another
+# subshell than the one that opened the connection (the supervisor is not its child: proc.wait says 2), it looks
+# again every 10 ms, for up to about 0.3 s, then answers 1.
 __net_tcp_helper_refused() {
-    local __nthR_p __nthR_x= __nthR_i=0 __nthR_s __nthR_pid
+    local __nthR_p __nthR_x= __nthR_i=0 __nthR_s= __nthR_pid __nthR_n __nthR_st=
     case $1 in
         *' '*' '*' '?*) ;;
         *) return 2 ;;
@@ -22,13 +29,28 @@ __net_tcp_helper_refused() {
     __nthR_pid=${__nthR_p%% *}
     [ "$__nthR_pid" != 0 ] || return 2     # the record of a shell with sockets of its own: no helper
     __nthR_p=${__nthR_p#* }
-    net.tcp.sleepsecs 0.01 __nthR_s
-    while [ ! -f "$__nthR_p.status" ] && [ "$__nthR_i" -lt 30 ]; do
+    IFS= read -r __nthR_n <"$__nthR_p.child" 2>/dev/null || __nthR_n=
+    case $__nthR_n in *[!0123456789]*) __nthR_n= ;; esac
+    while [ ! -f "$__nthR_p.status" ]; do
+        if [ -n "$__nthR_n" ] && ! kill -0 "$__nthR_n" 2>/dev/null &&
+            proc.wait "$__nthR_pid" __nthR_st 2>/dev/null; then
+            # 127: a supervisor that was not this shell's child and has ended (wait cannot tell): it was not
+            # reaped here, so no marker
+            [ "$__nthR_st" = 127 ] || : >"$__nthR_p.waited"
+            break
+        fi
+        [ "$__nthR_i" -lt 30 ] || break
+        [ -n "$__nthR_s" ] || net.tcp.sleepsecs 0.01 __nthR_s
         ext.proc.sleep "$__nthR_s" 2>/dev/null
         __nthR_i=$((__nthR_i + 1))
     done
-    [ -f "$__nthR_p.status" ] || return 1
-    IFS= read -r __nthR_x <"$__nthR_p.status" 2>/dev/null
+    if [ -f "$__nthR_p.status" ]; then
+        IFS= read -r __nthR_x <"$__nthR_p.status" 2>/dev/null
+    else
+        # the supervisor ends with its COMMAND's status (it writes the file first: this is for one it could not write)
+        case $__nthR_st in ''|127) return 1 ;; esac
+        __nthR_x=$__nthR_st
+    fi
     case $__nthR_x in ''|0) return 1 ;; esac
     return 0
 }

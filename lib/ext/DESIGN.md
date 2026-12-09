@@ -87,7 +87,7 @@ of `ext.time.now_sec`, sharing that question's setting.
 | `ext.bytes` | `dump`, `random`: od hexdump perl python3; `read`, `copy`: dd perl python3 |
 | `ext.tcp` | `connect`: nc socat ncat; `connect_h`: ncat socat nc; `forward`: socat ncat python3; `avail` uses `connect` and `forward` |
 | `ext.fs` | `remove`: rm perl python3; `move`: mv perl python3; `copy`: cp perl python3; `mkdir`: mkdir perl python3; `rmdir`: rmdir perl python3; `chmod`: chmod perl python3; `touch`: touch perl python3; `mkfifo`: mkfifo perl python3; `cat`: cat perl python3; `readlink`: readlink perl python3; `size`, `mtime`, `atime`, `ctime`, `mode`, `uid`, `gid`, `nlink`: gnustat bsdstat perl python3; `file_info`: gnustat bsdstat python3; `paths`: find |
-| `ext.proc` | `sleep`, `sleepbg`: sleep perl python3; `exists`: ps perl python3; `comm`: procfs ps; `watchdog`, `supervise`: sh (these EXEC) |
+| `ext.proc` | `sleep`, `sleepbg`: sleep perl python3; `exists`: procfs ps perl python3; `comm`, `state`: procfs ps; `children`: ps procfs (both list every process with its parent, `ppids`; the tree is walked in the topic function); `watchdog`, `supervise`: sh (these EXEC) |
 | `ext.sys` | `system_name`, `machine`, `node_name`, `release`: uname perl python3; `long_bit`: getconf python3; `uid`, `username`: id perl python3; `cpus`: getconf nproc sysctl procfs python3; `endian`: od hexdump perl python3; each of the 26 DMI questions has its own cheapest-first order from the table below |
 | `ext.text` | `groups`, `resub`: sed perl python3; `match`: awk perl python3; `case`: tr awk perl (awk: ASCII text only; perl: UTF-8 locales, for a tr that changes bytes, not characters); `tagsplit`: tr perl python3; `sort`: sort perl python3; `lt`: expr awk perl python3 |
 | `ext.tls` | `ext.tls`: openssl gnutls (all of `exchange`, `exchangebg`, `connect`, `watch`, `avail`; each tool's option logic is in its own library, including openssl's once-per-shell probe) |
@@ -136,6 +136,22 @@ handshake: `ext.tls.watch` has no way to know which tool opened the connection; 
 not empty (net.tls.ext -c passes its response file) counts as a handshake too.  Statuses are the tool statuses
 of ext.try.
 
+**ext.proc and lib/proc.** ext.proc answers what needs a tool: whether a process exists, its name, its state
+(`ext.proc.state`: one letter; Z is a zombie, which `kill -0` still finds), its children (`ext.proc.children
+[-r]`), and runs the exec'ing helpers.  lib/proc is the layer above (lib/proc/DESIGN.md): it starts, waits for and
+stops a script's own processes with the shell's builtins and calls these only for those questions.  Nothing here
+imports proc.  The tool order follows the cost: procfs first where a question is one file (`exists`, `comm`,
+`state`: the shell reads /proc itself, no process), ps first for `children`, which needs every process (one ps,
+against one file per process for procfs; procfs is there for a system without ps).  Measured 2026-12-09 on macOS with about 650 processes: the ps listing 11 ms, the walk for -r about 8 ms in
+bash (two passes; a third pass is needed only for a child listed before its parent).  perl and python3 add nothing
+for `state` or `children` on macOS without calling ps or sysctl themselves, so they are not providers.  `ps -o stat=`
+is not in POSIX's field list but macOS, the BSDs and procps have it, and macOS shows Z for a zombie (checked
+2026-12-09); `ps -A -o pid= -o ppid=` uses POSIX fields only.  `ext.proc.watchdog -s SIGNAL ... PID...` signals
+several processes with any signal (TERM by default, as before): proc.stop's grace is `-s KILL`.  `-p` adds the
+watchdog's parent, the shell that started it (a subshell's own id, which `$$` is not and dash and bash 3.2 cannot
+tell), and `-r INTERVAL` sends the signal again every INTERVAL until the watchdog is stopped: proc.wait -t's timer is
+`-s USR2 -r 0.1 -p`.  The repeats' short sleeps are not recorded in FLAGFILE.sleep; one left by a stop ends by itself.
+
 **The exec'ing process tools and their pid files** (`ext.proc.supervise`, `ext.proc.watchdog`, `ext.tls.watch`).
 A pid file is written by the process it names, before that process does what makes the reader look:
 - the supervisor's COMMAND is a small `sh` (`shlibs-ext-supervise-cmd`) that writes its own `$$` to
@@ -145,8 +161,17 @@ A pid file is written by the process it names, before that process does what mak
   `net.tcp.helper.open -c` read it missing or empty and called a live connection refused, and
   `net.tcp.helper.close` fell back to SIGKILL for the supervisor, leaving COMMAND on the FIFOs of a slot
   that net.http.requests then reused.
+- the supervisor does not exit before the caller's FIFO opens have returned, when PREFIX.ack is a FIFO:
+  PREFIX.ack is a latch (lib/proc/DESIGN.md, "Latches"), held by hand since the supervisor is a separate sh.  It
+  holds PREFIX.ack open with `<>` from before it starts COMMAND, and after the status it reads one line
+  from it, which the caller writes (`proc.latch.release PREFIX.ack`, never waiting) once both its opens are
+  done.  It is a handshake, not a delay.  The supervisor is the caller's child, and when COMMAND failed at
+  once (a refused connection) its exit (SIGCHLD) could come while the caller was still in its open of
+  PREFIX.out: bash 5 restarts that open, which then waits for good for a writer that is gone.  The watcher
+  writes the line itself when SCRIPTPID is gone, and TERM ends the read, so a caller that cannot answer
+  does not hold it.  Without PREFIX.ack (a caller that does not open the FIFOs) nothing changes.
 - a watchdog's sleep is a small `sh` (`shlibs-ext-watchdog-sleep`) that writes its own `$$` to FLAGFILE.sleep,
-  checks that the watchdog (`$PPID`) is still alive, and only then execs `sleep`.  net.tcp.watchdog.stop
+  checks that the watchdog (`$PPID`) is still alive, and only then execs `sleep`.  proc.watchdog.stop
   kills the watchdog, waits for it, then reads FLAGFILE.sleep: either the id was there to kill, or the
   sleep finds its watchdog gone and ends.  Before, the watchdog wrote the id after forking, and a stop in
   between left the sleep running for the whole time limit.
@@ -320,7 +345,7 @@ not a provider either: it terminates the TLS connection itself and needs a confi
 hand raw bytes to `gnutls-cli`.  Each provider accepts only the same contract: a local TCP address that the
 caller can hand to any client.  A tool that cannot run that contract returns 1 and the next tool is asked.
 
-Not in lib/ext: `net.tcp.helper.*` and the watchdogs, which run any command and are process management.  The scan
+Not in lib/ext: `net.tcp.helper.*`, the watchdogs and lib/proc, which run any command and are process management.  The scan
 test `test/unit/ext/external_tcp_tools.test.sh` fails when a file outside lib/ext starts `nc`, `ncat`, `socat` or
 `netcat` as a command (an empty allow-list).  The tests of the new libraries use stubs on `PATH`, since nothing
 is run: `test/unit/ext/tool/{nc,ncat,socat}/{avail,connect,forward}.test.sh` (where a forwarder exists),

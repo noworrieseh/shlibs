@@ -12,11 +12,14 @@
 #   ext.proc.sleepbg SECONDS PIDVAR      sleep in the background; PIDVAR gets the sleep's own id
 #   ext.proc.exists PID                  status 0 when the process exists (any owner)
 #   ext.proc.comm PID [OUTVAR]           the process's command name
-#   ext.proc.watchdog SECONDS FLAGFILE PID      EXEC: after SECONDS create FLAGFILE and kill PID (run in a subshell)
+#   ext.proc.state PID [OUTVAR]          the process's state as one letter (R, S, T, Z ...: Z is a zombie)
+#   ext.proc.children [-r] PID [OUTVAR]  the ids of its children (-r: all its descendants)
+#   ext.proc.watchdog [-s SIGNAL] SECONDS FLAGFILE PID...   EXEC: after SECONDS create FLAGFILE and signal each PID (run in a subshell)
 #   ext.proc.supervise PREFIX SCRIPTPID COMMAND...   EXEC: run COMMAND on two FIFOs and watch SCRIPTPID (run in a subshell)
 #
 # The two that exec replace the calling shell with a sh, so a lib file calls them as `( ext.proc.watchdog ... ) &`.
-# `kill` and `wait` are shell built-ins and stay in the lib files.
+# `kill` and `wait` are shell built-ins and stay in the lib files.  lib/proc is the layer above: it starts, waits for and stops
+# a script's own processes, and asks these functions only what needs a tool (a process's state, its children).
 
 shlibs.log "Entered"
 
@@ -24,6 +27,8 @@ shlibs.import ext.proc.sleep
 shlibs.import ext.proc.sleepbg
 shlibs.import ext.proc.exists
 shlibs.import ext.proc.comm
+shlibs.import ext.proc.state
+shlibs.import ext.proc.children
 shlibs.import ext.proc.watchdog
 shlibs.import ext.proc.supervise
 

@@ -4,6 +4,8 @@
 # import: io.fd.copy
 # import: io.fd.open
 # import: io.fd.close
+# import: proc.popen
+# import: proc.wait
 
 # Sizes around bash's switch to cat (4096) and zsh's 64 KB step, NULs included.
 test_whole_file() {
@@ -34,15 +36,15 @@ test_nul() {
     io.fd.close "$fd"
     assert_ok "cmp -s in got"
 }
-# A pipe that the writer fills slowly and then closes: everything, up to the close.
+# A pipe that the writer fills slowly and then closes: everything, up to the close.  (proc.popen:
+# its writer cannot exit while the open of the FIFO is still returning.)
+_slow_writer() { printf 'abc'; sleep 1; printf 'def'; cat tail_part; }
 test_slow_writer() {
-    command -v mkfifo >/dev/null 2>&1 && mkfifo p || { skip_on "$TEST_SHELL" 'mkfifo is needed'; return 0; }
+    command -v mkfifo >/dev/null 2>&1 || { skip_on "$TEST_SHELL" 'mkfifo is needed'; return 0; }
     head -c 6000 /dev/urandom >tail_part
-    { printf 'abc'; sleep 1; printf 'def'; cat tail_part; } >p &
-    t_track $!
-    io.fd.open fd r p
+    proc.popen fd _h _slow_writer
     io.fd.copyall "$fd" >got; rc=$?
-    io.fd.close "$fd"; wait
+    io.fd.close "$fd"; proc.wait "$_h"
     assert_eq 0 "$rc"
     { printf abcdef; cat tail_part; } >want
     assert_ok "cmp -s want got" "everything the writer sent"

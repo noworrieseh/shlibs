@@ -1,0 +1,36 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import proc._helpers
+
+# proc.until [-t SECONDS] CMD [ARG...]   run CMD ARG... until it succeeds: status 0 the moment it does, 1 when it has not after
+# about SECONDS of sleeping (a decimal, default 10; 0: one try).  For what no process announces and so no shell can wait for: a
+# file another process writes without telling anyone, a process that has exec'd its program, a server that has started
+# listening, a process that is not this shell's child leaving (proc.gone is this, with ext.proc.state).  An event that some
+# process can announce is waited for without polling: proc.wait for a child, a latch (proc.latch) for anything else.
+#
+# The checks start 10 ms apart and the gap doubles to 160 ms: a condition that is true at once is seen at once, one that
+# takes long costs few checks.  SECONDS only limits how long a condition that never comes true keeps the caller waiting.
+# CMD is a command, function or builtin (`[` included); a public dotted name is called as its function.  Its output is
+# left alone and any status but 0 means "not yet", so a negation is a function (`_gone() { ! ...; }`).  It runs in this
+# shell, so a function's variables are this shell's.
+#
+# Status 0 when CMD succeeded; 1 when it had not within SECONDS; 2 for a bad SECONDS, no CMD, or a CMD that is not a command.
+__proc_until() {
+    local __pun_ms=10000 __pun_t=10 __pun_c
+    if [ "${1-}" = -t ]; then
+        [ $# -ge 2 ] || return 2
+        __proc_ms "$2" __pun_ms || return 2
+        shift 2
+    fi
+    [ $# -ge 1 ] || return 2
+    __proc_cmd "$1" __pun_c || return 2
+    shift
+    while :; do
+        "$__pun_c" "$@" && return 0
+        [ "$__pun_ms" -gt 0 ] || return 1
+        [ "$__pun_t" -le "$__pun_ms" ] || __pun_t=$__pun_ms
+        __proc_nap "$__pun_t" 2>/dev/null
+        __pun_ms=$((__pun_ms - __pun_t))
+        [ "$__pun_t" -ge 160 ] || __pun_t=$((__pun_t * 2))
+    done
+}

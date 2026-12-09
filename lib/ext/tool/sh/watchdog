@@ -1,21 +1,42 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-# ext.tool.sh.watchdog SECONDS FLAGFILE PID   REPLACES the calling (sub)shell with a sh that waits SECONDS, then creates FLAGFILE and
-# kills PID.  FLAGFILE.sleep holds the sleep's id while it waits.  The topic function has checked the arguments; see
-# ext.proc.watchdog for why this execs.
+# ext.tool.sh.watchdog [-s SIGNAL] [-r INTERVAL] [-p] SECONDS FLAGFILE [PID...]   REPLACES the calling (sub)shell with a sh
+# that waits SECONDS, then creates FLAGFILE and sends SIGNAL (TERM by default) to each PID.  -p adds the watchdog's parent,
+# the shell that started it, to the PIDs (its own id, where $$ would give the top shell's in a subshell); -r sends SIGNAL
+# again every INTERVAL seconds until the watchdog is stopped or a PID is gone (a signal that came just before its target
+# could take it, proc.wait -t's case).  FLAGFILE.sleep holds the first sleep's id while it waits; the repeats' short sleeps
+# are not recorded (one left by a stop ends by itself within INTERVAL; recording each left a stale id file behind, written
+# by a sleep forked just before the stop).  The topic function has
+# checked the arguments; see ext.proc.watchdog for why this execs.
 #
-# The sleep's process writes its own id to FLAGFILE.sleep, then goes on (execs sleep) only while the
-# watchdog is still alive.  net.tcp.watchdog.stop kills the watchdog, waits for it and then reads the file,
+# Every sleep's process writes its own id to FLAGFILE.sleep, then goes on (execs sleep) only while the
+# watchdog is still alive.  proc.watchdog.stop kills the watchdog, waits for it and then reads the file,
 # so the sleep either wrote its id in time to be killed, or finds the watchdog gone and ends itself; when the
 # watchdog wrote the id after forking (as it did), a stop in between left the sleep running for SECONDS.
 #
 # Status 1 (and no exec) when sh is missing; 2 for a wrong argument count.
 __ext_tool_sh_watchdog() {
-    [ $# -eq 3 ] || return 2
+    local __etsw_s=TERM __etsw_r= __etsw_p=0
+    while :; do
+        case ${1-} in
+            -s) [ $# -ge 2 ] || return 2; __etsw_s=$2; shift 2 ;;
+            -r) [ $# -ge 2 ] || return 2; __etsw_r=$2; shift 2 ;;
+            -p) __etsw_p=1; shift ;;
+            *) break ;;
+        esac
+    done
+    [ $# -ge 2 ] || return 2
+    [ $# -ge 3 ] || [ "$__etsw_p" = 1 ] || return 2
     command -v sh >/dev/null 2>&1 || return 1
-    exec sh -c 'sh -c "printf \"%s\\n\" \"\$\$\" >\"\$1\"; kill -0 \"\$PPID\" 2>/dev/null || exit 0; exec sleep \"\$2\"" \
-            shlibs-ext-watchdog-sleep "$2.sleep" "$1" &
-        wait "$!"; rm -f "$2.sleep"; : >"$2"; kill "$3" 2>/dev/null' \
-        shlibs-ext-watchdog "$1" "$2" "$3"
+    exec sh -c 's=$1 r=$2 p=$3 t=$4 f=$5; shift 5
+        [ "$p" = 0 ] || set -- "$@" "$PPID"
+        nap() {
+            sh -c "printf \"%s\\n\" \"\$\$\" >\"\$1\"; kill -0 \"\$PPID\" 2>/dev/null || exit 0; exec sleep \"\$2\"" \
+                shlibs-ext-watchdog-sleep "$f.sleep" "$1" &
+            wait "$!"
+        }
+        nap "$t"; rm -f "$f.sleep"; : >"$f"; kill -s "$s" "$@" 2>/dev/null
+        [ -z "$r" ] || while sleep "$r" && kill -s "$s" "$@" 2>/dev/null; do :; done' \
+        shlibs-ext-watchdog "$__etsw_s" "$__etsw_r" "$__etsw_p" "$@"
 }

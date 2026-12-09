@@ -12,6 +12,7 @@ __net_tcp_helper_alive() {
 $1
 __NTHA_EOF__
     case $__nthA_r:$__nthA_p in *[!0123456789:]*|:*|*:) return 2 ;; esac
+    [ ! -f "$__nthA_x.waited" ] || return 1      # net.tcp.helper.refused waited for the supervisor: it has ended
     kill -0 "$__nthA_p" 2>/dev/null || return 1
     ! io.fd.ready "$__nthA_r"
 }

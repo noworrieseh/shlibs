@@ -16,16 +16,18 @@ __io_fd_open() {
         w:-) true 2>/dev/null 9>&1 || return 1; shlibs.retvar "$1" 1; return ;;
         r:*) [ -r "$3" ] && [ ! -d "$3" ] || return 1 ;;
         w:*) [ -e "$3" ] || return 1 ;;
+        rw:-) return 2 ;;
+        rw:*) [ -e "$3" ] && [ ! -d "$3" ] || return 1 ;;
         *) return 2 ;;
     esac
     local __io_fd_n=3
     while [ "$__io_fd_n" -lt 10 ]; do
         if ! ( true >&"$__io_fd_n" ) 2>/dev/null && ! ( true <&"$__io_fd_n" ) 2>/dev/null; then
-            if [ "$2" = r ]; then
-                { eval "exec $__io_fd_n<\"\$3\""; } 2>/dev/null || return 1
-            else
-                { eval "exec $__io_fd_n>\"\$3\""; } 2>/dev/null || return 1
-            fi
+            case $2 in
+                r) { eval "exec $__io_fd_n<\"\$3\""; } 2>/dev/null || return 1 ;;
+                w) { eval "exec $__io_fd_n>\"\$3\""; } 2>/dev/null || return 1 ;;
+                *) { eval "exec $__io_fd_n<>\"\$3\""; } 2>/dev/null || return 1 ;;
+            esac
             shlibs.retvar "$1" "$__io_fd_n"
             return 0
         fi

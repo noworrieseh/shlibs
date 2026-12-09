@@ -1,0 +1,19 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import proc.latch.release proc.sem._holders
+
+# proc.sem.post PATH [PID]   give one token back to the semaphore PATH: one newline, written through `<>`, which never waits.
+# With PID, first remove one record of PID's (proc.sem.wait PATH PID wrote it): the record goes before the token, so a post
+# cut short in between loses that token rather than lets a later reclaim give it back twice.  It also gives back the tokens of
+# holders that have ended (proc.sem.reclaim).  A post that takes no token first raises the count past N.
+#
+# Status 0; 1 when PATH is not a FIFO (never made, or dropped with its path); 2 for an empty PATH, a PID that is not digits, or
+# a wrong argument count.
+__proc_sem_post() {
+    [ $# -ge 1 ] && [ $# -le 2 ] && [ -n "$1" ] || return 2
+    case ${2-1} in ''|*[!0123456789]*) return 2 ;; esac
+    [ -p "$1" ] || return 1
+    [ -z "${2-}" ] || __proc_sem_unrecord "$1" "$2"
+    proc.latch.release "$1" || return 1
+    __proc_sem_giveback "$1"
+}

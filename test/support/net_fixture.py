@@ -58,7 +58,7 @@ with conn:
     elif mode == "connect_proxy":
         # one HTTP CONNECT, then a byte pump: enough for a client that uses ext.tcp.forward.
         # A pure-shell TLS handshake can be slow in bash 3 and dash, so allow it room between records.
-        conn.settimeout(15)
+        conn.settimeout(120)
         head = bytearray()
         while b"\r\n\r\n" not in head:
             block = conn.recv(4096)
@@ -75,12 +75,12 @@ with conn:
         else:
             host, port = parts[1].rsplit(":", 1)
             host = host.strip("[]")
-            upstream = socket.create_connection((host, int(port)), 15)
-            upstream.settimeout(15)
+            upstream = socket.create_connection((host, int(port)), 120)
+            upstream.settimeout(120)
             conn.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
             pair = [conn, upstream]
             while pair:
-                readable, _, _ = select.select(pair, [], [], 15)
+                readable, _, _ = select.select(pair, [], [], 120)
                 if not readable:
                     break
                 for side in readable:

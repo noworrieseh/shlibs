@@ -60,6 +60,7 @@ set file times) and `mktemp -d` outside zsh (no shell can make a directory witho
 | `cmd.bsdstat [--var VAR] [-L] [-n] [-q] [-t FMT] -f FORMAT FILE...` | BSD syntax everywhere. Native: the real stat, every option. Elsewhere: `%p %Hp %Mp %Lp %Sp %HT %T %z %b %k %l %i %d %u %Su %g %Sg %N %Y %a %m %c %B` (`S` forms through `-t`), `%%` | runs stat (native) or formats one `__fs_file_statall` | |
 | `cmd.gnustat [--var VAR] [-L] -c FMT \| --format=FMT \| --printf=FMT FILE...` | GNU syntax everywhere. Native: the real stat. Elsewhere: `%a %A %f %F %s %b %B %o %u %U %g %G %h %i %d %n %N %X %Y %Z %W %%` | as bsdstat | |
 | `cmd.shlibs [OPTIONS] COMMAND` | the `shlibs` tool (`list`, `info`, `add`, `remove`, `help`, `clean`, `export SOURCE SHELL FILE`, `-c SCRIPT`), parsed with docopt. `export` is `shlibs.export` (lib/shlibs/DESIGN.md, "Standalone scripts"). `-c` runs SCRIPT with `eval` after importing every `lib.func` it names, because an alias made by `shlibs.import` on a line is too late for the rest of that line (`shlibs -c 'shlibs.import sys; sys.arch.name'`) | one file | |
+| `cmd.docopts [OPTIONS] -h USAGE : ARGS` | the docopts-compatible command: parses ARGS against the docopt USAGE and prints the shell code for the result (`-A NAME`, `-G PREFIX`, `-V`, `-O`, `-H`, `-s SEP`, `--no-declare`, `--no-mangle`, `--debug`). Its own options are docopt's too, read from the usage block at the top of `lib/cmd/docopts` (`docopt.read -m cmd.docopts`). The code it prints uses `data.array.*` / `data.map.*`, so `eval "$output"` works in every shell. 64 for a usage error | one file for every shell | |
 | `cmd.curl [OPTIONS] URL` | a small curl on `net.http.requests`: `-X -H -d --data-raw --data-binary --data-urlencode -o -O -D -w -i -I -L -u -A -k --cacert -b -c --proxy --connect-timeout --max-time --tls -f -s -S -v`, parsed with docopt (below) | one file | |
 | `cmd.wget [OPTIONS] URL` | a small wget on `net.http.requests`: `-O -P -q -S -U --header --no-check-certificate --ca-certificate -T --max-time --max-redirect --proxy --tls -N`; recursive and mirroring on `net.http.requests.crawl`: `-r -l -m -np -nH --cut-dirs -e robots=off`, parsed with docopt (below) | one file | |
 
@@ -134,6 +135,11 @@ name, the same on every system and with no process in zsh, use `fs.file.statfiel
   any session (curl's for `-b FILE` or `-c`, wget's crawl's) are released and closed before the call
   returns, as is wget's crawl-result map. The usage text (`__cmd_curl_doc`, `__cmd_wget_doc`) is a
   constant read when the file is sourced. `test_no_state_between_calls` checks it.
+- **`docopts` keeps none either**, in the same way: `cmd.docopts` is a wrapper that makes the maps and arrays of
+  its two parses (its own options and the arguments') and of the key order local, and the `DOCOPT_*`
+  settings and results docopt.parse reads and writes are locals of its main function, so the caller's `DOCOPT`
+  maps and settings are never touched. It is run through a link named `docopts` to the shlibs script, as the
+  others are: it has no loader of its own and sources nothing.
 - **`curl` is an adapter on `net.http.requests`.** It knows curl's options and the client's documented
   option keys (lib/net/http/requests/request), nothing of the client's internals:
   - **Formats** (`__cmd_curl_formats`, docopt.validation): only what the curl binary checks while it

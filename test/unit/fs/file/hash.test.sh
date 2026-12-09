@@ -4,6 +4,8 @@
 # import: fs.file.sha256
 # import: data.bytes.tohex
 # import: data.array
+# import: proc.latch
+# import: proc.wait
 
 # fs.file.hash is the engine behind fs.file.md5, .sha1, .sha256 and .sha384 (each has its own test for
 # sizes, NUL and high bytes against an independent tool); these tests are about the dispatcher.  Only the
@@ -67,11 +69,16 @@ test_a_device_or_a_fifo_is_read_like_a_file() {
     assert_eq d41d8cd98f00b204e9800998ecf8427e "$(data.bytes.tohex O)"
     command -v mkfifo >/dev/null 2>&1 || return 0
     mkfifo p
-    # the writer keeps the FIFO a moment after writing: bash 3.2 does not retry an open interrupted by a
-    # signal, and the writer's exit (SIGCHLD) must not come while the reader's open is still returning
-    { printf abc; sleep 0.3; } >p &
+    # the writer holds a latch until the hash has opened and read the FIFO: its exit (SIGCHLD) must not come while
+    # the reader's open is still returning (bash 3.2 fails such an open with EINTR, bash 5 restarts it and waits
+    # forever).  It used to stay 0.3 s after writing, which a busy host can outlast.  (proc.popen is the same with a
+    # descriptor; fs.file.hash takes a path.)
+    proc.latch.hold "$TEST_DIR/go" _go
+    ( printf abc >p; proc.latch.wait "$_go" ) &
+    _w=$!
+    t_track "$_w"
     fs.file.hash md5 p O; assert_eq 0 $? "a FIFO, read until its writer closes it"
-    wait
+    proc.latch.release "$TEST_DIR/go"; proc.wait "$_w"; proc.latch.drop "$_go" "$TEST_DIR/go"
     assert_eq 900150983cd24fb0d6963f7d28e17f72 "$(data.bytes.tohex O)"
 }
 

@@ -1,0 +1,16 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import io.fd.close ext.fs.remove
+
+# proc.latch.drop FD [PATH]   (the waiter) close the latch's descriptor; with PATH, also remove the FIFO, so that a later
+# proc.latch.release says it was not heard (status 1) instead of writing to a FIFO nobody holds.  Releases not yet waited for are
+# gone with the descriptor.  Keep the FIFO (no PATH) to hold it again later: making it costs a process (mkfifo), holding it
+# costs none.
+#
+# Status 0; 1 when PATH could not be removed; 2 for an FD that is not a number, or a wrong argument count.
+__proc_latch_drop() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    io.fd.close "$1"
+    [ -z "${2:-}" ] || ext.fs.remove "$2"
+}

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 shlibs.import str.isdigit
 shlibs.import ext.fs.mkdir ext.fs.remove ext.fs.move
-shlibs.import ext.proc.sleep ext.proc.exists
+shlibs.import ext.proc.sleep proc.gone
 
 # fs.file.lock LOCKDIR [TIMEOUT]
 #
@@ -12,11 +12,16 @@ shlibs.import ext.proc.sleep ext.proc.exists
 # longer running is stale: it is broken and taken.  Release it with fs.file.unlock.
 # Status 0 when the lock is taken; 1 when it is still held after TIMEOUT; 2 for wrong arguments.
 #
-# One file for every shell; mkdir (and sleep while waiting) are the processes.  A pid that kill -0
-# cannot signal is checked with ps before the lock is called stale, so a lock held by another user's
-# process is not broken.  Breaking is best effort: the pid is read again just before the stale
+# One file for every shell; mkdir (and sleep while waiting) are the processes.  Whether the pid has
+# ended is proc.gone's answer: no such process, or a zombie (it has ended; kill -0 still finds it), for
+# any owner, so a lock held by another user's process is not broken (one look at /proc where it can be
+# read, one ps elsewhere).  Breaking is best effort: the pid is read again just before the stale
 # directory is renamed away and removed.  A lock left by a process killed between its mkdir and
 # writing its pid has no pid file and is never broken: remove it by hand.
+#
+# Waiting is a poll by design (2026-12-09): a wake-up from fs.file.unlock would cost a FIFO and a timer process per
+# contended call, and a dead holder can still only be noticed by looking.  For a lock whose waiters block in the kernel,
+# with no polling, use proc.sem.new PATH 1 (a mutex; a dead holder's token comes back).
 __fs_file_lock() {
     [ -n "$1" ] || return 2
     __flk_to=${2:-0}
@@ -48,8 +53,7 @@ __fs_file_lock_stale() {
     [ -f "$1/pid" ] || return 1
     IFS= read -r __flk_p < "$1/pid" 2>/dev/null || [ -n "$__flk_p" ] || return 1
     str.isdigit "$__flk_p" || return 1
-    kill -0 "$__flk_p" 2>/dev/null && return 1
-    ext.proc.exists "$__flk_p" && return 1
+    proc.gone "$__flk_p" || return 1
     IFS= read -r __flk_q < "$1/pid" 2>/dev/null
     [ "$__flk_q" = "$__flk_p" ]
 }

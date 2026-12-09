@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 # docopt parser, a shlibs module (shlibs.import docopt; docopt.parse [--var VAR] "$doc" "$@").
-# This file only parses.  Running docopt as a command is lib/cmd/docopts, which sources
-# this file.  It follows docopt-ng (github.com/jazzband/docopt-ng, the maintained Python
+# This file only parses.  Running docopt as a command is cmd.docopts (lib/cmd/docopts), which
+# imports it.  It follows docopt-ng (github.com/jazzband/docopt-ng, the maintained Python
 # docopt) and passes its language-agnostic test suite, testcases.docopt; see DESIGN.md.
 # Uses shell builtins only; it never runs a process.
 #
@@ -32,7 +32,7 @@
 #   DOCOPT_VERSION=TEXT      enables --version, which prints TEXT and exits
 #   DOCOPT_CLI_MODE=1        return instead of printing and exiting: help sets
 #                            DOCOPT_HELP_REQUESTED and DOCOPT_HELP_OUTPUT, --version sets
-#                            DOCOPT_VERSION_REQUESTED (this is how lib/cmd/docopts uses it)
+#                            DOCOPT_VERSION_REQUESTED (this is how cmd.docopts uses it)
 #
 # This file knows which shell it runs in in one place only: __docopt_parse, which turns sh_word_split
 # on in zsh.  Other shell differences come from shlibs: data.array.* (indexed

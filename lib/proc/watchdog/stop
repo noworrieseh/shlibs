@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import str.isdigit
+shlibs.import ext.fs.remove
+
+# proc.watchdog.stop HANDLE   end the watchdog HANDLE (from proc.watchdog.start or net.tls.handshakewatch: "WATCHPID
+# SLEEPPIDFILE") before its time is up: SIGKILL for it (see start: a TERM could be lost), then its sleep, by the id the
+# sleep wrote, and wait for it.  A watchdog that has fired already is waited for too.  Moved from net.tcp.watchdog.stop
+# (2026-12-09).  Status 0; 2 for a bad HANDLE.
+__proc_watchdog_stop() {
+    local __pwT_p=${1%% *} __pwT_f __pwT_s=
+    str.isdigit "$__pwT_p" || return 2
+    __pwT_f=${1#"$__pwT_p"}
+    __pwT_f=${__pwT_f# }
+    kill -9 "$__pwT_p" 2>/dev/null
+    wait "$__pwT_p" 2>/dev/null
+    if [ -n "$__pwT_f" ] && [ -f "$__pwT_f" ]; then
+        IFS= read -r __pwT_s <"$__pwT_f" 2>/dev/null
+        case $__pwT_s in ''|*[!0123456789]*) ;; *) kill "$__pwT_s" 2>/dev/null ;; esac
+        ext.fs.remove "$__pwT_f"
+    fi
+    return 0
+}

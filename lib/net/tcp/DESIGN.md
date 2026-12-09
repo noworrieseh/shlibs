@@ -9,7 +9,7 @@ that talks to a server. Adapted from bashcurl's `bash_net.sh`, which was bash-on
 
 | function | meaning | files |
 |---|---|---|
-| `net.tcp.deadline SECONDS [OUTVAR]` | the absolute deadline SECONDS (a decimal) from now, in ms since the epoch; empty or 0 gives 0, "none" | default only (`time.now`; `__net_tcp_limited` uses `net.tcp.watchdog`) |
+| `net.tcp.deadline SECONDS [OUTVAR]` | the absolute deadline SECONDS (a decimal) from now, in ms since the epoch; empty or 0 gives 0, "none" | default only (`time.now`) |
 | `net.tcp.open HOST PORT FDVAR` | open a TCP connection; its descriptor in FDVAR. Status 1 connect failed, 2 bad arguments or a missing connector | default fails (2); `.bash` `exec {fd}<>/dev/tcp` (bash 3.2: the first free fd from 10, with `eval`); `.zsh` `ztcp`; `.sh` a two-FIFO connector handle (below); `.ksh` `exec {fd}<>/dev/tcp`, the descriptor added to io.fd's list for `io.fd.closefrom` |
 | `net.tcp.close FD` | close a descriptor from `net.tcp.open` | default `eval "exec N>&-"`; `.bash` `exec {fd}>&-`; `.zsh` `ztcp -c`; `.sh` closes both FIFO ends, drains, stops the helper and removes its files; `.ksh` `io.fd.close` |
 | `net.tcp.send FD STRING`, `net.tcp.sendfile FD FILE`, `net.tcp.sendbytes FD ARRAY` | write a string, a file (`fs.file.copyout`) or a byte array (`data.bytes.write`) | default only; `.sh` writes to the handle's WFD |
@@ -19,7 +19,6 @@ that talks to a server. Adapted from bashcurl's `bash_net.sh`, which was bash-on
 | `net.tcp.recvfile FD COUNT FILE` | append exactly COUNT bytes from FD to FILE, nothing past them (HTTP bodies) | one default: `io.fd.copy FD COUNT GOT >>FILE` (lib/io: `read -n` in bash up to 4 KB, `read -k` in zsh, `dd` 64 KB at a time above and in sh); status 1 unless GOT is COUNT |
 | `net.tcp.write FD TEXT [FILE]` | TEXT, then FILE's bytes, to FD in one subshell that ignores SIGPIPE: a closed peer is status 1, not the end of the script | default; `.ksh` a forked subshell that SIGPIPE ends (below) |
 | `net.tcp.helper.open [-c] PREFIX HANDLEVAR COMMAND...` / `.alive HANDLE` / `.close [-d] HANDLE` | a connection through a helper program (nc, ncat, socat, an external TLS client) between the FIFOs PREFIX.in and PREFIX.out: "RFD WFD PID PREFIX"; `-c` checks that it connected, `close -d` drains and removes the files. net.tcp.open in sh is this | every shell (`io.fd`) |
-| `net.tcp.watchdog.start PID SECONDS FLAGFILE VAR` / `.stop HANDLE` | after SECONDS, create FLAGFILE and kill PID (a helper's supervisor); VAR gets a handle, "WATCHPID SLEEPPIDFILE" | every shell |
 | `net.tcp.tool [-c SECS] [-H] HOST PORT OUTVAR` | the command that connects (stdin to the connection, the connection to stdout), as quoted words for `eval "set -- $OUTVAR"`; `-H` for a caller that keeps reading after its input ends (prefers a tool that half-closes); `TCP_ERROR` when none is installed | default only: the setting `net.tcp.tool` (below) around `ext.tcp.connect`, which builds the command for `nc`, `ncat` or `socat` |
 | `net.tcp.sleepsecs SECONDS [OUTVAR]` | SECONDS as an operand this system's `sleep` takes: unchanged, or rounded up to whole seconds where `sleep` takes no fractions | default only (one `sleep 0.01`, once per shell) |
 | `net.tls.ext [-k] [-C CA] [-x PROXY] [-c SECS] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | the same over TLS | default only: `ext.tls` |
@@ -45,7 +44,7 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
 - **ksh93** has `/dev/tcp` as bash does: `open.ksh` opens a descriptor there, and the defaults (`recv`,
   `send`, `capture`, `recvfile`) read and write it, as in bash 3.2; `exchange` uses the program, as in sh.
   Two ksh93u+ differences mattered. A job killed by signal N has the status 256+N, so
-  `__net_tcp_limited` (deadline) turns a status above 256 into 128+N. And `trap '' PIPE` makes its
+  `proc.wait` (behind `proc.limit`) turns a status above 256 into 128+N. And `trap '' PIPE` makes its
   `printf` report no error for a write to a closed peer, and in an unforked ("virtual") subshell the
   failed write crashed ksh: `write.ksh` forks the subshell (`ulimit -t unlimited`) and lets SIGPIPE end
   it. Its `kill` builtin takes about 1.1 ms, even `kill -0`, which `net.tcp.helper.alive` pays.
@@ -70,8 +69,13 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
 - **Fractions of a second for `sleep` (`ext.proc.sleep`).** The watchdogs sleep for decimals (`sleep 0.2`), which macOS,
   the BSDs, GNU and BusyBox take but POSIX does not require: `net.tcp.sleepsecs` rounds up to whole
   seconds where `sleep` refuses them, so a limit runs a little long but never short.
-- **The watchdog** (`__net_tcp_limited MS CMD...` in `deadline`) runs CMD in the background under
-  `net.tcp.watchdog.start`, with a flag file in `fs.file.tmpdir shlibs-tcp`; status 124 when the flag is
+- **Time limits moved to lib/proc (2026-12-09).** `net.tcp.watchdog.start`, `.stop` and `.wait` are now
+  `proc.watchdog.start`, `.stop` and `.wait`, unchanged, and the private `__net_tcp_limited MS CMD...` is the public
+  `proc.limit SECONDS CMD...` (capture and exchange pass it the time left, `__net_tcp_ms_to_secs`, which gives 0.000
+  for a deadline already passed, so proc.limit returns 124 without running CMD). Every caller was renamed; the old
+  names are gone. What follows is the history of the design, now in lib/proc/DESIGN.md.
+- **The watchdog** (`proc.limit SECONDS CMD...`, formerly `__net_tcp_limited` in `deadline`) runs CMD in the background under
+  `proc.watchdog.start`, with a flag file in `fs.file.tmpdir shlibs-proc`; status 124 when the flag is
   there. **CMD must be the process to stop**: the watchdog kills `$!`, so CMD is an external command or a
   function that ends by exec'ing it (`__net_tcp_exchange_nc_exec`, `__net_tcp_capture_run` through
   `ext.fs.cat -x`). A background function that runs the program as a child is a subshell, and killing it
@@ -84,7 +88,7 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   `wait` block until the limit and then killed a pid already reaped, and any status above 128 (nc on
   SIGPIPE) read as a time-out.
 - **Shared internal helpers (an allowed exception to calling `__` functions).** `deadline` also
-  defines `__net_tcp_now_ms`, `__net_tcp_secs_to_ms`, `__net_tcp_ms_to_secs` and `__net_tcp_limited`,
+  defines `__net_tcp_now_ms`, `__net_tcp_secs_to_ms` and `__net_tcp_ms_to_secs`,
   and the other network modules call them directly: `net.tls.ext` (the time left before `-d`, for its watchdog),
   `net.http.client.fetch`, `cmd.curl` and `cmd.wget` (seconds to milliseconds). They pass results in fixed
   variables and take function names as commands, so they are not public API. A module that uses them
@@ -136,13 +140,17 @@ net.http.requests' `nc` and `ext` connections (net.tls.extopen) are all `net.tcp
   for it (so one that fails, a refused port, is reaped at once instead of left a zombie that `kill -0`
   reports alive) and renames its exit status into PREFIX.status. COMMAND's pid is in PREFIX.child before
   COMMAND opens the FIFOs, so it is complete once `open`'s two opens return: `open -c` and `close` rely on
-  that (ext/DESIGN.md has the history). A second shell beside it ends COMMAND when the script's pid is
+  that (ext/DESIGN.md has the history). It does not exit before `open` has released the latch PREFIX.ack
+  (`proc.latch.release`; lib/proc/DESIGN.md, "Latches"),
+  after both its opens returned: its exit while `open` was still in its open of PREFIX.out (COMMAND
+  failed at once) let bash 5 restart that open, which then waited for good (ext/DESIGN.md). A second
+  shell beside it ends COMMAND when the script's pid is
   gone (checked every 2 s: nc and s_client keep a kept-alive connection open after their input ends,
   and the flags that would end them differ between netcats). On TERM it ends COMMAND and waits for it,
   so after `close` has waited for the supervisor no one holds the FIFOs. It execs `sh`: a zsh subshell
   that ends with `exit` would run the script's zshexit hooks.
 - **No inherited connections** (2026-12): the supervisor and COMMAND, the watchdogs
-  (`net.tcp.watchdog.start`, `net.tls.handshakewatch`) and the background certificate check start with
+  (`proc.watchdog.start`, `net.tls.handshakewatch`) and the background certificate check start with
   `io.fd.closefrom 3`. A background process gets a copy of every descriptor the shell has open, so a
   helper started while connection A was open held A's write end: closing A in the shell sent A's program
   no end of input until that helper ended (`close -d` always waited its full 0.2 s, and a reply that
@@ -151,11 +159,13 @@ net.http.requests' `nc` and `ext` connections (net.tls.extopen) are all `net.tcp
   left alone.
 - **The open order**: COMMAND opens `in` to read, then `out` to write, and each open waits for the other
   side, so `open` opens WFD on `in`, then RFD on `out` (`io.fd.open`: 3..9 in dash).
-- **`-c`, the connect check** (net.tcp.open in sh): after a fixed 30 ms (a program about to fail is still
-  alive if probed at once), a nonzero PREFIX.status is a refusal and the open fails; a running program,
-  or one that exited 0 (a connection the peer closed at once, whose data is still in the FIFO), is a
-  connection. Without `-c` a failed connect is a connection that gives nothing back, which a client
-  sees when it reads (net.http.requests' `got=0`), and opening costs no wait.
+- **`-c`, the connect check** (net.tcp.open in sh): once both opens are done, a program that has already
+  exited with a nonzero status (PREFIX.status, or the supervisor's own status when COMMAND is gone and the
+  file not yet written) is a refusal and the open fails; a running program, or one that exited 0 (a
+  connection the peer closed at once, whose data is still in the FIFO), is a connection. The opens return
+  before a connector has tried its port, so in practice a refusal is told later (net.tcp.helper.refused,
+  below): `-c` catches only a program that has already ended. Without `-c` a failed connect is a
+  connection that gives nothing back, which a client sees when it reads (net.http.requests' `got=0`).
 - **Closing.** COMMAND is killed by its pid (PREFIX.child) and the supervisor with TERM; if the TERM is
   lost (a caller that traps TERM passes its handler to the forked shell until it execs: the watchdogs'
   problem, below) the supervisor still ends, because its COMMAND has. Without `-d` the FIFOs are kept:
@@ -163,7 +173,12 @@ net.http.requests' `nc` and `ext` connections (net.tls.extopen) are all `net.tcp
   `-d` (net.tcp.close in sh) closes the write side first and gives COMMAND up to 0.2 s to finish by
   itself, so a server waiting for EOF writes its reply and a TLS close_notify gets through; then it ends
   it and removes PREFIX's files, and PREFIX itself when it is a directory (net.tcp.open's own, one per
-  connection).
+  connection). Since 2026-12-09 the close returns the moment COMMAND ends: it waits for the supervisor
+  (`proc.wait`; the supervisor ends with COMMAND, its latch having been released by the open) while a
+  `proc.watchdog` TERMs COMMAND at 0.2 s. It polled PREFIX.status every 10 ms before, and still does from
+  another subshell, where the supervisor is not its child. The bound stays for a COMMAND that does not end
+  at its input's end (nc on a kept-alive connection); measured back to back, the new close is about 12%
+  faster for one that does.
 - **`alive`** is the supervisor's pid and "a read would block" (`io.fd.ready`): a peer that closed an idle
   connection, or sent what nobody asked for, makes it unusable. bash 3.2 and sh cannot tell the second.
 - **Watchdogs are stopped with SIGKILL**, not TERM and a trap: a caller that traps TERM (the test harness
@@ -172,16 +187,20 @@ net.http.requests' `nc` and `ext` connections (net.tls.extopen) are all `net.tcp
   block until it did (seen in dash and bash 3.2 under load). The sleep writes its own pid to
   FLAGFILE.sleep and goes on only while its watchdog lives, and `stop` kills it after waiting for the
   watchdog, so a stop at any moment leaves no sleep (ext/DESIGN.md). net.tls.handshakewatch, net.tls.ext and
-  `__net_tcp_limited` work the same way.
+  `proc.limit` work the same way.
 
 **A refused connection can look like a connection, so the callers ask the helper.**  `net.tcp.helper.open -c`
-decides after 30 ms: a program that has exited with a nonzero status is a failed connect, one still running is
-a connection.  A program that is slow to start and notice the refusal (a loaded machine, as in a parallel test
-run or on a shared CI runner) is still running at 30 ms, so the refusal shows up later as a connection that
-gives nothing back: an empty reply, or a ClientHello or CONNECT that cannot be written.  Waiting longer would
-charge every successful connect the same wait, so the check stays at 30 ms and `net.tcp.helper.refused HANDLE`
-settles the question when a connection turns out dead: it reads the exit status the supervisor records in
-`PREFIX.status` (waiting up to about 0.3 s for it), and status 0 means the connector was refused.  The callers
+decides the moment both FIFOs are open: a program that has exited with a nonzero status is a failed connect, one
+still running is a connection (no delay since 2026-12-09; it waited a fixed 30 ms before, a
+guess that cost every connect 30 ms and that a loaded machine outlasted anyway).  The connector opens the FIFOs
+before it connects, so a refusal usually comes after: it shows up as a connection that gives nothing back, an
+empty reply, or a ClientHello or CONNECT that cannot be written.  Nothing the connectors say marks a connection
+made, so there is no event to wait for, and `net.tcp.helper.refused HANDLE` settles the question when a connection turns out dead: it reads the exit status the supervisor records in
+`PREFIX.status`, and status 0 means the connector was refused. The question usually comes as the connector exits,
+before the file is written: once the connector is gone it waits for the supervisor (`proc.wait`; it ends with the
+connector's status) and marks it `PREFIX.waited`, so `close` and `alive` leave the reaped pid alone (since 2026-12-09).
+While the connector still runs, or from a subshell whose child the supervisor is not, it looks again every 10 ms
+for up to about 0.3 s, as it always did.  The callers
 that report "failed to connect" use it: `net.http.requests` (a fresh connection that gave nothing back),
 `net.tls` `session.sh` (the ClientHello and the ChangeCipherSpec writes) and `_proxyconnect` (before any byte of
 the proxy's reply).  A numeric descriptor (bash, zsh) is not a helper handle and gets status 2.

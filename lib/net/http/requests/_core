@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 shlibs.import data.map data.map.iter data.map.next data.map.iterfree str.upper str.lower str.base64enc fs.file.copyout fs.file.size fs.file.tmpdir io.fd.open io.fd.close
-shlibs.import net.tcp.deadline net.tcp.watchdog.start net.tcp.watchdog.stop net.tcp.helper.refused net.tls.available net.tls.cabundle
+shlibs.import net.tcp.deadline proc.watchdog.start proc.watchdog.stop net.tcp.helper.refused net.tls.available net.tls.cabundle
 shlibs.import net.tls.check.start net.tls.check.wait net.tls.check.pending net.tls.check.kill net.tls.handshakewatch
 shlibs.import net.http.url.parse net.http.url.resolve net.http.url.pairs net.http.header net.http.message.read
 shlibs.import net.http.message.head net.http.cookie net.http.redirect net.http.proxy.pick
@@ -310,7 +310,7 @@ __net_http_requests_exchange() {
                 __nrq_x_flag=${__nrq_x_conn#* * * * }.timedout
                 __nrq_x_d=${__nrq_x_conn#* * * }
                 __nrq_x_d=${__nrq_x_d%% *}
-                net.tcp.watchdog.start "$__nrq_x_d" "$__nrq_x_to" "$__nrq_x_flag" __nrq_x_wd
+                proc.watchdog.start "$__nrq_x_d" "$__nrq_x_to" "$__nrq_x_flag" __nrq_x_wd
             fi
             if __net_http_requests_conn_send "$__nrq_x_conn" "$__nrq_x_head" "$__nrq_x_body" "$__nrq_x_bf"; then
                 net.http.message.read "$__nrq_x_rfd" "$__nrq_x_m" "$__nrq_x_resp" "$__nrq_x_out" __nrq_x_err
@@ -320,8 +320,8 @@ __net_http_requests_exchange() {
                 __nrq_x_err='failed writing the request'
                 data.map.set "$__nrq_x_resp" got 0
             fi
-            [ -z "$__nrq_x_wd" ] || net.tcp.watchdog.stop "$__nrq_x_wd"
-            [ -z "$__nrq_x_cw" ] || net.tcp.watchdog.stop "$__nrq_x_cw"
+            [ -z "$__nrq_x_wd" ] || proc.watchdog.stop "$__nrq_x_wd"
+            [ -z "$__nrq_x_cw" ] || proc.watchdog.stop "$__nrq_x_cw"
             if [ -n "$__nrq_x_cw" ] && [ -e "${__nrq_x_conn#* * * * }.connto" ]; then
                 __net_http_requests_dropconn "$__nrq_x_s" "$__nrq_x_key" "$__nrq_x_conn"
                 __net_http_requests_fail "$__nrq_x_resp" ConnectTimeout "connecting to $__nrq_x_host:$__nrq_x_port timed out after $__nrq_x_ct seconds"

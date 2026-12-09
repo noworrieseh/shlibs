@@ -75,7 +75,7 @@ shlibs              loader; sets SHLIBS_SHELL, SHLIBS_SHELL_INT, SHLIBS_SRC (exp
 curl wget           symbolic links to shlibs: run under those names it is cmd.curl / cmd.wget
                     (`./curl --tls shell URL` is the shell TLS engine end to end)
 bash.init zsh.init  per-shell setup
-lib/<library>/      one directory per library (cmd, crypto, data, docopt, env, fs, html, io, json, log, net, rand,
+lib/<library>/      one directory per library (cmd, crypto, data, docopt, env, fs, html, io, json, log, net, proc, rand,
                      regex, shlibs, str, sys, time, validate, var, version; net has ip, tcp, tls, http and requests; crypto has hash, aead,
                     cipher, kx, sig, asn1 and x509 subdirectories), each with a DESIGN.md (see "Module design docs")
 test/               test framework, unit tests (test/unit), benchmarks (test/bench) and test fixtures
@@ -103,6 +103,7 @@ change, and update it in the same change. This file only holds what applies to e
 | str | string functions | `lib/str/DESIGN.md` |
 | time | date and time (`time.stamp FORMAT`: now, with `%f`, no process) | `lib/time/DESIGN.md` |
 | file, path | file operations for scripts (read, write, copy out, temporary files, atomic changes, locks, cleanup, listing), path strings | `lib/fs/file/DESIGN.md`, `lib/fs/path/DESIGN.md` |
+| proc | the script's own processes: `proc.start HANDLEVAR CMD...`, `proc.wait [-t SECONDS] HANDLE [STATUSVAR]` (-t: 1 when the time ran out, the process left running), `proc.alive` (a zombie is not), `proc.stop [-t] [-k S] HANDLE...` (TERM, KILL after the grace, waits), `proc.gone HANDLE [S]` and `proc.until [-t S] CMD...` (the polls, for what no process announces), latches (`proc.latch.hold`, `release`, `wait`, `drop`: one process waits for another on a FIFO, no delay), and counting semaphores (`proc.sem.new`, `wait`, `post`, `run`, `reclaim`, `drop`; a mutex is a semaphore of one; holders are recorded, so a dead holder's token comes back), time limits (`proc.watchdog.start`, `stop`, `wait`, moved from net.tcp.watchdog; `proc.limit SECONDS CMD...`: its status or 124), a command's output as a descriptor (`proc.popen FDVAR HANDLEVAR CMD...`, for sh, which has no process substitution); the tool questions (state, children) go through `ext.proc` | `lib/proc/DESIGN.md` |
 | io | how bytes move: descriptors the shell picks (`io.fd.open VAR r\|w FILE`, `close`, `ready`: would a read block), reads that never read ahead (`io.fd.read`, `io.fd.copy`), a copy to the end (`io.fd.copyall`) and the chunk loop `io.each` | `lib/io/DESIGN.md`, `lib/io/fd/DESIGN.md` |
 | pathlist | colon-separated directory lists in a variable (`PATH`, `MANPATH`) | `lib/fs/pathlist/DESIGN.md` |
 | docopt | docopt argument parsing and the `cmd` command | `lib/docopt/DESIGN.md` |
@@ -284,6 +285,17 @@ shlibs.import array path str.trim     # a whole library, or one module
   pattern"); compute the index first (`name[$((i + 1))]=v`).
 - zsh does not split an unquoted `$var`, so field splitting (`IFS=,; set -- $s`) needs a `.zsh`
   file there (`${(@ps:,:)s}`, lib/str/split.zsh).
+- Background jobs, found building lib/proc (details in lib/proc/DESIGN.md): bash 3.2 execs a `command X`
+  inside a function or `{ }` group run with `&`, so the job ends with that program (every ext tool runs its
+  program with `command`): start a function in the background as `( f ) &`, or with `proc.start`, never `f &`.
+  A background command's stdin is /dev/null before its redirections, so `<&0` does not pass stdin in dash and
+  ksh93 (copy it to a free descriptor first, as proc.sem.run does). Inside a `{ ... & } 9<&0` group ksh93 gives
+  the job's status as 0 or 127 and zsh may lose the job ("not a child of this shell"). A `wait` cut short by a
+  trapped signal returns 128+N, but 1 in ksh93: test `kill -0` afterwards instead of the status. ksh93 says 0
+  for a `( )` subshell whose redirection failed: probe a descriptor with a simple command
+  (`true 2>/dev/null <&N`), not `( : <&N )`. In dash and bash 3.2 a trapped signal that comes in the instant
+  a `read` starts is not seen until the read returns (about once in 300): whoever must end such a wait for
+  certain also writes what it waits for (releases the latch), or signals again.
 
 ## Testing
 
@@ -299,6 +311,7 @@ test/run.sh -p 4            # multiply every performance budget by 4 (slow machi
 test/run.sh -P              # do not run the performance tests at all (reported as skipped)
 test/run.sh -L 3            # the host is busy above a 1-minute load of 3 (default: half the CPUs; -L off: never)
 test/run.sh -j 1            # one test file at a time (default: one per CPU; a perf test that fails in parallel is rerun alone)
+test/run.sh -T 300          # a job (one test file in one shell) over 300 s is stopped and fails (default 900; -T 0: no limit)
 test/run.sh -b map          # benchmark lib/data/map against native associative arrays (test/bench)
 test/orphans.sh [-k]        # list (-k: stop) test processes an earlier run left behind
 test/orphans.sh -a [-k]     # every test process, running runs included (any shlibs checkout), not only orphans
@@ -344,6 +357,35 @@ failure.
   without running any trap. So a test that starts a background process also registers it with
   `t_track PID` (the servers in test/support do): after every test the harness stops whatever it
   registered that is still running, in every shell, even when the test's shell was killed outright.
+  Stopping a run (^C, a TERM to run.sh) stops every job's whole process tree, and KILLs what has not
+  ended 2 s after the TERM; a job over the time limit (`-T`, default 900 s) is stopped the same way and
+  reported as a file that did not run to completion, naming the test that was running.
+
+- **No timing guesses in tests.** Tests run ten at a time, beside other runs, on a host that may be
+  busy, so a test must not assume how long another process takes:
+  - `wait` for it when it is the test's own child (a fixture that exits once it has answered; a watchdog,
+    with `proc.watchdog.wait`; `proc.wait` for one started with `proc.start`), never a fixed `sleep`.
+    A process that must be ready before the test goes on (its trap set, its child started) says so on a
+    latch the test holds (`proc.latch.hold`, then `proc.latch.wait`; test/unit/proc/_helpers.sh).  Only for
+    what no process announces (a process that is not the test's child leaving the process list, a file another
+    process writes, a process that has exec'd) poll, with `proc.gone PID SECONDS` or `proc.until [-t SECONDS]
+    CMD...` (a function for a negation), whose bound only limits how long a failure takes to show.  The framework
+    has no waiting helpers of its own: tests use lib/proc, as library code does.
+    `sleep` stays for what a test means to be slow (a writer that sends half, then the rest a second
+    later).
+  - a FIFO the test opens: never pair it with a background peer that exits at once.  The peer's exit
+    (SIGCHLD) can arrive while the test's shell is still in its `open`, and bash 5 restarts that open,
+    which then waits forever for a peer that is gone (bash 3.2 fails it with EINTR): a full run under
+    load hung in net.tcp.write's test this way.  Read a command's output on a descriptor with
+    `proc.popen FDVAR HANDLEVAR CMD...` and `proc.wait` (its writer cannot exit before the open has returned); for a
+    test that needs the FIFO's path, the writer waits on a latch the test releases after the reader is done
+    (fs.file.hash's test: `( printf abc >p; proc.latch.wait "$go" ) &`); for a FIFO whose reader is gone,
+    open the read end in the test itself with `io.fd.open VAR rw FIFO`, which never waits, then close
+    it.  The same rules hold for library code (lib/io/fd/DESIGN.md, "FIFOs").
+  - a check that counts processes with `ps`: ps lists the whole host, this file running in another
+    shell at the same time included, so give the process an argument of this run's own (`sleep 7.$$`).
+  - a server: one that reports the port it got (the python fixtures in test/support, `s_server -accept 0`
+    read back with lsof), not a fixed port and a sleep.
 
 - **Output arrives per shell, at the end of that shell's run**, not test by test: an empty output means
   "still running", not "hung". A plain run prints only failures and the summary; `-v` lists every test.

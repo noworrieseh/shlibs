@@ -34,7 +34,7 @@ test_bad_arguments() { assert_rc 2 'net.tls.open localhost 443'; }
 test_open_through_a_proxy() {
 only_pure || return 0
 ka_ready || { skip_on "$TEST_SHELL" "openssl and python3 are needed for the test server" && return 0; }
-skip_if_busy "the proxy fixture closes a tunnel idle for 15 s, and net.tls.verify runs in that gap" && return 0
+skip_if_busy "the proxy fixture closes a tunnel idle for 120 s, and net.tls.verify runs in that gap" && return 0
 net_fixture connect_proxy || { fail 'no CONNECT proxy fixture'; return; }
 net.tls.open 127.0.0.1 "$HTTPS_PORT" localhost ca.pem 0 "127.0.0.1:$NET_PORT"; assert_eq 0 $? "$TLS_ERROR"
 assert_ok 'net.tls.isopen'

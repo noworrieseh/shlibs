@@ -1,6 +1,8 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 # import: ext.proc.supervise
+# import: proc.latch.release
+# import: proc.until
 
 # _stub_tool NAME BODY: an executable $TEST_DIR/bin/NAME that leaves a mark when it is started.
 _stub_tool() {
@@ -50,20 +52,62 @@ test_the_child_file_is_ready_when_the_fifos_open() {
     assert_rc 1 "[ -e '$TEST_DIR/r.status.t' ]" "the status was renamed into place"
 }
 
+# A command that exits at once, with PREFIX.ack as net.tcp.helper.open uses it: the supervisor does not
+# exit (SIGCHLD) while this shell could still be in its open of q.out, which bash 5 would restart and
+# wait in for good; it waits for the line written once both opens are done.
 test_the_commands_exit_status_is_recorded() {
-    mkfifo "$TEST_DIR/q.in" "$TEST_DIR/q.out"
+    mkfifo "$TEST_DIR/q.in" "$TEST_DIR/q.out" "$TEST_DIR/q.ack"
     ( ext.proc.supervise "$TEST_DIR/q" "$$" sh -c 'exit 3' ) </dev/null >/dev/null 2>&1 &
     _sv=$!
     t_track "$_sv"
     # the supervisor opens the fifos for the command before it runs: meet it on both ends
     exec 8>"$TEST_DIR/q.in"
     exec 9<"$TEST_DIR/q.out"
+    proc.latch.release "$TEST_DIR/q.ack"
     exec 8>&-
     exec 9<&-
     wait "$_sv" 2>/dev/null; _rc=$?
     assert_eq 3 "$_rc"
     IFS= read -r _st < "$TEST_DIR/q.status"
     assert_eq 3 "$_st"
+}
+
+# _running PID: a process that has not exited (kill -0 also succeeds for a child not yet waited for)
+_running() { case $(ps -o stat= -p "$1" 2>/dev/null) in Z*|'') return 1 ;; esac; }
+
+# With PREFIX.ack the supervisor outlives its command until the caller's line: after the command has
+# ended and the status is written, it is still running, and it exits with the status once the line comes.
+test_with_ack_it_waits_for_the_callers_line() {
+    mkfifo "$TEST_DIR/a.in" "$TEST_DIR/a.out" "$TEST_DIR/a.ack"
+    ( ext.proc.supervise "$TEST_DIR/a" "$$" sh -c 'exit 4' ) </dev/null >/dev/null 2>&1 &
+    _sv=$!
+    t_track "$_sv"
+    exec 8>"$TEST_DIR/a.in"
+    exec 9<"$TEST_DIR/a.out"
+    exec 8>&-
+    exec 9<&-
+    proc.until [ -s "$TEST_DIR/a.status" ] || fail "no status"
+    _running "$_sv" || fail "the supervisor exited before the caller's line"
+    proc.latch.release "$TEST_DIR/a.ack"
+    wait "$_sv" 2>/dev/null; _rc=$?
+    assert_eq 4 "$_rc"
+}
+
+# ...and a supervisor whose caller is gone does not wait for the line: SCRIPTPID is a process that ends
+test_with_ack_it_does_not_wait_for_a_caller_that_is_gone() {
+    mkfifo "$TEST_DIR/g.in" "$TEST_DIR/g.out" "$TEST_DIR/g.ack"
+    sleep 30 & _caller=$!
+    t_track "$_caller"
+    ( ext.proc.supervise "$TEST_DIR/g" "$_caller" sh -c 'exit 5' ) </dev/null >/dev/null 2>&1 &
+    _sv=$!
+    t_track "$_sv"
+    exec 8>"$TEST_DIR/g.in"
+    exec 9<"$TEST_DIR/g.out"
+    exec 8>&-
+    exec 9<&-
+    kill "$_caller"; wait "$_caller" 2>/dev/null
+    wait "$_sv" 2>/dev/null; _rc=$?
+    assert_eq 5 "$_rc" "the watcher answered for the caller"
 }
 
 test_status_2_and_no_exec_for_bad_arguments() {

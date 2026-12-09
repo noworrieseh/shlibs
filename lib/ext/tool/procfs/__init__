@@ -4,11 +4,18 @@
 #
 #   ext.tool.procfs.avail          status 0 when procfs is available
 #   ext.tool.procfs.cpus
+#   ext.tool.procfs.comm
+#   ext.tool.procfs.exists
+#   ext.tool.procfs.state
+#   ext.tool.procfs.ppids
 
 shlibs.log "Entered"
 
 shlibs.import ext.tool.procfs.avail
 shlibs.import ext.tool.procfs.cpus
 shlibs.import ext.tool.procfs.comm
+shlibs.import ext.tool.procfs.exists
+shlibs.import ext.tool.procfs.state
+shlibs.import ext.tool.procfs.ppids
 
 shlibs.log "Done"

@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.isvarname io.fd.open ext.fs.mkfifo
+
+# proc.latch.hold PATH FDVAR   (the waiter) make the FIFO PATH when it is not there, and open it for reading and writing on a
+# descriptor of its own, whose number goes in FDVAR: the latch is set.  Do it before anything can release it, that is before
+# starting (or telling) the process that will: a FIFO keeps a line only while a descriptor is open on it, so a release that
+# comes before the hold is lost, and one that comes after it is kept until proc.latch.wait reads it, however late the wait.
+# The open is rw (`<>`), which never waits for the other side (io.fd.open; lib/proc/DESIGN.md, "Latches").  PATH's directory
+# should be private to the script (fs.file.tmpdir).
+#
+# Status 0; 1 when the FIFO cannot be made or opened (FDVAR is not set); 2 for a bad FDVAR, an empty PATH, a PATH that is
+# something other than a FIFO, or a wrong argument count.
+__proc_latch_hold() {
+    [ $# -eq 2 ] && [ -n "$1" ] || return 2
+    shlibs.isvarname "$2" || return 2
+    if [ ! -p "$1" ]; then
+        [ ! -e "$1" ] || return 2
+        # another holder may make it at the same moment: then mkfifo fails and the FIFO is there
+        ext.fs.mkfifo "$1" 2>/dev/null || [ -p "$1" ] || return 1
+    fi
+    io.fd.open "$2" rw "$1"
+}

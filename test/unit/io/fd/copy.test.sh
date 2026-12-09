@@ -3,6 +3,8 @@
 # import: io.fd.copy
 # import: io.fd.open
 # import: io.fd.close
+# import: proc.popen
+# import: proc.wait
 
 # Sizes around bash's switch (4096) and dd's 64 KB step, NULs included, the rest left in the file.
 test_counts_and_rest() {
@@ -52,15 +54,15 @@ test_source_on_4() {
     exec 4<&-
     assert_eq 0 "$rc" "the dd loop"; assert_eq 5000 "$k"
 }
+# (proc.popen: its writer cannot exit while the open of the FIFO is still returning)
+_slow_writer() { printf 'abc'; sleep 1; printf 'defZ'; }
 test_slow_writer() {
-    command -v mkfifo >/dev/null 2>&1 && mkfifo p || { skip_on "$TEST_SHELL" 'mkfifo is needed'; return 0; }
-    { printf 'abc'; sleep 1; printf 'defZ'; } >p &
-    t_track $!
+    command -v mkfifo >/dev/null 2>&1 || { skip_on "$TEST_SHELL" 'mkfifo is needed'; return 0; }
+    proc.popen fd _h _slow_writer
     : >got
-    io.fd.open fd r p
     io.fd.copy "$fd" 6 k >>got; assert_eq 0 $?
     io.fd.copy "$fd" 6 >rest
-    io.fd.close "$fd"; wait
+    io.fd.close "$fd"; proc.wait "$_h"
     assert_eq abcdef "$(cat got)" "the copy waited for COUNT"
     assert_eq Z "$(cat rest)"
 }

@@ -1,0 +1,85 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.retvar ext.proc.sleep ext.proc.state
+
+# Internal helpers of lib/proc (not a public function): seconds as milliseconds, a sleep operand this system takes, a nap,
+# the name to run for a command (start, sem.run), and the one test of "has this process ended" that alive, gone and stop
+# share.
+
+# __proc_ms SECONDS VAR   SECONDS (a decimal: 2, 0.25, 1.5) as whole milliseconds in VAR (digits past the third decimal are
+# dropped).  Status 2 for a SECONDS that is not a decimal.
+__proc_ms() {
+    local __pms_i __pms_f=
+    case $1 in ''|*[!0123456789.]*|.|*.*.*) return 2 ;; esac
+    __pms_i=${1%%.*}
+    case $1 in *.*) __pms_f=${1#*.} ;; esac
+    __pms_f=${__pms_f}000
+    __pms_f=${__pms_f%"${__pms_f#???}"}
+    # leading zeros out: bash and ksh read 010 as octal in $(( ))
+    __pms_i=${__pms_i#"${__pms_i%%[!0]*}"}
+    __pms_f=${__pms_f#"${__pms_f%%[!0]*}"}
+    shlibs.retvar "$2" $(( ${__pms_i:-0} * 1000 + ${__pms_f:-0} ))
+}
+
+# __proc_secs MS VAR   MS milliseconds as an operand this system's sleep takes, in VAR: S.mmm where sleep takes fractions
+# (macOS, the BSDs, GNU, BusyBox), else whole seconds rounded up (POSIX sleep only has to take those), so a grace is never cut
+# short.  Which it is is found once per shell, with one sleep of 0.01 (__proc_fracsleep, as net.tcp.sleepsecs does).
+__proc_secs() {
+    local __pss_s=$(( $1 / 1000 )) __pss_f=$(( $1 % 1000 ))
+    if [ -z "${__proc_fracsleep:-}" ]; then
+        if ext.proc.sleep 0.01 2>/dev/null; then __proc_fracsleep=1; else __proc_fracsleep=0; fi
+    fi
+    if [ "$__proc_fracsleep" = 0 ]; then
+        [ "$__pss_f" -eq 0 ] || __pss_s=$((__pss_s + 1))
+        shlibs.retvar "$2" "$__pss_s"
+        return
+    fi
+    case $__pss_f in ?) __pss_f=00$__pss_f ;; ??) __pss_f=0$__pss_f ;; esac
+    shlibs.retvar "$2" "$__pss_s.$__pss_f"
+}
+
+# __proc_nap MS   sleep MS milliseconds (rounded up to whole seconds where sleep takes no fractions).
+__proc_nap() {
+    local __pnp_s
+    __proc_secs "$1" __pnp_s
+    ext.proc.sleep "$__pnp_s"
+}
+
+# __proc_cmd CMD VAR   the name to run for CMD, in VAR: CMD itself, or for a public dotted name (an alias such as
+# data.map.get, which is not expanded in a name held in a variable) its function, __data_map_get.  Only a dotted name made
+# of name characters is asked about: `alias` is a special builtin, and ksh93 ends the script when it is given a name it
+# cannot hold (/bin/sleep).  Status 2 for an empty CMD, one that starts with -, or one that is not a command, function or
+# builtin.
+__proc_cmd() {
+    local __pcm_c=$1
+    case $__pcm_c in ''|-*) return 2 ;; esac
+    case $__pcm_c in
+        .*|*.|*..*|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.]*) ;;
+        *.*)
+            if alias "$__pcm_c" >/dev/null 2>&1; then
+                while :; do
+                    case $__pcm_c in
+                        *.*) __pcm_c=${__pcm_c%%.*}_${__pcm_c#*.} ;;
+                        *) break ;;
+                    esac
+                done
+                __pcm_c=__$__pcm_c
+            fi ;;
+    esac
+    command -v "$__pcm_c" >/dev/null 2>&1 || return 2
+    shlibs.retvar "$2" "$__pcm_c"
+}
+
+# __proc_ended PID   status 0 when PID has ended: no such process, or a zombie (or dead, X): ended and not yet waited for by
+# its parent, which kill -0 still finds.  Any owner's process (ext.proc.state).  Where no tool can tell a state, kill -0
+# decides, and a zombie counts as running; status 0 also when this shell may not signal the process then.
+__proc_ended() {
+    local __pnd_s
+    ext.proc.state "$1" __pnd_s
+    case $? in
+        0) case $__pnd_s in Z|X) return 0 ;; esac; return 1 ;;
+        1) return 0 ;;
+    esac
+    kill -0 "$1" 2>/dev/null && return 1
+    return 0
+}

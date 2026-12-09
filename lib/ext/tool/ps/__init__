@@ -5,11 +5,15 @@
 #   ext.tool.ps.avail          status 0 when ps is available
 #   ext.tool.ps.exists
 #   ext.tool.ps.comm
+#   ext.tool.ps.state
+#   ext.tool.ps.ppids
 
 shlibs.log "Entered"
 
 shlibs.import ext.tool.ps.avail
 shlibs.import ext.tool.ps.exists
 shlibs.import ext.tool.ps.comm
+shlibs.import ext.tool.ps.state
+shlibs.import ext.tool.ps.ppids
 
 shlibs.log "Done"

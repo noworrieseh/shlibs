@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import data.map.ismap data.map.get data.map.set shlibs.retvar
-shlibs.import ext.fs.remove
+shlibs.import ext.fs.remove proc.wait
 
 # net.tls.check.wait CHECKS [ERRVAR]   wait for the background checks net.tls.check.start -b started in
 # CHECKS, and say whether they passed: status 0 when all did (or none was pending); 1 when one failed,
@@ -16,7 +16,8 @@ __net_tls_check_wait() {
     data.map.get "$1" jobs __ntcw_jobs
     while IFS= read -r __ntcw_l; do
         [ -n "$__ntcw_l" ] || continue
-        wait "${__ntcw_l%% *}" 2>/dev/null
+        proc.wait "${__ntcw_l%% *}" __ntcw_s 2>/dev/null    # the result is in FILE: a check another subshell
+                                                            # started (not this shell's child) has one too
         __ntcw_s= __ntcw_e=
         { IFS= read -r __ntcw_s; IFS= read -r __ntcw_e; } <"${__ntcw_l#* }" 2>/dev/null
         ext.fs.remove "${__ntcw_l#* }"

@@ -20,6 +20,5 @@ shlibs.import net.tcp.capture
 shlibs.import net.tcp.tool
 shlibs.import net.tcp.exchange
 shlibs.import net.tcp.helper
-shlibs.import net.tcp.watchdog
 
 shlibs.log "Done"

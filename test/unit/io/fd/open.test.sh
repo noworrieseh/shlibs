@@ -31,6 +31,34 @@ test_failures() {
 test_a_directory_is_not_opened_for_reading() {
     mkdir d
     assert_rc 1 'io.fd.open fd r d' "open(2) allows it, but no read of it works"
+    assert_rc 1 'io.fd.open fd rw d'
+}
+
+# rw: a file is read and written on one descriptor, and is neither created nor truncated
+test_rw_on_a_file() {
+    printf 'abc\n' >f
+    io.fd.open fd rw f; assert_eq 0 $?
+    IFS= read -r l <&"$fd"; assert_eq abc "$l" "read: not truncated"
+    printf 'x\n' >&"$fd"
+    io.fd.close "$fd"
+    assert_eq "abc${__t_nl}x" "$(cat f)" "written after what was read"
+    assert_rc 1 'io.fd.open fd rw nofile' "not created"
+    assert_rc 2 'io.fd.open fd rw -'
+}
+
+# rw on a FIFO opens at once, with no other end: the descriptor is a reader and a writer of its own.
+# This is what makes it safe to hold one end with no process on the other (net.tcp.write's test, the
+# PREFIX.ack of ext.proc.supervise): r or w here would wait for good.
+test_rw_on_a_fifo_never_waits() {
+    command -v mkfifo >/dev/null 2>&1 && mkfifo p || { skip_on "$TEST_SHELL" 'mkfifo is needed'; return 0; }
+    io.fd.open fd rw p; assert_eq 0 $? "opened with no other end"
+    printf 'line\n' >&"$fd"
+    IFS= read -r l <&"$fd"; assert_eq line "$l" "what it wrote, back"
+    # with it held, a w open of the FIFO has a reader and returns at once too
+    io.fd.open w w p; assert_eq 0 $?
+    printf 'two\n' >&"$w"; io.fd.close "$w"
+    IFS= read -r l <&"$fd"; assert_eq two "$l"
+    io.fd.close "$fd"
 }
 test_dash_is_standard_input_and_output() {
     assert_out 'fd=0 l=one' 'printf "one\ntwo\n" | (io.fd.open fd r -; IFS= read -r l <&"$fd"; printf "fd=%s l=%s" "$fd" "$l")'

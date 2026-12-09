@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.map.ismap data.map.get data.map.set fs.file.tmpdir io.fd.closefrom
+shlibs.import data.map.ismap data.map.get data.map.set fs.file.tmpdir proc.start
 
 # net.tls.check.start [-b] CHECKS CAFILE   check the certificate of the open connection (net.tls.open,
 # opened with CAFILE): the chain for its server name against CAFILE and the CertificateVerify
@@ -9,17 +9,17 @@ shlibs.import data.map.ismap data.map.get data.map.set fs.file.tmpdir io.fd.clos
 # chains checked: a connection whose chain was checked against the same CAFILE has only its
 # signature checked (net.tls.verify -s), which is fast.  The chain is remembered when the check
 # starts, so a reconnect during a background check does not start a second full one.
-#   -b   run the check in a background subshell (the connection is detached there and left alone), so
+#   -b   run the check in the background (proc.start; the connection is detached there and left alone), so
 #        requests can go on meanwhile: net.tls.check.wait CHECKS waits for it and gives its result,
 #        net.tls.check.pending says whether one is running, net.tls.check.kill ends them
-# The background subshell forgets the connection (__net_tls_detach closes its copy) and closes every
-# other descriptor above 2 too (io.fd.closefrom), so for the seconds a check takes it holds none of the
-# caller's connections open.
+# The background check holds no descriptor of the caller's above 2 (proc.start closes them), and forgets
+# the connection (__net_tls_detach), so for the seconds a check takes it holds none of the caller's
+# connections open; its handle is a proc handle (proc.wait, proc.stop).
 # Status 0 when the check passed (with -b: it started), 1 when it failed (TLS_ERROR) or the
 # background check could not start, 2 for a bad CHECKS.  An insecure connection (-k) passes at once.
-# CHECKS's keys: chains ("|CAFILE|CHAIN|" each), jobs ("PID FILE" per line, FILE holding the result).
+# CHECKS's keys: chains ("|CAFILE|CHAIN|" each), jobs ("HANDLE FILE" per line, FILE holding the result).
 __net_tls_check_start() {
-    local __ntcs_bg=0 __ntcs_chain __ntcs_known __ntcs_skip= __ntcs_d __ntcs_j __ntcs_f
+    local __ntcs_bg=0 __ntcs_chain __ntcs_known __ntcs_skip= __ntcs_d __ntcs_j __ntcs_f __ntcs_h
     [ "${1-}" != -b ] || { __ntcs_bg=1; shift; }
     [ $# -eq 2 ] || return 2
     data.map.ismap "$1" || return 2
@@ -37,7 +37,18 @@ __net_tls_check_start() {
     fs.file.tmpdir shlibs-tls __ntcs_d || return 1
     data.map.get "$1" jobs __ntcs_j
     __ntcs_f=$__ntcs_d/check.$1.$$.${#__ntcs_j}
-    ( __net_tls_detach; io.fd.closefrom 3; __net_tls_verify $__ntcs_skip 2>/dev/null; printf '%s\n%s\n' "$?" "$TLS_ERROR" >"$__ntcs_f" ) </dev/null >/dev/null 2>&1 &
-    data.map.set "$1" jobs "$__ntcs_j$! $__ntcs_f
+    proc.start __ntcs_h __net_tls_check_bg "$__ntcs_f" $__ntcs_skip >/dev/null 2>&1 || return 1
+    data.map.set "$1" jobs "$__ntcs_j$__ntcs_h $__ntcs_f
 "
+}
+
+# __net_tls_check_bg FILE [-s]   (net.tls.check.start -b, in the background) the check, its status and TLS_ERROR in FILE
+__net_tls_check_bg() {
+    local __ntcb_f=$1
+    shift
+    __net_tls_detach 2>/dev/null
+    __net_tls_verify "$@" 2>/dev/null
+    set -- "$?"
+    printf '%s\n%s\n' "$1" "$TLS_ERROR" >"$__ntcb_f"
+    return "$1"
 }

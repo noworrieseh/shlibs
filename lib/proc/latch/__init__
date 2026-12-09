@@ -1,0 +1,17 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+# proc.latch: one process waits for another, without a delay (see lib/proc/DESIGN.md, "Latches").
+#
+#   proc.latch.hold PATH FDVAR     (the waiter) make the FIFO and hold it open: before anyone can release it
+#   proc.latch.release PATH        (the other side) write one line; never waits
+#   proc.latch.wait FD             (the waiter) take one release, waiting for it if it has not come
+#   proc.latch.drop FD [PATH]      close it (and remove the FIFO)
+
+shlibs.log "Entered"
+
+shlibs.import proc.latch.hold
+shlibs.import proc.latch.release
+shlibs.import proc.latch.wait
+shlibs.import proc.latch.drop
+
+shlibs.log "Done"

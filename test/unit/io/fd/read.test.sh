@@ -3,6 +3,8 @@
 # import: io.fd.read
 # import: io.fd.open
 # import: io.fd.close
+# import: proc.popen
+# import: proc.wait
 # import: data.array
 # import: str.words
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
@@ -71,18 +73,18 @@ test_zero_count() {
     io.fd.read "$fd" 1 B; assert_eq "120|" "$(contents B)" "nothing was taken"
     io.fd.close "$fd"
 }
-# A FIFO whose writer sends half, then the rest a second later: the read waits for COUNT.
+# A FIFO whose writer sends half, then the rest a second later: the read waits for COUNT.  (proc.popen:
+# its writer cannot exit while the open of the FIFO is still returning.)
+_slow_writer() { printf 'abc'; sleep 1; head -c $(($1 - 3)) /dev/zero; printf 'Z'; }
 test_slow_writer() {
     data.array.local B
-    command -v mkfifo >/dev/null 2>&1 && mkfifo p || { skip_on "$TEST_SHELL" 'mkfifo is needed'; return 0; }
+    command -v mkfifo >/dev/null 2>&1 || { skip_on "$TEST_SHELL" 'mkfifo is needed'; return 0; }
     for n in 6 600; do
-        { printf 'abc'; sleep 1; head -c $((n - 3)) /dev/zero; printf 'Z'; } >p &
-        t_track $!
-        io.fd.open fd r p
+        proc.popen fd _h _slow_writer "$n"
         io.fd.read "$fd" "$n" B; assert_eq 0 $? "$n"
         data.array.length B len; assert_eq "$n" "$len" "$n bytes across two writes"
         io.fd.read "$fd" 5 B; assert_eq "90|" "$(contents B)" "$n: only the last byte was left"
-        io.fd.close "$fd"; wait
+        io.fd.close "$fd"; proc.wait "$_h"
     done
 }
 test_bad() {

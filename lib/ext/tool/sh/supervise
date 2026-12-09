@@ -12,19 +12,33 @@
 # missing or empty).  PREFIX.status is written to PREFIX.status.t and renamed, so a reader that sees the file
 # sees the whole status.
 #
+# The supervisor does not exit before its caller's opens of the FIFOs have returned, when PREFIX.ack is a FIFO:
+# PREFIX.ack is a latch (lib/proc/DESIGN.md, "Latches"; this sh cannot call lib/proc, so it does by hand what
+# proc.latch.hold and proc.latch.wait do).  It holds PREFIX.ack open (<>, which never waits) from before it starts
+# COMMAND, and after COMMAND has ended and the status is written it reads one line from it, which the caller writes
+# once its opens are done (proc.latch.release PREFIX.ack, which never waits either; a line written first waits in
+# the FIFO).  The
+# supervisor is the caller's child: its exit (SIGCHLD) while the caller was still in its open of PREFIX.out
+# (COMMAND failed at once, a refused connection) made bash 5 restart that open, which then waited for good
+# for a COMMAND that was gone.  The watcher writes the line itself when SCRIPTPID is gone, and TERM ends the
+# read, so the supervisor never waits on a caller that cannot answer.  Without PREFIX.ack the supervisor
+# exits as soon as the status is written, as it used to.  COMMAND does not get the descriptor.
+#
 # Status 1 (and no exec) when sh is missing; 2 for fewer than three arguments.
 __ext_tool_sh_supervise() {
     [ $# -ge 3 ] || return 2
     command -v sh >/dev/null 2>&1 || return 1
     exec sh -c 'd=$1 p=$2; shift 2
-        sh -c "printf \"%s\\n\" \"\$\$\" >\"\$1.child\"; d=\$1; shift; exec \"\$@\" <\"\$d.in\" >\"\$d.out\" 2>\"\$d.err\"" shlibs-ext-supervise-cmd "$d" "$@" &
+        if [ -p "$d.ack" ]; then exec 7<>"$d.ack"; else exec 7</dev/null; fi
+        sh -c "printf \"%s\\n\" \"\$\$\" >\"\$1.child\"; d=\$1; shift; exec \"\$@\" 7<&- <\"\$d.in\" >\"\$d.out\" 2>\"\$d.err\"" shlibs-ext-supervise-cmd "$d" "$@" &
         n=$!
-        ( while kill -0 "$p" 2>/dev/null; do sleep 2 & wait $!; done; kill "$n" 2>/dev/null ) &
+        ( while kill -0 "$p" 2>/dev/null; do sleep 2 & wait $!; done; kill "$n" 2>/dev/null; printf "\n" >&7 ) 2>/dev/null &
         w=$!
         trap "kill \$n \$w 2>/dev/null; wait \$n; exit 0" TERM
         wait "$n"
         rc=$?
         printf "%s\n" "$rc" >"$d.status.t" && mv -f "$d.status.t" "$d.status"
+        read -r _ <&7
         kill "$w" 2>/dev/null
         exit $rc' shlibs-ext-supervise "$@"
 }

@@ -1,0 +1,15 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import io.fd.close ext.fs.remove
+
+# proc.sem.drop FD [PATH]   (the owner) close the semaphore's descriptor; with PATH, also remove the FIFO and PATH.holders,
+# so that a later proc.sem.wait or post says it is gone (status 1) instead of waiting on a FIFO with no tokens.  The tokens go
+# with the last descriptor open on the FIFO: drop it when no process uses it any more.
+#
+# Status 0; 1 when PATH could not be removed; 2 for an FD that is not a number, or a wrong argument count.
+__proc_sem_drop() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    io.fd.close "$1"
+    [ -z "${2:-}" ] || ext.fs.remove -r "$2" "$2.holders"
+}

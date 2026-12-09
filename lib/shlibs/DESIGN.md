@@ -160,7 +160,7 @@ only records what was declared. That gives three things for free:
   calls only; `shlibs.set` called there changes the local, like any assignment.
 - **Presets.** A value assigned (or exported by a parent process) before the module is imported is kept
   by the declaration. Code that must not follow a caller's setting passes the value explicitly
-  (`lib/cmd/docopts` parses with `--var DOCOPT`).
+  (`cmd.docopts` parses with `--var` maps of its own).
 
 An explicit option on a call (`--var VAR`) always wins over the setting. Values are copied, never
 evaluated, and the registry does not validate them: a local can hold anything, so the module checks the

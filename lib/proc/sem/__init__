@@ -1,0 +1,21 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+# proc.sem: counting semaphores on a FIFO, and a mutex as a semaphore of one (see lib/proc/DESIGN.md, "Semaphores").
+#
+#   proc.sem.new PATH N FDVAR        (the owner) N tokens; keep FDVAR open while it is used
+#   proc.sem.wait PATH [PID]         take a token, waiting for one; with PID, record PID as its holder
+#   proc.sem.post PATH [PID]         give a token back (and remove PID's record)
+#   proc.sem.run PATH CMD [ARG...]   run CMD holding a token: take, run, record CMD as the holder, wait, post
+#   proc.sem.reclaim PATH            give back the tokens of recorded holders that have ended
+#   proc.sem.drop FD [PATH]          (the owner) close it (and remove the FIFO and the records)
+
+shlibs.log "Entered"
+
+shlibs.import proc.sem.new
+shlibs.import proc.sem.wait
+shlibs.import proc.sem.post
+shlibs.import proc.sem.run
+shlibs.import proc.sem.reclaim
+shlibs.import proc.sem.drop
+
+shlibs.log "Done"

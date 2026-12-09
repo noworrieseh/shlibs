@@ -31,6 +31,10 @@
 #   xfail_on "SHELLS" REASON  expected failure on those shells (reported, not an error;
 #                             reported as XPASS if it unexpectedly passes)
 #   fixture NAME CONTENT      create $TEST_DIR/NAME and print its path
+#   (waiting for another process: the tests use lib/proc, as library code does: proc.wait for a
+#   child, a latch (proc.latch) for what a process can announce, proc.popen for a command's output
+#   on a descriptor, and proc.until / proc.gone for what no process announces.  See "No timing
+#   guesses in tests" in AGENTS.md)
 #   note MSG                  add MSG to the test's report, shown by test/run.sh -v
 #                             (benchmarks use it for their figures)
 #

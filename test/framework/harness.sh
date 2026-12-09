@@ -47,6 +47,8 @@ trap 'rm -rf "$TEST_TMP"' EXIT
 SHLIBS_SRC=$PWD/shlibs
 . ./shlibs
 shlibs.import time.now      # the clock for perf / assert_perf (test/framework/assert.sh)
+# the harness's own processes: the test job (proc.wait, proc.stop -t), what t_track registered (proc.stop)
+shlibs.import proc.wait proc.stop
 
 sed -n 's/^# *import: *//p' "$TEST_FILE" > "$TEST_TMP/imports"
 while IFS= read -r __t_mod; do
@@ -100,7 +102,7 @@ __t_exec() {
     # timeout, ^C) can be passed on to it: its EXIT trap then runs teardown.  wait returns early
     # when a trapped signal arrives, so wait again for the teardown to finish.
     __t_pid=$!
-    wait "$__t_pid"
+    __proc_wait "$__t_pid"       # (the function, not the alias: see __t_clock in assert.sh)
     __t_pid=
     __t_sweep "$__t_dir"
 
@@ -124,31 +126,30 @@ __t_exec() {
 }
 
 # __t_sweep DIR: stop the processes the test registered with t_track that are still running (its
-# teardown normally stopped them already): TERM, then KILL for any that ignore it.
+# teardown normally stopped them already): proc.stop -k 1, so TERM, then KILL for any that have not
+# ended a second later (they are not the harness's children: proc.gone looks for their end).
 __t_sweep() {
     [ -s "$1/.pids" ] || return 0
     __t_left=
-    for __t_p in $(cat "$1/.pids"); do
-        kill -TERM "$__t_p" 2>/dev/null && __t_left="$__t_left $__t_p"
-    done
+    while IFS= read -r __t_p; do
+        case $__t_p in ''|*[!0123456789]*) continue ;; esac
+        kill -0 "$__t_p" 2>/dev/null && __t_left="$__t_left $__t_p"
+    done <"$1/.pids"
     : > "$1/.pids"
-    [ -n "$__t_left" ] || return 0
-    sleep 0.2
-    for __t_p in $__t_left; do kill -KILL "$__t_p" 2>/dev/null; done
+    [ -z "$__t_left" ] || eval "__proc_stop -k 1 $__t_left"     # digits only: eval splits them in zsh too
     return 0
 }
 
 # A signal to the harness stops the running test (which tears itself down), then the harness.
 __t_pid=
 # A shell runs a trap only when its foreground command has finished, so the test's own children (a
-# sleep, a client waiting on a server) are stopped too; the test's teardown then stops the rest.
+# sleep, a client waiting on a server) are stopped too; the test's teardown then stops the rest.  A
+# test that has not ended 3 s later (a teardown that hangs, a process that ignores TERM) is KILLed with
+# what it started, so the harness never waits on it for good: proc.stop -t -k 3, which TERMs the test's
+# whole tree at once, waits for the test job and KILLs what is left after the grace.
 __t_stop() {
     if [ -n "$__t_pid" ]; then
-        kill -TERM "$__t_pid" 2>/dev/null
-        for __t_c in $(ps -A -o pid= -o ppid= 2>/dev/null | awk -v p="$__t_pid" '$2 == p { print $1 }'); do
-            kill -TERM "$__t_c" 2>/dev/null
-        done
-        wait "$__t_pid" 2>/dev/null
+        __proc_stop -t -k 3 "$__t_pid"
         __t_sweep "$__t_dir"
     fi
     exit "$1"

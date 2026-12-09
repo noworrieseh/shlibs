@@ -20,7 +20,8 @@ __net_tcp_capture() {
         return
     fi
     __net_tcp_now_ms
-    __net_tcp_limited $((__net_tcp_cap_dl - __net_tcp_now)) __net_tcp_capture_run "$__ntc_r" "$2"
+    __net_tcp_ms_to_secs $((__net_tcp_cap_dl - __net_tcp_now))
+    proc.limit "$__net_tcp_secs" __net_tcp_capture_run "$__ntc_r" "$2"
     case $? in
         0) return 0 ;;
         124) __net_tcp_capture_fail 'maximum time exceeded' ;;

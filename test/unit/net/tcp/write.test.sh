@@ -12,11 +12,17 @@ test_text_then_file() {
     assert_eq 'HEAD
 BODY' "$(cat out)"
 }
+# A peer that is gone: a FIFO whose only reader was this shell, closed before the write.  The read end
+# is opened rw (io.fd.open), which never waits, so the write end's open returns at once (a reader exists).  It
+# used to be a background reader that opened and closed the FIFO: its exit (SIGCHLD) could come while
+# this shell was still in its open, and bash 5 restarted the open, which then waited forever (a run
+# under load hung here).
 test_closed_peer_is_a_failed_write() {
     command -v mkfifo >/dev/null 2>&1 || return 0
     mkfifo p
-    ( exec 3<p; exec 3<&- ) &
-    io.fd.open fd w p; wait
+    io.fd.open keep rw p
+    io.fd.open fd w p; assert_eq 0 $? "the write end opens: this shell holds the read end"
+    io.fd.close "$keep"
     net.tcp.write "$fd" x; assert_eq 1 $? "SIGPIPE does not end the script"
     io.fd.close "$fd"
 }

@@ -2,22 +2,41 @@
 # SPDX-License-Identifier: MIT
 # import: net.tls.ext
 # import: time.now
+# import: proc.until
 . "$TEST_ROOT/test/support/certs.sh"
 . "$TEST_ROOT/test/support/net.sh"
 
 have_openssl_server() { command -v openssl >/dev/null 2>&1; }
+# s_server_port: set port to the one s_server (SPID) listens on; done too when it has exited
+s_server_port() {
+    port=$(lsof -nP -a -p "$SPID" -iTCP -sTCP:LISTEN -Fn 2>/dev/null | sed -n 's/^n.*:\([0-9][0-9]*\)$/\1/p' | head -n 1)
+    [ -n "$port" ] || ! kill -0 "$SPID" 2>/dev/null
+}
+# _no_client PORT: no s_client connected to 127.0.0.1:PORT is left (a condition for proc.until)
+_no_client() { ! ps -ax -o command= | grep -q "[s]_client.*127.0.0.1:$1"; }
 setup() {
     have_openssl_server || return 0
     # a config file for the SAN: LibreSSL's req has no -addext
     printf '[req]\ndistinguished_name=dn\nprompt=no\nx509_extensions=v3\n[dn]\nCN=localhost\n[v3]\nsubjectAltName=DNS:localhost,IP:127.0.0.1\n' >srv.cnf
     openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 1 -config srv.cnf >/dev/null 2>&1
     printf 'HTTP/1.0 200 OK\r\n\r\ntls-body' >page
-    # a one-shot TLS server: answers with page
-    port=$((20000 + $$ % 20000))
-    openssl s_server -quiet -naccept 1 -accept "$port" -cert cert.pem -key key.pem <page >/dev/null 2>&1 &
-    SPID=$!
-    t_track "$SPID"
-    sleep 0.5
+    # a one-shot TLS server: answers with page.  With lsof, on a port the system picks (-accept 0),
+    # read back once it listens: a fixed port could be taken (another run, another shell's job of this
+    # file), and a fixed half second could pass before it listened on a busy host.  Without lsof, the
+    # fixed port and the half second.
+    if command -v lsof >/dev/null 2>&1; then
+        openssl s_server -quiet -naccept 1 -accept 0 -cert cert.pem -key key.pem <page >/dev/null 2>&1 &
+        SPID=$!
+        t_track "$SPID"
+        port=
+        proc.until s_server_port
+    else
+        port=$((20000 + $$ % 20000))
+        openssl s_server -quiet -naccept 1 -accept "$port" -cert cert.pem -key key.pem <page >/dev/null 2>&1 &
+        SPID=$!
+        t_track "$SPID"
+        sleep 0.5
+    fi
     printf 'GET / HTTP/1.0\r\n\r\n' >req
 }
 teardown() { [ -z "${SPID:-}" ] || { kill "$SPID" 2>/dev/null; wait "$SPID" 2>/dev/null; }; servers_stop; }
@@ -100,7 +119,9 @@ test_deadline_kills_the_client() {
     net.tcp.deadline 0.4 dl
     net.tls.ext -k -d "$dl" -e err 127.0.0.1 "$NET_PORT" req2 resp2; assert_eq 1 $?
     assert_eq 'maximum time exceeded' "$err"
-    sleep 0.2
+    # a killed s_client can stay listed a moment: wait up to 2 s for it to go (the fixture holds the
+    # connection 3 s, so one that was not killed is still there)
+    proc.until -t 2 _no_client "$NET_PORT"
     _n=$(ps -ax -o command= | grep -c "[s]_client.*127.0.0.1:$NET_PORT")
     assert_eq 0 "$_n" "s_client still running after the deadline"
 }

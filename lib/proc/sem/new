@@ -1,0 +1,34 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.isvarname io.fd.open ext.fs.mkfifo ext.fs.mkdir ext.fs.remove
+
+# proc.sem.new PATH N FDVAR   (the owner) make a counting semaphore of N tokens (1 to 512): the FIFO PATH, held open for
+# reading and writing on a descriptor whose number goes in FDVAR, with N newlines in it, and the directory PATH.holders for
+# the records of who holds a token.  A mutex is a semaphore of one.  The owner keeps FDVAR open for as long as the semaphore
+# is used: a FIFO keeps its tokens only while some descriptor is open on it.  End it with proc.sem.drop FD PATH.
+#
+# N is at most 512 (PIPE_BUF on macOS): the tokens are written in one write, which the system keeps whole.  PATH's directory
+# should be private to the script's processes (fs.file.tmpdir) or shared only with processes that may use the semaphore.
+#
+# Status 0; 1 when PATH (or PATH.holders) is there already (another semaphore, or one not dropped), or cannot be made; 2 for
+# an empty PATH, an N that is not 1 to 512, a bad FDVAR or a wrong argument count.
+__proc_sem_new() {
+    [ $# -eq 3 ] && [ -n "$1" ] || return 2
+    case $2 in ''|0*|*[!0123456789]*) return 2 ;; esac
+    [ "$2" -le 512 ] || return 2
+    shlibs.isvarname "$3" || return 2
+    local __psn_t= __psn_i=0 __psn_fd
+    [ ! -e "$1" ] && [ ! -e "$1.holders" ] || return 1
+    ext.fs.mkfifo "$1" 2>/dev/null || return 1
+    if ! ext.fs.mkdir "$1.holders" 2>/dev/null || ! io.fd.open __psn_fd rw "$1"; then
+        ext.fs.remove -r "$1" "$1.holders"
+        return 1
+    fi
+    while [ "$__psn_i" -lt "$2" ]; do
+        __psn_t="$__psn_t
+"
+        __psn_i=$((__psn_i + 1))
+    done
+    printf '%s' "$__psn_t" >&"$__psn_fd"
+    eval "$3=\$__psn_fd"
+}

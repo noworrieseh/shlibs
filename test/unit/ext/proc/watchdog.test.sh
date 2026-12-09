@@ -40,13 +40,61 @@ test_the_sleeps_id_is_in_the_sleep_file_while_it_waits() {
     [ ! -e "$TEST_DIR/flag" ] || fail "flag created for a watchdog that was stopped"
 }
 
+test_s_sends_that_signal_to_every_pid() {
+    sh -c 'trap "" TERM; exec sleep 30' ignores-term &
+    _a=$!
+    sleep 30 &
+    _b=$!
+    t_track "$_a" "$_b"
+    ( ext.proc.watchdog -s KILL 0.1 "$TEST_DIR/flag" "$_a" "$_b" ) >/dev/null 2>&1 &
+    _wd=$!
+    t_track "$_wd"
+    wait "$_wd" 2>/dev/null
+    [ -e "$TEST_DIR/flag" ] || fail "no flag"
+    wait "$_a" 2>/dev/null; _ra=$?
+    wait "$_b" 2>/dev/null; _rb=$?
+    # ksh93 says 256+N for a job killed by signal N, the others 128+N
+    case $_ra:$_rb in 137:137|265:265) ;; *) fail "want both KILLed: $_ra $_rb" ;; esac
+}
+
+# -p: the shell that started the watchdog is signalled, which is how a subshell (whose $$ is the top shell's) gets one
+test_p_signals_the_shell_that_started_it() {
+    (
+        trap 'exit 7' USR1
+        ( ext.proc.watchdog -s USR1 -p 0.1 "$TEST_DIR/flag" ) >/dev/null 2>&1 &
+        sleep 10 & _s=$!
+        while kill -0 "$_s" 2>/dev/null; do wait "$_s"; done
+        exit 0
+    )
+    assert_eq 7 $? "the subshell got USR1 (0: it waited out its sleep)"
+}
+
+# -r: SIGNAL again every INTERVAL, until the watchdog is stopped or the target is gone
+test_r_sends_the_signal_again() {
+    (
+        _n=0
+        trap '_n=$((_n + 1)); [ "$_n" -lt 3 ] || exit 3' USR1
+        ( ext.proc.watchdog -s USR1 -r 0.05 -p 0.05 "$TEST_DIR/flag" ) >/dev/null 2>&1 &
+        sleep 10 & _s=$!
+        while kill -0 "$_s" 2>/dev/null; do wait "$_s"; done
+        exit 0
+    )
+    assert_eq 3 $? "three USR1s (0: it waited out its sleep)"
+}
+
 test_status_2_and_no_exec_for_bad_arguments() {
     ext.proc.watchdog; _a=$?
     ext.proc.watchdog x f 1; _b=$?
     ext.proc.watchdog 1 f x; _c=$?
     ext.proc.watchdog 1 f; _d=$?
     ext.proc.watchdog 1 f 1 extra; _e=$?
-    assert_eq 22222 "$_a$_b$_c$_d$_e"
+    ext.proc.watchdog -s term 1 f 1; _f=$?
+    ext.proc.watchdog -s; _g=$?
+    ext.proc.watchdog -s KILL 1 f; _h=$?
+    ext.proc.watchdog -r x 1 f 1; _i=$?
+    ext.proc.watchdog -r; _j=$?
+    ext.proc.watchdog -p 1; _k=$?
+    assert_eq 22222222222 "$_a$_b$_c$_d$_e$_f$_g$_h$_i$_j$_k"
 }
 
 # ---- performance ------------------------------------------------------------

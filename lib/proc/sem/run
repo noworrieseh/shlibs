@@ -1,0 +1,56 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import proc._helpers proc.start proc.wait proc.sem.wait proc.sem.post proc.sem._holders
+
+# proc.sem.run PATH CMD [ARG...]   run CMD ARG... holding one token of the semaphore PATH: take a token (proc.sem.wait),
+# start CMD as a child of this shell, record its id as the holder, wait for it, give the token back, and return CMD's status.
+# With a semaphore of one (a mutex), CMD runs alone.  CMD is an external command, a function or a builtin; a public dotted
+# name is called as its function (proc.start).  It runs in the background of this shell with this shell's stdin and
+# descriptors, as it would in the foreground, but in a subshell when it is a function: variables it sets are not seen here.
+#
+# The token is CMD's: its record names CMD's process.  If this shell is stopped while CMD runs (TERM, KILL), CMD keeps the
+# token as long as it runs, and when it ends, the next wait, post or reclaim of PATH gives the token back.  No trap is set
+# (a library cannot put back the caller's traps in every shell), and none is needed for that.  Lost for good is only a token
+# taken by a shell stopped between the take and the record, a moment of no command.
+#
+# Status: CMD's (128+N for signal N); 2 when CMD was not run: an empty PATH, a CMD that is not a command, function or
+# builtin, PATH not a semaphore, or a wait ended by a trapped signal.
+__proc_sem_run() {
+    [ $# -ge 2 ] && [ -n "$1" ] || return 2
+    local __psr_p=$1 __psr_c __psr_h __psr_st
+    __proc_cmd "$2" __psr_c || return 2
+    shift 2
+    proc.sem.wait "$__psr_p" || return 2
+    __proc_sem_bg "$__psr_c" "$@"
+    __psr_h=$!
+    __proc_sem_record "$__psr_p" "$__psr_h"
+    proc.wait "$__psr_h" __psr_st
+    proc.sem.post "$__psr_p" "$__psr_h"
+    return "$__psr_st"
+}
+
+# __proc_sem_bg CMD [ARG...]   start CMD in the background with this shell's stdin; $! is its id.
+#
+# Stdin: a background command's stdin is /dev/null before its own redirections, so <&0 alone gives it /dev/null in dash and
+# ksh93.  So stdin is copied first to a descriptor this shell is not using (the first of 3 to 9, as io.fd.open does in dash,
+# which takes no other number before < or >), the job reads that, and the copy is closed again here.  With 3 to 9 all in
+# use, CMD reads /dev/null.  (A { ... & } 9<&0 group did the same in one line, but ksh93 gave the job's status as 0 or 127
+# inside such a group, and zsh lost the job: measured 2026-12-09.)
+#
+# The job is a ( ) subshell, not the function itself: bash 3.2 execs a `command X` (as the ext tools run their programs)
+# inside a function run with &, so the job ends with that program (measured 2026-12-09: `f() { command true; echo after; };
+# f &` never printed "after").  run.zsh starts it with <&0 alone: zsh keeps stdin for a redirected background command.
+__proc_sem_bg() {
+    local __psb_n=3
+    while [ "$__psb_n" -le 9 ]; do
+        eval "true 2>/dev/null >&$__psb_n" || break
+        __psb_n=$((__psb_n + 1))
+    done
+    if [ "$__psb_n" -gt 9 ]; then
+        ( __proc_start_run "$@" ) &
+        return 0
+    fi
+    eval "exec $__psb_n<&0"
+    eval "( __proc_start_run \"\$@\" ) <&$__psb_n $__psb_n<&- &"
+    eval "exec $__psb_n<&-"
+}

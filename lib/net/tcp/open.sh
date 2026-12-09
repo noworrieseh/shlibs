@@ -93,8 +93,8 @@ __net_tcp_open() {
     if [ -n "$__nto_own" ]; then
         ext.fs.remove -r "$__nto_own" 2>/dev/null
     else
-        ext.fs.remove "$__nto_dir.in" "$__nto_dir.out" "$__nto_dir.err" "$__nto_dir.child" \
-            "$__nto_dir.status" "$__nto_dir.status.t" 2>/dev/null
+        ext.fs.remove "$__nto_dir.in" "$__nto_dir.out" "$__nto_dir.ack" "$__nto_dir.err" "$__nto_dir.child" \
+            "$__nto_dir.status" "$__nto_dir.status.t" "$__nto_dir.waited" 2>/dev/null
     fi
     return 1
 }

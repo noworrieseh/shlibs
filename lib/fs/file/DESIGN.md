@@ -27,7 +27,7 @@ for text.
 | `fs.file.replace FILE OLD NEW [COUNTVAR]` | replace every literal OLD with NEW, written back atomically; the portable `sed -i` | as atomicwrite |
 | `fs.file.ensureline FILE LINE` | add LINE unless a line equals it (idempotent setup) | none |
 | `fs.file.backup FILE [OUTVAR]` | copy to `FILE.YYYYmmdd-HHMMSS.bak` (`.N.bak` if taken), mode and times kept | cp (+ the clock in sh) |
-| `fs.file.lock LOCKDIR [TIMEOUT]` | take a mkdir lock holding `$$`; retry every 0.1 s for TIMEOUT seconds; break a stale lock | mkdir (+ sleep) |
+| `fs.file.lock LOCKDIR [TIMEOUT]` | take a mkdir lock holding `$$`; retry every 0.1 s for TIMEOUT seconds; break a stale lock | mkdir (+ sleep; ps for a held lock where /proc cannot be read) |
 | `fs.file.unlock LOCKDIR` | release it, only if `$$` holds it | rm, rmdir |
 | `fs.file.mktemp [-d] [-u] TEMPLATE [OUTVAR]` | a new file (`-d` directory) that no other process made first, mode 600 (700); the trailing X's of TEMPLATE become random letters and digits; a TEMPLATE with no `/` is made in `$TMPDIR` (else /tmp); `-u` only finds a free name. Status 1 when nothing could be made (missing or unwritable directory, 100 names taken), nothing printed. `cmd.mktemp` is a front end over it | a file: one subshell per try (umask 077, noclobber: O_EXCL); a directory: one mkdir through `ext.fs.mkdir`, `.zsh`: the `zf_mkdir` builtin, no process |
 | `fs.file.tmpdir NAME VAR` | a private directory for this process (NAME.random in `$TMPDIR`, mode 700), made once and removed at exit; names inside it need not be random | `fs.file.mktemp -d` on the first call for NAME |
@@ -89,9 +89,12 @@ check `__fs_file_writable` (in `write`) first.
 - **replace** is literal on purpose: `sed -i` differs between BSD (`-i ''`) and GNU (`-i`), and its
   pattern needs escaping. `${s%%"$old"*}` and `${s#*"$old"}` find each occurrence; the quotes make it
   literal in every shell.
-- **lock.** `mkdir` is the portable atomic test-and-set (`flock` is not on macOS). A pid that `kill -0`
-  cannot signal is checked with `ps` before the lock is called stale, so another user's lock is not
-  broken. A lock with no pid file (its process died between mkdir and the write) is never broken.
+- **lock.** `mkdir` is the portable atomic test-and-set (`flock` is not on macOS). The holder's pid is
+  stale when `proc.gone` says it has ended: no such process, or a zombie (ended, not yet waited for by its
+  parent, which `kill -0` still finds and the old check took for a live holder), whoever owns it, so another
+  user's lock is not broken. That is one look at /proc where it can be read, one `ps` elsewhere (before
+  2026-12-09 a live holder cost only a `kill -0`). A lock with no pid file (its process died between mkdir
+  and the write) is never broken.
   Breaking renames the directory away first, so two processes cannot both break it and take it.
 - **cleanup.** bash and sh read the existing EXIT trap once with `$(trap)` and run it after the paths
   are removed. Only in the main shell: in a subshell bash lists the parent's EXIT trap though it is not

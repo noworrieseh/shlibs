@@ -13,7 +13,13 @@ shlibs.setting ext.proc.supervise 'sh' 'the tool order for ext.proc.supervise'
 # (checked every 2 s: nc and s_client keep a kept-alive connection open after their input ends, and a script
 # may exit without closing).  On TERM it ends COMMAND and waits for it, so once whoever started the
 # supervisor has waited for it no one holds the FIFOs.  COMMAND opens "in" to read, then "out" to write; each
-# open waits for the other side, so the descriptors are opened in the same order.
+# open waits for the other side, so the descriptors are opened in the same order.  When PREFIX.ack is a FIFO
+# too, the supervisor does not exit before the caller has written a line to it, which the caller does once
+# both its opens have returned (proc.latch.release PREFIX.ack, which never waits: PREFIX.ack is a latch the
+# supervisor holds, lib/proc/DESIGN.md "Latches"): the supervisor is the
+# caller's child, and its exit while the caller was still in an open (COMMAND failed at once) let bash 5
+# restart that open, which then waited for good.  A caller that opens the FIFOs itself makes PREFIX.ack and
+# writes the line (net.tcp.helper.open does); see ext.tool.sh.supervise.
 #
 # The only tool in the setting ext.proc.supervise (SHLIBS_CFG_ext_proc_supervise) is sh by default.  Status 2
 # (and no exec) for a SCRIPTPID that is not digits, fewer than three arguments or a bad setting; 3 (and no

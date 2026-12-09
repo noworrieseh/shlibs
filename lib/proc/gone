@@ -1,0 +1,22 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import proc._helpers proc.until
+
+# proc.gone HANDLE [SECONDS]   status 0 when the process HANDLE (a process id, or a handle from proc.start) has ended: it is
+# not in the process list, or it is a zombie (ended, its parent has not waited for it).  With SECONDS (a decimal), check
+# again until it has ended, for at most about SECONDS of sleeping.  Any owner's process.
+#
+# A proc.until on ext.proc.state, for what no shell can wait for: a process that is not this shell's child (a grandchild, a
+# command under a supervisor, a process of another script).  For a child of this shell, proc.wait returns the moment it ends,
+# with no polling, and is the right call.  The checks start 10 ms apart and the gap doubles to 160 ms: a process that ends at
+# once is seen at once, one that takes long costs few checks.  Each check is one ext.proc.state (no process where /proc can be
+# read, one ps elsewhere).  SECONDS only limits how long a process that does not end keeps the caller waiting.
+#
+# Status 0 ended; 1 still running (after SECONDS, or now without it); 2 for a bad HANDLE or SECONDS, or a wrong argument
+# count.
+__proc_gone() {
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    local __pgn_p=${1%% *}
+    case $__pgn_p in ''|0|*[!0123456789]*) return 2 ;; esac
+    __proc_until -t "${2:-0}" __proc_ended "$__pgn_p"
+}

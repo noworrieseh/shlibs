@@ -1,0 +1,14 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# ext.tool.procfs.exists PID   status 0 when /proc has a directory for PID, whoever owns the process (a zombie included), tested
+# by the shell itself (no process).  With /proc mounted hidepid=2, another user's process is not there, as it is not for a ps
+# that reads /proc.  __ext_tool_procfs_root names another /proc, for tests.  The topic function has checked PID.
+#
+# Status 0; 1 when there is no /proc to read; 2 for a wrong argument count; 3 when /proc exists and the process does not.
+__ext_tool_procfs_exists() {
+    [ $# -eq 1 ] || return 2
+    local __etfe_r=${__ext_tool_procfs_root:-/proc}
+    [ -r "$__etfe_r/self/stat" ] || return 1
+    [ -d "$__etfe_r/$1" ] || return 3
+}

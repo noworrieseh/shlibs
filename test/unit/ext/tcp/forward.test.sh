@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 # import: ext.tcp.forward
+# import: proc.stop
 
 _stub() {
     mkdir -p "$TEST_DIR/bin"
@@ -26,7 +27,7 @@ _first() {
     _p=$PATH; PATH=$TEST_DIR/bin
     ext.tcp.forward "$@" h 80 fpid fport; _rc=$?
     PATH=$_p
-    [ -z "$fpid" ] || { kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null; }
+    [ -z "$fpid" ] || proc.stop "$fpid"
 }
 
 test_socat_then_ncat_then_python3() {
@@ -53,7 +54,7 @@ test_a_proxy_reaches_socat() {
     ext.tcp.forward -x px:3128 h 80 fpid fport; _rc=$?
     _a=$(cat "$TEST_DIR/args")
     PATH=$_p
-    [ -z "$fpid" ] || { kill "$fpid" 2>/dev/null; wait "$fpid" 2>/dev/null; }
+    [ -z "$fpid" ] || proc.stop "$fpid"
     assert_eq 0 "$_rc"
     assert_contains "$_a" 'PROXY:px:h:80,proxyport=3128'
 }

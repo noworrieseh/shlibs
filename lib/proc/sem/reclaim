@@ -1,0 +1,15 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import proc.sem._holders
+
+# proc.sem.reclaim PATH   give back the tokens of the semaphore PATH whose recorded holders have ended (gone, or a zombie):
+# what proc.sem.wait and proc.sem.post do first, for an owner that wants it done while every waiter is blocked (a holder that
+# ends then is noticed by no one else).  A holder that kill -0 finds costs no process; one it does not find is asked about
+# with proc.gone.  Two reclaims at once give each token back once (a record is claimed with mkdir first).
+#
+# Status 0; 1 when PATH is not a FIFO; 2 for an empty PATH or a wrong argument count.
+__proc_sem_reclaim() {
+    [ $# -eq 1 ] && [ -n "$1" ] || return 2
+    [ -p "$1" ] || return 1
+    __proc_sem_giveback "$1"
+}

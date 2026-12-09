@@ -1,0 +1,110 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.isvarname shlibs.retvar proc._helpers io.fd.closefrom fs.file.tmpdir ext.fs.remove ext.proc.watchdog
+
+# proc.wait HANDLE [STATUSVAR]   wait until the process HANDLE (from proc.start) has ended, and give its exit status, in
+# STATUSVAR or printed: 128+N for one ended by signal N (ksh93's 256+N is mapped to that).  `wait` blocks in the shell, so
+# this returns the moment the process ends, with no polling; a process already waited for gives its status at once where the
+# shell keeps it (bash, zsh and ksh93 keep it; dash keeps a job's status until its first wait only).  A signal this shell
+# traps ends a `wait` early (with 128+N, or 1 in ksh93): the process is still running then, and is waited for again.
+#
+# Only this shell's own children can be waited for: `wait` answers 127 at once for any other process.  So status 2 for a
+# HANDLE whose process is still there but is not this shell's child (started in another subshell), as for a HANDLE that is not
+# one.  A process that is not this shell's child and has ended already gives 127, which a child's own exit status 127 (a
+# command not found) cannot be told from.
+#
+# Status 0 when the process has ended; 2 for a bad HANDLE or STATUSVAR, or a process this shell cannot wait for.
+__proc_wait() {
+    [ "${1-}" != -t ] || { shift; [ $# -ge 2 ] && [ $# -le 3 ] || return 2; __proc_wait_t "$@"; return; }
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    local __pwt_p=${1%% *} __pwt_rc
+    case $__pwt_p in ''|0|*[!0123456789]*) return 2 ;; esac
+    [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
+    while :; do
+        # 2>/dev/null: bash 3.2 reports a job killed by a signal on stderr when it is waited for
+        wait "$__pwt_p" 2>/dev/null
+        __pwt_rc=$?
+        # a child that has ended is reaped by the wait, so kill -0 fails for it; still there is a process that is not this
+        # shell's child (127 at once), or a wait that a trapped signal cut short
+        kill -0 "$__pwt_p" 2>/dev/null || break
+        [ "$__pwt_rc" -ne 127 ] || return 2
+    done
+    [ "$__pwt_rc" -le 256 ] || __pwt_rc=$((__pwt_rc - 128))
+    shlibs.retvar "${2:-}" "$__pwt_rc"
+}
+
+# proc.wait -t SECONDS HANDLE [STATUSVAR]   the same, for at most SECONDS (a decimal; 0: only look): status 1 when the time
+# ran out and the process is still running (left running, STATUSVAR untouched; wait again, or proc.stop it).  The shell has
+# no `wait` with a time limit, and only it can see its child end, so the time limit interrupts the wait: a timer
+# (ext.proc.watchdog -s USR2 -r 0.1 -p, a sh and its sleep) sends this (sub)shell SIGUSR2 after SECONDS, which a trap set
+# for the wait marks, and sends it again every 0.1 s until the wait has noticed (a signal that came just before `wait`
+# started is run by the trap but does not end it).  A process that ends first ends the wait at once, and the timer is
+# stopped.  The script's own SIGUSR2 trap, if any, is saved (`trap >FILE`, since dash cannot list traps in `$(...)`; read back with builtins and eval'd) and put
+# back, with every other trap as it was; while the wait lasts a SIGUSR2 for the script is taken as the time running out.  A
+# shell that was started with SIGUSR2 ignored cannot trap it, so there the time limit cannot work: status 2.  Costs, beyond
+# the wait: the timer's two processes and their stop, two files in fs.file.tmpdir shlibs-proc (wait.HANDLE*); with
+# SECONDS 0, one ext.proc.state for a process kill -0 finds (a zombie has ended).
+#
+# __proc_wait_eval FILE   run the commands in FILE (the traps `trap` listed), read with builtins: a library file does not
+# source a path (test/unit/shlibs/sourcing).  A trap of several lines comes back whole.
+__proc_wait_eval() {
+    local __pwe_t= __pwe_l
+    while IFS= read -r __pwe_l || [ -n "$__pwe_l" ]; do
+        __pwe_t="$__pwe_t$__pwe_l
+"
+    done <"$1"
+    eval "$__pwe_t"
+}
+
+# Status 0 when the process has ended; 1 when the time ran out; 2 as for proc.wait, or a bad SECONDS, or no timer.
+__proc_wait_t() {
+    local __pwT_ms __pwT_p=${2%% *} __pwT_v=${3:-} __pwT_d __pwT_f __pwT_s __pwT_i __pwT_w __pwT_rc __pwT_r=0
+    __proc_ms "$1" __pwT_ms || return 2
+    case $__pwT_p in ''|0|*[!0123456789]*) return 2 ;; esac
+    [ -z "$__pwT_v" ] || shlibs.isvarname "$__pwT_v" || return 2
+    # gone (or not a process at all): proc.wait has the answer (its status, or 2)
+    kill -0 "$__pwT_p" 2>/dev/null || { __proc_wait "$__pwT_p" $__pwT_v; return; }
+    if [ "$__pwT_ms" = 0 ]; then
+        __proc_ended "$__pwT_p" || return 1
+        __proc_wait "$__pwT_p" $__pwT_v
+        return
+    fi
+    fs.file.tmpdir shlibs-proc __pwT_d || return 2
+    __pwT_f=$__pwT_d/wait.$__pwT_p
+    trap >"$__pwT_f.traps" || return 2
+    __proc_wait_to=0
+    trap '__proc_wait_to=1' USR2
+    trap >"$__pwT_f.set"
+    __pwT_rc=
+    while IFS= read -r __pwT_s; do
+        case $__pwT_s in *USR2*) __pwT_rc=set ;; esac
+    done <"$__pwT_f.set"
+    if [ -z "$__pwT_rc" ]; then
+        # SIGUSR2 was ignored when the shell started: no trap can be set
+        trap - USR2; __proc_wait_eval "$__pwT_f.traps"; ext.fs.remove "$__pwT_f.traps" "$__pwT_f.set"
+        return 2
+    fi
+    __proc_secs "$__pwT_ms" __pwT_s
+    __proc_secs 100 __pwT_i                                         # 0.1, or 1 where sleep takes no fraction
+    ext.fs.remove "$__pwT_f" "$__pwT_f.sleep"
+    ( io.fd.closefrom 3; ext.proc.watchdog -s USR2 -r "$__pwT_i" -p "$__pwT_s" "$__pwT_f" ) >/dev/null 2>&1 &
+    __pwT_w=$!
+    while :; do
+        wait "$__pwT_p" 2>/dev/null
+        __pwT_rc=$?
+        kill -0 "$__pwT_p" 2>/dev/null || break                     # it ended (reaped by this wait)
+        if [ "$__pwT_rc" -eq 127 ]; then __pwT_r=2; break; fi        # not this shell's child
+        if [ "$__proc_wait_to" = 1 ]; then __pwT_r=1; break; fi      # the time ran out
+    done
+    # the timer, then its sleep (by the id the sleep wrote), before the trap goes: a SIGUSR2 it sent meanwhile is still
+    # the wait's trap's (with no trap, SIGUSR2 would end the shell)
+    kill -KILL "$__pwT_w" 2>/dev/null
+    wait "$__pwT_w" 2>/dev/null
+    [ ! -f "$__pwT_f.sleep" ] || { IFS= read -r __pwT_s <"$__pwT_f.sleep"; kill "$__pwT_s"; } 2>/dev/null
+    trap - USR2
+    __proc_wait_eval "$__pwT_f.traps"
+    ext.fs.remove "$__pwT_f" "$__pwT_f.sleep" "$__pwT_f.traps" "$__pwT_f.set"
+    [ "$__pwT_r" = 0 ] || return "$__pwT_r"
+    [ "$__pwT_rc" -le 256 ] || __pwT_rc=$((__pwT_rc - 128))
+    shlibs.retvar "$__pwT_v" "$__pwT_rc"
+}

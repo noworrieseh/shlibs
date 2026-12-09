@@ -1,0 +1,55 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
+shlibs.import ext.tool.ps.avail ext.tool.ps.ppids
+shlibs.import ext.tool.procfs.avail ext.tool.procfs.ppids
+
+shlibs.setting ext.proc.children 'ps procfs' 'the tool order for ext.proc.children'
+
+# ext.proc.children [-r] PID [OUTVAR]   the ids of PID's children, separated by spaces, in OUTVAR or printed; with -r its
+# descendants too (children first, then theirs: the order a tree is found in).  A tool lists every process with its parent,
+# once (ext.tool.TOOL.ppids), and the tree is walked here, in the shell, so -r costs one listing however deep the tree is.
+#
+# The list is what the system showed at one moment: a process may have ended since, and one started after it is missing.  When
+# PID is the calling shell, the lister itself (the ps, a child that has ended by then) may be in it.  Who owns a process does
+# not matter.
+#
+# The tools are tried in the order of the setting ext.proc.children (SHLIBS_CFG_ext_proc_children), ps then procfs by default:
+# ps costs one process whatever is running, procfs (the shell reads /proc/*/stat, no process) costs one file per process, and
+# is there for systems without ps (a minimal container).  Status 0; 1 when PID has no children, or there is no such process
+# (OUTVAR cleared); 2 for an option other than -r, an id that is not digits, an OUTVAR that is not a name, a wrong argument count
+# or a bad setting (no process is started); 3 when no tool could answer (OUTVAR cleared).
+__ext_proc_children() {
+    local __epch_r= __epch_tools __epch_l __epch_rc __epch_p __epch_q __epch_set __epch_out= __epch_more=1
+    if [ "${1-}" = -r ]; then __epch_r=1; shift; fi
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    case $1 in ''|*[!0123456789]*) return 2 ;; esac
+    [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
+    ext.order "${SHLIBS_CFG_ext_proc_children-}" 'ps procfs' __epch_tools || return 2
+    __ext_try ppids "$__epch_tools" __epch_l
+    __epch_rc=$?
+    case $__epch_rc in
+        0) ;;
+        2) return 2 ;;
+        *) [ -z "${2:-}" ] || eval "$2="; return 3 ;;
+    esac
+    # one pass finds PID's children; with -r each pass also takes the children of what it found, until a pass finds nothing
+    # new (a child listed before its parent is found by the next pass)
+    __epch_set=" $1 "
+    while [ -n "$__epch_more" ]; do
+        __epch_more=
+        while read -r __epch_p __epch_q; do
+            case $__epch_set in *" $__epch_q "*) ;; *) continue ;; esac
+            case " $__epch_out $1 " in *" $__epch_p "*) continue ;; esac
+            __epch_out=${__epch_out:+$__epch_out }$__epch_p
+            [ -z "$__epch_r" ] || { __epch_set="$__epch_set$__epch_p "; __epch_more=1; }
+        done <<SHLIBS_PPIDS_EOF
+$__epch_l
+SHLIBS_PPIDS_EOF
+    done
+    if [ -z "$__epch_out" ]; then
+        [ -z "${2:-}" ] || eval "$2="
+        return 1
+    fi
+    shlibs.retvar "${2:-}" "$__epch_out"
+}

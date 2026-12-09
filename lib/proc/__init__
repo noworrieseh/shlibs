@@ -1,0 +1,32 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+# proc: the script's own processes (see DESIGN.md): start one, wait for it, stop it (or its tree), and let one process wait
+# for another without a delay.  The tool questions (a process's state, its children) go through ext.proc.
+#
+#   proc.start HANDLEVAR CMD [ARG...]     run CMD in the background; HANDLEVAR gets its handle
+#   proc.wait [-t S] HANDLE [STATUSVAR]   wait for it to end; its exit status (-t: at most S seconds, 1 when the time ran out)
+#   proc.alive HANDLE                     status 0 while it runs (a zombie does not)
+#   proc.stop [-t] [-k SECONDS] HANDLE... TERM, then KILL after SECONDS; -t its whole tree
+#   proc.gone HANDLE [SECONDS]            status 0 once it has ended (a proc.until), for what is not this shell's child
+#   proc.until [-t S] CMD [ARG...]        run CMD until it succeeds (backoff 10 to 160 ms): what no process announces
+#   proc.latch.*                          hold, release, wait, drop: a FIFO handshake between two processes
+#   proc.sem.*                            new, wait, post, run, reclaim, drop: counting semaphores; a mutex is one of one
+#   proc.watchdog.*                       start, stop, wait: a time limit for a process that outlives one call
+#   proc.limit SECONDS CMD [ARG...]       run CMD with a time limit: its status, or 124
+#   proc.popen FDVAR HANDLEVAR CMD [ARG...]  CMD's output as a descriptor; HANDLEVAR for proc.wait
+
+shlibs.log "Entered"
+
+shlibs.import proc.start
+shlibs.import proc.wait
+shlibs.import proc.alive
+shlibs.import proc.stop
+shlibs.import proc.gone
+shlibs.import proc.until
+shlibs.import proc.latch
+shlibs.import proc.sem
+shlibs.import proc.watchdog
+shlibs.import proc.limit
+shlibs.import proc.popen
+
+shlibs.log "Done"

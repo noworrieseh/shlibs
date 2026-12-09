@@ -9,7 +9,8 @@ shlibs.setting ext.tcp.forward 'socat ncat python3' 'the local relay order: any 
 
 # ext.tcp.forward [-x PROXY] HOST PORT PIDVAR PORTVAR   start a local 127.0.0.1 listener that
 # relays to HOST:PORT, through the HTTP proxy PROXY when -x is given, and put the listener's pid and chosen
-# port in PIDVAR and PORTVAR.  The caller owns the process: `kill "$PIDVAR"` ends the forwarder.  The tools are
+# port in PIDVAR and PORTVAR.  The listener is a child of this shell, so the pid is a proc handle: the caller owns
+# the process, and proc.stop ends it (proc.wait, proc.alive work too; `kill` and `wait` where proc is not loaded).  The tools are
 # exactly the setting ext.tcp.forward (SHLIBS_CFG_ext_tcp_forward), socat, ncat, python3 by default.
 # ext.order checks that each name in the setting has an ext.tool.TOOL.avail provider; no other list is used.
 #

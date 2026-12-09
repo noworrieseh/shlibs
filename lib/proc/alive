@@ -1,0 +1,20 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import proc._helpers
+
+# proc.alive HANDLE   status 0 when the process HANDLE (from proc.start, or a process id) is running.  A zombie (a process
+# that has ended and that its parent has not waited for yet) is not running, though kill -0 still finds it: once kill -0 has
+# found the process, its state decides (ext.proc.state: no process where /proc can be read, one ps elsewhere).  A process this
+# shell may not signal (another user's) counts as not running: lib/proc is for the script's own processes.  A shell reaps its
+# own children as soon as they end, so for those the zombie case is a short moment; it is the processes of others (a child of
+# a child, a command under a supervisor) that stay zombies.
+#
+# Status 0 running; 1 not (ended, a zombie, never there); 2 for a bad HANDLE or an argument count other than one.
+__proc_alive() {
+    [ $# -eq 1 ] || return 2
+    local __pal_p=${1%% *}
+    case $__pal_p in ''|0|*[!0123456789]*) return 2 ;; esac
+    kill -0 "$__pal_p" 2>/dev/null || return 1
+    __proc_ended "$__pal_p" && return 1
+    return 0
+}
