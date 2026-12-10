@@ -132,7 +132,7 @@ __cmd_docopts_mangle() {
     if [ "$3" -ne 0 ]; then shell.retvar "$4" "$__cdm_key"; return 0; fi
     if [ "$__cdm_key" = -- ] && [ -z "$__cdm_prefix" ]; then shell.retvar "$4" ''; return 0; fi
     if [ "$__cdm_key" = - ] && [ -z "$__cdm_prefix" ]; then
-        printf "docopt.bash: cannot mangle '-' without -G prefix\n" >&2
+        printf "docopts:error: Print_bash_global:Mangling not supported for: '%s'\n" "$__cdm_key" >&2
         return 1
     fi
     case $__cdm_key in
@@ -148,17 +148,17 @@ __cmd_docopts_mangle() {
     str.replaceall __cdm_result - _
     if [ -n "$__cdm_prefix" ]; then __cdm_result="${__cdm_prefix}_${__cdm_result}"; fi
     if ! shlibs.isvarname "$__cdm_result"; then
-        printf "docopt.bash: cannot transform '%s' into a Bash identifier ('%s')\n" "$__cdm_key" "$__cdm_result" >&2
+        printf "docopts:error: Print_bash_global:cannot transform into a bash identifier: '%s' => '%s'\n" "$__cdm_key" "$__cdm_result" >&2
         return 1
     fi
     shell.retvar "$4" "$__cdm_result"
 }
 
 # __cmd_docopts_emit_assoc NAME NODECLARE   print the code that fills the associative array NAME with the results, as the
-# docopts program does: declare -A NAME (not with NODECLARE), then NAME['key']=value.  A native array: bash 4+ and zsh.
+# docopts program does: declare -A NAME (not with NODECLARE), then NAME['key']=value.  A native array: bash 4+ only, as the docopts program prints it.
 __cmd_docopts_emit_assoc() {
     local __cda_name=$1 __cda_nodeclare=$2 __cda_key __cda_qkey __cda_qvalue __cda_value __cda_kind __cda_s __cda_it
-    shlibs.isvarname "$__cda_name" || { printf "docopt.bash: invalid Bash identifier: '%s'\n" "$__cda_name" >&2; return 1; }
+    shlibs.isvarname "$__cda_name" || { printf '%s\n' "-A: not a valid Bash identifier: '$__cda_name'" >&2; return 1; }
     if [ "$__cda_nodeclare" -eq 0 ]; then printf 'declare -A %s\n' "$__cda_name"; fi
     __cmd_docopts_sorted_keys
     data.array.iter __cmd_docopts_keys __cda_it
@@ -177,9 +177,10 @@ __cmd_docopts_emit_assoc() {
 
 # __cmd_docopts_emit_globals PREFIX NOMANGLE   print the code that sets one variable per result.  Nothing is
 # printed unless every name is good (a variable name, and no two keys with the same one), so a caller that
-# evals the output never runs a part of it.
+# evals the output never runs a part of it.  __cdg_used is a list of ' NAME=KEY ' records (a key has no white
+# space), so that a collision names the key that had the name first, as the docopts program does.
 __cmd_docopts_emit_globals() {
-    local __cdg_prefix=$1 __cdg_nomangle=$2 __cdg_key __cdg_base __cdg_value __cdg_name __cdg_qvalue
+    local __cdg_prefix=$1 __cdg_nomangle=$2 __cdg_key __cdg_base __cdg_value __cdg_name __cdg_qvalue __cdg_first
     local __cdg_count __cdg_i __cdg_elem __cdg_kind __cdg_s __cdg_it __cdg_used=' ' __cdg_out='' __cdg_nl='
 '
     __cmd_docopts_sorted_keys
@@ -194,12 +195,15 @@ __cmd_docopts_emit_globals() {
         __cmd_docopts_mangle "$__cdg_base" "$__cdg_prefix" "$__cdg_nomangle" __cdg_name || return 1
         if [ -z "$__cdg_name" ]; then continue; fi
         case $__cdg_used in
-            *" $__cdg_name "*)
-                printf "docopt.bash: elements collide at global name '%s'\n" "$__cdg_name" >&2
+            *" $__cdg_name="*)
+                __cdg_first=${__cdg_used#*" $__cdg_name="}
+                __cdg_first=${__cdg_first%% *}
+                printf 'docopts:error: Print_bash_global:%s: two or more elements have identically mangled names\n' \
+                    "$__cdg_first" >&2
                 return 1
                 ;;
         esac
-        __cdg_used=$__cdg_used$__cdg_name' '
+        __cdg_used=$__cdg_used$__cdg_name=$__cdg_base' '
         case $__cdg_kind in
             count)
                 __cdg_count=$__cdg_value

@@ -86,7 +86,7 @@ test_prefix_for_variable_names() {
 }
 
 test_associative_array_output() {
-    skip_on "bash3 sh ksh" "declare -A is bash 4+ and zsh" && return 0
+    skip_on "bash3 zsh sh ksh" "declare -A is bash 4+ (the docopts program prints bash; zsh keeps the quotes of a['key'] in the key)" && return 0
     run 'cmd.docopts -A arr -h "$CLI_USAGE" : run -n ls "a b"'
     assert_eq 0 "$RC"
     eval "$OUT"
@@ -275,10 +275,10 @@ test_its_own_usage_errors_are_docopts() {
 test_a_name_that_is_no_variable_is_refused() {
     run 'cmd.docopts -A 1x -h "$CLI_USAGE" : run ls'
     assert_eq 1 "$RC"
-    assert_contains "$ERR" "invalid Bash identifier: '1x'"
+    assert_contains "$ERR" "-A: not a valid Bash identifier: '1x'"
     run 'cmd.docopts -G 1x -h "$CLI_USAGE" : run ls'
     assert_eq 1 "$RC"
-    assert_contains "$ERR" "cannot transform"
+    assert_contains "$ERR" "docopts:error: Print_bash_global:cannot transform into a bash identifier: '--dry-run' => '1x_dry_run'"
 }
 
 # -G keeps the dashes of - and --, as docopts does: prefix__ and prefix___
@@ -306,7 +306,23 @@ test_nothing_is_printed_when_names_collide() {
     run 'cmd.docopts -h "Usage: x [--foo-bar] [--foo_bar]" : --foo-bar'
     assert_eq 1 "$RC"
     assert_eq "" "$OUT"
-    assert_contains "$ERR" "elements collide at global name 'foo_bar'"
+    assert_contains "$ERR" "docopts:error: Print_bash_global:--foo-bar: two or more elements have identically mangled names"
+}
+
+# the key named is the first one that had the name (sorted as bytes: -x -y <y> x, so <y> is the first to repeat
+# a name, y, which -y had), with a prefix too
+test_a_collision_names_the_first_key_that_had_the_name() {
+    run 'cmd.docopts -h "Usage: t [-x] [-y] <y> x" : y x'
+    assert_eq 1 "$RC"
+    assert_eq "" "$OUT"
+    assert_contains "$ERR" "docopts:error: Print_bash_global:-y: two or more elements have identically mangled names"
+    run 'cmd.docopts -G p -h "Usage: t [-x] <x>" : x'
+    assert_eq 1 "$RC"
+    assert_eq "" "$OUT"
+    assert_contains "$ERR" "docopts:error: Print_bash_global:-x: two or more elements have identically mangled names"
+    # no mangling, no collision
+    run 'cmd.docopts --no-mangle -h "Usage: t [-x] <x>" : x'
+    assert_eq 0 "$RC"
 }
 
 # cmd.docopts emulates a command: a call leaves none of its variables, maps or arrays behind (the docopt
@@ -392,7 +408,7 @@ cmd='ls'" "$OUTL"
 }
 
 test_counted_options_and_options_without_a_value_in_an_associative_array() {
-    skip_on "bash3 sh ksh" "declare -A is bash 4+ and zsh" && return 0
+    skip_on "bash3 zsh sh ksh" "declare -A is bash 4+ (the docopts program prints bash; zsh keeps the quotes of a['key'] in the key)" && return 0
     run 'cmd.docopts -A m -h "$COUNT_USAGE" : -v -v ls'
     assert_eq 0 "$RC"
     eval "$OUT"
@@ -431,7 +447,7 @@ y' "$v" "a,2"
 
 # the same values, in an associative array
 test_values_are_safe_to_eval_in_an_associative_array() {
-    skip_on "bash3 sh ksh" "declare -A is bash 4+ and zsh" && return 0
+    skip_on "bash3 zsh sh ksh" "declare -A is bash 4+ (the docopts program prints bash; zsh keeps the quotes of a['key'] in the key)" && return 0
     _o=$(cmd.docopts -A m -h 'Usage: t <a>...' : "it's" '' 'x
 y')
     assert_eq 0 $?
@@ -442,6 +458,7 @@ y')
     data.map.get m '<a>,1' v; assert_eq '' "$v" "<a>,1"
     data.map.get m '<a>,2' v; assert_eq 'x
 y' "$v" "<a>,2"
+}
 
 test_options_may_be_abbreviated_and_take_an_equals_sign() {
     run 'cmd.docopts --no-m -h "$CLI_USAGE" : run ls'
@@ -475,7 +492,7 @@ test_separator_with_an_equals_sign() {
 test_dash_without_a_prefix_is_refused() {
     run 'cmd.docopts -h "Usage: t [-] <a>" : - q'
     assert_eq 1 "$RC"
-    assert_contains "$ERR" "cannot mangle '-'"
+    assert_contains "$ERR" "docopts:error: Print_bash_global:Mangling not supported for: '-'"
     assert_eq "" "$OUT"
 }
 
