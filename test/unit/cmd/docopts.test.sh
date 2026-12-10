@@ -47,6 +47,7 @@ test_prints_help_without_arguments() {
 }
 
 test_global_variables() {
+    skip_on sh "a list is a native array assignment; sh has the portable data.array emulation" && return 0
     data.array.global args
     cli "run -k abc ls a 'b c'"
     assert_eq 0 "$RC"
@@ -62,6 +63,8 @@ test_global_variables() {
 }
 
 test_option_default_is_used() {
+    skip_on sh "a list is a native array assignment; sh has the portable data.array emulation" && return 0
+    skip_on ksh "in ksh93 NAME=() is a compound variable, not an empty array" && return 0
     data.array.global args
     cli "run ls"
     eval "$OUT"
@@ -71,6 +74,7 @@ test_option_default_is_used() {
 }
 
 test_prefix_for_variable_names() {
+    skip_on sh "a list is a native array assignment; sh has the portable data.array emulation" && return 0
     data.array.global opt_args
     run 'cmd.docopts -G opt -h "$CLI_USAGE" : run -n ls x'
     eval "$OUT"
@@ -82,6 +86,7 @@ test_prefix_for_variable_names() {
 }
 
 test_associative_array_output() {
+    skip_on "bash3 sh ksh" "declare -A is bash 4+ and zsh" && return 0
     run 'cmd.docopts -A arr -h "$CLI_USAGE" : run -n ls "a b"'
     assert_eq 0 "$RC"
     eval "$OUT"
@@ -148,15 +153,14 @@ test_output_order_is_the_same_in_every_shell() {
     # program prints them
     run 'cmd.docopts -A arr -h "$CLI_USAGE" : run -n ls a b'
     assert_eq 0 "$RC"
-    _expect="data.map.ismap arr || data.map.global arr
-data.map.clear arr
-data.map.set arr '--dry-run' true
-data.map.set arr '-k' 'none'
-data.map.set arr '<args>,0' 'a'
-data.map.set arr '<args>,1' 'b'
-data.map.set arr '<args>,#' 2
-data.map.set arr '<cmd>' 'ls'
-data.map.set arr 'run' true"
+    _expect="declare -A arr
+arr['--dry-run']=true
+arr['-k']='none'
+arr['<args>,0']='a'
+arr['<args>,1']='b'
+arr['<args>,#']=2
+arr['<cmd>']='ls'
+arr['run']=true"
     assert_eq "$_expect" "$OUTL"
 }
 
@@ -206,6 +210,7 @@ test_stdin_without_the_separator_is_a_usage_error() {
 }
 
 test_options_first_flag() {
+    skip_on sh "a list is a native array assignment; sh has the portable data.array emulation" && return 0
     # -O: after the first positional every word is positional, even one that looks like an option
     data.array.global args
     run 'cmd.docopts -O -h "$CLI_USAGE" : run ls -n x'
@@ -384,6 +389,10 @@ test_counted_options_and_options_without_a_value() {
     assert_eq "k=
 v=2
 cmd='ls'" "$OUTL"
+}
+
+test_counted_options_and_options_without_a_value_in_an_associative_array() {
+    skip_on "bash3 sh ksh" "declare -A is bash 4+ and zsh" && return 0
     run 'cmd.docopts -A m -h "$COUNT_USAGE" : -v -v ls'
     assert_eq 0 "$RC"
     eval "$OUT"
@@ -395,16 +404,17 @@ cmd='ls'" "$OUTL"
 test_no_declare_with_the_associative_array() {
     run 'cmd.docopts -A a --no-declare -h "$CLI_USAGE" : run ls'
     assert_eq 0 "$RC"
-    assert_eq "data.map.set a '--dry-run' false
-data.map.set a '-k' 'none'
-data.map.set a '<args>,#' 0
-data.map.set a '<cmd>' 'ls'
-data.map.set a 'run' true" "$OUTL"
+    assert_eq "a['--dry-run']=false
+a['-k']='none'
+a['<args>,#']=0
+a['<cmd>']='ls'
+a['run']=true" "$OUTL"
 }
 
 # a quote, an empty word, a newline, a $ and a * in the values, in both outputs, and the output can be
 # evaluated twice
 test_values_are_safe_to_eval() {
+    skip_on sh "a list is a native array assignment; sh has the portable data.array emulation" && return 0
     _o=$(cmd.docopts -h 'Usage: t <a>...' : "it's" '' 'x
 y' '$HOME' '*')
     assert_eq 0 $?
@@ -417,6 +427,11 @@ y' '$HOME' '*')
 y' "$v" "a,2"
     data.array.get a 3 v; assert_eq '$HOME' "$v" "a,3"
     data.array.get a 4 v; assert_eq '*' "$v" "a,4"
+}
+
+# the same values, in an associative array
+test_values_are_safe_to_eval_in_an_associative_array() {
+    skip_on "bash3 sh ksh" "declare -A is bash 4+ and zsh" && return 0
     _o=$(cmd.docopts -A m -h 'Usage: t <a>...' : "it's" '' 'x
 y')
     assert_eq 0 $?
@@ -427,7 +442,6 @@ y')
     data.map.get m '<a>,1' v; assert_eq '' "$v" "<a>,1"
     data.map.get m '<a>,2' v; assert_eq 'x
 y' "$v" "<a>,2"
-}
 
 test_options_may_be_abbreviated_and_take_an_equals_sign() {
     run 'cmd.docopts --no-m -h "$CLI_USAGE" : run ls'
@@ -435,7 +449,7 @@ test_options_may_be_abbreviated_and_take_an_equals_sign() {
     assert_contains "$OUT" "<cmd>='ls'"
     run 'cmd.docopts --opt -h "$CLI_USAGE" : run ls -n'
     assert_eq 0 "$RC"
-    assert_contains "$OUT" "data.array.fill args '-n'"
+    assert_contains "$OUT" "args=('-n')"
     run 'cmd.docopts --help="$CLI_USAGE" : run ls'
     assert_eq 0 "$RC"
     assert_contains "$OUT" "cmd='ls'"
@@ -489,23 +503,22 @@ test_keys_are_in_the_order_of_the_docopts_program() {
     _sp=' '
     run 'cmd.docopts -A m -h "$ORDER_USAGE" : z1 ab f run l1 l2 a1 a2'
     assert_eq 0 "$RC"
-    assert_eq "data.map.ismap m || data.map.global m
-data.map.clear m
-data.map.set m '--Cc' false
-data.map.set m '--b'$_sp
-data.map.set m '--z-y' false
-data.map.set m '-B' false
-data.map.set m '-a' false
-data.map.set m '<a-b>' 'ab'
-data.map.set m '<a>,#' 0
-data.map.set m '<l>,0' 'l1'
-data.map.set m '<l>,1' 'l2'
-data.map.set m '<l>,2' 'a1'
-data.map.set m '<l>,3' 'a2'
-data.map.set m '<l>,#' 4
-data.map.set m '<z>' 'z1'
-data.map.set m 'FILE' 'f'
-data.map.set m 'run' true" "$OUTL"
+    assert_eq "declare -A m
+m['--Cc']=false
+m['--b']=
+m['--z-y']=false
+m['-B']=false
+m['-a']=false
+m['<a-b>']='ab'
+m['<a>,#']=0
+m['<l>,0']='l1'
+m['<l>,1']='l2'
+m['<l>,2']='a1'
+m['<l>,3']='a2'
+m['<l>,#']=4
+m['<z>']='z1'
+m['FILE']='f'
+m['run']=true" "$OUTL"
     # with --no-mangle the lists are in the same places
     run 'cmd.docopts --no-mangle -h "$ORDER_USAGE" : z1 ab f run l1 l2 a1 a2'
     assert_eq 0 "$RC"
@@ -515,8 +528,8 @@ data.map.set m 'run' true" "$OUTL"
 -B=false
 -a=false
 <a-b>='ab'
-data.array.isarray <a> || data.array.global <a>; data.array.fill <a>
-data.array.isarray <l> || data.array.global <l>; data.array.fill <l> 'l1' 'l2' 'a1' 'a2'
+<a>=()
+<l>=('l1' 'l2' 'a1' 'a2')
 <z>='z1'
 FILE='f'
 run=true" "$OUTL"
@@ -528,7 +541,7 @@ test_variables_are_in_the_order_of_the_keys() {
     assert_eq 0 "$RC"
     assert_eq "dry_run=false
 k='abc'
-data.array.isarray args || data.array.global args; data.array.fill args 'a' 'b c'
+args=('a' 'b c')
 cmd='ls'
 run=true" "$OUTL"
 }
@@ -543,7 +556,7 @@ test_a_link_named_docopts_runs_it() {
     assert_eq 0 "$RC"
     assert_contains "$OUT" "k='abc'"
     assert_contains "$OUT" "cmd='ls'"
-    assert_contains "$OUT" "data.array.fill args 'a b'"
+    assert_contains "$OUT" "args=('a b')"
     run '"$TEST_SHELL_CMD" "$TEST_DIR/docopts" -h "$CLI_USAGE" : run --bogus'
     assert_eq 64 "$RC"
     assert_contains "$ERR" "unknown option: --bogus"

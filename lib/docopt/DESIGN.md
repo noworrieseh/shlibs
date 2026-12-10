@@ -261,10 +261,10 @@ keys and list elements first and `KEY,#` last, each in byte order, using `data.a
 print the same text. Names are mangled to valid variable names (`--dry-run` gives `dry_run`, `<name>`
 gives `name`) unless `--no-mangle`.
 
-The generated code is a shlibs contract, not native shell syntax: scalars are ordinary assignments,
-lists are `data.array.isarray NAME || data.array.global NAME; data.array.fill NAME 'value' ...`
-(`fill` needs an existing array; a caller that wants the list local declares it with
-`data.array.local NAME` before the `eval`), and `-A` uses `data.map.ismap NAME || data.map.global NAME`,
+The generated code is the docopts program's for scalars and lists, and a shlibs contract for `-A`:
+scalars are ordinary assignments, lists are Bash array assignments, `NAME=('a' 'b c')` (`NAME=()` for
+none), which bash, zsh and ksh93 read (ksh93 makes `NAME=()` a compound variable, not an empty array) but
+not the portable `sh` mode, whose `data.array.*` arrays are an emulation, and `-A` uses `data.map.ismap NAME || data.map.global NAME`,
 `data.map.clear NAME` and `data.map.set NAME 'key' value`. `--no-declare` omits the map setup.
 `eval "$output"` therefore gives the same result in dash, bash 3.2, bash 5 and zsh, with no native
 arrays required of the caller.
