@@ -49,6 +49,19 @@ test_utc_ignores_TZ() {
     assert_eq 22 "$v"
 }
 
+# strftime takes %z and %Z from the local zone, even for UTC fields: -u must give date -u's +0000 and UTC.
+test_utc_zone_fields_are_utc() {
+    _have || return 0
+    _tz=${TZ-}; _had=${TZ+x}
+    TZ=America/Toronto; export TZ
+    ext.tool.perl.format -u 1700000000 '%z %Z' a; _rc=$?
+    ext.tool.perl.format 1700000000 '%z %Z' b
+    if [ -n "$_had" ]; then TZ=$_tz; else unset TZ; fi
+    assert_eq 0 "$_rc"
+    assert_eq '+0000 UTC' "$a"
+    assert_eq '-0500 EST' "$b"
+}
+
 test_empty_epoch_is_now() {
     ext.tool.perl.format '' '%Y' y; _rc=$?
     assert_eq 0 "$_rc"

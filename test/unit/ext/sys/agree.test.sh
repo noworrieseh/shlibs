@@ -15,6 +15,8 @@
 # import: ext.tool.nproc.cpus
 # import: ext.tool.sysctl.cpus
 # import: ext.tool.procfs.cpus
+# import: ext.tool.od.endian
+# import: ext.tool.hexdump.endian
 # import: ext.tool.python3.cpus
 
 # Every provider that answers gives the answer of the first (real) tool; one that declines (status 1) is not compared.
@@ -48,6 +50,7 @@ test_uid()   { _agree uid 'id perl python3'; }
 test_username() { _agree username 'id perl python3'; }
 test_long_bit() { _agree long_bit 'getconf python3'; }
 test_cpus() { _agree cpus 'getconf nproc sysctl procfs python3'; }
+test_endian() { _agree endian 'od hexdump perl python3'; }
 
 test_perf() {
     assert_perf 12000 30 'ext.tool.uname.system_name t'

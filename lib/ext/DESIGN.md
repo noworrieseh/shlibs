@@ -193,7 +193,9 @@ turns that into 3, and a tool's 3 into 1.  The perl and python3 fallbacks of ext
 same answer as the tool: an input outside that subset is status 1, so the next provider answers (perl `move` declines across
 file systems, `fscopy` declines `-a` and non-regular sources, `mkdir` and `chmod` take octal modes only, `readlink -f` declines a
 path that is not there, python3 `long_bit` answers only a sysconf LONG_BIT value). The agreement tests (`agree.test.sh` in
-`test/unit/ext/{text,fs,sys,proc}`) compare every provider with the tool.  Helper files that are not public functions (`ext.tool.openssl`'s `probe`, `args`
+`test/unit/ext/{text,fs,sys,proc,time,bytes}`) compare every provider with the tool: clock readings must fall between
+two of the first tool's, random bytes must have the same form.  ext.tcp and ext.tls are not compared (their providers
+build commands and connections, not answers).  Helper files that are not public functions (`ext.tool.openssl`'s `probe`, `args`
 and `add`, `ext.tool.gnutls`'s `args` and `add`, `ext.bytes`'s `opts` and `copyrun`, and the `_uname`, `_getconf`, `_stat`,
 `_dmi`, `_dmidecode`, `_kenv` and `_find` files behind alias tables) are exempt in `test/unit/ext/init.test.sh`.
 

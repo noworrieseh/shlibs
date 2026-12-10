@@ -4,7 +4,8 @@ shlibs.import shlibs.isvarname shell.retvar
 
 # ext.tool.bsdstat.file_info [-L] FILE OUTVAR   OUTVAR gets every field of FILE from one BSD stat process, as one line of sixteen words:
 #   type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks
-# (see ext.fs.file_info).  The topic function has checked FILE.
+# (see ext.fs.file_info).  The topic function has checked FILE.  With -L, BSD stat describes a symlink itself when it
+# cannot follow it (a missing target, a loop); that is status 3, as GNU stat and python3 give it.
 #
 # Status 0; 1 when stat is missing or not the BSD one (OUTVAR cleared); 2 for a wrong argument count; 3 when stat ran and
 # failed (no such file; OUTVAR cleared).
@@ -27,5 +28,9 @@ __EXT_BSDSTAT_STATALL_EOF__
         1) __ebl_t=fifo ;; 2) __ebl_t=char ;; 4) __ebl_t=dir ;; 6) __ebl_t=block ;;
         10) __ebl_t=file ;; 12) __ebl_t=link ;; 14) __ebl_t=socket ;; *) __ebl_t=other ;;
     esac
+    if [ -n "$__ebl_l" ] && [ "$__ebl_t" = link ]; then
+        [ -z "${2:-}" ] || shell.retvar "$2" ''
+        return 3
+    fi
     shell.retvar "${2:-}" "$__ebl_t $__ebl_2 $__ebl_3 $__ebl_4 $__ebl_5 $__ebl_6 $__ebl_7 $__ebl_8 $__ebl_9 $__ebl_10 $__ebl_11 $__ebl_12 $__ebl_13 $__ebl_14 $__ebl_15 $__ebl_16"
 }

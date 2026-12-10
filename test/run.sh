@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: MIT
 # Run the shlibs unit tests in every configured shell.
 #
-#   test/run.sh [-o] [-D] [-s "SHELLS"] [-j JOBS] [-p SCALE] [-P] [-L MAX] [-v] [-x] [-l] [-X SELECTOR]... [SELECTOR...]
-#   test/run.sh -b [-o] [-s "SHELLS"] [-j JOBS] [-X LIBRARY]... [LIBRARY...]
+#   test/run.sh [-o] [-D] [-d IMAGE] [-s "SHELLS"] [-j JOBS] [-p SCALE] [-P] [-L MAX] [-v] [-x] [-l] [-X SELECTOR]... [SELECTOR...]
+#   test/run.sh -b [-o] [-d IMAGE] [-s "SHELLS"] [-j JOBS] [-X LIBRARY]... [LIBRARY...]
 #
 #   SELECTOR   a library (cmd), a module (data.map) or one function (data.map.get); default:
 #              everything
@@ -18,6 +18,16 @@
 #   -b         run the benchmarks in test/bench/<library>.bench.sh instead of the
 #              unit tests, and show their figures (implies -v)
 #   -s SHELLS  shells to use, e.g. "zsh bash" (default: all in test/shells.conf)
+#   -d IMAGE   run in a docker container of IMAGE (ubuntu:24.04) instead of on this host: run.sh
+#              starts itself there with the same options, this tree mounted at the same path, as
+#              this user (not root).  The shells are the names in -s (default: every name in
+#              test/shells.conf) taken as commands on the image's PATH, not the interpreters
+#              test/shells.conf gives: bash is the image's bash, sh its sh; a name the image lacks is
+#              skipped.  A name's skip= in test/shells.conf still applies.  The busy check (-L) uses
+#              this host's load, read before the container starts; the log goes to test/logs as usual.
+#              When test/docker/IMAGE exists (IMAGE as written, e.g. test/docker/ubuntu2204:latest), it
+#              is IMAGE's Dockerfile: IMAGE is built from it first if it changed since IMAGE was built
+#              (or IMAGE is missing); see "Docker test images" in AGENTS.md
 #   -j JOBS    run up to JOBS test files at once, across all shells (default: the number
 #              of CPUs, or $TEST_JOBS; 1 with -b so benchmarks run alone).  Results are
 #              still printed in order, as soon as each file and the ones before it finish
@@ -60,10 +70,10 @@
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd) || exit 1
 cd "$ROOT" || exit 1
-T0=$SECONDS ARGV=""
+T0=$SECONDS ARGV="" ORIG_ARGS=("$@")   # ORIG_ARGS: the command line again inside a container (-d)
 [ $# -gt 0 ] && ARGV=$(printf ' %q' "$@")   # the command line, for the log
 
-VERBOSE=0 SHOWX=0 LIST=0 BENCH=0 ORPHANS=0 DEPRECATED=0 WANT_SHELLS="" EXCLUDE=()
+VERBOSE=0 SHOWX=0 LIST=0 BENCH=0 ORPHANS=0 DEPRECATED=0 WANT_SHELLS="" DOCKER_IMAGE="" EXCLUDE=()
 PERF_SCALE=${TEST_PERF_SCALE:-1} NO_PERF=0 JOBS=${TEST_JOBS:-} BUSY_MAX=${TEST_BUSY_LOAD:-}
 JOB_TIMEOUT=${TEST_JOB_TIMEOUT:-900}
 # Options may come before or after the selectors (test/run.sh crypto -X crypto.x509): getopts stops at
@@ -72,9 +82,10 @@ JOB_TIMEOUT=${TEST_JOB_TIMEOUT:-900}
 SELECTORS=()
 while [ $# -gt 0 ]; do
   OPTIND=1
-  while getopts "s:j:p:PL:T:bvxloDX:h" opt; do
+  while getopts "s:d:j:p:PL:T:bvxloDX:h" opt; do
     case $opt in
         s) WANT_SHELLS=$OPTARG ;;
+        d) DOCKER_IMAGE=$OPTARG ;;
         X) EXCLUDE+=("$OPTARG") ;;
         j) JOBS=$OPTARG ;;
         p) PERF_SCALE=$OPTARG ;;
@@ -247,23 +258,88 @@ fi
 if [ "$LIST" -eq 1 ]; then printf '%s\n' "${FILES[@]}"; exit 0; fi
 [ "${#FILES[@]}" -gt 0 ] || { echo "no test files found" >&2; exit 2; }
 
+# git_note: "commit (branch), N changed files" for the log; empty when git cannot say
+git_note() {
+    __g=$(git rev-parse --short HEAD 2>/dev/null) && [ -n "$__g" ] || return 0
+    printf '%s (%s), %s changed files\n' "$__g" "$(git rev-parse --abbrev-ref HEAD 2>/dev/null)" \
+        "$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
+}
+
+# ---- in a docker container (-d) --------------------------------------------
+# run.sh starts itself again in a container of IMAGE, with the same command line; TEST_DOCKER_IMAGE
+# tells that run it is the one inside.  The tree is mounted at the same path, so paths in the log and
+# in messages are this host's.  It runs as this user, not root: as root, tests of unreadable or
+# unwritable files would pass when they should fail, and on a Linux host the logs would belong to root;
+# that user has no home in the image, so HOME is /tmp.  --init reaps what the tests leave behind, and
+# --rm takes the container, and anything still running in it, away with the run.  A container whose
+# docker client was killed can be found by its label (docker ps --filter label=shlibs.test.run).
+# Read here and passed in: the load (in the container it would be the docker VM's, not this host's),
+# the -L limit (from this host's CPUs), the git commit (the image may have no git), and this pid, for
+# the log's name (in the container run.sh's pid is the same small number every time).
+# test/docker/IMAGE, when there is one, is IMAGE's Dockerfile.  The image carries a label,
+# shlibs.test.dockerfile, naming the Dockerfile it was built from (cksum's CRC and length) and the
+# uid:gid it was built for (USER_UID/USER_GID: the Dockerfile makes that user); when the label differs
+# from the file as it is now and this user, or there is no such image, the image is built again first,
+# with test/docker as the build context.
+if [ -n "$DOCKER_IMAGE" ] && [ "${TEST_DOCKER_IMAGE-}" != "$DOCKER_IMAGE" ]; then
+    command -v docker >/dev/null 2>&1 || { echo "-d: docker not found" >&2; exit 2; }
+    DOCKERFILE=test/docker/$DOCKER_IMAGE
+    if [ -f "$DOCKERFILE" ]; then
+        __want="$(cksum <"$DOCKERFILE" | tr ' ' -) $(id -u):$(id -g)"
+        __have=$(docker image inspect -f '{{ index .Config.Labels "shlibs.test.dockerfile" }}' \
+            "$DOCKER_IMAGE" 2>/dev/null)
+        if [ "$__have" != "$__want" ]; then
+            echo "-d: building $DOCKER_IMAGE from $DOCKERFILE" >&2
+            docker build --label "shlibs.test.dockerfile=$__want" \
+                --build-arg USER_UID="$(id -u)" --build-arg USER_GID="$(id -g)" \
+                -t "$DOCKER_IMAGE" -f "$DOCKERFILE" test/docker >&2 ||
+                { echo "-d: building $DOCKER_IMAGE from $DOCKERFILE failed" >&2; exit 2; }
+        fi
+    fi
+    TTY=(); [ -t 0 ] && [ -t 1 ] && TTY=(-i -t)
+    exec docker run --rm --init ${TTY[@]+"${TTY[@]}"} --label "shlibs.test.run=$$" \
+        --user "$(id -u):$(id -g)" -e HOME=/tmp \
+        -e TEST_DOCKER_IMAGE="$DOCKER_IMAGE" -e TEST_DOCKER_PID=$$ -e TEST_DOCKER_LOAD="$(host_load)" \
+        -e TEST_BUSY_LOAD="$BUSY_MAX" -e TEST_DOCKER_GIT="$(git_note)" \
+        -e TEST_JOBS -e TEST_PERF_SCALE -e TEST_JOB_TIMEOUT \
+        -v "$ROOT:$ROOT" -w "$ROOT" "$DOCKER_IMAGE" bash test/run.sh ${ORIG_ARGS[@]+"${ORIG_ARGS[@]}"}
+fi
+
 # ---- which shells ----------------------------------------------------------
 # A line may end with skip=SELECTOR,...: the libraries or modules that shell does not run yet (the
 # harness reports each of their test files as one skipped entry; TEST_SHELL_SKIP).
-SHELL_NAMES=() SHELL_CMDS=() SHELL_SKIPS=()
+CONF_NAMES=() CONF_CMDS=() CONF_SKIPS=()
 while read -r name cmd _rest; do
     case $name in ''|'#'*) continue ;; esac
-    if [ -n "$WANT_SHELLS" ]; then
-        case " $WANT_SHELLS " in *" $name "*) ;; *) continue ;; esac
-    fi
     _skip=
     case " ${_rest%%#*}" in *" skip="*) _skip=${_rest#*skip=}; _skip=${_skip%%[[:space:]#]*} ;; esac
-    if command -v "$cmd" >/dev/null 2>&1; then
-        SHELL_NAMES+=("$name"); SHELL_CMDS+=("$(command -v "$cmd")"); SHELL_SKIPS+=("$_skip")
-    else
-        echo "${DIM}skipping $name: $cmd not found${OFF}"
-    fi
+    CONF_NAMES+=("$name") CONF_CMDS+=("$cmd") CONF_SKIPS+=("$_skip")
 done < test/shells.conf
+SHELL_NAMES=() SHELL_CMDS=() SHELL_SKIPS=()
+# add_shell NAME CMD SKIP: use CMD as shell NAME, when it is there
+add_shell() {
+    if command -v "$2" >/dev/null 2>&1; then
+        SHELL_NAMES+=("$1"); SHELL_CMDS+=("$(command -v "$2")"); SHELL_SKIPS+=("$3")
+    else
+        echo "${DIM}skipping $1: $2 not found${OFF}"
+    fi
+}
+if [ -z "$DOCKER_IMAGE" ]; then
+    for j in "${!CONF_NAMES[@]}"; do
+        if [ -n "$WANT_SHELLS" ]; then
+            case " $WANT_SHELLS " in *" ${CONF_NAMES[$j]} "*) ;; *) continue ;; esac
+        fi
+        add_shell "${CONF_NAMES[$j]}" "${CONF_CMDS[$j]}" "${CONF_SKIPS[$j]}"
+    done
+else
+    # in a container (-d) the interpreters in test/shells.conf are this host's: each name is the
+    # command, on the image's PATH
+    for name in ${WANT_SHELLS:-${CONF_NAMES[*]}}; do
+        _skip=
+        for j in "${!CONF_NAMES[@]}"; do [ "${CONF_NAMES[$j]}" = "$name" ] && _skip=${CONF_SKIPS[$j]}; done
+        add_shell "$name" "$name" "$_skip"
+    done
+fi
 [ "${#SHELL_NAMES[@]}" -gt 0 ] || { echo "no shells available" >&2; exit 2; }
 
 # ---- log -------------------------------------------------------------------
@@ -271,13 +347,14 @@ done < test/shells.conf
 LOGDIR=$ROOT/test/logs
 mkdir -p "$LOGDIR" || exit 1
 find "$LOGDIR" -type f -name '*.log' -mmin +1440 -exec rm -f {} + 2>/dev/null
-LOG=$LOGDIR/$(date +%Y%m%d-%H%M%S)-$$.log
+LOG=$LOGDIR/$(date +%Y%m%d-%H%M%S)-${TEST_DOCKER_PID:-$$}.log
 FINISHED=0
 
 # ---- is the host busy (-L) -------------------------------------------------
 # Read once, before any job starts: afterwards the run's own work is in the load.  The 1-minute
 # average trails: the work of a run that has just ended still counts for a minute or so.
-LOAD_START=$(host_load) HOST_BUSY=""
+if [ -n "$DOCKER_IMAGE" ]; then LOAD_START=${TEST_DOCKER_LOAD-}; else LOAD_START=$(host_load); fi
+HOST_BUSY=""
 LOAD1=${LOAD_START%% *}
 if [ "$BUSY_MAX" = off ]; then
     BUSY_NOTE="busy check off (-L off)"
@@ -297,12 +374,12 @@ at() { printf '[+%ss]' $((SECONDS - T0)); }   # time since the run started
     echo "started:   $(date '+%Y-%m-%d %H:%M:%S %z')"
     echo "pid:       $$"
     echo "host:      $(uname -srm 2>/dev/null), $NCPU CPUs"
+    [ -n "$DOCKER_IMAGE" ] &&
+        echo "docker:    $DOCKER_IMAGE (-d), started by pid ${TEST_DOCKER_PID:-?} on the host; load and -L limit are the host's"
     echo "load:      ${LOAD_START:-?} (1, 5, 15 min) at the start: $BUSY_NOTE"
     echo "root:      $ROOT"
-    rev=$(git rev-parse --short HEAD 2>/dev/null)
-    if [ -n "$rev" ]; then
-        echo "git:       $rev ($(git rev-parse --abbrev-ref HEAD 2>/dev/null)), $(git status --porcelain 2>/dev/null | wc -l | tr -d ' ') changed files"
-    fi
+    rev=$(git_note); [ -n "$rev" ] || rev=${TEST_DOCKER_GIT-}
+    [ -n "$rev" ] && echo "git:       $rev"
     if [ "$BENCH" -eq 1 ]; then echo "mode:      benchmarks"; else echo "mode:      unit tests"; fi
     printf 'shells:   '; for j in "${!SHELL_NAMES[@]}"; do printf ' %s=%s' "${SHELL_NAMES[$j]}" "${SHELL_CMDS[$j]}"; done; echo
     echo "jobs:      $JOBS    perf scale: $PERF_SCALE    perf tests off (-P): $NO_PERF    -v: $VERBOSE  -x: $SHOWX  -o: $ORPHANS    job time limit (-T): ${JOB_TIMEOUT}s"

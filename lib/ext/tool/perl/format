@@ -20,6 +20,8 @@ __ext_tool_perl_format() {
     fi
     if __epf_v=$(TF_EPOCH=$__epf_e TF_FMT=$__epf_f TF_UTC=$__epf_u perl -MPOSIX -e '
         my $e = length $ENV{TF_EPOCH} ? $ENV{TF_EPOCH} : time;
+        # strftime takes %z and %Z from the local zone even for gmtime fields: make UTC the zone, as date -u does
+        if ($ENV{TF_UTC}) { $ENV{TZ} = "UTC"; POSIX::tzset(); }
         my @t = $ENV{TF_UTC} ? gmtime($e) : localtime($e);
         print POSIX::strftime($ENV{TF_FMT}, @t);
     ' 2>/dev/null); then

@@ -29,6 +29,10 @@ except locale.Error:
     pass
 e = os.environ["TF_EPOCH"]
 t = int(e) if e else time.time()
+if os.environ["TF_UTC"] == "1":
+    # strftime takes %z and %Z from the local zone even for gmtime fields: make UTC the zone, as date -u does
+    os.environ["TZ"] = "UTC"
+    time.tzset()
 st = time.gmtime(t) if os.environ["TF_UTC"] == "1" else time.localtime(t)
 sys.stdout.write(time.strftime(os.environ["TF_FMT"], st))
 ' 2>/dev/null); then

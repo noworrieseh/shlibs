@@ -13,13 +13,13 @@ __ext_tool_gnutls_exchange() {
     local __egx_rq __egx_rs __egx_ef __egx_rc __egx_c
     [ $# -ge 5 ] || return 2
     [ -n "$1" ] && [ -n "$2" ] && [ -n "$3" ] || return 2
-    command -v gnutls-cli >/dev/null 2>&1 || return 1
-    shlibs.path ext.tool.gnutls._client __egx_c || return 1
     __egx_rq=$1 __egx_rs=$2 __egx_ef=$3
     shift 3
     __ext_tool_gnutls_args "$@"
     __egx_rc=$?
     [ "$__egx_rc" = 0 ] || return "$__egx_rc"
+    command -v gnutls-cli >/dev/null 2>&1 || return 1
+    shlibs.path ext.tool.gnutls._client __egx_c || return 1
     eval "set -- $__ext_tool_gnutls_a"
     sh "$__egx_c" exchange "$__egx_rq" "$__egx_rs" "$__egx_ef" "$@" || return 3
 }

@@ -55,7 +55,7 @@ test_several_names() {
     assert_rc 2 "data.map.ismap M1 ''"
     # the same map twice, and nothing leaks into the caller
     assert_ok 'data.map.ismap M1 M1'
-    case $( (set -o posix 2>/dev/null; set) ) in *__ami_*) fail "__ami_ variables leaked" ;; esac
+    case $( (command set -o posix 2>/dev/null; set) ) in *__ami_*) fail "__ami_ variables leaked" ;; esac
 }
 
 # every other map function refuses a name that is not a map, instead of reading it or writing it over
@@ -100,7 +100,7 @@ else
         }
         assert_ok '_f'
         assert_rc 1 'data.map.ismap LM'
-        case $( (set -o posix 2>/dev/null; set) ) in *LM__*) fail "LM__ variables leaked" ;; esac
+        case $( (command set -o posix 2>/dev/null; set) ) in *LM__*) fail "LM__ variables leaked" ;; esac
     }
 fi
 
@@ -113,7 +113,7 @@ test_local_empty_scalar_is_refused() {
     }
     assert_ok '_f'
     assert_rc 1 'data.map.ismap LM'
-    case $( (set -o posix 2>/dev/null; set) ) in *LM__*) fail "LM__ variables leaked" ;; esac
+    case $( (command set -o posix 2>/dev/null; set) ) in *LM__*) fail "LM__ variables leaked" ;; esac
 }
 
 # ---- performance ------------------------------------------------------------

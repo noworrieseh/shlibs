@@ -16,15 +16,15 @@ __ext_tool_gnutls_connect() {
     shlibs.isvarname "$1" || return 2
     __egc_v=$1
     shift
-    command -v gnutls-cli >/dev/null 2>&1 || { eval "$__egc_v="; return 1; }
-    # the client script is run, not sourced: the loader says which file it is
-    shlibs.path ext.tool.gnutls._client __egc_c || { eval "$__egc_v="; return 1; }
     __ext_tool_gnutls_args "$@"
     __egc_rc=$?
     if [ "$__egc_rc" != 0 ]; then
         eval "$__egc_v="
         return "$__egc_rc"
     fi
+    command -v gnutls-cli >/dev/null 2>&1 || { eval "$__egc_v="; return 1; }
+    # the client script is run, not sourced: the loader says which file it is
+    shlibs.path ext.tool.gnutls._client __egc_c || { eval "$__egc_v="; return 1; }
     __egc_a=$__ext_tool_gnutls_a
     __ext_tool_gnutls_a=
     __ext_tool_gnutls_add sh

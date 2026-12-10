@@ -27,6 +27,16 @@ test_L_follows_a_link() {
     eval "set -- $b"; assert_eq file "$1"
 }
 
+# BSD stat -L falls back to the link itself when the target is missing; GNU stat and python3 fail, so this is 3.
+test_L_on_a_dangling_link_is_3() {
+    ext.tool.bsdstat.avail || return 0
+    ln -s nowhere "$TEST_DIR/d"
+    v=old; ext.tool.bsdstat.file_info -L "$TEST_DIR/d" v; _rc=$?
+    assert_eq 3 "$_rc"; assert_eq '' "$v"
+    ext.tool.bsdstat.file_info "$TEST_DIR/d" v; _rc=$?
+    assert_eq 0 "$_rc"; eval "set -- $v"; assert_eq link "$1"
+}
+
 test_no_such_file_is_3_and_missing_or_wrong_flavour_is_1() {
     ext.tool.bsdstat.avail || return 0
     v=old

@@ -28,6 +28,14 @@
 # import: ext.tool.python3.touch
 # import: ext.tool.python3.mkfifo
 # import: ext.tool.python3.readlink
+# import: ext.tool.cat.cat
+# import: ext.tool.perl.cat
+# import: ext.tool.python3.cat
+# import: ext.tool.gnustat
+# import: ext.tool.bsdstat
+# import: ext.tool.perl
+# import: ext.tool.python3
+# import: ext.tool.python3.file_info
 
 # The real tool and the perl and python3 fallbacks leave the same files behind and answer the same status, wherever a
 # fallback answers at all (a fallback that declines with status 1 is not compared).  Each scenario runs in a fresh tree.
@@ -112,4 +120,73 @@ test_mkfifo() {
 test_readlink() {
     _agree readlink readlink lnk; _agree readlink readlink a; _agree readlink readlink nothing
     _agree readlink readlink dangling
+}
+
+# _same FUNCTION "TOOLS" ARGS...: ARGS then an out variable.  Every tool that answers (status 0 or 3) gives the status and
+# the value of the first one that answered; a tool that declines (1) is not compared.  At least one must answer.
+_same() {
+    local _f=$1 _rest=$2 _t _rc _r _ref= _reft=
+    shift 2
+    while [ -n "$_rest" ]; do    # zsh does not split an unquoted variable
+        _t=${_rest%% *}
+        case $_rest in *' '*) _rest=${_rest#* } ;; *) _rest= ;; esac
+        _o=; _call "$_t" "$_f" "$@" _o 2>/dev/null; _rc=$?
+        [ "$_rc" != 127 ] || fail "ext.tool.$_t.$_f not found"
+        case $_rc in 0|3) ;; *) continue ;; esac
+        _r="$_rc/$_o"
+        if [ -z "$_reft" ]; then _ref=$_r; _reft=$_t; continue; fi
+        [ "$_r" = "$_ref" ] || fail "$_f $* ($_reft vs $_t): [$_ref] vs [$_r]"
+    done
+    [ -n "$_reft" ] || fail "$_f $*: no tool answered"
+}
+
+# _allbytes FILE: the bytes 0 to 255 in order.
+_allbytes() {
+    local _i=0 _s=
+    while [ "$_i" -lt 256 ]; do _s="$_s\\$(printf '%03o' "$_i")"; _i=$((_i + 1)); done
+    printf "$_s" > "$1"
+}
+
+test_stat_fields() {
+    local _p _q
+    _fresh
+    chmod 4751 a 2>/dev/null || chmod 751 a
+    touch -t 200101020304 a; mkfifo f; : > zero; ln a hard; _allbytes bin
+    for _p in a hard zero bin d empty f lnk dangling nothing; do
+        for _q in size mtime atime ctime mode owner_id gid nlink; do
+            _same "$_q" 'gnustat bsdstat perl python3' "$_p"
+        done
+    done
+}
+
+test_file_info() {
+    local _p
+    _fresh
+    touch -t 200101020304 a; mkfifo f; ln a hard
+    for _p in a hard d empty f lnk dangling nothing; do
+        _same file_info 'gnustat bsdstat python3' "$_p"
+        _same file_info 'gnustat bsdstat python3' -L "$_p"
+    done
+}
+
+# _cat ARGS...: every cat provider writes the same bytes and gives the same status (standard input is $TEST_DIR/in).
+_cat() {
+    local _t _rc _ref_rc= _reft=
+    for _t in cat perl python3; do
+        _have "$_t" || continue
+        _call "$_t" cat "$@" < "$TEST_DIR/in" > "$TEST_DIR/out.$_t" 2>/dev/null; _rc=$?
+        [ "$_rc" != 127 ] || fail "ext.tool.$_t.cat not found"
+        [ "$_rc" = 1 ] && continue
+        if [ -z "$_reft" ]; then _ref_rc=$_rc; _reft=$_t; continue; fi
+        [ "$_rc" = "$_ref_rc" ] || fail "cat $* ($_reft vs $_t): status $_ref_rc vs $_rc"
+        cmp -s "$TEST_DIR/out.$_reft" "$TEST_DIR/out.$_t" || fail "cat $* ($_reft vs $_t): the output differs"
+    done
+    [ -n "$_reft" ] || fail "cat $*: no tool answered"
+}
+
+test_cat() {
+    _fresh
+    printf 'in\000put\n' > "$TEST_DIR/in"; _allbytes bin; : > zero; printf 'no newline' > nonl
+    _cat a; _cat a d/b d/e/c; _cat bin; _cat zero; _cat nonl a; _cat -; _cat a - d/b; _cat lnk
+    _cat a nothing d/b; _cat nothing; _cat dangling; _cat d; _cat a d d/b
 }

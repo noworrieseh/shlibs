@@ -23,7 +23,7 @@ test_wrong_arguments() {
 }
 
 # every function keeps its state in locals: calling them all adds no variable to the shell
-_names() { (set -o posix 2>/dev/null; set) | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | sort; }
+_names() { (command set -o posix 2>/dev/null; set) | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | sort; }
 
 test_leaves_no_global_state() {
     data.array.global A

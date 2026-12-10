@@ -15,13 +15,13 @@ __ext_tool_gnutls_exchangebg() {
     [ $# -ge 6 ] || return 2
     shlibs.isvarname "$1" || return 2
     [ -n "$2" ] && [ -n "$3" ] && [ -n "$4" ] || return 2
-    command -v gnutls-cli >/dev/null 2>&1 || return 1
-    shlibs.path ext.tool.gnutls._client __egb_c || return 1
     __egb_v=$1 __egb_rq=$2 __egb_rs=$3 __egb_ef=$4
     shift 4
     __ext_tool_gnutls_args "$@"
     __egb_rc=$?
     [ "$__egb_rc" = 0 ] || return "$__egb_rc"
+    command -v gnutls-cli >/dev/null 2>&1 || return 1
+    shlibs.path ext.tool.gnutls._client __egb_c || return 1
     eval "set -- $__ext_tool_gnutls_a"
     sh "$__egb_c" bg "$__egb_rq" "$__egb_rs" "$__egb_ef" "$@" &
     __egb_rc=$?

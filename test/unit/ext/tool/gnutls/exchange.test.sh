@@ -15,6 +15,16 @@ _socat_stub() {
     chmod +x "$TEST_DIR/bin/socat"
 }
 
+# _tools: link the commands the client script and its forwarder need into $TEST_DIR/bin, for a PATH of only
+# that directory.  The path comes from a child sh: ksh93's `command -v sleep` says just "sleep" (a builtin),
+# which would make a link to itself.
+_tools() {
+    mkdir -p "$TEST_DIR/bin"
+    for _c in sh cat mkdir mkfifo rm sleep; do
+        ln -sf "$(sh -c 'command -v "$1"' sh "$_c")" "$TEST_DIR/bin/$_c"
+    done
+}
+
 test_verified_options_with_a_ca_file() {
     _stub; printf req > "$TEST_DIR/rq"
     _p=$PATH; PATH=$TEST_DIR/bin:$_p
@@ -59,7 +69,7 @@ test_proxy_can_fall_back_to_the_python3_forwarder() {
     mkdir -p "$TEST_DIR/bin"
     printf '#!/bin/sh\nprintf "22222\\n"\nexit 0\n' > "$TEST_DIR/bin/python3"
     chmod +x "$TEST_DIR/bin/python3"
-    for _c in sh cat mkfifo rm sleep; do ln -s "$(command -v "$_c")" "$TEST_DIR/bin/$_c"; done
+    _tools
     _p=$PATH; PATH=$TEST_DIR/bin
     ext.tool.gnutls.exchange "$TEST_DIR/rq" "$TEST_DIR/rs" "$TEST_DIR/ef" -x px:3128 example.org 443; _rc=$?
     PATH=$_p
@@ -74,7 +84,7 @@ test_the_forwarder_setting_reaches_the_client_script() {
     mkdir -p "$TEST_DIR/bin"
     printf '#!/bin/sh\nprintf "22222\\n"\nexit 0\n' > "$TEST_DIR/bin/python3"
     chmod +x "$TEST_DIR/bin/python3"
-    for _c in sh cat mkfifo rm sleep; do ln -sf "$(command -v "$_c")" "$TEST_DIR/bin/$_c"; done
+    _tools
     local SHLIBS_CFG_ext_tcp_forward=python3
     _p=$PATH; PATH=$TEST_DIR/bin
     ext.tool.gnutls.exchange "$TEST_DIR/rq" "$TEST_DIR/rs" "$TEST_DIR/ef" -x px:3128 example.org 443; _rc=$?

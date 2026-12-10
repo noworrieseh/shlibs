@@ -268,6 +268,7 @@ __shlibs_source() {
     shift
     __shlibs_krun "$@"
     __sk_cs[__sk_sd]=$?
+    unset "__sk_ck[$__sk_sd]"     # the file's text, once it has run: not held for the rest of the shell
     (( __sk_sd-- ))
     return ${__sk_cs[__sk_sd+1]}
 }

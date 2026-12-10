@@ -317,6 +317,7 @@ test/run.sh -b map          # benchmark lib/data/map against native associative 
 test/orphans.sh [-k]        # list (-k: stop) test processes an earlier run left behind
 test/orphans.sh -a [-k]     # every test process, running runs included (any shlibs checkout), not only orphans
 test/run.sh -o net          # the same -k first, then the tests (only when nothing else is testing)
+test/run.sh -d ubuntu2204:latest -s "bash zsh sh" data   # in a docker container; see "Docker test images"
 ```
 
 Run it after any change, in every shell of `test/shells.conf` (`bash` is `/opt/homebrew/bin/bash`,
@@ -453,6 +454,40 @@ test_roundtrip() {
   specification singles out (unreduced values, zero, the modulus itself, in-place output where OUT
   is one of the inputs), check invalid inputs are rejected as well as valid ones accepted, and run
   once under `set -e`. Then put the cases that would have caught a mistake into the unit test.
+
+### Docker test images
+
+`test/run.sh -d IMAGE ...` runs the same command line inside a container of IMAGE, with the tree
+mounted at its own path, as the host's user (not root). There the shells are the names in `-s` (or
+every name in `test/shells.conf`) taken as commands on the image's PATH, not the paths
+`test/shells.conf` gives; a name the image lacks (`bash3`) is skipped, and `skip=` still applies.
+
+When `test/docker/IMAGE` exists, it is IMAGE's Dockerfile, and run.sh builds IMAGE from it before the
+run whenever the file changed since IMAGE was last built, or IMAGE is missing. The image's
+`shlibs.test.dockerfile` label records what it was built from (the file's `cksum` and the uid:gid);
+`docker image rm IMAGE` forces a rebuild. An IMAGE with no file there (`-d ubuntu:24.04`) is used as
+it is, so it has only what the stock image has (no zsh, ksh or tools).
+
+To add a test environment:
+
+1. Create `test/docker/IMAGE`, named exactly as you will write it after `-d`, tag included:
+   `test/docker/fedora41:latest` for `-d fedora41:latest` (`-d fedora41` would look for
+   `test/docker/fedora41`). Start from `test/docker/ubuntu2204:latest`.
+2. Keep its user lines: `ARG USER_UID` and `ARG USER_GID` (run.sh passes the host's `id -u`/`id -g`)
+   and a user made with them (`useradd -o -u "$USER_UID" -g "$USER_GID" -m`, creating the group
+   first if the gid is not in the image), so tests of unreadable files fail as they should and
+   the logs belong to the host user.
+3. Install `bash` (run.sh runs as `bash test/run.sh` inside), the shells to test under their
+   `test/shells.conf` names (`zsh`, `ksh`; `sh` is the image's own `/bin/sh`), `locales` with
+   `en_US.UTF-8`, `tzdata`, and the lib/ext tool providers the tests exercise: `perl` (full, not
+   `perl-base`), `python3`, `openssl`, `gnutls-cli`, `socat`, `nc`, `ncat`, `hexdump`. Say in a comment
+   why each one is there, as the ubuntu2204 file does. Programs go in the image, never on the host.
+4. Do not copy the tree in or set an ENTRYPOINT: the tree is mounted at run time and run.sh gives
+   the command. The build context is `test/docker`, so a `COPY` can only take files from there.
+5. Try it on something small first (the first run builds the image, which takes minutes):
+   `test/run.sh -d IMAGE -s bash version`, then each shell, then a full run with the usual
+   `-X shlibs.export -X cmd.wget -X cmd.curl`. A test that fails only in the image is a real result
+   (a different tool version or `sh`): fix the library or mark it `xfail_on`, as on the host.
 
 ### Performance tests
 
