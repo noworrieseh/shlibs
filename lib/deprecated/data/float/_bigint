@@ -6,17 +6,17 @@ __data_float_big_norm() {
     # string of only zeros leaves an empty remainder.  The old per-character loop was quadratic in
     # bash 3.2 and used `${s:0:1}`, which dash does not parse.
     __dfn_s=${__dfn_s#"${__dfn_s%%[!0]*}"}
-    shlibs.retvar "$2" "${__dfn_s:-0}"
+    shell.retvar "$2" "${__dfn_s:-0}"
 }
 
 __data_float_big_cmp() {
     local __dfcmp_a=$1 __dfcmp_b=$2 __dfcmp_n=${#1} __dfcmp_i=0 __dfcmp_ca __dfcmp_cb __dfcmp_va __dfcmp_vb __dfcmp_r=0
     if [ $__dfcmp_n -gt ${#__dfcmp_b} ]; then
-        shlibs.retvar "$3" 1
+        shell.retvar "$3" 1
         return 0
     fi
     if [ $__dfcmp_n -lt ${#__dfcmp_b} ]; then
-        shlibs.retvar "$3" -1
+        shell.retvar "$3" -1
         return 0
     fi
     while [ $__dfcmp_i -lt $__dfcmp_n ]; do
@@ -48,7 +48,7 @@ __data_float_big_cmp() {
             break
         fi
     done
-    shlibs.retvar "$3" "$__dfcmp_r"
+    shell.retvar "$3" "$__dfcmp_r"
 }
 
 __data_float_big_add() {
@@ -178,7 +178,7 @@ __data_float_big_mul() {
         fi
         __dfmul_zeros=${__dfmul_zeros}000000000
     done
-    shlibs.retvar "$3" "$__dfmul_res"
+    shell.retvar "$3" "$__dfmul_res"
 }
 
 __data_float_big_divmod() {
@@ -198,7 +198,7 @@ __data_float_big_divmod() {
         __dfdiv_q=$__dfdiv_q$__dfdiv_c
     done
     __data_float_big_norm "$__dfdiv_q" "$3"
-    shlibs.retvar "$4" "$__dfdiv_rem"
+    shell.retvar "$4" "$__dfdiv_rem"
 }
 
 __data_float_big_pow() {
@@ -207,11 +207,11 @@ __data_float_big_pow() {
         __data_float_big_mulsmall "$__dfpow_out" "$1" __dfpow_out
         __dfpow_i=$((__dfpow_i + 1))
     done
-    shlibs.retvar "$3" "$__dfpow_out"
+    shell.retvar "$3" "$__dfpow_out"
 }
 
 __data_float_big_toint() {
     local __dfint_s
     __data_float_big_norm "$1" __dfint_s
-    shlibs.retvar "$2" "$((__dfint_s))"
+    shell.retvar "$2" "$((__dfint_s))"
 }

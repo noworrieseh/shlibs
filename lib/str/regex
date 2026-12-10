@@ -10,7 +10,7 @@
 # Portable default: POSIX has no regular expressions in the shell, so this asks ext.text.groups (sed -E, two
 # processes) for the leftmost match and takes its first group.  STRING must be a single line.  The .bash and
 # .zsh versions use the shell's own matching.
-shlibs.import shlibs.printf shlibs.retvar ext.text.groups
+shlibs.import shlibs.printf shell.retvar ext.text.groups
 shlibs.printf __str_regex_US '\037'
 
 __str_regex() {
@@ -18,7 +18,7 @@ __str_regex() {
     ext.text.groups "$2" "$1" __str_regex_o
     case $? in
         0) ;;
-        1) [ -z "$3" ] || shlibs.retvar "$3" '' || return 2
+        1) [ -z "$3" ] || shell.retvar "$3" '' || return 2
            return 1 ;;
         *) return 2 ;;
     esac
@@ -28,5 +28,5 @@ __str_regex() {
             __str_regex_g=${__str_regex_g%%"$__str_regex_US"*}
             ;;
     esac
-    shlibs.retvar "$3" "$__str_regex_g"
+    shell.retvar "$3" "$__str_regex_g"
 }

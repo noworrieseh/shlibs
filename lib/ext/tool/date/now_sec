@@ -10,7 +10,7 @@ __ext_tool_date_now_sec() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
     local __edns_v
     if __edns_v=$(date +%s 2>/dev/null) && str.isdigit "$__edns_v"; then
-        shlibs.retvar "$1" "$__edns_v"
+        shell.retvar "$1" "$__edns_v"
     else
         [ -z "$1" ] || eval "$1="
         return 1

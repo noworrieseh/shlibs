@@ -46,7 +46,7 @@ $__dov_e"
         __dov_rc=1
     fi
     if [ -n "$2" ]; then
-        shlibs.retvar "$2" "$__dov_v"
+        shell.retvar "$2" "$__dov_v"
     elif [ "$__dov_rc" = 0 ]; then
         printf '%s\n' "$__dov_v"
     fi

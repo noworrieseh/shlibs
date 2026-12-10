@@ -20,10 +20,10 @@ __str_regex() {
             fi
         fi
         if [[ ${__str_regex_valid[$2]} == y ]]; then
-            [[ -z $3 ]] || shlibs.retvar "$3" '' || return 2
+            [[ -z $3 ]] || shell.retvar "$3" '' || return 2
             return 1
         fi
         return 2
     fi
-    shlibs.retvar "$3" "${match[1]-}"
+    shell.retvar "$3" "${match[1]-}"
 }

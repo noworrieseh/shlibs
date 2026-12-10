@@ -6,5 +6,5 @@
 if shlibs.bashbefore 4 3; then return 1; fi
 
 __str_upper() {
-    shlibs.retvar "$2" "${1^^}"
+    shell.retvar "$2" "${1^^}"
 }

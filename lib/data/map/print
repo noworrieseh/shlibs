@@ -50,7 +50,7 @@ __data_map_print_emit() {
         __mpe_r="$__mpe_r}"
     fi
     if [ -n "$__mpe_o" ]; then
-        shlibs.retvar "$__mpe_o" "$__mpe_r"
+        shell.retvar "$__mpe_o" "$__mpe_r"
     else
         printf '%s\n' "$__mpe_r"
     fi

@@ -15,8 +15,8 @@ __str_lstrip() {
         __str_u8_tmap "$1" __sls_t
         __sls_r=${__sls_t##$__sls_p}
         __str_u8_take "$1" "$((${#__sls_t} - ${#__sls_r}))" __sls_h __sls_r
-        shlibs.retvar "$3" "$__sls_r"
+        shell.retvar "$3" "$__sls_r"
         return
     fi
-    shlibs.retvar "$3" "${1##$2}"
+    shell.retvar "$3" "${1##$2}"
 }

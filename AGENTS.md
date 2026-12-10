@@ -8,7 +8,7 @@ avoid forking a subshell on hot paths.
 
 **All code under `lib/` follows `GUIDE.md`.** Read it before writing or changing a module. Where this
 file is more specific (file naming, bash versions, settings, testing), follow both. In particular, use
-the existing shlibs functions (`shlibs.retvar`, `shlibs.isvarname`, `str.*`, `data.map.*` ...) rather than
+the existing shlibs functions (`shell.retvar`, `shlibs.isvarname`, `str.*`, `data.map.*` ...) rather than
 re-implementing them in a module; add a missing function to its library instead of writing a private one.
 
 ## Supported shells
@@ -107,7 +107,7 @@ change, and update it in the same change. This file only holds what applies to e
 | io | how bytes move: descriptors the shell picks (`io.fd.open VAR r\|w FILE`, `close`, `ready`: would a read block), reads that never read ahead (`io.fd.read`, `io.fd.copy`), a copy to the end (`io.fd.copyall`) and the chunk loop `io.each` | `lib/io/DESIGN.md`, `lib/io/fd/DESIGN.md` |
 | pathlist | colon-separated directory lists in a variable (`PATH`, `MANPATH`) | `lib/fs/pathlist/DESIGN.md` |
 | docopt | docopt argument parsing and the `cmd` command | `lib/docopt/DESIGN.md` |
-| shlibs | loader, import, `retvar`, `compat` and other core functions; `shlibs.export` (`shlibs export SOURCE SHELL FILE`): a module or script with every file it needs in one standalone script, loaded by lib/shlibs/_bundle | `lib/shlibs/DESIGN.md` |
+| shlibs | loader, import, `compat` and other core functions; `shlibs.export` (`shlibs export SOURCE SHELL FILE`): a module or script with every file it needs in one standalone script, loaded by lib/shlibs/_bundle | `lib/shlibs/DESIGN.md` |
 | log | leveled messages (`log.error` `warn` `info` `debug` `trace`; `shlibs.log` is `log.debug`) to loggers, each an instance of a registered type (`log.console`, `log.file`, `log.fd`; `log.register LABEL FUNCTION` adds more), all configured by `SHLIBS_LOG`: per-logger levels and `library=level` / `function=level` rules, `@NAME=LABEL[:ARG]` sections (`SHLIBS_LOG="warn net.tls=debug @t=file:/tmp/t.log trace"`); timestamps by the `log.timestamp` setting (default `$SHLIBS_LOG_TIMESTAMP`, a `time.stamp` format; empty: none); `log.loggers`, `target`, `config`, `add`, `remove`, `configure`, `types` read and change it | `lib/log/DESIGN.md` |
 | env, sys | environment variables, .env files, shell, session and user; which machine | `lib/env/DESIGN.md`, `lib/sys/DESIGN.md` |
 | shell | facts about the shell, and shell behaviour a function changes and puts back: `shell.parent` (the shell that started this process), `shell.option.enable` / `disable` OPT..., `shell.option.names` (the options this shell has), `shell.option.state` (their states), `shell.option.done` | `lib/shell/DESIGN.md`, `lib/shell/option/DESIGN.md` |
@@ -189,7 +189,7 @@ shlibs.import array path str.trim     # a whole library, or one module
   (about 750 us) while an output variable costs a few microseconds. To format text into a
   variable, use `shlibs.printf OUTVAR FORMAT ARG...`, never `v=$(printf ...)`: it is `printf -v` in
   bash and zsh and a fork-free printf in sh (see lib/shlibs/DESIGN.md).
-- **Call other modules by their public names** (`data.map.get`, `str.trim`, `shlibs.retvar`), never by
+- **Call other modules by their public names** (`data.map.get`, `str.trim`, `shell.retvar`), never by
   their functions (`__data_map_get`), and import each module a file calls at the top of that file: an
   alias expands only in code read after it exists, so the import must come before the functions
   that use it. Call a `__lib_func` directly only where there is no alias to use: internal helpers

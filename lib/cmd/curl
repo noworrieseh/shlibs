@@ -271,7 +271,7 @@ __cmd_curl_check_urlencode() {
 }
 __cmd_curl_readable() { # FILE MSGVAR
     if [ -f "$1" ] && [ -r "$1" ]; then return 0; fi
-    [ -z "$2" ] || shlibs.retvar "$2" "error encountered when reading a file: $1"
+    [ -z "$2" ] || shell.retvar "$2" "error encountered when reading a file: $1"
     return 3
 }
 

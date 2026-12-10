@@ -79,5 +79,5 @@ __math_round() {
             __mr_r=$__mr_s$__mr_t$__mr_c
         fi
     fi
-    shlibs.retvar "$3" "$__mr_r"
+    shell.retvar "$3" "$__mr_r"
 }

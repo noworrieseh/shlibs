@@ -19,5 +19,5 @@ __str_repeat() {
         __srp_n=$((__srp_n / 2))
         [ "$__srp_n" -gt 0 ] && __srp_d=$__srp_d$__srp_d
     done
-    shlibs.retvar "$3" "$__srp_out"
+    shell.retvar "$3" "$__srp_out"
 }

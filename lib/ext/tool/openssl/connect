@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar shlibs.isvarname ext.tool.openssl.args
+shlibs.import shell.retvar shlibs.isvarname ext.tool.openssl.args
 
 # ext.tool.openssl.connect OUTVAR [-k] [-C CAFILE] [-x PROXY] HOST PORT   OUTVAR gets the command that opens a kept TLS connection to
 # HOST:PORT, as words each in single quotes (`eval "set -- $OUTVAR"` gives them back; the first is `openssl`), for a lib
@@ -20,5 +20,5 @@ __ext_tool_openssl_connect() {
     __ext_tool_openssl_args connect "$@"
     __eoc_rc=$?
     [ "$__eoc_rc" = 0 ] || { eval "$__eoc_v="; return "$__eoc_rc"; }
-    shlibs.retvar "$__eoc_v" "openssl 's_client'$__ext_tool_openssl_a"
+    shell.retvar "$__eoc_v" "openssl 's_client'$__ext_tool_openssl_a"
 }

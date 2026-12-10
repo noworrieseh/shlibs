@@ -9,7 +9,7 @@ __data_float_ieee_scale2() {
         __dfsc_cur=$__dfsc_next
         __dfsc_i=$((__dfsc_i + 1))
     done
-    shlibs.retvar "$3" "$__dfsc_cur"
+    shell.retvar "$3" "$__dfsc_cur"
 }
 
 __data_float_ieee_encode() {
@@ -26,14 +26,14 @@ __data_float_ieee_encode() {
     esac
     case ${__dfi_x#[+-]} in
         nan)
-            if [ $__dfi_width -eq 32 ]; then shlibs.retvar "$3" 7fc00000; else shlibs.retvar "$3" 7ff8000000000000; fi
+            if [ $__dfi_width -eq 32 ]; then shell.retvar "$3" 7fc00000; else shell.retvar "$3" 7ff8000000000000; fi
             return 0
             ;;
         inf)
             if [ $__dfi_width -eq 32 ]; then
-                [ "$__dfi_sign" = - ] && shlibs.retvar "$3" ff800000 || shlibs.retvar "$3" 7f800000
+                [ "$__dfi_sign" = - ] && shell.retvar "$3" ff800000 || shell.retvar "$3" 7f800000
             else
-                [ "$__dfi_sign" = - ] && shlibs.retvar "$3" fff0000000000000 || shlibs.retvar "$3" 7ff0000000000000
+                [ "$__dfi_sign" = - ] && shell.retvar "$3" fff0000000000000 || shell.retvar "$3" 7ff0000000000000
             fi
             return 0
             ;;
@@ -41,9 +41,9 @@ __data_float_ieee_encode() {
     __data_float_parts "$__dfi_x" __dfi_sign __dfi_d __dfi_e || return 2
     if [ "$__dfi_d" = 0 ]; then
         if [ $__dfi_width -eq 32 ]; then
-            [ "$__dfi_sign" = - ] && shlibs.retvar "$3" 80000000 || shlibs.retvar "$3" 00000000
+            [ "$__dfi_sign" = - ] && shell.retvar "$3" 80000000 || shell.retvar "$3" 00000000
         else
-            [ "$__dfi_sign" = - ] && shlibs.retvar "$3" 8000000000000000 || shlibs.retvar "$3" 0000000000000000
+            [ "$__dfi_sign" = - ] && shell.retvar "$3" 8000000000000000 || shell.retvar "$3" 0000000000000000
         fi
         return 0
     fi
@@ -73,9 +73,9 @@ __data_float_ieee_encode() {
     fi
     if [ $__dfi_exp -gt $__dfi_emax ]; then
         if [ $__dfi_width -eq 32 ]; then
-            [ "$__dfi_sign" = - ] && shlibs.retvar "$3" ff800000 || shlibs.retvar "$3" 7f800000
+            [ "$__dfi_sign" = - ] && shell.retvar "$3" ff800000 || shell.retvar "$3" 7f800000
         else
-            [ "$__dfi_sign" = - ] && shlibs.retvar "$3" fff0000000000000 || shlibs.retvar "$3" 7ff0000000000000
+            [ "$__dfi_sign" = - ] && shell.retvar "$3" fff0000000000000 || shell.retvar "$3" 7ff0000000000000
         fi
         return 0
     fi
@@ -109,9 +109,9 @@ __data_float_ieee_encode() {
             __dfi_exp=$((__dfi_exp + 1))
             [ $__dfi_exp -gt $__dfi_emax ] && {
                 if [ $__dfi_width -eq 32 ]; then
-                    [ "$__dfi_sign" = - ] && shlibs.retvar "$3" ff800000 || shlibs.retvar "$3" 7f800000
+                    [ "$__dfi_sign" = - ] && shell.retvar "$3" ff800000 || shell.retvar "$3" 7f800000
                 else
-                    [ "$__dfi_sign" = - ] && shlibs.retvar "$3" fff0000000000000 || shlibs.retvar "$3" 7ff0000000000000
+                    [ "$__dfi_sign" = - ] && shell.retvar "$3" fff0000000000000 || shell.retvar "$3" 7ff0000000000000
                 fi
                 return 0
             }
@@ -157,15 +157,15 @@ __data_float_ieee_decode() {
     fi
     if [ $__dfi_expfield -eq $__dfi_maxexp ]; then
         if [ $__dfi_mant -eq 0 ]; then
-            [ $__dfi_sign -eq 1 ] && shlibs.retvar "$3" -inf || shlibs.retvar "$3" inf
+            [ $__dfi_sign -eq 1 ] && shell.retvar "$3" -inf || shell.retvar "$3" inf
         else
-            shlibs.retvar "$3" nan
+            shell.retvar "$3" nan
         fi
         return 0
     fi
     if [ $__dfi_expfield -eq 0 ]; then
         if [ $__dfi_mant -eq 0 ]; then
-            [ $__dfi_sign -eq 1 ] && shlibs.retvar "$3" -0 || shlibs.retvar "$3" 0
+            [ $__dfi_sign -eq 1 ] && shell.retvar "$3" -0 || shell.retvar "$3" 0
             return 0
         fi
         __dfi_sig=$__dfi_mant

@@ -8,5 +8,5 @@ __time_seconds() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
     time.now __time_seconds_now
     __time_seconds_v=$((__time_seconds_now / 1000000))
-    shlibs.retvar "$1" "$__time_seconds_v"
+    shell.retvar "$1" "$__time_seconds_v"
 }

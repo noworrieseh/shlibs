@@ -15,5 +15,5 @@ __m_roundsig() {
     __m_dec_parse "$1" __mrs_s __mrs_d __mrs_e || return 2
     __m_dec_round "$__mrs_s" "$__mrs_d" "$__mrs_e" $((${#__mrs_d} + __mrs_e - $2)) half_even 0 __mrs_s __mrs_d __mrs_e
     __m_dec_fmt "$__mrs_s" "$__mrs_d" "$__mrs_e" __mrs_s
-    shlibs.retvar "$3" "$__mrs_s"
+    shell.retvar "$3" "$__mrs_s"
 }

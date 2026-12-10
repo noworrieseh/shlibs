@@ -10,5 +10,5 @@ __sys_hostname() {
     if [ -z "${__sys_hostname_ksh-}" ]; then
         __sys_hostname_uname __sys_hostname_ksh || return 1
     fi
-    shlibs.retvar "$1" "$__sys_hostname_ksh"
+    shell.retvar "$1" "$__sys_hostname_ksh"
 }

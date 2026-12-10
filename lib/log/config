@@ -6,7 +6,7 @@
 # included, and neither is SHLIBS_DEBUG's effect.  Status 0; 1 for an unknown logger; 2 for a bad
 # OUTVAR or a wrong argument count.
 
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 shlibs.import log._config
 
 __log_config() {
@@ -15,5 +15,5 @@ __log_config() {
     local __log_gi __log_gx
     __log_find "$1" __log_gi || return 1
     eval "__log_gx=\$__log_ent$__log_gi"
-    shlibs.retvar "${2-}" "$__log_gx"
+    shell.retvar "${2-}" "$__log_gx"
 }

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
 shlibs.import ext.tool.sed.avail ext.tool.sed.groups
 shlibs.import ext.tool.perl.avail ext.tool.perl.groups
 shlibs.import ext.tool.python3.avail ext.tool.python3.groups
@@ -26,7 +26,7 @@ __ext_text_groups() {
     __ext_try groups "$__etg_tools" "$1" "$2" __etg_o
     __etg_rc=$?
     case $__etg_rc in
-        0) shlibs.retvar "${3:-}" "$__etg_o"; return ;;
+        0) shell.retvar "${3:-}" "$__etg_o"; return ;;
         3) __etg_rc=1 ;;
         1) __etg_rc=3 ;;
     esac

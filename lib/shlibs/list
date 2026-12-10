@@ -30,7 +30,7 @@ __shlibs_list() {
         done
     done
     if [ -n "${1-}" ]; then
-        shlibs.retvar "$1" "${__sl_t%"$__sl_nl"}"
+        shell.retvar "$1" "${__sl_t%"$__sl_nl"}"
     else
         printf '%s' "$__sl_t"
     fi

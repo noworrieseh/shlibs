@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.perl.read FILE OFFSET LIMIT COUNT [OUTVAR]   the same as ext.tool.dd.read with perl: one sysread of at most
 # COUNT bytes (one read(2), so nothing past them is taken from a pipe or socket) from standard input, or
@@ -21,7 +21,7 @@ __ext_tool_perl_read() {
         $b = substr($b, 0, $l) if length $l;
         print join(" ", unpack("C*", $b)), "\n";
     ' -- "$1" "$2" "$3" "$4" 2>/dev/null); then
-        shlibs.retvar "$__epr_o" "$__epr_s"
+        shell.retvar "$__epr_o" "$__epr_s"
     else
         [ -z "$__epr_o" ] || eval "$__epr_o="
         return 1

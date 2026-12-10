@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.getconf.cpus OUTVAR   OUTVAR gets `getconf _NPROCESSORS_ONLN`.  getconf does not honour CPU affinity (nproc does).
 #
@@ -12,5 +12,5 @@ __ext_tool_getconf_cpus() {
     command -v getconf >/dev/null 2>&1 || { eval "$1="; return 1; }
     __egc_v=$(getconf _NPROCESSORS_ONLN 2>/dev/null)
     case $__egc_v in ''|0|*[!0123456789]*) eval "$1="; return 1 ;; esac
-    shlibs.retvar "$1" "$__egc_v"
+    shell.retvar "$1" "$__egc_v"
 }

@@ -12,9 +12,9 @@ __version_prerelease() {
     local __vpb_v
     __version_split "$1" "" __vpb_v || return 2
     if [ -n "$__vpb_v" ]; then
-        shlibs.retvar "$2" "$__vpb_v"
+        shell.retvar "$2" "$__vpb_v"
         return 0
     fi
-    [ -z "$2" ] || shlibs.retvar "$2" ""
+    [ -z "$2" ] || shell.retvar "$2" ""
     return 1
 }

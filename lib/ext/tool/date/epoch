@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+shlibs.import str.isdigit shell.retvar shlibs.isvarname
 
 # ext.tool.date.epoch YEAR MONTH DAY HOUR MINUTE SECOND [OUTVAR]   local epoch seconds for those fields,
 # from the external date command, in OUTVAR or printed.  Every field is a non-negative whole number
@@ -32,7 +32,7 @@ __ext_tool_date_epoch() {
     __ede_x="$__ede_y-$__ede_m-$__ede_d $__ede_h:$__ede_i:$__ede_s"
     if __ede_v=$(date -d "$__ede_x" +%s 2>/dev/null ||
             date -j -f '%Y-%m-%d %H:%M:%S' "$__ede_x" +%s 2>/dev/null) && str.isdigit "${__ede_v#-}"; then
-        shlibs.retvar "$__ede_o" "$__ede_v"
+        shell.retvar "$__ede_o" "$__ede_v"
     else
         [ -z "$__ede_o" ] || eval "$__ede_o="
         return 1

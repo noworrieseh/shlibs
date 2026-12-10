@@ -11,10 +11,10 @@ __str_index() {
         *"$2"*)
             __str_index_p=${1%%"$2"*}
             __str_u8_len "$__str_index_p" __str_index_n
-            shlibs.retvar "$3" "$__str_index_n"
+            shell.retvar "$3" "$__str_index_n"
             ;;
         *)
-            shlibs.retvar "$3" '' || return 2
+            shell.retvar "$3" '' || return 2
             return 1
             ;;
     esac

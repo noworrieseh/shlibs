@@ -24,9 +24,9 @@ __fs_file_statfield() {
     zstat -L -A __fsf_v "+$1" -- "$2" 2>/dev/null || return 1
     data.array.get __fsf_v 0 __fsf_v0 || return 1
     if [[ "$1" == mode ]]; then
-        shlibs.retvar "$3" "$(( [##8] __fsf_v0 & 8#7777 ))"
+        shell.retvar "$3" "$(( [##8] __fsf_v0 & 8#7777 ))"
     else
-        shlibs.retvar "$3" "$__fsf_v0"
+        shell.retvar "$3" "$__fsf_v0"
     fi
 }
 

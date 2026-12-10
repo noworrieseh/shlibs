@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shlibs.retvar
+shlibs.import shlibs.isvarname shell.retvar
 
 # ext.tool.gnustat.file_info [-L] FILE OUTVAR   OUTVAR gets every field of FILE from one GNU stat process, as one line
 # of sixteen words: type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks
@@ -17,9 +17,9 @@ __ext_tool_gnustat_file_info() {
     fi
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
-    ext.tool.gnustat.avail || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    ext.tool.gnustat.avail || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
     __egl_o=$(command stat $__egl_l -c '%f %s %X %Y %Z %W %u %g %U %G %h %i %d %o %b' -- "$1" 2>/dev/null) || __egl_o=
-    [ -n "$__egl_o" ] || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 3; }
+    [ -n "$__egl_o" ] || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 3; }
     read -r __egl_1 __egl_2 __egl_3 __egl_4 __egl_5 __egl_6 __egl_7 __egl_8 __egl_9 __egl_10 __egl_11 __egl_12 __egl_13 __egl_14 __egl_15 <<__EXT_GNUSTAT_STATALL_EOF__
 $__egl_o
 __EXT_GNUSTAT_STATALL_EOF__
@@ -30,5 +30,5 @@ __EXT_GNUSTAT_STATALL_EOF__
     esac
     __egl_p=$(( (__egl_m >> 9) & 7 ))$(( (__egl_m >> 6) & 7 ))$(( (__egl_m >> 3) & 7 ))$(( __egl_m & 7 ))
     case $__egl_6 in ''|-) __egl_6=0 ;; esac
-    shlibs.retvar "${2:-}" "$__egl_t $__egl_p $__egl_2 $__egl_3 $__egl_4 $__egl_5 $__egl_6 $__egl_7 $__egl_8 $__egl_9 $__egl_10 $__egl_11 $__egl_12 $__egl_13 $__egl_14 $__egl_15"
+    shell.retvar "${2:-}" "$__egl_t $__egl_p $__egl_2 $__egl_3 $__egl_4 $__egl_5 $__egl_6 $__egl_7 $__egl_8 $__egl_9 $__egl_10 $__egl_11 $__egl_12 $__egl_13 $__egl_14 $__egl_15"
 }

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.python3.read FILE OFFSET LIMIT COUNT [OUTVAR]   the same as ext.tool.dd.read with python3: one os.read of
 # at most COUNT bytes (one read(2)) from standard input, or from FILE starting at byte OFFSET, keeping
@@ -25,7 +25,7 @@ if l:
     b = b[:int(l)]
 print(" ".join(map(str, b)))
 ' "$1" "$2" "$3" "$4" 2>/dev/null); then
-        shlibs.retvar "$__ep3r_o" "$__ep3r_s"
+        shell.retvar "$__ep3r_o" "$__ep3r_s"
     else
         [ -z "$__ep3r_o" ] || eval "$__ep3r_o="
         return 1

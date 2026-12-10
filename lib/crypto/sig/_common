@@ -53,7 +53,7 @@ __crypto_sig_sh_compile() {
       __csc_out="$__csc_out$__csc_lhs=\$(( $__csc_rhs ));"
     fi
   done
-  shlibs.retvar "$2" "$__csc_out"
+  shell.retvar "$2" "$__csc_out"
 }
 
 # __crypto_sig_sh_list ARRAY N OUTVAR   N limbs of ARRAY as a space separated list (missing limbs 0).
@@ -64,7 +64,7 @@ __crypto_sig_sh_list() {
     __csl_s="${__csl_s:+$__csl_s }$__csl_v"
     __csl_i=$((__csl_i + 1))
   done
-  shlibs.retvar "$3" "$__csl_s"
+  shell.retvar "$3" "$__csl_s"
 }
 
 # __crypto_sig_sh_declnames PREFIXES N OUTVAR   a "local NAME0 NAME1 ..." command for the caller to
@@ -78,7 +78,7 @@ __crypto_sig_sh_declnames() {
       __csd_i=$((__csd_i + 1))
     done
   done
-  shlibs.retvar "$3" "local$__csd_names"
+  shell.retvar "$3" "local$__csd_names"
 }
 
 # __crypto_sig_sh_scalar_list PREFIX N OUTVAR   PREFIX0.. as a space separated list.
@@ -89,7 +89,7 @@ __crypto_sig_sh_scalar_list() {
     __csl_s="${__csl_s:+$__csl_s }$__csl_v"
     __csl_i=$((__csl_i + 1))
   done
-  shlibs.retvar "$3" "$__csl_s"
+  shell.retvar "$3" "$__csl_s"
 }
 
 # ---------------------------------------------------------------------------
@@ -280,7 +280,7 @@ __crypto_sig_ff_op() {
   str.replaceall __cfo_s F "${4:-}" || :
   str.replaceall __cfo_s G "${5:-}" || :
   __cfo_e="$__cfo_e$__cfo_s"
-  shlibs.retvar "$1" "$__cfo_e"
+  shell.retvar "$1" "$__cfo_e"
 }
 
 # __crypto_sig_ff_lin VAR MOD N B H EXPR K   append  H = EXPR + K*MOD, carried.  EXPR is written for
@@ -312,7 +312,7 @@ __crypto_sig_ff_lin() {
   done
   __crypto_sig_sh_compile "$__cfl_instr" __cfl_stmts || return 2
   __cfl_e="$__cfl_e$__cfl_stmts"
-  shlibs.retvar "$1" "$__cfl_e"
+  shell.retvar "$1" "$__cfl_e"
 }
 
 # __crypto_sig_ff_zt VAR MULTEMPLATE MOD N SRC ONE TMP   append _zt = (SRC is 0 mod MOD).
@@ -329,7 +329,7 @@ __crypto_sig_ff_zt() {
     __cfz_i=$((__cfz_i + 1))
   done
   __cfz_e="$__cfz_e""_zt=\$(( (${__cfz_a#|})==0 || (${__cfz_b#&&}) ));"
-  shlibs.retvar "$1" "$__cfz_e"
+  shell.retvar "$1" "$__cfz_e"
 }
 
 # __crypto_sig_ff_r2 MOD N B SQR_EXPR MUL_EXPR ACC BASE OUT_RM
@@ -441,7 +441,7 @@ __crypto_sig_bn_compare() { # A B OUT
     elif [ "$__bc_av" -lt "$__bc_bv" ]; then __bc_cmp=-1; fi
     __bc_i=$((__bc_i - 1))
   done
-  shlibs.retvar "$__bc_out" "$__bc_cmp"
+  shell.retvar "$__bc_out" "$__bc_cmp"
 }
 
 __crypto_sig_bn_pow_public() { # BASE EXP_BYTES MOD OUT_BYTES   (BASE, MOD: 26-bit limbs; MOD odd)

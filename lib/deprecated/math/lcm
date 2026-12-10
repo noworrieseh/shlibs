@@ -16,9 +16,9 @@ __math_lcm() {
     __ml_b=${__ml_b#"${__ml_b%%[!0]*}"}
     [ -n "$__ml_a" ] || __ml_a=0
     [ -n "$__ml_b" ] || __ml_b=0
-    [ "$__ml_a" -ne 0 ] && [ "$__ml_b" -ne 0 ] || { shlibs.retvar "$3" 0; return 0; }
+    [ "$__ml_a" -ne 0 ] && [ "$__ml_b" -ne 0 ] || { shell.retvar "$3" 0; return 0; }
     math.gcd "$__ml_a" "$__ml_b" __ml_g || return 1
     __ml_a=$((__ml_a / __ml_g))
     [ "$__ml_a" -le $((900000000000000000 / __ml_b)) ] || return 1
-    shlibs.retvar "$3" "$((__ml_a * __ml_b))"
+    shell.retvar "$3" "$((__ml_a * __ml_b))"
 }

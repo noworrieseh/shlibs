@@ -149,7 +149,7 @@ __net_tls_extengine() {
         shlibs.isvarname "$__net_tls_ext_err" || return 2
     fi
     if ! ext.tls.avail; then
-        [ -z "$__net_tls_ext_err" ] || shlibs.retvar "$__net_tls_ext_err" 'the ext TLS engine is required for https'
+        [ -z "$__net_tls_ext_err" ] || shell.retvar "$__net_tls_ext_err" 'the ext TLS engine is required for https'
         return 1
     fi
     __net_tls_ext_host=$1
@@ -183,6 +183,6 @@ __net_tls_extengine() {
     fi
     ext.fs.remove "$__net_tls_ext_ef" ${__net_tls_ext_sf:+"$__net_tls_ext_sf"}
     [ "$__net_tls_ext_rc" != 0 ] || return 0
-    [ -z "$__net_tls_ext_err" ] || shlibs.retvar "$__net_tls_ext_err" "$__net_tls_ext_msg"
+    [ -z "$__net_tls_ext_err" ] || shell.retvar "$__net_tls_ext_err" "$__net_tls_ext_msg"
     return 1
 }

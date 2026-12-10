@@ -18,5 +18,5 @@ __fs_path_stem() {
     fi
     set -- "$__ps_b" "$2"
     unset __ps_b __ps_e
-    shlibs.retvar "$2" "$1"
+    shell.retvar "$2" "$1"
 }

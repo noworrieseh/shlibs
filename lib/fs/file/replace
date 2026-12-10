@@ -26,7 +26,7 @@ __fs_file_replace() {
             *)      break ;;
         esac
     done
-    [ -z "$4" ] || shlibs.retvar "$4" "$__frp_n"
+    [ -z "$4" ] || shell.retvar "$4" "$__frp_n"
     if [ "$__frp_n" = 0 ]; then unset __frp_s __frp_o __frp_n; return 1; fi
     set -- "$1" "$__frp_o$__frp_s"
     unset __frp_s __frp_o __frp_n

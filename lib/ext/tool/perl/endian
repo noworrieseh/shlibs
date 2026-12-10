@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.perl.endian [OUTVAR]   little or big, from perl's unpack of the bytes 1 and 0 as a native 16-bit number.
 # Status 0; 1 when perl is missing or fails (OUTVAR is then empty); 2 for more than one argument.
@@ -9,7 +9,7 @@ __ext_tool_perl_endian() {
     local __epn_s
     if __epn_s=$(perl -e 'print unpack("S", pack("C2", 1, 0)) == 1 ? "little" : "big"' 2>/dev/null); then
         case $__epn_s in
-            little|big) shlibs.retvar "${1:-}" "$__epn_s"; return ;;
+            little|big) shell.retvar "${1:-}" "$__epn_s"; return ;;
         esac
     fi
     [ -z "${1:-}" ] || eval "$1="

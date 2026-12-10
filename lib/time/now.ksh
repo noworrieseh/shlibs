@@ -11,5 +11,5 @@ __time_now() {
     __tn_t=$(printf '%(%s %N)T' now)
     __tn_n=${__tn_t#* }
     while [ "${#__tn_n}" -lt 9 ]; do __tn_n=0$__tn_n; done
-    shlibs.retvar "$1" "${__tn_t% *}${__tn_n%???}"
+    shell.retvar "$1" "${__tn_t% *}${__tn_n%???}"
 }

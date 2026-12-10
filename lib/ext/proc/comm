@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
 shlibs.import ext.tool.ps.avail ext.tool.ps.comm
 shlibs.import ext.tool.procfs.avail ext.tool.procfs.comm
 
@@ -22,7 +22,7 @@ __ext_proc_comm() {
     __ext_try comm "$__epm_tools" "$1" __epm_o
     __epm_rc=$?
     case $__epm_rc in
-        0) shlibs.retvar "${2:-}" "$__epm_o"; return ;;
+        0) shell.retvar "${2:-}" "$__epm_o"; return ;;
         3) __epm_rc=1 ;;
         1) __epm_rc=3 ;;
     esac

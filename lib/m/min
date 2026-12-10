@@ -17,5 +17,5 @@ __m_min() {
         if [ "$__mmi_c" -lt 0 ]; then __mmi_s=$__mmi_s2 __mmi_d=$__mmi_d2 __mmi_e=$__mmi_e2 __mmi_r=$__mmi_v; fi
         __mmi_i=$((__mmi_i + 1))
     done
-    shlibs.retvar "$__mmi_o" "$__mmi_r"
+    shell.retvar "$__mmi_o" "$__mmi_r"
 }

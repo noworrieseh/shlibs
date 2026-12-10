@@ -21,8 +21,8 @@ __docopt_validation_checkall() {
         docopt.validation.check "$__dva_spec" "$__dva_args" "$__dva_key" __dva_msg
         __dva_rc=$?
         if [ "$__dva_rc" -ne 0 ]; then
-            shlibs.retvar "$__dva_keyvar" "$__dva_key"
-            [ -z "$__dva_msgvar" ] || shlibs.retvar "$__dva_msgvar" "$__dva_msg"
+            shell.retvar "$__dva_keyvar" "$__dva_key"
+            [ -z "$__dva_msgvar" ] || shell.retvar "$__dva_msgvar" "$__dva_msg"
             return "$__dva_rc"
         fi
         __dva_i=$((__dva_i + 1))

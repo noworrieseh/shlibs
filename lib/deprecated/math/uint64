@@ -35,5 +35,5 @@ __math_uint64() {
             __mu_v=$__mu_q$((__mu_v - __mu_q * 10))
         fi
     fi
-    shlibs.retvar "$2" "$__mu_v"
+    shell.retvar "$2" "$__mu_v"
 }

@@ -388,7 +388,7 @@ an `eval` 5 to 15 us. So a call's cost is the number of commands it runs (measur
 | piece | us |
 |---|---:|
 | an empty function call / one `eval "x=1"` | 6 / 6 |
-| `shlibs.isvarname r` / `shlibs.retvar r 5` | 11 / 16 |
+| `shlibs.isvarname r` / `shell.retvar r 5` | 11 / 16 |
 | `__m_dec_parse 1.5` (one decimal through the general parser) | 33 |
 | `__m_dec_add` of two parsed small decimals (align, add, trim) | 107 |
 | `__m_dec_fmt` | 44 |
@@ -408,7 +408,7 @@ tried first, and anything else falls through to the general code unchanged:
   PLACES 0 to 17. The helpers return their results in fixed names that the caller declares
   `local` (`__m_x __m_y __m_f`, `__m_r`, `__m_p`): dynamic scoping instead of `eval`, which saves an
   `eval` per result. The names are a contract inside lib/m only. The fast path also leaves the
-  OUTVAR check to `shlibs.retvar`, which refuses a bad name and stores nothing, instead of checking
+  OUTVAR check to `shell.retvar`, which refuses a bad name and stores nothing, instead of checking
   it twice.
 - **Fixed-width integers.** `__m_fix_arith` handles two plain literals of up to 18 characters with
   one `case` for the type and one `$(( ))`. Up to 32 bits the exact result is fitted to the type
@@ -448,7 +448,7 @@ on. They cover operands on both sides of every limit.
 | `m.float.add f64` on bits | 620 | 560 to 600 | 580 |
 | `m.add 1e40 1` (general path) | 412 | 462 | 450 |
 
-The rest of `m.add`'s 108 us is the two helper calls, `shlibs.retvar`, and the argument tests that
+The rest of `m.add`'s 108 us is the two helper calls, `shell.retvar`, and the argument tests that
 pick the path. Writing each function's arithmetic inline would get it to about 60 us, but the same
 dozen lines would then appear in add, sub, mul and cmp, so that was not done.
 `m.float.add` is about 200 us of input (`__m_flt_in` twice), 90 of rounding, 75 of output and the

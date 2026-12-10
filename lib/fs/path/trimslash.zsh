@@ -7,5 +7,5 @@ __fs_path_trimslash() {
     local __p="$1"
     [[ "$__p" != "/" ]] && __p="${__p%%(/##)}"
     [[ -z "$__p" && "$1" == /* ]] && __p="/"
-    shlibs.retvar "$2" "$__p"
+    shell.retvar "$2" "$__p"
 }

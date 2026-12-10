@@ -10,8 +10,8 @@ __data_array_randelement() {
     local -a __data_array_rand_a
     eval "__data_array_rand_a=(\"\${(@)$1}\")"
     if (( ${#__data_array_rand_a} == 0 )); then
-        [[ -n $2 ]] && shlibs.retvar "$2" ""
+        [[ -n $2 ]] && shell.retvar "$2" ""
         return 1
     fi
-    shlibs.retvar "$2" "${__data_array_rand_a[RANDOM % ${#__data_array_rand_a} + 1]}"
+    shell.retvar "$2" "${__data_array_rand_a[RANDOM % ${#__data_array_rand_a} + 1]}"
 }

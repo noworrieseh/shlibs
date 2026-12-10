@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.python3.readlink [-f] PATH OUTVAR   OUTVAR gets where a symbolic link points (`readlink --`), or with -f the full path with every link followed
 # (`readlink -f`) from os.path.realpath.  The topic function has checked the arguments.
@@ -27,7 +27,7 @@ else:
     if not r: sys.exit(3)
     sys.stdout.write(r + ".")' "$__epl_f" "$1" 2>/dev/null)
     case $? in
-        0) shlibs.retvar "$2" "${__epl_v%.}" raw ;;
+        0) shell.retvar "$2" "${__epl_v%.}" raw ;;
         3) eval "$2="; return 3 ;;
         *) eval "$2="; return 1 ;;
     esac

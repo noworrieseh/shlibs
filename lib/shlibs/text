@@ -35,5 +35,5 @@ __shlibs_text() {
             __st_t=$__st_t$__st_l$__st_nl
         done < "$__st_f"
     fi
-    shlibs.retvar "${2-}" "$__st_t" 1
+    shell.retvar "${2-}" "$__st_t" 1
 }

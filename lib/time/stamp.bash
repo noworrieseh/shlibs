@@ -41,5 +41,5 @@ __time_stamp() {
             __ts_v=$__ts_v$__ts_r
             ;;
     esac
-    shlibs.retvar "${2-}" "$__ts_v"
+    shell.retvar "${2-}" "$__ts_v"
 }

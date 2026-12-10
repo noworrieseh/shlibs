@@ -34,7 +34,7 @@ __time_format_impl() {
         return
     fi
     __tf_v=$(printf "%($2)T." "$__tf_a") || return 1
-    shlibs.retvar "$3" "${__tf_v%.}"
+    shell.retvar "$3" "${__tf_v%.}"
 }
 
 __time_format() {

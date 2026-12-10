@@ -13,7 +13,7 @@ __ext_tool_date_now_millis() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
     local __ednm_v
     if __ednm_v=$(date +%s%N 2>/dev/null) && str.isdigit "$__ednm_v" && [ "${#__ednm_v}" -ge 19 ]; then
-        shlibs.retvar "$1" "${__ednm_v%??????}"
+        shell.retvar "$1" "${__ednm_v%??????}"
     else
         [ -z "$1" ] || eval "$1="
         return 1

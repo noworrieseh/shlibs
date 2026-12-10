@@ -15,11 +15,11 @@ __str_truncate() {
     str.isint "$2" __str_truncate_w || return 2
     [ "$__str_truncate_w" -ge 0 ] || return 2
     if [ "${#1}" -le "$__str_truncate_w" ]; then
-        shlibs.retvar "$4" "$1"
+        shell.retvar "$4" "$1"
         return
     fi
     __str_truncate_k=$((__str_truncate_w - ${#3}))
     [ "$__str_truncate_k" -ge 0 ] || return 2
     str.sub "$1" 0 "$__str_truncate_k" __str_truncate_r
-    shlibs.retvar "$4" "$__str_truncate_r$3"
+    shell.retvar "$4" "$__str_truncate_r$3"
 }

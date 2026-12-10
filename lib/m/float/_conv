@@ -28,5 +28,5 @@ __m_flt_conv() {
             esac
             ;;
     esac
-    shlibs.retvar "$2" "$__mfv_r"
+    shell.retvar "$2" "$__mfv_r"
 }

@@ -14,7 +14,7 @@ __net_tls_cabundle() {
         /opt/homebrew/etc/ca-certificates/cert.pem /usr/local/etc/openssl@3/cert.pem \
         /usr/local/etc/ca-certificates/cert.pem; do
         if [ -n "$__ntls_cb_f" ] && [ -f "$__ntls_cb_f" ] && [ -r "$__ntls_cb_f" ]; then
-            shlibs.retvar "$__ntls_cb_v" "$__ntls_cb_f"
+            shell.retvar "$__ntls_cb_v" "$__ntls_cb_f"
             set -- "$?"
             unset __ntls_cb_v __ntls_cb_f
             return "$1"

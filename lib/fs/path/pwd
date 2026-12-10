@@ -10,6 +10,6 @@ __fs_path_pwd() {
     else
         __fs_path_pwd_v=$(pwd)
     fi
-    shlibs.retvar "$1" "$__fs_path_pwd_v"
+    shell.retvar "$1" "$__fs_path_pwd_v"
     unset __fs_path_pwd_v
 }

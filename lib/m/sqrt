@@ -15,7 +15,7 @@ __m_sqrt() {
     __m_dec_parse "$1" __msq_s __msq_d __msq_e || return 2
     __m_dec_digits __msq_n || return 2
     [ "$__msq_s" != - ] || return 1
-    if [ "$__msq_d" = 0 ]; then shlibs.retvar "$2" 0; return 0; fi
+    if [ "$__msq_d" = 0 ]; then shell.retvar "$2" 0; return 0; fi
     __msq_k=$((2 * __msq_n + 2 - ${#__msq_d}))
     [ "$__msq_k" -ge 0 ] || __msq_k=0
     [ $(((__msq_e - __msq_k) % 2)) -eq 0 ] || __msq_k=$((__msq_k + 1))
@@ -26,5 +26,5 @@ __m_sqrt() {
     __m_dec_trim "$__msq_r" $(((__msq_e - __msq_k) / 2)) __msq_r __msq_e
     __m_dec_round "" "$__msq_r" "$__msq_e" $((${#__msq_r} + __msq_e - __msq_n)) half_even "$__msq_st" __msq_s __msq_d __msq_e
     __m_dec_fmt "$__msq_s" "$__msq_d" "$__msq_e" __msq_s
-    shlibs.retvar "$2" "$__msq_s"
+    shell.retvar "$2" "$__msq_s"
 }

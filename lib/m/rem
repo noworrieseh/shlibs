@@ -15,5 +15,5 @@ __m_rem() {
     __m_dec_parse "$2" __mre_s2 __mre_d2 __mre_e2 || return 2
     __m_dec_mod "$__mre_s1" "$__mre_d1" "$__mre_e1" "$__mre_s2" "$__mre_d2" "$__mre_e2" 0 __mre_s __mre_d __mre_e || return 1
     __m_dec_fmt "$__mre_s" "$__mre_d" "$__mre_e" __mre_s
-    shlibs.retvar "$3" "$__mre_s"
+    shell.retvar "$3" "$__mre_s"
 }

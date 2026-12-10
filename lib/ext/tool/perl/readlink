@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.perl.readlink [-f] PATH OUTVAR   OUTVAR gets where a symbolic link points (`readlink --`), or with -f the full path with every link followed
 # (`readlink -f`) from Cwd::realpath.  The topic function has checked the arguments.
@@ -20,7 +20,7 @@ __ext_tool_perl_readlink() {
         if ($f) { exit 4 unless -e $p; my $r = realpath($p); exit 4 unless defined $r; print $r, "."; exit 0 }
         my $r = readlink($p); exit 3 unless defined $r && length $r; print $r, "."; exit 0' -- "$__epl_f" "$1" 2>/dev/null)
     case $? in
-        0) shlibs.retvar "$2" "${__epl_v%.}" raw ;;
+        0) shell.retvar "$2" "${__epl_v%.}" raw ;;
         3) eval "$2="; return 3 ;;
         *) eval "$2="; return 1 ;;
     esac

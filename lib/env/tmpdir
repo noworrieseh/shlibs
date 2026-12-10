@@ -14,9 +14,9 @@ __env_tmpdir() {
         esac
     done
     if [ -n "$2" ] && [ -d "$2" ] && [ -w "$2" ]; then
-        shlibs.retvar "$1" "$2"
+        shell.retvar "$1" "$2"
         return
     fi
-    shlibs.retvar "$1" /tmp || return
+    shell.retvar "$1" /tmp || return
     [ -d /tmp ] && [ -w /tmp ]
 }

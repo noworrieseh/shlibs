@@ -67,7 +67,7 @@ __m_fix_bit() {
     [ "$__mfb_op" != bswap ] || __m_fix_unpattern "$__mfb_b" "$__mfb_s" "$__mfb_r" __mfb_r
     [ "$__mfb_b" -lt 64 ] || __m_fix_word __mfb_r
     case $__mfb_op in popcount|clz|ctz) ;; *) __m_fix_out "$__mfb_b" "$__mfb_s" "$__mfb_r" __mfb_r ;; esac
-    shlibs.retvar "$__mfb_o" "$__mfb_r"
+    shell.retvar "$__mfb_o" "$__mfb_r"
 }
 
 # __m_fix_popcount P OUT   the number of 1 bits in the 64-bit word P

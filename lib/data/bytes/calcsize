@@ -25,5 +25,5 @@ __data_bytes_calcsize() {
         __data_bytes_calcsize_t=$((__data_bytes_calcsize_t + __data_bytes_fmt_n * __data_bytes_fmt_size))
     done
     [ "$__data_bytes_calcsize_rc" -eq 1 ] || return 2
-    shlibs.retvar "$2" "$__data_bytes_calcsize_t"
+    shell.retvar "$2" "$__data_bytes_calcsize_t"
 }

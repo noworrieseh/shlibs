@@ -15,7 +15,7 @@ shlibs.import shlibs.exists   # loaded by the bootstrap: lib/log asks it
 shlibs.import shlibs.map
 shlibs.import shlibs.register
 shlibs.import shlibs.hasmodule
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar   # before bundled, text and other core helpers that store output variables
 shlibs.import shlibs.bundled   # after retvar; docopt.read asks it for files a bundle carries
 shlibs.import shlibs._aliases  # after bundled: the loader's fallback for names a library's _aliases table declares
 shlibs.import shlibs.text   # after bundled, retvar and exists: the text of a module or package by name

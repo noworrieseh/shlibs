@@ -12,7 +12,7 @@ __m_sum() {
     local __m_x __m_y __m_f __m_r __m_p
     if __m_dec_smallsum "$__msu_n" "$@"; then
         __m_dec_smallfmt "$__m_x" "$__m_f"
-        shlibs.retvar "$__msu_o" "$__m_r"
+        shell.retvar "$__msu_o" "$__m_r"
         return
     fi
     __m_dec_clear "$__msu_o"
@@ -24,5 +24,5 @@ __m_sum() {
         __msu_i=$((__msu_i + 1))
     done
     __m_dec_fmt "$__msu_s" "$__msu_d" "$__msu_e" __msu_r
-    shlibs.retvar "$__msu_o" "$__msu_r"
+    shell.retvar "$__msu_o" "$__msu_r"
 }

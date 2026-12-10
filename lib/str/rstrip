@@ -3,5 +3,5 @@
 
 # str.rstrip STRING PATTERN [OUTVAR]   remove the longest match of the glob PATTERN from the end
 __str_rstrip() {
-    shlibs.retvar "$3" "${1%%$2}"
+    shell.retvar "$3" "${1%%$2}"
 }

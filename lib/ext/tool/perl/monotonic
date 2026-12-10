@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+shlibs.import str.isdigit shell.retvar shlibs.isvarname
 
 # ext.tool.perl.monotonic [OUTVAR]   microseconds from perl's Time::HiRes::clock_gettime(CLOCK_MONOTONIC), in
 # OUTVAR or printed.  The value has no fixed epoch: compare two readings from the same tool, never
@@ -14,7 +14,7 @@ __ext_tool_perl_monotonic() {
     if __epm_v=$(perl -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC -e '
         printf "%.0f", clock_gettime(CLOCK_MONOTONIC) * 1e6
     ' 2>/dev/null) && str.isdigit "$__epm_v"; then
-        shlibs.retvar "${1:-}" "$__epm_v"
+        shell.retvar "${1:-}" "$__epm_v"
     else
         [ -z "${1:-}" ] || eval "$1="
         return 1

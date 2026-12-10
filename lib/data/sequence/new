@@ -31,5 +31,5 @@ __data_sequence_new() {
     __data_sequence_int "$3" __dsw_b || { log.error "END is not an integer of up to 18 digits: $3"; return 2; }
     __data_sequence_int "$__dsw_s" __dsw_c || { log.error "STEP is not an integer of up to 18 digits: $__dsw_s"; return 2; }
     [ "$__dsw_c" != 0 ] || { log.error "STEP must not be 0"; return 2; }
-    shlibs.retvar "$1" "$__dsw_a $__dsw_b $__dsw_c"
+    shell.retvar "$1" "$__dsw_a $__dsw_b $__dsw_c"
 }

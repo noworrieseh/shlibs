@@ -29,10 +29,10 @@ __str_replace() {
     __srp_rest=${__srp_t#"$__srp_pre"}
     __srp_r=${__srp_rest##$__srp_p}
     if [ "$__srp_t" = "$__srp_s" ]; then           # not mapped: cut the bytes directly
-        shlibs.retvar "$1" "$__srp_pre$3$__srp_r"
+        shell.retvar "$1" "$__srp_pre$3$__srp_r"
         return
     fi
     __str_u8_take "$__srp_s" "${#__srp_pre}" __srp_h __srp_s
     __str_u8_take "$__srp_s" "$((${#__srp_rest} - ${#__srp_r}))" __srp_m __srp_s
-    shlibs.retvar "$1" "$__srp_h$3$__srp_s"
+    shell.retvar "$1" "$__srp_h$3$__srp_s"
 }

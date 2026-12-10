@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.python3.dump FILE OFFSET LIMIT [OUTVAR]   the same as ext.tool.od.dump with python3: the bytes of FILE
 # (standard input when FILE is empty), from byte OFFSET on, at most LIMIT of them (each empty when not
@@ -20,7 +20,7 @@ if j:
 b = fh.read(int(n)) if n else fh.read()
 print(" ".join(map(str, b)))
 ' "$1" "$2" "$3" 2>/dev/null); then
-        shlibs.retvar "$__ep3d_o" "$__ep3d_s"
+        shell.retvar "$__ep3d_o" "$__ep3d_s"
     else
         [ -z "$__ep3d_o" ] || eval "$__ep3d_o="
         return 1

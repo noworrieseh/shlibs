@@ -15,8 +15,8 @@ __str_rstrip() {
         __str_u8_tmap "$1" __srs_t
         __srs_r=${__srs_t%%$__srs_p}
         __str_u8_take "$1" "${#__srs_r}" __srs_h __srs_r
-        shlibs.retvar "$3" "$__srs_h"
+        shell.retvar "$3" "$__srs_h"
         return
     fi
-    shlibs.retvar "$3" "${1%%$2}"
+    shell.retvar "$3" "${1%%$2}"
 }

@@ -24,5 +24,5 @@ __fs_path_normpath() {
     done
     __pnz_r=${(j:/:)__pnz_s}
     [[ "$1" == /* ]] && __pnz_r=/$__pnz_r
-    shlibs.retvar "$2" "${__pnz_r:-.}"
+    shell.retvar "$2" "${__pnz_r:-.}"
 }

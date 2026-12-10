@@ -11,5 +11,5 @@ __env_uid() {
     case ${EUID:-} in
         ''|*[!0123456789]*) ext.sys.uid "$1"; return 0 ;;
     esac
-    shlibs.retvar "$1" "$EUID"
+    shell.retvar "$1" "$EUID"
 }

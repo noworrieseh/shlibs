@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+shlibs.import str.isdigit shell.retvar shlibs.isvarname
 
 # ext.tool.perl.format [-u] EPOCH FORMAT [OUTVAR]   EPOCH formatted with strftime(3) FORMAT by perl's
 # POSIX::strftime, in OUTVAR or printed; -u formats in UTC, otherwise local time.  An empty EPOCH
@@ -23,7 +23,7 @@ __ext_tool_perl_format() {
         my @t = $ENV{TF_UTC} ? gmtime($e) : localtime($e);
         print POSIX::strftime($ENV{TF_FMT}, @t);
     ' 2>/dev/null); then
-        shlibs.retvar "$__epf_o" "$__epf_v"
+        shell.retvar "$__epf_o" "$__epf_v"
     else
         [ -z "$__epf_o" ] || eval "$__epf_o="
         return 1

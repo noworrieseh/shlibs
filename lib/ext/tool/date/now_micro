@@ -13,7 +13,7 @@ __ext_tool_date_now_micro() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
     local __ednu_v
     if __ednu_v=$(date +%s%N 2>/dev/null) && str.isdigit "$__ednu_v" && [ "${#__ednu_v}" -ge 19 ]; then
-        shlibs.retvar "$1" "${__ednu_v%???}"
+        shell.retvar "$1" "${__ednu_v%???}"
     else
         [ -z "$1" ] || eval "$1="
         return 1

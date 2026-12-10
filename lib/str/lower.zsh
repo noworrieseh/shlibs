@@ -2,5 +2,5 @@
 # SPDX-License-Identifier: MIT
 
 __str_lower() {
-    shlibs.retvar "$2" "${(L)1}"
+    shell.retvar "$2" "${(L)1}"
 }

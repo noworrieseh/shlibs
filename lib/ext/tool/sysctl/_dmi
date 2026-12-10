@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shlibs.retvar
+shlibs.import shlibs.isvarname shell.retvar
 
 # ext.tool.sysctl.FIELD OUTVAR   OUTVAR gets a system-information fact from sysctl, the same question as
 # ext.tool.dmidecode.FIELD.  The public names come from lib/ext/tool/sysctl/__aliases__; only this file knows
@@ -21,7 +21,7 @@ __ext_tool_sysctl_dmi() {
         processor_frequency) __esd_k=hw.cpufrequency ;;
         *) return 2 ;;
     esac
-    command -v sysctl >/dev/null 2>&1 || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    command -v sysctl >/dev/null 2>&1 || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
     if [ -n "$__esd_k" ]; then
         __esd_v=$(command sysctl -n "$__esd_k" 2>/dev/null)
     fi
@@ -33,11 +33,11 @@ __ext_tool_sysctl_dmi() {
     fi
     if [ "$1" = processor_frequency ]; then
         case $__esd_v in
-            ''|*[!0123456789]*) [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1 ;;
+            ''|*[!0123456789]*) [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1 ;;
         esac
-        [ "$__esd_v" -gt 0 ] || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+        [ "$__esd_v" -gt 0 ] || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
         __esd_v=$(awk -v hz="$__esd_v" 'BEGIN { printf "%.2f GHz", hz / 1000000000 }')
     fi
-    [ -n "$__esd_v" ] || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
-    shlibs.retvar "${2:-}" "$__esd_v"
+    [ -n "$__esd_v" ] || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
+    shell.retvar "${2:-}" "$__esd_v"
 }

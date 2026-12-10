@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.quote shlibs.retvar shlibs.isvarname
+shlibs.import str.quote shell.retvar shlibs.isvarname
 
 # ext.tool.socat.connect [-c SECONDS] [-H] HOST PORT [OUTVAR]   the command that connects to HOST:PORT with
 # socat, as words quoted for eval, in OUTVAR or printed.  The command has -t 86400 so socat does not
@@ -35,8 +35,8 @@ __ext_tool_socat_connect() {
     [ -z "$__esc_ct" ] || __esc_a="$__esc_a,connect-timeout=$__esc_ct"
     str.quote "$__esc_a" __esc_a
     if [ -n "$__esc_h" ]; then
-        shlibs.retvar "${3:-}" "socat -t 1 - $__esc_a"
+        shell.retvar "${3:-}" "socat -t 1 - $__esc_a"
     else
-        shlibs.retvar "${3:-}" "socat -t 86400 - $__esc_a"
+        shell.retvar "${3:-}" "socat -t 86400 - $__esc_a"
     fi
 }

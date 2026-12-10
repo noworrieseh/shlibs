@@ -7,5 +7,5 @@
 if shlibs.bashbefore 4 3; then return 1; fi
 
 __str_stripall() {
-    shlibs.retvar "$3" "${1//$2}"
+    shell.retvar "$3" "${1//$2}"
 }

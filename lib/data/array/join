@@ -17,5 +17,5 @@ __data_array_join() {
         fi
         __arj_i=$((__arj_i + 1))
     done
-    shlibs.retvar "$3" "$__arj_r"
+    shell.retvar "$3" "$__arj_r"
 }

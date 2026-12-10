@@ -20,5 +20,5 @@ __str_reverse() {
             done
             ;;
     esac
-    shlibs.retvar "$2" "$__str_reverse_out"
+    shell.retvar "$2" "$__str_reverse_out"
 }

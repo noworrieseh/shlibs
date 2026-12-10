@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
 shlibs.import ext.tool.gnustat ext.tool.bsdstat ext.tool.python3
 
 shlibs.setting ext.fs.file_info 'gnustat bsdstat python3' 'the provider order for a whole file record'
@@ -31,7 +31,7 @@ __ext_fs_file_info() {
     fi
     __efa_rc=$?
     case $__efa_rc in
-        0) shlibs.retvar "${2:-}" "$__efa_o"; return ;;
+        0) shell.retvar "${2:-}" "$__efa_o"; return ;;
         3) __efa_rc=1 ;;
         1) __efa_rc=3 ;;
     esac

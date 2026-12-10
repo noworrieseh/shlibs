@@ -27,5 +27,5 @@ __str_replace() {
     esac
     __str_replace_pre=${__str_replace_s%%$2*}
     __str_replace_s=${__str_replace_s#"$__str_replace_pre"}
-    shlibs.retvar "$1" "$__str_replace_pre$3${__str_replace_s##$2}"
+    shell.retvar "$1" "$__str_replace_pre$3${__str_replace_s##$2}"
 }

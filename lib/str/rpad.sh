@@ -15,9 +15,9 @@ __str_rpad() {
     __str_u8_len "$1" __str_pad_k
     __str_pad_n=$((__str_pad_w - __str_pad_k))
     if [ "$__str_pad_n" -le 0 ]; then
-        shlibs.retvar "$4" "$1"
+        shell.retvar "$4" "$1"
         return
     fi
     str.repeat "$__str_pad_c" "$__str_pad_n" __str_pad_f
-    shlibs.retvar "$4" "$1$__str_pad_f"
+    shell.retvar "$4" "$1$__str_pad_f"
 }

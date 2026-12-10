@@ -14,6 +14,7 @@ shell.option.done
 |---|---|---|
 | parent | `shell.parent [OUTVAR]`: the shell that started this process | this file |
 | option | `shell.option.enable`, `shell.option.disable`, `shell.option.names`, `shell.option.state`, `shell.option.done`: a stack of shell options, and the options a shell has | `lib/shell/option/DESIGN.md` |
+| retvar | `shell.retvar VAR VALUE [FLAG]`: assign VAR (validated name; status 2 if invalid), or print the value when VAR is empty; the helper every output-variable function uses. Default is POSIX; `.bash` uses `printf -v`, `.zsh` `typeset -g` | this file |
 
 ## parent
 

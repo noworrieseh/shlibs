@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+shlibs.import str.isdigit shell.retvar shlibs.isvarname
 
 # ext.tool.date.format [-u] EPOCH FORMAT [OUTVAR]   EPOCH formatted with strftime(3) FORMAT by the external
 # date command, in OUTVAR or printed; -u formats in UTC, otherwise local time.  An empty EPOCH means
@@ -41,5 +41,5 @@ __ext_tool_date_format() {
         [ -z "$__edf_o" ] || eval "$__edf_o="
         return 1
     fi
-    shlibs.retvar "$__edf_o" "$__edf_v"
+    shell.retvar "$__edf_o" "$__edf_v"
 }

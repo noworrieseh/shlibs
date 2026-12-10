@@ -7,5 +7,5 @@ __data_array_length() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     data.array.isarray "$1" || return 2
     eval "__dale_n=\${#$1[@]}"
-    shlibs.retvar "$2" "$__dale_n"
+    shell.retvar "$2" "$__dale_n"
 }

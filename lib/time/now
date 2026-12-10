@@ -20,7 +20,7 @@ __time_now() {
         fi
     fi
     if [ -n "$__tn_v" ]; then
-        shlibs.retvar "$1" "$__tn_v"
+        shell.retvar "$1" "$__tn_v"
     elif [ -n "$1" ]; then
         eval "$1="
     fi

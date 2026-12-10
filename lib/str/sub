@@ -57,5 +57,5 @@ __str_sub() {
         fi
     fi
     __str_sub_take "$1" "$__ssb_st" "$__ssb_ln" __ssb_r
-    shlibs.retvar "$4" "$__ssb_r"
+    shell.retvar "$4" "$__ssb_r"
 }

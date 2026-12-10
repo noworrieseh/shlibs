@@ -71,10 +71,10 @@ __m_fix_arith() {
                                 if [ "$__mfa_r" -lt "$__mfa_lo" ] || [ "$__mfa_r" -gt "$__mfa_hi" ]; then
                                     __m_fix_fit "$__mfa_b" "$__mfa_s" "$__mfa_mode" "$__mfa_r" __mfa_r || { __m_dec_clear "$__mfa_o"; return 1; }
                                 fi
-                                shlibs.retvar "$__mfa_o" "$__mfa_r"
+                                shell.retvar "$__mfa_o" "$__mfa_r"
                                 return 0
                             elif [ "$__mfa_s" = 1 ] || [ "$__mfa_r" -ge 0 ]; then
-                                shlibs.retvar "$__mfa_o" "$__mfa_r"
+                                shell.retvar "$__mfa_o" "$__mfa_r"
                                 return 0
                             fi
                         fi
@@ -216,5 +216,5 @@ __m_fix_arith() {
     fi
     [ "$__mfa_b" -lt 64 ] || __m_fix_word __mfa_r
     __m_fix_out "$__mfa_b" "$__mfa_s" "$__mfa_r" __mfa_r
-    shlibs.retvar "$__mfa_o" "$__mfa_r"
+    shell.retvar "$__mfa_o" "$__mfa_r"
 }

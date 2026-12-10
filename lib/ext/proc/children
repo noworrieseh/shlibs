@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
 shlibs.import ext.tool.ps.avail ext.tool.ps.ppids
 shlibs.import ext.tool.procfs.avail ext.tool.procfs.ppids
 
@@ -51,5 +51,5 @@ SHLIBS_PPIDS_EOF
         [ -z "${2:-}" ] || eval "$2="
         return 1
     fi
-    shlibs.retvar "${2:-}" "$__epch_out"
+    shell.retvar "${2:-}" "$__epch_out"
 }

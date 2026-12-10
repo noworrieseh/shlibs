@@ -10,5 +10,5 @@ __m_fix_min() {
     local __mfl_b __mfl_s __mfl_lo __mfl_hi
     __m_fix_type "$1" __mfl_b __mfl_s || { __m_dec_clear "$2"; return 2; }
     __m_fix_limits "$__mfl_b" "$__mfl_s" __mfl_lo __mfl_hi
-    shlibs.retvar "$2" "$__mfl_lo"
+    shell.retvar "$2" "$__mfl_lo"
 }

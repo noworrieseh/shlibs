@@ -9,5 +9,5 @@
 __fs_stream_close() {
     [ $# -eq 1 ] || return 2
     shlibs.isvarname "$1" || return 2
-    shlibs.retvar "$1" ''
+    shell.retvar "$1" ''
 }

@@ -11,5 +11,5 @@ __str_capitalize() {
     local __str_capitalize_f __str_capitalize_r
     __str_capitalize_r=${1#?}
     str.upper "${1%"$__str_capitalize_r"}" __str_capitalize_f
-    shlibs.retvar "$2" "$__str_capitalize_f$__str_capitalize_r"
+    shell.retvar "$2" "$__str_capitalize_f$__str_capitalize_r"
 }

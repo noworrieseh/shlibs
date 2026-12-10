@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shlibs.retvar
+shlibs.import shlibs.isvarname shell.retvar
 
 # ext.tool.ioreg.FIELD OUTVAR   OUTVAR gets a system-information fact from IOPlatformExpertDevice, the
 # same question as ext.tool.dmidecode.FIELD.  The public names come from lib/ext/tool/ioreg/__aliases__; only
@@ -17,8 +17,8 @@ __ext_tool_ioreg_dmi() {
         baseboard_product_name) __eid_k=board-id ;;
         *) return 2 ;;
     esac
-    command -v ioreg >/dev/null 2>&1 || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    command -v ioreg >/dev/null 2>&1 || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
     __eid_v=$(command ioreg -rd1 -c IOPlatformExpertDevice 2>/dev/null | awk -F'"' -v k="$__eid_k" '$2 == k { print $4; exit }')
-    [ -n "$__eid_v" ] || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
-    shlibs.retvar "${2:-}" "$__eid_v"
+    [ -n "$__eid_v" ] || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
+    shell.retvar "${2:-}" "$__eid_v"
 }

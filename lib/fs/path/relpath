@@ -39,5 +39,5 @@ __fs_path_relpath() {
 
     set -- "${__pr_r:-.}" "$3"
     unset __pr_a __pr_b __pr_r
-    shlibs.retvar "$2" "$1"
+    shell.retvar "$2" "$1"
 }

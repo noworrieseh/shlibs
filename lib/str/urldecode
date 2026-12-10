@@ -58,5 +58,5 @@ __str_urldecode() {
     done
     __str_urldecode_lit "$__str_urldecode_s" __str_urldecode_fmt
     shlibs.printf __str_urldecode_v "$__str_urldecode_fmt"
-    shlibs.retvar "$2" "$__str_urldecode_v"
+    shell.retvar "$2" "$__str_urldecode_v"
 }

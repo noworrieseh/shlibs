@@ -28,5 +28,5 @@ __m_int_fromhex() {
         __m_nat_add "$__mix_r" "$__mix_c" __mix_r
     done
     [ "$__mix_r" = 0 ] || __mix_r=$__mix_s$__mix_r
-    shlibs.retvar "$2" "$__mix_r"
+    shell.retvar "$2" "$__mix_r"
 }

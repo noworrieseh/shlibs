@@ -88,7 +88,7 @@ __rand_random() {
             done
             [ $(( __rand_random_r < __rand_random_lim )) -eq 1 ] && break
         done
-        shlibs.retvar "$__rand_random_var" \
+        shell.retvar "$__rand_random_var" \
             "$(( __rand_random_lo + __rand_random_r % (__rand_random_span + 1) ))"
         __rand_random_rc=$?
     fi

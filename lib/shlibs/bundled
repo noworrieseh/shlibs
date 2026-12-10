@@ -13,6 +13,6 @@
 # __shlibs_bundled; 2 for a bad OUTVAR.
 __shlibs_bundled() {
     [ -z "${2-}" ] || shlibs.isvarname "$2" || return 2
-    [ -z "${2-}" ] || shlibs.retvar "$2" ""
+    [ -z "${2-}" ] || shell.retvar "$2" ""
     return 1
 }

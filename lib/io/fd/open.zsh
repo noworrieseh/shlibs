@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # See open.  zsh: exec {var}<FILE (a number above 9 before < or > is read as a command name).
 __io_fd_open() {
@@ -16,5 +16,5 @@ __io_fd_open() {
         rw:*) [[ -e $3 && ! -d $3 ]] || return 1; exec {__io_fd_n}<>"$3" || return 1 ;;
         *) return 2 ;;
     esac
-    shlibs.retvar "$1" "$__io_fd_n"
+    shell.retvar "$1" "$__io_fd_n"
 }

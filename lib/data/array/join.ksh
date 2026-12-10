@@ -14,7 +14,7 @@ __data_array_join() {
     data.array.isarray "$1" || return 2
     if (( ${#2} <= 1 )); then
         __data_array_join_ifs "$1" "$2"
-        shlibs.retvar "$3" "$__daj_r"
+        shell.retvar "$3" "$__daj_r"
         return
     fi
     __daj_s=$2 __daj_o=$3
@@ -24,5 +24,5 @@ __data_array_join() {
     for __daj_e in "$@"; do
         __daj_r=$__daj_r$__daj_s$__daj_e
     done
-    shlibs.retvar "$__daj_o" "$__daj_r"
+    shell.retvar "$__daj_o" "$__daj_r"
 }

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.procfs.comm PID OUTVAR   OUTVAR gets the command name in /proc/PID/comm, read by the shell itself (no process), without
 # the leading hyphen of a login shell (__ext_tool_procfs_root names another /proc, for tests).  The topic function has checked PID.
@@ -16,5 +16,5 @@ __ext_tool_procfs_comm() {
     IFS= read -r __epm_v < "$__epm_r/$1/comm" 2>/dev/null || [ -n "$__epm_v" ] || { eval "$2="; return 3; }
     __epm_v=${__epm_v#-}
     [ -n "$__epm_v" ] || { eval "$2="; return 3; }
-    shlibs.retvar "$2" "$__epm_v"
+    shell.retvar "$2" "$__epm_v"
 }

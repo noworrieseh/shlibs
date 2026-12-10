@@ -11,12 +11,12 @@ __str_quote() {
     local __str_quote_out __str_quote_s
     case $1 in
         '')
-            shlibs.retvar "$2" "''"
+            shell.retvar "$2" "''"
             return
             ;;
         *[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./_-]*) ;;
         *)
-            shlibs.retvar "$2" "$1"
+            shell.retvar "$2" "$1"
             return
             ;;
     esac
@@ -31,5 +31,5 @@ __str_quote() {
             *) break ;;
         esac
     done
-    shlibs.retvar "$2" "$__str_quote_out$__str_quote_s'"
+    shell.retvar "$2" "$__str_quote_out$__str_quote_s'"
 }

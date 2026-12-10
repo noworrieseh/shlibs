@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.id.uid OUTVAR   OUTVAR gets the effective user id, `id -u`.
 #
@@ -11,5 +11,5 @@ __ext_tool_id_uid() {
     command -v id >/dev/null 2>&1 || { eval "$1="; return 1; }
     __eiu_v=$(command id -u 2>/dev/null)
     case $__eiu_v in ''|*[!0123456789]*) eval "$1="; return 1 ;; esac
-    shlibs.retvar "$1" "$__eiu_v"
+    shell.retvar "$1" "$__eiu_v"
 }

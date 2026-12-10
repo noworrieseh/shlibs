@@ -61,5 +61,5 @@ __str_replaceall() {
         [ -n "$__sra_t" ] || break
     done
     [ "$__sra_n" -gt 0 ] || return 1
-    shlibs.retvar "$1" "$__sra_out$__sra_s"
+    shell.retvar "$1" "$__sra_out$__sra_s"
 }

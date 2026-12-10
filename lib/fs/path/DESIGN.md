@@ -45,7 +45,7 @@ not run a process. `fs.path.realpath` reads the filesystem (see below).
   option costs one `case` test. `--` ends the options: use it before a PATH that starts with `-`.
 - **No leaked globals.** The portable files use temporaries with a per-function prefix (`__pn_`, `__bn_`,
   `__dn_`, `__pj_` ...) and unset them before storing the result: the result is moved into the positional
-  parameters (`set -- "$result" "$outvar"`), the temporaries are unset, and `__shlibs_retvar` is the
+  parameters (`set -- "$result" "$outvar"`), the temporaries are unset, and `__shell_retvar` is the
   last command, so its status is the function's and an OUTVAR may even have a temporary's name.
 - **Modules call each other by their public names** (`fs.path.normpath`, not `__fs_path_normpath`), after
   importing the module at the top of their own file, so that the alias exists before the calling
@@ -104,7 +104,7 @@ loop measured 119 µs/call in the same zsh), so the native fast path stays.
 - The portable `abspath` (bash3, sh) took the empty component of `//` as the parent: `/a//../b` gave `/a/b`
   instead of `/b`, and `/a//b` was not collapsed. It also used `local` and `printf -v`, which are not
   POSIX. It is now `normpath` of `$PWD/PATH`, the same algorithm in every shell.
-- The portable `trimslash` returned 0 for an invalid OUTVAR (its `unset` after `__shlibs_retvar` replaced
+- The portable `trimslash` returned 0 for an invalid OUTVAR (its `unset` after `__shell_retvar` replaced
   the status), and every `trimslash` returned 0 for an empty PATH.
 - The portable `basename` and `dirname` leaked `__rc`; the `dirname` perf test passed `v` as an argument
   `dirname` then ignored, so it measured printing. The undocumented `basename PATH SUFFIX` form is gone

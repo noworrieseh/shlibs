@@ -17,5 +17,5 @@ __m_div() {
     __m_dec_digits __mdv_n || return 2
     __m_dec_div "$__mdv_s1" "$__mdv_d1" "$__mdv_e1" "$__mdv_s2" "$__mdv_d2" "$__mdv_e2" "$__mdv_n" __mdv_s __mdv_d __mdv_e || return 1
     __m_dec_fmt "$__mdv_s" "$__mdv_d" "$__mdv_e" __mdv_s
-    shlibs.retvar "$3" "$__mdv_s"
+    shell.retvar "$3" "$__mdv_s"
 }

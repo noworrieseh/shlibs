@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.map.ismap data.map.iter data.map.next data.map.iterfree str.urlencode shlibs.retvar
+shlibs.import data.map.ismap data.map.iter data.map.next data.map.iterfree str.urlencode shell.retvar
 
 # net.http.url.pairs [-e] SOURCE SEPARATOR OUTVAR   SOURCE as name=value pairs joined by SEPARATOR, in
 # OUTVAR: SOURCE is the name of a data.map map, whose names and values are percent-encoded with -e
@@ -31,5 +31,5 @@ __net_http_url_pairs() {
     else
         __nhup_out=$1
     fi
-    shlibs.retvar "$3" "$__nhup_out"
+    shell.retvar "$3" "$__nhup_out"
 }

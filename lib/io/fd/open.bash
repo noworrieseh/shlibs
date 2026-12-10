@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # See open.  bash 4.1+: exec {var}<FILE lets the shell pick the descriptor.  An older bash runs the
 # portable default.
@@ -19,5 +19,5 @@ __io_fd_open() {
         rw:*) [[ -e $3 && ! -d $3 ]] || return 1; { exec {__io_fd_n}<>"$3"; } 2>/dev/null || return 1 ;;
         *) return 2 ;;
     esac
-    shlibs.retvar "$1" "$__io_fd_n"
+    shell.retvar "$1" "$__io_fd_n"
 }

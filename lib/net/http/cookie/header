@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 shlibs.import data.map.iter data.map.next data.map.iterfree data.map.delete shlibs.printf
 shlibs.printf __net_http_cookie_tab '\t'
-shlibs.import str.lower time.seconds shlibs.retvar
+shlibs.import str.lower time.seconds shell.retvar
 
 # net.http.cookie.header JAR HOST PATH SCHEME OUTVAR   the Cookie header value for a request to HOST, PATH
 # (without the query) and SCHEME: "name=value; ..." of the cookies in JAR that match (RFC 6265: the

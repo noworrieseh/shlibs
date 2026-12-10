@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import shlibs.setting
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # shlibs.get KEY [OUTVAR]   the current value of a setting (see shlibs.setting), printed or in OUTVAR.
 # Status 0; 1 for a KEY no imported module declared (OUTVAR is set to empty, nothing is printed);
@@ -16,5 +16,5 @@ __shlibs_get() {
         return 1
     fi
     eval "__shlibs_get_v=\${SHLIBS_CFG_$__shlibs_cfg_n-}"
-    shlibs.retvar "${2-}" "$__shlibs_get_v"
+    shell.retvar "${2-}" "$__shlibs_get_v"
 }

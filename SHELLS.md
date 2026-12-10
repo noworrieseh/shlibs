@@ -59,7 +59,7 @@ substitution is unavailable even when the interpreter is bash POSIX mode, so rea
 from a here-document instead.
 
 Public names are aliases, not function calls. Library code calls `data.map.get`, `str.trim`,
-`shlibs.retvar` and so on, never `__data_map_get`. Call an internal name directly only when there is
+`shell.retvar` and so on, never `__data_map_get`. Call an internal name directly only when there is
 no alias (a private helper, a function in the same module, a lazy import inside a function body, or
 a place that needs the function's *name* rather than a call).
 

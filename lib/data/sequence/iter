@@ -22,5 +22,5 @@ __data_sequence_iter() {
     [ "$1" != "$2" ] || return 2     # a cursor cannot be named like its sequence
     local __dsi_a __dsi_b __dsi_c
     __data_sequence_split "$1" __dsi_a __dsi_b __dsi_c || return 2
-    shlibs.retvar "$2" "$__dsi_a $__dsi_b $__dsi_c"
+    shell.retvar "$2" "$__dsi_a $__dsi_b $__dsi_c"
 }

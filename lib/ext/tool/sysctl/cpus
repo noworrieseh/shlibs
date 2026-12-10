@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.sysctl.cpus OUTVAR   OUTVAR gets `sysctl -n hw.ncpu` (BSD and macOS).
 #
@@ -12,5 +12,5 @@ __ext_tool_sysctl_cpus() {
     command -v sysctl >/dev/null 2>&1 || { eval "$1="; return 1; }
     __esc_v=$(sysctl -n hw.ncpu 2>/dev/null)
     case $__esc_v in ''|0|*[!0123456789]*) eval "$1="; return 1 ;; esac
-    shlibs.retvar "$1" "$__esc_v"
+    shell.retvar "$1" "$__esc_v"
 }

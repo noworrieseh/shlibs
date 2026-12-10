@@ -82,8 +82,8 @@ __docopt_next() {
                 data.array.fill "$__don_av" "$@" ;;
             *) continue ;;
         esac
-        shlibs.retvar "$__don_kv" "$__don_k"
-        shlibs.retvar "$__don_tv" "$__don_t"
+        shell.retvar "$__don_kv" "$__don_k"
+        shell.retvar "$__don_tv" "$__don_t"
         return 0
     done
 }

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.lower str.trim shlibs.retvar shlibs.printf
+shlibs.import str.lower str.trim shell.retvar shlibs.printf
 shlibs.printf __net_http_header_cr '\r'
 
 # net.http.header.get [-f] HEADERS NAME [OUTVAR]   the value of the header field NAME (any case) in
@@ -34,7 +34,7 @@ __net_http_header_get() {
 $1
 __NHHG_EOF__
     if [ -n "${3-}" ]; then
-        shlibs.retvar "$3" "$__nhhg_out"
+        shell.retvar "$3" "$__nhhg_out"
     elif [ "$__nhhg_found" = 0 ]; then
         printf '%s\n' "$__nhhg_out"
     fi

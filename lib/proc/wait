@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shlibs.retvar proc._helpers io.fd.closefrom fs.file.tmpdir ext.fs.remove ext.proc.watchdog
+shlibs.import shlibs.isvarname shell.retvar proc._helpers io.fd.closefrom fs.file.tmpdir ext.fs.remove ext.proc.watchdog
 
 # proc.wait HANDLE [STATUSVAR]   wait until the process HANDLE (from proc.start) has ended, and give its exit status, in
 # STATUSVAR or printed: 128+N for one ended by signal N (ksh93's 256+N is mapped to that).  `wait` blocks in the shell, so
@@ -30,7 +30,7 @@ __proc_wait() {
         [ "$__pwt_rc" -ne 127 ] || return 2
     done
     [ "$__pwt_rc" -le 256 ] || __pwt_rc=$((__pwt_rc - 128))
-    shlibs.retvar "${2:-}" "$__pwt_rc"
+    shell.retvar "${2:-}" "$__pwt_rc"
 }
 
 # proc.wait -t SECONDS HANDLE [STATUSVAR]   the same, for at most SECONDS (a decimal; 0: only look): status 1 when the time
@@ -106,5 +106,5 @@ __proc_wait_t() {
     ext.fs.remove "$__pwT_f" "$__pwT_f.sleep" "$__pwT_f.traps" "$__pwT_f.set"
     [ "$__pwT_r" = 0 ] || return "$__pwT_r"
     [ "$__pwT_rc" -le 256 ] || __pwT_rc=$((__pwT_rc - 128))
-    shlibs.retvar "$__pwT_v" "$__pwT_rc"
+    shell.retvar "$__pwT_v" "$__pwT_rc"
 }

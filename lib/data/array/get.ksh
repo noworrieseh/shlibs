@@ -14,9 +14,9 @@ __data_array_get() {
     eval "__dag_n=\${#$1[@]}"
     (( __dag_i >= 0 )) || (( __dag_i += __dag_n ))
     if (( __dag_i < 0 || __dag_i >= __dag_n )); then
-        [ -z "$3" ] || shlibs.retvar "$3" ""
+        [ -z "$3" ] || shell.retvar "$3" ""
         return 1
     fi
     eval "__dag_v=\${$1[__dag_i]}"
-    shlibs.retvar "$3" "$__dag_v"
+    shell.retvar "$3" "$__dag_v"
 }

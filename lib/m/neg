@@ -8,7 +8,7 @@ shlibs.import m._dec
 __m_neg() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     # fast path: X already in canonical plain form ([-]digits[.digits] without leading zeros or
-    # trailing fractional zeros): the answer is text work; shlibs.retvar checks OUTVAR
+    # trailing fractional zeros): the answer is text work; shell.retvar checks OUTVAR
     local __m_r=
     case ${1#-} in
         ''|*[!0123456789.]*|*.*.*|.*|*.|0[0123456789]*|*.*0) ;;
@@ -17,7 +17,7 @@ __m_neg() {
         [ ${#1} -gt 19 ] || case ${SHLIBS_CFG_m_plain:-20} in 1[89]|[23456789][0123456789]|[123456789][0123456789][0123456789]*)
         case $1 in -*) __m_r=${1#-} ;; 0) __m_r=0 ;; *) __m_r=-$1 ;; esac
         ;; esac
-        if [ -n "$__m_r" ]; then shlibs.retvar "$2" "$__m_r"; return; fi
+        if [ -n "$__m_r" ]; then shell.retvar "$2" "$__m_r"; return; fi
         ;;
     esac
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
@@ -26,5 +26,5 @@ __m_neg() {
     __m_dec_parse "$1" __mng_s __mng_d __mng_e || return 2
     if [ "$__mng_s" = - ]; then __mng_s=; elif [ "$__mng_d" != 0 ]; then __mng_s=-; fi
     __m_dec_fmt "$__mng_s" "$__mng_d" "$__mng_e" __mng_s
-    shlibs.retvar "$2" "$__mng_s"
+    shell.retvar "$2" "$__mng_s"
 }

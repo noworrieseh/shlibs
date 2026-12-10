@@ -22,5 +22,5 @@ __m_fix_cast() {
         __m_nat_cmp "$__mfc_r" "$__mfc_hi" __mfc_c
         if [ "$__mfc_c" -gt 0 ]; then __m_nat_sub "$__mfc_m" "$__mfc_r" __mfc_r; __mfc_r=-$__mfc_r; fi
     fi
-    shlibs.retvar "$3" "$__mfc_r"
+    shell.retvar "$3" "$__mfc_r"
 }

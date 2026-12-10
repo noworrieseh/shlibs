@@ -5,5 +5,5 @@
 # locale's letters (É to é in UTF-8); no process.
 __str_lower() {
     local -l __str_lower_v=$1
-    shlibs.retvar "$2" "$__str_lower_v"
+    shell.retvar "$2" "$__str_lower_v"
 }

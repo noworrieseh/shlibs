@@ -36,8 +36,8 @@ __fs_path_join() {
     set -- "$__pj_r" "$__pj_v"
     unset __pj_v __pj_r __pj_p
     if [ -z "$1" ]; then
-        [ -z "$2" ] || shlibs.retvar "$2" ""
+        [ -z "$2" ] || shell.retvar "$2" ""
         return 1
     fi
-    shlibs.retvar "$2" "$1"
+    shell.retvar "$2" "$1"
 }

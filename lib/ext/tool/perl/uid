@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.perl.uid OUTVAR   OUTVAR gets the effective user id (perl's $>), the same as `id -u`.
 #
@@ -11,5 +11,5 @@ __ext_tool_perl_uid() {
     command -v perl >/dev/null 2>&1 || { eval "$1="; return 1; }
     __epi_v=$(command perl -e 'print $>' 2>/dev/null)
     case $__epi_v in ''|*[!0123456789]*) eval "$1="; return 1 ;; esac
-    shlibs.retvar "$1" "$__epi_v"
+    shell.retvar "$1" "$__epi_v"
 }

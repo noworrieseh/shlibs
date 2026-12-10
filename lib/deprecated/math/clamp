@@ -16,10 +16,10 @@ __math_clamp() {
     __math_parse "$3" __mcl_hi || return $?
     [ "$__mcl_lo" -le "$__mcl_hi" ] || return 2
     if [ "$__mcl_x" -lt "$__mcl_lo" ]; then
-        shlibs.retvar "$4" "$2"
+        shell.retvar "$4" "$2"
     elif [ "$__mcl_x" -gt "$__mcl_hi" ]; then
-        shlibs.retvar "$4" "$3"
+        shell.retvar "$4" "$3"
     else
-        shlibs.retvar "$4" "$1"
+        shell.retvar "$4" "$1"
     fi
 }

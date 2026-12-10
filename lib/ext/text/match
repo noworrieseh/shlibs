@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
 shlibs.import ext.tool.awk.avail ext.tool.awk.match
 shlibs.import ext.tool.perl.avail ext.tool.perl.match
 shlibs.import ext.tool.python3.avail ext.tool.python3.match
@@ -24,7 +24,7 @@ __ext_text_match() {
     __ext_try match "$__etm_tools" "$__etm_i" "$1" "$2" __etm_o
     __etm_rc=$?
     case $__etm_rc in
-        0) shlibs.retvar "${3:-}" "$__etm_o" raw; return 0 ;;
+        0) shell.retvar "${3:-}" "$__etm_o" raw; return 0 ;;
         3) __etm_rc=1 ;;
         1) __etm_rc=3 ;;
     esac

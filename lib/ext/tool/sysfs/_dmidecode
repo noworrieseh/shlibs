@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shlibs.retvar
+shlibs.import shlibs.isvarname shell.retvar
 
 # ext.tool.sysfs.FIELD OUTVAR   OUTVAR gets the DMI string a `dmidecode -s KEYWORD` would give, read by
 # the shell from /sys/class/dmi/id (no process, and no root for the strings the kernel makes public).
@@ -31,10 +31,10 @@ __ext_tool_sysfs_dmi() {
         chassis_version) __esd_f=chassis_version ;;
         chassis_serial_number) __esd_f=chassis_serial ;;
         chassis_asset_tag) __esd_f=chassis_asset_tag ;;
-        *) [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 2 ;;
+        *) [ -z "${2:-}" ] || shell.retvar "$2" ''; return 2 ;;
     esac
-    [ -r "$__esd_d/$__esd_f" ] || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
-    IFS= read -r __esd_v < "$__esd_d/$__esd_f" 2>/dev/null || [ -n "$__esd_v" ] || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
-    [ -n "$__esd_v" ] || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
-    shlibs.retvar "${2:-}" "$__esd_v"
+    [ -r "$__esd_d/$__esd_f" ] || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
+    IFS= read -r __esd_v < "$__esd_d/$__esd_f" 2>/dev/null || [ -n "$__esd_v" ] || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
+    [ -n "$__esd_v" ] || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
+    shell.retvar "${2:-}" "$__esd_v"
 }

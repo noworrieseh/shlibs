@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.procfs.cpus OUTVAR   OUTVAR gets the number of "processor" lines in /proc/cpuinfo.  The shell reads the file
 # itself, so no process is started.
@@ -14,5 +14,5 @@ __ext_tool_procfs_cpus() {
         case $__epc_l in processor*) __epc_n=$((__epc_n + 1)) ;; esac
     done < /proc/cpuinfo
     [ "$__epc_n" -gt 0 ] || { eval "$1="; return 1; }
-    shlibs.retvar "$1" "$__epc_n"
+    shell.retvar "$1" "$__epc_n"
 }

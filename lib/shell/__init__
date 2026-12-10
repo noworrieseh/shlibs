@@ -8,5 +8,6 @@ shlibs.log "Entered"
 
 shlibs.import shell.parent
 shlibs.import shell.option
+shlibs.import shell.retvar
 
 shlibs.log "Done"

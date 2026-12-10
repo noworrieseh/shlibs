@@ -9,7 +9,7 @@ shlibs.import m.int._int
 __m_int_fdiv() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     # fast path: plain integer literals (no plus, no leading zero) of up to 18 characters are
-    # shell integers already; shlibs.retvar checks the OUTVAR name
+    # shell integers already; shell.retvar checks the OUTVAR name
     local __m_r __m_x __m_y
     case ${1#-}:${2#-} in
         *[!0123456789:]*|*:*:*|:*|*:|0?*|*:0?*) ;;
@@ -20,7 +20,7 @@ __m_int_fdiv() {
                     __m_dec_clear "$3"; return 1
                 fi
                 __m_r=$(( ($1 / $2) - ((($1 % $2) != 0) && (($1 < 0) != ($2 < 0))) ))
-                shlibs.retvar "$3" "$__m_r"
+                shell.retvar "$3" "$__m_r"
                 return
             fi
             ;;
@@ -37,5 +37,5 @@ __m_int_fdiv() {
         [ "$__mif_r" = 0 ] || __m_nat_add "$__mif_q" 1 __mif_q
     fi
     __m_int_fmt "$__mif_s" "$__mif_q" __mif_q
-    shlibs.retvar "$3" "$__mif_q"
+    shell.retvar "$3" "$__mif_q"
 }

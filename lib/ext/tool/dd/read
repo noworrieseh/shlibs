@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.dd.read FILE OFFSET LIMIT COUNT [OUTVAR]   one read of at most COUNT bytes, as decimal numbers in
 # OUTVAR or printed, in the form ext.tool.od.dump gives them.  The bytes come from standard input, which the
@@ -31,5 +31,5 @@ __ext_tool_dd_read() {
     else
         __edr_s=$(dd "$@" 2>/dev/null | LC_ALL=C od -An -v -tu1 -N "${__edr_l:-$__edr_c}" 2>/dev/null)
     fi || { [ -z "$__edr_o" ] || eval "$__edr_o="; return 1; }
-    shlibs.retvar "$__edr_o" "$__edr_s"
+    shell.retvar "$__edr_o" "$__edr_s"
 }

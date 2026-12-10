@@ -12,7 +12,7 @@ __ext_tool_python3_now_sec() {
     local __ep3ns_v
     if __ep3ns_v=$(python3 -c 'import time; print(int(time.time()))' 2>/dev/null) \
             && str.isdigit "$__ep3ns_v"; then
-        shlibs.retvar "$1" "$__ep3ns_v"
+        shell.retvar "$1" "$__ep3ns_v"
     else
         [ -z "$1" ] || eval "$1="
         return 1

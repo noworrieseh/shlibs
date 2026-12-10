@@ -95,6 +95,6 @@ __cmd_cat() {
             __cmd_cat_rc=1
         fi
     done
-    [[ -z $__cmd_cat_v ]] || shlibs.retvar "$__cmd_cat_v" "$__cmd_cat_acc" raw
+    [[ -z $__cmd_cat_v ]] || shell.retvar "$__cmd_cat_v" "$__cmd_cat_acc" raw
     return $__cmd_cat_rc
 }

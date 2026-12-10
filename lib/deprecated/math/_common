@@ -165,7 +165,7 @@ __math_parse() {
     [ -n "$__mc_r" ] || __mc_r=0
     [ ${#__mc_r} -le 18 ] || return 1
     if [ "$__math_p_sign" = - ] && [ "$__mc_r" != 0 ]; then __mc_r=-$__mc_r; fi
-    shlibs.retvar "$2" "$__mc_r"
+    shell.retvar "$2" "$__mc_r"
 }
 
 __math_format() {
@@ -176,7 +176,7 @@ __math_format() {
     __mc_i=$((__mc_n / 1000000))
     __mc_f=$((__mc_n % 1000000))
     if [ "$__mc_f" -eq 0 ]; then
-        shlibs.retvar "$2" "$__mc_s$__mc_i"
+        shell.retvar "$2" "$__mc_s$__mc_i"
         return 0
     fi
     __mc_f=000000$__mc_f
@@ -184,7 +184,7 @@ __math_format() {
     while :; do
         case $__mc_f in *0) __mc_f=${__mc_f%?} ;; *) break ;; esac
     done
-    shlibs.retvar "$2" "$__mc_s$__mc_i.$__mc_f"
+    shell.retvar "$2" "$__mc_s$__mc_i.$__mc_f"
 }
 
 __math_mulscaled() {
@@ -240,7 +240,7 @@ __math_lastarg() {
 # __math_clear OUTVAR   empty OUTVAR on a status-1 return, so a failed call never
 # leaves the caller's previous value behind.  Does nothing in print mode.
 __math_clear() {
-    [ -z "$1" ] || shlibs.retvar "$1" ""
+    [ -z "$1" ] || shell.retvar "$1" ""
 }
 
 # __math_args ARGS...   split the arguments of an aggregate.  __math_out is the
@@ -339,7 +339,7 @@ __math_aggregate() {
         fi
         if [ "$__ma_need" -eq 1 ]; then data.array.undeclare __ma_vals; fi
         __math_clear "$__math_out"
-        shlibs.retvar "$__math_out" "$__ma_o"
+        shell.retvar "$__math_out" "$__ma_o"
         return 0
     fi
 
@@ -409,5 +409,5 @@ __math_aggregate() {
     esac
     [ "$__ma_need" -eq 1 ] && data.array.undeclare __ma_vals
     __math_clear "$__math_out"
-    shlibs.retvar "$__math_out" "$__ma_v"
+    shell.retvar "$__math_out" "$__ma_v"
 }

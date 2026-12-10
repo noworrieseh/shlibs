@@ -58,12 +58,12 @@ __fs_path_commonpath() {
     set -- "$__pm_abs$__pm_c" "$__pm_v" "$__pm_rc"
     unset __pm_v __pm_abs __pm_c __pm_first __pm_rc __pm_p __pm_n __pm_k
     if [ "$3" != 0 ]; then
-        [ -z "$2" ] || shlibs.retvar "$2" ""
+        [ -z "$2" ] || shell.retvar "$2" ""
         return "$3"
     fi
     if [ -z "$1" ]; then
-        [ -z "$2" ] || shlibs.retvar "$2" ""
+        [ -z "$2" ] || shell.retvar "$2" ""
         return 1
     fi
-    shlibs.retvar "$2" "$1"
+    shell.retvar "$2" "$1"
 }

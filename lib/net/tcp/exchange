@@ -48,7 +48,7 @@ __net_tcp_exchange_opts() {
 }
 
 __net_tcp_exchange_fail() {
-    [ -z "$__net_tcp_ex_err" ] || shlibs.retvar "$__net_tcp_ex_err" "$1"
+    [ -z "$__net_tcp_ex_err" ] || shell.retvar "$__net_tcp_ex_err" "$1"
     return 1
 }
 

@@ -21,5 +21,5 @@ __m_int_tohex() {
     shlibs.printf __mih_p '%x' "$__mih_d"
     __mih_o=$__mih_p$__mih_o
     [ "$__mih_o" = 0 ] || __mih_o=$__mih_s$__mih_o
-    shlibs.retvar "$2" "$__mih_o"
+    shell.retvar "$2" "$__mih_o"
 }

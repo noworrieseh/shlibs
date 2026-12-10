@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
 shlibs.import ext.tool.getconf.avail ext.tool.getconf.long_bit ext.tool.python3.avail ext.tool.python3.long_bit
 
 shlibs.setting ext.sys.long_bit 'getconf python3' 'the provider order for LONG_BIT'
@@ -18,7 +18,7 @@ __ext_sys_long_bit() {
     __ext_try long_bit "$__esl_order" __esl_o
     __esl_rc=$?
     case $__esl_rc in
-        0) shlibs.retvar "${1:-}" "$__esl_o"; return ;;
+        0) shell.retvar "${1:-}" "$__esl_o"; return ;;
         3) __esl_rc=1 ;;
         1) __esl_rc=3 ;;
     esac

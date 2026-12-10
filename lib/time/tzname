@@ -11,5 +11,5 @@ __time_tzname() {
     [ -z "$__time_tzname_out" ] || shlibs.isvarname "$__time_tzname_out" || return 2
     time.format "${1:-}" '%Z' __time_tzname_v || return $?
     [ -n "$__time_tzname_v" ] || return 1
-    shlibs.retvar "$__time_tzname_out" "$__time_tzname_v"
+    shell.retvar "$__time_tzname_out" "$__time_tzname_v"
 }

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # See open.  ksh93 opens sockets itself, as bash does: exec {VAR}<>/dev/tcp/HOST/PORT (the descriptor
 # from 10 up, chosen by ksh).  `command exec`, with the 2>/dev/null on the braces, for the reasons in
@@ -15,5 +15,5 @@ __net_tcp_open() {
     local __net_tcp_open_fd
     { command exec {__net_tcp_open_fd}<>"/dev/tcp/$1/$2"; } 2>/dev/null || return 1
     __io_fd_ksh_fds="${__io_fd_ksh_fds:- }$__net_tcp_open_fd "
-    shlibs.retvar "$3" "$__net_tcp_open_fd"
+    shell.retvar "$3" "$__net_tcp_open_fd"
 }

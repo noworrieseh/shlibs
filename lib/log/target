@@ -5,7 +5,7 @@
 # the argument as it is, with its spaces; SHLIBS_LOG writes them %20).  Status 0; 1 for an unknown logger; 2 for a bad OUTVAR or a
 # wrong argument count.
 
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 shlibs.import log._config
 
 __log_target() {
@@ -14,5 +14,5 @@ __log_target() {
     local __log_ti __log_tx
     __log_find "$1" __log_ti || return 1
     eval "__log_tx=\$__log_tgt$__log_ti"
-    shlibs.retvar "${2-}" "$__log_tx"
+    shell.retvar "${2-}" "$__log_tx"
 }

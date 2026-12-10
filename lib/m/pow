@@ -15,10 +15,10 @@ __m_pow() {
     __m_dec_parse "$1" __mpw_s __mpw_d __mpw_e || return 2
     __m_dec_parse "$2" __mpw_ns __mpw_nd __mpw_ne || return 2
     [ "$__mpw_ne" -ge 0 ] || return 2
-    if [ "$__mpw_nd" = 0 ]; then shlibs.retvar "$3" 1; return 0; fi
+    if [ "$__mpw_nd" = 0 ]; then shell.retvar "$3" 1; return 0; fi
     if [ "$__mpw_d" = 0 ]; then
         [ "$__mpw_ns" != - ] || return 1
-        shlibs.retvar "$3" 0
+        shell.retvar "$3" 0
         return 0
     fi
     [ $((${#__mpw_nd} + __mpw_ne)) -le 9 ] || return 1
@@ -33,5 +33,5 @@ __m_pow() {
         __m_dec_div "" 1 0 "$__mpw_s" "$__mpw_d" "$__mpw_e" "$__mpw_k" __mpw_s __mpw_d __mpw_e
     fi
     __m_dec_fmt "$__mpw_s" "$__mpw_d" "$__mpw_e" __mpw_s
-    shlibs.retvar "$3" "$__mpw_s"
+    shell.retvar "$3" "$__mpw_s"
 }

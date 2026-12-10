@@ -30,7 +30,7 @@ setup() {
 # a custom format: @FILE must be readable, anything else is fine
 check_data() {
     case $1 in
-        @*) [ -r "${1#@}" ] && return 0; shlibs.retvar "$2" "cannot read ${1#@}"; return 3 ;;
+        @*) [ -r "${1#@}" ] && return 0; shell.retvar "$2" "cannot read ${1#@}"; return 3 ;;
     esac
     return 0
 }

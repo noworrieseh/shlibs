@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+shlibs.import str.isdigit shell.retvar shlibs.isvarname
 
 # ext.tool.python3.parse YEAR MONTH DAY HOUR MINUTE SECOND UTC [OUTVAR]   epoch seconds for those fields,
 # from python3, in OUTVAR or printed.  UTC is 1 for a UTC reading (calendar.timegm) and 0 for local time
@@ -26,7 +26,7 @@ e = lambda k: int(os.environ[k])
 t = (e("TE_Y"), e("TE_M"), e("TE_D"), e("TE_H"), e("TE_MI"), e("TE_S"), 0, 0, -1)
 print(int(calendar.timegm(t) if os.environ["TE_U"] == "1" else time.mktime(t)))
 ' 2>/dev/null) && str.isdigit "${__ep3p_v#-}"; then
-        shlibs.retvar "$__ep3p_o" "$__ep3p_v"
+        shell.retvar "$__ep3p_o" "$__ep3p_v"
     else
         [ -z "$__ep3p_o" ] || eval "$__ep3p_o="
         return 1

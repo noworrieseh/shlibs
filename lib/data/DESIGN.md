@@ -34,7 +34,7 @@ without `$(cat)`, which starts a subshell and an external command.
   newline (standard input that is not a here-document). The lines are joined with newlines and the last
   line's own newline is dropped, as `$(...)` would drop it, but only that one: blank lines at the end
   stay (`$(...)` drops them all). `data.heredoc` with no OUTVAR prints the text and a newline
-  (`shlibs.retvar`), which is the here-document again. Quote the delimiter (`<<'EOF'`) for the text as
+  (`shell.retvar`), which is the here-document again. Quote the delimiter (`<<'EOF'`) for the text as
   written; unquoted, the shell expands it before `data.heredoc` reads it, and nothing can tell.
 - **Status.** 1 for an empty text, OUTVAR emptied, GUIDE.md's "no result": an empty here-document,
   one blank line, or standard input already at its end (`</dev/null`). 2 for usage: more than one

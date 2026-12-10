@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+shlibs.import str.isdigit shell.retvar shlibs.isvarname
 
 # ext.tool.python3.isdst [EPOCH [OUTVAR]]   1 when local time at EPOCH is daylight saving time, else 0, from
 # python3's time.localtime().tm_isdst, in OUTVAR or printed.  An empty or missing EPOCH means the
@@ -22,7 +22,7 @@ t = time.localtime(int(e)) if e else time.localtime()
 print(1 if t.tm_isdst > 0 else 0)
 ' 2>/dev/null); then
         case $__ep3i_v in
-            0|1) shlibs.retvar "$__ep3i_o" "$__ep3i_v"; return ;;
+            0|1) shell.retvar "$__ep3i_o" "$__ep3i_v"; return ;;
         esac
     fi
     [ -z "$__ep3i_o" ] || eval "$__ep3i_o="

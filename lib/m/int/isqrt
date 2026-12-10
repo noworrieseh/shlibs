@@ -15,7 +15,7 @@ __m_int_isqrt() {
             case $1 in *[!0123456789]*) ;; *)
                 if [ ${#1} -le 18 ]; then
                     __m_nat_isqrt18 "$1" __m_r
-                    shlibs.retvar "$2" "$__m_r"
+                    shell.retvar "$2" "$__m_r"
                     return
                 fi
                 ;;
@@ -28,5 +28,5 @@ __m_int_isqrt() {
     __m_int_parse "$1" __miq_s __miq_d || return $?
     [ "$__miq_s" != - ] || return 1
     __m_nat_isqrt "$__miq_d" __miq_d
-    shlibs.retvar "$2" "$__miq_d"
+    shell.retvar "$2" "$__miq_d"
 }

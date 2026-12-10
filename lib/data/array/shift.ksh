@@ -9,7 +9,7 @@ __data_array_shift() {
     data.array.isarray "$1" || return 2
     eval "__dash_n=\${#$1[@]}"
     if (( __dash_n == 0 )); then
-        [ -z "$2" ] || shlibs.retvar "$2" ""
+        [ -z "$2" ] || shell.retvar "$2" ""
         return 1
     fi
     eval "__dash_v=\${$1[0]}"
@@ -19,5 +19,5 @@ __data_array_shift() {
     else
         eval "$1=(\"\${$1[@]:1}\")"
     fi
-    shlibs.retvar "$2" "$__dash_v"
+    shell.retvar "$2" "$__dash_v"
 }

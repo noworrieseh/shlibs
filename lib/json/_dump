@@ -92,7 +92,7 @@ __json_encode() {
             fi
         fi
     done
-    shlibs.retvar "$4" "$__jd_out$__jd_mid$__jd_part"
+    shell.retvar "$4" "$__jd_out$__jd_mid$__jd_part"
 }
 
 # __json_fmtopts UNITVAR COUNTVAR ARG...   read the writer's options from the front of ARG...:

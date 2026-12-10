@@ -17,8 +17,10 @@ shlibs.import data.map.local data.map.get data.bytes.tohex net.tcp.open net.tcp.
 shlibs.import io.fd.open io.fd.read io.fd.close io.each
 shlibs.import net.tls._proxyconnect
 
-# __net_tls_sendbytes FD ARRAY   write a byte array to the descriptor
-__net_tls_sendbytes() { data.bytes.write "$2" >&"$1"; }
+# __net_tls_sendbytes FD ARRAY   write a byte array to the descriptor.  A close_notify (or a final request) can
+# land after the peer has closed its socket: the write ignores SIGPIPE, as session.sh's does, so that does not
+# end the caller's shell (silently: under load the server's close came first and killed the test).
+__net_tls_sendbytes() { ( trap '' PIPE; data.bytes.write "$2" ) >&"$1" 2>/dev/null; }
 
 # The session: one connection at a time.  Set up only when this file is first sourced: sourcing it
 # again (an import that does not know the module is loaded) must not forget an open connection.
@@ -475,7 +477,7 @@ __net_tls_b2s() {
     printf -v _bs_c "$_bs_c"
     _bs_o+=$_bs_c
   done
-  shlibs.retvar "$4" "$_bs_o"
+  shell.retvar "$4" "$_bs_o"
 }
 
 # __net_tls_findcrlf FROM [DOUBLE]   the index just after the first CRLF (CRLFCRLF with DOUBLE=1) in
@@ -768,4 +770,4 @@ __net_tls_detach() {
   return 0
 }
 # __net_tls_chain OUTVAR   the session's certificate chain as one string, to compare connections
-__net_tls_chain() { shlibs.retvar "$1" "${__TLS_S_CERT[*]}"; }
+__net_tls_chain() { shell.retvar "$1" "${__TLS_S_CERT[*]}"; }

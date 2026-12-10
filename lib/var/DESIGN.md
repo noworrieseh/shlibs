@@ -28,7 +28,7 @@ a `local NAME`, they read and assign that local; otherwise the global.
 | `set.bash` | bash 4.3+ | `printf -v`; from bash 4.4 a nameref's `${ref@a}` shows the `r` attribute first |
 | `set.zsh` | zsh | `${(Pt)NAME}` (`scalar-readonly`) checked first, then `eval "NAME=\$2"`: `typeset -g` reaches a caller's local too, but on a NAME that is already an array or a map it fails with "inconsistent type for assignment", and a typeset error aborts a zsh script |
 
-`get` writes the output out rather than calling `shlibs.retvar`: the call is mostly function calls
+`get` writes the output out rather than calling `shell.retvar`: the call is mostly function calls
 already, and a second one cost about 6 us.
 
 ## Read-only variables

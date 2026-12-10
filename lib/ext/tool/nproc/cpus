@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.nproc.cpus OUTVAR   OUTVAR gets `nproc`, the CPUs this process may run on.
 #
@@ -12,5 +12,5 @@ __ext_tool_nproc_cpus() {
     command -v nproc >/dev/null 2>&1 || { eval "$1="; return 1; }
     __enc_v=$(nproc 2>/dev/null)
     case $__enc_v in ''|0|*[!0123456789]*) eval "$1="; return 1 ;; esac
-    shlibs.retvar "$1" "$__enc_v"
+    shell.retvar "$1" "$__enc_v"
 }

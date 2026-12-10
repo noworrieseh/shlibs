@@ -11,5 +11,5 @@ __math_trunc() {
     __math_clear "$2"
     local __mt_n
     __math_parse "$1" __mt_n || return $?
-    shlibs.retvar "$2" "$((__mt_n / 1000000))"
+    shell.retvar "$2" "$((__mt_n / 1000000))"
 }

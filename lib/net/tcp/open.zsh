@@ -10,5 +10,5 @@ __net_tcp_open() {
     shlibs.isvarname "$3" || return 2
     local REPLY
     ztcp "$1" "$2" 2>/dev/null || return 1
-    shlibs.retvar "$3" "$REPLY"
+    shell.retvar "$3" "$REPLY"
 }

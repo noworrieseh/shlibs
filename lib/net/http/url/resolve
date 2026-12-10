@@ -44,7 +44,7 @@ __net_http_url_resolve() {
             esac
             ;;
     esac
-    shlibs.retvar "$__net_http_url_resolve_out" "$__net_http_url_resolve_r"
+    shell.retvar "$__net_http_url_resolve_out" "$__net_http_url_resolve_r"
 }
 
 # __net_http_url_resolve_rmdots PATH   PATH without its "." and ".." segments (RFC 3986 5.2.4), in __net_http_url_resolve_rmdots_r

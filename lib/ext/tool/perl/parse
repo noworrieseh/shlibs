@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+shlibs.import str.isdigit shell.retvar shlibs.isvarname
 
 # ext.tool.perl.parse YEAR MONTH DAY HOUR MINUTE SECOND UTC [OUTVAR]   epoch seconds for those fields, from
 # perl's Time::Local, in OUTVAR or printed.  UTC is 1 for a UTC reading (timegm) and 0 for local time
@@ -27,7 +27,7 @@ __ext_tool_perl_parse() {
         exit 1 unless defined $e;
         print $e;
     ' 2>/dev/null) && str.isdigit "${__epp_v#-}"; then
-        shlibs.retvar "$__epp_o" "$__epp_v"
+        shell.retvar "$__epp_o" "$__epp_v"
     else
         [ -z "$__epp_o" ] || eval "$__epp_o="
         return 1

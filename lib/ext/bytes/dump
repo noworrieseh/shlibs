@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order ext.bytes.opts shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order ext.bytes.opts shell.retvar shlibs.isvarname
 shlibs.import ext.tool.od.avail ext.tool.od.dump ext.tool.hexdump.avail ext.tool.hexdump.dump ext.tool.perl.avail ext.tool.perl.dump ext.tool.python3.avail ext.tool.python3.dump
 
 shlibs.setting ext.bytes.dump 'od hexdump perl python3' 'the tool order for ext.bytes.dump'
@@ -35,7 +35,7 @@ __ext_bytes_dump() {
         return 3
     fi
     if [ "$__ebo_n" = 0 ]; then
-        shlibs.retvar "$__ebd_o" ''
+        shell.retvar "$__ebd_o" ''
         return 0
     fi
     ext.order "${SHLIBS_CFG_ext_bytes_dump-}" 'od hexdump perl python3' __ebd_tools || return 2

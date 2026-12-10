@@ -50,5 +50,5 @@ __fs_path_dirname() {
 
     set -- "$__dn_p" "$__dn_v"
     unset __dn_v __dn_p
-    shlibs.retvar "$2" "$1"
+    shell.retvar "$2" "$1"
 }

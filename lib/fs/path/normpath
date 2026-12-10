@@ -42,5 +42,5 @@ __fs_path_normpath() {
     __pn_out=$__pn_abs$__pn_out
     set -- "${__pn_out:-.}" "$2"
     unset __pn_in __pn_out __pn_abs __pn_c
-    shlibs.retvar "$2" "$1"
+    shell.retvar "$2" "$1"
 }

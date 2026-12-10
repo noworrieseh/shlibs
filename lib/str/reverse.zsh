@@ -4,5 +4,5 @@
 # See reverse.  zsh: split into characters, reverse the list, join (the @ keeps the inner results
 # arrays inside the double quotes).
 __str_reverse() {
-    shlibs.retvar "$2" "${(j::)${(@Oa)${(@s::)1}}}"
+    shell.retvar "$2" "${(j::)${(@Oa)${(@s::)1}}}"
 }

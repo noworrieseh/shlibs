@@ -10,10 +10,10 @@ __str_index() {
     case $1 in
         *"$2"*)
             __str_index_p=${1%%"$2"*}
-            shlibs.retvar "$3" "${#__str_index_p}"
+            shell.retvar "$3" "${#__str_index_p}"
             ;;
         *)
-            shlibs.retvar "$3" '' || return 2
+            shell.retvar "$3" '' || return 2
             return 1
             ;;
     esac

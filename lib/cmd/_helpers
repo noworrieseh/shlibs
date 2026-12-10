@@ -48,7 +48,7 @@ __cmd_binary() {
     __cbn_o=$(command "$@"; printf '.%s' "$?")
     set -- "$__cbn_v" "${__cbn_o%.*}" "${__cbn_o##*.}"
     unset __cbn_v __cbn_o
-    shlibs.retvar "$1" "$2" raw || return
+    shell.retvar "$1" "$2" raw || return
     return "$3"
 }
 

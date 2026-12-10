@@ -39,7 +39,7 @@ __net_tcp_capture_run() { # FD FILE   (redirections inside, see proc.limit)
 }
 
 __net_tcp_capture_fail() {
-    [ -z "$__net_tcp_cap_err" ] || shlibs.retvar "$__net_tcp_cap_err" "$1"
+    [ -z "$__net_tcp_cap_err" ] || shell.retvar "$__net_tcp_cap_err" "$1"
     return 1
 }
 

@@ -29,5 +29,5 @@ __m_int_powmod() {
             __m_nat_divmod "$__mip2_b" "$__mip2_m" __mip2_q __mip2_b
         fi
     done
-    shlibs.retvar "$4" "$__mip2_r"
+    shell.retvar "$4" "$__mip2_r"
 }

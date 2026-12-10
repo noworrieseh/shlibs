@@ -47,14 +47,14 @@ __net_tcp_ms_to_secs() {
 
 __net_tcp_deadline() {
     if [ -z "$1" ]; then
-        shlibs.retvar "$2" 0
+        shell.retvar "$2" 0
         return
     fi
     __net_tcp_secs_to_ms "$1" || return 2
     if [ "$__net_tcp_ms" -eq 0 ]; then
-        shlibs.retvar "$2" 0
+        shell.retvar "$2" 0
         return
     fi
     __net_tcp_now_ms
-    shlibs.retvar "$2" $((__net_tcp_now + __net_tcp_ms))
+    shell.retvar "$2" $((__net_tcp_now + __net_tcp_ms))
 }

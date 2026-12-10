@@ -28,5 +28,5 @@ __fs_path_dirname() {
     else
         __dnz_p=.
     fi
-    shlibs.retvar "$__dnz_v" "$__dnz_p"
+    shell.retvar "$__dnz_v" "$__dnz_p"
 }

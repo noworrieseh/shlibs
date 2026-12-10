@@ -52,7 +52,7 @@ __html_links() {
     done <<__HTML_LINKS_EOF__
 $(ext.text.tagsplit "$1")
 __HTML_LINKS_EOF__
-    [ -z "$3" ] || shlibs.retvar "$3" "$__html_l_base"
+    [ -z "$3" ] || shell.retvar "$3" "$__html_l_base"
     unset __html_l_seg __html_l_tag __html_l_name __html_l_skip __html_l_t __html_l_an __html_l_av
     return 0
 }

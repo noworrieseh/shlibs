@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+shlibs.import str.isdigit shell.retvar shlibs.isvarname
 
 # ext.tool.python3.epoch YEAR MONTH DAY HOUR MINUTE SECOND [OUTVAR]   local epoch seconds for those fields,
 # from python3's time.mktime, in OUTVAR or printed.  Every field is a non-negative whole number (the
@@ -23,7 +23,7 @@ import os, time
 e = lambda k: int(os.environ[k])
 print(int(time.mktime((e("TE_Y"), e("TE_M"), e("TE_D"), e("TE_H"), e("TE_MI"), e("TE_S"), 0, 0, -1))))
 ' 2>/dev/null) && str.isdigit "${__ep3e_v#-}"; then
-        shlibs.retvar "$__ep3e_o" "$__ep3e_v"
+        shell.retvar "$__ep3e_o" "$__ep3e_v"
     else
         [ -z "$__ep3e_o" ] || eval "$__ep3e_o="
         return 1

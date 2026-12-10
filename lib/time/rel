@@ -44,5 +44,5 @@ __time_rel() {
             __time_rel_v="in $__time_rel_n $__time_rel_unit"
         fi
     fi
-    shlibs.retvar "$2" "$__time_rel_v"
+    shell.retvar "$2" "$__time_rel_v"
 }

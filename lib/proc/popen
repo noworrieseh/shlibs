@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import proc._helpers proc.start proc.latch.hold proc.latch.release proc.latch.drop
-shlibs.import shlibs.isvarname shlibs.retvar io.fd.open io.fd.closefrom fs.file.tmpdir ext.fs.mkfifo ext.fs.remove
+shlibs.import shlibs.isvarname shell.retvar io.fd.open io.fd.closefrom fs.file.tmpdir ext.fs.mkfifo ext.fs.remove
 
 # proc.popen FDVAR HANDLEVAR CMD [ARG...]   run CMD ARG... in the background with its stdout on a pipe, and open the pipe's
 # read end on a descriptor whose number goes in FDVAR: a command's output as a descriptor, which sh has no other way to get
@@ -55,6 +55,6 @@ __proc_popen() {
     proc.latch.release "$__ppo_p.go"
     proc.latch.drop "$__ppo_l"
     ext.fs.remove "$__ppo_p" "$__ppo_p.go"
-    shlibs.retvar "$__ppo_fv" "$__ppo_fd"
-    shlibs.retvar "$__ppo_hv" "$__ppo_h"
+    shell.retvar "$__ppo_fv" "$__ppo_fd"
+    shell.retvar "$__ppo_hv" "$__ppo_h"
 }

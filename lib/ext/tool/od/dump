@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.od.dump FILE OFFSET LIMIT [OUTVAR]   the bytes of FILE (standard input when FILE is empty), from
 # byte OFFSET on and at most LIMIT of them (each empty when not wanted), as decimal numbers in OUTVAR or
@@ -21,5 +21,5 @@ __ext_tool_od_dump() {
     else
         __eod_s=$({ LC_ALL=C od "$@"; } 2>/dev/null)
     fi || { [ -z "$__eod_o" ] || eval "$__eod_o="; return 1; }
-    shlibs.retvar "$__eod_o" "$__eod_s"
+    shell.retvar "$__eod_o" "$__eod_s"
 }

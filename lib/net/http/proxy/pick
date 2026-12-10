@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.trim shlibs.retvar
+shlibs.import str.trim shell.retvar
 
 # net.http.proxy.pick [-a] SCHEME HOST PROXY TRUSTENV OUTVAR   the proxy a request to SCHEME (http or
 # https) and HOST goes through, as host:port in OUTVAR (empty for none): PROXY when it is set, else,
@@ -44,5 +44,5 @@ __net_http_proxy_pick() {
     esac
     __nhpp_p=${__nhpp_p%%/*}
     case $__nhpp_p in *@*) eval "$5="; return 1 ;; *:*) ;; *) __nhpp_p=$__nhpp_p:80 ;; esac
-    shlibs.retvar "$5" "$__nhpp_p"
+    shell.retvar "$5" "$__nhpp_p"
 }

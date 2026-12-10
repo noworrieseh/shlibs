@@ -19,11 +19,11 @@ __data_array_remove_at() {
     eval "__data_array_remove_at_n=\${#$1[@]}"
     [ "$__data_array_remove_at_i" -lt 0 ] && __data_array_remove_at_i=$((__data_array_remove_at_n + __data_array_remove_at_i))
     if [ "$__data_array_remove_at_i" -lt 0 ] || [ "$__data_array_remove_at_i" -ge "$__data_array_remove_at_n" ]; then
-        [ -n "$3" ] && shlibs.retvar "$3" ""
+        [ -n "$3" ] && shell.retvar "$3" ""
         return 1
     fi
     # ${NAME[I]}, not ${NAME[@]:I:1}: bash 3.2 joins a newline in the element into a space there
     eval "__data_array_remove_at_v=\${$1[__data_array_remove_at_i]}
           $1=(\"\${$1[@]:0:__data_array_remove_at_i}\" \"\${$1[@]:__data_array_remove_at_i+1}\")"
-    shlibs.retvar "$3" "$__data_array_remove_at_v"
+    shell.retvar "$3" "$__data_array_remove_at_v"
 }

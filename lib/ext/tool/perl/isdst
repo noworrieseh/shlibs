@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+shlibs.import str.isdigit shell.retvar shlibs.isvarname
 
 # ext.tool.perl.isdst [EPOCH [OUTVAR]]   1 when local time at EPOCH is daylight saving time, else 0, from
 # perl's localtime (tm_isdst), in OUTVAR or printed.  An empty or missing EPOCH means the current time.
@@ -19,7 +19,7 @@ __ext_tool_perl_isdst() {
         print $t[8] > 0 ? 1 : 0;
     ' 2>/dev/null); then
         case $__epi_v in
-            0|1) shlibs.retvar "$__epi_o" "$__epi_v"; return ;;
+            0|1) shell.retvar "$__epi_o" "$__epi_v"; return ;;
         esac
     fi
     [ -z "$__epi_o" ] || eval "$__epi_o="

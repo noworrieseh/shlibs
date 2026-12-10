@@ -312,7 +312,7 @@ __shlibs_export_path() {
             __sxp_p="deprecated/$__sxp_p"
         fi
     fi
-    shlibs.retvar "$2" "$__sxp_p"
+    shell.retvar "$2" "$__sxp_p"
 }
 
 # __shlibs_export_queue KIND WORDS QUEUEVAR   add KIND:WORD to the queue for each space-separated WORD
@@ -328,7 +328,7 @@ __shlibs_export_queue() {
         [ "$1" = m ] || [ -f "$SHLIBS_LIB/$__sxq_w" ] || continue
         __sxq_q="$__sxq_q $1:$__sxq_w"
     done
-    shlibs.retvar "$3" "${__sxq_q# }"
+    shell.retvar "$3" "${__sxq_q# }"
 }
 
 # __shlibs_export_expand MAP ITEMS VAR   the modules ITEMS (m:MODULE and f:PATH) import, in order,
@@ -352,7 +352,7 @@ __shlibs_export_expand() {
                 ;;
         esac
     done
-    shlibs.retvar "$3" "$__sxe_o"
+    shell.retvar "$3" "$__sxe_o"
 }
 
 # __shlibs_export_dynamic WHERE LINES   report the imports that cannot be followed
@@ -408,8 +408,8 @@ SHLIBS_EXPORT_EOF
     fi
     # the here-document added a newline after a text that ended in one
     case $1 in *"$__sxs_nl") ;; *) __sxs_r=${__sxs_r%"$__sxs_nl"} ;; esac
-    shlibs.retvar "$2" "$__sxs_h"
-    shlibs.retvar "$3" "$__sxs_r"
+    shell.retvar "$2" "$__sxs_h"
+    shell.retvar "$3" "$__sxs_r"
     return "$__sxs_found"
 }
 
@@ -421,11 +421,11 @@ __shlibs_export_base() {
     local __sxb_l __sxb_v __sxb_s=$2 __sxb_o=
     case ${__sxb_s##*/} in
         *.*) __sxb_s=${__sxb_s%.*} ;;
-        *) shlibs.retvar "$3" ""; return 0 ;;
+        *) shell.retvar "$3" ""; return 0 ;;
     esac
     case $1 in
         *shlibs.base*) ;;
-        *) shlibs.retvar "$3" ""; return 0 ;;
+        *) shell.retvar "$3" ""; return 0 ;;
     esac
     while IFS= read -r __sxb_l || [ -n "$__sxb_l" ]; do
         __sxb_l=${__sxb_l#"${__sxb_l%%[! 	]*}"}
@@ -445,7 +445,7 @@ __shlibs_export_base() {
     done <<SHLIBS_EXPORT_EOF
 $1
 SHLIBS_EXPORT_EOF
-    shlibs.retvar "$3" "${__sxb_o# }"
+    shell.retvar "$3" "${__sxb_o# }"
 }
 
 # __shlibs_export_scan TEXT MODSVAR DEPSVAR FILESVAR DYNVAR   what a file needs, each list
@@ -519,8 +519,8 @@ __shlibs_export_scan() {
     done <<SHLIBS_EXPORT_EOF
 $1
 SHLIBS_EXPORT_EOF
-    shlibs.retvar "$2" "${__sxc_m# }"
-    shlibs.retvar "$3" "$__sxc_d"
-    shlibs.retvar "$4" "${__sxc_f# }"
-    shlibs.retvar "$5" "$__sxc_y"
+    shell.retvar "$2" "${__sxc_m# }"
+    shell.retvar "$3" "$__sxc_d"
+    shell.retvar "$4" "${__sxc_f# }"
+    shell.retvar "$5" "$__sxc_y"
 }

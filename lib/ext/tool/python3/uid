@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.python3.uid OUTVAR   OUTVAR gets the effective user id (os.geteuid), the same as `id -u`.
 #
@@ -11,5 +11,5 @@ __ext_tool_python3_uid() {
     command -v python3 >/dev/null 2>&1 || { eval "$1="; return 1; }
     __epi_v=$(command python3 -I -c 'import os; print(os.geteuid(), end="")' 2>/dev/null)
     case $__epi_v in ''|*[!0123456789]*) eval "$1="; return 1 ;; esac
-    shlibs.retvar "$1" "$__epi_v"
+    shell.retvar "$1" "$__epi_v"
 }

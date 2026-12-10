@@ -29,5 +29,5 @@ __json_length() {
         z) __jln_v=0 ;;
         *) __json_err="$2 has no length"; log.error "$__json_err"; return 2 ;;
     esac
-    shlibs.retvar "$3" "$__jln_v"
+    shell.retvar "$3" "$__jln_v"
 }

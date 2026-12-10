@@ -7,7 +7,7 @@
 # Status 0; 1 for an empty PATH; 2 for a bad OUTVAR name.
 #
 # Portable default.  The result is moved into the positional parameters before __p is unset, so
-# the status of __shlibs_retvar is the function's status.
+# the status of __shell_retvar is the function's status.
 __fs_path_trimslash() {
     [ -n "$1" ] || return 1
     __p="$1"
@@ -19,5 +19,5 @@ __fs_path_trimslash() {
     done
     set -- "$__p" "$2"
     unset __p
-    shlibs.retvar "$2" "$1"
+    shell.retvar "$2" "$1"
 }

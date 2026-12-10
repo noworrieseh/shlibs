@@ -55,5 +55,5 @@ __str_urlencode() {
     else
         unset LC_ALL
     fi
-    shlibs.retvar "$2" "$__str_urlencode_out"
+    shell.retvar "$2" "$__str_urlencode_out"
 }

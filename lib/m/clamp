@@ -16,8 +16,8 @@ __m_clamp() {
     __m_dec_cmp "$__mcl_s2" "$__mcl_d2" "$__mcl_e2" "$__mcl_s3" "$__mcl_d3" "$__mcl_e3" __mcl_c
     [ "$__mcl_c" -le 0 ] || return 2
     __m_dec_cmp "$__mcl_s1" "$__mcl_d1" "$__mcl_e1" "$__mcl_s2" "$__mcl_d2" "$__mcl_e2" __mcl_c
-    if [ "$__mcl_c" -lt 0 ]; then shlibs.retvar "$4" "$2"; return 0; fi
+    if [ "$__mcl_c" -lt 0 ]; then shell.retvar "$4" "$2"; return 0; fi
     __m_dec_cmp "$__mcl_s1" "$__mcl_d1" "$__mcl_e1" "$__mcl_s3" "$__mcl_d3" "$__mcl_e3" __mcl_c
-    if [ "$__mcl_c" -gt 0 ]; then shlibs.retvar "$4" "$3"; return 0; fi
-    shlibs.retvar "$4" "$1"
+    if [ "$__mcl_c" -gt 0 ]; then shell.retvar "$4" "$3"; return 0; fi
+    shell.retvar "$4" "$1"
 }

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isint str.isdigit shlibs.isvarname shlibs.retvar
+shlibs.import str.isint str.isdigit shlibs.isvarname shell.retvar
 
 # Internal helpers for the shlibs-owned time syntax used by ext.time.parse and ext.time.parse_iso.
 # The tools never see this text: the shell validates it, then hands plain numeric fields to each
@@ -32,13 +32,13 @@ __ext_time_iso_dim() {
 __ext_time_iso_parts() {
     [ $# -eq 8 ] || return 2
     shlibs.isvarname "$2" "$3" "$4" "$5" "$6" "$7" "$8" || return 2
-    shlibs.retvar "$2" '' || return 2
-    shlibs.retvar "$3" '' || return 2
-    shlibs.retvar "$4" '' || return 2
-    shlibs.retvar "$5" '' || return 2
-    shlibs.retvar "$6" '' || return 2
-    shlibs.retvar "$7" '' || return 2
-    shlibs.retvar "$8" '' || return 2
+    shell.retvar "$2" '' || return 2
+    shell.retvar "$3" '' || return 2
+    shell.retvar "$4" '' || return 2
+    shell.retvar "$5" '' || return 2
+    shell.retvar "$6" '' || return 2
+    shell.retvar "$7" '' || return 2
+    shell.retvar "$8" '' || return 2
     local __eti_text=$1 __eti_date __eti_rest __eti_time __eti_zone __eti_md
     local __eti_y= __eti_m= __eti_d= __eti_h=0 __eti_mi=0 __eti_s=00 __eti_off=0
     local __eti_t= __eti_frac= __eti_sign= __eti_z= __eti_zh= __eti_zm=
@@ -124,13 +124,13 @@ __ext_time_iso_parts() {
             *) return 1 ;;
         esac
     fi
-    shlibs.retvar "$2" "$__eti_y" || return 2
-    shlibs.retvar "$3" "$__eti_m" || return 2
-    shlibs.retvar "$4" "$__eti_d" || return 2
-    shlibs.retvar "$5" "$__eti_h" || return 2
-    shlibs.retvar "$6" "$__eti_mi" || return 2
-    shlibs.retvar "$7" "$__eti_s" || return 2
-    shlibs.retvar "$8" "$__eti_off" || return 2
+    shell.retvar "$2" "$__eti_y" || return 2
+    shell.retvar "$3" "$__eti_m" || return 2
+    shell.retvar "$4" "$__eti_d" || return 2
+    shell.retvar "$5" "$__eti_h" || return 2
+    shell.retvar "$6" "$__eti_mi" || return 2
+    shell.retvar "$7" "$__eti_s" || return 2
+    shell.retvar "$8" "$__eti_off" || return 2
 }
 
 # __ext_time_format_parts TEXT FORMAT YVAR MVAR DVAR HOURVAR MINVAR SECVAR
@@ -143,12 +143,12 @@ __ext_time_iso_parts() {
 __ext_time_format_parts() {
     [ $# -eq 8 ] || return 2
     shlibs.isvarname "$3" "$4" "$5" "$6" "$7" "$8" || return 2
-    shlibs.retvar "$3" '' || return 2
-    shlibs.retvar "$4" '' || return 2
-    shlibs.retvar "$5" '' || return 2
-    shlibs.retvar "$6" '' || return 2
-    shlibs.retvar "$7" '' || return 2
-    shlibs.retvar "$8" '' || return 2
+    shell.retvar "$3" '' || return 2
+    shell.retvar "$4" '' || return 2
+    shell.retvar "$5" '' || return 2
+    shell.retvar "$6" '' || return 2
+    shell.retvar "$7" '' || return 2
+    shell.retvar "$8" '' || return 2
     local __etf_text=$1 __etf_fmt=$2 __etf_c __etf_dir __etf_n __etf_val
     local __etf_rest __etf_i __etf_first
     local __etf_check=$__etf_fmt __etf_vc
@@ -262,10 +262,10 @@ __ext_time_format_parts() {
     __ext_time_iso_dim "$__etf_y" "$__etf_m" || return 1
     [ "$__etf_d" -ge 1 ] && [ "$__etf_d" -le "$__ext_time_iso_dim_v" ] || return 1
     [ "$__etf_h" -le 23 ] && [ "$__etf_mi" -le 59 ] && [ "$__etf_s" -le 59 ] || return 1
-    shlibs.retvar "$3" "$__etf_y" || return 2
-    shlibs.retvar "$4" "$__etf_m" || return 2
-    shlibs.retvar "$5" "$__etf_d" || return 2
-    shlibs.retvar "$6" "$__etf_h" || return 2
-    shlibs.retvar "$7" "$__etf_mi" || return 2
-    shlibs.retvar "$8" "$__etf_s" || return 2
+    shell.retvar "$3" "$__etf_y" || return 2
+    shell.retvar "$4" "$__etf_m" || return 2
+    shell.retvar "$5" "$__etf_d" || return 2
+    shell.retvar "$6" "$__etf_h" || return 2
+    shell.retvar "$7" "$__etf_mi" || return 2
+    shell.retvar "$8" "$__etf_s" || return 2
 }

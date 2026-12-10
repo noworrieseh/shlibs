@@ -12,10 +12,10 @@ __math_clamp01() {
     local __mc0_x
     __math_parse "$1" __mc0_x || return $?
     if [ "$__mc0_x" -lt 0 ]; then
-        shlibs.retvar "$2" 0
+        shell.retvar "$2" 0
     elif [ "$__mc0_x" -gt 1000000 ]; then
-        shlibs.retvar "$2" 1
+        shell.retvar "$2" 1
     else
-        shlibs.retvar "$2" "$1"
+        shell.retvar "$2" "$1"
     fi
 }

@@ -19,7 +19,7 @@ __data_array_join() {
     if [ "${#2}" -le 1 ]; then
         local __data_array_join_r=
         __data_array_join_ifs "$1" "$2" __data_array_join_r
-        shlibs.retvar "$3" "$__data_array_join_r"
+        shell.retvar "$3" "$__data_array_join_r"
         return
     fi
     local -a __data_array_join_a
@@ -33,5 +33,5 @@ __data_array_join() {
             __data_array_join_r=$__data_array_join_r$__data_array_join_s$__data_array_join_e
         fi
     done
-    shlibs.retvar "$3" "$__data_array_join_r"
+    shell.retvar "$3" "$__data_array_join_r"
 }

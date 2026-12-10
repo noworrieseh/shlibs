@@ -14,7 +14,7 @@ __m_average() {
     local __m_x __m_y __m_f __m_r __m_p
     if __m_dec_smallsum "$__mav_n" "$@" && [ $((__m_x % __mav_n)) -eq 0 ]; then
         __m_dec_smallfmt $((__m_x / __mav_n)) "$__m_f"
-        shlibs.retvar "$__mav_o" "$__m_r"
+        shell.retvar "$__mav_o" "$__m_r"
         return
     fi
     __m_dec_clear "$__mav_o"
@@ -29,5 +29,5 @@ __m_average() {
     __m_dec_trim "$__mav_n" 0 __mav_d2 __mav_e2
     __m_dec_div "$__mav_s" "$__mav_d" "$__mav_e" "" "$__mav_d2" "$__mav_e2" "$__mav_c" __mav_s __mav_d __mav_e
     __m_dec_fmt "$__mav_s" "$__mav_d" "$__mav_e" __mav_r
-    shlibs.retvar "$__mav_o" "$__mav_r"
+    shell.retvar "$__mav_o" "$__mav_r"
 }

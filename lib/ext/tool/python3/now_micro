@@ -12,7 +12,7 @@ __ext_tool_python3_now_micro() {
     local __ep3nu_v
     if __ep3nu_v=$(python3 -c 'import time; print(int(time.time() * 1000000))' 2>/dev/null) \
             && str.isdigit "$__ep3nu_v"; then
-        shlibs.retvar "$1" "$__ep3nu_v"
+        shell.retvar "$1" "$__ep3nu_v"
     else
         [ -z "$1" ] || eval "$1="
         return 1

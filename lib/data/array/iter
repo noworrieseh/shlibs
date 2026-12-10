@@ -18,5 +18,5 @@ __data_array_iter() {
     shlibs.isvarname "$2" || return 2
     [ "$1" != "$2" ] || return 2     # a cursor cannot be named like its array
     data.array.isarray "$1" || return 2
-    shlibs.retvar "$2" "$1 0"
+    shell.retvar "$2" "$1 0"
 }

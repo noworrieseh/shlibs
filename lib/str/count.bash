@@ -8,9 +8,9 @@ __str_count() {
     local __str_count_s
     [ $# -ge 2 ] || return 2
     if [ -z "$2" ]; then
-        shlibs.retvar "$3" "$((${#1} + 1))"
+        shell.retvar "$3" "$((${#1} + 1))"
         return
     fi
     __str_count_s=${1//"$2"}
-    shlibs.retvar "$3" "$(( (${#1} - ${#__str_count_s}) / ${#2} ))"
+    shell.retvar "$3" "$(( (${#1} - ${#__str_count_s}) / ${#2} ))"
 }

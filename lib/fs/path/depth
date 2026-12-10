@@ -21,5 +21,5 @@ __fs_path_depth() {
     done
     set -- "$__pd_n" "$2"
     unset __pd_in __pd_n
-    shlibs.retvar "$2" "$1"
+    shell.retvar "$2" "$1"
 }

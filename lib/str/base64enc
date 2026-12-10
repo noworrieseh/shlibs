@@ -12,8 +12,8 @@ __str_base64enc() {
     data.bytes.b64enc __str_b64e_b __str_b64e_v
     __str_b64e_rc=$?
     if [ "$__str_b64e_rc" -ne 0 ]; then
-        [ -n "${2-}" ] && shlibs.retvar "$2" ""
+        [ -n "${2-}" ] && shell.retvar "$2" ""
         return "$__str_b64e_rc"
     fi
-    shlibs.retvar "${2-}" "$__str_b64e_v"
+    shell.retvar "${2-}" "$__str_b64e_v"
 }

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar time.sleep ext.proc.state
+shlibs.import shell.retvar time.sleep ext.proc.state
 
 # Internal helpers of lib/proc (not a public function): seconds as milliseconds, milliseconds as seconds, a nap,
 # the name to run for a command (start, sem.run), and the one test of "has this process ended" that alive, gone and stop
@@ -18,7 +18,7 @@ __proc_ms() {
     # leading zeros out: bash and ksh read 010 as octal in $(( ))
     __pms_i=${__pms_i#"${__pms_i%%[!0]*}"}
     __pms_f=${__pms_f#"${__pms_f%%[!0]*}"}
-    shlibs.retvar "$2" $(( ${__pms_i:-0} * 1000 + ${__pms_f:-0} ))
+    shell.retvar "$2" $(( ${__pms_i:-0} * 1000 + ${__pms_f:-0} ))
 }
 
 # __proc_secs MS VAR   MS milliseconds as decimal seconds S.mmm, in VAR, for time.sleep and the watchdogs.  Where the
@@ -27,7 +27,7 @@ __proc_ms() {
 __proc_secs() {
     local __pss_s=$(( $1 / 1000 )) __pss_f=$(( $1 % 1000 ))
     case $__pss_f in ?) __pss_f=00$__pss_f ;; ??) __pss_f=0$__pss_f ;; esac
-    shlibs.retvar "$2" "$__pss_s.$__pss_f"
+    shell.retvar "$2" "$__pss_s.$__pss_f"
 }
 
 # __proc_nap MS   sleep MS milliseconds (time.sleep).
@@ -59,7 +59,7 @@ __proc_cmd() {
             fi ;;
     esac
     command -v "$__pcm_c" >/dev/null 2>&1 || return 2
-    shlibs.retvar "$2" "$__pcm_c"
+    shell.retvar "$2" "$__pcm_c"
 }
 
 # __proc_ended PID   status 0 when PID has ended: no such process, or a zombie (or dead, X): ended and not yet waited for by

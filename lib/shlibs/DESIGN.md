@@ -50,7 +50,6 @@ deprecated one. `shlibs.export` and a bundle's `shlibs.import` do the same, carr
 | `shlibs.hasfunc FILE FN` / `shlibs.getfunc FILE` | whether a file defines a function; list its functions. In bash/zsh a clean sub-shell sources the file; in dash `hasfunc` does the same with `command -v` and `getfunc` lists the POSIX function definitions in the file |
 | `shlibs.log MSG...` | a debug message: calls `log.debug` (lib/log/DESIGN.md), naming the code that called `shlibs.log`; silent unless `SHLIBS_LOG` enables debug for the caller (`SHLIBS_LOG="info net.tls=debug"`) or `SHLIBS_DEBUG` is set and not 0. Until `shlibs/__init__` imports it, the bootstrap's own `__shlibs_log` writes plain `DEBUG` lines on stderr under `SHLIBS_DEBUG` |
 | `shlibs.isvarname NAME...` | status 0 when every NAME is a valid variable name (not empty, a letter or `_` first, then letters, digits, `_`), else 1 (also for no NAME). The one name check: every function that takes an OUTVAR, array or map name uses it before the name reaches `eval`. POSIX, about 2.5-4 us a call for one name, and about as much again for each further name (they are checked in `__shlibs_isvarname_rest`, so a single name pays for no loop); `shlibs/__init__` imports it first |
-| `shlibs.retvar VAR VALUE [FLAG]` | assign VAR (validated name; status 2 if invalid), or print the value when VAR is empty; the helper every output-variable function uses. Default is POSIX; `.bash` uses `printf -v`, `.zsh` `typeset -g` |
 | `shlibs.printf OUTVAR FORMAT [ARG...]` | printf whose result goes into OUTVAR (or is printed, with no newline added, when OUTVAR is empty), the same in every shell and without a subshell; see below. OUTVAR comes first, as in `printf -v`, because the arguments are open-ended. Status 1 for an invalid number or conversion, 2 for a bad OUTVAR or no FORMAT |
 | `shlibs.compat CMD...` | run CMD with bash-style semantics (see below) |
 | `shlibs.setting KEY DEFAULT [DESC]`, `shlibs.set KEY VALUE`, `shlibs.get KEY [OUTVAR]`, `shlibs.reset KEY`, `shlibs.settings [LIB]` | module defaults a script can change once instead of on every call (see Settings below) |
@@ -186,7 +185,7 @@ every alias is treated alike.
 ## Import order and aliases
 
 An alias only exists for code parsed after the import, so a function that calls another module's alias
-needs that module imported first. `shlibs/__init__` imports `retvar` and `compat` early for this
+needs that module imported first. `shlibs/__init__` imports `shell.retvar` and `compat` early for this
 reason. The `shlibs` tool (`cmd.shlibs`, which imports docopt) is not part of this library, so importing
 shlibs does not load docopt.
 
@@ -316,7 +315,7 @@ finds itself with `${.sh.file}`. Two ksh93 rules break code that bash, zsh and d
 both are handled in one place, `shlibs.source` (`source.ksh`), so the library's default files run unchanged:
 
 1. **No `local`.** `typeset` makes a local only in a `function NAME {` function, and those are statically
-   scoped: a callee cannot see or assign its caller's locals, so `eval "$OUTVAR=..."` and `shlibs.retvar`
+   scoped: a callee cannot see or assign its caller's locals, so `eval "$OUTVAR=..."` and `shell.retvar`
    miss them. `typeset -n` does not help: a reference resolves one call level up only (a name passed down
    two calls is looked up in the middle function, then globally), so every function that passes a name on
    would need a rewrite. POSIX functions (`NAME() {`) see their callers' variables as bash does, but have no

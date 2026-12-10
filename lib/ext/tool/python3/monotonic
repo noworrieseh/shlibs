@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+shlibs.import str.isdigit shell.retvar shlibs.isvarname
 
 # ext.tool.python3.monotonic [OUTVAR]   microseconds from python3's CLOCK_MONOTONIC, in OUTVAR or printed.
 # Python 3.7+ on Unix has clock_gettime_ns(CLOCK_MONOTONIC), the same clock ext.tool.perl.monotonic reads;
@@ -15,7 +15,7 @@ __ext_tool_python3_monotonic() {
     local __ep3m_v
     if __ep3m_v=$(python3 -c 'import time; print((time.clock_gettime_ns(time.CLOCK_MONOTONIC) if hasattr(time, "CLOCK_MONOTONIC") else time.monotonic_ns()) // 1000)' 2>/dev/null) &&
             str.isdigit "$__ep3m_v"; then
-        shlibs.retvar "${1:-}" "$__ep3m_v"
+        shell.retvar "${1:-}" "$__ep3m_v"
     else
         [ -z "${1:-}" ] || eval "$1="
         return 1

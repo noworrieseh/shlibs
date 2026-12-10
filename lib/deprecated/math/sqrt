@@ -26,5 +26,5 @@ __math_sqrt() {
             __ms_hi=$((__ms_mid - 1))
         fi
     done
-    shlibs.retvar "$2" "$__ms_lo"
+    shell.retvar "$2" "$__ms_lo"
 }

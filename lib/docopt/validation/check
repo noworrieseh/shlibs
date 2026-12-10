@@ -33,7 +33,7 @@ __docopt_validation_check() {
         data.map.get "$__dvc_args" "$__dvc_key" __dvc_v
         __docopt_validation_value || __dvc_rc=$?
     fi
-    [ "$__dvc_rc" = 0 ] || [ -z "$4" ] || shlibs.retvar "$4" "$__dvm_msg"
+    [ "$__dvc_rc" = 0 ] || [ -z "$4" ] || shell.retvar "$4" "$__dvm_msg"
     return "$__dvc_rc"
 }
 

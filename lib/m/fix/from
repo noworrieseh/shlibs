@@ -25,5 +25,5 @@ __m_fix_from() {
         [ "$__mfr_c" -le 0 ] || return 1
     fi
     [ "$__mfr_xd" != 0 ] || __mfr_r=0
-    shlibs.retvar "$3" "$__mfr_r"
+    shell.retvar "$3" "$__mfr_r"
 }

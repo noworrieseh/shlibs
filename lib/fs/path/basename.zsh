@@ -27,5 +27,5 @@ __fs_path_basename() {
     if [[ -n "$__bnz_s" && "$__bnz_p" != "$__bnz_s" ]]; then
         __bnz_p=${__bnz_p%"$__bnz_s"}
     fi
-    shlibs.retvar "$__bnz_v" "$__bnz_p"
+    shell.retvar "$__bnz_v" "$__bnz_p"
 }

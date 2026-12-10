@@ -59,5 +59,5 @@ __fs_stream_read() {
     str.words "$__fsr_s" "$3" || return 3
     data.array.length "$3" __fsr_g
     [ "$__fsr_g" -eq "$__fsr_n" ] || { data.array.clear "$3"; return 3; }
-    shlibs.retvar "$1" "$((__fsr_off + __fsr_n)) $__fsr_size $__fsr_file"
+    shell.retvar "$1" "$((__fsr_off + __fsr_n)) $__fsr_size $__fsr_file"
 }

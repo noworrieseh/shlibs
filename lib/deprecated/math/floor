@@ -13,5 +13,5 @@ __math_floor() {
     __math_parse "$1" __mf_n || return $?
     local __mf_q=$((__mf_n / 1000000)) __mf_r=$((__mf_n % 1000000))
     if [ "$__mf_n" -lt 0 ] && [ "$__mf_r" -ne 0 ]; then __mf_q=$((__mf_q - 1)); fi
-    shlibs.retvar "$2" "$__mf_q"
+    shell.retvar "$2" "$__mf_q"
 }

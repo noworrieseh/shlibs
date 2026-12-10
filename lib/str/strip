@@ -14,5 +14,5 @@ __str_strip() {
     local __str_strip_v
     __str_strip_v=$1
     str.replace __str_strip_v "$2" ''
-    shlibs.retvar "$3" "$__str_strip_v"
+    shell.retvar "$3" "$__str_strip_v"
 }

@@ -16,9 +16,9 @@ __data_array_get() {
     esac
     (( __data_array_get_i < 0 )) && __data_array_get_i=$(( __data_array_get_n + __data_array_get_i ))
     if (( __data_array_get_i < 0 || __data_array_get_i >= __data_array_get_n )); then
-        [[ -n $3 ]] && shlibs.retvar "$3" ""
+        [[ -n $3 ]] && shell.retvar "$3" ""
         return 1
     fi
     __data_array_get_v=${${(P)1}[__data_array_get_i + 1]}
-    shlibs.retvar "$3" "$__data_array_get_v"
+    shell.retvar "$3" "$__data_array_get_v"
 }

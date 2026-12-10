@@ -9,7 +9,7 @@
 __fs_file_type() {
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
     if [ -z "$1" ]; then
-        [ -z "$2" ] || shlibs.retvar "$2" missing
+        [ -z "$2" ] || shell.retvar "$2" missing
         return 1
     fi
     if   [ -L "$1" ]; then set -- link "$2"
@@ -21,8 +21,8 @@ __fs_file_type() {
     elif [ -c "$1" ]; then set -- char "$2"
     elif [ -e "$1" ]; then set -- other "$2"
     else
-        shlibs.retvar "$2" missing
+        shell.retvar "$2" missing
         return 1
     fi
-    shlibs.retvar "$2" "$1"
+    shell.retvar "$2" "$1"
 }

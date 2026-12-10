@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.printf shlibs.retvar
+shlibs.import shlibs.printf shell.retvar
 shlibs.printf __net_http_message_cr '\r'
 
 # net.http.message.head METHOD TARGET HOST HEADERS OUTVAR   the head of an HTTP/1.1 request, in OUTVAR:
@@ -28,6 +28,6 @@ __net_http_message_head() {
     done <<__NHMH_EOF__
 $4
 __NHMH_EOF__
-    shlibs.retvar "$5" "$__nhmh_out$__net_http_message_cr
+    shell.retvar "$5" "$__nhmh_out$__net_http_message_cr
 "
 }

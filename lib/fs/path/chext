@@ -34,5 +34,5 @@ __fs_path_chext() {
     esac
     set -- "$__pc_p" "$3"
     unset __pc_p __pc_e
-    shlibs.retvar "$2" "$1"
+    shell.retvar "$2" "$1"
 }

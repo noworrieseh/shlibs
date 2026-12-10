@@ -9,14 +9,14 @@ shlibs.import m.int._int
 __m_int_gcd() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     # fast path: plain integer literals (no plus, no leading zero) of up to 18 characters are
-    # shell integers already; shlibs.retvar checks the OUTVAR name
+    # shell integers already; shell.retvar checks the OUTVAR name
     local __m_r __m_x __m_y
     case ${1#-}:${2#-} in
         *[!0123456789:]*|*:*:*|:*|*:|0?*|*:0?*) ;;
         *)
             if [ ${#1} -le 18 ] && [ ${#2} -le 18 ]; then
                 __m_x=${1#-} __m_y=${2#-}; while [ "$__m_y" -ne 0 ]; do __m_r=$((__m_x % __m_y)) __m_x=$__m_y __m_y=$__m_r; done; __m_r=$__m_x
-                shlibs.retvar "$3" "$__m_r"
+                shell.retvar "$3" "$__m_r"
                 return
             fi
             ;;
@@ -27,7 +27,7 @@ __m_int_gcd() {
     __m_int_parse "$1" __mig_s __mig_a || return $?
     __m_int_parse "$2" __mig_s __mig_b || return $?
     __m_int_gcdnat "$__mig_a" "$__mig_b" __mig_a
-    shlibs.retvar "$3" "$__mig_a"
+    shell.retvar "$3" "$__mig_a"
 }
 
 # __m_int_gcdnat A B OUT   gcd of two naturals (also used by m.int.lcm)

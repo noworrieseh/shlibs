@@ -5,5 +5,5 @@
 # locale's letters (é to É in UTF-8); no process.
 __str_upper() {
     local -u __str_upper_v=$1
-    shlibs.retvar "$2" "$__str_upper_v"
+    shell.retvar "$2" "$__str_upper_v"
 }

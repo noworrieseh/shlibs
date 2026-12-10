@@ -28,7 +28,7 @@ __docopt_usage() {
         esac
     done
     if [ -n "$2" ]; then
-        shlibs.retvar "$2" "$__dou_t"
+        shell.retvar "$2" "$__dou_t"
     else
         printf '%s\n' "$__dou_t"
     fi

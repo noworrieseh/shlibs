@@ -20,9 +20,9 @@ __str_rpad() {
     esac
     __str_rpad_n=$((__str_rpad_w - ${#1}))
     if [ "$__str_rpad_n" -le 0 ]; then
-        shlibs.retvar "$4" "$1"
+        shell.retvar "$4" "$1"
         return
     fi
     str.repeat "$__str_rpad_c" "$__str_rpad_n" __str_rpad_f
-    shlibs.retvar "$4" "$1$__str_rpad_f"
+    shell.retvar "$4" "$1$__str_rpad_f"
 }

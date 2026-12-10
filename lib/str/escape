@@ -23,5 +23,5 @@ __str_escape() {
             *) break ;;
         esac
     done
-    shlibs.retvar "$2" "$__str_escape_out$__str_escape_s"
+    shell.retvar "$2" "$__str_escape_out$__str_escape_s"
 }

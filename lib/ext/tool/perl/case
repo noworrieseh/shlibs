@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.perl.case upper|lower LOCALE TEXT OUTVAR   OUTVAR gets TEXT with its letters converted by perl, which knows
 # every Unicode letter where GNU's tr changes bytes only; trailing newlines are kept (a . after TEXT keeps $(...) from
@@ -28,5 +28,5 @@ __ext_tool_perl_case() {
         *) eval "$4="; return 1 ;;
     esac
     __epc_v=$(printf '%s.' "$3" | command perl -CS -pe "$__epc_p" 2>/dev/null) || { eval "$4="; return 3; }
-    shlibs.retvar "$4" "${__epc_v%.}" raw
+    shell.retvar "$4" "${__epc_v%.}" raw
 }

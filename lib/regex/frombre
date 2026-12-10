@@ -64,5 +64,5 @@ __regex_frombre() {
     set -- "$__rxb_o" "$2" "$__rxb_rc"
     unset __rxb_t __rxb_o __rxb_start __rxb_rc __rxb_c __rxb_n
     [ "$3" = 0 ] || return 2
-    shlibs.retvar "$2" "$1"
+    shell.retvar "$2" "$1"
 }

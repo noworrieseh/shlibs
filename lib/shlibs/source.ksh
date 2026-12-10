@@ -7,7 +7,7 @@
 #
 # 1. There is no `local`.  `typeset` makes a local only in a `function NAME {` function, and those see
 #    variables statically: a callee cannot reach its caller's locals, so `eval "$OUTVAR=..."` (and
-#    shlibs.retvar) would miss them, and a `typeset -n` reference only resolves one call level up.
+#    shell.retvar) would miss them, and a `typeset -n` reference only resolves one call level up.
 #    A POSIX function (`NAME() {`) sees its callers' variables as bash does, but has no locals at all.
 #    So shlibs keeps POSIX functions and emulates bash's `local` on them: every `local A=1 B` line is
 #    rewritten into a save of A and B onto a stack, then `typeset A=1 B`; a function with such a line is

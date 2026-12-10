@@ -8,5 +8,5 @@ __data_array_length() {
     data.array.isarray "$1" || return 2
     local __data_array_length_n
     eval "__data_array_length_n=\${#$1[@]}"
-    shlibs.retvar "$2" "$__data_array_length_n"
+    shell.retvar "$2" "$__data_array_length_n"
 }

@@ -11,12 +11,12 @@ __str_truncate() {
     [ "$__str_truncate_w" -ge 0 ] || return 2
     __str_u8_len "$1" __str_truncate_n
     if [ "$__str_truncate_n" -le "$__str_truncate_w" ]; then
-        shlibs.retvar "$4" "$1"
+        shell.retvar "$4" "$1"
         return
     fi
     __str_u8_len "$3" __str_truncate_k
     __str_truncate_k=$((__str_truncate_w - __str_truncate_k))
     [ "$__str_truncate_k" -ge 0 ] || return 2
     __str_u8_take "$1" "$__str_truncate_k" __str_truncate_h __str_truncate_r
-    shlibs.retvar "$4" "$__str_truncate_h$3"
+    shell.retvar "$4" "$__str_truncate_h$3"
 }

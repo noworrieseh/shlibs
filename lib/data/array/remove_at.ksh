@@ -16,7 +16,7 @@ __data_array_remove_at() {
     eval "__dara_n=\${#$1[@]}"
     (( __dara_i >= 0 )) || (( __dara_i += __dara_n ))
     if (( __dara_i < 0 || __dara_i >= __dara_n )); then
-        [ -z "$3" ] || shlibs.retvar "$3" ""
+        [ -z "$3" ] || shell.retvar "$3" ""
         return 1
     fi
     eval "__dara_v=\${$1[__dara_i]}"
@@ -26,5 +26,5 @@ __data_array_remove_at() {
     else
         eval "$1=(\"\${$1[@]:0:__dara_i}\" \"\${$1[@]:__dara_i+1}\")"
     fi
-    shlibs.retvar "$3" "$__dara_v"
+    shell.retvar "$3" "$__dara_v"
 }

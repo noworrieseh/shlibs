@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
 shlibs.import ext.tool.sysctl ext.tool.ioreg ext.tool.system_profiler ext.tool.sysfs ext.tool.dmidecode ext.tool.kenv
 
 # One setting per system-information question.  The default is the cheapest provider that can answer
@@ -77,7 +77,7 @@ __ext_sys_dmi_field() {
     __ext_try "$1" "$__esd_order" __esd_o
     __esd_rc=$?
     case $__esd_rc in
-        0) shlibs.retvar "${2:-}" "$__esd_o"; return ;;
+        0) shell.retvar "${2:-}" "$__esd_o"; return ;;
         3) __esd_rc=1 ;;
         1) __esd_rc=3 ;;
     esac

@@ -12,10 +12,10 @@ __math_sign() {
     local __msn_x
     __math_parse "$1" __msn_x || return $?
     if [ "$__msn_x" -lt 0 ]; then
-        shlibs.retvar "$2" -1
+        shell.retvar "$2" -1
     elif [ "$__msn_x" -gt 0 ]; then
-        shlibs.retvar "$2" 1
+        shell.retvar "$2" 1
     else
-        shlibs.retvar "$2" 0
+        shell.retvar "$2" 0
     fi
 }

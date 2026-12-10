@@ -155,7 +155,7 @@ __m_flt_arith() {
             ;;
     esac
     __m_flt_emit "$__mfa_f" "$__mfa_fa" "$__mfa_c" "$__mfa_s" "$__mfa_m" "$__mfa_e" __mfa_r
-    shlibs.retvar "$__mfa_o" "$__mfa_r"
+    shell.retvar "$__mfa_o" "$__mfa_r"
 }
 
 # __m_flt_norm M E P OM OE   shift a subnormal significand up to P bits (value unchanged)

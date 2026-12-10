@@ -16,11 +16,11 @@ __m_fix_fromword() {
             case ${2#-} in *[!0123456789]*) ;; *)
                 if [ ${#2} -le 18 ]; then
                     case $1 in
-                        i64) shlibs.retvar "$3" "$2"; return ;;
+                        i64) shell.retvar "$3" "$2"; return ;;
                         u64)
-                            if [ "$2" -ge 0 ]; then shlibs.retvar "$3" "$2"; return; fi
+                            if [ "$2" -ge 0 ]; then shell.retvar "$3" "$2"; return; fi
                             __m_fix_out 64 0 "$2" __mfr2_w
-                            shlibs.retvar "$3" "$__mfr2_w"
+                            shell.retvar "$3" "$__mfr2_w"
                             return
                             ;;
                     esac
@@ -29,7 +29,7 @@ __m_fix_fromword() {
             esac
             ;;
     esac
-    # the OUTVAR is checked and emptied only on a failure; on success shlibs.retvar checks it
+    # the OUTVAR is checked and emptied only on a failure; on success shell.retvar checks it
     if __m_fix_type "$1" __mfr2_b __mfr2_s; then
         case $2 in
             '(-9223372036854775807-1)'|'(-9223372036854775807 - 1)') __m_fix_minword __mfr2_w ;;
@@ -41,7 +41,7 @@ __m_fix_fromword() {
         fi
         if [ -n "$__mfr2_w" ]; then
             __m_fix_out "$__mfr2_b" "$__mfr2_s" "$__mfr2_w" __mfr2_w
-            shlibs.retvar "$3" "$__mfr2_w"
+            shell.retvar "$3" "$__mfr2_w"
             return
         fi
     fi

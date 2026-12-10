@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.printf shlibs.retvar
+shlibs.import shlibs.printf shell.retvar
 shlibs.printf __ext_tool_sed_groups_D '\001'     # the s delimiter
 shlibs.printf __ext_tool_sed_groups_RS '\036'
 shlibs.printf __ext_tool_sed_groups_US '\037'
@@ -46,5 +46,5 @@ __ext_tool_sed_groups() {
     esac
     __esg_o=${__esg_o#*"$__ext_tool_sed_groups_RS"}
     __esg_o=${__esg_o%%"$__ext_tool_sed_groups_RS"*}
-    shlibs.retvar "$3" "$__esg_o" raw
+    shell.retvar "$3" "$__esg_o" raw
 }

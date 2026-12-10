@@ -11,10 +11,10 @@ __data_array_shift() {
     local __data_array_shift_v
     eval "__data_array_shift_a=(\"\${$1[@]}\")"
     if [ "${#__data_array_shift_a[@]}" -eq 0 ]; then
-        [ -n "$2" ] && shlibs.retvar "$2" ""
+        [ -n "$2" ] && shell.retvar "$2" ""
         return 1
     fi
     __data_array_shift_v=${__data_array_shift_a[0]}
     eval "$1=(\"\${__data_array_shift_a[@]:1}\")"
-    shlibs.retvar "$2" "$__data_array_shift_v"
+    shell.retvar "$2" "$__data_array_shift_v"
 }

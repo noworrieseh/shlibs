@@ -25,5 +25,5 @@ __str_sub() {
     fi
     __str_u8_take "$1" "$__ssb_st" __ssb_h __ssb_r
     __str_u8_take "$__ssb_r" "$__ssb_ln" __ssb_h __ssb_r
-    shlibs.retvar "$4" "$__ssb_h"
+    shell.retvar "$4" "$__ssb_h"
 }

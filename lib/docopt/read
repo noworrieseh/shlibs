@@ -52,7 +52,7 @@ DOCOPT_READ_EOF
                 *) break ;;
             esac
         done
-        shlibs.retvar "$2" "$__dor_text"
+        shell.retvar "$2" "$__dor_text"
     else
         printf '%s' "$__dor_text"
     fi
@@ -76,5 +76,5 @@ __docopt_read_usage() {
         esac
         __dor_t=$__dor_t$__dor_line$__dor_nl
     done
-    shlibs.retvar "$1" "$__dor_t"
+    shell.retvar "$1" "$__dor_t"
 }

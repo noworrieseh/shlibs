@@ -9,5 +9,5 @@ __str_stripall() {
     local __str_stripall_v
     __str_stripall_v=$1
     str.replaceall __str_stripall_v "$2" ''
-    shlibs.retvar "$3" "$__str_stripall_v"
+    shell.retvar "$3" "$__str_stripall_v"
 }

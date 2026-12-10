@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.ps.state PID OUTVAR   OUTVAR gets the first letter of `ps -o stat= -p PID` (macOS and the BSDs print "Ss", "R+", "Z";
 # procps the same letters on Linux): the process's state.  stat is not in POSIX's list of -o fields, but every ps shlibs runs
@@ -16,5 +16,5 @@ __ext_tool_ps_state() {
     __etps_v=${__etps_v#"${__etps_v%%[! ]*}"}
     __etps_v=${__etps_v%"${__etps_v#?}"}
     [ -n "$__etps_v" ] || { eval "$2="; return 3; }
-    shlibs.retvar "$2" "$__etps_v"
+    shell.retvar "$2" "$__etps_v"
 }

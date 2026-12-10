@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
 shlibs.import ext.tool.gnustat ext.tool.bsdstat ext.tool.perl ext.tool.python3
 
 # One file fact per question, each with its own tool order.  The default is the same for every fact: the
@@ -42,7 +42,7 @@ __ext_fs_stat_field() {
     __ext_try "$__efs_q" "$__efs_order" "$2" __efs_o
     __efs_rc=$?
     case $__efs_rc in
-        0) shlibs.retvar "${3:-}" "$__efs_o"; return ;;
+        0) shell.retvar "${3:-}" "$__efs_o"; return ;;
         3) __efs_rc=1 ;;
         1) __efs_rc=3 ;;
     esac

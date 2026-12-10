@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.procfs.state PID OUTVAR   OUTVAR gets the state letter of a process (R, S, D, Z, T, ...): the field after the command
 # name in /proc/PID/stat, read by the shell itself (no process).  The command name is in parentheses and may hold spaces and
@@ -20,5 +20,5 @@ __ext_tool_procfs_state() {
     case $__etfs_l in *') '?*) ;; *) eval "$2="; return 1 ;; esac
     __etfs_l=${__etfs_l##*') '}
     __etfs_l=${__etfs_l%"${__etfs_l#?}"}
-    shlibs.retvar "$2" "$__etfs_l"
+    shell.retvar "$2" "$__etfs_l"
 }

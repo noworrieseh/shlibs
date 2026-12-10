@@ -27,5 +27,5 @@ __json_type() {
         z) __jty_v=null ;;
         *) __jty_v=boolean ;;
     esac
-    shlibs.retvar "$3" "$__jty_v"
+    shell.retvar "$3" "$__jty_v"
 }

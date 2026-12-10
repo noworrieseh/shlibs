@@ -77,7 +77,7 @@ descriptor to its end, `fs.file.read`, `fs.file.size`, `fs.file.mktemp`, `regex.
 `cmd.*` freely.
 
 Prefer existing shlibs functions to re-implementing what they do, in scripts and in modules alike:
-`shlibs.retvar` to store a result rather than your own `printf -v` or `eval`, `shlibs.isvarname` to check a
+`shell.retvar` to store a result rather than your own `printf -v` or `eval`, `shlibs.isvarname` to check a
 name rather than your own `case` pattern, `str.replaceall` rather than a replacement loop. Before writing
 a helper, look for one in `lib/` (each library's `DESIGN.md` lists its functions). If the function you
 need is missing or does not fit, add it to the library it belongs in, as a public function with its own
@@ -150,7 +150,7 @@ has the same name as yours, will meet.
 - **Check a variable name before assigning to it.** Use `shlibs.isvarname "$out" || return 2`, or
   `[ -z "$out" ] || shlibs.isvarname "$out" || return 2` when it is optional. In zsh a bad name given
   to `typeset` aborts the whole script.
-- **Store results with `shlibs.retvar "$out" "$value"`.** It assigns the output variable, or prints the
+- **Store results with `shell.retvar "$out" "$value"`.** It assigns the output variable, or prints the
   value when there is none. Inside internal helpers, `eval "$out=\$value"` reaches a caller's local as
   well.
 - **Status codes:**

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.awk.case upper|lower LOCALE TEXT OUTVAR   OUTVAR gets TEXT with its letters converted by awk's toupper or tolower, the
 # same answer as ext.tool.tr.case; trailing newlines are kept.  TEXT reaches awk through the environment.
@@ -23,7 +23,7 @@ __ext_tool_awk_case() {
         printf "%s.", (ENVIRON["__CS_F"] == "upper") ? toupper(s) : tolower(s) }' 2>/dev/null)
     __eac_rc=$?
     case $__eac_rc in
-        0) shlibs.retvar "$4" "${__eac_v%.}" raw ;;
+        0) shell.retvar "$4" "${__eac_v%.}" raw ;;
         4) eval "$4="; return 1 ;;
         *) eval "$4="; return 3 ;;
     esac

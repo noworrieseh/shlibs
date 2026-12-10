@@ -24,5 +24,5 @@ __m_fix_sat() {
         [ "$__mfs_c" -le 0 ] || __mfs_r=$__mfs_hi __mfs_xd=1
     fi
     [ "$__mfs_xd" != 0 ] || __mfs_r=0
-    shlibs.retvar "$3" "$__mfs_r"
+    shell.retvar "$3" "$__mfs_r"
 }

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.map.ismap data.map.iter data.map.next data.map.iterfree shlibs.retvar shlibs.printf
+shlibs.import data.map.ismap data.map.iter data.map.next data.map.iterfree shell.retvar shlibs.printf
 shlibs.printf __net_http_cookie_tab '\t'
 
 # net.http.cookie.get JAR NAME [OUTVAR]   the value of the cookie NAME in JAR (for any domain and path;
@@ -18,7 +18,7 @@ __net_http_cookie_get() {
         [ "$__nhcg_rc" -eq 0 ] || break
         case $__nhcg_k in *";$2") ;; *) continue ;; esac
         __nhcg_v=${__nhcg_v%%"$__net_http_cookie_tab"*}
-        if [ -n "${3-}" ]; then shlibs.retvar "$3" "$__nhcg_v"; else printf '%s\n' "$__nhcg_v"; fi
+        if [ -n "${3-}" ]; then shell.retvar "$3" "$__nhcg_v"; else printf '%s\n' "$__nhcg_v"; fi
         data.map.iterfree __nhcg_it
         return 0
     done

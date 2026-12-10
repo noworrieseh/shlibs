@@ -6,11 +6,11 @@ shlibs.import m._dec
 # Status 0; 2 when A or B is not a number, for wrong arguments or a bad OUTVAR (OUTVAR emptied).
 __m_cmp() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    # fast path: shlibs.retvar checks the OUTVAR name (and stores nothing on a bad one)
+    # fast path: shell.retvar checks the OUTVAR name (and stores nothing on a bad one)
     local __m_x __m_y __m_f __m_r
     if __m_dec_small "$1" "$2"; then
         __m_r=$(( (__m_x > __m_y) - (__m_x < __m_y) ))
-        shlibs.retvar "$3" "$__m_r"
+        shell.retvar "$3" "$__m_r"
         return
     fi
     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
@@ -19,5 +19,5 @@ __m_cmp() {
     __m_dec_parse "$1" __mcm_s1 __mcm_d1 __mcm_e1 || return 2
     __m_dec_parse "$2" __mcm_s2 __mcm_d2 __mcm_e2 || return 2
     __m_dec_cmp "$__mcm_s1" "$__mcm_d1" "$__mcm_e1" "$__mcm_s2" "$__mcm_d2" "$__mcm_e2" __mcm_r
-    shlibs.retvar "$3" "$__mcm_r"
+    shell.retvar "$3" "$__mcm_r"
 }

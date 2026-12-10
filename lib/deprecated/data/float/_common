@@ -45,9 +45,9 @@ __data_float_parse() {
     else
         __dfp_e=$((__dfp_e - ${#__dfp_frac}))
     fi
-    shlibs.retvar "$2" "$__dfp_sign"
-    shlibs.retvar "$3" "$__dfp_d"
-    shlibs.retvar "$4" "$__dfp_e"
+    shell.retvar "$2" "$__dfp_sign"
+    shell.retvar "$3" "$__dfp_d"
+    shell.retvar "$4" "$__dfp_e"
 }
 
 __data_float_normparts() {
@@ -60,9 +60,9 @@ __data_float_normparts() {
             __dfc_e=$((__dfc_e + 1))
         done
     fi
-    shlibs.retvar "$4" "$__dfc_sign"
-    shlibs.retvar "$5" "$__dfc_d"
-    shlibs.retvar "$6" "$__dfc_e"
+    shell.retvar "$4" "$__dfc_sign"
+    shell.retvar "$5" "$__dfc_d"
+    shell.retvar "$6" "$__dfc_e"
 }
 
 __data_float_parts() {
@@ -96,7 +96,7 @@ __data_float_format() {
         __dfc_out=$__dfc_d.$__dfc_frac
     fi
     [ "$__dfc_sign" = - ] && __dfc_out=-$__dfc_out
-    shlibs.retvar "$4" "$__dfc_out"
+    shell.retvar "$4" "$__dfc_out"
 }
 
 __data_float_scale10() {
@@ -115,7 +115,7 @@ __data_float_addmag() {
     __data_float_scale10 "$__dfc_s1" $((__dfc_e1 - __dfc_m)) __dfc_a
     __data_float_scale10 "$__dfc_s2" $((__dfc_e2 - __dfc_m)) __dfc_b
     __data_float_big_add "$__dfc_a" "$__dfc_b" "$5"
-    shlibs.retvar "$6" "$__dfc_m"
+    shell.retvar "$6" "$__dfc_m"
 }
 
 __data_float_submag() {
@@ -130,21 +130,21 @@ __data_float_submag() {
     __data_float_big_cmp "$__dfc_a" "$__dfc_b" __dfc_c
     if [ "$__dfc_c" -ge 0 ]; then
         __data_float_big_sub "$__dfc_a" "$__dfc_b" "$5"
-        shlibs.retvar "$7" ""
+        shell.retvar "$7" ""
     else
         __data_float_big_sub "$__dfc_b" "$__dfc_a" "$5"
-        shlibs.retvar "$7" "-"
+        shell.retvar "$7" "-"
     fi
-    shlibs.retvar "$6" "$__dfc_m"
+    shell.retvar "$6" "$__dfc_m"
 }
 
 __data_float_clear() {
-    [ -z "$1" ] || shlibs.retvar "$1" ""
+    [ -z "$1" ] || shell.retvar "$1" ""
 }
 
 __data_float_emit() {
     if [ -n "$1" ]; then
-        shlibs.retvar "$1" "$2"
+        shell.retvar "$1" "$2"
     else
         printf '%s\n' "$2"
     fi
@@ -152,9 +152,9 @@ __data_float_emit() {
 
 __data_float_negtext() {
     case $1 in
-        -*) shlibs.retvar "$2" "${1#-}" ;;
-        +*) shlibs.retvar "$2" "-${1#+}" ;;
-        *) shlibs.retvar "$2" "-$1" ;;
+        -*) shell.retvar "$2" "${1#-}" ;;
+        +*) shell.retvar "$2" "-${1#+}" ;;
+        *) shell.retvar "$2" "-$1" ;;
     esac
 }
 
@@ -173,5 +173,5 @@ __data_float_roundquot() {
             return 0
         fi
     fi
-    shlibs.retvar "$4" "$__dfc_q"
+    shell.retvar "$4" "$__dfc_q"
 }

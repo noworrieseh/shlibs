@@ -16,10 +16,10 @@ __data_list_position() {
     while data.array.next __data_list_position_c __data_list_position_i __data_list_position_v; do
         if [ "$__data_list_position_v" = "$1" ]; then
             data.array.iterfree __data_list_position_c
-            shlibs.retvar "$3" "$__data_list_position_i"
+            shell.retvar "$3" "$__data_list_position_i"
             return 0
         fi
     done
-    shlibs.retvar "$3" ""
+    shell.retvar "$3" ""
     return 1
 }

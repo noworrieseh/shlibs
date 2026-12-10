@@ -21,7 +21,7 @@ __m_float_cmp() {
     __m_flt_pack "$1" "$__mfq_c" "$__mfq_s" "$__mfq_m" "$__mfq_e" __mfq_h
     __m_float_key "$__mfq_h" __mfq_b
     if [ "$__mfq_a" -lt "$__mfq_b" ]; then __mfq_r=-1; elif [ "$__mfq_a" -gt "$__mfq_b" ]; then __mfq_r=1; else __mfq_r=0; fi
-    shlibs.retvar "$4" "$__mfq_r"
+    shell.retvar "$4" "$__mfq_r"
 }
 
 # __m_float_key HEX OUT   the bits as one ordered integer: the magnitude, negated for a negative sign

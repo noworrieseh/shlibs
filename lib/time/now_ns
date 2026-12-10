@@ -8,5 +8,5 @@ __time_now_ns() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
     time.now __time_now_ns_now
     __time_now_ns_v=$((__time_now_ns_now * 1000))
-    shlibs.retvar "$1" "$__time_now_ns_v"
+    shell.retvar "$1" "$__time_now_ns_v"
 }

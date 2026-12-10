@@ -20,9 +20,9 @@ __str_lpad() {
     esac
     __str_lpad_n=$((__str_lpad_w - ${#1}))
     if [ "$__str_lpad_n" -le 0 ]; then
-        shlibs.retvar "$4" "$1"
+        shell.retvar "$4" "$1"
         return
     fi
     str.repeat "$__str_lpad_c" "$__str_lpad_n" __str_lpad_f
-    shlibs.retvar "$4" "$__str_lpad_f$1"
+    shell.retvar "$4" "$__str_lpad_f$1"
 }

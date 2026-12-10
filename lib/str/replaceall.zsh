@@ -32,5 +32,5 @@ __str_replaceall() {
         [ -n "$__str_replaceall_s" ] || break
     done
     [ "$__str_replaceall_n" -gt 0 ] || return 1
-    shlibs.retvar "$1" "$__str_replaceall_out$__str_replaceall_s"
+    shell.retvar "$1" "$__str_replaceall_out$__str_replaceall_s"
 }

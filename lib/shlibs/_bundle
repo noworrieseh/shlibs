@@ -206,11 +206,11 @@ __shlibs_bundled() {
         "$SHLIBS_LIB"/*) __shlibs_bundle_id "${1#"$SHLIBS_LIB"/}" __sbd_n ;;
         *) false ;;
     esac || {
-        [ -z "${2-}" ] || __shlibs_retvar "$2" ""
+        [ -z "${2-}" ] || __shell_retvar "$2" ""
         return 1
     }
     eval "__sbd_t=\${__shlibs_bundle_t$__sbd_n}"
-    __shlibs_retvar "${2-}" "$__sbd_t" raw
+    __shell_retvar "${2-}" "$__sbd_t" raw
 }
 
 # __shlibs_bundle_start   the bootstrap, as the shlibs script does it: aliases for log, install, import

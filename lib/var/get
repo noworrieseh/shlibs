@@ -7,7 +7,7 @@
 #
 # Portable, for every shell: one eval that reads ${NAME-} and ${NAME+x}, so NAME is expanded exactly
 # once and its value is never evaluated as code; then OUTVAR is assigned the same way (eval of a fixed
-# text: the value is copied, not evaluated). Written out rather than through shlibs.retvar, which
+# text: the value is copied, not evaluated). Written out rather than through shell.retvar, which
 # would add a second function call to a call that is mostly calls.
 __var_get() {
     shlibs.isvarname "$1" || return 2

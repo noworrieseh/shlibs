@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shlibs.retvar ext.tool.sleep.fraction validate.udecimal
+shlibs.import shlibs.isvarname shell.retvar ext.tool.sleep.fraction validate.udecimal
 
 # ext.tool.sleep.operand SECONDS VAR   SECONDS (a decimal: 2, 0.25, 3.000) as an operand the sleep program takes, in VAR.
 # Whole seconds are unchanged, and a zero fraction is dropped (3.000 is 3), without asking the program.  Any other
@@ -20,16 +20,16 @@ __ext_tool_sleep_operand() {
     shlibs.isvarname "$2" || return 2
     case $1 in
         *.*[123456789]*) ;;
-        *.*) shlibs.retvar "$2" "${1%%.*}"; return 0 ;;
-        *) shlibs.retvar "$2" "$1"; return 0 ;;
+        *.*) shell.retvar "$2" "${1%%.*}"; return 0 ;;
+        *) shell.retvar "$2" "$1"; return 0 ;;
     esac
     if ext.tool.sleep.fraction; then
-        shlibs.retvar "$2" "$1"
+        shell.retvar "$2" "$1"
         return 0
     fi
     set -- "${1%%.*}" "$2"
     # leading zeros out: bash and ksh read 010 as octal in $(( ))
     set -- "${1#"${1%%[!0]*}"}" "$2"
-    shlibs.retvar "$2" $(( ${1:-0} + 1 ))
+    shell.retvar "$2" $(( ${1:-0} + 1 ))
     return 1
 }

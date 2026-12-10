@@ -28,6 +28,6 @@ __regex_match() {
         (( $? < 2 )) || return 2
         __regex_match_ok[$2]=1
     fi
-    [[ -z ${3:-} ]] || shlibs.retvar "$3" "$__rxm_m" raw
+    [[ -z ${3:-} ]] || shell.retvar "$3" "$__rxm_m" raw
     return $__rxm_rc
 }

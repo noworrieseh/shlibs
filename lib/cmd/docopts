@@ -54,7 +54,7 @@
 #   --debug                       Output extra parsing information for debugging.
 #                                 Output cannot be used in bash eval.
 
-shlibs.import docopt data.array data.map str.squote str.replaceall str.trim shlibs.retvar
+shlibs.import docopt data.array data.map str.squote str.replaceall str.trim shell.retvar
 
 # The help text, read once when this file is sourced: the block above, after the line the docopts program
 # prints before its usage.
@@ -81,7 +81,7 @@ __cmd_docopts_read_stdin() {
         fi
         __cdr_data=$__cdr_data$__cdr_line
     done
-    shlibs.retvar "$1" "$__cdr_data"
+    shell.retvar "$1" "$__cdr_data"
 }
 
 # __cmd_docopts_sorted_keys   the keys of the parsed arguments (__cmd_docopts_res) in the order the docopts
@@ -127,15 +127,15 @@ __cmd_docopts_kind() {
             *) __cdk_kind=elem ;;
         esac
     fi
-    shlibs.retvar "$2" "$__cdk_kind"
+    shell.retvar "$2" "$__cdk_kind"
 }
 
 # __cmd_docopts_mangle KEY PREFIX NOMANGLE OUTVAR   the variable name for KEY: <x> is x, -x and --x are x,
 # every - is _, and PREFIX_ goes in front.  Status 1 (and a message) when the result is no variable name.
 __cmd_docopts_mangle() {
     local __cdm_key=$1 __cdm_prefix=$2 __cdm_result
-    if [ "$3" -ne 0 ]; then shlibs.retvar "$4" "$__cdm_key"; return 0; fi
-    if [ "$__cdm_key" = -- ] && [ -z "$__cdm_prefix" ]; then shlibs.retvar "$4" ''; return 0; fi
+    if [ "$3" -ne 0 ]; then shell.retvar "$4" "$__cdm_key"; return 0; fi
+    if [ "$__cdm_key" = -- ] && [ -z "$__cdm_prefix" ]; then shell.retvar "$4" ''; return 0; fi
     if [ "$__cdm_key" = - ] && [ -z "$__cdm_prefix" ]; then
         printf "docopt.bash: cannot mangle '-' without -G prefix\n" >&2
         return 1
@@ -156,7 +156,7 @@ __cmd_docopts_mangle() {
         printf "docopt.bash: cannot transform '%s' into a Bash identifier ('%s')\n" "$__cdm_key" "$__cdm_result" >&2
         return 1
     fi
-    shlibs.retvar "$4" "$__cdm_result"
+    shell.retvar "$4" "$__cdm_result"
 }
 
 # __cmd_docopts_emit_assoc NAME NODECLARE   print the code that fills the map NAME with the results
@@ -266,7 +266,7 @@ __cmd_docopts_join() {
         if [ "$__cdj_i" -eq 0 ]; then __cdj_s=$__cdj_e; else __cdj_s=$__cdj_s' '$__cdj_e; fi
         __cdj_i=$((__cdj_i + 1))
     done
-    shlibs.retvar "$2" "[$__cdj_s]"
+    shell.retvar "$2" "[$__cdj_s]"
 }
 
 # __cmd_docopts_debug_row KEY VALUE   one line of --debug's output: KEY right-aligned in 20 columns, ' : ', VALUE

@@ -27,5 +27,5 @@ __data_bytes_valid() {
     __data_bytes_valid_out=$2
     eval "set -- $__data_bytes_valid_l"
     [ $# -eq "$__data_bytes_valid_n" ] || return 1
-    [ -z "$__data_bytes_valid_out" ] || shlibs.retvar "$__data_bytes_valid_out" "$__data_bytes_valid_l"
+    [ -z "$__data_bytes_valid_out" ] || shell.retvar "$__data_bytes_valid_out" "$__data_bytes_valid_l"
 }

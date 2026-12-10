@@ -11,8 +11,8 @@ __str_regex() {
     [[ $1 =~ $2 ]]
     case $? in
         0) ;;
-        1) [[ -z $3 ]] || shlibs.retvar "$3" '' || return 2; return 1 ;;
+        1) [[ -z $3 ]] || shell.retvar "$3" '' || return 2; return 1 ;;
         *) return 2 ;;
     esac
-    shlibs.retvar "$3" "${BASH_REMATCH[1]-}"
+    shell.retvar "$3" "${BASH_REMATCH[1]-}"
 }

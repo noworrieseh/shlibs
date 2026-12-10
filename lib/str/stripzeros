@@ -6,5 +6,5 @@
 # numeric parsers use before they supply their own default of 0; str.isint also accepts a sign and
 # supplies that default.  Status 0; 2 for a bad OUTVAR name.
 __str_stripzeros() {
-    shlibs.retvar "$2" "${1#"${1%%[!0]*}"}"
+    shell.retvar "$2" "${1#"${1%%[!0]*}"}"
 }

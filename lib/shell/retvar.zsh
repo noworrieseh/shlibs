@@ -1,13 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-# Written for bash 4.3+: an older bash runs the portable default instead.
-if shlibs.bashbefore 4 3; then return 1; fi
-
-__shlibs_retvar() {
+__shell_retvar() {
     if [[ -n "$1" ]]; then
+        # typeset aborts a non-interactive zsh on a bad name, so check it first
         shlibs.isvarname "$1" || return 2
-        printf -v "$1" '%s' "$2"
+        typeset -g "$1=$2"
     elif [[ -n "$3" ]]; then
         printf '%s' "$2"
     else

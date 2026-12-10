@@ -12,7 +12,7 @@ __ext_tool_perl_now_millis() {
     local __epnm_v
     if __epnm_v=$(perl -MTime::HiRes=time -e 'printf "%d", time * 1000' 2>/dev/null) \
             && str.isdigit "$__epnm_v"; then
-        shlibs.retvar "$1" "$__epnm_v"
+        shell.retvar "$1" "$__epnm_v"
     else
         [ -z "$1" ] || eval "$1="
         return 1

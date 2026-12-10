@@ -19,10 +19,10 @@ __data_array_remove_at() {
     esac
     (( __data_array_remove_at_i < 0 )) && __data_array_remove_at_i=$(( __data_array_remove_at_n + __data_array_remove_at_i ))
     if (( __data_array_remove_at_i < 0 || __data_array_remove_at_i >= __data_array_remove_at_n )); then
-        [[ -n $3 ]] && shlibs.retvar "$3" ""
+        [[ -n $3 ]] && shell.retvar "$3" ""
         return 1
     fi
     __data_array_remove_at_v=${${(P)1}[__data_array_remove_at_i + 1]}
     eval "$1=(\"\${(@)$1[1,$__data_array_remove_at_i]}\" \"\${(@)$1[$(( __data_array_remove_at_i + 2 )),-1]}\")"
-    shlibs.retvar "$3" "$__data_array_remove_at_v"
+    shell.retvar "$3" "$__data_array_remove_at_v"
 }

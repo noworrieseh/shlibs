@@ -126,7 +126,8 @@ and per-shell details.
 
 | Library | What it covers |
 |---|---|
-| `shlibs` | The loader: `shlibs.import`, `shlibs.retvar`, `shlibs.printf` and other core functions |
+| `shlibs` | The loader: `shlibs.import`, `shlibs.printf` and other core functions |
+| `shell` | Shell information and helpers, including `shell.retvar` |
 | `data.array`, `data.map` | Indexed and associative arrays that work in every shell |
 | `data.bytes`, `data.list`, `data.sequence` | Byte arrays (hex, Base64, pack/unpack), Lisp-style lists, integer sequences |
 | `str` | String functions, for ASCII and UTF-8 text |

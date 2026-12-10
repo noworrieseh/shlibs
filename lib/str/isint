@@ -16,7 +16,7 @@ __str_isint() {
     esac
     case $__sii_d in
         ''|*[!0123456789]*)
-            [ -z "$2" ] || shlibs.retvar "$2" '' || return 2
+            [ -z "$2" ] || shell.retvar "$2" '' || return 2
             return 1
             ;;
     esac
@@ -26,5 +26,5 @@ __str_isint() {
         *) case $1 in -*) __sii_d=-$__sii_d ;; esac ;;
     esac
     [ -n "$2" ] || return 0
-    shlibs.retvar "$2" "$__sii_d"
+    shell.retvar "$2" "$__sii_d"
 }

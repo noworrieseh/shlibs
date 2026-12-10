@@ -27,5 +27,5 @@ __net_http_client_get() {
     fi
     fs.file.read "$HTTP_BODY" __nhcg_v
     net.http.client.cleanup
-    shlibs.retvar "$__nhcg_out" "$__nhcg_v"
+    shell.retvar "$__nhcg_out" "$__nhcg_v"
 }

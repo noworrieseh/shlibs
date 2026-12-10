@@ -79,5 +79,5 @@ test_the_real_library() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    assert_perf 700 300 'shlibs.path shlibs.retvar f'
+    assert_perf 700 300 'shlibs.path shell.retvar f'
 }

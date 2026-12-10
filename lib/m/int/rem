@@ -9,7 +9,7 @@ shlibs.import m.int._int
 __m_int_rem() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     # fast path: plain integer literals (no plus, no leading zero) of up to 18 characters are
-    # shell integers already; shlibs.retvar checks the OUTVAR name
+    # shell integers already; shell.retvar checks the OUTVAR name
     local __m_r __m_x __m_y
     case ${1#-}:${2#-} in
         *[!0123456789:]*|*:*:*|:*|*:|0?*|*:0?*) ;;
@@ -20,7 +20,7 @@ __m_int_rem() {
                     __m_dec_clear "$3"; return 1
                 fi
                 __m_r=$(($1 % $2))
-                shlibs.retvar "$3" "$__m_r"
+                shell.retvar "$3" "$__m_r"
                 return
             fi
             ;;
@@ -33,5 +33,5 @@ __m_int_rem() {
     [ "$__mir_d2" != 0 ] || return 1
     __m_nat_divmod "$__mir_d1" "$__mir_d2" __mir_q __mir_r
     __m_int_fmt "$__mir_s1" "$__mir_r" __mir_r
-    shlibs.retvar "$3" "$__mir_r"
+    shell.retvar "$3" "$__mir_r"
 }

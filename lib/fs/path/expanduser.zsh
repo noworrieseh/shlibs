@@ -26,6 +26,6 @@ __fs_path_expanduser() {
                     fi ;;
             esac ;;
     esac
-    shlibs.retvar "$2" "$__pxz_r" || return
+    shell.retvar "$2" "$__pxz_r" || return
     return $__pxz_rc
 }

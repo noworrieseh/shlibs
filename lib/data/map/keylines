@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.map.keys data.map.ismap data.array.local data.array.length data.array.join shlibs.retvar
+shlibs.import data.map.keys data.map.ismap data.array.local data.array.length data.array.join shell.retvar
 
 # data.map.keylines NAME OUTVAR   the keys of the map NAME, one per line (each followed by a newline),
 # in OUTVAR, the same in every shell: read them with `while IFS= read -r k; do ...; done`.
@@ -20,5 +20,5 @@ __data_map_keylines() {
         data.array.join __dmkl_keys "$__dmkl_nl" __dmkl_out || return $?
         __dmkl_out="$__dmkl_out$__dmkl_nl"
     fi
-    shlibs.retvar "$2" "$__dmkl_out"
+    shell.retvar "$2" "$__dmkl_out"
 }

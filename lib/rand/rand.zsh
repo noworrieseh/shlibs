@@ -14,5 +14,5 @@ __rand_rand() {
         __rand_rand_pid=${sysparams[pid]}
         RANDOM=$(( ((RANDOM << 15) | RANDOM) ^ __rand_rand_pid ))
     fi
-    shlibs.retvar "$1" "$RANDOM"
+    shell.retvar "$1" "$RANDOM"
 }

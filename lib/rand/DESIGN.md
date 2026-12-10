@@ -13,7 +13,7 @@ scripts keep working). Not for passwords, keys or tokens.
 | `rand.rand [OUTVAR]` | a pseudo-random integer 0..32767, like `$RANDOM` |
 | `rand.random [[MIN] MAX] [OUTVAR]` | a uniform integer from MIN to MAX inclusive; no bounds: 0..2^30-1; MAX only: 0..MAX |
 
-Both print the value, or assign it to OUTVAR (through `shlibs.retvar`). A trailing argument that is not an
+Both print the value, or assign it to OUTVAR (through `shell.retvar`). A trailing argument that is not an
 integer is OUTVAR, so `rand.random 6 r` is 0..6 into `r`. Status 2 on a bad OUTVAR name; `rand.random` also
 returns 2 for a bound that is not a decimal integer of at most 18 digits, MIN > MAX, MAX - MIN of 2^60 or
 more, or more than three arguments. Neither is suitable for passwords, keys or tokens.

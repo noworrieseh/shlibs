@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.map.iter data.map.next data.map.iterfree shlibs.retvar
+shlibs.import data.map.iter data.map.next data.map.iterfree shell.retvar
 
 # net.http.header.lines [-x NAME]... MAP OUTVAR   the header map MAP's lines (see net.http.header.set),
 # one per line, in OUTVAR, for net.http.message.head; -x leaves the header NAME out (lower case: the
@@ -28,5 +28,5 @@ __net_http_header_lines() {
         data.map.iterfree __nhhn_it
         return 2
     fi
-    shlibs.retvar "$2" "$__nhhn_out"
+    shell.retvar "$2" "$__nhhn_out"
 }

@@ -24,7 +24,7 @@ __data_array_remove_at() {
     eval "__arra_n=\${${1}__a_n:-0}"
     [ "$__arra_i" -lt 0 ] && __arra_i=$((__arra_n + __arra_i))
     if [ "$__arra_i" -lt 0 ] || [ "$__arra_i" -ge "$__arra_n" ]; then
-        [ -z "$3" ] || shlibs.retvar "$3" ""
+        [ -z "$3" ] || shell.retvar "$3" ""
         return 1
     fi
     eval "__arra_v=\$${1}__a_$__arra_i"
@@ -34,5 +34,5 @@ __data_array_remove_at() {
         __arra_i=$((__arra_i + 1))
     done
     eval "unset ${1}__a_$__arra_n; ${1}__a_n=$__arra_n"
-    shlibs.retvar "$3" "$__arra_v"
+    shell.retvar "$3" "$__arra_v"
 }

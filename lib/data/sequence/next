@@ -32,6 +32,6 @@ __data_sequence_next() {
         -*) [ "$__dsn_c" -ge "$__dsn_e" ] || { eval "unset $1"; return 1; } ;;
         *)  [ "$__dsn_c" -le "$__dsn_e" ] || { eval "unset $1"; return 1; } ;;
     esac
-    shlibs.retvar "$1" "$((__dsn_c + __dsn_t)) $__dsn_e $__dsn_t"
-    shlibs.retvar "$2" "$__dsn_c"
+    shell.retvar "$1" "$((__dsn_c + __dsn_t)) $__dsn_e $__dsn_t"
+    shell.retvar "$2" "$__dsn_c"
 }

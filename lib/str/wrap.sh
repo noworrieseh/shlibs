@@ -45,5 +45,5 @@ __str_wrap() {
             __str_wrap_line=$__str_wrap_word __str_wrap_ln=$__str_wrap_wn
         fi
     done
-    shlibs.retvar "$3" "$__str_wrap_out$__str_wrap_line"
+    shell.retvar "$3" "$__str_wrap_out$__str_wrap_line"
 }

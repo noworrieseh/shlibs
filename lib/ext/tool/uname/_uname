@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shlibs.retvar
+shlibs.import shlibs.isvarname shell.retvar
 
 # ext.tool.uname.FIELD OUTVAR   OUTVAR gets one fact from `uname`: system_name (-s), machine (-m),
 # node_name (-n) or release (-r).  The public names come from lib/ext/tool/uname/__aliases__; the
@@ -19,8 +19,8 @@ __ext_tool_uname_field() {
         release) __euf_f=r ;;
         *) return 2 ;;
     esac
-    command -v uname >/dev/null 2>&1 || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    command -v uname >/dev/null 2>&1 || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
     __euf_v=$(command uname "-$__euf_f" 2>/dev/null)
-    [ -n "$__euf_v" ] || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
-    shlibs.retvar "${2:-}" "$__euf_v"
+    [ -n "$__euf_v" ] || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
+    shell.retvar "${2:-}" "$__euf_v"
 }

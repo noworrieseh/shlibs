@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
 shlibs.import ext.tool.sed.avail ext.tool.sed.resub
 shlibs.import ext.tool.perl.avail ext.tool.perl.resub
 shlibs.import ext.tool.python3.avail ext.tool.python3.resub
@@ -24,7 +24,7 @@ __ext_text_resub() {
     __ext_try resub "$__etr_tools" "$1" "$2" "$3" __etr_o
     __etr_rc=$?
     case $__etr_rc in
-        0) shlibs.retvar "${4:-}" "$__etr_o"; return ;;
+        0) shell.retvar "${4:-}" "$__etr_o"; return ;;
         1) __etr_rc=3 ;;
     esac
     [ -z "${4:-}" ] || eval "$4="

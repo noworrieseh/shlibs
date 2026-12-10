@@ -9,5 +9,5 @@ __str_trim() {
     local __str_trim_s
     __str_u8_lws "$1" __str_trim_s
     __str_u8_rws "$__str_trim_s" __str_trim_s
-    shlibs.retvar "$2" "$__str_trim_s"
+    shell.retvar "$2" "$__str_trim_s"
 }

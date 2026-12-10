@@ -6,5 +6,5 @@ shlibs.import str._utf8
 __str_ltrim() {
     local __str_ltrim_s
     __str_u8_lws "$1" __str_ltrim_s
-    shlibs.retvar "$2" "$__str_ltrim_s"
+    shell.retvar "$2" "$__str_ltrim_s"
 }

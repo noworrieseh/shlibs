@@ -8,7 +8,7 @@ shlibs.import m._dec
 __m_floor() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     # fast path: X already in canonical plain form ([-]digits[.digits] without leading zeros or
-    # trailing fractional zeros): the answer is text work; shlibs.retvar checks OUTVAR
+    # trailing fractional zeros): the answer is text work; shell.retvar checks OUTVAR
     local __m_r=
     case ${1#-} in
         ''|*[!0123456789.]*|*.*.*|.*|*.|0[0123456789]*|*.*0) ;;
@@ -21,7 +21,7 @@ __m_floor() {
             -0) __m_r=0 ;; *) __m_r=$1 ;;
         esac
         ;; esac
-        if [ -n "$__m_r" ]; then shlibs.retvar "$2" "$__m_r"; return; fi
+        if [ -n "$__m_r" ]; then shell.retvar "$2" "$__m_r"; return; fi
         ;;
     esac
     [ -z "$2" ] || shlibs.isvarname "$2" || return 2
@@ -30,5 +30,5 @@ __m_floor() {
     __m_dec_parse "$1" __mflr_s __mflr_d __mflr_e || return 2
     __m_dec_round "$__mflr_s" "$__mflr_d" "$__mflr_e" 0 floor 0 __mflr_s __mflr_d __mflr_e
     __m_dec_fmt "$__mflr_s" "$__mflr_d" "$__mflr_e" __mflr_s
-    shlibs.retvar "$2" "$__mflr_s"
+    shell.retvar "$2" "$__mflr_s"
 }

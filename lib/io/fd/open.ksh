@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # See open.  ksh93 takes only one digit before < or > (`10<FILE` is a command named 10), so the
 # default's search from 10 up cannot open anything; and `true >&10` succeeds whether 10 is open or not.
@@ -23,5 +23,5 @@ __io_fd_open() {
         *) return 2 ;;
     esac
     case $3 in -) ;; *) __io_fd_ksh_fds="${__io_fd_ksh_fds:- }$__io_fd_n " ;; esac
-    shlibs.retvar "$1" "$__io_fd_n"
+    shell.retvar "$1" "$__io_fd_n"
 }

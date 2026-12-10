@@ -14,10 +14,10 @@ __m_int_lcm() {
     local __mil_s __mil_a __mil_b __mil_g __mil_r
     __m_int_parse "$1" __mil_s __mil_a || return $?
     __m_int_parse "$2" __mil_s __mil_b || return $?
-    if [ "$__mil_a" = 0 ] || [ "$__mil_b" = 0 ]; then shlibs.retvar "$3" 0; return 0; fi
+    if [ "$__mil_a" = 0 ] || [ "$__mil_b" = 0 ]; then shell.retvar "$3" 0; return 0; fi
     [ $((${#__mil_a} + ${#__mil_b})) -le "${SHLIBS_CFG_m_maxdigits:-10000}" ] || return 1
     __m_int_gcdnat "$__mil_a" "$__mil_b" __mil_g
     __m_nat_divmod "$__mil_a" "$__mil_g" __mil_a __mil_r
     __m_nat_mul "$__mil_a" "$__mil_b" __mil_a
-    shlibs.retvar "$3" "$__mil_a"
+    shell.retvar "$3" "$__mil_a"
 }

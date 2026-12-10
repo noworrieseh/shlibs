@@ -31,5 +31,5 @@ __m_fix_expr() {
     case $3 in '') return 2 ;; esac
     case $1 in neg_wrap|not) ;; *) [ -n "$__mfe_c" ] || return 2 ;; esac
     __m_fix_template "$1" "$__mfe_b" "$__mfe_s" "$3" "$__mfe_c" __mfe_r || return 2
-    shlibs.retvar "$__mfe_o" "$__mfe_r"
+    shell.retvar "$__mfe_o" "$__mfe_r"
 }

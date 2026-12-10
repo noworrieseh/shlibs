@@ -14,5 +14,5 @@ __str_ltrim() {
             *) break ;;
         esac
     done
-    shlibs.retvar "$2" "$__str_ltrim_t"
+    shell.retvar "$2" "$__str_ltrim_t"
 }

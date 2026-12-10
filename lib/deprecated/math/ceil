@@ -13,5 +13,5 @@ __math_ceil() {
     __math_parse "$1" __mc_n || return $?
     local __mc_q=$((__mc_n / 1000000)) __mc_r=$((__mc_n % 1000000))
     if [ "$__mc_n" -gt 0 ] && [ "$__mc_r" -ne 0 ]; then __mc_q=$((__mc_q + 1)); fi
-    shlibs.retvar "$2" "$__mc_q"
+    shell.retvar "$2" "$__mc_q"
 }

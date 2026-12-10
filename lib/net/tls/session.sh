@@ -15,7 +15,7 @@ unset __shlibs_arr
 # variables: byte arrays are data.array.* proxies and every array element is read with data.array.get.
 # TLS_DEBUG=1 prints timings to stderr.
 
-shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.bytes.tohex data.array.repeat data.array.local data.array.concat data.array.slice data.array.clear data.array.fill data.array.append data.array.get data.array.set data.array.length data.array.join shlibs.printf shlibs.retvar str.lower str.trim
+shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes.read data.bytes.write data.bytes.eq_fast data.bytes.tohex data.array.repeat data.array.local data.array.concat data.array.slice data.array.clear data.array.fill data.array.append data.array.get data.array.set data.array.length data.array.join shlibs.printf shell.retvar str.lower str.trim
 shlibs.import crypto.hash.sha256.bytes crypto.hash.hmac.bytes crypto.hash.hkdf crypto.aead.gcmseal crypto.aead.gcmopen crypto.kx.x25519
 shlibs.import crypto.x509.verify_chain crypto.x509.parse crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss crypto.hash.sha384.bytes
 shlibs.import data.map.local data.map.get net.tcp.open net.tcp.close net.tcp.recv net.tcp.helper.refused
@@ -130,11 +130,11 @@ __net_tls_record_decrypt() { # KEY IV SEQ HEADER CT TAG OUT_CONTENT OUT_TYPE OK
     _rd_i=$((_rd_i + 1))
   done
   __crypto_aead_gcm_decrypt "$_rd_key" _rd_nonce "$_rd_hdr" "$_rd_ct" "$_rd_tag" _rd_pt _rd_okv
-  shlibs.retvar "$_rd_ok" "$_rd_okv"
+  shell.retvar "$_rd_ok" "$_rd_okv"
   if [ "$_rd_okv" -ne 1 ]; then
     data.array.isarray "$_rd_content" || data.array.global "$_rd_content"   # an internal output: made here if new
     data.array.clear "$_rd_content"
-    shlibs.retvar "$_rd_type" -1
+    shell.retvar "$_rd_type" -1
     return 1
   fi
   # strip trailing zero padding; last non-zero byte is the content type
@@ -148,10 +148,10 @@ __net_tls_record_decrypt() { # KEY IV SEQ HEADER CT TAG OUT_CONTENT OUT_TYPE OK
   if [ "$_rd_idx" -lt 0 ]; then
     data.array.isarray "$_rd_content" || data.array.global "$_rd_content"   # an internal output: made here if new
     data.array.clear "$_rd_content"
-    shlibs.retvar "$_rd_type" -1
+    shell.retvar "$_rd_type" -1
     return 1
   fi
-  shlibs.retvar "$_rd_type" "$_rd_v"
+  shell.retvar "$_rd_type" "$_rd_v"
   data.array.slice _rd_pt 0 "$_rd_idx" "$_rd_content"
   return 0
 }
@@ -166,7 +166,7 @@ __net_tls_sh_remap() {
   shlibs.isvarname "$_mr_out" || return 2
   __net_tcp_sh_parse "$_mr_h" _mr_r _mr_w _mr_p _mr_x || return 2
   if [ "$_mr_r" -ne 4 ] && [ "$_mr_r" -ne 5 ] && [ "$_mr_w" -ne 4 ] && [ "$_mr_w" -ne 5 ]; then
-    shlibs.retvar "$_mr_out" "$_mr_h"
+    shell.retvar "$_mr_out" "$_mr_h"
     return 0
   fi
   for _mr_c in 3 6 7 8 9; do
@@ -193,7 +193,7 @@ __net_tls_sh_remap() {
   else
     _mr_nw=
   fi
-  shlibs.retvar "$_mr_out" "$_mr_r $_mr_w $_mr_p $_mr_x"
+  shell.retvar "$_mr_out" "$_mr_r $_mr_w $_mr_p $_mr_x"
 }
 
 # Read one TLS record from HANDLE. Sets __TLS_REC_TYPE, __TLS_REC_HDR, __TLS_REC_PAYLOAD.  The header and
@@ -831,7 +831,7 @@ __net_tls_no_ws() {
       *) _nw_r=$_nw_r$_nw_c ;;
     esac
   done
-  shlibs.retvar "$2" "$_nw_r"
+  shell.retvar "$2" "$_nw_r"
 }
 
 # __net_tls_exchange_impl REQUEST_FILE RESPONSE_FILE HEAD   see exchange
@@ -1146,5 +1146,5 @@ __net_tls_detach() {
 __net_tls_chain() {
   local _ntc_chain
   data.array.join __TLS_S_CERT ' ' _ntc_chain
-  shlibs.retvar "$1" "$_ntc_chain"
+  shell.retvar "$1" "$_ntc_chain"
 }

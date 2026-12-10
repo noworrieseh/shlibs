@@ -8,11 +8,11 @@ shlibs.import regex.match
 
 __str_regex() {
     if [[ $1 =~ $2 ]]; then
-        shlibs.retvar "$3" "${.sh.match[1]-}"
+        shell.retvar "$3" "${.sh.match[1]-}"
         return
     fi
     regex.match '' "$2"
     (( $? < 2 )) || return 2
-    [[ -z $3 ]] || shlibs.retvar "$3" '' || return 2
+    [[ -z $3 ]] || shell.retvar "$3" '' || return 2
     return 1
 }

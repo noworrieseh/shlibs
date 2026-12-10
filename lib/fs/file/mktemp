@@ -74,7 +74,7 @@ __fs_file_mktemp() {
         [ $# -lt 2 ] || eval "$2="
         return 1
     fi
-    shlibs.retvar "${2-}" "$__fs_fmt_name"
+    shell.retvar "${2-}" "$__fs_fmt_name"
 }
 
 # __fs_file_mktemp_char   one random letter or digit in __fs_fmt_c (the caller's local): 6 bits of

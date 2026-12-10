@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+shlibs.import str.isdigit shell.retvar shlibs.isvarname
 
 # ext.tool.date.parse YEAR MONTH DAY HOUR MINUTE SECOND UTC [OUTVAR]   epoch seconds for those fields, from
 # the external date command, in OUTVAR or printed.  UTC is 1 for a UTC reading and 0 for local time.
@@ -38,7 +38,7 @@ __ext_tool_date_parse() {
                 date -j -f '%Y-%m-%d %H:%M:%S' "$__edp_x" +%s 2>/dev/null)
     fi
     if [ -n "$__edp_v" ] && str.isdigit "${__edp_v#-}"; then
-        shlibs.retvar "$__edp_o" "$__edp_v"
+        shell.retvar "$__edp_o" "$__edp_v"
     else
         [ -z "$__edp_o" ] || eval "$__edp_o="
         return 1

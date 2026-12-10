@@ -15,5 +15,5 @@ __math_abs() {
         -*) __ma_r=${__ma_r#-} ;;
         +*) __ma_r=${__ma_r#+} ;;
     esac
-    shlibs.retvar "$2" "$__ma_r"
+    shell.retvar "$2" "$__ma_r"
 }

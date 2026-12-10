@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shlibs.retvar shlibs.isvarname
+shlibs.import str.isdigit shell.retvar shlibs.isvarname
 
 # ext.tool.perl.epoch YEAR MONTH DAY HOUR MINUTE SECOND [OUTVAR]   local epoch seconds for those fields, from
 # perl's Time::Local::timelocal, in OUTVAR or printed.  Every field is a non-negative whole number (the
@@ -24,7 +24,7 @@ __ext_tool_perl_epoch() {
         print timelocal($ENV{TE_S}, $ENV{TE_MI}, $ENV{TE_H},
             $ENV{TE_D}, $ENV{TE_M} - 1, $y);
     ' 2>/dev/null) && str.isdigit "${__epe_v#-}"; then
-        shlibs.retvar "$__epe_o" "$__epe_v"
+        shell.retvar "$__epe_o" "$__epe_v"
     else
         [ -z "$__epe_o" ] || eval "$__epe_o="
         return 1

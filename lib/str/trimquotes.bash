@@ -7,5 +7,5 @@ if shlibs.bashbefore 4 3; then return 1; fi
 
 __str_trimquotes() {
     : "${1//\'}"
-    shlibs.retvar "$2" "${_//\"}"
+    shell.retvar "$2" "${_//\"}"
 }

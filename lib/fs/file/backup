@@ -23,7 +23,7 @@ __fs_file_backup() {
     if ext.fs.copy -p "$1" "$__fbk_n" 2>/dev/null; then
         set -- "$__fbk_n" "$2"
         unset __fbk_t __fbk_n __fbk_i
-        shlibs.retvar "$2" "$1"
+        shell.retvar "$2" "$1"
     else
         unset __fbk_t __fbk_n __fbk_i
         return 1

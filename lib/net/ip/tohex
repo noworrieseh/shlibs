@@ -41,7 +41,7 @@ __net_ip_tohex() {
         *)
             __net_ip_v4 "$__nit_a" __nit_h || return 1 ;;
     esac
-    shlibs.retvar "${2-}" "$__nit_h"
+    shell.retvar "${2-}" "$__nit_h"
 }
 
 # __net_ip_v4 TEXT OUTVAR   a dotted-quad IPv4 address as 8 hex digits; status 1 when invalid

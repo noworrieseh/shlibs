@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar ext.text.ereguard
+shlibs.import shell.retvar ext.text.ereguard
 
 # ext.tool.python3.groups ERE TEXT OUTVAR   OUTVAR gets the whole leftmost match of ERE in TEXT and its capture groups 1 to
 # 9, as fields separated by the byte \037 (a group that took part in no match is empty); the same answer as
@@ -34,7 +34,7 @@ n = min(r.groups, 9)
 sys.stdout.write("\037".join((m.group(i) or "") for i in range(n + 1)) + ".")' 2>/dev/null)
     __epy_rc=$?
     case $__epy_rc in
-        0) shlibs.retvar "$3" "${__epy_o%.}" raw ;;
+        0) shell.retvar "$3" "${__epy_o%.}" raw ;;
         3) eval "$3="; return 3 ;;
         5) eval "$3="; return 2 ;;
         *) eval "$3="; return 1 ;;

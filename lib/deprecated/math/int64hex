@@ -29,5 +29,5 @@ __math_int64hex() {
         __mh_v=$(( (0x${__mh_s%"$__mh_lo"} << 32) | 0x$__mh_lo ))
         [ "$__mh_v" != -9223372036854775808 ] || __mh_v='(-9223372036854775807-1)'
     fi
-    shlibs.retvar "$2" "$__mh_v"
+    shell.retvar "$2" "$__mh_v"
 }

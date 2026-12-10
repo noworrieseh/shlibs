@@ -17,5 +17,5 @@ __m_max() {
         if [ "$__mmx_c" -gt 0 ]; then __mmx_s=$__mmx_s2 __mmx_d=$__mmx_d2 __mmx_e=$__mmx_e2 __mmx_r=$__mmx_v; fi
         __mmx_i=$((__mmx_i + 1))
     done
-    shlibs.retvar "$__mmx_o" "$__mmx_r"
+    shell.retvar "$__mmx_o" "$__mmx_r"
 }

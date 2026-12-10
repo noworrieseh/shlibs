@@ -5,7 +5,7 @@
 # order SHLIBS_LOG defines them (stderr trace audit).  Status 0; 2 for a bad OUTVAR or too many
 # arguments.
 
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 shlibs.import log._config
 
 __log_loggers() {
@@ -17,5 +17,5 @@ __log_loggers() {
         __log_ll="$__log_ll $__log_lx"
         __log_li=$((__log_li + 1))
     done
-    shlibs.retvar "${1-}" "$__log_ll"
+    shell.retvar "${1-}" "$__log_ll"
 }

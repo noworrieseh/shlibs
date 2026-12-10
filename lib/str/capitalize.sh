@@ -8,5 +8,5 @@ __str_capitalize() {
     local __str_capitalize_c __str_capitalize_f __str_capitalize_r
     __str_u8_first "$1" __str_capitalize_c __str_capitalize_r
     str.upper "$__str_capitalize_c" __str_capitalize_f
-    shlibs.retvar "$2" "$__str_capitalize_f$__str_capitalize_r"
+    shell.retvar "$2" "$__str_capitalize_f$__str_capitalize_r"
 }

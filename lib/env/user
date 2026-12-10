@@ -9,5 +9,5 @@ __env_user() {
     [ -z "$1" ] || shlibs.isvarname "$1" || return 2
     set -- "$1" "${USER:-${LOGNAME:-}}"
     [ -n "$2" ] || { ext.sys.username "$1"; return; }
-    shlibs.retvar "$1" "$2"
+    shell.retvar "$1" "$2"
 }

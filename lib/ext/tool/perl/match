@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar ext.text.ereguard
+shlibs.import shell.retvar ext.text.ereguard
 
 # ext.tool.perl.match IGNORECASE ERE TEXT OUTVAR   OUTVAR gets the text of the leftmost match of ERE in TEXT; IGNORECASE is 1
 # to ignore case (the matched text is still TEXT's own); the same answer as ext.tool.awk.match.  ERE and TEXT reach perl
@@ -27,7 +27,7 @@ __ext_tool_perl_match() {
         print substr($s, $-[0], $+[0] - $-[0]), "."; exit 0' 2>/dev/null)
     __epm_rc=$?
     case $__epm_rc in
-        0) shlibs.retvar "$4" "${__epm_o%.}" raw ;;
+        0) shell.retvar "$4" "${__epm_o%.}" raw ;;
         3) eval "$4="; return 3 ;;
         5) eval "$4="; return 2 ;;
         *) eval "$4="; return 1 ;;

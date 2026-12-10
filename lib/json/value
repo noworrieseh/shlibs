@@ -47,5 +47,5 @@ __json_value() {
             ;;
     esac
     if [ -n "$3" ]; then __json_unbind "$3" || return 2; fi
-    shlibs.retvar "$3" "$__jvl_v"
+    shell.retvar "$3" "$__jvl_v"
 }

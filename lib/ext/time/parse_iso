@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.isvarname shlibs.retvar
+shlibs.import ext.try ext.order shlibs.isvarname shell.retvar
 shlibs.import ext.time._iso
 shlibs.import ext.tool.date.avail ext.tool.date.parse ext.tool.perl.avail ext.tool.perl.parse ext.tool.python3.avail ext.tool.python3.parse
 
@@ -31,7 +31,7 @@ __ext_time_parse_iso() {
     if __ext_try parse "$__etpi_tools" "$__etpi_y" "$__etpi_m" "$__etpi_d" \
         "$__etpi_h" "$__etpi_mi" "$__etpi_s" 1 __etpi_e; then
         __etpi_e=$((__etpi_e - __etpi_off))
-        shlibs.retvar "${2:-}" "$__etpi_e"
+        shell.retvar "${2:-}" "$__etpi_e"
         return 0
     fi
     __etpi_rc=$?

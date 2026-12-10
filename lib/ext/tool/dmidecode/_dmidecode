@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shlibs.retvar
+shlibs.import shlibs.isvarname shell.retvar
 
 # ext.tool.dmidecode.FIELD OUTVAR   OUTVAR gets the first line of `dmidecode -s KEYWORD` that is not a
 # "# ..." notice, for the system-information question named by FIELD.  The public names come from
@@ -42,8 +42,8 @@ __ext_tool_dmidecode_dmi() {
         processor_frequency) __edd_k=processor-frequency ;;
         *) return 2 ;;
     esac
-    command -v dmidecode >/dev/null 2>&1 || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    command -v dmidecode >/dev/null 2>&1 || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
     __edd_v=$(dmidecode -s "$__edd_k" 2>/dev/null | sed -n '/^#/!{p;q;}')
-    [ -n "$__edd_v" ] || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
-    shlibs.retvar "${2:-}" "$__edd_v"
+    [ -n "$__edd_v" ] || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
+    shell.retvar "${2:-}" "$__edd_v"
 }

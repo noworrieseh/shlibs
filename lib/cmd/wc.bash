@@ -95,7 +95,7 @@ __cmd_wc() {
             (( __cmd_wc_doc )) && __cmd_wc_nums=${__cmd_wc_nums:+$__cmd_wc_nums }$3
             break
         done
-        shlibs.retvar "$__cmd_wc_v" "$__cmd_wc_nums" || return
+        shell.retvar "$__cmd_wc_v" "$__cmd_wc_nums" || return
         return $__cmd_wc_rc
     fi
 
@@ -129,7 +129,7 @@ __cmd_wc() {
         __cmd_wc_out+=$__cmd_wc_a$'\n'
     done
     if [[ -n $__cmd_wc_v ]]; then
-        shlibs.retvar "$__cmd_wc_v" "$__cmd_wc_out" raw || return
+        shell.retvar "$__cmd_wc_v" "$__cmd_wc_out" raw || return
     else
         printf '%s' "$__cmd_wc_out"
     fi

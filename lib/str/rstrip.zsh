@@ -3,5 +3,5 @@
 
 # zsh only treats the pattern as a glob if it is written ${~2}.
 __str_rstrip() {
-    shlibs.retvar "$3" "${1%%${~2}}"
+    shell.retvar "$3" "${1%%${~2}}"
 }

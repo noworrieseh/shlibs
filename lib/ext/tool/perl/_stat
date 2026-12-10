@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shlibs.retvar
+shlibs.import shlibs.isvarname shell.retvar
 
 # ext.tool.perl.FIELD FILE OUTVAR   OUTVAR gets one file fact from perl's lstat (a symlink is described itself):
 # size, mtime, atime, ctime (epoch seconds), mode (octal permission bits without leading zeros, setuid digit
@@ -15,15 +15,15 @@ __ext_tool_perl_stat_field() {
     [ $# -eq 2 ] || [ -z "$3" ] || shlibs.isvarname "$3" || return 2
     local __eps_v
     case $1 in size|mtime|atime|ctime|mode|owner_id|gid|nlink) ;; *) return 2 ;; esac
-    command -v perl >/dev/null 2>&1 || { [ -z "${3:-}" ] || shlibs.retvar "$3" ''; return 1; }
+    command -v perl >/dev/null 2>&1 || { [ -z "${3:-}" ] || shell.retvar "$3" ''; return 1; }
     __eps_v=$(command perl -e '
         my ($f, $p) = @ARGV;
         my @s = lstat($p) or exit 3;
         my %i = (size => 7, atime => 8, mtime => 9, ctime => 10, owner_id => 4, gid => 5, nlink => 3);
         print $f eq "mode" ? sprintf("%o", $s[2] & 07777) : $s[$i{$f}], "."; exit 0' -- "$1" "$2" 2>/dev/null)
     case $? in
-        0) shlibs.retvar "${3:-}" "${__eps_v%.}" ;;
-        3) [ -z "${3:-}" ] || shlibs.retvar "$3" ''; return 3 ;;
-        *) [ -z "${3:-}" ] || shlibs.retvar "$3" ''; return 1 ;;
+        0) shell.retvar "${3:-}" "${__eps_v%.}" ;;
+        3) [ -z "${3:-}" ] || shell.retvar "$3" ''; return 3 ;;
+        *) [ -z "${3:-}" ] || shell.retvar "$3" ''; return 1 ;;
     esac
 }

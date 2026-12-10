@@ -13,12 +13,12 @@ __data_array_randelement() {
     local __arr_n __arr_r __arr_r2 __arr_v
     eval "__arr_n=\${${1}__a_n:-0}"
     if [ "$__arr_n" -eq 0 ]; then
-        [ -z "$2" ] || shlibs.retvar "$2" ""
+        [ -z "$2" ] || shell.retvar "$2" ""
         return 1
     fi
     rand.rand __arr_r
     rand.rand __arr_r2
     __arr_r=$(( (__arr_r << 15) | __arr_r2 ))
     eval "__arr_v=\$${1}__a_$((__arr_r % __arr_n))"
-    shlibs.retvar "$2" "$__arr_v"
+    shell.retvar "$2" "$__arr_v"
 }

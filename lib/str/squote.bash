@@ -13,12 +13,12 @@ if shlibs.bashbefore 4 0; then
     __str_squote() {
         local LC_ALL=C __str_squote_r="'\\''" __str_squote_s
         __str_squote_s=${1//\'/$__str_squote_r}
-        shlibs.retvar "$2" "'$__str_squote_s'"
+        shell.retvar "$2" "'$__str_squote_s'"
     }
 else
     __str_squote() {
         local __str_squote_r="'\\''" __str_squote_s
         __str_squote_s=${1//\'/$__str_squote_r}
-        shlibs.retvar "$2" "'$__str_squote_s'"
+        shell.retvar "$2" "'$__str_squote_s'"
     }
 fi

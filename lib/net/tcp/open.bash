@@ -13,7 +13,7 @@ if shlibs.bashbefore 4 3; then
         while (( __net_tcp_open_fd < 256 )); do
             if ! { true >&"$__net_tcp_open_fd"; } 2>/dev/null && ! { true <&"$__net_tcp_open_fd"; } 2>/dev/null; then
                 { eval "exec $__net_tcp_open_fd<>\"/dev/tcp/\$1/\$2\""; } 2>/dev/null || return 1
-                shlibs.retvar "$3" "$__net_tcp_open_fd"
+                shell.retvar "$3" "$__net_tcp_open_fd"
                 return
             fi
             __net_tcp_open_fd=$((__net_tcp_open_fd + 1))
@@ -27,6 +27,6 @@ else
         shlibs.isvarname "$3" || return 2
         local __net_tcp_open_fd
         { exec {__net_tcp_open_fd}<>"/dev/tcp/$1/$2"; } 2>/dev/null || return 1
-        shlibs.retvar "$3" "$__net_tcp_open_fd"
+        shell.retvar "$3" "$__net_tcp_open_fd"
     }
 fi

@@ -46,5 +46,5 @@ __fs_path_basename() {
 
     set -- "$__bn_p" "$__bn_v"
     unset __bn_s __bn_v __bn_p
-    shlibs.retvar "$2" "$1"
+    shell.retvar "$2" "$1"
 }

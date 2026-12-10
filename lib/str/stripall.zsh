@@ -2,5 +2,5 @@
 # SPDX-License-Identifier: MIT
 
 __str_stripall() {
-    shlibs.retvar "$3" "${1//${~2}}"
+    shell.retvar "$3" "${1//${~2}}"
 }

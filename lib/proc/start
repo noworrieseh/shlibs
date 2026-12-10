@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shlibs.retvar io.fd.closefrom proc._helpers
+shlibs.import shlibs.isvarname shell.retvar io.fd.closefrom proc._helpers
 
 # proc.start HANDLEVAR CMD [ARG...]   run CMD ARG... in the background and put its handle in HANDLEVAR, for proc.wait,
 # proc.alive and proc.stop.  The handle is a string the caller keeps (today the process id: no table stands behind it).
@@ -26,7 +26,7 @@ __proc_start() {
     __proc_cmd "$2" __pst_c || return 2
     shift 2
     ( io.fd.closefrom 3; __proc_start_run "$__pst_c" "$@" ) </dev/null &
-    shlibs.retvar "$__pst_v" "$!"
+    shell.retvar "$__pst_v" "$!"
 }
 
 # __proc_start_run CMD [ARG...]   (in the background subshell) exec CMD when it is an external command, which `command -v`

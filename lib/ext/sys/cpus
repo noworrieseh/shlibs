@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
 shlibs.import ext.tool.getconf.avail ext.tool.getconf.cpus ext.tool.nproc.avail ext.tool.nproc.cpus ext.tool.sysctl.avail ext.tool.sysctl.cpus ext.tool.procfs.avail ext.tool.procfs.cpus
 shlibs.import ext.tool.python3.avail ext.tool.python3.cpus
 
@@ -22,7 +22,7 @@ __ext_sys_cpus() {
     __ext_try cpus "$__esc_tools" __esc_o
     __esc_rc=$?
     case $__esc_rc in
-        0) shlibs.retvar "${1:-}" "$__esc_o"; return ;;
+        0) shell.retvar "${1:-}" "$__esc_o"; return ;;
         3) __esc_rc=1 ;;
         1) __esc_rc=3 ;;
     esac

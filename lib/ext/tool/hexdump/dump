@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # ext.tool.hexdump.dump FILE OFFSET LIMIT [OUTVAR]   the same as ext.tool.od.dump with hexdump(1): `hexdump -v -e '1/1 "%u "'`
 # prints every byte as a decimal number, with -s for OFFSET and -n for LIMIT (BSD and util-linux hexdump
@@ -19,5 +19,5 @@ __ext_tool_hexdump_dump() {
     else
         __ehd_s=$({ LC_ALL=C hexdump "$@"; } 2>/dev/null)
     fi || { [ -z "$__ehd_o" ] || eval "$__ehd_o="; return 1; }
-    shlibs.retvar "$__ehd_o" "$__ehd_s"
+    shell.retvar "$__ehd_o" "$__ehd_s"
 }

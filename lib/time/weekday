@@ -12,5 +12,5 @@ __time_weekday() {
         [0-6]) ;;
         *) return 1 ;;
     esac
-    shlibs.retvar "$2" "$__time_weekday_v"
+    shell.retvar "$2" "$__time_weekday_v"
 }

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar
+shlibs.import shell.retvar
 
 # Constants are set once at load; no per-call global state.
 __VALIDATE_ALNUM=abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789
@@ -125,7 +125,7 @@ __validate_isipv4() {
 __validate_ipv6_side() {
     [ $# -eq 3 ] || return 2
     local __vis_rest=$1 __vis_tail=$2 __vis_out=$3 __vis_field __vis_count=0
-    [ -n "$__vis_rest" ] || { shlibs.retvar "$__vis_out" 0; return 0; }
+    [ -n "$__vis_rest" ] || { shell.retvar "$__vis_out" 0; return 0; }
     while :; do
         case $__vis_rest in
             *:*) __vis_field=${__vis_rest%%:*}; __vis_rest=${__vis_rest#*:} ;;
@@ -147,7 +147,7 @@ __validate_ipv6_side() {
         esac
         [ -z "$__vis_rest" ] && break
     done
-    shlibs.retvar "$__vis_out" "$__vis_count"
+    shell.retvar "$__vis_out" "$__vis_count"
 }
 
 # __validate_isipv6 IP   RFC 4291 text form: 8 hex groups, at most one ::, optional
@@ -297,7 +297,7 @@ __validate_uuid_canonical() {
         [ -z "$__vuc_rest" ] && break
     done
     [ $# -eq 0 ] && [ -z "$__vuc_rest" ] || return 1
-    shlibs.retvar "$__vuc_out" "$__vuc_s"
+    shell.retvar "$__vuc_out" "$__vuc_s"
 }
 
 # __validate_isatext LOCAL   dot-atom RFC 5322 local part

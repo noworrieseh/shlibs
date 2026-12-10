@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shlibs.retvar
+shlibs.import shlibs.isvarname shell.retvar
 
 # ext.tool.python3.file_info [-L] FILE OUTVAR   OUTVAR gets every field of FILE as one line of sixteen words, from
 # os.lstat (os.stat with -L): type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks
@@ -17,7 +17,7 @@ __ext_tool_python3_file_info() {
     if [ "${1:-}" = -L ]; then __epl_l=1; shift; fi
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
-    command -v python3 >/dev/null 2>&1 || { [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1; }
+    command -v python3 >/dev/null 2>&1 || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
     __epl_v=$(command python3 -I -W ignore -c '
 import grp, os, pwd, stat, sys
 l, p = sys.argv[1] == "1", sys.argv[2]
@@ -33,8 +33,8 @@ perm = "%d%d%d%d" % ((m >> 9) & 7, (m >> 6) & 7, (m >> 3) & 7, m & 7)
 w = (s.st_size, int(s.st_atime), int(s.st_mtime), int(s.st_ctime), int(s.st_birthtime), s.st_uid, s.st_gid)
 sys.stdout.write("%s %s %d %d %d %d %d %d %d %s %s %d %d %d %d %d." % (t, perm, *w, u, g, s.st_nlink, s.st_ino, s.st_dev, s.st_blksize, s.st_blocks))' "$__epl_l" "$1" 2>/dev/null)
     case $? in
-        0) shlibs.retvar "${2:-}" "${__epl_v%.}" ;;
-        3) [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 3 ;;
-        *) [ -z "${2:-}" ] || shlibs.retvar "$2" ''; return 1 ;;
+        0) shell.retvar "${2:-}" "${__epl_v%.}" ;;
+        3) [ -z "${2:-}" ] || shell.retvar "$2" ''; return 3 ;;
+        *) [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1 ;;
     esac
 }
