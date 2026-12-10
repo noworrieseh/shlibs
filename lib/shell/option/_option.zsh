@@ -1,9 +1,9 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-# __shlibs_option_push ON OPT... (see _option).  zsh: setopt names; the stack is the array
+# __shell_option_push ON OPT... (see _option).  zsh: setopt names; the stack is the array
 # __SHLIBS_OPT_STACK.
-__shlibs_option_push() {
+__shell_option_push() {
     (( ${+__SHLIBS_OPT_STACK} )) || typeset -ga __SHLIBS_OPT_STACK
 
     local __sop_on=$1 __sop_opt __sop_saved=""

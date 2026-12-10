@@ -270,8 +270,8 @@ shell-specific code in your script.
 
 Don't leave a shell option changed after your function returns.
 
-- In portable code and in bash files, use `shlibs.optionenable OPT...` (or `shlibs.optiondisable
-  OPT...` to turn options off) and then `shlibs.optiondone` on **every** way out of the function.
+- In portable code and in bash files, use `shell.option.enable OPT...` (or `shell.option.disable
+  OPT...` to turn options off) and then `shell.option.done` on **every** way out of the function.
   In sh they read options with a one-letter form (noglob, errexit, nounset ...) from `$-`, without
   a subshell.
 - In a `.zsh` file, `setopt localoptions ...` is simpler: zsh puts every option back itself when the
@@ -330,7 +330,7 @@ A module is one public function, `lib.func`, in `lib/<lib>/<func>`.
 - [ ] `local` for working values, prefixed in functions that take variable names; no shared globals
 - [ ] output variable last and optional; names checked; status 0/1/2; output variable emptied on 1
 - [ ] no `eval` of caller text; expansions quoted
-- [ ] shell options restored (`shlibs.optionenable`/`optiondisable`/`optiondone`, or `localoptions` in `.zsh`)
+- [ ] shell options restored (`shell.option.enable`/`disable`/`done`, or `localoptions` in `.zsh`)
 - [ ] output variables instead of `$(...)`; no subshell, pipeline or external command in a loop without a reason
 - [ ] no loop that searches or cuts a long string, or grows `"$@"`, once per step (section 6, "Long strings and long lists")
 - [ ] for a module: a header comment, its `__init__` entry, `DESIGN.md`, tests and `test_perf`

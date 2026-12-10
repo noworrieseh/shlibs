@@ -135,8 +135,8 @@ False, 0, `none` and an empty list are not returned.
 
 It is a port of `docopt.py`, function for function; the comments name the Python function each part
 follows. `docopt.parse` (`__docopt_parse`, the only entry point) is one function; in zsh it turns `sh_word_split` on
-(`shlibs.optionenable`) after checking its arguments, which the parser needs because it splits unquoted
-strings into words, and puts it back (`shlibs.optiondone`) at its single exit (the rest of the function runs
+(`shell.option.enable`) after checking its arguments, which the parser needs because it splits unquoted
+strings into words, and puts it back (`shell.option.done`) at its single exit (the rest of the function runs
 once inside a `while :` loop, so each exit is a `break`):
 
 1. **Sections** (`_docopt_doc_sections`: `parse_docstring_sections`, `lint_docstring`): the usage section

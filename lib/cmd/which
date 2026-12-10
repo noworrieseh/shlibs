@@ -11,8 +11,8 @@ shlibs.import cmd._helpers
 # in VAR instead of printing.
 # Status 0 when every NAME was found; 1 when one was not; 2 for a bad option or VAR, or no NAME.
 #
-# One file for every shell: a loop over $PATH with `[ -f ]` and `[ -x ]`, no process (shlibs.which
-# runs the system which).  Options are read with getopts, and OPTIND is put back.
+# One file for every shell: a loop over $PATH with `[ -f ]` and `[ -x ]`, no process.
+# Options are read with getopts, and OPTIND is put back.
 __cmd_which() {
     __cmd_takevar "$@" || return 2
     shift "$__cmd_shift"

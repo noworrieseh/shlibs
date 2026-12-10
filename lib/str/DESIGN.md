@@ -249,7 +249,7 @@ string at `,` took 3.2 s in bash 5 and 4.9 s in bash 3.2 (of which the `set --` 
 to 512 characters, and takes a linear path above:
 
 - **A one-character DELIM that is not a space, tab or newline:** field splitting, `IFS=DELIM` with
-  globbing off (`shlibs.optionenable noglob`), in one step;
+  globbing off (`shell.option.enable noglob`), in one step;
   a DELIM is added to the end first, since field splitting drops a last empty field.
 - **Other DELIMs:** the string is cut at C, the first character of DELIM that is not a space or tab
   (by field splitting, or for a newline by reading the lines of a here-document), and the fragments

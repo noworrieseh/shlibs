@@ -90,7 +90,7 @@ zsh's `$userdirs` is not used: on macOS it lists only `/etc/passwd`, not Directo
 
 The old `abspath.bash`, `abspath.zsh`, `basename.bash`, `dirname.bash` and `trimslash.bash` were removed:
 measured in bash 5.3 the portable code is faster (`basename` 67 µs against 175, `trimslash` 48 against 123,
-whose `optionuse extglob` round trip cost more than the loop), and `abspath` now gets zsh's speed from
+whose `shell.option.enable extglob` round trip cost more than the loop), and `abspath` now gets zsh's speed from
 `normpath.zsh`.
 
 `path/__init__` imports `normpath` first; every module also imports what it uses at the top of its file.

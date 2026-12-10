@@ -42,7 +42,7 @@
 # global variables in sh, so the recursive functions (the usage grammar, the matcher) keep
 # their own state in locals and strings and only append to or read the tables.
 
-shlibs.import shlibs.optionenable shlibs.optiondone data.map data.array shlibs.setting str.chr str.replaceallsub_fast str.count
+shlibs.import shell.option.enable shell.option.done data.map data.array shlibs.setting str.chr str.replaceallsub_fast str.count
 shlibs.import str.trim str.isupper docopt.usage validate.float
 shlibs.setting docopt.var DOCOPT 'the maps docopt.parse fills and docopt.value and docopt.enabled read: NAME, NAME_TYPE and NAME_NAMES'
 shlibs.setting docopt.repeat error 'an option given more than once that the usage does not let repeat: error, or last (the last one is used)'
@@ -921,7 +921,7 @@ _docopt_build() {
 # Everything below splits unquoted expansions into words (IFS, `for x in $list`, `set -- $list`), which zsh
 # does only with sh_word_split: in zsh it is on from after the checks of the arguments until the end.  The
 # rest of the function runs once inside `while :; do ... done`, so that it has one way out where
-# shlibs.optiondone puts the option back: what would be a return is `__pp_st=N; break`.
+# shell.option.done puts the option back: what would be a return is `__pp_st=N; break`.
 __docopt_parse() {
     local _DP_VAR=${SHLIBS_CFG_docopt_var:-DOCOPT} __pp_repeat=${SHLIBS_CFG_docopt_repeat:-error}
     case $__pp_repeat in
@@ -943,7 +943,7 @@ __docopt_parse() {
     # every function below splits words on this IFS
     local IFS=" $_DO_TAB$_DO_NL"
     shift
-    if [ -n "${ZSH_VERSION-}" ]; then shlibs.optionenable sh_word_split && __pp_zsh=1; fi
+    if [ -n "${ZSH_VERSION-}" ]; then shell.option.enable sh_word_split && __pp_zsh=1; fi
     DOCOPT_HELP_REQUESTED=0
     data.map.clear "$_DP_VAR" "${_DP_VAR}_TYPE"
     data.array.isarray "${_DP_VAR}_NAMES" || data.array.global "${_DP_VAR}_NAMES"   # a result, global as documented
@@ -988,6 +988,6 @@ __docopt_parse() {
         _docopt_results
         break
     done
-    [ "$__pp_zsh" -eq 0 ] || shlibs.optiondone
+    [ "$__pp_zsh" -eq 0 ] || shell.option.done
     return "$__pp_st"
 }

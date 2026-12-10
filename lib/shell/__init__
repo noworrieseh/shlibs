@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# Shell library: which shell started this process (shell.parent), and shell features this code
+# changes and must put back (shell.option, see lib/shell/option/DESIGN.md).
+
+shlibs.log "Entered"
+
+shlibs.import shell.parent
+shlibs.import shell.option
+
+shlibs.log "Done"

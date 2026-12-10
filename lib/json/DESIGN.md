@@ -216,7 +216,7 @@ its time copying it: 40 s for a 140 KB document in bash 5. So the reader works o
 - **sh** (`_refill`): POSIX has no `${x:OFFSET:LENGTH}`, and the pattern ways of cutting a head off a
   long string cost more than they save (in bash 3.2's POSIX mode, `${x#$q}` with q 1024 `?`s took
   3.4 ms on 140 KB, and `${x%"$tail"}` 0.9 s). Instead the first refill splits the whole text at its
-  commas, once, by field splitting (`IFS=,`, globbing off with `shlibs.optionenable noglob`) into a
+  commas, once, by field splitting (`IFS=,`, globbing off with `shell.option.enable noglob`) into a
   scratch `data.array` (`NAME__jtmp`, removed at the end), and each refill joins the next pieces back
   with their commas until the window holds 512 characters. A space is added to the text first, so a
   comma at its very end is not lost. A 20 KB document went from 7.2 s to 0.7 s. A long stretch with

@@ -55,10 +55,9 @@ deprecated one. `shlibs.export` and a bundle's `shlibs.import` do the same, carr
 | `shlibs.compat CMD...` | run CMD with bash-style semantics (see below) |
 | `shlibs.setting KEY DEFAULT [DESC]`, `shlibs.set KEY VALUE`, `shlibs.get KEY [OUTVAR]`, `shlibs.reset KEY`, `shlibs.settings [LIB]` | module defaults a script can change once instead of on every call (see Settings below) |
 | `shlibs.bashbefore MAJOR [MINOR]` | status 0 when the shell is bash older than MAJOR.MINOR (1 otherwise, and outside bash): the guard every `.bash` file that needs a newer bash starts with, `if shlibs.bashbefore 4 3; then return 1; fi`, run once at source time; imported right after `isvarname`, before any `.bash` module |
-| `shlibs.optionenable OPT...` / `shlibs.optiondisable OPT...` / `shlibs.optiondone` | turn shell options on, or off, and put them back: each call pushes one group of undo commands onto a stack, `optiondone` pops the last group (whichever pushed it). OPT: `set -o` names everywhere, shopt names in bash, setopt names in zsh; status 1 for an unknown OPT (nothing pushed, nothing changed). The work is in `_option` (`__shlibs_option_push ON OPT...`) and its `.bash`, `.zsh`, `.ksh` files. The POSIX default handles `set -o` options only (no shopt in sh), reads one that has a one-letter form (noglob `f`, errexit `e`, nounset `u` ...) from `$-` with a `case`, and starts a `$(set +o)` subshell only for one without (pipefail), once per call; its working values are locals (they used to be left behind as globals: `__ou_state`, `__ou_saved`, `__ou_opt`, `__od_rest`, `__od_last`). `shlibs.optionuse` is `optionenable`'s old name, kept for now (`SHLIBS_ALIAS`) |
 | `shlibs.export SOURCE SHELL FILE` | write FILE, a standalone script for SHELL (`bash`, `zsh`, `sh`) holding SOURCE (a module, which FILE runs with its arguments, or a script that loads shlibs) and every library file it needs; `-` prints it. Not imported by `__init__`: `cmd.shlibs` imports it for `shlibs export`. See "Standalone scripts" below |
 | `shlibs.bundled FILE [OUTVAR]` | the text of a library file (`$SHLIBS_LIB/...`) when the code runs from such a script and carries FILE; status 1 otherwise (always, outside one). For code that reads a library file as data: `docopt.read` |
-| `shlibs.pwd`, `shlibs.realpath`, `shlibs.which`, `shlibs.parentshell`, `shlibs.running` | small helpers used by the loader and the command line (`fs.path.pwd/basename/dirname/realpath` are the public path functions) |
+| `shlibs.pwd`, `shlibs.realpath`, `shlibs.running` | small helpers used by the loader and the command line (`fs.path.pwd/basename/dirname/realpath` are the public path functions) |
 
 **Where the library is stored.** Only the functions in `lib/shlibs/exists` build a path into the library:
 `__shlibs_store_path REL`, `__shlibs_store_local REL`, `__shlibs_store_root` and `__shlibs_store_name PATH` (the inverse of
@@ -401,9 +400,9 @@ Other ksh93 details found on the way:
 - `$(...)` of builtins runs without a fork (about 12-20 us), unlike bash: `time.now` and `time.format`
   use `$(printf '%(...)T')` (lib/time/DESIGN.md).
 - Options: `set +o` is one line (`set --default --noglob --pipefail ...`, the options that are on), and
-  `set -o` a table; the one-letter options are the same letters in `$-` as in sh. `_option.ksh` reads the
-  no-letter ones from that line (`__shlibs_option_was`); the default's stack and `optiondone` serve ksh as
-  they are.
+  `set -o` a table; the one-letter options are the same letters in `$-` as in sh.  shell.option._option.ksh
+  reads the no-letter ones from that line (`__shell_option_was`); the default's stack and
+  shell.option.done serve ksh as they are (lib/shell/option/DESIGN.md).
 - No call stack for POSIX functions (as in dash): `shlibs.log` and `log.*` cannot name their caller.
 - ksh93u+ crashed (segmentation fault) once, in `net.http.client.crawl`'s tests (not ported, skipped);
   not yet reproduced.

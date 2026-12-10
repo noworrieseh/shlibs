@@ -3,7 +3,7 @@
 shlibs.import data.array.isarray
 
 shlibs.import data.array.clear data.array.append data.array.local data.array.length data.array.get_fast
-shlibs.import shlibs.optionenable shlibs.optiondone
+shlibs.import shell.option.enable shell.option.done
 
 # str.split STRING DELIMITER [ARRAYVAR]
 #
@@ -108,11 +108,11 @@ EOF
     # fragments by field splitting: a C is added to the end, so that a C at the very end of STRING
     # still gives a last (empty) fragment (field splitting drops a last empty field)
     __sps_rest=$1$__ssm_c
-    shlibs.optionenable noglob
+    shell.option.enable noglob
     local IFS=$__ssm_c
     set -- $__sps_rest
     unset IFS
-    shlibs.optiondone
+    shell.option.done
     if [ -z "$__ssm_pre$__ssm_t" ]; then
         if [ -n "$__ssm_a" ]; then
             data.array.append "$__ssm_a" "$@"

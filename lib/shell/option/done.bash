@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-__shlibs_optiondone() {
+__shell_option_done() {
     local __idx=$(( ${#__SHLIBS_OPT_STACK[@]} - 1 ))
     (( __idx >= 0 )) || return 1
 

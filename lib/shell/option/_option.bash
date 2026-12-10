@@ -1,9 +1,9 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-# __shlibs_option_push ON OPT... (see _option).  bash: shopt names and set -o names; the stack is the
+# __shell_option_push ON OPT... (see _option).  bash: shopt names and set -o names; the stack is the
 # array __SHLIBS_OPT_STACK.  No subshells: this runs on hot paths such as fs.path.trimslash.
-__shlibs_option_push() {
+__shell_option_push() {
     declare -p __SHLIBS_OPT_STACK >/dev/null 2>&1 || __SHLIBS_OPT_STACK=()
 
     local __sop_on=$1 __sop_opt __sop_saved=""

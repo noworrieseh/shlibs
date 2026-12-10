@@ -14,7 +14,6 @@ _allowed=''
 _exempt='lib/shlibs/install
 lib/shlibs/getfunc
 lib/shlibs/hasfunc
-lib/shlibs/which
 lib/shlibs/_bundle
 lib/time/sleep.ksh'
 

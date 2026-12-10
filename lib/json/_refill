@@ -12,12 +12,12 @@
 # Portable default (sh): POSIX sh has no ${x:OFFSET:LENGTH}, and cutting the head off a string with
 # patterns costs more than it saves (in bash 3.2's POSIX mode, ${x#$q} with q 1024 `?`s took 3.4 ms on
 # 140 KB, and the head ${x%"$tail"} 0.9 s).  So the first call splits all of BUFVAR at its commas,
-# once, by field splitting (IFS=, with globbing off: shlibs.optionenable noglob) into the data.array TMP, and each call joins the
+# once, by field splitting (IFS=, with globbing off: shell.option.enable noglob) into the data.array TMP, and each call joins the
 # next pieces, with their commas, onto RESTVAR until it holds 512 characters (always one at least); MIDVAR is the index of
 # the next piece.  A space is added to the text first, so that a comma at its very end is not lost
 # (field splitting drops a last empty field).  A piece is as long as the text between two commas.
-shlibs.import shlibs.optionenable
-shlibs.import shlibs.optiondone
+shlibs.import shell.option.enable
+shlibs.import shell.option.done
 shlibs.import data.array.fill data.array.isarray data.array.global
 shlibs.import data.array.get
 shlibs.import data.array.length
@@ -28,10 +28,10 @@ __json_refill() {
     if eval "[ -n \"\$$__jrf_bv\" ]"; then
         eval "__jrf_r=\"\$$__jrf_bv \""
         IFS=,
-        shlibs.optionenable noglob
+        shell.option.enable noglob
         set -- $__jrf_r
         unset IFS
-        shlibs.optiondone
+        shell.option.done
         data.array.isarray "$__jrf_a" || data.array.global "$__jrf_a"   # the scratch window, made once per parse
         data.array.fill "$__jrf_a" "$@"
         eval "$__jrf_bv= $__jrf_mv=0"

@@ -167,7 +167,7 @@ What dash does not have:
   (`ln -s shlibs wc`) is a command too.
 
 `local` is used in defaults by project exception. `shlibs.hasfunc` and `shlibs.getfunc` have dash
-branches; `shlibs.optionenable` handles `set -o` options (there is no `shopt`).
+branches; `shell.option.enable` handles `set -o` options (there is no `shopt`).
 
 Two redirection rules matter in network code. A failed redirection on a compound command inside
 `if ! { ...; }` ends dash, so probes run in a subshell and the caller checks its status. Dash's
@@ -326,7 +326,7 @@ rewrites each file as it is read. Two ksh93 rules make that necessary (details a
 So a module needs no ksh file of its own unless ksh can do the job better or needs other syntax. The
 `.ksh` files so far:
 
-- `shlibs/_option.ksh` (ksh's `set +o` format) and `shlibs/printf.ksh` (exact 64-bit integers, below).
+- `shell/option/_option.ksh` (ksh's `set +o` format) and `shlibs/printf.ksh` (exact 64-bit integers, below).
 - `io/fd/open.ksh`, `close.ksh`, `closefrom.ksh`: ksh93 takes only one digit in `N<`, so fds are opened
   with `exec {var}<`. Those fds are close-on-exec, and ksh keeps its own fds (the script, saved stdout
   and stderr) at 10 and above, so `io.fd.closefrom` closes only the fds `io.fd.open` registered

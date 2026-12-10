@@ -1,0 +1,38 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import data.array.isarray data.array.clear data.array.append
+
+# shell.option.names ARRAY   the names of every shell option this shell reports, into the
+# data.array.* array ARRAY (it must exist and is emptied first): the `set -o` names in every shell,
+# the shopt names too in bash, the setopt names in zsh.  Status 0; 2 for a bad ARRAY name, or one
+# that is not an array.
+#
+# Default (sh and ksh): one `set -o` (a subshell).  Its lines are `NAME  on|off`; the header line
+# some shells print is skipped.  bash adds its shopt names (names.bash); zsh reads its parameter table
+# (names.zsh).  The order is the shell's.
+__shell_option_names() {
+    data.array.isarray "$1" || return 2
+    shlibs.isvarname "$1" || return 2
+    local __son_a=$1 __son_list __son_name __son_state __son_rest
+    local IFS
+    IFS=' 	
+'
+    __son_list=$(set -o)
+    data.array.clear "$__son_a"
+    set --
+    while read -r __son_name __son_state __son_rest; do
+        case $__son_state in
+            on|off) ;;
+            *) continue ;;
+        esac
+        [ -z "$__son_rest" ] || continue
+        [ -n "$__son_name" ] || continue
+        set -- "$@" "$__son_name"
+    done <<__SON_EOF__
+$__son_list
+__SON_EOF__
+    set -- "$__son_a" "$@"
+    unset __son_a __son_list __son_name __son_state __son_rest
+    [ $# -gt 1 ] || return 0
+    data.array.append "$@"
+}

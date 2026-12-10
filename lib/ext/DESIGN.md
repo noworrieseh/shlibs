@@ -33,7 +33,7 @@ library asks a question and never supplies a flag.  The topic library does the s
 **The rule:** no file in lib outside lib/ext starts an external command (`date`, `perl`, `python3`, `nc`, `od`, `dd`, `rm`,
 `mv`, `mkdir`, `sed`, `tr`, `sleep`, `ps`, `id`, `uname`, `openssl` and the rest of the list in
 `test/unit/ext/external_tools.test.sh`).  Builtins (`kill`, `wait`, `read`, `command -v`) are not external.
-**Exempt:** `lib/shlibs/{install,getfunc,hasfunc,which,_bundle}` (they run before or beside the loader, so no ext
+**Exempt:** `lib/shlibs/{install,getfunc,hasfunc,_bundle}` (they run before or beside the loader, so no ext
 function is there), and `lib/time/sleep.ksh`, whose `sleep` is ksh93's builtin, not the program.
 
 A helper that only computes a value is not an ext interface: it belongs with the computation (`lib/m` for

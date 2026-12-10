@@ -1,0 +1,27 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import ext.fs.readlink ext.proc.comm
+
+# shell.parent [OUTVAR]   the shell that started this process, from the parent process's name: its
+# executable path on Linux (/proc/PID/exe), its command name elsewhere.  Prints the name, or stores
+# it in OUTVAR (status 2 for a bad one).  Status 1 when the parent cannot be read.
+__shell_parent() {
+    local _shell_parent_shell
+
+    if [ -r "/proc/$PPID/exe" ]; then
+        ext.fs.readlink -f "/proc/$PPID/exe" _shell_parent_shell
+    else
+        ext.proc.comm "$PPID" _shell_parent_shell
+    fi
+
+    [ -n "${_shell_parent_shell}" ] || return 1
+
+    if [ -n "$1" ]; then
+        shlibs.isvarname "$1" || return 2
+        eval "$1=\"\${_shell_parent_shell}\""
+    else
+        printf '%s\n' "${_shell_parent_shell}"
+    fi
+
+    return 0
+}
