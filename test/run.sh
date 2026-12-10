@@ -226,8 +226,8 @@ if [ "$BENCH" -eq 0 ] && [ "$DEPRECATED" -eq 0 ]; then
         echo "only tests of deprecated libraries (lib/deprecated:${DEPRECATED_ROOTS% }) match; run with -D to include them" >&2
         exit 2
     fi
-    [ "$DEPRECATED_OUT" -gt 0 ] &&
-        echo "${DIM}left out $DEPRECATED_OUT test files of deprecated libraries (lib/deprecated:${DEPRECATED_ROOTS% }); -D runs them${OFF}" >&2
+    #[ "$DEPRECATED_OUT" -gt 0 ] &&
+    #    echo "${DIM}left out $DEPRECATED_OUT test files of deprecated libraries (lib/deprecated:${DEPRECATED_ROOTS% }); -D runs them${OFF}" >&2
 fi
 
 # -X: drop what each excluded selector matches

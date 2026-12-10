@@ -10,11 +10,13 @@ _allowed=''
 
 # Exempt on purpose (see lib/ext/DESIGN.md): the bootstrap and bundler run before or beside the library loader
 # and so cannot import ext functions.
+# lib/time/sleep.ksh runs `sleep`, which is a ksh93 builtin (no process), not the program.
 _exempt='lib/shlibs/install
 lib/shlibs/getfunc
 lib/shlibs/hasfunc
 lib/shlibs/which
-lib/shlibs/_bundle'
+lib/shlibs/_bundle
+lib/time/sleep.ksh'
 
 _tools='rm|mv|cp|mkdir|rmdir|chmod|touch|mkfifo|cat|find|readlink|stat|ls|ln|sleep|ps|sed|tr|awk|grep|cut|sort|head|tail|wc|uniq|id|uname|getconf|nproc|sysctl|dmidecode|kenv|date|openssl|curl|wget|python3|perl|od|dd|hexdump|xxd|basename|dirname|mktemp|tee|expr|nc|ncat|socat|timeout|xargs|sync|hostname|whoami'
 

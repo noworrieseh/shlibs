@@ -27,6 +27,26 @@ test_s_and_several_pids() {
     case $_ra:$_rb in 137:137|265:265) ;; *) fail "want both KILLed: $_ra $_rb" ;; esac
 }
 
+# a sleep program of whole seconds only (all POSIX requires): the sh waits SECONDS rounded up, never down.  The stub
+# records its operand and returns at once, so the flag comes without a wait.
+test_seconds_rounded_up_where_sleep_takes_whole_seconds() {
+    sleep 30 & _victim=$!
+    t_track "$_victim"
+    mkdir -p "$TEST_DIR/bin"
+    printf '#!/bin/sh\necho "$1" >>"$0.args"\ncase $1 in *.*) exit 1 ;; esac\n' > "$TEST_DIR/bin/sleep"
+    chmod +x "$TEST_DIR/bin/sleep"
+    _p=$PATH; PATH=$TEST_DIR/bin:$_p
+    __ext_tool_sleep_frac=
+    ( ext.tool.sh.watchdog 0.2 "$TEST_DIR/flag" "$_victim" ) >/dev/null 2>&1 &
+    _wd=$!
+    PATH=$_p
+    t_track "$_wd"
+    wait "$_wd" 2>/dev/null
+    [ -e "$TEST_DIR/flag" ] || fail "the flag file was not created"
+    wait "$_victim" 2>/dev/null
+    assert_eq '0.001 1' "$(tr '\n' ' ' <"$TEST_DIR/bin/sleep.args" | sed 's/ $//')" "the question, then 1 second"
+}
+
 test_status_1_without_exec_when_sh_is_missing() {
     mkdir -p "$TEST_DIR/empty"
     _p=$PATH; PATH=$TEST_DIR/empty

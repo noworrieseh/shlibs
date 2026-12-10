@@ -82,6 +82,22 @@ test_r_sends_the_signal_again() {
     assert_eq 3 $? "three USR1s (0: it waited out its sleep)"
 }
 
+# -l: the flag is a line written to a FIFO held open, which wakes a reader blocked on it (ext.tool.sh.listen's bound)
+test_l_writes_a_line_to_a_fifo_flag() {
+    mkfifo "$TEST_DIR/latch"
+    exec 8<>"$TEST_DIR/latch"
+    sleep 30 & _p=$!
+    t_track "$_p"
+    ( ext.proc.watchdog -l 0.1 "$TEST_DIR/latch" "$_p" ) >/dev/null 2>&1 &
+    _wd=$!
+    IFS= read -r _l <&8; _rc=$?
+    wait "$_wd" 2>/dev/null; wait "$_p" 2>/dev/null; _rp=$?
+    exec 8>&-
+    assert_eq 0 "$_rc" "a line came"
+    assert_eq '' "$_l" "an empty one"
+    case $_rp in 143|271) ;; *) fail "the pid was not TERMed: $_rp" ;; esac
+}
+
 test_status_2_and_no_exec_for_bad_arguments() {
     ext.proc.watchdog; _a=$?
     ext.proc.watchdog x f 1; _b=$?

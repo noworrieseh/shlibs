@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.retvar ext.proc.sleep ext.proc.state
+shlibs.import shlibs.retvar time.sleep ext.proc.state
 
-# Internal helpers of lib/proc (not a public function): seconds as milliseconds, a sleep operand this system takes, a nap,
+# Internal helpers of lib/proc (not a public function): seconds as milliseconds, milliseconds as seconds, a nap,
 # the name to run for a command (start, sem.run), and the one test of "has this process ended" that alive, gone and stop
 # share.
 
@@ -21,28 +21,20 @@ __proc_ms() {
     shlibs.retvar "$2" $(( ${__pms_i:-0} * 1000 + ${__pms_f:-0} ))
 }
 
-# __proc_secs MS VAR   MS milliseconds as an operand this system's sleep takes, in VAR: S.mmm where sleep takes fractions
-# (macOS, the BSDs, GNU, BusyBox), else whole seconds rounded up (POSIX sleep only has to take those), so a grace is never cut
-# short.  Which it is is found once per shell, with one sleep of 0.01 (__proc_fracsleep, as net.tcp.sleepsecs does).
+# __proc_secs MS VAR   MS milliseconds as decimal seconds S.mmm, in VAR, for time.sleep and the watchdogs.  Where the
+# system's sleep takes no fraction, lib/ext rounds it up when it sleeps (ext.tool.sleep.operand), so a grace is never
+# cut short.
 __proc_secs() {
     local __pss_s=$(( $1 / 1000 )) __pss_f=$(( $1 % 1000 ))
-    if [ -z "${__proc_fracsleep:-}" ]; then
-        if ext.proc.sleep 0.01 2>/dev/null; then __proc_fracsleep=1; else __proc_fracsleep=0; fi
-    fi
-    if [ "$__proc_fracsleep" = 0 ]; then
-        [ "$__pss_f" -eq 0 ] || __pss_s=$((__pss_s + 1))
-        shlibs.retvar "$2" "$__pss_s"
-        return
-    fi
     case $__pss_f in ?) __pss_f=00$__pss_f ;; ??) __pss_f=0$__pss_f ;; esac
     shlibs.retvar "$2" "$__pss_s.$__pss_f"
 }
 
-# __proc_nap MS   sleep MS milliseconds (rounded up to whole seconds where sleep takes no fractions).
+# __proc_nap MS   sleep MS milliseconds (time.sleep).
 __proc_nap() {
     local __pnp_s
     __proc_secs "$1" __pnp_s
-    ext.proc.sleep "$__pnp_s"
+    time.sleep "$__pnp_s"
 }
 
 # __proc_cmd CMD VAR   the name to run for CMD, in VAR: CMD itself, or for a public dotted name (an alias such as

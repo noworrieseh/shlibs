@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import net.tcp.deadline net.tcp.sleepsecs proc.watchdog.start proc.watchdog.stop proc.wait str.isdigit
+shlibs.import net.tcp.deadline proc.watchdog.start proc.watchdog.stop proc.wait str.isdigit
 shlibs.import ext.fs.remove
 shlibs.import ext.tls.avail ext.tls.exchange ext.tls.exchangebg ext.tls.watch
 
@@ -42,7 +42,7 @@ SHLIBS_ALIAS=__net_tls_extengine
 # kills is the client: under the old __net_tcp_limited (now proc.limit) a subshell running this function was killed and the
 # client left running.
 __net_tls_ext_run() {
-    local __ntxr_rq=$1 __ntxr_rs=$2 __ntxr_ef=$3 __ntxr_cms=$4 __ntxr_dl=$5 __ntxr_pid __ntxr_rc __ntxr_s
+    local __ntxr_rq=$1 __ntxr_rs=$2 __ntxr_ef=$3 __ntxr_cms=$4 __ntxr_dl=$5 __ntxr_pid __ntxr_rc
     local __ntxr_wd= __ntxr_cw=
     shift 5
     # the request file as stdin: no pipe; the client still waits for the reply after the request ends
@@ -66,8 +66,7 @@ __net_tls_ext_run() {
         # return:" and "verify error:" from s_client; "Certificate type:" or "Handshake was completed" from
         # gnutls-cli; not "verify depth is", which -verify prints before connecting)
         __net_tcp_ms_to_secs "$__ntxr_cms"
-        net.tcp.sleepsecs "$__net_tcp_secs" __ntxr_s
-        ( ext.tls.watch "$__ntxr_s" "$__ntxr_rs" "$__ntxr_ef.timeout" "$__ntxr_pid" "$__ntxr_rs" ) >/dev/null 2>&1 &
+        ( ext.tls.watch "$__net_tcp_secs" "$__ntxr_rs" "$__ntxr_ef.timeout" "$__ntxr_pid" "$__ntxr_rs" ) >/dev/null 2>&1 &
         __ntxr_cw="$! $__ntxr_ef.timeout.sleep"
     fi
     # proc.wait: a trapped signal does not cut the wait short, ksh93's 256+N is mapped, bash 3.2 does not

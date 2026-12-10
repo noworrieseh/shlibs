@@ -1,14 +1,18 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import ext.tool.sleep.operand
 
-# ext.tool.sh.watchdog [-s SIGNAL] [-r INTERVAL] [-p] SECONDS FLAGFILE [PID...]   REPLACES the calling (sub)shell with a sh
+# ext.tool.sh.watchdog [-s SIGNAL] [-r INTERVAL] [-p] [-l] SECONDS FLAGFILE [PID...]   REPLACES the calling (sub)shell with a sh
 # that waits SECONDS, then creates FLAGFILE and sends SIGNAL (TERM by default) to each PID.  -p adds the watchdog's parent,
 # the shell that started it, to the PIDs (its own id, where $$ would give the top shell's in a subshell); -r sends SIGNAL
 # again every INTERVAL seconds until the watchdog is stopped or a PID is gone (a signal that came just before its target
-# could take it, proc.wait -t's case).  FLAGFILE.sleep holds the first sleep's id while it waits; the repeats' short sleeps
+# could take it, proc.wait -t's case).  -l: FLAGFILE is a FIFO someone holds open (a latch), and the flag
+# is one line written to it (`printf "\n" 1<>FLAGFILE`, which never waits), so that a reader blocked on it wakes.  FLAGFILE.sleep holds the first sleep's id while it waits; the repeats' short sleeps
 # are not recorded (one left by a stop ends by itself within INTERVAL; recording each left a stale id file behind, written
-# by a sleep forked just before the stop).  The topic function has
-# checked the arguments; see ext.proc.watchdog for why this execs.
+# by a sleep forked just before the stop).  The sh has only the sleep program, so SECONDS and INTERVAL reach it as
+# ext.tool.sleep.operand makes them: unchanged where it takes fractions, rounded up to whole seconds where it does not
+# (a limit runs long, never short).  The topic function has checked the arguments; see ext.proc.watchdog for why this
+# execs.
 #
 # Every sleep's process writes its own id to FLAGFILE.sleep, then goes on (execs sleep) only while the
 # watchdog is still alive.  proc.watchdog.stop kills the watchdog, waits for it and then reads the file,
@@ -17,26 +21,33 @@
 #
 # Status 1 (and no exec) when sh is missing; 2 for a wrong argument count.
 __ext_tool_sh_watchdog() {
-    local __etsw_s=TERM __etsw_r= __etsw_p=0
+    local __etsw_s=TERM __etsw_r= __etsw_p=0 __etsw_l=0 __etsw_t
     while :; do
         case ${1-} in
             -s) [ $# -ge 2 ] || return 2; __etsw_s=$2; shift 2 ;;
             -r) [ $# -ge 2 ] || return 2; __etsw_r=$2; shift 2 ;;
             -p) __etsw_p=1; shift ;;
+            -l) __etsw_l=1; shift ;;
             *) break ;;
         esac
     done
     [ $# -ge 2 ] || return 2
     [ $# -ge 3 ] || [ "$__etsw_p" = 1 ] || return 2
     command -v sh >/dev/null 2>&1 || return 1
-    exec sh -c 's=$1 r=$2 p=$3 t=$4 f=$5; shift 5
+    ext.tool.sleep.operand "$1" __etsw_t || [ $? = 1 ] || return 2
+    shift
+    set -- "$__etsw_t" "$@"
+    [ -z "$__etsw_r" ] || ext.tool.sleep.operand "$__etsw_r" __etsw_r || [ $? = 1 ] || return 2
+    exec sh -c 's=$1 r=$2 p=$3 l=$4 t=$5 f=$6; shift 6
         [ "$p" = 0 ] || set -- "$@" "$PPID"
         nap() {
             sh -c "printf \"%s\\n\" \"\$\$\" >\"\$1\"; kill -0 \"\$PPID\" 2>/dev/null || exit 0; exec sleep \"\$2\"" \
                 shlibs-ext-watchdog-sleep "$f.sleep" "$1" &
             wait "$!"
         }
-        nap "$t"; rm -f "$f.sleep"; : >"$f"; kill -s "$s" "$@" 2>/dev/null
+        nap "$t"; rm -f "$f.sleep"
+        if [ "$l" = 1 ]; then printf "\n" 1<>"$f"; else : >"$f"; fi
+        kill -s "$s" "$@" 2>/dev/null
         [ -z "$r" ] || while sleep "$r" && kill -s "$s" "$@" 2>/dev/null; do :; done' \
-        shlibs-ext-watchdog "$__etsw_s" "$__etsw_r" "$__etsw_p" "$@"
+        shlibs-ext-watchdog "$__etsw_s" "$__etsw_r" "$__etsw_p" "$__etsw_l" "$@"
 }

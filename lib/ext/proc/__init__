@@ -8,7 +8,7 @@
 # ok; 1 the tool ran and said no or failed; 2 a bad argument or setting (no process is started); 3 no tool
 # could answer.
 #
-#   ext.proc.sleep SECONDS               wait (a decimal where the system's sleep takes one)
+#   ext.proc.sleep SECONDS               wait, a decimal (perl or python3 where sleep takes no fraction)
 #   ext.proc.sleepbg SECONDS PIDVAR      sleep in the background; PIDVAR gets the sleep's own id
 #   ext.proc.exists PID                  status 0 when the process exists (any owner)
 #   ext.proc.comm PID [OUTVAR]           the process's command name

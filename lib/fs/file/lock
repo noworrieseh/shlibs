@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 shlibs.import str.isdigit
 shlibs.import ext.fs.mkdir ext.fs.remove ext.fs.move
-shlibs.import ext.proc.sleep proc.gone
+shlibs.import time.sleep proc.gone
 
 # fs.file.lock LOCKDIR [TIMEOUT]
 #
@@ -40,7 +40,7 @@ __fs_file_lock() {
             continue
         fi
         [ "$__flk_i" -lt "$__flk_max" ] || break
-        ext.proc.sleep 0.1
+        time.sleep 0.1
         __flk_i=$((__flk_i + 1))
     done
     set -- "$__flk_rc"

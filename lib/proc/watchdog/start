@@ -11,8 +11,9 @@ shlibs.import ext.proc.watchdog
 # call (a connection helper's supervisor, a TLS client); for one command, proc.limit runs it under a watchdog and waits.
 # Moved from net.tcp.watchdog.start (2026-12-09), which it replaces.
 #
-# SECONDS is given to sleep in a form it takes: unchanged where sleep takes fractions, rounded up to whole seconds
-# elsewhere (__proc_secs), so a time limit is never cut short.  The watchdog is an exec'd sh (ext.proc.watchdog): a zsh
+# SECONDS reaches sleep in a form it takes: unchanged where sleep takes fractions, rounded up to whole seconds
+# elsewhere (by lib/ext, ext.tool.sleep.operand), so a time limit is never cut short.  The watchdog is an exec'd sh
+# (ext.proc.watchdog): a zsh
 # subshell that ends with `exit` would run the script's zshexit hooks, and fs.file.cleanup's would remove the caller's
 # temporary directory.  It holds none of the shell's descriptors above 2 (io.fd.closefrom), so it keeps no connection open.
 #

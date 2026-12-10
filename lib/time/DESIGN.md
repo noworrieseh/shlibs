@@ -14,7 +14,7 @@ functions that take an `EPOCH` print or store the result in an optional final `O
 | `time.now_ms [OUTVAR]` | milliseconds since the epoch, from `time.now` |
 | `time.now_ns [OUTVAR]` | nanoseconds since the epoch, from `time.now` (last three digits are zero) |
 | `time.monotonic [OUTVAR]` | monotonic microseconds, for comparing two readings only |
-| `time.sleep SECONDS` | sleep, accepting a decimal fraction |
+| `time.sleep SECONDS` | sleep, accepting a decimal fraction; 0 does not wait |
 | `time.date FORMAT [OUTVAR]` | the current local time, formatted with strftime(3) |
 | `time.stamp FORMAT [OUTVAR]` | the current local time, strftime(3) plus `%f` (microseconds) and `%1f`-`%9f`; no process in bash 4.2+ and zsh, one `ext.time.format` process where there is no other clock (the fraction comes from its `%N`; zeros when the tool has none) |
 | `time.format EPOCH FORMAT [OUTVAR]` | EPOCH formatted with strftime(3), local time |
@@ -78,6 +78,10 @@ value, and 2 for a usage error such as a bad number or variable name.
 | `stamp` (no extension) | bash 3.2-4.1, `sh` | one `ext.time.format` process per call; `%N` goes after a marker in the same format and its digits are cut to each `%f`/`%Nf` (zeros when the tool prints no digits, as perl and python3 do); holds `__time_stamp_fmt`, which turns `%f`/`%Nf` into a marker (or zeros) so a second's formatted text can be reused |
 | `stamp.bash` | bash 4.2+ | `printf %()T`, bash 5's `EPOCHREALTIME` for the fraction (4.2-4.4: zeros); caches the last second's text per FORMAT and `TZ` (the conversion costs 100-200 us on macOS with `TZ` unset) |
 | `stamp.zsh` | zsh | `strftime` and `epochtime` from `zsh/datetime`, nanoseconds; the same cache |
+| `sleep` (no extension) | bash 3.2-4.0, `sh` | `ext.proc.sleep`: one `sleep` process, 3.5 ms or more for 0.001 (perl or python3 for a fraction the program does not take) |
+| `sleep.bash` | bash 4.1+ | `read -t SECONDS` on a FIFO held open for reading and writing, so it never has data: no process (1.2 ms for 0.001).  Made in the first call (one mkfifo, one rm; the name is removed at once), moved to a high descriptor (250 down), and checked with `[ -p /dev/fd/N ]` before each read (bash's test looks at the descriptor, no process), so a file other code opened on its number after a subshell closed it is never read.  Data on the FIFO or an error: that wait goes to `ext.proc.sleep` and the next call makes a new FIFO.  Nothing is redirected per call (`2>/dev/null` costs about 20 us) |
+| `sleep.zsh` | zsh | `read -t SECONDS` on a FIFO, as `sleep.bash` (1.2 ms for 0.001; `zselect`, tried first, counts hundredths and waited 10 ms).  zsh cannot move a descriptor above 9 to a number of its choosing, so each read is checked with `[[ -p /dev/fd/N ]]` and the FIFO's inode (`zstat`, zsh/stat) |
+| `sleep.ksh` | ksh93 | `LC_ALL=C sleep SECONDS`: the builtin, no process (1.2 ms for 0.001).  The prefix because the builtin reads the locale's decimal sign: `0.1` is a bad number under de_DE |
 | `date` (no extension) | every shell | a thin wrapper over `time.format '' FORMAT`; the old `date.bash` and `date.zsh` are gone |
 | `parse` (no extension) | every shell | `ext.time.parse`: shlibs-owned `%Y %m %d %H %M %S` subset, then one `date`, perl or python3 process |
 | `parseutc` (no extension) | every shell | the same wrapper with the UTC flag on `ext.time.parse`, one process |
@@ -135,8 +139,13 @@ helpers; only `parseutc` and `formatutc` call them directly outside their own mo
   EPOCH, not an OUTVAR.  With no EPOCH they use the current time.
 - `time.monotonic` uses perl's `CLOCK_MONOTONIC`, with python3's `clock_gettime_ns(CLOCK_MONOTONIC)`
   (or `monotonic_ns()` where that is absent) as fallback; on Unix both read the same clock.  It is only
-  meaningful for comparing readings from that clock.  `time.sleep` is the platform `sleep`, so a fraction
-  needs a platform that supports one.
+  meaningful for comparing readings from that clock.  Library code sleeps with `time.sleep`, not `ext.proc.sleep`.
+  In bash 4.1+, zsh and ksh93 it waits in the shell (Files, above).  Elsewhere it is `ext.proc.sleep`: the `sleep`
+  program, and perl or python3 for a fraction that program does not take (POSIX requires whole seconds only); with
+  none of them able to, the wait is rounded up to whole seconds, so it runs long, never short.
+- A trapped signal can end `time.sleep` early in zsh and ksh93 (their `read -t` and builtin `sleep` return when the
+  trap has run).  sh and bash 3.2 wait for the `sleep` program before running the trap, and bash's `read -t` runs it
+  and reads on.  No caller needs the full wait: they poll or retry.
 
 ## Gotchas
 

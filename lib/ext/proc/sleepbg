@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.isvarname
-shlibs.import ext.tool.sleep.avail ext.tool.sleep.sleepbg
+shlibs.import ext.try ext.order shlibs.isvarname validate.udecimal
+shlibs.import ext.tool.sleep.avail ext.tool.sleep.sleepbg ext.tool.sleep.operand
 shlibs.import ext.tool.perl.avail ext.tool.perl.sleepbg
 shlibs.import ext.tool.python3.avail ext.tool.python3.sleepbg
 
@@ -13,18 +13,26 @@ shlibs.setting ext.proc.sleepbg 'sleep perl python3' 'the tool order for ext.pro
 # first.  Call it in the shell that waits (ext.try calls the tool in the same shell, so the job is the caller's).
 #
 # The tools are tried in the order of the setting ext.proc.sleepbg (SHLIBS_CFG_ext_proc_sleepbg), sleep,
-# perl, python3 by default.  Status 0; 2 for a bad number, a PIDVAR that is not a name, a wrong argument
+# perl, python3 by default.  A sleep program that takes whole seconds only passes a fraction on to perl or python3;
+# when no tool takes it, the wait is rounded up to whole seconds (ext.tool.sleep.operand): a time limit runs long,
+# never short.  Status 0; 2 for a bad number, a PIDVAR that is not a name, a wrong argument
 # count or a bad setting (no process is started); 3 when no tool could answer.
 __ext_proc_sleepbg() {
-    local __epb_rc __epb_tools
+    local __epb_rc __epb_tools __epb_s
     [ $# -eq 2 ] || return 2
     shlibs.isvarname "$2" || return 2
-    case $1 in
-        ''|*[!0123456789.]*|.*|*.|*.*.*) return 2 ;;
-    esac
+    validate.udecimal "$1" || return 2
     ext.order "${SHLIBS_CFG_ext_proc_sleepbg-}" 'sleep perl python3' __epb_tools || return 2
     __ext_try sleepbg "$__epb_tools" "$1" "$2"
     __epb_rc=$?
+    if [ "$__epb_rc" = 1 ]; then
+        # no tool took the fraction: whole seconds, rounded up
+        ext.tool.sleep.operand "$1" __epb_s
+        if [ $? = 1 ]; then
+            __ext_try sleepbg "$__epb_tools" "$__epb_s" "$2"
+            __epb_rc=$?
+        fi
+    fi
     [ "$__epb_rc" != 1 ] || __epb_rc=3
     return "$__epb_rc"
 }

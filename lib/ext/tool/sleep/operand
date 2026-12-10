@@ -1,0 +1,35 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.isvarname shlibs.retvar ext.tool.sleep.fraction validate.udecimal
+
+# ext.tool.sleep.operand SECONDS VAR   SECONDS (a decimal: 2, 0.25, 3.000) as an operand the sleep program takes, in VAR.
+# Whole seconds are unchanged, and a zero fraction is dropped (3.000 is 3), without asking the program.  Any other
+# fraction is unchanged where the program takes fractions (ext.tool.sleep.fraction, one process the first time in a
+# shell) and rounded up where it takes whole seconds only (0.25 is 1), so a wait or a time limit runs long, never short.
+#
+# Used by the providers that run the program: ext.tool.sleep.sleep and .sleepbg hand a fraction their sleep cannot
+# take to the next tool (status 1); the sh that a watchdog execs (ext.tool.sh.watchdog, ext.tool.openssl.watch,
+# ext.tool.gnutls.watch) has only the program, so it waits the rounded time; ext.proc.sleep and ext.proc.sleepbg
+# round when no tool could take the fraction.
+#
+# Status 0 when VAR waits exactly SECONDS; 1 when it was rounded up; 2 for a SECONDS that is not a decimal, a VAR
+# that is not a name or a wrong argument count.
+__ext_tool_sleep_operand() {
+    [ $# -eq 2 ] || return 2
+    validate.udecimal "$1" || return 2
+    shlibs.isvarname "$2" || return 2
+    case $1 in
+        *.*[123456789]*) ;;
+        *.*) shlibs.retvar "$2" "${1%%.*}"; return 0 ;;
+        *) shlibs.retvar "$2" "$1"; return 0 ;;
+    esac
+    if ext.tool.sleep.fraction; then
+        shlibs.retvar "$2" "$1"
+        return 0
+    fi
+    set -- "${1%%.*}" "$2"
+    # leading zeros out: bash and ksh read 010 as octal in $(( ))
+    set -- "${1#"${1%%[!0]*}"}" "$2"
+    shlibs.retvar "$2" $(( ${1:-0} + 1 ))
+    return 1
+}

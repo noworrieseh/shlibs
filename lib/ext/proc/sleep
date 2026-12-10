@@ -1,27 +1,34 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order
-shlibs.import ext.tool.sleep.avail ext.tool.sleep.sleep
+shlibs.import ext.try ext.order validate.udecimal
+shlibs.import ext.tool.sleep.avail ext.tool.sleep.sleep ext.tool.sleep.operand
 shlibs.import ext.tool.perl.avail ext.tool.perl.sleep
 shlibs.import ext.tool.python3.avail ext.tool.python3.sleep
 
 shlibs.setting ext.proc.sleep 'sleep perl python3' 'the tool order for ext.proc.sleep'
 
-# ext.proc.sleep SECONDS   wait for SECONDS, which may have a decimal fraction where the system's sleep takes one (macOS,
-# the BSDs, GNU, BusyBox; net.tcp.sleepsecs rounds up for the rest) and may be 0.
+# ext.proc.sleep SECONDS   wait for SECONDS, which may have a decimal fraction and may be 0.
 #
 # The tools are tried in the order of the setting ext.proc.sleep (SHLIBS_CFG_ext_proc_sleep), sleep,
-# perl, python3 by default.  Status 0; 1 when the tool failed (a fraction it does not take); 2 for a
-# bad number, argument count or setting (no process is started); 3 when no tool could answer.
+# perl, python3 by default.  A sleep program that takes whole seconds only (POSIX requires no more) passes a fraction
+# on to perl or python3; when no tool takes it, the wait is rounded up to whole seconds (ext.tool.sleep.operand), so it
+# runs long, never short.  Status 0; 1 when the tool failed; 2 for a bad number, argument count or setting (no
+# process is started); 3 when no tool could answer.
 __ext_proc_sleep() {
-    local __eps_rc __eps_tools
+    local __eps_rc __eps_tools __eps_s
     [ $# -eq 1 ] || return 2
-    case $1 in
-        ''|*[!0123456789.]*|.*|*.|*.*.*) return 2 ;;
-    esac
+    validate.udecimal "$1" || return 2
     ext.order "${SHLIBS_CFG_ext_proc_sleep-}" 'sleep perl python3' __eps_tools || return 2
     __ext_try sleep "$__eps_tools" "$1"
     __eps_rc=$?
+    if [ "$__eps_rc" = 1 ]; then
+        # no tool took the fraction: whole seconds, rounded up
+        ext.tool.sleep.operand "$1" __eps_s
+        if [ $? = 1 ]; then
+            __ext_try sleep "$__eps_tools" "$__eps_s"
+            __eps_rc=$?
+        fi
+    fi
     case $__eps_rc in
         3) return 1 ;;
         1) return 3 ;;

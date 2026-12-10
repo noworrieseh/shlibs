@@ -27,6 +27,18 @@ test_wait_collects_a_short_sleep() {
     assert_eq 0 "$_rc"
 }
 
+# a sleep program of whole seconds only (all POSIX requires), no perl or python3: rounded up, never down
+test_rounded_up_when_no_tool_takes_the_fraction() {
+    _stub_tool sleep 'echo "$1" >>"$0.args"; case $1 in *.*) exit 1 ;; esac'
+    _p=$PATH; PATH=$TEST_DIR/bin
+    __ext_tool_sleep_frac=
+    ext.proc.sleepbg 0.25 _pid; _rc=$?
+    PATH=$_p
+    assert_eq 0 "$_rc"
+    wait "$_pid"
+    assert_eq '0.001 1' "$(tr '\n' ' ' <"$TEST_DIR/bin/sleep.args" | sed 's/ $//')" "the question, then 1 second"
+}
+
 test_status_2_and_no_process_for_bad_arguments() {
     _stub_tool sleep 'exit 0'
     _p=$PATH; PATH=$TEST_DIR/bin:$_p

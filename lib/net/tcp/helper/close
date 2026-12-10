@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import io.fd.close net.tcp.sleepsecs
+shlibs.import io.fd.close
 shlibs.import ext.fs.remove
-shlibs.import ext.proc.sleep
+shlibs.import time.sleep
 shlibs.import proc.wait proc.watchdog.start proc.watchdog.stop
 
 # net.tcp.helper.close [-d] HANDLE   end the connection HANDLE (net.tcp.helper.open): close its
@@ -43,9 +43,8 @@ __NTHC_EOF__
         if proc.watchdog.start "$__nthC_n" 0.2 "$__nthC_x.drain" __nthC_wd; then
             proc.wait "$__nthC_p" __nthC_s 2>/dev/null && __nthC_done=1
             if [ "$__nthC_done" = 0 ]; then
-                net.tcp.sleepsecs 0.01 __nthC_s
                 while [ "$__nthC_i" -lt 20 ] && [ ! -f "$__nthC_x.status" ]; do
-                    ext.proc.sleep "$__nthC_s" 2>/dev/null
+                    time.sleep 0.01 2>/dev/null
                     __nthC_i=$((__nthC_i + 1))
                 done
             fi

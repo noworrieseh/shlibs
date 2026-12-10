@@ -1,0 +1,13 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# ext.tool.sleep.fraction   status 0 when the sleep program takes a decimal fraction (macOS, the BSDs, GNU and BusyBox
+# do), 1 when it takes whole seconds only (all POSIX requires) or is missing.  Found once per shell with one
+# `sleep 0.001` and kept in __ext_tool_sleep_frac (a missing sleep is not kept: it is asked again).
+__ext_tool_sleep_fraction() {
+    if [ -z "${__ext_tool_sleep_frac:-}" ]; then
+        command -v sleep >/dev/null 2>&1 || return 1
+        if sleep 0.001 >/dev/null 2>&1; then __ext_tool_sleep_frac=1; else __ext_tool_sleep_frac=0; fi
+    fi
+    [ "$__ext_tool_sleep_frac" = 1 ]
+}

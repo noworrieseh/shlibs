@@ -43,6 +43,7 @@ validate.cidr 2001:db8::/32 && echo prefix
 | `validate.float TEXT` | `validate.number`, or `inf`, `infinity` or `nan` with an optional sign, in any case; no hex floats, underscores or white space |
 | `validate.uinteger INT` | `validate.integer` without a minus sign: not negative (`0`, `+7`) |
 | `validate.unumber NUMBER` | `validate.number` without a minus sign: not negative (`2.5`, `1e-3`) |
+| `validate.udecimal TEXT` | digits, optionally `.` and digits (`5`, `0.25`, `3.000`); no sign, exponent, `inf`/`nan`, `.5` or `5.`: a seconds value for `sleep` and `read -t` |
 | `validate.hex HEX` | optional `0x`/`0X` and an even number of hex digits |
 | `validate.base64 TEXT` | RFC 4648 standard Base64, padding required |
 | `validate.base64url TEXT` | Base64url (`-` and `_`), padding optional; length mod 4 is not 1 |

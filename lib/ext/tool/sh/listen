@@ -1,0 +1,75 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import fs.file.mktemp io.fd.open io.fd.close io.fd.closefrom ext.fs.mkfifo ext.fs.remove ext.proc.watchdog
+
+# ext.tool.sh.listen PREFIX err|out SECONDS PIDVAR PORTVAR CMD [ARG...]   start CMD, a relay that says on its stderr (err) or
+# its stdout (out) which port it listens on, and wait for it to say so: PIDVAR gets its pid, PORTVAR the port.  The port is
+# the digits after PREFIX in the first line that has PREFIX followed by a digit; with an empty PREFIX, the first line that
+# is only digits.  CMD is started in the background of this shell (`$!`: the caller owns it), its other stream and its stdin on
+# /dev/null, none of the caller's descriptors above 2 open.
+# The ext.tool.socat, ncat and python3 forwarders run their relays with it.
+#
+# No polling: CMD's output goes to a FIFO read by a small sh (__ext_tool_sh_portwatch), which writes the port as one line to
+# a second FIFO that this shell holds open (a latch, as proc.latch is; ext cannot use proc), and goes on reading to the
+# end, so the relay never blocks on a full pipe (socat -d -d logs every connection).  This shell blocks on that latch: the
+# port comes the moment the relay says it, and an empty line when the relay ends without saying it.  A relay that does
+# neither is bounded by a watchdog (ext.proc.watchdog -l), which after SECONDS writes the empty line itself and TERMs the
+# relay.  The reader is started outside this shell's jobs (`( ( ... ) & )`), so it is not left a zombie of the caller's
+# when it ends with the relay.  Before, each forwarder looked at a log file every 10 ms, 200 times: a relay that took over
+# 2 s to report (a loaded machine) failed.
+#
+# Status 0 when CMD reported a port; 1 when sh is missing; 3 when it ended or ran out of time without one (it is stopped
+# then, and PIDVAR and PORTVAR are left empty).
+__ext_tool_sh_listen() {
+    local __etl_p=$1 __etl_s=$2 __etl_t=$3 __etl_pv=$4 __etl_nv=$5 __etl_d __etl_l= __etl_pid __etl_w __etl_n= __etl_x
+    shift 5
+    eval "$__etl_pv="; eval "$__etl_nv="
+    command -v sh >/dev/null 2>&1 || return 1
+    fs.file.mktemp -d shlibs-listen.XXXXXX __etl_d || return 3
+    if ! ext.fs.mkfifo "$__etl_d/out" "$__etl_d/port" 2>/dev/null || ! io.fd.open __etl_l rw "$__etl_d/port"; then
+        ext.fs.remove -r "$__etl_d"
+        return 3
+    fi
+    # the latch is held (rw) before the reader can write to it
+    ( ( io.fd.closefrom 3; __ext_tool_sh_portwatch "$__etl_p" "$__etl_d/port" <"$__etl_d/out" ) & ) >/dev/null 2>&1
+    # the relay holds none of this shell's descriptors above 2 (the latch, the caller's connections); exec: $! is its pid
+    if [ "$__etl_s" = err ]; then
+        ( io.fd.closefrom 3; exec "$@" ) >/dev/null 2>"$__etl_d/out" </dev/null &
+    else
+        ( io.fd.closefrom 3; exec "$@" ) >"$__etl_d/out" 2>&1 </dev/null &
+    fi
+    __etl_pid=$!
+    ( io.fd.closefrom 3; ext.proc.watchdog -l "$__etl_t" "$__etl_d/port" "$__etl_pid" ) >/dev/null 2>&1 &
+    __etl_w=$!
+    IFS= read -r __etl_n <&"$__etl_l"
+    # the watchdog, then its sleep (by the id the sleep wrote), as proc.watchdog.stop does
+    kill -KILL "$__etl_w" 2>/dev/null
+    wait "$__etl_w" 2>/dev/null
+    [ ! -f "$__etl_d/port.sleep" ] || { IFS= read -r __etl_x <"$__etl_d/port.sleep"; kill "$__etl_x"; } 2>/dev/null
+    io.fd.close "$__etl_l"
+    ext.fs.remove -r "$__etl_d"
+    if [ -z "$__etl_n" ]; then
+        kill "$__etl_pid" 2>/dev/null
+        wait "$__etl_pid" 2>/dev/null
+        return 3
+    fi
+    eval "$__etl_pv=\$__etl_pid"
+    eval "$__etl_nv=\$__etl_n"
+}
+
+# __ext_tool_sh_portwatch PREFIX LATCH   (ext.tool.sh.listen's reader) REPLACES the calling subshell with a sh that reads
+# its stdin to the end, writes the first port it finds to the FIFO LATCH as one line (`1<>`: never waits), and an empty
+# line at the end when there was none.  A separate program: no zsh exit hooks, nothing of the caller's held.
+__ext_tool_sh_portwatch() {
+    exec sh -c 'p=$1 l=$2 n=
+        while IFS= read -r x || [ -n "$x" ]; do
+            [ -z "$n" ] || continue
+            if [ -z "$p" ]; then
+                case $x in ""|*[!0123456789]*) ;; *) n=$x ;; esac
+            else
+                case $x in *"$p"[0123456789]*) x=${x##*"$p"}; n=${x%%[!0123456789]*} ;; esac
+            fi
+            [ -z "$n" ] || { [ -p "$l" ] && printf "%s\n" "$n" 1<>"$l"; }
+        done
+        [ -n "$n" ] || { [ -p "$l" ] && printf "\n" 1<>"$l"; }' shlibs-ext-portwatch "$1" "$2"
+}

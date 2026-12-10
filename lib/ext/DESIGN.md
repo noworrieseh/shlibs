@@ -34,7 +34,7 @@ library asks a question and never supplies a flag.  The topic library does the s
 `mv`, `mkdir`, `sed`, `tr`, `sleep`, `ps`, `id`, `uname`, `openssl` and the rest of the list in
 `test/unit/ext/external_tools.test.sh`).  Builtins (`kill`, `wait`, `read`, `command -v`) are not external.
 **Exempt:** `lib/shlibs/{install,getfunc,hasfunc,which,_bundle}` (they run before or beside the loader, so no ext
-function is there).
+function is there), and `lib/time/sleep.ksh`, whose `sleep` is ksh93's builtin, not the program.
 
 A helper that only computes a value is not an ext interface: it belongs with the computation (`lib/m` for
 arithmetic) and ext calls it when it needs to shape a tool's argument.  For example `ext.tool.nc.connect` and
@@ -150,7 +150,9 @@ is not in POSIX's field list but macOS, the BSDs and procps have it, and macOS s
 several processes with any signal (TERM by default, as before): proc.stop's grace is `-s KILL`.  `-p` adds the
 watchdog's parent, the shell that started it (a subshell's own id, which `$$` is not and dash and bash 3.2 cannot
 tell), and `-r INTERVAL` sends the signal again every INTERVAL until the watchdog is stopped: proc.wait -t's timer is
-`-s USR2 -r 0.1 -p`.  The repeats' short sleeps are not recorded in FLAGFILE.sleep; one left by a stop ends by itself.
+`-s USR2 -r 0.1 -p`.  `-l` makes the flag one line written to FLAGFILE, a FIFO held open (a latch), which wakes a
+reader blocked on it: the relays' time limit (`ext.tool.sh.listen`).  The repeats' short sleeps are not recorded in
+FLAGFILE.sleep; one left by a stop ends by itself.
 
 **The exec'ing process tools and their pid files** (`ext.proc.supervise`, `ext.proc.watchdog`, `ext.tls.watch`).
 A pid file is written by the process it names, before that process does what makes the reader look:
@@ -286,6 +288,17 @@ therefore means only "the tool is not installed", never "the tool failed".
 | `ext.tcp.connect [-c SECONDS] [-H] HOST PORT [OUTVAR]` | the command from the first usable tool in `ext.tcp.connect` or, with `-H`, `ext.tcp.connect_h` |
 | `ext.tcp.forward [-x PROXY] HOST PORT PIDVAR PORTVAR` | start a local relay from the first usable tool in `ext.tcp.forward` and return its pid and port |
 | `ext.tool.socat.forward`, `ext.tool.ncat.forward`, `ext.tool.python3.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR` | the tool implementations of that one call |
+
+**How a relay's port is read** (`ext.tool.sh.listen`, 2026-12-09).  Each forwarder starts its relay through
+`ext.tool.sh.listen PREFIX err|out SECONDS PIDVAR PORTVAR CMD...`.  The relay's stderr (socat, ncat) or stdout
+(python3) goes to a FIFO read by a small sh, which writes the port as one line to a second FIFO, a latch the
+caller holds (the protocol of lib/proc's latches, written out by hand: ext does not import proc), then reads on to
+the end, so a relay that goes on logging (socat -d -d, one line per connection) never blocks on a full pipe.  The
+caller blocks on the latch: the port comes the moment the relay says it, an empty line when the relay ends without
+saying it, and `ext.proc.watchdog -l` writes the empty line itself (and TERMs the relay) after SECONDS (10) for a
+relay that does neither.  Before, each forwarder looked at a log file every 10 ms, 200 times, and a relay that took
+over 2 s to report, on a loaded machine, failed.  The relay is started as `( io.fd.closefrom 3; exec CMD )`: it
+holds none of the caller's descriptors above 2 (it held them all before), and `$!` is still its pid.
 
 Each tool's `connect` file owns its option parsing and command shape.  `ext.tcp.connect` only checks the
 topic's arguments and setting, adds `-H`/`-c` to the call and asks `ext.try` for the first tool that can
@@ -456,8 +469,17 @@ Costs: od 3.1, hexdump 3.4, xxd -p 3.0 (hex; the conversion loop makes it lose, 
 - `ext.tool.python` is an earlier, unfinished directory (`now_sec`, `now_millis`, unused) and is not part of this design.
 - A directory given to `ext.tool.od.dump` is not an error (od exits 0); `ext.bytes.dump` and `.read` check the file first (status 3).
 - `sleep` is a builtin in ksh93, so `ext.tool.sleep` would not start a process there, and `sleepbg`'s `$!` would be
-  a ksh subshell's.  The `.ksh` files (`avail`, `sleep`, `sleepbg`) find the program with `whence -p sleep` and
-  run it by its path, so the pid `sleepbg` gives is the sleep's own, as a watchdog that kills it expects.
+  a ksh subshell's.  The `.ksh` files (`avail`, `fraction`, `sleep`, `sleepbg`) find the program with `whence -p sleep`
+  and run it by its path, so the pid `sleepbg` gives is the sleep's own, as a watchdog that kills it expects.
+- **Fractions of a second.** POSIX `sleep` has to take whole seconds only; macOS, the BSDs, GNU and BusyBox take
+  decimals.  `ext.tool.sleep.fraction` asks the program once per shell (`sleep 0.001`), and `ext.tool.sleep.operand`
+  turns SECONDS into what it takes: a zero fraction dropped without asking (`3.000` is `3`), any other unchanged or
+  rounded up.  `ext.tool.sleep.sleep` and `.sleepbg` answer 1 for a fraction their program does not take, so ext.try
+  asks perl and python3 (a refused `sleep 0.25 &` would have ended at once: a time limit of none).  When no tool takes
+  it, `ext.proc.sleep` and `.sleepbg` round up and try again.  The sh that a watchdog execs (`ext.tool.sh.watchdog`,
+  `ext.tool.openssl.watch`, `ext.tool.gnutls.watch`) has only the program, so it waits the rounded time.  Rounding is
+  always up, so a wait or a limit runs long, never short.  The answer is kept in a variable, so a watchdog started
+  in a subshell before the shell has asked asks again there (one `sleep 0.001` in the background).
 
 ## Tests
 

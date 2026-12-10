@@ -7,7 +7,6 @@
 shlibs.log "Entered"
 
 shlibs.import net.tcp.deadline
-shlibs.import net.tcp.sleepsecs
 shlibs.import net.tcp.open
 shlibs.import net.tcp.close
 shlibs.import net.tcp.send

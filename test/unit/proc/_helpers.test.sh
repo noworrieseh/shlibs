@@ -16,20 +16,10 @@ test_ms_refuses_what_is_not_a_decimal() {
     assert_eq 22222 "$_a$_b$_c$_d$_e"
 }
 
-test_secs_is_an_operand_sleep_takes() {
-    __proc_secs 2500 a; __proc_secs 10 b; __proc_secs 3000 c
-    if [ "$__proc_fracsleep" = 1 ]; then
-        assert_eq '2.500 0.010 3.000' "$a $b $c"
-    else
-        assert_eq '3 1 3' "$a $b $c"
-    fi
-}
-
-test_secs_rounds_up_where_sleep_takes_whole_seconds() {
-    __proc_fracsleep=0
-    __proc_secs 2500 a; __proc_secs 10 b; __proc_secs 3000 c
-    unset __proc_fracsleep
-    assert_eq '3 1 3' "$a $b $c"
+# rounding for a sleep of whole seconds is lib/ext's (ext.tool.sleep.operand), not this
+test_secs_is_decimal_seconds() {
+    __proc_secs 2500 a; __proc_secs 10 b; __proc_secs 3000 c; __proc_secs 0 d; __proc_secs 100 e
+    assert_eq '2.500 0.010 3.000 0.000 0.100' "$a $b $c $d $e"
 }
 
 test_ended_for_a_process_that_is_gone_and_not_for_a_running_one() {

@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import ext.tool.sleep.operand
 
 # ext.tool.gnutls.watch SECONDS PREFIX FLAGFILE PID [DATAFILE]   REPLACES the calling (sub)shell with a sh that waits
 # SECONDS and then looks at PREFIX.err, the messages of a TLS connection opened by ext.tls.connect: when
@@ -8,13 +9,18 @@
 # completed" or "Fatal error" from gnutls-cli's log, "depth=", "verify return:" or "verify error:" from
 # s_client), because ext.tls.watch cannot tell which tool opened the connection.  Run it as
 # `( ext.tls.watch S P F PID ) >/dev/null 2>&1 &`.  A DATAFILE that is not empty (data came) is a handshake
-# too.  FLAGFILE.sleep holds the sleep's id while it waits, written as ext.tool.sh.watchdog writes it.
-# The topic function has checked the arguments.
+# too.  FLAGFILE.sleep holds the sleep's id while it waits, written as ext.tool.sh.watchdog writes it.  SECONDS reaches
+# the sleep program as ext.tool.sleep.operand makes it (rounded up where it takes no fraction).  The topic function has
+# checked the arguments.
 #
 # Status 1 (and no exec) when sh is missing; 2 for an argument count other than four or five.
 __ext_tool_gnutls_watch() {
+    local __etgw_t
     [ $# -eq 4 ] || [ $# -eq 5 ] || return 2
     command -v sh >/dev/null 2>&1 || return 1
+    ext.tool.sleep.operand "$1" __etgw_t || [ $? = 1 ] || return 2
+    shift
+    set -- "$__etgw_t" "$@"
     exec sh -c 'sh -c "printf \"%s\\n\" \"\$\$\" >\"\$1\"; kill -0 \"\$PPID\" 2>/dev/null || exit 0; exec sleep \"\$2\"" \
             shlibs-ext-watchdog-sleep "$3.sleep" "$1" &
         wait "$!"; rm -f "$3.sleep"

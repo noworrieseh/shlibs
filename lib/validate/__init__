@@ -37,6 +37,7 @@ shlibs.import validate.number
 shlibs.import validate.float
 shlibs.import validate.uinteger
 shlibs.import validate.unumber
+shlibs.import validate.udecimal
 shlibs.import validate.hex
 shlibs.import validate.base64
 shlibs.import validate.base64url

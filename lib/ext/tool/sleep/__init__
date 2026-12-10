@@ -3,12 +3,16 @@
 # ext.tool.sleep: the external sleep command.
 #
 #   ext.tool.sleep.avail          status 0 when sleep is available
+#   ext.tool.sleep.fraction       status 0 when the sleep program takes a decimal fraction (found once per shell)
+#   ext.tool.sleep.operand S VAR  S as an operand the sleep program takes (rounded up where it takes whole seconds)
 #   ext.tool.sleep.sleep
 #   ext.tool.sleep.sleepbg
 
 shlibs.log "Entered"
 
 shlibs.import ext.tool.sleep.avail
+shlibs.import ext.tool.sleep.fraction
+shlibs.import ext.tool.sleep.operand
 shlibs.import ext.tool.sleep.sleep
 shlibs.import ext.tool.sleep.sleepbg
 

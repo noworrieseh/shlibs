@@ -85,7 +85,7 @@ __proc_wait_t() {
         return 2
     fi
     __proc_secs "$__pwT_ms" __pwT_s
-    __proc_secs 100 __pwT_i                                         # 0.1, or 1 where sleep takes no fraction
+    __proc_secs 100 __pwT_i                                         # 0.100 (lib/ext rounds it where sleep takes no fraction)
     ext.fs.remove "$__pwT_f" "$__pwT_f.sleep"
     ( io.fd.closefrom 3; ext.proc.watchdog -s USR2 -r "$__pwT_i" -p "$__pwT_s" "$__pwT_f" ) >/dev/null 2>&1 &
     __pwT_w=$!

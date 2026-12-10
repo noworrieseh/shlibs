@@ -1,0 +1,13 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# validate.udecimal TEXT   an unsigned plain decimal: one or more digits, then optionally `.` and one or more digits
+# (`5`, `0.25`, `3.000`, `010`).  No sign, exponent, `inf` or `nan`, and no bare `.5` or `5.`: the form a seconds
+# value takes for sleep and read -t (time.sleep), which validate.unumber is too wide for.
+__validate_udecimal() {
+    [ $# -eq 1 ] || return 2
+    case $1 in
+        ''|*[!0123456789.]*|.*|*.|*.*.*) return 1 ;;
+    esac
+    return 0
+}

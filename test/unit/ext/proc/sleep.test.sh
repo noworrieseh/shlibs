@@ -20,9 +20,36 @@ test_waits_and_takes_a_fraction() {
 test_a_sleep_that_fails_is_status_1() {
     _stub_tool sleep 'exit 1'
     _p=$PATH; PATH=$TEST_DIR/bin:$_p
-    ext.proc.sleep 0.25; _rc=$?
+    ext.proc.sleep 1; _rc=$?
     PATH=$_p
     assert_eq 1 "$_rc"
+}
+
+# _whole_seconds_sleep: a sleep program of whole seconds only (all POSIX requires) that records its operands
+_whole_seconds_sleep() {
+    _stub_tool sleep 'echo "$1" >>"$0.args"; case $1 in *.*) exit 1 ;; esac'
+}
+
+test_a_fraction_the_sleep_program_does_not_take_goes_to_perl() {
+    _whole_seconds_sleep
+    _stub_tool perl 'exit 0'
+    _p=$PATH; PATH=$TEST_DIR/bin
+    __ext_tool_sleep_frac=
+    ext.proc.sleep 0.25; _rc=$?
+    PATH=$_p
+    assert_eq 0 "$_rc"
+    _ran perl || fail 'perl was not asked'
+    assert_eq 0.001 "$(cat "$TEST_DIR/bin/sleep.args")" "sleep was asked only whether it takes a fraction"
+}
+
+test_rounded_up_when_no_tool_takes_the_fraction() {
+    _whole_seconds_sleep
+    _p=$PATH; PATH=$TEST_DIR/bin
+    __ext_tool_sleep_frac=
+    ext.proc.sleep 0.25; _rc=$?
+    PATH=$_p
+    assert_eq 0 "$_rc"
+    assert_eq '0.001 1' "$(tr '\n' ' ' <"$TEST_DIR/bin/sleep.args" | sed 's/ $//')" "the question, then 1 second"
 }
 
 test_status_2_and_no_process_for_bad_arguments() {

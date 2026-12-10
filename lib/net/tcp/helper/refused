@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import net.tcp.sleepsecs ext.proc.sleep proc.wait
+shlibs.import time.sleep proc.wait
 
 # net.tcp.helper.refused HANDLE   status 0 when the connection HANDLE (net.tcp.helper.open) never connected: its
 # program exited with a nonzero status, which is how nc, ncat and socat report a refused port.  1 when it did not
@@ -20,7 +20,7 @@ shlibs.import net.tcp.sleepsecs ext.proc.sleep proc.wait
 # subshell than the one that opened the connection (the supervisor is not its child: proc.wait says 2), it looks
 # again every 10 ms, for up to about 0.3 s, then answers 1.
 __net_tcp_helper_refused() {
-    local __nthR_p __nthR_x= __nthR_i=0 __nthR_s= __nthR_pid __nthR_n __nthR_st=
+    local __nthR_p __nthR_x= __nthR_i=0 __nthR_pid __nthR_n __nthR_st=
     case $1 in
         *' '*' '*' '?*) ;;
         *) return 2 ;;
@@ -40,8 +40,7 @@ __net_tcp_helper_refused() {
             break
         fi
         [ "$__nthR_i" -lt 30 ] || break
-        [ -n "$__nthR_s" ] || net.tcp.sleepsecs 0.01 __nthR_s
-        ext.proc.sleep "$__nthR_s" 2>/dev/null
+        time.sleep 0.01 2>/dev/null
         __nthR_i=$((__nthR_i + 1))
     done
     if [ -f "$__nthR_p.status" ]; then

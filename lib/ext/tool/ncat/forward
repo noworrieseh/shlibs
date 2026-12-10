@@ -1,19 +1,20 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import fs.file.mktemp rand.random str.quote
+shlibs.import rand.random str.quote ext.tool.sh.listen
 
 # ext.tool.ncat.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR   start
 #   ncat -v --listen 127.0.0.1 PORT --sh-exec 'ncat HOST PORT'
 # or, with a proxy,
 #   ncat -v --listen 127.0.0.1 PORT --sh-exec 'ncat --proxy PROXYHOST:PROXYPORT --proxy-type http HOST PORT'
 # and put its pid and listening port in PIDVAR and PORTVAR.  ncat reports its port in -v output but cannot
-# discover an ephemeral one, so a high port is chosen here and tried again if it is already taken.
+# discover an ephemeral one, so a high port is chosen here and tried again if it is already taken.  The
+# report is read as ext.tool.sh.listen reads it: no polling, at most 10 s.
 #
 # Status 0 when it is listening; 1 when ncat is missing; 2 for a wrong argument count; 3 when ncat ran but
 # never reported that it is listening.  The topic function has checked the arguments.
 __ext_tool_ncat_forward() {
-    local __enf_hq __enf_pq __enf_proxy __enf_pxq __enf_inner __enf_try __enf_port __enf_log
-    local __enf_pid __enf_found __enf_i __enf_ln
+    local __enf_hq __enf_pq __enf_proxy __enf_pxq __enf_inner __enf_try __enf_port
+    local __enf_rc
     [ $# -eq 6 ] || return 2
     eval "$5="; eval "$6="
     command -v ncat >/dev/null 2>&1 || return 1
@@ -33,32 +34,10 @@ __ext_tool_ncat_forward() {
     __enf_try=0
     while [ $__enf_try -lt 10 ]; do
         rand.random 49152 65535 __enf_port || return 3
-        fs.file.mktemp shlibs-ncat.XXXXXX __enf_log || return 3
-        ncat -v --listen 127.0.0.1 "$__enf_port" --sh-exec "$__enf_inner" >/dev/null 2>"$__enf_log" &
-        __enf_pid=$!
-
-        __enf_found= __enf_i=0
-        while [ $__enf_i -lt 200 ]; do
-            if [ -s "$__enf_log" ]; then
-                while IFS= read -r __enf_ln; do
-                    case $__enf_ln in
-                        *"Listening on 127.0.0.1:$__enf_port"*) __enf_found=1 ;;
-                    esac
-                done <"$__enf_log"
-            fi
-            [ -n "$__enf_found" ] && break
-            kill -0 "$__enf_pid" 2>/dev/null || break
-            sleep 0.01
-            __enf_i=$((__enf_i + 1))
-        done
-        rm -f "$__enf_log"
-        if [ -n "$__enf_found" ]; then
-            eval "$5=\$__enf_pid"
-            eval "$6=\$__enf_port"
-            return 0
-        fi
-        kill "$__enf_pid" 2>/dev/null
-        wait "$__enf_pid" 2>/dev/null
+        # the port is taken, or ncat failed: ext.tool.sh.listen says 3 (and has stopped it); try another
+        __ext_tool_sh_listen "Listening on 127.0.0.1:" err 10 "$5" "$6" ncat -v --listen 127.0.0.1 "$__enf_port" --sh-exec "$__enf_inner"
+        __enf_rc=$?
+        [ "$__enf_rc" = 3 ] || return "$__enf_rc"
         __enf_try=$((__enf_try + 1))
     done
     eval "$5="; eval "$6="

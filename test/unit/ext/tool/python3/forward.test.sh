@@ -3,7 +3,13 @@
 # import: ext.tool.python3.forward
 
 _core_links() {
-    for _c in cat rm sleep; do ln -sf "$(command -v "$_c")" "$TEST_DIR/bin/$_c"; done
+    # sh, mkdir and mkfifo: the relay's port is read through a FIFO by a small sh (ext.tool.sh.listen), whose time limit
+    # runs sleep.  The programs themselves: ksh93's `command -v sleep` names its builtin, not a file
+    for _c in cat rm sleep sh mkdir mkfifo; do
+        _x=$(command -v "$_c")
+        case $_x in /*) ;; *) for _x in "/bin/$_c" "/usr/bin/$_c"; do [ -x "$_x" ] && break; done ;; esac
+        ln -sf "$_x" "$TEST_DIR/bin/$_c"
+    done
 }
 
 _stub() {

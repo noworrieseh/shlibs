@@ -1,12 +1,18 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import ext.tool.sleep.operand
 
-# ext.tool.sleep.sleep SECONDS   wait for SECONDS (`sleep`).  The topic function has checked the number.
+# ext.tool.sleep.sleep SECONDS   wait for SECONDS (`sleep`).  The topic function has checked the number.  A fraction the
+# program does not take (ext.tool.sleep.operand) is status 1, so that ext.try asks the next tool; a zero fraction
+# (3.000) is passed as whole seconds.
 #
-# Status 0; 1 when sleep is missing; 2 for a wrong argument count; 3 when sleep ran and failed (a fraction it does not
-# take).
+# Status 0; 1 when sleep is missing or does not take this fraction; 2 for a wrong argument count or a SECONDS that is
+# not a decimal; 3 when sleep ran and failed.
 __ext_tool_sleep_sleep() {
+    local __etss_s
     [ $# -eq 1 ] || return 2
     command -v sleep >/dev/null 2>&1 || return 1
-    sleep "$1" || return 3
+    ext.tool.sleep.operand "$1" __etss_s
+    case $? in 0) ;; 1) return 1 ;; *) return 2 ;; esac
+    sleep "$__etss_s" || return 3
 }

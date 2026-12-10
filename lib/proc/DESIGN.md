@@ -15,7 +15,7 @@ only what needs a tool:
 | `alive`, `gone` | `ext.proc.state` (procfs: no process; ps elsewhere) |
 | `stop` | `ext.proc.children -r` (with -t), `ext.proc.watchdog -s KILL` (the grace), `fs.file.tmpdir`, `ext.fs.remove` |
 | `watchdog.*`, `limit` | `ext.proc.watchdog` (exec'd sh), `io.fd.closefrom`, `fs.file.tmpdir`, `ext.fs.remove` |
-| `until`, `gone` | `ext.proc.sleep` (between checks); `gone`: `ext.proc.state` |
+| `until`, `gone` | `time.sleep` (between checks); `gone`: `ext.proc.state` |
 | `latch.*` | `ext.fs.mkfifo` (once per path), `io.fd.open rw`, `io.fd.close` |
 | `popen` | `ext.fs.mkfifo`, `ext.fs.remove`, `fs.file.tmpdir`, `io.fd.open`, `io.fd.closefrom`, `proc.latch.*` |
 | `sem.*` | `ext.fs.mkfifo`, `ext.fs.mkdir` (new), `ext.fs.move`, `ext.fs.remove` (records), `proc.gone`, `proc.latch.release` |
@@ -115,8 +115,9 @@ may carry more later without changing callers. There is no table of processes an
   stderr when the next job starts, here the watchdog, even when the job is then waited for with
   `2>/dev/null`; so `proc.stop` runs its body with stderr on /dev/null.
 - **proc.until (and so gone) polls 10, 20, 40, 80, 160, 160 ... ms.** A process that ends at once is seen at once, one that
-  takes long costs few checks. Sleeps are whole seconds rounded up where `sleep` takes no fractions
-  (`__proc_secs`, found once per shell, as net.tcp.sleepsecs does). `proc.gone HANDLE S` is
+  takes long costs few checks. The sleeps are `time.sleep`: no process in bash 4.1+, zsh and ksh93 (`read -t` on a
+  FIFO, the builtin sleep), one `sleep` elsewhere, perl or python3 where that program takes no fraction (lib/time,
+  lib/ext). `proc.gone HANDLE S` is
   `proc.until -t S __proc_ended HANDLE` since 2026-12-09; `proc.until` runs any command (a function for a negation or a
   `20 20 12 61 79 80 81 98 704 706 703 705 702 33 100 204 250...)`), in this shell, so a condition can set variables (net.tls.ext's test reads back a server's port this way).
 
@@ -275,8 +276,9 @@ keeps the history (why the watchdog execs sh, why stop uses SIGKILL, why the sle
   its first `command X` ("Background functions in bash 3.2", above). CMD keeps this shell's descriptors (capture's reader
   reads one) and has /dev/null as stdin. The wait is `proc.wait`, which maps ksh93's 256+N and keeps bash 3.2 from
   reporting the killed job.
-- SECONDS reach the sleep as `__proc_secs` makes them: unchanged where sleep takes fractions, whole seconds rounded up
-  elsewhere (as net.tcp.sleepsecs did for the watchdog before).
+- SECONDS reach the watchdog as `__proc_secs` makes them (S.mmm); the watchdog's sh has only the `sleep` program, so
+  lib/ext rounds up to whole seconds where it takes no fraction (`ext.tool.sleep.operand`), and a limit runs long, never
+  short. Until 2026-12-09 `__proc_secs` rounded here, and net.tcp.sleepsecs for net.tls.
 
 ## Tests
 

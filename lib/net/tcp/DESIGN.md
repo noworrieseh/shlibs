@@ -15,12 +15,11 @@ that talks to a server. Adapted from bashcurl's `bash_net.sh`, which was bash-on
 | `net.tcp.send FD STRING`, `net.tcp.sendfile FD FILE`, `net.tcp.sendbytes FD ARRAY` | write a string, a file (`fs.file.copyout`) or a byte array (`data.bytes.write`) | default only; `.sh` writes to the handle's WFD |
 | `net.tcp.recv FD COUNT ARRAY` | exactly COUNT bytes, NULs included, into a byte array; status 1 at end of stream (the array untouched) | one default for every shell: `io.fd.readwords` (lib/io: `read -n` in bash up to 256 bytes, `read -k` in zsh up to 16384, `dd \| od` above and in sh), then one `str.words` only when all COUNT came; `.sh` resolves the handle to its RFD first |
 | `net.tcp.capture [-d DL] [-e ERRVAR] FD FILE` | copy everything until the peer closes to FILE | default `io.fd.copyall` (with `-d`, `cat` itself through `ext.fs.cat -x`, under the watchdog); `.bash` a `read -t` loop; `.sh` reads the handle's RFD |
-| `net.tcp.exchange [-c CT] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | connect, send the file REQ, save the whole reply in RESP | default `net.tcp.tool`'s program; `.bash` `/dev/tcp` (a coproc worker when there are limits); `.zsh` `ztcp`, or `net.tcp.tool`'s program when there are limits |
+| `net.tcp.exchange [-c CT] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | connect, send the file REQ, save the whole reply in RESP | default `net.tcp.tool`'s program; `.bash` `/dev/tcp` (a coproc worker when there are limits, stopped with `proc.stop -t` when it misses its time); `.zsh` `ztcp`, or `net.tcp.tool`'s program when there are limits |
 | `net.tcp.recvfile FD COUNT FILE` | append exactly COUNT bytes from FD to FILE, nothing past them (HTTP bodies) | one default: `io.fd.copy FD COUNT GOT >>FILE` (lib/io: `read -n` in bash up to 4 KB, `read -k` in zsh, `dd` 64 KB at a time above and in sh); status 1 unless GOT is COUNT |
 | `net.tcp.write FD TEXT [FILE]` | TEXT, then FILE's bytes, to FD in one subshell that ignores SIGPIPE: a closed peer is status 1, not the end of the script | default; `.ksh` a forked subshell that SIGPIPE ends (below) |
 | `net.tcp.helper.open [-c] PREFIX HANDLEVAR COMMAND...` / `.alive HANDLE` / `.close [-d] HANDLE` | a connection through a helper program (nc, ncat, socat, an external TLS client) between the FIFOs PREFIX.in and PREFIX.out: "RFD WFD PID PREFIX"; `-c` checks that it connected, `close -d` drains and removes the files. net.tcp.open in sh is this | every shell (`io.fd`) |
 | `net.tcp.tool [-c SECS] [-H] HOST PORT OUTVAR` | the command that connects (stdin to the connection, the connection to stdout), as quoted words for `eval "set -- $OUTVAR"`; `-H` for a caller that keeps reading after its input ends (prefers a tool that half-closes); `TCP_ERROR` when none is installed | default only: the setting `net.tcp.tool` (below) around `ext.tcp.connect`, which builds the command for `nc`, `ncat` or `socat` |
-| `net.tcp.sleepsecs SECONDS [OUTVAR]` | SECONDS as an operand this system's `sleep` takes: unchanged, or rounded up to whole seconds where `sleep` takes no fractions | default only (one `sleep 0.01`, once per shell) |
 | `net.tls.ext [-k] [-C CA] [-x PROXY] [-c SECS] [-d DL] [-e ERRVAR] HOST PORT REQ RESP` | the same over TLS | default only: `ext.tls` |
 
 Status 0 ok; 1 the network operation failed (ERRVAR, from `-e`, gets the message); 2 bad options,
@@ -66,9 +65,12 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   `dd`, `rm`, `mv`, `mkdir` and `sed` (io.fd.copyall and fs.file.copyout, chunked bodies, temporary files, str.rematch),
   `sleep` for time limits, and a clock for millisecond deadlines through `ext.time` (`date +%s%N`, else perl, else python3). Never `/dev/tcp`: the default files do not touch it, and bash in POSIX mode (macOS's
   /bin/sh) does not get the `.bash` ones.
-- **Fractions of a second for `sleep` (`ext.proc.sleep`).** The watchdogs sleep for decimals (`sleep 0.2`), which macOS,
-  the BSDs, GNU and BusyBox take but POSIX does not require: `net.tcp.sleepsecs` rounds up to whole
-  seconds where `sleep` refuses them, so a limit runs a little long but never short.
+- **Fractions of a second for `sleep`.** The watchdogs and polls sleep for decimals (`0.2`, `0.01`), which macOS,
+  the BSDs, GNU and BusyBox take but POSIX does not require.  The polls use `time.sleep`, which waits in the shell in
+  bash 4.1+, zsh and ksh93 (`read -t`, the builtin sleep: lib/time) and elsewhere hands a fraction the `sleep`
+  program refuses to perl or python3 (lib/ext, `ext.tool.sleep.operand`).  A watchdog's sh has only the program, so
+  where that takes no fraction it rounds up to whole seconds, and a limit runs a little long but never short.
+  `net.tcp.sleepsecs`, which callers used to round with, was removed (2026-12-09).
 - **Time limits moved to lib/proc (2026-12-09).** `net.tcp.watchdog.start`, `.stop` and `.wait` are now
   `proc.watchdog.start`, `.stop` and `.wait`, unchanged, and the private `__net_tcp_limited MS CMD...` is the public
   `proc.limit SECONDS CMD...` (capture and exchange pass it the time left, `__net_tcp_ms_to_secs`, which gives 0.000

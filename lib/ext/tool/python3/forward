@@ -1,21 +1,19 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import fs.file.mktemp
+shlibs.import ext.tool.sh.listen
 
 # ext.tool.python3.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR   start a python3 relay that listens on
 # 127.0.0.1:0 and connects to HOST:PORT, through an HTTP CONNECT proxy when PROXYHOST is set, and put its
 # pid and chosen port in PIDVAR and PORTVAR.  It writes the port on stdout as its first line, which this
-# function reads from a temporary file.  The caller owns the process.
+# function reads as ext.tool.sh.listen does: no polling, at most 10 s.  The caller owns the process.
 #
 # Status 0 when it is listening; 1 when python3 is missing; 2 for a wrong argument count; 3 when python3
 # ran but did not report a port.  The topic function has checked the arguments.
 __ext_tool_python3_forward() {
-    local __epf_out __epf_code __epf_pid __epf_port __epf_i __epf_ln
+    local __epf_code
     [ $# -eq 6 ] || return 2
     eval "$5="; eval "$6="
     command -v python3 >/dev/null 2>&1 || return 1
-    fs.file.mktemp shlibs-python.XXXXXX __epf_out || return 3
-
     __epf_code='
 import sys, socket, threading
 
@@ -93,30 +91,5 @@ while True:
         break
     handle(client)
 '
-    python3 -I -c "$__epf_code" "$1" "$2" "$3" "$4" >"$__epf_out" 2>&1 &
-    __epf_pid=$!
-
-    __epf_port= __epf_i=0
-    while [ $__epf_i -lt 200 ]; do
-        if [ -s "$__epf_out" ]; then
-            while IFS= read -r __epf_ln; do
-                [ -n "$__epf_port" ] && break
-                case $__epf_ln in
-                    ''|*[!0123456789]*) ;;
-                    *) __epf_port=$__epf_ln ;;
-                esac
-            done <"$__epf_out"
-        fi
-        [ -n "$__epf_port" ] && break
-        sleep 0.01
-        __epf_i=$((__epf_i + 1))
-    done
-    rm -f "$__epf_out"
-    if [ -z "$__epf_port" ]; then
-        kill "$__epf_pid" 2>/dev/null
-        wait "$__epf_pid" 2>/dev/null
-        return 3
-    fi
-    eval "$5=\$__epf_pid"
-    eval "$6=\$__epf_port"
+    __ext_tool_sh_listen '' out 10 "$5" "$6" python3 -I -c "$__epf_code" "$1" "$2" "$3" "$4"
 }

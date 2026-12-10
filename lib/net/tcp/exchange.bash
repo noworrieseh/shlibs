@@ -4,12 +4,14 @@
 # See exchange.  bash: /dev/tcp.  Without time limits the exchange runs here; with them, a coproc
 # worker does it and writes CONNECTED, then DONE (or an error marker), which are read with read -t:
 # the first against the connect timeout or the deadline, whichever is sooner, the second against the
-# deadline.  A worker that misses its time is killed.
+# deadline.  A worker that misses its time is stopped with proc.stop -t (TERM to it and what it started, such as
+# net.tcp.capture's time limit, then KILL after the grace, and waited for: a plain kill and wait would hang on a worker
+# that did not end on TERM); the worker is otherwise waited for with proc.wait.
 # Written for bash 4.3+: an older bash runs the portable default instead.
 if shlibs.bashbefore 4 3; then return 1; fi
 
 shlibs.base
-shlibs.import net.tcp.open net.tcp.close net.tcp.sendfile net.tcp.capture
+shlibs.import net.tcp.open net.tcp.close net.tcp.sendfile net.tcp.capture proc.stop proc.wait
 
 __net_tcp_exchange_worker() { # HOST PORT REQUEST_FILE RESPONSE_FILE DEADLINE_MS
     local fd worker_error=
@@ -33,8 +35,7 @@ __net_tcp_exchange_worker() { # HOST PORT REQUEST_FILE RESPONSE_FILE DEADLINE_MS
 }
 
 __net_tcp_exchange_stop() { # PID FD MESSAGE
-    kill "$1" 2>/dev/null || true
-    wait "$1" 2>/dev/null || true
+    proc.stop -t "$1"
     local __net_tcp_ex_fd=$2
     exec {__net_tcp_ex_fd}<&-
     __net_tcp_exchange_fail "$3"
@@ -85,7 +86,7 @@ __net_tcp_exchange() {
         return
     fi
     if [[ $marker != CONNECTED ]]; then
-        wait "$worker_pid" 2>/dev/null || true
+        proc.wait "$worker_pid" >/dev/null
         exec {worker_fd}<&-
         __net_tcp_exchange_fail "failed to connect to $host:$port"
         return
@@ -101,7 +102,7 @@ __net_tcp_exchange() {
     else
         IFS= read -r -u "$worker_fd" marker || marker=
     fi
-    wait "$worker_pid" 2>/dev/null || rc=$?
+    proc.wait "$worker_pid" rc || rc=1
     exec {worker_fd}<&-
     if [[ $marker != DONE || $rc -ne 0 ]]; then
         if [[ $marker == MAX_TIME_ERROR ]]; then
