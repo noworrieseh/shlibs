@@ -17,8 +17,10 @@ shlibs.import data.map.local data.map.get data.bytes.tohex net.tcp.open net.tcp.
 shlibs.import io.fd.open io.fd.read io.fd.close io.each
 shlibs.import net.tls._proxyconnect
 
-# __net_tls_sendbytes FD ARRAY   write a byte array to the descriptor
-__net_tls_sendbytes() { data.bytes.write "$2" >&"$1"; }
+# __net_tls_sendbytes FD ARRAY   write a byte array to the descriptor.  A close_notify (or a final request) can
+# land after the peer has closed its socket: the write ignores SIGPIPE, as session.sh's does, so that does not
+# end the caller's shell (silently: under load the server's close came first and killed the test).
+__net_tls_sendbytes() { ( trap '' PIPE; data.bytes.write "$2" ) >&"$1" 2>/dev/null; }
 
 # The session: one connection at a time.  Set up only when this file is first sourced: sourcing it
 # again (an import that does not know the module is loaded) must not forget an open connection.
