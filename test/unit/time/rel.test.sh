@@ -11,7 +11,7 @@ test_past_hours() {
 
 test_future_days() {
     time.seconds s
-    time.rel "$((s + 172800))" v
+    time.rel "$((s + 172800 + 1800))" v   # 30 minutes inside the bucket: the clock moving on between the two reads must not matter
     assert_eq 'in 2 days' "$v"
 }
 
