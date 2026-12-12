@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
  
-shlibs.import data.array.local data.array.get
+shlibs.import data.array.local data.array.get shell.retvar
 
 # The default file first: zsh uses its __fs_file_symmode (plain parameter expansion and arithmetic);
 # __fs_file_statfield and __fs_file_statall are then replaced by the zstat versions below.

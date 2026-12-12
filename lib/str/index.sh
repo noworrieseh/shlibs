@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str._utf8
+shlibs.import str._utf8 shell.retvar
 
 # str.index STRING SUB [OUTVAR]   see index.  The sh file: the position of the first SUB in characters
 # of UTF-8 text (lib/str/_utf8), not in the bytes dash counts.

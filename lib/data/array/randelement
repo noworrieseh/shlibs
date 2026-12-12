@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
-shlibs.import rand.rand
+shlibs.import rand.rand shell.retvar
 
 # Portable default: see declare.  POSIX has no $RANDOM, so the index comes from rand.rand (the
 # shell's $RANDOM where it has one, else a generator in shell code): two 15-bit draws make a 30-bit

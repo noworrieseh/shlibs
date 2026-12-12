@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import math._common
+shlibs.import math._common shell.retvar
 
 # math.gcd A B [OUTVAR]   the greatest common divisor of two integers, always
 # non-negative (gcd of 0 and 0 is 0).  Status 0; 1 when an argument is not an

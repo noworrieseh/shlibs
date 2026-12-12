@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m._dec
+shlibs.import m._dec shell.retvar
 
 # m.mod A B [OUTVAR]   the remainder of A / B with the sign of B (floored division: -7 mod 3 is 2,
 # 7 mod -3 is -2), exactly; decimals too (5.5 mod 2 is 1.5).  See m.rem for the sign of A.

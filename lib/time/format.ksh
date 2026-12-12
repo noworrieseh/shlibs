@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit ext.time.format
+shlibs.import str.isdigit ext.time.format shell.retvar
 
 # See format.  ksh93's printf has %(FORMAT)T too (EPOCH given as #EPOCH, the current time as now), which
 # formats without a process; but it is ksh's own formatter, not strftime(3), and it is used only where

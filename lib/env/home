@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import env.user
-shlibs.import fs.path.expanduser
+shlibs.import fs.path.expanduser shell.retvar
 
 # env.home [OUTVAR]   the user's home directory: $HOME when it is set and not empty, else the home of
 # env.user from the user database (the shell's own ~user expansion, through fs.path.expanduser).

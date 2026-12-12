@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.time.now_sec
+shlibs.import ext.time.now_sec shell.retvar
 
 # rand.rand [OUTVAR]   a pseudo-random integer from 0 to 32767, like bash/zsh $RANDOM
 #

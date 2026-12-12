@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import cmd._helpers
-shlibs.import fs.file.mktemp
+shlibs.import fs.file.mktemp shell.retvar
 
 # cmd.mktemp [--var VAR] [-d] [-q] [-u] [-p DIR] [-t ...] [TEMPLATE...]
 #

@@ -36,7 +36,7 @@ shlibs.import data.array.next
 shlibs.import data.array.fill
 shlibs.import data.array.isarray
 shlibs.import data.map.get
-shlibs.import data.map.ismap
+shlibs.import data.map.ismap shell.retvar
 __docopt_next() {
     [ $# -eq 4 ] || return 2
     shlibs.isvarname "$1" "$2" "$3" "$4" || return 2

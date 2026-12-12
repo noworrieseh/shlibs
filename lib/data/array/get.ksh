@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.array.isarray data.array._int
+shlibs.import data.array.isarray data.array._int shell.retvar
 
 # See get.  ksh93: native arrays, as get.bash; the working values are globals (__dag_*), so no frame.
 __data_array_get() {

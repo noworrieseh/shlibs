@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 
 # str.indent STRING PREFIX [OUTVAR]   STRING with PREFIX added to the start of every line that is
 # not blank (holds something other than spaces and tabs), like Python's textwrap.indent.  A trailing

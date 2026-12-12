@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.array.isarray
+shlibs.import data.array.isarray shell.retvar
 
 # data.array.shift NAME [OUTVAR]   remove the first element and put it in OUTVAR (or print it);
 # returns 1, and leaves OUTVAR empty, when the array is empty.

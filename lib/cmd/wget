@@ -44,7 +44,7 @@ shlibs.import net.http.requests data.array fs.file.copyout
 shlibs.import net.http.url.parts net.http.date.format net.http.date.parse fs.file.mtime fs.file.setmtime
 shlibs.import net.tcp.deadline
 shlibs.import data.map.get data.map.set data.map.ismap str.lower
-shlibs.import docopt docopt.enabled docopt.iter docopt.next docopt.validation data.map.local data.map.undeclare data.array.local data.array.undeclare data.array.each data.array.get
+shlibs.import docopt docopt.enabled docopt.iter docopt.next docopt.validation data.map.local data.map.undeclare data.array.local data.array.undeclare data.array.each data.array.get shell.retvar
 
 # cmd.wget [OPTIONS] URL   a small wget, on net.http.requests (from bashcurl).  Messages go to stderr
 # as "cmd.wget: ..." (a usage error is docopt's message: "docopt: ...").  Exit statuses are wget's:

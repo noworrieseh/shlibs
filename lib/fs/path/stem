@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import fs.path.basename fs.path.ext
+shlibs.import fs.path.basename fs.path.ext shell.retvar
 
 # fs.path.stem PATH [OUTVAR]
 #

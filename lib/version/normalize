@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import version._common
+shlibs.import version._common shell.retvar
 
 # version.normalize VERSION [OUTVAR]   VERSION in its plain form: no v in front, no leading zeros in
 # the numbers, at least three of them (v4.03 -> 4.3.0, 1.2.3.4 stays), the prerelease and build as

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import str.isint
+shlibs.import str.isint shell.retvar
 
 # str.sub STRING START LEN [OUTVAR]
 #

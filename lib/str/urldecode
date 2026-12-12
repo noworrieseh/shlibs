@@ -6,7 +6,7 @@
 #
 # The decoded text is built as a printf format (literal % and \ doubled, each escape as a \ooo octal
 # escape) and formatted once at the end by shlibs.printf.  One file for every shell, no subshell.
-shlibs.import shlibs.printf
+shlibs.import shlibs.printf shell.retvar
 
 __str_urldecode_lit() {
     # __str_urldecode_lit TEXT FMTVAR   append TEXT to the variable FMTVAR with % and \ doubled

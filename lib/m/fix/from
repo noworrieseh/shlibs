@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m.fix._conv
+shlibs.import m.fix._conv shell.retvar
 
 # m.fix.from TYPE X [OUTVAR]   X checked against the type: X itself, in canonical form, when it is in
 # the range (m.fix.from u8 255 is 255).

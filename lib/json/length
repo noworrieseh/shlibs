@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 shlibs.import json._walk
 shlibs.import json.isdoc
-shlibs.import str.len
+shlibs.import str.len shell.retvar
 
 # json.length NAME PATH [OUTVAR]   the size of the value at PATH in the document NAME: the number of
 # keys of an object, of elements of an array, of characters of a string (in the current locale, as

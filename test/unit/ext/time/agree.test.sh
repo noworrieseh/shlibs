@@ -69,8 +69,9 @@ _formats() {    # _formats EPOCH: every format, local and UTC
 test_format_agrees() { _each_epoch _formats; }
 
 # _FIELDS: YEAR MONTH DAY HOUR MINUTE SECOND, one set a line: ordinary days, the leap day, the end of a year, the
-# 32-bit edge, the hour before each DST change, the missing hour (gap) and the repeated hour (fold) in Toronto, and a
-# year before 1900, which only some tools can do.
+# 32-bit edge, the hour before each DST change, the missing hour (gap) and the hour after the repeated one in Toronto,
+# and a year before 1900, which only some tools can do.  A time inside the repeated hour (fold) is not here: which of
+# its two instants a tool gives is the tool's or the C library's choice (see test_fold below).
 _FIELDS='1970 1 1 0 0 0
 2000 2 29 12 30 15
 1999 12 31 23 59 59
@@ -79,7 +80,6 @@ _FIELDS='1970 1 1 0 0 0
 2023 3 12 2 30 0
 2023 3 12 3 0 0
 2023 11 5 0 59 59
-2023 11 5 1 30 0
 2023 11 5 2 0 0
 1899 12 31 0 0 0
 1600 1 1 0 0 0'
@@ -103,6 +103,29 @@ test_parse_agrees_local_and_utc() {
     done 3<<EOF
 $_FIELDS
 EOF
+}
+
+# The repeated hour: 2023-11-05 01:30 in Toronto happens twice, 1699162200 (EDT) and 1699165800 (EST).  The platform's
+# conversion decides which one (lib/time/DESIGN.md): macOS date and python3 give the later, GNU date and perl's
+# Time::Local the earlier.  So each tool that answers must give one of the two, and as UTC they all agree.
+_in_fold() {    # _in_fold FUNCTION ARGS...: ARGS then an out variable
+    local _f=$1 _t _rc
+    shift
+    for _t in date perl python3; do
+        _o=; _call "$_t" "$_f" "$@" _o 2>/dev/null; _rc=$?
+        [ "$_rc" != 127 ] || fail "ext.tool.$_t.$_f not found"
+        [ "$_rc" = 0 ] || continue
+        case $_o in
+            1699162200|1699165800) ;;
+            *) fail "$_f $* ($_t): [$_o] is neither 1699162200 (EDT) nor 1699165800 (EST)" ;;
+        esac
+    done
+}
+
+test_fold() {
+    _in_fold epoch 2023 11 5 1 30 0
+    _in_fold parse 2023 11 5 1 30 0 0
+    _agree parse 'date perl python3' 2023 11 5 1 30 0 1
 }
 
 test_isdst_agrees() { _each_epoch _agree isdst 'perl python3'; }

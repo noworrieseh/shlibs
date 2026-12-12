@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import time.format
-shlibs.import str.isint
+shlibs.import str.isint shell.retvar
 
 # time.tzoffset EPOCH [OUTVAR]   the local UTC offset at EPOCH in seconds east of UTC, in OUTVAR
 # or printed.  For example, -18000 for UTC-05:00.  Status 0; 1 when the offset is unavailable;

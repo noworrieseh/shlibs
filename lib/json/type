@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import json._walk
-shlibs.import json.isdoc
+shlibs.import json.isdoc shell.retvar
 
 # json.type NAME PATH [OUTVAR]   the type of the value at PATH in the document NAME: object, array,
 # string, number, boolean or null.  In OUTVAR, or printed with a newline.

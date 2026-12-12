@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m.int._int
+shlibs.import m.int._int shell.retvar
 
 # m.int.fdiv A B [OUTVAR]   A / B rounded down (-7 fdiv 2 is -4), as Python's //.
 # Status 0; 1 for a zero B, or when an argument has more than m.maxdigits digits; 2 when A or B is

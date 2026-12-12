@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 
 # str.escape STRING [OUTVAR] for the sh target (dash).
 #

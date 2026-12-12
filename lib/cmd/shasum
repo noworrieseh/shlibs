@@ -25,7 +25,7 @@ shlibs.import docopt docopt.validation data.map.local data.map.undeclare data.ma
 shlibs.import data.array.local data.array.undeclare
 shlibs.import io.fd.open io.fd.close
 shlibs.import fs.file.sha1 fs.file.sha256 fs.file.sha384
-shlibs.import data.bytes.tohex str.lower
+shlibs.import data.bytes.tohex str.lower shell.retvar
 
 # cmd.shasum [--var VAR] [-a ALGO] [-b | -t] [-c] [--tag] [-q] [-s] [-w] [--strict] [--ignore-missing] [FILE...]
 #

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m.fix._conv
+shlibs.import m.fix._conv shell.retvar
 
 # m.fix.cast TYPE X [OUTVAR]   X reduced modulo 2^BITS into the type, as a C cast does (m.fix.cast u8
 # 300 is 44, i8 200 is -56, u32 -1 is 4294967295).

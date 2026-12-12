@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m.fix._conv
+shlibs.import m.fix._conv shell.retvar
 
 # m.fix.sat TYPE X [OUTVAR]   X limited to the type's range (m.fix.sat u8 300 is 255, i8 -1000 is -128).
 # X may be any integer (an m decimal with an integer value, of any size) or 0x and a bit pattern.

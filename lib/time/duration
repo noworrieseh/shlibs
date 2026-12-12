@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isint
+shlibs.import str.isint shell.retvar
 
 # time.duration SECONDS [OUTVAR]   a compact human duration such as "1d 2h 3m 4s", in OUTVAR or
 # printed.  Zero is "0s"; a negative value starts with "-".  Status 0; 2 for a bad number or

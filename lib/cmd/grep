@@ -3,7 +3,7 @@
 shlibs.import cmd._helpers
 shlibs.import regex.match
 shlibs.import regex.escape
-shlibs.import regex.frombre
+shlibs.import regex.frombre shell.retvar
 
 # cmd.grep [--var VAR] [OPTION...] PATTERN [FILE...]
 # cmd.grep [--var VAR] [OPTION...] -e PATTERN... [FILE...]

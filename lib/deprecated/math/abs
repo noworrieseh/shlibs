@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import math._common
+shlibs.import math._common shell.retvar
 
 # math.abs X [OUTVAR]   the absolute value of X, keeping the way X was written
 # (.5 stays .5, -2E+2 becomes 2E+2).  Status 0; 1 when X is not a number; 2 for bad arguments.

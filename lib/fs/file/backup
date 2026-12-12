@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 shlibs.import time.now
 shlibs.import time.format
-shlibs.import ext.fs.copy
+shlibs.import ext.fs.copy shell.retvar
 
 # fs.file.backup FILE [OUTVAR]
 #

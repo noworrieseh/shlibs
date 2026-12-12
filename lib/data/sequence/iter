@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.sequence._split
+shlibs.import data.sequence._split shell.retvar
 
 # data.sequence.iter SEQ ITER   start a cursor ITER over the sequence SEQ: read it with data.sequence.next.
 #

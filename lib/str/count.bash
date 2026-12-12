@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 
 # See count.  bash (3.2 on) and zsh: remove every SUB in one expansion and divide the characters
 # removed by the length of SUB.  ${s//"SUB"} removes the leftmost, non-overlapping occurrences, which

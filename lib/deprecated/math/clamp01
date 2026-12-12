@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import math._common
+shlibs.import math._common shell.retvar
 
 # math.clamp01 X [OUTVAR]   X, or 0 when X < 0, or 1 when X > 1.  The chosen
 # argument is returned exactly as written.  Status 0; 1 for an invalid or

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
-shlibs.import data.array.clear data.array.append str.trim str.ltrim ext.text.tagsplit
+shlibs.import data.array.clear data.array.append str.trim str.ltrim ext.text.tagsplit shell.retvar
 
 # html.links FILE ARRAY [BASEVAR]   the links in the HTML file FILE: the value of every href and src
 # attribute, in document order, into ARRAY (must exist, replaced), with the entities &amp; &lt; &gt;

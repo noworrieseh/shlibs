@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m._dec
+shlibs.import m._dec shell.retvar
 
 # m.roundsig X N [OUTVAR]   X rounded to N significant digits (N >= 1), half to even, in canonical
 # form (m.roundsig 123456 2 is 120000, m.roundsig 0.0012345 3 is 0.00123, 2.5 1 is 2).

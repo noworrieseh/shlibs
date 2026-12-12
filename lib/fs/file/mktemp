@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import rand.rand ext.fs.mkdir
+shlibs.import rand.rand ext.fs.mkdir shell.retvar
 
 # fs.file.mktemp [-d] [-u] TEMPLATE [OUTVAR]   make a new file (-d: a directory) that no other process can
 # have made first, readable and writable by its owner only (600; 700 for a directory), and give its path,

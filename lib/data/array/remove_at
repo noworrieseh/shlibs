@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.array.isarray data.array._int
+shlibs.import data.array.isarray data.array._int shell.retvar
 
 # data.array.remove_at NAME INDEX [OUTVAR]   remove the element at INDEX (a negative INDEX counts from
 # the end: -1 is the last) and put it in OUTVAR (or print it); the elements after it move down one.

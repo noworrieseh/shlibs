@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import net.tcp.deadline io.fd.copyall str.isdigit ext.fs.cat proc.limit
+shlibs.import net.tcp.deadline io.fd.copyall str.isdigit ext.fs.cat proc.limit shell.retvar
 
 # net.tcp.capture [-d DEADLINE_MS] [-e ERRVAR] FD FILE
 #

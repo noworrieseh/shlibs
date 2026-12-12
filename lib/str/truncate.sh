@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isint str._utf8
+shlibs.import str.isint str._utf8 shell.retvar
 
 # str.truncate STRING WIDTH SUFFIX [OUTVAR]   see truncate.  The sh file: WIDTH, STRING and SUFFIX are
 # measured in characters of UTF-8 text (lib/str/_utf8), not in the bytes dash counts.

@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 # sys.hostname for zsh: $HOST is set at startup, so the hot path starts no process.
 shlibs.base
 

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import time.now
+shlibs.import time.now shell.retvar
 
 # time.now_ms [OUTVAR]   milliseconds since the epoch, in OUTVAR or printed.
 __time_now_ms() {

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import version._common
+shlibs.import version._common shell.retvar
 
 # version.compare A B [OUTVAR]   -1 when version A is lower than B, 0 when they are equal, 1 when
 # it is higher; printed, or stored in OUTVAR.  Numbers compare numerically, of any length (4.10 >

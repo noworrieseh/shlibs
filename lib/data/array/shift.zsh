@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.array.isarray
+shlibs.import data.array.isarray shell.retvar
 
 # See shift.
 __data_array_shift() {

@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 
 # str.squote STRING [OUTVAR]   STRING in single quotes, with each ' written '\''.  Unlike str.quote,
 # a safe string is quoted too: this is GNU stat's shell-escape style for plain names (its %N).

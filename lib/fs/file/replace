@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import fs.file.read
-shlibs.import fs.file.atomicwrite
+shlibs.import fs.file.atomicwrite shell.retvar
 
 # fs.file.replace FILE OLD NEW [COUNTVAR]
 #

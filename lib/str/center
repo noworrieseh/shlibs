@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import str.isint str.repeat
+shlibs.import str.isint str.repeat shell.retvar
 
 # str.center STRING WIDTH CHAR [OUTVAR]
 #

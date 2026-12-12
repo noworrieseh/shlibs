@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 shlibs.base
 
 # See hostname.  ksh93 has no HOSTNAME variable, which bash and zsh read (set once, when the shell starts): the

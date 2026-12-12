@@ -3,7 +3,7 @@
 shlibs.import cmd._helpers
 shlibs.import fs.file.statfield
 shlibs.import shlibs.printf str.squote
-shlibs.import ext.fs.readlink
+shlibs.import ext.fs.readlink shell.retvar
 
 # a carriage return, for the \r escape of --printf, made once when this file is sourced
 shlibs.printf __cgs_cr '\r'

@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 
 # time.stamp for zsh (see stamp): zsh/datetime's epochtime (seconds, nanoseconds) and strftime, no
 # process.

@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 
 # bash 4+: pattern substitution is built in.  ${1//$2} has none of the anchor trouble of ${1/$2}: a
 # # or % after // is literal.

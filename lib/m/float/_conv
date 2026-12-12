@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m.float._out
+shlibs.import m.float._out shell.retvar
 
 # m.float._conv: __m_flt_conv KIND FMT X [OUTVAR], the conversions of m.float (internals).  KIND:
 # bits (FMT's bits, W/4 lower-case hex digits, no prefix), dec (the shortest decimal that reads back

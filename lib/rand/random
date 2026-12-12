@@ -13,7 +13,7 @@
 # Status 0; 2 for a bound that is not a decimal integer of at most 18 digits, MIN > MAX, a range wider than
 # 2^60, too many arguments, or a bad OUTVAR name.
 
-shlibs.import rand.rand
+shlibs.import rand.rand shell.retvar
 
 # __rand_random_num STR   STR as a decimal integer in __rand_random_n, leading zeros removed (so arithmetic
 # does not read 08 as octal); status 1 if STR is not one

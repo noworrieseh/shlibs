@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str._case ext.text.case
+shlibs.import str._case ext.text.case shell.retvar
 
 # str.upper STRING [OUTVAR]   STRING in upper case, stored in OUTVAR or printed.
 # Portable default (sh, bash 3.2): ASCII text is converted in shell code, no process (str._case);

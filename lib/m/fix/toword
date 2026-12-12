@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m.fix._fix
+shlibs.import m.fix._fix shell.retvar
 
 # m.fix.toword TYPE X [OUTVAR]   X as text that shell arithmetic reads back as the same 64 bits in
 # every shell: the value itself, except that a u64 above 2^63 - 1 is the negative number with the

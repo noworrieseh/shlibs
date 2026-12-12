@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import math._common
+shlibs.import math._common shell.retvar
 
 # math.sqrt X [OUTVAR]   the largest integer whose square is not greater than
 # the non-negative integer X (integer square root: 8 gives 2, 9 gives 3).

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # lib/json/_dump: the JSON writer shared by json.dump, json.write and json.get (see DESIGN.md).
 
-shlibs.import json._common
+shlibs.import json._common shell.retvar
 
 # __json_encode DOC ENC UNIT OUTVAR   the encoded value ENC of DOC as JSON text, in OUTVAR (checked by
 # the caller; empty prints it, with a newline).  UNIT empty: compact, no white space at all

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import cmd._helpers
+shlibs.import cmd._helpers shell.retvar
 
 # See wc.  bash: the input is read in pieces split at NUL bytes (read -r -d '', normally the whole
 # file at once), in the C locale.  Bytes are their lengths plus one per NUL; newlines are counted by

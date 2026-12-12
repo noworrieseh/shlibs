@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import str.replaceall
+shlibs.import str.replaceall shell.retvar
 
 # str.stripall STRING PATTERN [OUTVAR]   remove every match of the glob PATTERN (leftmost-longest,
 # non-overlapping).  Portable default: str.replaceall with an empty replacement.

@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 
 # str.len STRING [OUTVAR]   the length of STRING in characters of the current locale (set LC_ALL=C
 # around the call for bytes).  One file for every shell: ${#1} is POSIX.

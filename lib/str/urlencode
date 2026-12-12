@@ -7,7 +7,7 @@
 # its bytes.  Runs of unreserved characters are copied in one step.  __str_urlencode_hex gives the
 # two hex digits of one byte: ASCII punctuation and space come from a table, any other byte from
 # shlibs.printf.  One file for every shell, and no subshell.
-shlibs.import shlibs.printf
+shlibs.import shlibs.printf shell.retvar
 
 __str_urlencode_hex() {
     # __str_urlencode_hex CHAR OUTVAR   the two hex digits of one byte

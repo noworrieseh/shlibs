@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m.fix._expr
+shlibs.import m.fix._expr shell.retvar
 
 # m.fix.expr OP TYPE A [B] [OUTVAR]   the shell arithmetic expression for OP on TYPE, for code that
 # builds its own $(( )) and must not pay for a function call per operation (crypto rounds): the

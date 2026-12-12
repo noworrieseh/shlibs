@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 
 # See now.  ksh93's printf formats the current time with no process, %N being its nanoseconds (to the
 # microsecond on macOS): $(printf '%(%s %N)T' now) runs the builtin in the same process.  The seconds

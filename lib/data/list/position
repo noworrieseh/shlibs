@@ -3,7 +3,7 @@
 
 shlibs.import data.array.iter
 shlibs.import data.array.next
-shlibs.import data.array.iterfree
+shlibs.import data.array.iterfree shell.retvar
 
 # data.list.position VALUE LIST [OUTVAR]   the 0-based index of the first element equal to VALUE,
 # in OUTVAR or printed.  Status 1 and OUTVAR empty when VALUE is absent.  Comparison is text,

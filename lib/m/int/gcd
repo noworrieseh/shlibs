@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m.int._int
+shlibs.import m.int._int shell.retvar
 
 # m.int.gcd A B [OUTVAR]   the greatest common divisor of A and B, never negative; gcd 0 0 is 0.
 # Status 0; 1 when an argument has more than m.maxdigits digits; 2 when A or B is not an integer,

@@ -16,7 +16,7 @@ shlibs.import data.map.get
 shlibs.import data.map.has
 shlibs.import data.map.equals
 shlibs.import data.map.ismap
-shlibs.import shlibs.setting
+shlibs.import shlibs.setting shell.retvar
 shlibs.setting docopt.var DOCOPT 'the maps docopt.parse fills and docopt.value and docopt.enabled read: NAME, NAME_TYPE and NAME_NAMES'
 __docopt_value() {
     local __dov_m=${SHLIBS_CFG_docopt_var:-DOCOPT}

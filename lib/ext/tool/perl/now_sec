@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit
+shlibs.import str.isdigit shell.retvar
 
 # ext.tool.perl.now_sec [OUTVAR]   seconds since the epoch from perl's time(), in OUTVAR or printed.  One
 # process per call; the core `time` needs no module, so this works with a minimal perl.

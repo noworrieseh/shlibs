@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.array.isarray data.array._int
+shlibs.import data.array.isarray data.array._int shell.retvar
 
 # See remove_at.  ksh93: two slices in one assignment, as remove_at.bash (an array left empty is unset
 # and declared again).

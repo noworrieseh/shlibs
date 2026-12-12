@@ -48,7 +48,7 @@ shlibs.import ext.fs.remove
 shlibs.import net.http.requests data.array io.fd.open io.fd.close io.fd.readwords data.bytes.write data.bytes.valid data.bytes.fromstr fs.file.copyout fs.file.mktemp shlibs.printf
 shlibs.import str.words str.append
 shlibs.import data.map.get data.map.set data.map.has
-shlibs.import docopt docopt.enabled docopt.iter docopt.next docopt.validation data.map.local data.map.undeclare data.array.local data.array.undeclare data.array.each data.array.get
+shlibs.import docopt docopt.enabled docopt.iter docopt.next docopt.validation data.map.local data.map.undeclare data.array.local data.array.undeclare data.array.each data.array.get shell.retvar
 
 # cmd.curl [OPTIONS] URL   a small curl, on net.http.requests (from bashcurl).  Messages go to stderr as
 # "cmd.curl: ..." (a usage error is docopt's message: "docopt: ...").  Its exit statuses are the curl

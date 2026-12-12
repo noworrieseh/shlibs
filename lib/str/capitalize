@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import str.upper
+shlibs.import str.upper shell.retvar
 
 # str.capitalize STRING [OUTVAR]   STRING with its first character in upper case and the rest left
 # as it is (like bash's ${s^}; Python's str.capitalize also lowers the rest: combine with str.lower).

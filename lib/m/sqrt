@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m._dec
+shlibs.import m._dec shell.retvar
 
 # m.sqrt X [OUTVAR]   the square root of X >= 0, rounded to m.digits significant digits (default
 # 16), half to even; a root that is exact in that many digits is exact (m.sqrt 2.25 is 1.5).

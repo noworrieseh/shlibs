@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import version._common
+shlibs.import version._common shell.retvar
 
 # version.major VERSION [OUTVAR]   the first number of VERSION, without leading zeros, 0 when VERSION
 # has fewer (version.major v4.3 is 4).  Printed, or stored in OUTVAR.

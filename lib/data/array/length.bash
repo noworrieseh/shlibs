@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.array.isarray
+shlibs.import data.array.isarray shell.retvar
 
 # data.array.length NAME [OUTVAR]   the number of elements, in OUTVAR or printed
 __data_array_length() {

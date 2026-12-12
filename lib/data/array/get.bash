@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.array.isarray data.array._int
+shlibs.import data.array.isarray data.array._int shell.retvar
 
 # data.array.get NAME INDEX [OUTVAR]   the element at INDEX (0 is the first; a negative INDEX counts
 # from the end, -1 being the last), in OUTVAR or printed.  Returns 1 and leaves OUTVAR empty

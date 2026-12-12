@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.sys.uid
+shlibs.import ext.sys.uid shell.retvar
 
 # env.uid [OUTVAR]   the effective user id of the shell.  Status 0; 2 for a bad OUTVAR.
 #

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import data.bytes.valid
+shlibs.import data.bytes.valid shell.retvar
 
 # data.bytes.tohex ARRAYVAR [OUTVAR]   the byte array ARRAYVAR as hex text, two lower-case digits a byte
 # ("4869"), in OUTVAR or printed.  Status 2 for a bad name or an array that is not a byte array.

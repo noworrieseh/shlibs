@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isint str._utf8
+shlibs.import str.isint str._utf8 shell.retvar
 
 # str.wrap STRING WIDTH [OUTVAR]   see wrap.  The sh file: widths are counted in characters of UTF-8
 # text (lib/str/_utf8), and the Unicode spaces bash and zsh treat as white space separate words too:

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit
+shlibs.import str.isdigit shell.retvar
 
 # ext.tool.perl.now_millis [OUTVAR]   milliseconds since the epoch from perl's Time::HiRes, in OUTVAR or
 # printed.  One process per call.  Time::HiRes has been a core module since perl 5.8, so no install

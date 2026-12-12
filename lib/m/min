@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m._dec
+shlibs.import m._dec shell.retvar
 
 # m.min VALUE... [OUTVAR]   the smallest value, exactly as written (m.min 3 +1.0 2 is +1.0).
 # A last argument that is a variable name is the OUTVAR (no number is a name).

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import time.now
+shlibs.import time.now shell.retvar
 
 # time.now_ns [OUTVAR]   nanoseconds since the epoch, in OUTVAR or printed.  time.now has
 # microsecond resolution, so the last three digits are always zero.

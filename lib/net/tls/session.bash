@@ -15,7 +15,7 @@ shlibs.import data.bytes.fromhex data.bytes.fromstr data.bytes.random data.bytes
 shlibs.import crypto.x509.verify_chain crypto.x509.parse crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss crypto.hash.sha384.bytes
 shlibs.import data.map.local data.map.get data.bytes.tohex net.tcp.open net.tcp.close net.tcp.recv str.lower
 shlibs.import io.fd.open io.fd.read io.fd.close io.each
-shlibs.import net.tls._proxyconnect
+shlibs.import net.tls._proxyconnect shell.retvar
 
 # __net_tls_sendbytes FD ARRAY   write a byte array to the descriptor.  A close_notify (or a final request) can
 # land after the peer has closed its socket: the write ignores SIGPIPE, as session.sh's does, so that does not

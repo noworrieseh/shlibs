@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import shlibs.printf
+shlibs.import shlibs.printf shell.retvar
 
 # str.ord STRING [OUTVAR]   the value (0-255) of the first byte of STRING, read in the C locale, so
 # the first byte of a UTF-8 character, not its code point ("é" gives 195).  The inverse of str.chr.

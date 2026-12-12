@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import str.isint str.sub
+shlibs.import str.isint str.sub shell.retvar
 
 # str.truncate STRING WIDTH SUFFIX [OUTVAR]
 #

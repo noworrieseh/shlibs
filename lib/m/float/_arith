@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m.float._out
+shlibs.import m.float._out shell.retvar
 
 # m.float._arith: __m_flt_arith OP FMT A [B] [OUTVAR], the arithmetic of m.float (internals).
 #

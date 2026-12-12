@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m.fix._conv
+shlibs.import m.fix._conv shell.retvar
 
 # m.fix.max TYPE [OUTVAR]   the highest value of the type (m.fix.max i8 is 127).
 # Status 0; 2 for an unknown TYPE, wrong arguments or a bad OUTVAR.

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import version._common
+shlibs.import version._common shell.retvar
 
 # version.build VERSION [OUTVAR]   the build metadata (1.0.0+exp.sha.5114f85 -> exp.sha.5114f85), printed
 # or stored in OUTVAR.

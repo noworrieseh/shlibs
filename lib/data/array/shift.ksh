@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.array.isarray
+shlibs.import data.array.isarray shell.retvar
 
 # See shift.  ksh93: element 0, then the rest as one slice (an array left empty is unset and declared
 # again: NAME=() would make a compound variable).

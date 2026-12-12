@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.text.match
+shlibs.import ext.text.match shell.retvar
 
 # regex.match for ksh93: see the default.  [[ =~ ]] matches with no process and leaves the match in
 # ${.sh.match[0]}; -i uses ksh's own ERE pattern with the i option, ~(Ei:ERE), which sets .sh.match when

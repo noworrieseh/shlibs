@@ -7,7 +7,7 @@
 # was not given are not checked (as docopt.validation.check).  Status 0 when all values match; 1 or 3
 # at the first that does not, with that key in KEYVAR and the reason in MSGVAR (without the key, as
 # check gives it); 2 for bad arguments.
-shlibs.import data.array.length data.array.get docopt.validation.check
+shlibs.import data.array.length data.array.get docopt.validation.check shell.retvar
 __docopt_validation_checkall() {
     [ $# -ge 3 ] && [ $# -le 4 ] || return 2
     shlibs.isvarname "$3" || return 2

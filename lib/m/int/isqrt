@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m.int._int
+shlibs.import m.int._int shell.retvar
 
 # m.int.isqrt X [OUTVAR]   the largest integer whose square is not above X >= 0 (8 gives 2, 9 gives
 # 3), of any size.  Status 0; 1 for a negative X, or more than m.maxdigits digits; 2 when X is not

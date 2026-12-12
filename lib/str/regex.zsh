@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 
 # See regex.  zsh keeps the groups in $match, which noksharrays makes 1-based, so this
 # works whether or not the caller runs under shlibs.compat.

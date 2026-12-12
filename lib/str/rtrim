@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 
 # str.rtrim STRING [OUTVAR]   remove trailing white space
 __str_rtrim() {

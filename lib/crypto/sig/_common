@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray data.array.global
 shlibs.import data.array.local
+shlibs.import shell.retvar
 
 # crypto.sig internals, portable default: run by dash (bash runs _common.bash, zsh _common.zsh).  No
 # public function here.

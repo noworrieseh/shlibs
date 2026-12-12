@@ -12,7 +12,7 @@
 # over.  data.array.next removes ITER at the end; data.array.iterfree removes one left with `break`.
 # Status 0; 2 for a bad name, the wrong number of arguments, a NAME that is not an array, or ITER
 # equal to NAME.
-shlibs.import data.array.isarray
+shlibs.import data.array.isarray shell.retvar
 __data_array_iter() {
     [ $# -eq 2 ] || return 2
     shlibs.isvarname "$2" || return 2

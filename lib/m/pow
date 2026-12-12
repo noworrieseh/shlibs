@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m._dec
+shlibs.import m._dec shell.retvar
 
 # m.pow X N [OUTVAR]   X to the integer power N.  A positive N is exact (m.pow 1.5 3 is 3.375,
 # m.pow 2 100 is all 31 digits); a negative N is 1 / X^-N rounded as m.div rounds; N 0 gives 1.

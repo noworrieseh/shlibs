@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import data.array.isarray data.array.join data.array.length
+shlibs.import data.array.isarray data.array.join data.array.length shell.retvar
 
 # data.bytes.valid ARRAYVAR [OUTVAR]
 #

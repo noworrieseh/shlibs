@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 shlibs.import fs.path.dirname fs.path.basename
-shlibs.import ext.fs.readlink
+shlibs.import ext.fs.readlink shell.retvar
 
 # fs.path.realpath PATH [OUTVAR]
 #

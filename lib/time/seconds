@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import time.now
+shlibs.import time.now shell.retvar
 
 # time.seconds [OUTVAR]   seconds since the epoch, in OUTVAR or printed.  This is time.now
 # divided by one million; it has whole-second resolution even when the clock is finer.

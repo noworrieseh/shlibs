@@ -5,6 +5,7 @@
 
 shlibs.import data.array.isarray data.array.length data.array.get data.array.set \
     data.array.append data.array.clear data.array.local data.array.undeclare
+shlibs.import shell.retvar
 #
 # Numbers are held as fixed-point integers scaled by __MATH_SCALE = 10^6, so
 # six decimal places are kept and all arithmetic is shell integer arithmetic.

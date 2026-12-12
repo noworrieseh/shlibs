@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import time.now
+shlibs.import time.now shell.retvar
 
 # net.tcp.deadline SECONDS [OUTVAR]   the moment SECONDS (a decimal such as 2.5) from now, in
 # milliseconds since the epoch, in OUTVAR or printed: the absolute deadline that net.tcp.exchange,

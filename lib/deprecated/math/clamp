@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import math._common
+shlibs.import math._common shell.retvar
 
 # math.clamp X MIN MAX [OUTVAR]   X, or MIN when X < MIN, or MAX when X > MAX.
 # The chosen argument is returned exactly as it was written.  Status 0;

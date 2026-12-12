@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 
 # str.ltrim STRING [OUTVAR]   remove leading white space
 __str_ltrim() {

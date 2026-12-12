@@ -18,7 +18,7 @@
 shlibs.import data.map.common
 shlibs.import data.map.ismap
 shlibs.import data.map.get
-shlibs.import str.len str.repeat
+shlibs.import str.len str.repeat shell.retvar
 
 # __data_map_print_emit NAME OUTVAR KEY...   lay out the map NAME with these KEYs, in the order given
 __data_map_print_emit() {

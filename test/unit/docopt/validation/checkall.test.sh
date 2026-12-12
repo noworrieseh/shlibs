@@ -3,6 +3,7 @@
 # import: docopt
 # import: docopt.validation
 # import: data.map
+# import: shell.retvar
 
 DOC='Usage: prog [options] [-d DATA]... [<file>...]
 

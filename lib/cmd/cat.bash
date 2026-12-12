@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import cmd._helpers
+shlibs.import cmd._helpers shell.retvar
 
 # See cat.  bash and zsh: read -r -d '' splits the input at NUL bytes, and each part is written back
 # with the NUL that ended it; the last part has none.  The C locale keeps read from treating the

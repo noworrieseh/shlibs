@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str._utf8
+shlibs.import str._utf8 shell.retvar
 
 # str.replaceall VAR PATTERN REPLACEMENT   see replaceall.  The sh file.
 # dash matches `?` and [...] against bytes, so when PATTERN has either and the text is not ASCII,

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import math._common
+shlibs.import math._common shell.retvar
 
 # math.round X DIGITS [OUTVAR]   X rounded to DIGITS decimal places, halves away from zero.
 # DIGITS may be negative (round to tens, hundreds, ...).  The result has exactly DIGITS

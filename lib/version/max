@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 shlibs.import version._common
 shlibs.import data.array.length
-shlibs.import data.array.get
+shlibs.import data.array.get shell.retvar
 
 # version.max ARRAY [OUTVAR]   the highest version in the data.array.* array ARRAY (the first of equal ones,
 # as written), printed or stored in OUTVAR.

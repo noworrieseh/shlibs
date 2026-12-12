@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.float._bigint
+shlibs.import data.float._bigint shell.retvar
 
 __data_float_parse() {
     local __dfp_x=$1 __dfp_sign= __dfp_rest __dfp_mant __dfp_exp __dfp_edigits __dfp_esign= __dfp_e=0 __dfp_int __dfp_frac= __dfp_d

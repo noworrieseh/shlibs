@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.sys.username
+shlibs.import ext.sys.username shell.retvar
 
 # env.user [OUTVAR]   the name of the user running the script: $USER, else $LOGNAME, else `id -un`
 # (one process, only when neither is set).  Under sudo this is the target user (sudo sets USER), not

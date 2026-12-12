@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import sys.os
+shlibs.import sys.os shell.retvar
 
 # Internal helpers of lib/cmd (not a command): the --var argument every cmd.* takes, whether the
 # system's commands are BSD or GNU flavoured, and the one way a cmd.* runs a binary, which is only

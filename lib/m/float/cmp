@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m.float._flt
+shlibs.import m.float._flt shell.retvar
 
 # m.float.cmp FMT A B [OUTVAR]   -1, 0 or 1 as A < B, A = B (-0 = 0) or A > B, both rounded to FMT
 # first (m.float.cmp f32 0.1 0.10000000149 is 0).  Status 0; 1 (OUTVAR emptied) when either is nan,

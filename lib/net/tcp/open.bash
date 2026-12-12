@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 
 # See open.  bash 4.1+: exec {fd}<>/dev/tcp/HOST/PORT lets the shell pick the descriptor.  An older
 # bash has /dev/tcp but not exec {fd}<>: there the first descriptor from 10 to 255 that is not open

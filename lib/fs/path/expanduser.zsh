@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 
 # fs.path.expanduser for zsh: see the default file (same results).  zsh's own ~user expansion is used,
 # as in the default, but an unknown user is an error in zsh rather than a word left as it is, so the

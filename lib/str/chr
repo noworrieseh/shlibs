@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import str.isint shlibs.printf
+shlibs.import str.isint shlibs.printf shell.retvar
 
 # str.chr NUMBER [OUTVAR]   the byte with the value NUMBER, 1 to 255 (0 cannot be held in a shell
 # variable).  The inverse of str.ord; a value above 127 is a single byte, not a UTF-8 character.

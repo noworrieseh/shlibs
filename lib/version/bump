@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import version._common
+shlibs.import version._common shell.retvar
 
 # version.bump VERSION major|minor|patch [OUTVAR]   the next version: the number named goes up by
 # one and those after it become 0 (4.3.2 minor -> 4.4.0); a prerelease and build are dropped.  As

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isint
+shlibs.import str.isint shell.retvar
 
 # time.add EPOCH DELTA [OUTVAR]   EPOCH plus DELTA seconds, in OUTVAR or printed.
 # DELTA may be negative.  Status 0; 2 for a bad number or OUTVAR name.

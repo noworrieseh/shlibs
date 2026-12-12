@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m._dec
+shlibs.import m._dec shell.retvar
 
 # m.rem A B [OUTVAR]   the remainder of A / B with the sign of A (truncated division, like shell %:
 # -7 rem 3 is -1), exactly; decimals too.  See m.mod for the sign of B.

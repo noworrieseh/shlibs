@@ -3,7 +3,7 @@
 shlibs.import cmd._helpers
 shlibs.import fs.file.statfield
 shlibs.import time.format
-shlibs.import ext.fs.readlink
+shlibs.import ext.fs.readlink shell.retvar
 
 # cmd.bsdstat [--var VAR] [-L] [-n] [-q] [-t TIMEFMT] -f FORMAT FILE...
 #

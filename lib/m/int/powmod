@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m.int._int
+shlibs.import m.int._int shell.retvar
 
 # m.int.powmod B E M [OUTVAR]   B^E mod M, from 0 to M - 1, for E >= 0 and M > 0, of any size
 # (m.int.powmod 4 13 497 is 445).  Status 0; 1 for M 0 or negative, a negative E, or more than

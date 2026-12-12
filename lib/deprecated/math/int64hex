@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 
 # math.int64hex HEX [OUTVAR]   the 64-bit value of up to 16 hex digits (either case, an optional 0x),
 # as text every shell's arithmetic reads back the same: 8000000000000000 and above are the negative

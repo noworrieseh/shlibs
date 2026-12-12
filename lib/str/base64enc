@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import data.array.local
-shlibs.import data.bytes.fromstr data.bytes.b64enc
+shlibs.import data.bytes.fromstr data.bytes.b64enc shell.retvar
 
 # str.base64enc STRING [OUTVAR]   deprecated: encode STRING as Base64.  Prefer data.bytes.b64enc
 # on a byte array; this keeps the old string-taking API.

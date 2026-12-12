@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.array.isarray
+shlibs.import data.array.isarray shell.retvar
 
 # See join.  ksh93: a separator of one character or none is "${NAME[*]}" with IFS set to it, in a
 # function with a local IFS of its own; a longer one joins the elements in a loop, on the positional

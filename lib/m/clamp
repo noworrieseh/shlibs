@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m._dec
+shlibs.import m._dec shell.retvar
 
 # m.clamp X MIN MAX [OUTVAR]   X limited to [MIN, MAX]: the argument chosen, exactly as written
 # (m.clamp +05 0 10 is +05).  Status 0; 2 when a value is not a number, MIN > MAX, for wrong

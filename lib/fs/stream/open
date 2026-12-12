@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import fs.file.size fs.path.realpath str.isdigit
+shlibs.import fs.file.size fs.path.realpath str.isdigit shell.retvar
 
 # fs.stream.open HANDLEVAR FILE   open FILE for reading in chunks (fs.stream.read), its handle in HANDLEVAR.
 # FILE must be a readable regular file (a symlink to one is followed).  The handle is text, "OFFSET SIZE PATH":

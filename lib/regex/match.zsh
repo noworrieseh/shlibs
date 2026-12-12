@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 
 # regex.match for zsh: see the default.  [[ =~ ]] (zsh/regex: the C library's regcomp) with no
 # process; bashrematch puts the match in BASH_REMATCH, ksharrays numbers it from 0, and nocasematch

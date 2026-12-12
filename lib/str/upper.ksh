@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 
 # See upper.  ksh93: a local with the upper-case attribute (typeset -u) converts as it is assigned, in the
 # locale's letters (é to É in UTF-8); no process.

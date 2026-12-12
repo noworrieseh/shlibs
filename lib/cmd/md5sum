@@ -22,7 +22,7 @@ shlibs.import cmd._helpers
 shlibs.import docopt docopt.validation data.map.local data.map.undeclare data.map.istrue data.map.get
 shlibs.import data.array.local data.array.undeclare
 shlibs.import io.fd.open io.fd.close
-shlibs.import fs.file.md5 data.bytes.tohex str.lower
+shlibs.import fs.file.md5 data.bytes.tohex str.lower shell.retvar
 
 docopt.read -m cmd.md5sum __cmd_md5sum_doc
 

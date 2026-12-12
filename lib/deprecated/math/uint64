@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import math.int64 math.int64dle
+shlibs.import math.int64 math.int64dle shell.retvar
 
 # math.uint64 X [OUTVAR]   the signed 64-bit integer X (-9223372036854775808 to 9223372036854775807,
 # or the expression (-9223372036854775807-1) that math.int64 gives for the lowest) read as unsigned:

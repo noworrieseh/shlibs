@@ -3,7 +3,7 @@
 
 shlibs.import net.tcp.deadline proc.watchdog.start proc.watchdog.stop proc.wait str.isdigit
 shlibs.import ext.fs.remove
-shlibs.import ext.tls.avail ext.tls.exchange ext.tls.exchangebg ext.tls.watch
+shlibs.import ext.tls.avail ext.tls.exchange ext.tls.exchangebg ext.tls.watch shell.retvar
 
 # net.tls.ext [-k] [-C CAFILE] [-x PROXY_HOST:PORT] [-c SECONDS] [-d DEADLINE_MS] [-e ERRVAR] HOST PORT
 #                 REQUEST_FILE RESPONSE_FILE

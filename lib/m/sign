@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m._dec
+shlibs.import m._dec shell.retvar
 
 # m.sign X [OUTVAR]   -1, 0 or 1.
 # Status 0; 2 when X is not a number, for wrong arguments or a bad OUTVAR

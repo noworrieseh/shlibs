@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 shlibs.import json._walk
 shlibs.import json.isdoc
-shlibs.import json._dump
+shlibs.import json._dump shell.retvar
 
 # json.value NAME [PATH] [OUTVAR]   the text of the value at PATH (default `.`) in the document or
 # reference NAME: a string decoded, a number as written, true, false or null as those words.  In

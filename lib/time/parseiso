@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import time.partsutc
-shlibs.import str.isint str.isdigit
+shlibs.import str.isint str.isdigit shell.retvar
 
 # time.parseiso STRING [OUTVAR]   parse an ISO 8601 date/time, in OUTVAR or printed.  Accepted:
 #   YYYY-MM-DD

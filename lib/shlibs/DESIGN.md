@@ -185,7 +185,7 @@ every alias is treated alike.
 ## Import order and aliases
 
 An alias only exists for code parsed after the import, so a function that calls another module's alias
-needs that module imported first. `shlibs/__init__` imports `shell.retvar` and `compat` early for this
+needs that module imported first. `shlibs/__init__` imports `compat` early for this
 reason. The `shlibs` tool (`cmd.shlibs`, which imports docopt) is not part of this library, so importing
 shlibs does not load docopt.
 

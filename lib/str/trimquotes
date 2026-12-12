@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
 
 # str.trimquotes STRING [OUTVAR]   remove every ' and " character
 __str_trimquotes() {

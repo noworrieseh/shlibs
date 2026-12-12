@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import math._common math.gcd
+shlibs.import math._common math.gcd shell.retvar
 
 # math.lcm A B [OUTVAR]   the least common multiple of two integers, always
 # non-negative (0 when either is 0).  Status 0; 1 for a non-integer argument or

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import str.replace
+shlibs.import str.replace shell.retvar
 
 # str.strip STRING PATTERN [OUTVAR]   remove the first match of the glob PATTERN: the leftmost,
 # and the longest one there.

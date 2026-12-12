@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m._dec
+shlibs.import m._dec shell.retvar
 
 # m.int.fromhex HEX [OUTVAR]   the hexadecimal HEX (either case, an optional sign and 0x) as a decimal
 # integer of any size (ff is 255, -0x10 is -16).  See m.fix for two's complement bit patterns.

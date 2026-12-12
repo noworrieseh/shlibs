@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m._dec
+shlibs.import m._dec shell.retvar
 
 # m.normalize X [OUTVAR]   X in canonical form: no leading zeros, no trailing fractional zeros, no plus sign,
 # plain while that needs at most m.plain padding zeros (0012.500 is 12.5, -0 is 0, 1e3 is 1000,

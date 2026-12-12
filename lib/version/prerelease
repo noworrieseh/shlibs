@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import version._common
+shlibs.import version._common shell.retvar
 
 # version.prerelease VERSION [OUTVAR]   the prerelease (1.0.0-rc.1 -> rc.1), printed
 # or stored in OUTVAR.

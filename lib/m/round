@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m._dec
+shlibs.import m._dec shell.retvar
 
 # m.round X PLACES [OUTVAR]   X rounded to PLACES decimal places, halves away from zero, printed
 # with exactly that many places (m.round 2.5 0 is 3, m.round 3.14159 2 is 3.14, m.round 1.5 3 is

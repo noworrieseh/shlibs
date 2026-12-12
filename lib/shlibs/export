@@ -14,7 +14,7 @@ shlibs.import data.map.set
 shlibs.import data.map.get
 shlibs.import str.squote
 shlibs.import str.replaceall
-shlibs.import ext.fs.chmod
+shlibs.import ext.fs.chmod shell.retvar
 
 # shlibs.export SOURCE SHELL FILE
 #

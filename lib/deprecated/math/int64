@@ -16,7 +16,7 @@
 # an expression, but dash reads a bare name only as a number.  Every shell, no process.  See also
 # math.int64hex, math.uint64 and math.int64fix.
 
-shlibs.import math.int64dle
+shlibs.import math.int64dle shell.retvar
 
 # __math_int64_parse X   split the integer X into __math_i_neg (1 or empty) and __math_i_d (digits
 # without leading zeros); status 1 when X is not an integer.

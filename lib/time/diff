@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isint
+shlibs.import str.isint shell.retvar
 
 # time.diff LATER EARLIER [OUTVAR]   LATER minus EARLIER in seconds, in OUTVAR or printed.
 # The result may be negative.  Status 0; 2 for a bad number or OUTVAR name.

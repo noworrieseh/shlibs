@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import net.http.client.fetch net.http.client.cleanup fs.file.read fs.file.copyout
+shlibs.import net.http.client.fetch net.http.client.cleanup fs.file.read fs.file.copyout shell.retvar
 
 # net.http.client.get URL [OUTVAR]   the body of URL as text (redirects are followed), in OUTVAR or printed:
 # the short form of net.http.client.fetch for text resources.  Status 1 when the fetch fails or the status is

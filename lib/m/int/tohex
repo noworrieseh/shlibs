@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m.int._int
+shlibs.import m.int._int shell.retvar
 
 # m.int.tohex X [OUTVAR]   the integer X in lower-case hexadecimal, of any size, with no prefix and a
 # "-" for a negative X (255 is ff, -255 is -ff, 0 is 0).  See m.fix.tohex for two's complement.

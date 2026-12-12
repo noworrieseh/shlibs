@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m._dec
+shlibs.import m._dec shell.retvar
 
 # m.add A B [OUTVAR]   A + B, exactly.
 # Status 0; 1 when the exact result would need more than m.maxdigits digits

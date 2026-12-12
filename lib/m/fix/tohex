@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m.fix._fix
+shlibs.import m.fix._fix shell.retvar
 
 # m.fix.tohex TYPE X [OUTVAR]   X's bit pattern as exactly BITS/4 lower-case hex digits, two's
 # complement for signed types and no prefix (m.fix.tohex i8 -1 is ff, u16 255 is 00ff); m.fix reads

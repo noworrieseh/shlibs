@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str._utf8
+shlibs.import str._utf8 shell.retvar
 
 # str.rtrim STRING [OUTVAR]   see rtrim.  The sh file: Unicode white space too (see trim.sh).
 __str_rtrim() {

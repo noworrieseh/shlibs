@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import net.http.url.parse net.http.url.parts
+shlibs.import net.http.url.parse net.http.url.parts shell.retvar
 
 # net.http.url.resolve LOCATION BASEURL [OUTVAR]   the URL that LOCATION (a Location header or a link: absolute,
 # scheme-relative //host/path, absolute-path /path, ?query, #fragment, empty, or relative to BASEURL's

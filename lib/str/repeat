@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import str.isint
+shlibs.import str.isint shell.retvar
 
 # str.repeat STRING COUNT [OUTVAR]   STRING repeated COUNT times (COUNT 0 gives the empty string).
 # Built by doubling, so it takes log2(COUNT) steps.  Status 2 when COUNT is not a whole number 0 or
