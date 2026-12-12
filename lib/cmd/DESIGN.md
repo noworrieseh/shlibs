@@ -60,7 +60,7 @@ set file times) and `mktemp -d` outside zsh (no shell can make a directory witho
 | `cmd.bsdstat [--var VAR] [-L] [-n] [-q] [-t FMT] -f FORMAT FILE...` | BSD syntax everywhere. Native: the real stat, every option. Elsewhere: `%p %Hp %Mp %Lp %Sp %HT %T %z %b %k %l %i %d %u %Su %g %Sg %N %Y %a %m %c %B` (`S` forms through `-t`), `%%` | runs stat (native) or formats one `__fs_file_statall` | |
 | `cmd.gnustat [--var VAR] [-L] -c FMT \| --format=FMT \| --printf=FMT FILE...` | GNU syntax everywhere. Native: the real stat. Elsewhere: `%a %A %f %F %s %b %B %o %u %U %g %G %h %i %d %n %N %X %Y %Z %W %%` | as bsdstat | |
 | `cmd.shlibs [OPTIONS] COMMAND` | the `shlibs` tool (`list`, `info`, `add`, `remove`, `help`, `clean`, `export SOURCE SHELL FILE`, `-c SCRIPT`), parsed with docopt. `export` is `shlibs.export` (lib/shlibs/DESIGN.md, "Standalone scripts"). `-c` runs SCRIPT with `eval` after importing every `lib.func` it names, because an alias made by `shlibs.import` on a line is too late for the rest of that line (`shlibs -c 'shlibs.import sys; sys.arch.name'`) | one file | |
-| `cmd.docopts [OPTIONS] -h USAGE : ARGS` | the docopts-compatible command: parses ARGS against the docopt USAGE and prints the shell code for the result (`-A NAME`, `-G PREFIX`, `-V`, `-O`, `-H`, `-s SEP`, `--no-declare`, `--no-mangle`, `--debug`). Its own options are docopt's too, read from the usage block at the top of `lib/cmd/docopts` (`docopt.read -m cmd.docopts`). The code it prints is the docopts program's: scalars `NAME=value` and lists `NAME=('a' 'b c')`, which bash, zsh and ksh93 read; `-A` prints `data.map.*` calls instead of `declare -A`, so it works wherever shlibs does. 64 for a usage error | one file for every shell | |
+| `cmd.docopts [OPTIONS] -h USAGE : ARGS` | the docopts-compatible command: parses ARGS against the docopt USAGE and prints the shell code for the result (`-A NAME`, `-G PREFIX`, `-V`, `-O`, `-H`, `-s SEP`, `--no-declare`, `--no-mangle`, `--debug`). Its own options are docopt's too, read from the usage block at the top of `lib/cmd/docopts` (`docopt.read -m cmd.docopts`). The code it prints is the docopts program's: scalars `NAME=value` and lists `NAME=('a' 'b c')`, which bash, zsh and ksh93 read; `-A` prints `declare -A NAME` and `NAME['key']=value`, which only bash 4+ reads (bash 3.2, dash and ksh93 have no `declare -A`, zsh keeps the quotes in the key). 64 for a usage error | one file for every shell | |
 | `cmd.curl [OPTIONS] URL` | a small curl on `net.http.requests`: `-X -H -d --data-raw --data-binary --data-urlencode -o -O -D -w -i -I -L -u -A -k --cacert -b -c --proxy --connect-timeout --max-time --tls -f -s -S -v`, parsed with docopt (below) | one file | |
 | `cmd.wget [OPTIONS] URL` | a small wget on `net.http.requests`: `-O -P -q -S -U --header --no-check-certificate --ca-certificate -T --max-time --max-redirect --proxy --tls -N`; recursive and mirroring on `net.http.requests.crawl`: `-r -l -m -np -nH --cut-dirs -e robots=off`, parsed with docopt (below) | one file | |
 
@@ -140,6 +140,48 @@ name, the same on every system and with no process in zsh, use `fs.file.statfiel
   settings and results docopt.parse reads and writes are locals of its main function, so the caller's `DOCOPT`
   maps and settings are never touched. It is run through a link named `docopts` to the shlibs script, as the
   others are: it has no loader of its own and sources nothing.
+- **`docopts` is the docopts program (v0.6.4, in Go) in shell.** Both were run on the same arguments, about 50
+  cases (not a unit test: the program is not installed everywhere). The help, `--debug`, the mangling and the code
+  for the results are the program's, byte for byte; what differs, differs on purpose:
+  - **Its own options are docopt's.** The usage block at the top of `lib/cmd/docopts` is the `--help` text (the
+    program's, word for word; its first line is added in code, because `docopt.read` starts at `# Usage:`) and the
+    usage its own options are parsed with, as `cmd.curl`'s are: read once, when the file is sourced
+    (`docopt.read -m cmd.docopts`), so it must stay one unbroken run of comment lines and follows docopt's rules
+    for help text. They are parsed options-first, so the `:` ends them: `<argv>` comes back whole (even `--debug`
+    or `-A`) and is re-quoted with `str.squote` into the `"$@"` of a second parse, the arguments'. Both use
+    `--var` maps of their own and `docopt.repeat=error`, whatever the caller's `docopt.var` and `docopt.repeat`.
+  - **Answered before the parse**: `-h`, `--help`, `-V` or `--version` as the only argument (docopt cannot make
+    an option's value optional). With no argument it prints the help and returns 0; the program prints an
+    error. `-V` prints `cmd.docopts shlibs v0.1.0`, not the program's build banner.
+  - **A usage error is docopt's**: `docopt: MESSAGE` on stderr, status 64, nothing on stdout. The program prints
+    code instead, `echo '...' >&2; exit 64` with its own status 1, so `eval "$(docopts ...)"` ends the caller; that
+    is not copied. Likewise a name that is no variable (`-A 1x`) is a message on stderr and status 1, where the
+    program prints text on stdout with status 0, and help or version text missing from stdin is a usage error,
+    where the program panics. A help or version request in ARGV is the program's code, `echo '...'; exit 0`.
+  - **Mangling and its errors are the program's**: `<x>`, `-x` and `--x` give `x`, every `-` is `_`, `-` is
+    `PREFIX__` and `--` is `PREFIX___`, and `--` is skipped without `-G`. A name that is no variable, `-` without
+    `-G`, and two keys with the same name are `docopts:error: Print_bash_global:...` with status 1 (the message
+    names the first key that had the name). Nothing is printed unless every name is good, so an `eval` never
+    runs a part of the output.
+  - **stdin**: `-h -`, `-V -` and `-s SEP` are read by `data.heredoc`; the newlines around the separator belong
+    to neither text; a terminal on stdin is a usage error, not a wait.
+  - **Output order is fixed**: the keys in byte order, a list's elements and then its length where its name
+    sorts (`__cmd_docopts_sorted_keys`, with `data.array.sort`), so every shell prints the same text. bool and int
+    values are bare, str values single-quoted (`str.squote`), None empty.
+  - **The code needs native arrays in the caller's shell**, as the program's does: a list is `NAME=('a' 'b c')`
+    (bash, zsh and ksh93 read it; dash does not, and ksh93 makes `NAME=()` a compound variable, not an empty
+    array), and `-A` is `declare -A NAME` and `NAME['key']=value`, which only bash 4+ reads (bash 3.2, dash and
+    ksh93 have no `declare -A`, zsh keeps the quotes in the key). `--no-declare` leaves out the `declare -A`.
+  - **`--debug`** prints the program's layout: its own options (`<nil>` for one not given, `-` as given for
+    stdin, `doc` the help it has and `bash_version` the version text), then, when the arguments parsed and no
+    help or version was asked for, the results by key in byte order and a line of 40 dashes, then the code.
+    A usage error comes after the first part only.
+  - **Cost**: two docopt builds a call (the cache keeps one DOC), 27 to 50 ms in a shell that has shlibs
+    loaded; about 0.12 s as a command, and 0.3 s in ksh93, which rewrites each file it reads
+    (lib/shlibs/DESIGN.md, "ksh").
+
+  Tests: `test/unit/cmd/docopts.test.sh`. The ones that evaluate a list skip `sh`, the empty list skips ksh93,
+  and the ones that evaluate `-A` skip bash 3.2, zsh, sh and ksh93.
 - **`curl` is an adapter on `net.http.requests`.** It knows curl's options and the client's documented
   option keys (lib/net/http/requests/request), nothing of the client's internals:
   - **Formats** (`__cmd_curl_formats`, docopt.validation): only what the curl binary checks while it

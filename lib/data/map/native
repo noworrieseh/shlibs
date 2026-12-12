@@ -1,0 +1,22 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import data.map.ismap
+
+# data.map.native MAP OUT   copy the data.map MAP into OUT, the caller's own native associative array
+# (local -A OUT, typeset -A OUT ...), where the shell supports them, so that code in a per-shell file can
+# use "${OUT[$k]}" and "${!OUT[@]}" directly.  OUT is a native variable, not a data.map: no data.map or
+# data.array function touches it.  Its keys are replaced by MAP's; OUT may be MAP itself.  It must
+# already be an associative array, checked with the shell's own type test: in bash a subscript of
+# anything else is arithmetic, which would run a $(...) in a key.
+# Status 0; 1 when the shell has no native associative arrays here (this file), with OUT left alone; 2 for
+# the wrong argument count, a MAP that is not a map, a bad OUT name, or an OUT that is not an
+# associative array.
+#
+# Portable default: dash and bash 3.2 have no associative arrays, and bash 4.0 to 4.2 keep their maps in
+# the emulation (no namerefs; DESIGN.md), so there is no native map to copy to.
+__data_map_native() {
+    [ $# -eq 2 ] || return 2
+    data.map.ismap "$1" || return 2
+    shlibs.isvarname "$2" || return 2
+    return 1
+}

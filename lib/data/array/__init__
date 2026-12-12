@@ -14,6 +14,7 @@
 #   data.array.fill <name> [<value>...]       create or replace <name> with these elements
 #   data.array.copy <src> <dst>               copy <src> into a new array <dst>
 #   data.array.concat <name> <src>...         append the elements of <src>... to <name>
+#   data.array.native <name> <out>            <name> as the shell's own native array <out> (status 1 in sh)
 #   (every function but global, local, clear, fill, repeat, map and isarray refuses a <name> that is not
 #    an array with status 2; see DESIGN.md)
 #   data.array.length <name> [<outvar>]       number of elements
@@ -48,7 +49,7 @@
 
 shlibs.log "Entered"
 
-for __data_array_init_i in global declare local undeclare clear fill isarray length get set get_fast set_fast append push pop unshift shift remove_at insert_at join reverse rmdups randelement sort copy concat repeat slice map iter next iterfree each; do
+for __data_array_init_i in global declare local undeclare clear fill isarray length get set get_fast set_fast append push pop unshift shift remove_at insert_at join reverse rmdups randelement sort copy concat native repeat slice map iter next iterfree each; do
     shlibs.import data.array.${__data_array_init_i}
 done
 unset __data_array_init_i   # a top-level loop variable would leak into the caller (and take the name "item")

@@ -1,3 +1,4 @@
 old
 dist/
 test/logs/
+test/docker/

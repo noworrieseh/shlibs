@@ -238,44 +238,10 @@ Gotchas met here:
   `str.lower` is a process in `sh`.
 - `data.map` keys must not contain 0x1E or 0x1F, hence 0x01 for the space placeholder.
 
-## `cmd`
+## `cmd.docopts`
 
-Everything about running as a command except the parsing: `-V` (reads `lib/docopt/VERSION` when present),
-help text, reading usage from stdin (`-h -`, `-s SEP`), and the code it prints. Its own options are
-parsed by docopt, as `cmd.curl`'s are: `docopt.parse --var _docopt_cli_args` (with `DOCOPT_OPTIONS_FIRST=1`) against the
-`# Usage:` block, then a `docopt.iter`/`docopt.next` walk that turns each option it set into a variable.
-Options-first is what makes the `:` work: it is the first word that is neither an option nor an option's
-value, so it ends cmd's options, and everything after it is `<argv>`, handed back whole (even `--debug` or
-`-A`) and re-quoted with `str.squote` into the `"$@"` of the parse of the arguments. That is a second
-docopt build per run (the cache keeps one DOC), about 20 to 60 ms on a busy Mac. A usage error in cmd's
-own options is docopt's (status 64, `docopt: ...`): no Usage line allows `-A` with `-G` or `--no-declare`
-without `-A`, so those are rejected by the usage text itself. One call is answered before the parse: `-h`,
-`--help`, `-V` or `--version` as the only argument (docopt cannot make an option's value optional). The
-older `-h=MSG` spellings are gone: `-h=x` is the value `=x`, as in Python docopt. The help is the `# Usage:`
-comment block at the top of `cmd`, read by `docopt.read`, so that block must stay one unbroken run of
-comment lines (a non-comment line ends it), and, being also cmd's own usage, it follows docopt's rules for
-help text. It works only from `DOCOPT`, `DOCOPT_TYPE` and `DOCOPT_NAMES`:
-bool and int values are printed bare, str quoted, None empty. The quoting is `str.squote`: always single
-quotes, with an internal `'` written `'\''`. Output order is fixed: `_docopt_cli_sorted_keys` puts plain
-keys and list elements first and `KEY,#` last, each in byte order, using `data.array.sort`, so all shells
-print the same text. Names are mangled to valid variable names (`--dry-run` gives `dry_run`, `<name>`
-gives `name`) unless `--no-mangle`.
-
-The generated code is the docopts program's for scalars and lists, and a shlibs contract for `-A`:
-scalars are ordinary assignments, lists are Bash array assignments, `NAME=('a' 'b c')` (`NAME=()` for
-none), which bash, zsh and ksh93 read (ksh93 makes `NAME=()` a compound variable, not an empty array) but
-not the portable `sh` mode, whose `data.array.*` arrays are an emulation, and `-A` uses `data.map.ismap NAME || data.map.global NAME`,
-`data.map.clear NAME` and `data.map.set NAME 'key' value`. `--no-declare` omits the map setup.
-`eval "$output"` therefore gives the same result in dash, bash 3.2, bash 5 and zsh, with no native
-arrays required of the caller.
-
-`cmd` is a dispatcher like `parse`: it keeps the help block, then sources `cmd.bash` (bash/zsh) or
-`cmd.sh` (sh). Both emit the same code and read the help block from the file named by
-`_DOCOPT_BASH_HELP_FILE`. ksh93 runs `cmd.sh` too, but parses a dot script whole, so the imports at its
-top would not reach its functions: `cmd` starts the loader itself and reads `cmd.sh` with
-`__shlibs_source` (the rewrite of lib/shlibs/DESIGN.md, "ksh"), and `cmd.sh` skips loading when
-`__shlibs_import` exists. Running it takes about 0.33 s in ksh93 (reading and rewriting its 100 or so
-library files: about 0.1 s), against 0.17 s in bash on the same busy machine.
+The docopts-compatible command (`lib/cmd/docopts`) is a front end over this library: it parses its own options and the
+arguments with `docopt.parse`. Its design is in lib/cmd/DESIGN.md.
 
 ## Performance
 
@@ -284,8 +250,9 @@ bash 5.3, 16 ms in bash 3.2, 10 ms in zsh, 19 ms in `sh`. `sh` used to take 220 
 portable `str.regex` runs `sed`; nothing here runs a process now. The same test now measures the cached
 path (the DOC is constant) at 2.7 ms in bash 5.3, 8.5 ms in bash 3.2, 1.9 ms in zsh and 3.2 ms in
 `sh`, so its budget is 50 ms. The 221 reference cases take about a second in each shell (they are all
-different DOCs, so the cache does not help them). Running `lib/cmd/docopts` is 53-78 ms, dominated by
-starting the shell and loading shlibs.
+different DOCs, so the cache does not help them). Running `cmd.docopts` as a command takes about 0.12 s
+(ksh93 0.3 s), dominated by starting the shell and loading shlibs; a call in a shell that has it loaded takes
+27-50 ms (two docopt builds).
 
 One POSIX `parse` against the former bash/zsh file (Naval Fate, macOS, best of three; a first parse
 changes the DOC each time):
@@ -314,7 +281,7 @@ None known. Not ported: docopt-ng's opt-in `more_magic` (spelling correction of 
 dot access to results (`args.verbose`), which have no shell equivalent. Not supported: brackets or `|`
 inside `<...>`, which docopt-ng's tokenizer also mangles.
 
-Tests: `test/unit/docopt`: `parse.test.sh` and `cli.test.sh` (helpers in `_usage.sh`), and
+Tests: `test/unit/docopt`: `parse.test.sh` (helpers in `_usage.sh`; the command tests are `test/unit/cmd/docopts.test.sh`), and
 `testcases.test.sh`, which runs `_testcases.sh` and `_extracases.sh`, generated by `gen_testcases.py` from
 docopt-ng's `testcases.docopt` (kept beside it, MIT license) and from `extracases.docopt`. All four run
 under bash 5, bash 3.2, zsh and dash; the reference cases pass unchanged in all four.

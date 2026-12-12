@@ -353,7 +353,8 @@ test_no_state_between_calls() {
 
 # ---- what the docopts program does, which this command does the same -------------
 # The expected text below is what the docopts program (v0.6.4) prints for the same arguments.  The code it
-# prints for the results differs on purpose: shlibs calls, not Bash 4 syntax.
+# prints for the results is the docopts program's too; a usage error differs on purpose: a message on standard
+# error and status 64, not code that prints the message and exits.
 
 test_debug_output_is_the_docopts_programs() {
     run 'cmd.docopts --debug -h "$CLI_USAGE" : run -n ls a b'

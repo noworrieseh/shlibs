@@ -1,0 +1,18 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import data.array.isarray
+
+# data.array.native ARRAY OUT   convert the data.array ARRAY into the shell's own native array OUT, where the
+# shell has native arrays, so that code in a per-shell file can use "${OUT[@]}" directly.  OUT is the
+# caller's native variable, declared the native way (local -a OUT, typeset -a OUT ...), not a data.array:
+# it is assigned with the shell's array syntax and replaced; it may be ARRAY itself.
+# Status 0; 1 when the shell has no native arrays (this file), with OUT left alone; 2 for the wrong
+# argument count, an ARRAY that is not a data.array, or a bad OUT name.
+#
+# Portable default (sh): POSIX sh has no arrays, so there is no native format to convert to.
+__data_array_native() {
+    [ $# -eq 2 ] || return 2
+    data.array.isarray "$1" || return 2
+    shlibs.isvarname "$2" || return 2
+    return 1
+}
