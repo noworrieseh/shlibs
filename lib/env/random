@@ -1,7 +1,0 @@
-# Copyright (c) 2026 Andrew Selkirk
-# SPDX-License-Identifier: MIT
-shlibs.import rand.random
-
-# env.random [[MIN] MAX] [OUTVAR]: moved to lib/rand.  env.random stays as a second name for
-# rand.random (SHLIBS_ALIAS).  New code: rand.random.
-SHLIBS_ALIAS=__rand_random

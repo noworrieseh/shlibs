@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 shlibs.import shell.retvar
 
-# env.shell [OUTVAR]   the shell shlibs is running in, as its file-selection name: bash (any version),
+# shell.name [OUTVAR]   the shell shlibs is running in, as its file-selection name: bash (any version),
 # zsh or sh (POSIX target).  Status 0; 2 for a bad OUTVAR.
-__env_shell() {
+__shell_name() {
     shell.retvar "$1" "$SHLIBS_SHELL_INT"
 }

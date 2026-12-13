@@ -1,13 +1,13 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-# import: env.islogin
+# import: shell.islogin
 
 test_script_is_not_a_login_shell() {
-    assert_fails "env.islogin"
+    assert_fails "shell.islogin"
 }
 
 test_login_shell() {
-    printf '. "%s/shlibs"\nshlibs.import env.islogin\nenv.islogin && echo login\n' "$TEST_ROOT" > s.sh
+    printf '. "%s/shlibs"\nshlibs.import shell.islogin\nshell.islogin && echo login\n' "$TEST_ROOT" > s.sh
     case $TEST_SHELL in
         zsh)   out=$(zsh -l s.sh 2>/dev/null) ;;
         bash3) out=$(/bin/bash -l s.sh 2>/dev/null) ;;
@@ -20,5 +20,5 @@ test_login_shell() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    assert_perf 100 1000 'env.islogin'
+    assert_perf 100 1000 'shell.islogin'
 }

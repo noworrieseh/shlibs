@@ -4,8 +4,7 @@
 -->
 # lib/rand: pseudo-random numbers
 
-Moved from lib/env (where `env.rand` and `env.random` remain as aliases of these functions, so older
-scripts keep working). Not for passwords, keys or tokens.
+Moved from lib/env. Not for passwords, keys or tokens.
 
 
 | function | result |

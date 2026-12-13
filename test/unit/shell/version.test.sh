@@ -1,10 +1,10 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-# import: env.shellversion
+# import: shell.version
 
 test_version() {
     local _rc
-    env.shellversion r
+    shell.version r
     _rc=$?
     case $TEST_SHELL in
         sh)
@@ -19,11 +19,11 @@ test_version() {
 }
 
 test_bad_outvar() {
-    assert_rc 2 "env.shellversion 'bad name'"
+    assert_rc 2 "shell.version 'bad name'"
 }
 
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    assert_perf 250 1000 'env.shellversion r'
+    assert_perf 250 1000 'shell.version r'
 }

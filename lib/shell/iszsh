@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-# env.iszsh   status 0 when the shell is zsh.
-__env_iszsh() {
+# shell.iszsh   status 0 when the shell is zsh.
+__shell_iszsh() {
     [ "$SHLIBS_SHELL" = zsh ]
 }

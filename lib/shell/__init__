@@ -1,12 +1,20 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-# Shell library: which shell started this process (shell.parent), and shell features this code
-# changes and must put back (shell.option, see lib/shell/option/DESIGN.md).
+# Shell library: which shell this is (shell.name, shell.version, shell.isbash, shell.isbash3, shell.iszsh,
+# shell.isinteractive, shell.islogin), which shell started this process (shell.parent), and shell features
+# this code changes and must put back (shell.option, see lib/shell/option/DESIGN.md).
 
 shlibs.log "Entered"
 
 shlibs.import shell.parent
+shlibs.import shell.name
+shlibs.import shell.version
+shlibs.import shell.isbash
+shlibs.import shell.isbash3
+shlibs.import shell.iszsh
+shlibs.import shell.isinteractive
+shlibs.import shell.islogin
 shlibs.import shell.option
 shlibs.import shell.retvar
 

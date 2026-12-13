@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-# env.islogin for zsh: see the default.
-__env_islogin() {
+# shell.islogin for zsh: see the default.
+__shell_islogin() {
     [[ -o login ]]
 }

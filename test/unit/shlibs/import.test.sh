@@ -9,9 +9,9 @@ test_import_makes_the_module_available() {
 }
 
 test_import_a_whole_library() {
-    shlibs.import env
-    assert_ok 'shlibs.hasmodule env.isbash'
-    assert_ok 'shlibs.hasmodule env.iszsh'
+    shlibs.import shell
+    assert_ok 'shlibs.hasmodule shell.isbash'
+    assert_ok 'shlibs.hasmodule shell.iszsh'
 }
 
 test_import_several_at_once() {
@@ -38,10 +38,10 @@ test_a_module_is_sourced_once() {
 
 # A library's __init__ runs again, but imports only what is missing
 test_reimporting_a_library_keeps_loaded_modules() {
-    shlibs.import env
-    __env_isbash() { echo probe; }
-    shlibs.import env
-    assert_out probe 'env.isbash'
+    shlibs.import shell
+    __shell_isbash() { echo probe; }
+    shlibs.import shell
+    assert_out probe 'shell.isbash'
 }
 
 # sys.arch.info is imported by several sys.arch modules: once is enough

@@ -4,10 +4,9 @@
 -->
 # lib/env: the script's environment
 
-Environment variables, `.env` files, which shell is running, the session and the user. Random numbers
-moved to lib/rand: `env.rand` and `env.random` remain as aliases of `rand.rand` and `rand.random` (the
-files set `SHLIBS_ALIAS`, so the alias points straight at `__rand_rand` / `__rand_random` and costs
-nothing extra). The machine itself (OS, architecture, CPUs, host name, distro, vendor) is lib/sys.
+Environment variables, `.env` files, the session and the user. Which shell is running is lib/shell
+(`shell.name`, `shell.version`, `shell.isbash`, `shell.isbash3`, `shell.iszsh`, `shell.isinteractive`, `shell.islogin`). Random numbers
+are in lib/rand. The machine itself (OS, architecture, CPUs, host name, distro, vendor) is lib/sys.
 
 ## Variables
 
@@ -58,29 +57,18 @@ then restores: an unset NAME is unset again, an unexported one is unset and reas
 exported. The saved state lives in variables named by nesting depth (`__ewt_<depth>_...`), so COMMAND may
 call `env.with` itself. Status is COMMAND's.
 
-## Shell and session
+## Session
 
 | function | status 0 / result |
 |---|---|
-| `env.isbash` | `SHLIBS_SHELL` is bash (POSIX mode included) |
-| `env.iszsh` | `SHLIBS_SHELL` is zsh |
-| `env.isbash3` | bash older than 4.3, the versions whose `.bash` files hand over to the default (also /bin/sh on macOS: bash 3.2) |
 | `env.issh` | the POSIX target (`SHLIBS_SHELL_INT` is sh) |
-| `env.shell [OUTVAR]` | `bash` (any version), `zsh` or `sh`: the loader's name for the shell |
-| `env.shellversion [OUTVAR]` | `$BASH_VERSION` or `$ZSH_VERSION`, as the shlibs script recorded it; dash has no version variable, so it stores an empty string and returns 1 |
-| `env.isinteractive` | `i` in `$-` |
-| `env.islogin` | a login shell: bash's `login_shell` when `shopt` exists, zsh's `[[ -o login ]]` (islogin.zsh), or `$0` starting with `-`; dash has no `shopt`, so it uses only `$0` |
 | `env.istty [FD]` | FD (default 1) is a terminal |
 | `env.usecolor [FD]` | colour output: no if `NO_COLOR` is set; yes if `CLICOLOR_FORCE` is set and not 0; no if `TERM` is dumb or unset; else whether FD is a terminal |
 | `env.isci` | `CI` set and not `false`/`0`, or `JENKINS_URL`, `TEAMCITY_VERSION`, `TF_BUILD`, `CODEBUILD_BUILD_ID`, or `BUILD_ID` with `BUILD_NUMBER` |
 | `env.isssh` | `SSH_CONNECTION`, `SSH_CLIENT` or `SSH_TTY` set |
 
-Library code still should not branch on the shell with these: put the difference in a `.bash` / `.zsh` file
-or behind `shlibs.compat` (AGENTS.md). They are for scripts.
-
-`env.isbash3` used to test only `BASH_VERSINFO[0] == 3`, which said no for bash 4.0 to 4.2 although shlibs
-treated them the same; it now tests bash older than 4.3, from `BASH_VERSION`, so the
-default file has no array syntax.
+Library code still should not branch on the shell with these or with the `shell.is*` functions: put the
+difference in a `.bash` / `.zsh` file or behind `shlibs.compat` (AGENTS.md). They are for scripts.
 
 ## User
 
@@ -98,7 +86,6 @@ default file has no array syntax.
 |---|---|---|
 | `isexported` | a child `/bin/sh` is asked for `${NAME+x}` (exact: a child sees only exported variables; one process) | `.bash` (4.4+): `${NAME@a}`, falling back to the default on 4.3; `.zsh`: `${(Pt)NAME}`; no process |
 | `names` | `export -p`, one subshell; a value holding a newline and `export X=` text can add a name. The names are collected in `"$@"`, so printing them (no OUT) needs no array | `.zsh`: `$parameters`, no process; printed with `print -rl` |
-| `islogin` | `$0`, then `shopt -q login_shell` when `shopt` exists (dash uses `$0` only) | `.zsh`: `[[ -o login ]]` |
 | `rand`, `random` | aliases of lib/rand (`SHLIBS_ALIAS`) | — |
 | all others | one file for every shell | — |
 
@@ -112,6 +99,4 @@ import it. Temporaries in the default files use a per-function prefix (`__eg_`, 
 are unset before the result is stored.
 
 Tests: `test/unit/env` (one file per module, each with `test_perf`). The `sh` target runs `/bin/dash`
-against the defaults. `env.islogin` starts a login shell of the kind under test, except under `sh`,
-where dash cannot report one; `env.shellversion` expects status 1 there, and the `env.uid` / `env.isroot`
-perf budgets allow the one `id -u` process dash needs.
+against the defaults. The `env.uid` / `env.isroot` perf budgets allow the one `id -u` process dash needs.

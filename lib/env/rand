@@ -1,7 +1,0 @@
-# Copyright (c) 2026 Andrew Selkirk
-# SPDX-License-Identifier: MIT
-shlibs.import rand.rand
-
-# env.rand [OUTVAR]: moved to lib/rand.  env.rand stays as a second name for rand.rand (SHLIBS_ALIAS
-# makes the loader point the alias at __rand_rand), so it costs nothing extra.  New code: rand.rand.
-SHLIBS_ALIAS=__rand_rand

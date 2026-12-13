@@ -1,0 +1,7 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# shell.isbash   status 0 when the shell is bash (in any mode, POSIX mode included: see env.issh).
+__shell_isbash() {
+    [ "$SHLIBS_SHELL" = bash ]
+}
