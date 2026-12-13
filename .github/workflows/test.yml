@@ -13,7 +13,7 @@ jobs:
   test:
     name: ${{ matrix.shell }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
@@ -121,6 +121,9 @@ jobs:
           echo "::notice title=diagnostics ${{ matrix.shell }} on ${{ matrix.os }}::$(printf '%s\n' "$out" | awk 'BEGIN { ORS = "%0A" } { gsub(/%/, "%25"); gsub(/\r/, "%0D"); print }')"
 
       - name: Run tests
+        # A hung test must end this step, not the whole job, so that the next steps can still say which one.
+        # (A shared macOS runner can sit at a load of 80 on 3 CPUs: the whole run then takes over half an hour.)
+        timeout-minutes: 85
         # -P: shared runners are too noisy for the performance budgets.
         # The heavy tests are left out, as in a normal full run.
         # The runner starts steps with SIGPIPE ignored, and an ignored signal is
@@ -129,13 +132,13 @@ jobs:
         run: |
           set -o pipefail
           perl -e '$SIG{PIPE} = q(DEFAULT); exec @ARGV' -- \
-            test/run.sh -s "${{ matrix.shell }}" -P -x \
+            test/run.sh -s "${{ matrix.shell }}" -P -x -T 1200 \
               -X shlibs.export -X cmd.wget -X cmd.curl 2>&1 | tee "$RUNNER_TEMP/run.out"
 
       - name: Annotate failures
         # Puts the failing tests in a check annotation, so they show on the run
         # page (and through the API) without opening the log.
-        if: failure()
+        if: failure() || cancelled()
         run: |
           if [ -s "$RUNNER_TEMP/run.out" ]; then
             msg=$(LC_ALL=C awk 'NR <= 150 && NF { gsub(/%/, "%25"); gsub(/\r/, "%0D"); printf "%s%%0A", $0 }' "$RUNNER_TEMP/run.out" || true)
@@ -143,10 +146,19 @@ jobs:
           else
             echo "::error title=${{ matrix.shell }} on ${{ matrix.os }}::run.sh printed nothing"
           fi
+          # test files that were started and never finished (a hang or a timeout), from the run's log
+          log=$(ls -t test/logs/*.log 2>/dev/null | head -n 1)
+          if [ -n "$log" ]; then
+            un=$(LC_ALL=C awk '/start job [0-9]+:/ { n = $4; s[n] = $0 } /done +job [0-9]+:/ { n = $4; delete s[n] } END { for (k in s) print s[k] }' "$log" | head -n 20 || true)
+            if [ -n "$un" ]; then
+              un=$(printf '%s\n' "$un" | LC_ALL=C awk '{ gsub(/%/, "%25"); printf "%s%%0A", $0 }')
+              echo "::error title=unfinished test files ${{ matrix.shell }} on ${{ matrix.os }}::$un"
+            fi
+          fi
           true
 
       - name: Upload logs
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
           name: logs-${{ matrix.shell }}-${{ matrix.os }}
