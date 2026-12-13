@@ -30,10 +30,11 @@ except locale.Error:
 e = os.environ["TF_EPOCH"]
 t = int(e) if e else time.time()
 if os.environ["TF_UTC"] == "1":
-    # strftime takes %z and %Z from the local zone even for gmtime fields: make UTC the zone, as date -u does
+    # strftime takes %z and %Z from the struct, and glibc names the zone of gmtime() GMT: make UTC the local zone
+    # and use localtime(), whose fields are the same and whose zone is UTC, as date -u says
     os.environ["TZ"] = "UTC"
     time.tzset()
-st = time.gmtime(t) if os.environ["TF_UTC"] == "1" else time.localtime(t)
+st = time.localtime(t)
 sys.stdout.write(time.strftime(os.environ["TF_FMT"], st))
 ' 2>/dev/null); then
         shell.retvar "$__ep3f_o" "$__ep3f_v"
