@@ -13,7 +13,7 @@ jobs:
   test:
     name: ${{ matrix.shell }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
@@ -122,7 +122,8 @@ jobs:
 
       - name: Run tests
         # A hung test must end this step, not the whole job, so that the next steps can still say which one.
-        timeout-minutes: 35
+        # (A shared macOS runner can sit at a load of 80 on 3 CPUs: the whole run then takes over half an hour.)
+        timeout-minutes: 85
         # -P: shared runners are too noisy for the performance budgets.
         # The heavy tests are left out, as in a normal full run.
         # The runner starts steps with SIGPIPE ignored, and an ignored signal is
@@ -131,7 +132,7 @@ jobs:
         run: |
           set -o pipefail
           perl -e '$SIG{PIPE} = q(DEFAULT); exec @ARGV' -- \
-            test/run.sh -s "${{ matrix.shell }}" -P -x \
+            test/run.sh -s "${{ matrix.shell }}" -P -x -T 1200 \
               -X shlibs.export -X cmd.wget -X cmd.curl 2>&1 | tee "$RUNNER_TEMP/run.out"
 
       - name: Annotate failures
