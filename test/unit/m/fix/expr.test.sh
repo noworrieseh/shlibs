@@ -4,10 +4,16 @@
 . "$TEST_ROOT/test/unit/m/_helpers.sh"
 
 test_examples() {
-    m.fix.expr rotr u32 x 7 r; assert_eq '((((x) << 25) & 4294967295) | (((x) & 4294967295) >> 7))' "$r"
+    if [ "$TEST_SHELL" = ksh ]; then
+        # ksh93 (lib/m/fix/_expr.ksh): a 32-bit left shift cuts its operand first, and 64 bits have none
+        m.fix.expr rotr u32 x 7 r; assert_eq '((((x) & 127) << 25) | (((x) & 4294967295) >> 7))' "$r"
+        assert_rc 2 'm.fix.expr xor u64 a 5 r'
+    else
+        m.fix.expr rotr u32 x 7 r; assert_eq '((((x) << 25) & 4294967295) | (((x) & 4294967295) >> 7))' "$r"
+        m.fix.expr xor u64 a 5 r; assert_eq '((a) ^ (5))' "$r"
+    fi
     m.fix.expr add_wrap u8 a b r; assert_eq '(((a) + (b)) & 255)' "$r"
     m.fix.expr add_wrap i8 a b r; assert_eq '(((((a) + (b)) & 255) ^ 128) - 128)' "$r"
-    m.fix.expr xor u64 a 5 r; assert_eq '((a) ^ (5))' "$r"
     local x=123456789
     m.fix.expr rotr u32 x 7 r; assert_eq 705607578 "$(( $r ))"
     m.fix.expr rotr u32 x n r; local n=7; assert_eq 705607578 "$(( $r ))" "a count held in a name"
@@ -46,5 +52,8 @@ test_errors() {
 }
 
 test_perf() {
-    assert_perf 1000 200 'm.fix.expr rotr u64 x 13 r'
+    case $TEST_SHELL in
+        ksh) assert_perf 1000 200 'm.fix.expr rotr u32 x 13 r' ;;
+        *) assert_perf 1000 200 'm.fix.expr rotr u64 x 13 r' ;;
+    esac
 }

@@ -14,7 +14,7 @@ __m_int_gcd() {
     case ${1#-}:${2#-} in
         *[!0123456789:]*|*:*:*|:*|*:|0?*|*:0?*) ;;
         *)
-            if [ ${#1} -le 18 ] && [ ${#2} -le 18 ]; then
+            if [ ${#1} -le $__M_D ] && [ ${#2} -le $__M_D ]; then
                 __m_x=${1#-} __m_y=${2#-}; while [ "$__m_y" -ne 0 ]; do __m_r=$((__m_x % __m_y)) __m_x=$__m_y __m_y=$__m_r; done; __m_r=$__m_x
                 shell.retvar "$3" "$__m_r"
                 return
@@ -34,7 +34,7 @@ __m_int_gcd() {
 __m_int_gcdnat() {
     local __mign_a=$1 __mign_b=$2 __mign_q __mign_r
     while [ "$__mign_b" != 0 ]; do
-        if [ ${#__mign_a} -le 18 ] && [ ${#__mign_b} -le 18 ]; then
+        if [ ${#__mign_a} -le $__M_D ] && [ ${#__mign_b} -le $__M_D ]; then
             while [ "$__mign_b" -ne 0 ]; do
                 __mign_r=$((__mign_a % __mign_b)); __mign_a=$__mign_b; __mign_b=$__mign_r
             done

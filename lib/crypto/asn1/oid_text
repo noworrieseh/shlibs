@@ -4,7 +4,7 @@
 # Portable default, run by dash (bash runs oid_text.bash, zsh oid_text.zsh): the byte array is a
 # data.array.* proxy; read it in place.  OUTVAR is assigned only once the whole OID has been decoded,
 # so a failure leaves it unchanged.
-shlibs.import data.array.get
+shlibs.import data.array.get crypto.util
 
 # crypto.asn1.oid_text ARRAY OFF LEN OUTVAR   the contents of a DER OBJECT IDENTIFIER (LEN bytes at
 # offset OFF of the byte array ARRAY, as crypto.asn1.der_read gives them) in dotted form, such as
@@ -18,7 +18,7 @@ __crypto_asn1_oid_text() { # ARRAY OFF LEN OUT
   case $3 in ''|*[!0-9]*) return 2 ;; esac
   local __ot_name=$1 __ot_pos=$2 __ot_end=$(($2 + $3)) __ot_len=$3
   local __ot_n __ot_v __ot_num __ot_s= __ot_tmp
-  eval "__ot_n=\${${__ot_name}__a_n:-}"
+  __crypto_na_len "$__ot_name" __ot_n
   [ -n "$__ot_n" ] || return 1
   [ "$__ot_len" -gt 0 ] && [ "$__ot_end" -le "$__ot_n" ] || return 1
   while [ "$__ot_pos" -lt "$__ot_end" ]; do

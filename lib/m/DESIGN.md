@@ -172,8 +172,11 @@ lib/m/
                 m.i8 ... m.u64 and m.f16 ... m.f64 names (Names, below)
 ```
 
-There is one shell variant: `lib/m/fix/_fix.sh` sources the default and overrides `__m_fix_minword`
-for dash's arithmetic (below). Everything else is the portable default, measured in all four shells:
+For dash there is one shell variant: `lib/m/fix/_fix.sh` sources the default and overrides
+`__m_fix_minword` (below). ksh93 has more, because its arithmetic is exact only below 2^53 ("ksh93:
+53-bit arithmetic", below): `_nat.ksh`, `_dec.ksh`, and in fix/ `_fix.ksh`, `_arith.ksh`, `_bits.ksh`,
+`_expr.ksh`, `_fast.ksh`, `toword.ksh`, `fromword.ksh`, `tohex.ksh`, and in float/ `_flt.ksh`,
+`_arith.ksh`, `_out.ksh`, `cmp.ksh`. Everything else is the portable default, measured in all four shells:
 515 `m` tests pass in each, including the performance tests, and dash's times stay inside the same
 budgets (for example `m.fix.add i8 100 27 r` 44 us, `m.fix.add_fast u32 4294967295 1 r` 6 us,
 `m.float.add f64 0x3fb999999999999a 0x3fc999999999999a r` 651 us, `m.int.powmod 4 13 497` 195 us).
@@ -285,6 +288,43 @@ never with `[ "$a" -lt 0 ]`.
   63))`. Division is Hacker's Delight's `divlu` step: halve, divide, double, correct once.
 - **Bit operations.** popcount is the SWAR sum: three masks and one multiply, `>> 56`. A logical
   shift right is the arithmetic one masked with `(1 << (64 - n)) - 1`, and clz is a binary search.
+
+### ksh93: 53-bit arithmetic
+
+ksh93 does its arithmetic in long double, which on arm64 (Apple silicon) is a plain double: integers
+are exact only up to 2^53, and a shift, product or sum beyond that is rounded (`(1 << 62) + 1` loses
+the 1; `typeset -li` does not help). Its x86_64 long double holds 64 bits, but lib/m does not count on
+it. The ksh variants keep every intermediate below 2^53, and everything else stays the default's:
+
+- **Decimals and integers.** The fast paths that do one `$(( ))` on up to 18 digits take up to 15 in
+  ksh93: `__M_D` (`_dec`: 18, `_dec.ksh`: 15) is the limit every such test uses. `_nat.ksh` works in
+  6-digit chunks (a chunk times a chunk plus a carry stays below 2^53) where the default uses 9.
+- **m.fix values.** Inside m.fix a value is the type's value as decimal text; 64-bit arithmetic is
+  worked out exactly with m._nat (one `$(( ))` while every number has at most 15 digits) and then
+  fitted to the type (checked, modulo 2^64, or saturated), and bit operations work on two 32-bit
+  halves (`__m_fix_halves`, `__m_fix_unhalves`: the 10^15 and 10^6 splits in `_fix.ksh` keep those
+  conversions to a few `$(( ))`). A word has the same text as in bash, except that -2^63 is the
+  plain `-9223372036854775808`: ksh93 never reads a 64-bit word in arithmetic.
+- **Expressions.** `m.fix.expr` and the cached templates of the bit operations and `_fast` variants
+  have no exact form for 64 bits in ksh93: status 2 for i64 and u64, and the `_fast` variants send
+  those to the checked operations. For 32 bits a product is split into 16-bit pieces and a left
+  shift or rotation masks off the bits that leave first, so no step reaches 2^53.
+- **m.float.** Every significand is below 2^53, but an f64 operation's exact result is not: the
+  four cores (`__m_flt_addm`, `__m_flt_mulm`, `__m_flt_divm`, `__m_flt_sqrtm`, split out of
+  `__m_flt_arith` for this) compute it with m._nat in `float/_arith.ksh`, and `__m_flt_round` in
+  `float/_flt.ksh` takes a significand of any length as decimal text: it divides off all but 59 to 63
+  bits (the remainder a sticky bit), rounds from the two 32-bit halves, and lets the default carry
+  and check the range. f16, bf16 and f32 keep the default's arithmetic. The f64 key of `m.float.cmp`
+  is a string that sorts like the value, and `2M + 1` for shortest output goes through m._nat.
+- **Division by a negative number.** ksh93u+ (arm64) reports any division by a negative divisor as
+  "divide by zero" (`$(( -8 / -9 ))`, also with a variable); `%` works. m.int.div and m.int.fdiv
+  divide by the magnitude (`(b) < 0 ? -((a) / -(b)) : (a) / (b)`, lazy in every shell), and m.fix
+  divides magnitudes and sets the sign.
+
+A `.ksh` file that keeps part of the default copies the default's function under a `_base` name first
+(`__m_fix_base`, `_fix.ksh`, as `lib/shlibs/printf.ksh` does; it also copies the body ksh93's
+emulated `local` splits off), then replaces it with a function that calls the copy for the cases it
+leaves alone.
 
 ### Speed for crypto: expressions, not calls
 
@@ -528,8 +568,10 @@ for the lib/math and data.float bugs above. The vectors come from independent Py
 `decimal.Decimal` and `fractions.Fraction` for decimals and integers, Python integers for m.fix,
 and an exact-rational IEEE 754 rounding model for m.float. They are regenerated with `python3
 test/support/m/gen_vectors.py`, and nothing in lib/ uses Python. The sh run reads the same vectors;
-`m_vectors` maps the bash/zsh -2^63 text to dash's number form, and the m.fix helpers check that each
-word still reads back as the right bits.
+`m_vectors` maps the bash/zsh -2^63 text to dash's number form (and ksh93's plain text), and the
+m.fix helpers check that each word still reads back as the right bits. In ksh93 the expression
+vectors for i64 and u64 check status 2 instead, and the word tests do not read a 64-bit word in
+arithmetic.
 
 Before the vectors were cut down to their present size, larger runs passed in all four shells:
 2468 m._nat cases, 4481 decimal, 19556 m.fix, 1500 m.int and 5126 m.float.

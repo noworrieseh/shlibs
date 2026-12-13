@@ -40,5 +40,6 @@ test_perf() {
     # and a compiled expression), so sh gets its own budget.
     local budget=1000000
     [ "$TEST_SHELL" = sh ] && budget=10000000
+    [ "$TEST_SHELL" = ksh ] && budget=5000000     # 20-bit limbs (sig/_common.ksh): about 1.6 s
     assert_perf "$budget" 1 'crypto.sig.rsa_pss N E SIG DG'
 }

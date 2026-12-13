@@ -1,0 +1,44 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# data.bytes._word: the bytes of a 64-bit word, for pack, unpack and fromwords (internals; every shell)
+#
+# __data_bytes_wtob WORD SIZE BIG OUT   the SIZE (1 to 8) low bytes of WORD (an integer, or a word of
+#                                       m.fix.toword, read as a bare name in arithmetic) as
+#                                       " b1 b2 ...", the most significant first when BIG is 1
+# __data_bytes_btow SIZE BIG OUT B...   the SIZE bytes B... (the most significant first when BIG is
+#                                       1) as one number: for SIZE 8 the signed word with those bits
+#
+# ksh93 (_word.ksh) cannot shift a 64-bit word exactly and goes through m.fix.tohex and m.fix.toword.
+__data_bytes_wtob() {
+    local __dbwt_v=$1 __dbwt_s __dbwt_r=
+    if [ "$3" = 1 ]; then
+        __dbwt_s=$((8 * ($2 - 1)))
+        while [ "$__dbwt_s" -ge 0 ]; do
+            __dbwt_r="$__dbwt_r $(( (__dbwt_v >> __dbwt_s) & 255 ))"
+            __dbwt_s=$((__dbwt_s - 8))
+        done
+    else
+        __dbwt_s=0
+        while [ "$__dbwt_s" -lt $((8 * $2)) ]; do
+            __dbwt_r="$__dbwt_r $(( (__dbwt_v >> __dbwt_s) & 255 ))"
+            __dbwt_s=$((__dbwt_s + 8))
+        done
+    fi
+    eval "$4=\$__dbwt_r"
+}
+
+__data_bytes_btow() {
+    local __dbbw_n=$1 __dbbw_b=$2 __dbbw_o=$3 __dbbw_v=0 __dbbw_k=0
+    shift 3
+    while [ "$__dbbw_k" -lt "$__dbbw_n" ]; do
+        if [ "$__dbbw_b" = 1 ]; then
+            __dbbw_v=$(( (__dbbw_v << 8) | $1 ))
+        else
+            __dbbw_v=$(( __dbbw_v | ($1 << (8 * __dbbw_k)) ))
+        fi
+        shift
+        __dbbw_k=$((__dbbw_k + 1))
+    done
+    eval "$__dbbw_o=\$__dbbw_v"
+}

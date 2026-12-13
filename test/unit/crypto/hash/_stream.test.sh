@@ -64,7 +64,7 @@ test_other_hash_state_refused() {
 # functions they call: the hashes, and the generators they run on first use, must not depend on them.
 # (sh_word_split once emptied every digest, and RSA-PSS's MGF1 never ended.)
 test_caller_options() {
-    skip_on "bash bash3 sh" "zsh's options" && return 0
+    skip_on "bash bash3 sh ksh" "zsh's options" && return 0
     data.array.local A O
     h 616263 A
     eval 'opts() { setopt localoptions ksharrays shwordsplit cprecedences typesetsilent bashrematch noequals; "$@"; }'
@@ -105,7 +105,7 @@ test_perf() {
         bash)  _u=500  _f=10000 ;;           # 0.11 ms / 2.3 ms
         bash3) _u=500  _f=15000 ;;           # 0.11 ms / 3.4 ms
         zsh)   _u=400  _f=5000 ;;            # 0.09 ms / 1.1 ms
-        sh)    _u=1500 _f=16000 ;;           # 0.29 ms / 3.9 ms
+        sh|ksh)    _u=1500 _f=16000 ;;           # 0.29 ms / 3.9 ms
     esac
     assert_perf "$_u" 20 '__crypto_hash_sha256_update st E' "an update with no bytes"
     assert_perf "$_f" 5 'crypto.hash.sha256.init s2; __crypto_hash_sha256_final s2 O' "init and final of an empty message"

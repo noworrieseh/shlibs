@@ -10,19 +10,26 @@ shlibs.import shell.retvar
 # dash has no arrays, no comma operator in arithmetic and no arithmetic assignment commands, so the
 # big-integer code of _common.bash is built differently here:
 #
-# - limb arrays are data.array.* proxies (NAME__a_n, NAME__a_0 ...);
+# - limb arrays are data.array.* proxies (NAME__a_n, NAME__a_0 ...), read through crypto.util's
+#   __crypto_na_len and ${NAME$__CRYPTO_AE$I$__CRYPTO_AZ}, which ksh93 maps to its native arrays;
 # - the generated Montgomery formulas are emitted as shell *statements* ("_u=$((...));_c=$((...));")
 #   rather than comma expressions, and run with one eval per field operation;
 # - limbs that a formula works on are ordinary locals (prefixed by the formula's variable prefix).
 #
-# All numbers are little-endian limbs.  26 bits in the array-format helpers (bn_*, the RSA path);
-# 29 bits in the generated-expression helpers (ff_*, the ECDSA path and the RSA exponentiation).
+# All numbers are little-endian limbs: __CRYPTO_SIG_BB (26) bits on the RSA path (bn_*),
+# __CRYPTO_SIG_EB (29) on the curves.
 
 shlibs.import crypto.util str.replaceall data.array.clear data.array.fill data.array.length data.array.slice \
   data.array.append data.array.set data.array.unshift data.array.remove_at
 
 __CRYPTO_SIG_RADIX=67108864
 __CRYPTO_SIG_MASK=67108863
+
+# The limb widths: __CRYPTO_SIG_BB bits for the RSA path, __CRYPTO_SIG_EB for the curves, with
+# __CRYPTO_SIG_EN32 and __CRYPTO_SIG_EN48 limbs for P-256 and P-384.  A Montgomery step sums 2N
+# products of two limbs, which must stay inside the shell's exact integers: ksh93 (_common.ksh), whose
+# are 53 bits, uses narrower limbs and more of them.
+__CRYPTO_SIG_BB=26 __CRYPTO_SIG_EB=29 __CRYPTO_SIG_EN32=10 __CRYPTO_SIG_EN48=14
 
 # __crypto_sig_sh_compile EXPR OUTVAR   an expression list as emitted by the generators (comma
 # separated assignments, possibly with +=, &= or >>=) as eval-able shell statements.  Called when a
@@ -42,9 +49,9 @@ __crypto_sig_sh_compile() {
       *'<<') __csc_lhs=${__csc_lhs%<<}; __csc_op='<<' ;;
       *'+') __csc_lhs=${__csc_lhs%+}; __csc_op=+ ;;
       *'-') __csc_lhs=${__csc_lhs%-}; __csc_op=- ;;
-      *'&') __csc_lhs=${__csc_lhs%&}; __csc_op='&' ;;
-      *'|') __csc_lhs=${__csc_lhs%|}; __csc_op='|' ;;
-      *'^') __csc_lhs=${__csc_lhs%^}; __csc_op='^' ;;
+      *'&') __csc_lhs=${__csc_lhs%'&'}; __csc_op='&' ;;
+      *'|') __csc_lhs=${__csc_lhs%'|'}; __csc_op='|' ;;
+      *'^') __csc_lhs=${__csc_lhs%'^'}; __csc_op='^' ;;
       *'*') __csc_lhs=${__csc_lhs%\*}; __csc_op='*' ;;
       *'/') __csc_lhs=${__csc_lhs%/}; __csc_op='/' ;;
     esac
@@ -61,7 +68,7 @@ __crypto_sig_sh_compile() {
 __crypto_sig_sh_list() {
   local __csl_name=$1 __csl_n=$2 __csl_i=0 __csl_v __csl_s=
   while [ "$__csl_i" -lt "$__csl_n" ]; do
-    eval "__csl_v=\${${__csl_name}__a_$__csl_i:-0}"
+    eval "__csl_v=\${$__csl_name$__CRYPTO_AE$__csl_i$__CRYPTO_AZ:-0}"
     __csl_s="${__csl_s:+$__csl_s }$__csl_v"
     __csl_i=$((__csl_i + 1))
   done
@@ -93,11 +100,31 @@ __crypto_sig_sh_scalar_list() {
   shell.retvar "$3" "$__csl_s"
 }
 
+# __crypto_sig_ff_sparse OUT N B TERM...   OUT (an array) = N signed B-bit digits that sum to the sum
+# of the TERMs, each [-]E for (-)2^E: a prime such as 2^256 - 2^224 + 2^192 + 2^96 - 1 is a few digits.
+__crypto_sig_ff_sparse() {
+  local __cfs_o=$1 __cfs_n=$2 __cfs_b=$3 __cfs_e __cfs_s __cfs_i=0 __cfs_v __cfs_l=
+  shift 3
+  while [ "$__cfs_i" -lt "$__cfs_n" ]; do eval "__cfs_d$__cfs_i=0"; __cfs_i=$((__cfs_i + 1)); done
+  for __cfs_e do
+    case $__cfs_e in -*) __cfs_s=-1 __cfs_e=${__cfs_e#-} ;; *) __cfs_s=1 ;; esac
+    __cfs_i=$((__cfs_e / __cfs_b))
+    eval "__cfs_d$__cfs_i=\$((__cfs_d$__cfs_i + __cfs_s * (1 << (__cfs_e % __cfs_b))))"
+  done
+  __cfs_i=0
+  while [ "$__cfs_i" -lt "$__cfs_n" ]; do
+    eval "__cfs_v=\$__cfs_d$__cfs_i; unset __cfs_d$__cfs_i"
+    __cfs_l="$__cfs_l $__cfs_v"
+    __cfs_i=$((__cfs_i + 1))
+  done
+  data.array.fill "$__cfs_o" $__cfs_l
+}
+
 # ---------------------------------------------------------------------------
 # Byte and limb conversions
 # ---------------------------------------------------------------------------
 
-__crypto_sig_bn_from_bytes() { __crypto_sig_ff_from_bytes "$1" 26 "$3" "$2"; }
+__crypto_sig_bn_from_bytes() { __crypto_sig_ff_from_bytes "$1" "$__CRYPTO_SIG_BB" "$3" "$2"; }
 
 # __crypto_sig_ff_from_bytes BYTES B N OUT   big-endian bytes -> N limbs of B bits; status 1 if the
 # number does not fit.
@@ -107,11 +134,11 @@ __crypto_sig_ff_from_bytes() {
   local __ffb_name=$1 __ffb_b=$2 __ffb_n=$3 __ffb_out=$4
   local __ffb_total __ffb_i __ffb_j=0 __ffb_acc=0 __ffb_bits=0 __ffb_v
   local __ffb_mask=$(( (1 << $2) - 1 ))
-  eval "__ffb_total=\${${__ffb_name}__a_n:-0}"
+  __crypto_na_len "$__ffb_name" __ffb_total
   [ -n "$__ffb_total" ] || __ffb_total=0
   __ffb_i=$((__ffb_total - 1))
   while [ "$__ffb_i" -ge 0 ]; do
-    eval "__ffb_v=\${${__ffb_name}__a_$__ffb_i}"
+    eval "__ffb_v=\${$__ffb_name$__CRYPTO_AE$__ffb_i$__CRYPTO_AZ}"
     __ffb_acc=$((__ffb_acc | __ffb_v << __ffb_bits))
     __ffb_bits=$((__ffb_bits + 8))
     if [ "$__ffb_bits" -ge "$__ffb_b" ]; then
@@ -159,7 +186,7 @@ __crypto_sig_ff_to_bytes() {
   __ftb_i=$((__ftb_width - 1))
   while [ "$__ftb_i" -ge 0 ]; do
     if [ "$__ftb_bits" -lt 8 ] && [ "$__ftb_j" -lt "$__ftb_total" ]; then
-      eval "__ftb_v=\${${__ftb_name}__a_$__ftb_j:-0}"
+      eval "__ftb_v=\${$__ftb_name$__CRYPTO_AE$__ftb_j$__CRYPTO_AZ:-0}"
       __ftb_acc=$((__ftb_acc | __ftb_v << __ftb_bits))
       __ftb_bits=$((__ftb_bits + __ftb_b))
       __ftb_j=$((__ftb_j + 1))
@@ -176,7 +203,7 @@ __crypto_sig_ff_to_bytes() {
 __crypto_sig_ff_load() {
   local __ffl_name=$2 __ffl_n=$3 __ffl_i=0 __ffl_v
   while [ "$__ffl_i" -lt "$__ffl_n" ]; do
-    eval "__ffl_v=\${${__ffl_name}__a_$__ffl_i:-0}"
+    eval "__ffl_v=\${$__ffl_name$__CRYPTO_AE$__ffl_i$__CRYPTO_AZ:-0}"
     eval "$1$__ffl_i=\$__ffl_v"
     __ffl_i=$((__ffl_i + 1))
   done
@@ -201,7 +228,7 @@ __crypto_sig_ff_less() {
   data.array.length "$__ffl_a" __ffl_i || return 2
   __ffl_i=$((__ffl_i - 1))
   while [ "$__ffl_i" -ge 0 ]; do
-    eval "__ffl_av=\${${__ffl_a}__a_$__ffl_i:-0} __ffl_bv=\${${__ffl_b}__a_$__ffl_i:-0}"
+    eval "__ffl_av=\${$__ffl_a$__CRYPTO_AE$__ffl_i$__CRYPTO_AZ:-0} __ffl_bv=\${$__ffl_b$__CRYPTO_AE$__ffl_i$__CRYPTO_AZ:-0}"
     [ "$__ffl_av" -lt "$__ffl_bv" ] && return 0
     [ "$__ffl_av" -gt "$__ffl_bv" ] && return 1
     __ffl_i=$((__ffl_i - 1))
@@ -220,10 +247,11 @@ __crypto_sig_ff_gen() {
   local __cfg_mask=$(( (1 << $3) - 1 )) __cfg_m0=0 __cfg_x=1 __cfg_n0 __cfg_k __cfg_i __cfg_j
   local __cfg_lo __cfg_hi __cfg_mj __cfg_red __cfg_s __cfg_e __cfg_instr
   local __cfg_mulx= __cfg_sqrx= __cfg_final __cfg_dst
-  eval "__cfg_m0=\${${__cfg_mod}__a_0:-0}"
+  eval "__cfg_m0=\${$__cfg_mod${__CRYPTO_AE}0$__CRYPTO_AZ:-0}"
   __cfg_k=0
   while [ "$__cfg_k" -lt 6 ]; do
-    __cfg_x=$(( __cfg_x * (2 - __cfg_m0 * __cfg_x) & __cfg_mask ))
+    # x * (2 - m0 * x) mod 2^B, each product cut to B bits first (exact below 2^53, for ksh93)
+    __cfg_x=$(( (__cfg_x * ((2 - ((__cfg_m0 * __cfg_x) & __cfg_mask)) & __cfg_mask)) & __cfg_mask ))
     __cfg_k=$((__cfg_k + 1))
   done
   __cfg_n0=$(( (__cfg_mask + 1 - __cfg_x) & __cfg_mask ))
@@ -234,7 +262,7 @@ __crypto_sig_ff_gen() {
     __cfg_red=
     __cfg_j=$__cfg_lo
     while [ "$__cfg_j" -le "$__cfg_hi" ]; do
-      eval "__cfg_mj=\${${__cfg_mod}__a_$__cfg_j:-0}"
+      eval "__cfg_mj=\${$__cfg_mod$__CRYPTO_AE$__cfg_j$__CRYPTO_AZ:-0}"
       [ "$__cfg_mj" -eq 0 ] || __cfg_red="$__cfg_red+_q$((__cfg_k - __cfg_j))*$__cfg_mj"
       __cfg_j=$((__cfg_j + 1))
     done
@@ -295,7 +323,7 @@ __crypto_sig_ff_lin() {
     __cfl_expr_i=$__cfl_expr
     str.replaceall __cfl_expr_i '#' "$__cfl_i" || :
     __cfl_s="_t$__cfl_i=$__cfl_expr_i"
-    eval "__cfl_m=\${${__cfl_mod}__a_$__cfl_i:-0}"
+    eval "__cfl_m=\${$__cfl_mod$__CRYPTO_AE$__cfl_i$__CRYPTO_AZ:-0}"
     __cfl_v=$(( $__cfl_k * __cfl_m ))
     [ "$__cfl_v" -eq 0 ] || __cfl_s="$__cfl_s+$__cfl_v"
     __cfl_instr="$__cfl_instr$__cfl_s,"
@@ -324,12 +352,12 @@ __crypto_sig_ff_zt() {
   local __cfz_mod=$3 __cfz_n=$4 __cfz_i __cfz_m __cfz_a= __cfz_b=
   __cfz_i=0
   while [ "$__cfz_i" -lt "$__cfz_n" ]; do
-    eval "__cfz_m=\${${__cfz_mod}__a_$__cfz_i:-0}"
-    __cfz_a="$__cfz_a|$7$__cfz_i"
-    __cfz_b="$__cfz_b&&$7$__cfz_i==$__cfz_m"
+    eval "__cfz_m=\${$__cfz_mod$__CRYPTO_AE$__cfz_i$__CRYPTO_AZ:-0}"
+    __cfz_a="${__cfz_a:+$__cfz_a|}$7$__cfz_i"
+    __cfz_b="${__cfz_b:+$__cfz_b&&}$7$__cfz_i==$__cfz_m"
     __cfz_i=$((__cfz_i + 1))
   done
-  __cfz_e="$__cfz_e""_zt=\$(( (${__cfz_a#|})==0 || (${__cfz_b#&&}) ));"
+  __cfz_e="$__cfz_e""_zt=\$(( ($__cfz_a)==0 || ($__cfz_b) ));"
   shell.retvar "$1" "$__cfz_e"
 }
 
@@ -345,7 +373,7 @@ __crypto_sig_ff_r2() {
   eval "$__r2_decl"
   __r2_i=0
   while [ "$__r2_i" -lt "$__r2_n" ]; do
-    eval "__r2_v=\${${__r2_mod}__a_$__r2_i:-0}"
+    eval "__r2_v=\${$__r2_mod$__CRYPTO_AE$__r2_i$__CRYPTO_AZ:-0}"
     eval "__r2_mm$__r2_i=\$__r2_v"
     __r2_i=$((__r2_i + 1))
   done
@@ -426,7 +454,7 @@ __crypto_sig_ff_r2() {
 }
 
 # ---------------------------------------------------------------------------
-# RSA public operation with the generated arithmetic (26-bit limbs)
+# RSA public operation with the generated arithmetic (__CRYPTO_SIG_BB-bit limbs)
 # ---------------------------------------------------------------------------
 
 __crypto_sig_bn_compare() { # A B OUT
@@ -436,8 +464,8 @@ __crypto_sig_bn_compare() { # A B OUT
   if [ "$__bc_na" -gt "$__bc_nb" ]; then __bc_i=$__bc_na; else __bc_i=$__bc_nb; fi
   __bc_i=$((__bc_i - 1))
   while [ "$__bc_i" -ge 0 ] && [ "$__bc_cmp" -eq 0 ]; do
-    if [ "$__bc_i" -lt "$__bc_na" ]; then eval "__bc_av=\${${__bc_a}__a_$__bc_i:-0}"; else __bc_av=0; fi
-    if [ "$__bc_i" -lt "$__bc_nb" ]; then eval "__bc_bv=\${${__bc_b}__a_$__bc_i:-0}"; else __bc_bv=0; fi
+    if [ "$__bc_i" -lt "$__bc_na" ]; then eval "__bc_av=\${$__bc_a$__CRYPTO_AE$__bc_i$__CRYPTO_AZ:-0}"; else __bc_av=0; fi
+    if [ "$__bc_i" -lt "$__bc_nb" ]; then eval "__bc_bv=\${$__bc_b$__CRYPTO_AE$__bc_i$__CRYPTO_AZ:-0}"; else __bc_bv=0; fi
     if [ "$__bc_av" -gt "$__bc_bv" ]; then __bc_cmp=1
     elif [ "$__bc_av" -lt "$__bc_bv" ]; then __bc_cmp=-1; fi
     __bc_i=$((__bc_i - 1))
@@ -445,41 +473,41 @@ __crypto_sig_bn_compare() { # A B OUT
   shell.retvar "$__bc_out" "$__bc_cmp"
 }
 
-__crypto_sig_bn_pow_public() { # BASE EXP_BYTES MOD OUT_BYTES   (BASE, MOD: 26-bit limbs; MOD odd)
+__crypto_sig_bn_pow_public() { # BASE EXP_BYTES MOD OUT_BYTES   (BASE, MOD: __CRYPTO_SIG_BB-bit limbs; MOD odd)
   data.array.local __bp_m_arr __bp_one __bp_res
   local __bp_base=$1 __bp_exp=$2 __bp_mod=$3 __bp_out=$4
   local __bp_count __bp_n __bp_i __bp_bit __bp_l=0 __bp_v __bp_on=0 __bp_cmp
   local __bp_sq= __bp_ml= __bp_list
   data.array.length "$__bp_mod" __bp_count || return 2
   [ "$__bp_count" -gt 0 ] || return 1
-  eval "__bp_v=\${${__bp_mod}__a_0:-0}"
+  eval "__bp_v=\${$__bp_mod${__CRYPTO_AE}0$__CRYPTO_AZ:-0}"
   [ $((__bp_v & 1)) -eq 1 ] || return 1
   __crypto_sig_bn_compare "$__bp_base" "$__bp_mod" __bp_cmp || return 2
   [ "$__bp_cmp" -lt 0 ] || return 1
   __bp_i=$((__bp_count - 1))
   while [ "$__bp_i" -ge 0 ]; do
-    eval "__bp_v=\${${__bp_mod}__a_$__bp_i:-0}"
+    eval "__bp_v=\${$__bp_mod$__CRYPTO_AE$__bp_i$__CRYPTO_AZ:-0}"
     if [ "$__bp_v" -ne 0 ]; then
-      __bp_l=$((__bp_i * 26))
+      __bp_l=$((__bp_i * __CRYPTO_SIG_BB))
       while [ "$__bp_v" -ne 0 ]; do __bp_l=$((__bp_l + 1)); __bp_v=$((__bp_v >> 1)); done
       break
     fi
     __bp_i=$((__bp_i - 1))
   done
   [ "$__bp_l" -gt 1 ] || return 1
-  __bp_n=$(( (__bp_l + 2 + 25) / 26 ))
+  __bp_n=$(( (__bp_l + 1 + __CRYPTO_SIG_BB) / __CRYPTO_SIG_BB ))
   data.array.clear __bp_m_arr
   __bp_i=0
   while [ "$__bp_i" -lt "$__bp_n" ]; do
-    eval "__bp_v=\${${__bp_mod}__a_$__bp_i:-0}"
+    eval "__bp_v=\${$__bp_mod$__CRYPTO_AE$__bp_i$__CRYPTO_AZ:-0}"
     data.array.append __bp_m_arr "$__bp_v" || return 2
     __bp_i=$((__bp_i + 1))
   done
   __crypto_sig_sh_declnames "_ra _rb _t _q" "$__bp_n" __bp_decl || return 2
   eval "$__bp_decl"
   local _u=0 _c=0
-  __crypto_sig_ff_gen __bp_m_arr "$__bp_n" 26 __bp_ml __bp_sq _ra _rb _ra || return 2
-  __crypto_sig_ff_r2 __bp_m_arr "$__bp_n" 26 __bp_sq __bp_ml _ra _rb __bp_rm || return 1
+  __crypto_sig_ff_gen __bp_m_arr "$__bp_n" "$__CRYPTO_SIG_BB" __bp_ml __bp_sq _ra _rb _ra || return 2
+  __crypto_sig_ff_r2 __bp_m_arr "$__bp_n" "$__CRYPTO_SIG_BB" __bp_sq __bp_ml _ra _rb __bp_rm || return 1
   __crypto_sig_ff_load _rb "$__bp_base" "$__bp_n" || return 2
   eval "$__bp_ml"
   __crypto_sig_ff_store _ra "$__bp_n" __bp_res || return 2
@@ -488,7 +516,7 @@ __crypto_sig_bn_pow_public() { # BASE EXP_BYTES MOD OUT_BYTES   (BASE, MOD: 26-b
   data.array.length "$__bp_exp" __bp_total || return 2
   __bp_i=0
   while [ "$__bp_i" -lt "$__bp_total" ]; do
-    eval "__bp_v=\${${__bp_exp}__a_$__bp_i:-0}"
+    eval "__bp_v=\${$__bp_exp$__CRYPTO_AE$__bp_i$__CRYPTO_AZ:-0}"
     __bp_bit=7
     while [ "$__bp_bit" -ge 0 ]; do
       [ "$__bp_on" -eq 0 ] || eval "$__bp_sq"
@@ -519,7 +547,7 @@ __crypto_sig_bn_pow_public() { # BASE EXP_BYTES MOD OUT_BYTES   (BASE, MOD: 26-b
       __bp_i=$((__bp_i + 1))
     done
   fi
-  __crypto_sig_ff_to_bytes __bp_res 26 "$(( (__bp_count * 26 + 7) / 8 ))" "$__bp_out"
+  __crypto_sig_ff_to_bytes __bp_res "$__CRYPTO_SIG_BB" "$(( (__bp_count * __CRYPTO_SIG_BB + 7) / 8 ))" "$__bp_out"
 }
 
 __crypto_sig_rsa_public_op() { # N E SIGNATURE_BYTES OUT_BYTES
@@ -530,9 +558,9 @@ __crypto_sig_rsa_public_op() { # N E SIGNATURE_BYTES OUT_BYTES
   [ "$__rpo_limbs" -gt 0 ] || return 1
   __crypto_sig_bn_from_bytes "$__rpo_sig" __rpo_base "$__rpo_limbs" || return 1
   __crypto_sig_bn_pow_public __rpo_base "$__rpo_e" "$__rpo_n" __rpo_result || return 1
-  eval "__rpo_top=\${${__rpo_n}__a_$((__rpo_limbs - 1)):-0}"
+  eval "__rpo_top=\${$__rpo_n$__CRYPTO_AE$((__rpo_limbs - 1))$__CRYPTO_AZ:-0}"
   while [ "$__rpo_top" -ne 0 ]; do __rpo_bits=$((__rpo_bits + 1)); __rpo_top=$((__rpo_top >> 1)); done
-  __rpo_width=$(( ((__rpo_limbs - 1) * 26 + __rpo_bits + 7) / 8 ))
+  __rpo_width=$(( ((__rpo_limbs - 1) * __CRYPTO_SIG_BB + __rpo_bits + 7) / 8 ))
   data.array.length __rpo_result __rpo_i || return 2
   while [ "$__rpo_i" -gt "$__rpo_width" ]; do
     data.array.remove_at __rpo_result 0 || return 2

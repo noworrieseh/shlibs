@@ -71,7 +71,7 @@ test_perf() {
     case $TEST_SHELL in
         bash) _budget=2500 ;;
         zsh) _budget=2500 ;;
-        bash3|sh) _budget=5000 ;;
+        bash3|sh|ksh) _budget=5000 ;;
     esac
     assert_perf "$_budget" 500 "data.bytes.fromwords 4 O be 305419896 19088743 0 4294967295 1 2 3 4"
 }

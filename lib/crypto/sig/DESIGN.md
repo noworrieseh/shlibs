@@ -36,6 +36,7 @@ certificate; x509 and lib/net/tls now call these public functions.
 |---|---|---|
 | `_common.bash` | bash | the arithmetic (internal): array bignums (`bn_*`, `mont_*`, `mod_*`), the expression generator (`ff_*`), `bn_pow_public`, `rsa_public_op` |
 | `_common` | sh | POSIX port of the generated-expression arithmetic (`ff_*`, `bn_*`, `bn_pow_public`, `rsa_public_op`): expressions compile to semicolon-separated `$((...))` assignments, limbs live in `data.array.*` proxies |
+| `_common.ksh` | ksh93 | the default with narrower limbs (`__CRYPTO_SIG_BB` 20, `__CRYPTO_SIG_EB` 23, 12 and 18 limbs for the curves), so sums of products stay below 2^53 (lib/crypto/DESIGN.md, "ksh") |
 | `ecdsa.bash` | bash | `crypto.sig.ecdsa`; the curve code (`ec_init`, `ecdsa_fast`) and the original array code (`p256_*`, `ecdsa_verify*_slow`); byte-array slicing through `data.array.slice` in the `.bash` file (zsh gets it through the porter) |
 | `ecdsa` | sh | POSIX ECDSA verifier: same curve code and generated arithmetic, `data.array.*` byte arrays, public and internal names as in the other shells |
 | `rsa_pkcs1.bash` | bash | `crypto.sig.rsa_pkcs1`; `__crypto_sig_rsa_key` (the modulus to limbs, size check), which rsa_pss shares; `data.array.slice`/`fill` in the `.bash` file |

@@ -13,7 +13,7 @@ __m_int_isqrt() {
     case $1 in
         0|[123456789]*)
             case $1 in *[!0123456789]*) ;; *)
-                if [ ${#1} -le 18 ]; then
+                if [ ${#1} -le $__M_D ]; then
                     __m_nat_isqrt18 "$1" __m_r
                     shell.retvar "$2" "$__m_r"
                     return

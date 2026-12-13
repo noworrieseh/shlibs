@@ -26,14 +26,14 @@ __crypto_sig_ec_init() { # WIDTH (32 or 48)
   local _ei_w=$1 _ei_p _ei_o _ei_o2 _ei_b _ei_gx _ei_gy _ei_n _ei_i _ei_k _ei_v _ei_s _ei_e
   local _ei_xv _ei_yv _ei_zv _ei_rmd _ei_one _ei_h
   case $_ei_w in
-    32) _ei_n=10
+    32) _ei_n=$__CRYPTO_SIG_EN32
       _ei_p=ffffffff00000001000000000000000000000000ffffffffffffffffffffffff
       _ei_o=ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551
       _ei_o2=ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc63254f
       _ei_b=5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b
       _ei_gx=6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296
       _ei_gy=4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5 ;;
-    48) _ei_n=14
+    48) _ei_n=$__CRYPTO_SIG_EN48
       _ei_p=fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff
       _ei_o=ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973
       _ei_o2=ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52971
@@ -46,44 +46,44 @@ __crypto_sig_ec_init() { # WIDTH (32 or 48)
     __CRYPTO_SIG_EC_VARS=$__CRYPTO_SIG_EC_NAMES
   fi
   local __CRYPTO_SIG_EC_DECL
-  __crypto_sig_sh_declnames "$__CRYPTO_SIG_EC_NAMES" 14 __CRYPTO_SIG_EC_DECL || return 2
+  __crypto_sig_sh_declnames "$__CRYPTO_SIG_EC_NAMES" "$__CRYPTO_SIG_EN48" __CRYPTO_SIG_EC_DECL || return 2
   eval "$__CRYPTO_SIG_EC_DECL"
   local _ei_P _ei_N _ei_t
   local _ei_pmul _ei_psqr _ei_nmul _ei_nsqr _ei_sq= _ei_mul=
 
   data.bytes.fromhex "$_ei_p" _ei_bytes || return 1
-  __crypto_sig_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_P || return 1
+  __crypto_sig_ff_from_bytes _ei_bytes "$__CRYPTO_SIG_EB" "$_ei_n" _ei_P || return 1
   data.bytes.fromhex "$_ei_o" _ei_bytes || return 1
-  __crypto_sig_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_N || return 1
+  __crypto_sig_ff_from_bytes _ei_bytes "$__CRYPTO_SIG_EB" "$_ei_n" _ei_N || return 1
   # The prime as signed digits: 2^256 - 2^224 + 2^192 + 2^96 - 1, or
   # 2^384 - 2^128 - 2^96 + 2^32 - 1, each a few terms rather than many limbs.
-  if [ "$_ei_n" -eq 10 ]; then
-    data.array.fill _ei_D -1 0 0 512 0 0 262144 -2097152 16777216 0 || return 2
+  if [ "$_ei_w" -eq 32 ]; then
+    __crypto_sig_ff_sparse _ei_D "$_ei_n" "$__CRYPTO_SIG_EB" -0 96 192 -224 256 || return 2
   else
-    data.array.fill _ei_D -1 8 0 -512 -4096 0 0 0 0 0 0 0 0 128 || return 2
+    __crypto_sig_ff_sparse _ei_D "$_ei_n" "$__CRYPTO_SIG_EB" -0 32 -96 -128 384 || return 2
   fi
-  __crypto_sig_ff_gen _ei_D "$_ei_n" 29 _ei_pmul _ei_psqr || return 2
-  __crypto_sig_ff_gen _ei_N "$_ei_n" 29 _ei_nmul _ei_nsqr || return 2
+  __crypto_sig_ff_gen _ei_D "$_ei_n" "$__CRYPTO_SIG_EB" _ei_pmul _ei_psqr || return 2
+  __crypto_sig_ff_gen _ei_N "$_ei_n" "$__CRYPTO_SIG_EB" _ei_nmul _ei_nsqr || return 2
 
   # Field constants mod p: R^2, 1, G, -G, b.
   __crypto_sig_ff_op _ei_sq "$_ei_psqr" _e1 _e1 || return 2
   __crypto_sig_ff_op _ei_mul "$_ei_pmul" _e1 _e1 _e2 || return 2
-  __crypto_sig_ff_r2 _ei_P "$_ei_n" 29 _ei_sq _ei_mul _e1 _e2 _ei_rm || return 1
+  __crypto_sig_ff_r2 _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _ei_sq _ei_mul _e1 _e2 _ei_rm || return 1
   data.bytes.fromhex "$_ei_gx" _ei_bytes || return 1
-  __crypto_sig_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_t || return 1
+  __crypto_sig_ff_from_bytes _ei_bytes "$__CRYPTO_SIG_EB" "$_ei_n" _ei_t || return 1
   __crypto_sig_ff_load _e3 _ei_t "$_ei_n" || return 2
   _ei_e=
   __crypto_sig_ff_op _ei_e "$_ei_pmul" _egx _e3 _e1 || return 2
   eval "$_ei_e"
   data.bytes.fromhex "$_ei_gy" _ei_bytes || return 1
-  __crypto_sig_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_t || return 1
+  __crypto_sig_ff_from_bytes _ei_bytes "$__CRYPTO_SIG_EB" "$_ei_n" _ei_t || return 1
   __crypto_sig_ff_load _e3 _ei_t "$_ei_n" || return 2
   _ei_e=
   __crypto_sig_ff_op _ei_e "$_ei_pmul" _egy _e3 _e1 || return 2
-  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _egn "-_egy#" 2 || return 2
+  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _egn "-_egy#" 2 || return 2
   eval "$_ei_e"
   data.bytes.fromhex "$_ei_b" _ei_bytes || return 1
-  __crypto_sig_ff_from_bytes _ei_bytes 29 "$_ei_n" _ei_t || return 1
+  __crypto_sig_ff_from_bytes _ei_bytes "$__CRYPTO_SIG_EB" "$_ei_n" _ei_t || return 1
   __crypto_sig_ff_load _e3 _ei_t "$_ei_n" || return 2
   _ei_e=
   __crypto_sig_ff_op _ei_e "$_ei_pmul" _ebm _e3 _e1 || return 2
@@ -107,7 +107,7 @@ __crypto_sig_ec_init() { # WIDTH (32 or 48)
   _ei_sq= _ei_mul=
   __crypto_sig_ff_op _ei_sq "$_ei_nsqr" _sa _sa || return 2
   __crypto_sig_ff_op _ei_mul "$_ei_nmul" _sa _sa _sb || return 2
-  __crypto_sig_ff_r2 _ei_N "$_ei_n" 29 _ei_sq _ei_mul _sa _sb _ei_rm || return 1
+  __crypto_sig_ff_r2 _ei_N "$_ei_n" "$__CRYPTO_SIG_EB" _ei_sq _ei_mul _sa _sb _ei_rm || return 1
   _ei_s=
   _ei_i=0
   while [ "$_ei_i" -lt "$_ei_n" ]; do
@@ -156,18 +156,18 @@ __crypto_sig_ec_init() { # WIDTH (32 or 48)
   __crypto_sig_ff_op  _ei_e "$_ei_psqr" _ed _ez || return 2
   __crypto_sig_ff_op  _ei_e "$_ei_psqr" _eg _ey || return 2
   __crypto_sig_ff_op  _ei_e "$_ei_pmul" _eb _ex _eg || return 2
-  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _e1 "3*(_ex#-_ed#)" 6 || return 2
-  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _e2 "_ex#+_ed#" 0 || return 2
+  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _e1 "3*(_ex#-_ed#)" 6 || return 2
+  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _e2 "_ex#+_ed#" 0 || return 2
   __crypto_sig_ff_op  _ei_e "$_ei_pmul" _ea _e1 _e2 || return 2
   __crypto_sig_ff_op  _ei_e "$_ei_psqr" _e1 _ea || return 2
-  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _e2 "_ey#+_ez#" 0 || return 2
+  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _e2 "_ey#+_ez#" 0 || return 2
   __crypto_sig_ff_op  _ei_e "$_ei_psqr" _e3 _e2 || return 2
-  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _ez "_e3#-_eg#-_ed#" 4 || return 2
-  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _ex "_e1#-8*_eb#" 16 || return 2
-  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _e2 "4*_eb#-_ex#" 18 || return 2
+  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _ez "_e3#-_eg#-_ed#" 4 || return 2
+  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _ex "_e1#-8*_eb#" 16 || return 2
+  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _e2 "4*_eb#-_ex#" 18 || return 2
   __crypto_sig_ff_op  _ei_e "$_ei_pmul" _e3 _ea _e2 || return 2
   __crypto_sig_ff_op  _ei_e "$_ei_psqr" _e1 _eg || return 2
-  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _ey "_e3#-8*_e1#" 16 || return 2
+  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _ey "_e3#-8*_e1#" 16 || return 2
   __crypto_sig_ec_set "$_ei_w" dbl "$_ei_e"
 
   # Adding G, -G, Q or -Q, and the "load" copies used at the first digit.
@@ -184,21 +184,21 @@ __crypto_sig_ec_init() { # WIDTH (32 or 48)
     __crypto_sig_ff_op  _ei_e "$_ei_pmul" _e2 "$_ei_ax" _e1 || return 2
     __crypto_sig_ff_op  _ei_e "$_ei_pmul" _e3 _e1 _ez || return 2
     __crypto_sig_ff_op  _ei_e "$_ei_pmul" _e4 "$_ei_ay" _e3 || return 2
-    __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _e5 "_e2#-_ex#" 18 || return 2
+    __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _e5 "_e2#-_ex#" 18 || return 2
     __crypto_sig_ff_op  _ei_e "$_ei_psqr" _e6 _e5 || return 2
-    __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _e3 "_ez#+_e5#" 0 || return 2
+    __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _e3 "_ez#+_e5#" 0 || return 2
     __crypto_sig_ff_op  _ei_e "$_ei_psqr" _e7 _e3 || return 2
-    __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _ez "_e7#-_e1#-_e6#" 4 || return 2
-    __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _e3 "4*_e6#" 0 || return 2
+    __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _ez "_e7#-_e1#-_e6#" 4 || return 2
+    __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _e3 "4*_e6#" 0 || return 2
     __crypto_sig_ff_op  _ei_e "$_ei_pmul" _e7 _e5 _e3 || return 2
     __crypto_sig_ff_op  _ei_e "$_ei_pmul" _e2 _ex _e3 || return 2
-    __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _e4 "2*(_e4#-_ey#)" 36 || return 2
+    __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _e4 "2*(_e4#-_ey#)" 36 || return 2
     __crypto_sig_ff_op  _ei_e "$_ei_psqr" _e1 _e4 || return 2
-    __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _ex "_e1#-_e7#-2*_e2#" 6 || return 2
-    __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _e3 "_e2#-_ex#" 8 || return 2
+    __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _ex "_e1#-_e7#-2*_e2#" 6 || return 2
+    __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _e3 "_e2#-_ex#" 8 || return 2
     __crypto_sig_ff_op  _ei_e "$_ei_pmul" _e1 _e4 _e3 || return 2
     __crypto_sig_ff_op  _ei_e "$_ei_pmul" _e3 _ey _e7 || return 2
-    __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _ey "_e1#-2*_e3#" 4 || return 2
+    __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _ey "_e1#-2*_e3#" 4 || return 2
     __crypto_sig_ec_set "$_ei_w" "add$_ei_k" "$_ei_e"
     _ei_e=
     _ei_i=0
@@ -213,11 +213,11 @@ __crypto_sig_ec_init() { # WIDTH (32 or 48)
   _ei_e=
   __crypto_sig_ff_op  _ei_e "$_ei_pmul" _eqx _e1 _err || return 2
   __crypto_sig_ff_op  _ei_e "$_ei_pmul" _eqy _e2 _err || return 2
-  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _eqn "-_eqy#" 2 || return 2
+  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _eqn "-_eqy#" 2 || return 2
   __crypto_sig_ff_op  _ei_e "$_ei_psqr" _e1 _eqy || return 2
   __crypto_sig_ff_op  _ei_e "$_ei_psqr" _e2 _eqx || return 2
   __crypto_sig_ff_op  _ei_e "$_ei_pmul" _e3 _e2 _eqx || return 2
-  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _e4 "_e1#-_e3#+3*_eqx#-_ebm#" 4 || return 2
+  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _e4 "_e1#-_e3#+3*_eqx#-_ebm#" 4 || return 2
   __crypto_sig_ff_zt  _ei_e "$_ei_pmul" _ei_P "$_ei_n" _e4 _eone _e6 || return 2
   __crypto_sig_ec_set "$_ei_w" qin "$_ei_e"
   _ei_e=
@@ -227,7 +227,7 @@ __crypto_sig_ec_init() { # WIDTH (32 or 48)
   __crypto_sig_ff_op  _ei_e "$_ei_psqr" _e1 _ez || return 2
   __crypto_sig_ff_op  _ei_e "$_ei_pmul" _e3 _e2 _err || return 2
   __crypto_sig_ff_op  _ei_e "$_ei_pmul" _e4 _e3 _e1 || return 2
-  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" 29 _e5 "_ex#-_e4#" 2 || return 2
+  __crypto_sig_ff_lin _ei_e _ei_P "$_ei_n" "$__CRYPTO_SIG_EB" _e5 "_ex#-_e4#" 2 || return 2
   __crypto_sig_ff_zt  _ei_e "$_ei_pmul" _ei_P "$_ei_n" _e5 _eone _e6 || return 2
   __crypto_sig_ec_set "$_ei_w" chk "$_ei_e"
   __crypto_sig_sh_list _ei_P "$_ei_n" _ei_pl || return 2
@@ -290,7 +290,7 @@ __crypto_sig_ecdsa_fast() { # QX QY SIGNATURE DIGEST
   local _ef_on=0 _ef_c _ef_sq _ef_mul _ef_ag _ef_agn _ef_aq _ef_aqn
   local _ef_lg _ef_lgn _ef_lq _ef_lqn _ef_pv _ef_nv _ef_d1 _ef_d2 _ef_bit
   local __CRYPTO_SIG_EC_DECL
-  __crypto_sig_sh_declnames "$__CRYPTO_SIG_EC_NAMES" 14 __CRYPTO_SIG_EC_DECL || return 2
+  __crypto_sig_sh_declnames "$__CRYPTO_SIG_EC_NAMES" "$__CRYPTO_SIG_EN48" __CRYPTO_SIG_EC_DECL || return 2
   eval "$__CRYPTO_SIG_EC_DECL"
   local _u=0 _c=0 _zt=0
   local _ef_s _ef_z _ef_x _ef_y
@@ -324,11 +324,11 @@ __crypto_sig_ecdsa_fast() { # QX QY SIGNATURE DIGEST
   [ "$_ef_tag" -eq 2 ] || return 1
   data.array.slice _ef_seq "$_ef_off" "$_ef_len" _ef_sb || return 2
   data.array.slice "$_ef_hash" 0 "$_ef_w" _ef_zb || return 2
-  __crypto_sig_ff_from_bytes _ef_rb 29 "$_ef_n" _ef_r || return 1
-  __crypto_sig_ff_from_bytes _ef_sb 29 "$_ef_n" _ef_s || return 1
-  __crypto_sig_ff_from_bytes _ef_zb 29 "$_ef_n" _ef_z || return 1
-  __crypto_sig_ff_from_bytes "$_ef_qx" 29 "$_ef_n" _ef_x || return 1
-  __crypto_sig_ff_from_bytes "$_ef_qy" 29 "$_ef_n" _ef_y || return 1
+  __crypto_sig_ff_from_bytes _ef_rb "$__CRYPTO_SIG_EB" "$_ef_n" _ef_r || return 1
+  __crypto_sig_ff_from_bytes _ef_sb "$__CRYPTO_SIG_EB" "$_ef_n" _ef_s || return 1
+  __crypto_sig_ff_from_bytes _ef_zb "$__CRYPTO_SIG_EB" "$_ef_n" _ef_z || return 1
+  __crypto_sig_ff_from_bytes "$_ef_qx" "$__CRYPTO_SIG_EB" "$_ef_n" _ef_x || return 1
+  __crypto_sig_ff_from_bytes "$_ef_qy" "$__CRYPTO_SIG_EB" "$_ef_n" _ef_y || return 1
 
   data.array.clear _ef_zero || return 2
   _ef_i=0
@@ -362,8 +362,8 @@ __crypto_sig_ecdsa_fast() { # QX QY SIGNATURE DIGEST
   __crypto_sig_ec_get "$_ef_w" su _ef_e; eval "$_ef_e" || return 2
   __crypto_sig_ff_store _su "$_ef_n" _ef_u1 || return 2
   __crypto_sig_ff_store _sv "$_ef_n" _ef_u2 || return 2
-  __crypto_sig_ff_naf _ef_u1 29 _ef_n1 || return 2
-  __crypto_sig_ff_naf _ef_u2 29 _ef_n2 || return 2
+  __crypto_sig_ff_naf _ef_u1 "$__CRYPTO_SIG_EB" _ef_n1 || return 2
+  __crypto_sig_ff_naf _ef_u2 "$__CRYPTO_SIG_EB" _ef_n2 || return 2
 
   # mod p: the constants, Q (which must be on the curve), then u1*G + u2*Q
   __crypto_sig_ec_get "$_ef_w" loadp _ef_e; eval "$_ef_e" || return 2
@@ -415,8 +415,8 @@ __crypto_sig_ecdsa_fast() { # QX QY SIGNATURE DIGEST
     data.array.get _ef_r "$_ef_i" _ef_d1 || return 2
     data.array.get _ef_N "$_ef_i" _ef_d2 || return 2
     _ef_c=$((_ef_c + _ef_d1 + _ef_d2))
-    data.array.set _ef_r "$_ef_i" $((_ef_c & 536870911)) || return 2
-    _ef_c=$((_ef_c >> 29))
+    data.array.set _ef_r "$_ef_i" $((_ef_c & ((1 << __CRYPTO_SIG_EB) - 1))) || return 2
+    _ef_c=$((_ef_c >> __CRYPTO_SIG_EB))
     _ef_i=$((_ef_i + 1))
   done
   [ "$_ef_c" -eq 0 ] || return 1

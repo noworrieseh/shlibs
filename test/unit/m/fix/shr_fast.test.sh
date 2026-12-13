@@ -22,5 +22,9 @@ test_unknown_type() {
 }
 
 test_perf() {
-    assert_perf 100 500 'm.fix.shr_fast u64 -1 60 r'
+    case $TEST_SHELL in
+        # ksh93: a 64-bit word is text, so i64 and u64 take the checked path (lib/m/fix/_fast.ksh)
+        ksh) assert_perf 1000 500 'm.fix.shr_fast u64 -1 60 r' ;;
+        *) assert_perf 100 500 'm.fix.shr_fast u64 -1 60 r' ;;
+    esac
 }

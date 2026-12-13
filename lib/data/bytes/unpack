@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
-shlibs.import data.bytes._common data.bytes.calcsize data.bytes.valid data.array.clear data.array.append shlibs.printf m.fix.fromword
+shlibs.import data.bytes._common data.bytes.calcsize data.bytes.valid data.array.clear data.array.append shlibs.printf m.fix.fromword data.bytes._word
 
 # data.bytes.unpack FORMAT ARRAYVAR OUTARRAY [OFFSET]
 #
@@ -70,17 +70,8 @@ __data_bytes_unpack() {
                     shift
                     ;;
                 *)
-                    __data_bytes_unpack_v=0
-                    __data_bytes_unpack_k=0
-                    while [ "$__data_bytes_unpack_k" -lt "$__data_bytes_fmt_size" ]; do
-                        if [ "$__data_bytes_fmt_big" = 1 ]; then
-                            __data_bytes_unpack_v=$((__data_bytes_unpack_v << 8 | $1))
-                        else
-                            __data_bytes_unpack_v=$((__data_bytes_unpack_v | $1 << (8 * __data_bytes_unpack_k)))
-                        fi
-                        shift
-                        __data_bytes_unpack_k=$((__data_bytes_unpack_k + 1))
-                    done
+                    __data_bytes_btow "$__data_bytes_fmt_size" "$__data_bytes_fmt_big" __data_bytes_unpack_v "$@"
+                    shift "$__data_bytes_fmt_size"
                     case $__data_bytes_fmt_code in
                         b|h|i|l)
                             # two's complement for the signed sizes below 64 bits

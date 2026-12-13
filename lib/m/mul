@@ -10,9 +10,9 @@ __m_mul() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     # fast path: shell.retvar checks the OUTVAR name (and stores nothing on a bad one)
     local __m_x __m_y __m_f __m_r
-    if __m_dec_small "$1" "$2" && [ "$__m_f" -le 9 ] && [ $((${#__m_x} + ${#__m_y})) -le 20 ]; then
+    if __m_dec_small "$1" "$2" && [ "$__m_f" -le 9 ] && [ $((${#__m_x} + ${#__m_y})) -le $((__M_D + 2)) ]; then
         __m_x=${__m_x#-} __m_y=${__m_y#-}
-        if [ $((${#__m_x} + ${#__m_y})) -le 18 ]; then
+        if [ $((${#__m_x} + ${#__m_y})) -le $__M_D ]; then
             __m_x=$((__m_x * __m_y))
             case $1$2 in -*-*) ;; -*|*-*) __m_x=$((0 - __m_x)) ;; esac
             __m_dec_smallfmt "$__m_x" $((2 * __m_f))

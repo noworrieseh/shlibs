@@ -30,6 +30,33 @@ __rand_random_num() {
     return 0
 }
 
+# __rand_random_pick   a uniform integer from __rand_random_lo to __rand_random_hi in __rand_random_r;
+# status 1 when the range is empty or wider than 2^60 (ksh93: random.ksh)
+__rand_random_pick() {
+    __rand_random_span=$(( __rand_random_hi - __rand_random_lo ))
+    [ $(( __rand_random_span < 0 || __rand_random_span >= 1152921504606846976 )) -eq 0 ] || return 1
+    # k draws give 15k bits: the fewest that cover span + 1 values
+    __rand_random_k=1
+    __rand_random_range=32768
+    while [ $(( __rand_random_span >= __rand_random_range )) -eq 1 ]; do
+        __rand_random_k=$(( __rand_random_k + 1 ))
+        __rand_random_range=$(( __rand_random_range << 15 ))
+    done
+    # reject draws at or above the largest multiple of span + 1, so the modulo below is uniform
+    __rand_random_lim=$(( __rand_random_range - __rand_random_range % (__rand_random_span + 1) ))
+    while :; do
+        __rand_random_r=0
+        __rand_random_i=0
+        while [ "$__rand_random_i" -lt "$__rand_random_k" ]; do
+            rand.rand __rand_random_d
+            __rand_random_r=$(( (__rand_random_r << 15) | __rand_random_d ))
+            __rand_random_i=$(( __rand_random_i + 1 ))
+        done
+        [ $(( __rand_random_r < __rand_random_lim )) -eq 1 ] && break
+    done
+    __rand_random_r=$(( __rand_random_lo + __rand_random_r % (__rand_random_span + 1) ))
+}
+
 __rand_random() {
     __rand_random_lo=0
     __rand_random_hi=1073741823
@@ -61,35 +88,9 @@ __rand_random() {
         *) __rand_random_rc=2 ;;
     esac
 
+    [ "$__rand_random_rc" -ne 0 ] || __rand_random_pick || __rand_random_rc=2
     if [ "$__rand_random_rc" -eq 0 ]; then
-        __rand_random_span=$(( __rand_random_hi - __rand_random_lo ))
-        if [ $(( __rand_random_span < 0 || __rand_random_span >= 1152921504606846976 )) -eq 1 ]; then
-            __rand_random_rc=2
-        fi
-    fi
-
-    if [ "$__rand_random_rc" -eq 0 ]; then
-        # k draws give 15k bits: the fewest that cover span + 1 values
-        __rand_random_k=1
-        __rand_random_range=32768
-        while [ $(( __rand_random_span >= __rand_random_range )) -eq 1 ]; do
-            __rand_random_k=$(( __rand_random_k + 1 ))
-            __rand_random_range=$(( __rand_random_range << 15 ))
-        done
-        # reject draws at or above the largest multiple of span + 1, so the modulo below is uniform
-        __rand_random_lim=$(( __rand_random_range - __rand_random_range % (__rand_random_span + 1) ))
-        while :; do
-            __rand_random_r=0
-            __rand_random_i=0
-            while [ "$__rand_random_i" -lt "$__rand_random_k" ]; do
-                rand.rand __rand_random_d
-                __rand_random_r=$(( (__rand_random_r << 15) | __rand_random_d ))
-                __rand_random_i=$(( __rand_random_i + 1 ))
-            done
-            [ $(( __rand_random_r < __rand_random_lim )) -eq 1 ] && break
-        done
-        shell.retvar "$__rand_random_var" \
-            "$(( __rand_random_lo + __rand_random_r % (__rand_random_span + 1) ))"
+        shell.retvar "$__rand_random_var" "$__rand_random_r"
         __rand_random_rc=$?
     fi
 

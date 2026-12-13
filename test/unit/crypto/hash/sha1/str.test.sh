@@ -67,7 +67,7 @@ test_perf() {
         bash)     _budget=10000 ;;   # measured 2.3 ms: sha1.bytes plus fromstr and tohex, no process
         zsh)      _budget=5000 ;;    # measured 0.95 ms
         bash3)    _budget=15000 ;;   # measured 3.6 ms
-        sh)       _budget=30000 ;;   # measured 8.0 ms (ext.bytes.dump in fromstr forks once)
+        sh|ksh)       _budget=30000 ;;   # measured 8.0 ms (ext.bytes.dump in fromstr forks once)
     esac
     assert_perf "$_budget" 5 'crypto.hash.sha1.str abc r'
 }

@@ -2,6 +2,11 @@
 # SPDX-License-Identifier: MIT
 shlibs.import m._nat
 
+# __M_D: the most decimal digits that one $(( )) always holds exactly, for the fast paths of lib/m: 18
+# where arithmetic is 64-bit (10^18 - 1 < 2^63 - 1); _dec.ksh sets 15 for ksh93, whose arithmetic is a
+# double on arm64 (exact to 2^53).
+__M_D=18
+
 # m._dec: exact decimals for lib/m (internals; every shell)
 #
 # A decimal is held as three values: a sign S ("" or "-"), a natural D with no trailing zero (or
@@ -351,12 +356,12 @@ __m_dec_small() {
     case ${SHLIBS_CFG_m_plain:-20} in 1[89]|[23456789][0123456789]|[123456789][0123456789][0123456789]*) ;; *) return 1 ;; esac
     case $__mdq_a in ''|*[!0123456789.]*|*.*.*|.*|*.|0[0123456789]*) return 1 ;; esac
     case $__mdq_b in ''|*[!0123456789.]*|*.*.*|.*|*.|0[0123456789]*) return 1 ;; esac
-    [ ${#__mdq_a} -le 18 ] && [ ${#__mdq_b} -le 18 ] || return 1
+    [ ${#__mdq_a} -le $__M_D ] && [ ${#__mdq_b} -le $__M_D ] || return 1
     case $__mdq_a in *.*) __mdq_ia=${__mdq_a%.*} __mdq_fa=${__mdq_a#*.} ;; *) __mdq_ia=$__mdq_a ;; esac
     case $__mdq_b in *.*) __mdq_ib=${__mdq_b%.*} __mdq_fb=${__mdq_b#*.} ;; *) __mdq_ib=$__mdq_b ;; esac
     while [ ${#__mdq_fa} -lt ${#__mdq_fb} ]; do __mdq_fa=${__mdq_fa}0; done
     while [ ${#__mdq_fb} -lt ${#__mdq_fa} ]; do __mdq_fb=${__mdq_fb}0; done
-    [ $((${#__mdq_ia} + ${#__mdq_fa})) -le 17 ] && [ $((${#__mdq_ib} + ${#__mdq_fb})) -le 17 ] || return 1
+    [ $((${#__mdq_ia} + ${#__mdq_fa})) -lt $__M_D ] && [ $((${#__mdq_ib} + ${#__mdq_fb})) -lt $__M_D ] || return 1
     __mdq_a=$__mdq_ia$__mdq_fa __mdq_b=$__mdq_ib$__mdq_fb
     __mdq_a=${__mdq_a#"${__mdq_a%%[!0]*}"} __mdq_b=${__mdq_b#"${__mdq_b%%[!0]*}"}
     case $1 in -*) __m_x=-${__mdq_a:-0} ;; *) __m_x=${__mdq_a:-0} ;; esac
@@ -396,16 +401,16 @@ __m_dec_smallsum() {
         eval "__mds_v=\${$__mds_i}"
         __m_dec_small "$__mds_v" 0 || return 1
         if [ "$__m_f" -gt "$__mds_f" ]; then
-            [ $((${#__mds_a} + __m_f - __mds_f)) -le 17 ] || return 1
+            [ $((${#__mds_a} + __m_f - __mds_f)) -lt $__M_D ] || return 1
             __m_dec_pow10 $((__m_f - __mds_f))
             __mds_a=$((__mds_a * __m_p)) __mds_f=$__m_f
         elif [ "$__m_f" -lt "$__mds_f" ]; then
-            [ $((${#__m_x} + __mds_f - __m_f)) -le 17 ] || return 1
+            [ $((${#__m_x} + __mds_f - __m_f)) -lt $__M_D ] || return 1
             __m_dec_pow10 $((__mds_f - __m_f))
             __m_x=$((__m_x * __m_p))
         fi
         __mds_a=$((__mds_a + __m_x))
-        [ ${#__mds_a} -le 17 ] || return 1
+        [ ${#__mds_a} -lt $__M_D ] || return 1
     done
     __m_x=$__mds_a __m_f=$__mds_f
 }

@@ -158,6 +158,7 @@ test_perf() {
         zsh) _budget=10000 ;;        # measured: 2.1 ms (reads with a builtin, no dd | od)
         bash3) _budget=50000 ;;      # measured: 19.0 ms
         sh) _budget=50000 ;;         # measured: 19.1 ms
+        ksh) _budget=50000 ;;        # measured: 13 to 19 ms
     esac
     assert_perf "$_budget" 5 'fs.file.hash md5 f O' '100 bytes'
 }

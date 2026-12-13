@@ -10,8 +10,9 @@ m_vectors() {
     local __tv_f="$TEST_ROOT/test/support/m/$1" __tv_p=$2 __tv_op=$3 __tv_n=0 op a b c want cmd x got rc
     while read -r op a b c want; do
         [ "$op" = "$__tv_op" ] || continue
-        # dash keeps -2^63 as a number; the vectors were written for the portable expression text.
-        if [ "${TEST_SHELL:-}" = sh ] && [ "$want" = '(-9223372036854775807-1)' ]; then
+        # dash keeps -2^63 as a number, and ksh93 never reads a 64-bit word in arithmetic: both give it as
+        # plain text; the vectors were written for the portable expression text.
+        if { [ "${TEST_SHELL:-}" = sh ] || [ "${TEST_SHELL:-}" = ksh ]; } && [ "$want" = '(-9223372036854775807-1)' ]; then
             want=-9223372036854775808
         fi
         cmd="$__tv_p.$op"
@@ -31,15 +32,21 @@ m_vectors() {
 # m_assert_minword_text WORD   the word m.fix.toword gives for -2^63 in this shell.
 m_assert_minword_text() {
     case $TEST_SHELL in
-        sh) assert_eq -9223372036854775808 "$1" ;;
+        sh|ksh) assert_eq -9223372036854775808 "$1" ;;
         *) assert_eq '(-9223372036854775807-1)' "$1" ;;
     esac
 }
 
 # m_assert_minword_repr WORD EXPECTED   -2^63 is an expression in bash and zsh, a number in dash/sh.
+# m_assert_minword_arith NAME   the word in NAME, read by arithmetic as a bare name, is -2^63.  Not in
+# ksh93, whose arithmetic is exact only below 2^53: m.fix there never reads a 64-bit word that way.
+m_assert_minword_arith() {
+    [ "$TEST_SHELL" = ksh ] || assert_eq -9223372036854775807 "$(( $1 + 1 ))" "reads back as arithmetic"
+}
+
 m_assert_minword_repr() {
     case $TEST_SHELL in
-        sh) assert_eq "$2" "$1" 'sh reads -2^63 back as a number' ;;
+        sh|ksh) assert_eq "$2" "$1" 'sh and ksh keep -2^63 as a number' ;;
         *) if [ "$2" = -9223372036854775808 ]; then
                assert_ne -9223372036854775808 "$1" '-2^63 never comes back as plain text'
            else
@@ -59,7 +66,14 @@ m_fix_wordvectors() {
         case $want in FAIL*) continue ;; esac
         m.fix.toword "$t" "$a" wa
         case $op in shl|shr|rotl|rotr) wb=$b ;; neg_wrap|not) wb=0 ;; *) m.fix.toword "$t" "$b" wb ;; esac
-        if [ "$1" = expr ]; then
+        if [ "$1" = expr ] && [ "${TEST_SHELL:-}" = ksh ] && { [ "$t" = i64 ] || [ "$t" = u64 ]; }; then
+            # ksh93's arithmetic is exact only below 2^53: no 64-bit expression (lib/m/fix/_expr.ksh)
+            e=x
+            case $op in neg_wrap|not) m.fix.expr "$op" "$t" wa e ;; *) m.fix.expr "$op" "$t" wa wb e ;; esac
+            assert_eq 2 $? "$1 $op $t: status 2 in ksh"; assert_empty "$e"
+            __tw_n=$((__tw_n + 1))
+            continue
+        elif [ "$1" = expr ]; then
             case $op in
                 neg_wrap|not) m.fix.expr "$op" "$t" wa e ;;
                 shl|shr|rotl|rotr) m.fix.expr "$op" "$t" wa "$b" e ;;

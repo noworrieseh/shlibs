@@ -14,12 +14,14 @@ __m_int_div() {
     case ${1#-}:${2#-} in
         *[!0123456789:]*|*:*:*|:*|*:|0?*|*:0?*) ;;
         *)
-            if [ ${#1} -le 18 ] && [ ${#2} -le 18 ]; then
+            if [ ${#1} -le $__M_D ] && [ ${#2} -le $__M_D ]; then
                 if [ "$2" -eq 0 ]; then
                     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
                     __m_dec_clear "$3"; return 1
                 fi
-                __m_r=$(($1 / $2))
+                # a divisor below zero by its magnitude: ksh93u+ (arm64) reports a negative divisor as
+                # "divide by zero"; -(A / -B) is the same truncated quotient in every shell
+                __m_r=$(( ($2) < 0 ? -(($1) / -($2)) : ($1) / ($2) ))
                 shell.retvar "$3" "$__m_r"
                 return
             fi

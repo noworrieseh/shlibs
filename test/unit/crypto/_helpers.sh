@@ -11,7 +11,7 @@
 #                           bash 3.2 to 4.2 functions of crypto.sig and crypto.x509 work on native
 #                           arrays; under sh data.bytes.fromhex already leaves a data.array.* proxy and
 #                           there is no native array to build.
-pure_crypto() { case $TEST_SHELL in bash|bash3|zsh|sh) return 0 ;; *) return 1 ;; esac; }
+pure_crypto() { case $TEST_SHELL in bash|bash3|zsh|sh|ksh) return 0 ;; *) return 1 ;; esac; }
 only_pure() {
     pure_crypto && return 0
     skip_on "$TEST_SHELL" "pure-shell crypto needs bash 4.3+ or zsh (the default reports status 2)"

@@ -8,7 +8,7 @@
 . "$TEST_ROOT/test/support/net.sh"
 . "$TEST_ROOT/test/unit/crypto/_helpers.sh"
 
-pure_crypto() { case $TEST_SHELL in bash|bash3|zsh|sh) return 0 ;; *) return 1 ;; esac; }
+pure_crypto() { case $TEST_SHELL in bash|bash3|zsh|sh|ksh) return 0 ;; *) return 1 ;; esac; }
 
 ka_ready() {
 pure_crypto && have_openssl && net_have_python || return 1

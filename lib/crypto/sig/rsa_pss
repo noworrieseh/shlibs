@@ -55,9 +55,9 @@ __crypto_sig_rsa_pss() { # N E SIGNATURE DIGEST
   [ "$__ps_hlen" -eq 32 ] && [ "$__ps_nn" -gt 0 ] && [ "$__ps_en" -gt 0 ] || return 2
   __crypto_sig_rsa_key "$__ps_nb" __ps_n || return 1
   data.array.length __ps_n __ps_limbs || return 2
-  eval "__ps_top=\${__ps_n__a_$((__ps_limbs - 1)):-0}"
+  eval "__ps_top=\${__ps_n$__CRYPTO_AE$((__ps_limbs - 1))$__CRYPTO_AZ:-0}"
   while [ "$__ps_top" -ne 0 ]; do __ps_nbits=$((__ps_nbits + 1)); __ps_top=$((__ps_top >> 1)); done
-  __ps_embits=$(( (__ps_limbs - 1) * 26 + __ps_nbits - 1 ))
+  __ps_embits=$(( (__ps_limbs - 1) * __CRYPTO_SIG_BB + __ps_nbits - 1 ))
   __crypto_sig_rsa_public_op __ps_n "$__ps_e" "$__ps_sig" __ps_em || return 1
   # EM = maskedDB || H || BC; DB = PS (zeros) || 01 || salt; salt of 32 bytes
   data.array.length __ps_em __ps_emlen || return 2

@@ -22,7 +22,8 @@ more, or more than three arguments. Neither is suitable for passwords, keys or t
 | `rand` | default (sh) | the shell's own `$RANDOM` if reading it twice gives two values (ksh, mksh, busybox ash); otherwise a 31-bit LCG (ANSI C `rand()` constants, top 15 bits returned) in `__rand_rand_state`, seeded on the first call from `$$` and `date +%s` (one process, once) |
 | `rand.bash` | every bash | `$RANDOM` |
 | `rand.zsh` | zsh | `$RANDOM`, reseeded once per subshell (see below) |
-| `random` | every shell | portable; built on `rand.rand`, which it imports itself |
+| `random` | every shell | portable; built on `rand.rand`, which it imports itself. The draw is `__rand_random_pick` |
+| `random.ksh` | ksh93 | the default for bounds of up to 15 digits and a span below 2^45; otherwise the span, the joined draws, the rejection limit and the result as exact decimal text (m._nat), since ksh93's arithmetic is exact only below 2^53 |
 
 `rand.random` draws k = 1..4 values of 15 bits from `rand.rand` (the fewest that cover MAX - MIN + 1 values),
 rejects a draw at or above the largest multiple of MAX - MIN + 1 below 2^(15k), and returns

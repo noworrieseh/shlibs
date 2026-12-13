@@ -19,7 +19,6 @@ need() {
 # parent's connection (and in sh the helper it runs through) is untouched.  No server or crypto: the
 # session is given a stand-in connection, a cat between FIFOs in sh, a plain descriptor elsewhere.
 test_detach_closes_only_its_copy() {
-    skip_on ksh 'the shell TLS engine does not run in ksh93 yet: its __net_tls_detach is the stub' && return 0
     shlibs.import net.tls.session
     if [ "$TEST_SHELL" = sh ]; then
         net.tcp.helper.open "$TEST_DIR/d" _h cat || { fail "no helper"; return; }
@@ -30,7 +29,13 @@ test_detach_closes_only_its_copy() {
     fi
     __TLS_S_OPEN=1 __TLS_S_EOF=0 __TLS_S_FD=$_h
     ( __net_tls_detach; if { printf x >&"$_w"; } 2>/dev/null; then echo open; else echo closed; fi ) >out 2>/dev/null
-    assert_eq closed "$(cat out)" "the subshell's copy is closed"
+    if [ "$TEST_SHELL" = ksh ]; then
+        # ksh93 takes a closed descriptor from 10 up for its own (here the subshell's output), so a write
+        # to the number can succeed there: what counts is that nothing reached the connection (the file)
+        assert_eq 0 "$(wc -c <"$TEST_DIR/d.file" | tr -d ' ')" "the subshell's copy is closed"
+    else
+        assert_eq closed "$(cat out)" "the subshell's copy is closed"
+    fi
     assert_eq 1 "$__TLS_S_OPEN" "the parent's session is untouched"
     if [ -n "$_p" ]; then
         assert_ok "kill -0 $_p" "the helper still runs"

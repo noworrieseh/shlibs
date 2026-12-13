@@ -66,6 +66,10 @@ Temporaries are `local`s with a prefix per file (`__dsw_` new, `__dsi_` iter, `_
   that depend on the values, so `new` refuses it (status 2, logged with `log.error`). Leading zeros do
   not count towards the 18. The cursor's NEXT can reach `END + STEP` (under 2*10^18) at the end of a walk,
   which is the case `test_the_largest_numbers_do_not_overflow` checks. Bigger ranges would need lib/m.
+- **ksh93** computes in doubles, exact only below 2^53 (lib/m/DESIGN.md "ksh93: 53-bit arithmetic"):
+  `each.ksh` and `next.ksh` keep the default for numbers of up to 15 digits (a walk stays below
+  2*10^15) and step and compare longer ones exactly as decimal text, with m.fix's `__m_fix_sadd` and
+  `__m_fix_scmp`.
 - **The default STEP is always 1.** A count down needs a negative STEP, and `new S 5 1` is empty, as
   `seq 5 1` is. A STEP that is given but empty is refused, not read as the default (a test found `${4:-1}`
   doing that).

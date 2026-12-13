@@ -4,7 +4,7 @@
 # Portable default, run by dash (bash runs der_read.bash, zsh der_read.zsh): the byte array is a
 # data.array.* proxy; read it in place.  The output variables are assigned only after the whole
 # element has been checked, so a failure leaves them unchanged.
-shlibs.import data.array.get
+shlibs.import data.array.get crypto.util
 
 # crypto.asn1.der_read ARRAY POS TAGVAR OFFVAR LENVAR NEXTVAR   read the DER element (tag, length,
 # contents) that starts at offset POS of the byte array ARRAY: its tag byte in TAGVAR, the offset of
@@ -17,7 +17,7 @@ __crypto_asn1_der_read() { # ARRAY POS TAG CONTENT_OFFSET LENGTH NEXT
   shlibs.isvarname "$1" "$3" "$4" "$5" "$6" || return 2
   case $2 in ''|*[!0-9]*) return 2 ;; esac
   local __dr_name=$1 __dr_pos=$2 __dr_n __dr_first __dr_count __dr_v __dr_i __dr_tag __dr_tmp
-  eval "__dr_n=\${${__dr_name}__a_n:-}"
+  __crypto_na_len "$__dr_name" __dr_n
   [ -n "$__dr_n" ] || return 1
   [ "$__dr_pos" -lt "$__dr_n" ] || return 1
   data.array.get "$__dr_name" "$__dr_pos" __dr_first || return 1

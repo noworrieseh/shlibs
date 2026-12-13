@@ -3,7 +3,7 @@
 shlibs.import data.array.local
 shlibs.import data.array.isarray
 
-shlibs.import data.bytes._common data.bytes.calcsize data.bytes.valid data.bytes.fromstr str.isint data.array.global str.words m.fix.isvalid m.fix.toword
+shlibs.import data.bytes._common data.bytes.calcsize data.bytes.valid data.bytes.fromstr str.isint data.array.global str.words m.fix.isvalid m.fix.toword data.bytes._word
 
 # data.bytes.pack FORMAT ARRAYVAR [VALUE...]
 #
@@ -86,16 +86,8 @@ __data_bytes_pack() {
                     ;;
                 *)
                     __data_bytes_pack_int "$1" "$__data_bytes_fmt_code" || return 2
-                    __data_bytes_pack_k=0
-                    while [ "$__data_bytes_pack_k" -lt "$__data_bytes_fmt_size" ]; do
-                        if [ "$__data_bytes_fmt_big" = 1 ]; then
-                            __data_bytes_pack_s=$((8 * (__data_bytes_fmt_size - 1 - __data_bytes_pack_k)))
-                        else
-                            __data_bytes_pack_s=$((8 * __data_bytes_pack_k))
-                        fi
-                        __data_bytes_pack_r="$__data_bytes_pack_r $(( (__data_bytes_pack_v >> __data_bytes_pack_s) & 255 ))"
-                        __data_bytes_pack_k=$((__data_bytes_pack_k + 1))
-                    done
+                    __data_bytes_wtob "$__data_bytes_pack_v" "$__data_bytes_fmt_size" "$__data_bytes_fmt_big" __data_bytes_pack_s
+                    __data_bytes_pack_r=$__data_bytes_pack_r$__data_bytes_pack_s
                     ;;
             esac
             shift

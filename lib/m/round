@@ -16,7 +16,7 @@ __m_round() {
         if __m_dec_small "$1" 0; then
             __m_x=${__m_x#-}
             if [ "$__m_f" -le "$2" ]; then
-                if [ $((${#__m_x} + $2 - __m_f)) -le 18 ]; then
+                if [ $((${#__m_x} + $2 - __m_f)) -le $__M_D ]; then
                     __m_dec_pow10 $(($2 - __m_f))
                     __mro_q=$((__m_x * __m_p))
                 fi

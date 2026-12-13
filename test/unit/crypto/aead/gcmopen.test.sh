@@ -41,7 +41,7 @@ test_perf() {
     # As in gcmseal, dash's bit-at-a-time GHASH costs ~33 ms per one-block call here (measured),
     # several times the ~2 ms of the native-array implementations.
     case $TEST_SHELL in
-        sh) assert_perf 100000 2 "crypto.aead.gcmopen K IV A C T O" ;;
+        sh|ksh) assert_perf 100000 2 "crypto.aead.gcmopen K IV A C T O" ;;
         *)  assert_perf 15000 2 "crypto.aead.gcmopen K IV A C T O" ;;
     esac
 }

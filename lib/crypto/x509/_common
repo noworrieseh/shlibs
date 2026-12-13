@@ -10,7 +10,7 @@ done
 unset __shlibs_arr
 # crypto.x509 internals: the certificate checks behind crypto.x509.* (the public functions are one
 # default file each; see DESIGN.md).  Portable sh port of _common.bash: POSIX syntax throughout and
-# data.array.* proxy arrays (NAME__a_n, NAME__a_0 ...) instead of native arrays.  The DER walk reads
+# data.array.* proxy arrays (NAME__a_n, NAME__a_0 ...; crypto.util's __crypto_na_len and __CRYPTO_AE) instead of native arrays.  The DER walk reads
 # the proxies through crypto.asn1 and writes its own results as proxies; data.bytes, crypto.hash and
 # crypto.sig take the same proxies at the boundaries.  Errors in X509_ERROR.
 shlibs.import crypto.util data.bytes.tostr data.map.clear data.map.set \
@@ -42,8 +42,8 @@ __x509_dec() {
 }
 
 # __x509_len NAME OUTVAR / __x509_at NAME INDEX OUTVAR   the proxy array's size and one element
-__x509_len() { eval "$2=\${${1}__a_n:-0}"; }
-__x509_at() { eval "$3=\${${1}__a_$2:-}"; }
+__x509_len() { __crypto_na_len "$1" "$2"; eval ": \${$2:=0}"; }
+__x509_at() { eval "$3=\${$1$__CRYPTO_AE$2$__CRYPTO_AZ:-}"; }
 
 # __x509_b64val CHAR OUTVAR   the base64 value of CHAR; 1 for anything else
 __x509_b64val() {

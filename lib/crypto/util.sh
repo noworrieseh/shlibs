@@ -12,15 +12,24 @@ shlibs.import data.array.fill data.bytes.fromhex data.bytes.tohex data.bytes.eq
 
 __crypto_util() { return 2; }
 
+# The POSIX crypto code (the defaults of asn1, sig and x509, and this file) reads a data.array.* array
+# directly: __crypto_na_len NAME OUT gives its length (empty when NAME is not an array), and eval'd text
+# names element I as ${NAME$__CRYPTO_AE$I$__CRYPTO_AZ}, dash's proxy scalar NAME__a_I.  ksh93's
+# data.array is native (util.ksh: NAME[I]).
+__CRYPTO_AE=__a_ __CRYPTO_AZ=
+__crypto_na_len() {
+  eval "$2=\${${1}__a_n:-}"
+}
+
 # __crypto_na_copy SRC DST   copy the byte array SRC into DST (which may be SRC).  Both are
 # data.array.* proxy arrays in sh.  Status 0; 1 when SRC is absent; 2 for a bad name.
 __crypto_na_copy() {
   local __cnc_src=$1 __cnc_dst=$2 __cnc_n __cnc_i=0 __cnc_v __cnc_list=
   shlibs.isvarname "$__cnc_src" "$__cnc_dst" || return 2
-  eval "__cnc_n=\${${__cnc_src}__a_n:-}"
+  __crypto_na_len "$__cnc_src" __cnc_n
   [ -n "$__cnc_n" ] || return 1
   while [ "$__cnc_i" -lt "$__cnc_n" ]; do
-    eval "__cnc_v=\${${__cnc_src}__a_$__cnc_i}"
+    eval "__cnc_v=\${$__cnc_src$__CRYPTO_AE$__cnc_i$__CRYPTO_AZ}"
     __cnc_list="${__cnc_list:+$__cnc_list }$__cnc_v"
     __cnc_i=$((__cnc_i + 1))
   done

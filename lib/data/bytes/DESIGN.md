@@ -86,7 +86,12 @@ GCM's ciphertext still appends its bytes inline rather than calling a function p
   takes the value from `m.fix.toword` (a `Q` above 2^63-1 wraps to the same bits); -2^63 is read as
   a bare arithmetic name, which is the form every shell's word uses. `unpack` turns a negative `Q`
   into its unsigned value with `m.fix.fromword`. lib/m/DESIGN.md "m.fix: words" has the shell
-  differences these handle.
+  differences these handle. Words become bytes and bytes words in one place, `_word`
+  (`__data_bytes_wtob`, `__data_bytes_btow`, shared by `pack`, `unpack` and `fromwords`): ksh93's
+  arithmetic is exact only below 2^53, so `_word.ksh` cuts a word of more than 15 digits from its
+  hex (`m.fix.tohex i64`) and reads 8 bytes back as hex (`m.fix.toword i64 0x...`).
+- **ksh93** reads bytes as POSIX sh does (`od`, one process per call): it has the defaults of
+  `fromstr`, `read` and `random`, and their budgets.
 - **Tables** made when a file is sourced: the 256 hex pairs (`__data_bytes_tohex_N`) and the 64 Base64
   characters (`__data_bytes_b64_N`). Decoding Base64 finds a character's value from its position in the
   alphabet (the length of the text before it).

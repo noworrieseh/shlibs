@@ -28,7 +28,7 @@ test_bad_arguments() { assert_rc 2 "data.bytes.read bin"; assert_rc 2 "data.byte
 test_perf() {
     data.array.global A
     case $TEST_SHELL in
-        sh) _budget=10000 _n=20 ;;   # od: one process
+        sh|ksh) _budget=10000 _n=20 ;;   # od: one process
         *) _budget=500 _n=200 ;;
     esac
     assert_perf "$_budget" "$_n" "data.bytes.read bin A"

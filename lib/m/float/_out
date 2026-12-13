@@ -8,6 +8,7 @@ shlibs.import m.float._flt
 #                                squaring), in m's canonical form; -0, inf, -inf, nan as such
 # __m_flt_short FMT C S M E OUT  the shortest decimal that reads back as the same value
 # __m_flt_hexf C S M E OUT       C99 hex-float, normalised: 0x1.8p+3, 0x1p-1074, 0x0p+0, -0x0p+0
+# __m_flt_lin K M D OUT          K * M + D for a significand M (ksh93: _out.ksh)
 # __m_flt_emit FMT FORM C S M E OUT   the value in FORM: dec (shortest), hex (hex-float), bits (0x and
 #                                W/4 hex digits)
 #
@@ -68,11 +69,11 @@ __m_flt_short() {
     fi
     __m_dec_trim "$__mfs_d" "$__mfs_e" __mfs_d __mfs_e
     # the interval: (2M - 1)*2^(E-1) to (2M + 1)*2^(E-1), below (4M - 1)*2^(E-2) at a power of two
-    __mfs_hn=$(((2 * $4) + 1))
+    __m_flt_lin 2 "$4" 1 __mfs_hn
     if [ "$4" -eq $((1 << (__mfs_p - 1))) ] && [ "$5" -gt $((__mfs_n - (__mfs_p - 1))) ]; then
-        __mfs_ln=$(((4 * $4) - 1)) __mfs_lg=$(($5 - 2))
+        __m_flt_lin 4 "$4" -1 __mfs_ln; __mfs_lg=$(($5 - 2))
     else
-        __mfs_ln=$(((2 * $4) - 1)) __mfs_lg=$(($5 - 1))
+        __m_flt_lin 2 "$4" -1 __mfs_ln; __mfs_lg=$(($5 - 1))
     fi
     __mfs_in=$(($4 % 2 == 0))
     __m_nat_pow 2 $(( ($5 - 1) < 0 ? 1 - $5 : $5 - 1 )) __mfs_ph
@@ -87,6 +88,10 @@ __m_flt_short() {
     __m_dec_trim "$__mfs_c" "$__mfs_ce" __mfs_c __mfs_ce
     __m_dec_fmt "$__mfs_s" "$__mfs_c" "$__mfs_ce" __mfs_r
     eval "$6=\$__mfs_r"
+}
+
+__m_flt_lin() {
+    eval "$4=\$(( ($1 * $2) + $3 ))"
 }
 
 # __m_flt_cand D E K LN LG PL HN HG PH IN OK C F   is a K-digit decimal in the interval of the exact value

@@ -24,9 +24,9 @@ test_errors() {
 
 test_lowest() {
     m.fix.toword i64 0x8000000000000000 r; m_assert_minword_text "$r"
-    assert_eq -9223372036854775807 "$(( r + 1 ))" "reads back as arithmetic"
+    m_assert_minword_arith r
     m.fix.toword i64 -9223372036854775808 r; m_assert_minword_text "$r"
-    assert_eq -9223372036854775807 "$(( r + 1 ))" "reads back as arithmetic"
+    m_assert_minword_arith r
 }
 
 test_perf() {

@@ -14,7 +14,7 @@ __m_int_rem() {
     case ${1#-}:${2#-} in
         *[!0123456789:]*|*:*:*|:*|*:|0?*|*:0?*) ;;
         *)
-            if [ ${#1} -le 18 ] && [ ${#2} -le 18 ]; then
+            if [ ${#1} -le $__M_D ] && [ ${#2} -le $__M_D ]; then
                 if [ "$2" -eq 0 ]; then
                     [ -z "$3" ] || shlibs.isvarname "$3" || return 2
                     __m_dec_clear "$3"; return 1

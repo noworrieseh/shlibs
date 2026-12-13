@@ -16,7 +16,7 @@ shlibs.import crypto.util crypto.sig._common data.array.concat data.array.get \
 # more than 16384 bits, an even one); 2 for not four arguments, a bad name, an empty N or E, or a
 # DIGEST of another length.  All arguments are names of byte arrays.
 
-# __crypto_sig_rsa_key N_BYTES OUT_LIMBS   the modulus as 26-bit limbs, leading zero bytes dropped;
+# __crypto_sig_rsa_key N_BYTES OUT_LIMBS   the modulus as __CRYPTO_SIG_BB-bit limbs, leading zero bytes dropped;
 # status 1 for a modulus of fewer than 64 bytes (512 bits) or more than 2048 bytes
 __crypto_sig_rsa_key() {
   data.array.local __rk_trim
@@ -24,14 +24,14 @@ __crypto_sig_rsa_key() {
   data.array.length "$__rk_name" __rk_n || return 2
   [ "$__rk_n" -gt 0 ] || return 1
   while [ "$__rk_start" -lt "$__rk_n" ]; do
-    eval "__rk_v=\${${__rk_name}__a_$__rk_start:-0}"
+    eval "__rk_v=\${$__rk_name$__CRYPTO_AE$__rk_start$__CRYPTO_AZ:-0}"
     [ "$__rk_v" -eq 0 ] || break
     __rk_start=$((__rk_start + 1))
   done
   __rk_len=$((__rk_n - __rk_start))
   [ "$__rk_len" -ge 64 ] && [ "$__rk_len" -le 2048 ] || return 1
   data.array.slice "$__rk_name" "$__rk_start" '' __rk_trim || return 2
-  __crypto_sig_bn_from_bytes __rk_trim "$2" $(( (__rk_len * 8 + 25) / 26 ))
+  __crypto_sig_bn_from_bytes __rk_trim "$2" $(( (__rk_len * 8 + __CRYPTO_SIG_BB - 1) / __CRYPTO_SIG_BB ))
 }
 
 __crypto_sig_rsa_pkcs1() { # N E SIGNATURE DIGEST

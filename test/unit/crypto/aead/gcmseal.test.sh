@@ -72,7 +72,7 @@ test_perf() {
     # dash has no 64-bit words or comma expressions: GHASH is 128 eval'd bit steps per block, about
     # 24 ms for this one-block call (measured here) against ~2 ms in the .bash/.zsh files.
     case $TEST_SHELL in
-        sh) assert_perf 100000 2 "crypto.aead.gcmseal K IV A P C T" ;;
+        sh|ksh) assert_perf 100000 2 "crypto.aead.gcmseal K IV A P C T" ;;
         *)  assert_perf 15000 2 "crypto.aead.gcmseal K IV A P C T" ;;
     esac
 }

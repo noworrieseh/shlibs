@@ -416,3 +416,35 @@ The zsh files were also checked
 against the bash ones on 374 random inputs (every SHA length from 0 to 140 and around the block
 boundaries, HMAC keys around 64 bytes, HKDF lengths, GCM AAD and data lengths around 16, tampered
 tags, X25519 points), byte for byte, and under `set -e` and a caller's `ksh_arrays`.
+
+## ksh (ksh93)
+
+ksh93 runs the POSIX code that dash runs (the extensionless defaults and the `.sh` files, through
+`util.ksh` and the `.ksh` files below), with two differences from dash. Its `data.array` is native, so
+the POSIX code reads an array through `util.sh`'s `__crypto_na_len NAME OUT` and names element I as
+`${NAME$__CRYPTO_AE$I$__CRYPTO_AZ}` (dash: the proxy scalar `NAME__a_I`; `util.ksh`: `NAME[I]`). And
+its arithmetic is exact only below 2^53 (lib/m/DESIGN.md, "ksh93: 53-bit arithmetic"):
+
+- `hash/_state.ksh`, `hash/_stream.ksh` and each hash's `_blocks.ksh` start from the `.sh` files
+  (`shlibs.base sh`): one generated text of assignments per block, words in scalars.
+- `_expr.ksh` gives 32-bit fragments that stay below 2^53: a word shifted left is masked first
+  (`((x&134217727)<<5)|x>>27`), a doubled word (`dup32`) is the word itself, and the fused sigma
+  rotations are written as rotations of the word. The 64-bit fragments return status 2.
+- SHA-384 and SHA-512 (`hash/sha384/_blocks.ksh`) work on 32-bit halves, `NAMEh` and `NAMEl`: a sum adds
+  the low halves and carries into the high one, a rotation moves bits between the halves. The state
+  text already holds halves; `_stream.ksh` loads them into those names (made local by its wrappers of
+  update and final, with the `.sh` file's own locals, whose `IFS` value with a newline the emulated
+  `local` cannot read), and the block also leaves each word as signed 64-bit text for the digest.
+
+- `sig`: a Montgomery step sums 2N products of two limbs, so the limb widths are variables of
+  `sig/_common` (`__CRYPTO_SIG_BB` 26 for RSA, `__CRYPTO_SIG_EB` 29 for the curves, with
+  `__CRYPTO_SIG_EN32`/`EN48` limbs), and `sig/_common.ksh` makes them 20 bits for RSA (below 2^51 up to
+  16384-bit moduli) and 23 for the curves, with 12 limbs for P-256 and 18 for P-384 (below 2^51.2, with
+  20 and 30 spare bits for the lazily reduced values). The primes' signed digits come from their few
+  powers of two (`__crypto_sig_ff_sparse`), and the Montgomery constant -1/m mod 2^B is found with
+  every product cut to B bits.
+- `kx/x25519.ksh`: fifteen 17-bit limbs (255 = 15 * 17, the top carry wraps times 19) instead of ten
+  25.5-bit ones, whose products reach 2^57; the ladder and the inversion chain are the default's.
+- aead, cipher, asn1 and x509 need no ksh file: their arithmetic is on bytes and 32-bit words.
+
+net.tls's shell engine runs on these (lib/net/tls/DESIGN.md, "ksh93").

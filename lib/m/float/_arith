@@ -15,12 +15,12 @@ shlibs.import m.float._out shell.retvar
 # m._nat: add aligns with three guard bits and jams the bits shifted out into the lowest one; mul
 # multiplies exactly (f64: 27-bit and 26-bit halves, a 106-bit product in two words, cut to 58 bits
 # with a sticky bit); div is long division, 62 - P quotient bits per step; sqrt is the bit-pair
-# square root, its remainder staying below 2^(P+5).  __m_flt_round then rounds once.
+# square root, its remainder staying below 2^(P+5).  __m_flt_round then rounds once.  Those four
+# cores are the functions below __m_flt_arith (ksh93 replaces them for f64: _arith.ksh).
 __m_flt_arith() {
     local __mfa_op=$1 __mfa_f=$2 __mfa_o __mfa_p __mfa_n __mfa_x __mfa_w __mfa_bi
     local __mfa_ca __mfa_sa __mfa_ma __mfa_ea __mfa_fa __mfa_cb __mfa_sb=0 __mfa_mb=0 __mfa_eb=0 __mfa_fb
-    local __mfa_c __mfa_s __mfa_m __mfa_e __mfa_d __mfa_t __mfa_q __mfa_r __mfa_k __mfa_st __mfa_i __mfa_h
-    local __mfa_a0 __mfa_a1 __mfa_b0 __mfa_b1 __mfa_lo __mfa_hi
+    local __mfa_c __mfa_s __mfa_m __mfa_e __mfa_r __mfa_k
     # The alias supplies OP, so a call with too few arguments leaves fewer than two words here.
     # dash exits on a failing shift, so empty the OUTVAR and check first.
     case $__mfa_op in
@@ -54,25 +54,8 @@ __m_flt_arith() {
                 __mfa_c=$__mfa_cb __mfa_s=$__mfa_sb __mfa_m=$__mfa_mb __mfa_e=$__mfa_eb
                 [ "$__mfa_cb" != z ] || __mfa_s=$((__mfa_sa & __mfa_sb))
             elif [ "$__mfa_cb" != z ]; then
-                __mfa_ma=$((__mfa_ma << 3)) __mfa_ea=$((__mfa_ea - 3))
-                __mfa_mb=$((__mfa_mb << 3)) __mfa_eb=$((__mfa_eb - 3))
-                if [ "$__mfa_ea" -lt "$__mfa_eb" ]; then
-                    __mfa_t=$__mfa_ma __mfa_ma=$__mfa_mb __mfa_mb=$__mfa_t
-                    __mfa_t=$__mfa_ea __mfa_ea=$__mfa_eb __mfa_eb=$__mfa_t
-                    __mfa_t=$__mfa_sa __mfa_sa=$__mfa_sb __mfa_sb=$__mfa_t
-                fi
-                __mfa_d=$((__mfa_ea - __mfa_eb))
-                if [ "$__mfa_d" -ge 62 ]; then
-                    __mfa_mb=$((__mfa_mb != 0))
-                elif [ "$__mfa_d" -gt 0 ]; then
-                    __mfa_mb=$(( (__mfa_mb >> __mfa_d) | ((__mfa_mb & ((1 << __mfa_d) - 1)) != 0) ))
-                fi
-                if [ "$__mfa_sa" = "$__mfa_sb" ]; then __mfa_m=$((__mfa_ma + __mfa_mb)) __mfa_s=$__mfa_sa
-                elif [ "$__mfa_ma" -ge "$__mfa_mb" ]; then __mfa_m=$((__mfa_ma - __mfa_mb)) __mfa_s=$__mfa_sa
-                else __mfa_m=$((__mfa_mb - __mfa_ma)) __mfa_s=$__mfa_sb
-                fi
-                [ "$__mfa_m" -ne 0 ] || __mfa_s=0
-                __m_flt_round "$__mfa_s" "$__mfa_m" "$__mfa_ea" 0 "$__mfa_p" "$__mfa_n" "$__mfa_x" __mfa_c __mfa_s __mfa_m __mfa_e
+                __m_flt_addm "$__mfa_sa" "$__mfa_ma" "$__mfa_ea" "$__mfa_sb" "$__mfa_mb" "$__mfa_eb" __mfa_s __mfa_m __mfa_e
+                __m_flt_round "$__mfa_s" "$__mfa_m" "$__mfa_e" 0 "$__mfa_p" "$__mfa_n" "$__mfa_x" __mfa_c __mfa_s __mfa_m __mfa_e
             fi
             ;;
         mul)
@@ -86,24 +69,8 @@ __m_flt_arith() {
                 if [ "$__mfa_p" -le 30 ]; then
                     __mfa_m=$((__mfa_ma * __mfa_mb))
                 else
-                    __mfa_a1=$((__mfa_ma >> 27)) __mfa_a0=$((__mfa_ma & 134217727))
-                    __mfa_b1=$((__mfa_mb >> 27)) __mfa_b0=$((__mfa_mb & 134217727))
-                    __mfa_t=$(( (__mfa_a1 * __mfa_b0) + (__mfa_a0 * __mfa_b1) ))
-                    __mfa_lo=$(( (__mfa_a0 * __mfa_b0) + ((__mfa_t & 134217727) << 27) ))
-                    __mfa_hi=$(( (__mfa_a1 * __mfa_b1) + (__mfa_t >> 27) + (__mfa_lo >> 54) ))
-                    __mfa_lo=$(( __mfa_lo & 18014398509481983 ))
-                    if [ "$__mfa_hi" -eq 0 ]; then
-                        __mfa_m=$__mfa_lo
-                    else
-                        __m_flt_bitlen "$__mfa_hi" __mfa_h
-                        __mfa_k=$((__mfa_h - 4))
-                        if [ "$__mfa_k" -le 0 ]; then
-                            __mfa_m=$(( (__mfa_hi << 54) | __mfa_lo ))
-                        else
-                            __mfa_m=$(( (__mfa_hi << (54 - __mfa_k)) | (__mfa_lo >> __mfa_k) | ((__mfa_lo & ((1 << __mfa_k) - 1)) != 0) ))
-                            __mfa_e=$((__mfa_e + __mfa_k))
-                        fi
-                    fi
+                    __m_flt_mulm "$__mfa_ma" "$__mfa_mb" __mfa_m __mfa_k
+                    __mfa_e=$((__mfa_e + __mfa_k))
                 fi
                 __m_flt_round "$__mfa_s" "$__mfa_m" "$__mfa_e" 0 "$__mfa_p" "$__mfa_n" "$__mfa_x" __mfa_c __mfa_s __mfa_m __mfa_e
             fi
@@ -117,16 +84,8 @@ __m_flt_arith() {
             else
                 __m_flt_norm "$__mfa_ma" "$__mfa_ea" "$__mfa_p" __mfa_ma __mfa_ea
                 __m_flt_norm "$__mfa_mb" "$__mfa_eb" "$__mfa_p" __mfa_mb __mfa_eb
-                __mfa_k=$((__mfa_p + 3)) __mfa_h=$((62 - __mfa_p))
-                __mfa_q=$((__mfa_ma / __mfa_mb)) __mfa_r=$((__mfa_ma % __mfa_mb)) __mfa_i=$__mfa_k
-                while [ "$__mfa_i" -gt 0 ]; do
-                    [ "$__mfa_h" -le "$__mfa_i" ] || __mfa_h=$__mfa_i
-                    __mfa_r=$((__mfa_r << __mfa_h))
-                    __mfa_q=$(( (__mfa_q << __mfa_h) | (__mfa_r / __mfa_mb) ))
-                    __mfa_r=$((__mfa_r % __mfa_mb))
-                    __mfa_i=$((__mfa_i - __mfa_h))
-                done
-                __mfa_m=$(( __mfa_q | (__mfa_r != 0) ))
+                __mfa_k=$((__mfa_p + 3))
+                __m_flt_divm "$__mfa_ma" "$__mfa_mb" "$__mfa_p" __mfa_m
                 __m_flt_round "$__mfa_s" "$__mfa_m" $((__mfa_ea - __mfa_eb - __mfa_k)) 0 "$__mfa_p" "$__mfa_n" "$__mfa_x" __mfa_c __mfa_s __mfa_m __mfa_e
             fi
             ;;
@@ -137,25 +96,92 @@ __m_flt_arith() {
                 __m_flt_norm "$__mfa_m" "$__mfa_e" "$__mfa_p" __mfa_m __mfa_e
                 if [ $((__mfa_e % 2)) -ne 0 ]; then __mfa_m=$((__mfa_m << 1)) __mfa_e=$((__mfa_e - 1)); fi
                 __mfa_k=$(((__mfa_p + 5) / 2))
-                __m_flt_bitlen "$__mfa_m" __mfa_t
-                __mfa_i=$(((__mfa_t + (2 * __mfa_k) + 1) / 2))
-                __mfa_q=0 __mfa_r=0
-                while [ "$__mfa_i" -gt 0 ]; do
-                    __mfa_i=$((__mfa_i - 1))
-                    __mfa_d=$(((2 * __mfa_i) - (2 * __mfa_k)))
-                    if [ "$__mfa_d" -ge 0 ]; then __mfa_t=$(((__mfa_m >> __mfa_d) & 3)); else __mfa_t=0; fi
-                    __mfa_r=$(( (__mfa_r << 2) | __mfa_t ))
-                    __mfa_t=$(( (__mfa_q << 2) | 1 ))
-                    if [ "$__mfa_r" -ge "$__mfa_t" ]; then __mfa_r=$((__mfa_r - __mfa_t)) __mfa_q=$(( (__mfa_q << 1) | 1 ))
-                    else __mfa_q=$((__mfa_q << 1)); fi
-                done
-                __mfa_m=$(( __mfa_q | (__mfa_r != 0) ))
+                __m_flt_sqrtm "$__mfa_m" "$__mfa_k" __mfa_m
                 __m_flt_round 0 "$__mfa_m" $(((__mfa_e - (2 * __mfa_k)) / 2)) 0 "$__mfa_p" "$__mfa_n" "$__mfa_x" __mfa_c __mfa_s __mfa_m __mfa_e
             fi
             ;;
     esac
     __m_flt_emit "$__mfa_f" "$__mfa_fa" "$__mfa_c" "$__mfa_s" "$__mfa_m" "$__mfa_e" __mfa_r
     shell.retvar "$__mfa_o" "$__mfa_r"
+}
+
+# __m_flt_addm SA MA EA SB MB EB OS OM OE   A + B for two finite non-zero values, unrounded: three guard
+# bits, the smaller aligned to the larger, the bits shifted out jammed into the lowest one
+__m_flt_addm() {
+    local __mfam_sa=$1 __mfam_ma=$(($2 << 3)) __mfam_ea=$(($3 - 3)) __mfam_sb=$4 __mfam_mb=$(($5 << 3)) __mfam_eb=$(($6 - 3))
+    local __mfam_t __mfam_d __mfam_m __mfam_s
+    if [ "$__mfam_ea" -lt "$__mfam_eb" ]; then
+        __mfam_t=$__mfam_ma __mfam_ma=$__mfam_mb __mfam_mb=$__mfam_t
+        __mfam_t=$__mfam_ea __mfam_ea=$__mfam_eb __mfam_eb=$__mfam_t
+        __mfam_t=$__mfam_sa __mfam_sa=$__mfam_sb __mfam_sb=$__mfam_t
+    fi
+    __mfam_d=$((__mfam_ea - __mfam_eb))
+    if [ "$__mfam_d" -ge 62 ]; then
+        __mfam_mb=$((__mfam_mb != 0))
+    elif [ "$__mfam_d" -gt 0 ]; then
+        __mfam_mb=$(( (__mfam_mb >> __mfam_d) | ((__mfam_mb & ((1 << __mfam_d) - 1)) != 0) ))
+    fi
+    if [ "$__mfam_sa" = "$__mfam_sb" ]; then __mfam_m=$((__mfam_ma + __mfam_mb)) __mfam_s=$__mfam_sa
+    elif [ "$__mfam_ma" -ge "$__mfam_mb" ]; then __mfam_m=$((__mfam_ma - __mfam_mb)) __mfam_s=$__mfam_sa
+    else __mfam_m=$((__mfam_mb - __mfam_ma)) __mfam_s=$__mfam_sb
+    fi
+    [ "$__mfam_m" -ne 0 ] || __mfam_s=0
+    eval "$7=\$__mfam_s $8=\$__mfam_m $9=\$__mfam_ea"
+}
+
+# __m_flt_mulm MA MB OM OK   MA * MB (both below 2^53) as OM * 2^OK, OM below 2^58 with the bits cut
+# off jammed into its lowest one
+__m_flt_mulm() {
+    local __mfam_a1=$(($1 >> 27)) __mfam_a0=$(($1 & 134217727)) __mfam_b1=$(($2 >> 27)) __mfam_b0=$(($2 & 134217727))
+    local __mfam_t __mfam_lo __mfam_hi __mfam_h __mfam_k=0 __mfam_m
+    __mfam_t=$(( (__mfam_a1 * __mfam_b0) + (__mfam_a0 * __mfam_b1) ))
+    __mfam_lo=$(( (__mfam_a0 * __mfam_b0) + ((__mfam_t & 134217727) << 27) ))
+    __mfam_hi=$(( (__mfam_a1 * __mfam_b1) + (__mfam_t >> 27) + (__mfam_lo >> 54) ))
+    __mfam_lo=$(( __mfam_lo & 18014398509481983 ))
+    if [ "$__mfam_hi" -eq 0 ]; then
+        __mfam_m=$__mfam_lo
+    else
+        __m_flt_bitlen "$__mfam_hi" __mfam_h
+        __mfam_k=$((__mfam_h - 4))
+        if [ "$__mfam_k" -le 0 ]; then
+            __mfam_m=$(( (__mfam_hi << 54) | __mfam_lo )) __mfam_k=0
+        else
+            __mfam_m=$(( (__mfam_hi << (54 - __mfam_k)) | (__mfam_lo >> __mfam_k) | ((__mfam_lo & ((1 << __mfam_k) - 1)) != 0) ))
+        fi
+    fi
+    eval "$3=\$__mfam_m $4=\$__mfam_k"
+}
+
+# __m_flt_divm MA MB P OM   floor(MA * 2^(P+3) / MB), the remainder jammed into its lowest bit (MA and
+# MB normalised to P bits): long division, 62 - P quotient bits per step
+__m_flt_divm() {
+    local __mfam_h=$((62 - $3)) __mfam_i=$(($3 + 3)) __mfam_q=$(($1 / $2)) __mfam_r=$(($1 % $2))
+    while [ "$__mfam_i" -gt 0 ]; do
+        [ "$__mfam_h" -le "$__mfam_i" ] || __mfam_h=$__mfam_i
+        __mfam_r=$((__mfam_r << __mfam_h))
+        __mfam_q=$(( (__mfam_q << __mfam_h) | (__mfam_r / $2) ))
+        __mfam_r=$((__mfam_r % $2))
+        __mfam_i=$((__mfam_i - __mfam_h))
+    done
+    eval "$4=\$(( __mfam_q | (__mfam_r != 0) ))"
+}
+
+# __m_flt_sqrtm M K OM   floor(sqrt(M * 4^K)), the remainder jammed into its lowest bit: the bit-pair
+# square root, its remainder staying below 2^(P+5)
+__m_flt_sqrtm() {
+    local __mfam_m=$1 __mfam_k=$2 __mfam_t __mfam_i __mfam_d __mfam_q=0 __mfam_r=0
+    __m_flt_bitlen "$__mfam_m" __mfam_t
+    __mfam_i=$(((__mfam_t + (2 * __mfam_k) + 1) / 2))
+    while [ "$__mfam_i" -gt 0 ]; do
+        __mfam_i=$((__mfam_i - 1))
+        __mfam_d=$(((2 * __mfam_i) - (2 * __mfam_k)))
+        if [ "$__mfam_d" -ge 0 ]; then __mfam_t=$(((__mfam_m >> __mfam_d) & 3)); else __mfam_t=0; fi
+        __mfam_r=$(( (__mfam_r << 2) | __mfam_t ))
+        __mfam_t=$(( (__mfam_q << 2) | 1 ))
+        if [ "$__mfam_r" -ge "$__mfam_t" ]; then __mfam_r=$((__mfam_r - __mfam_t)) __mfam_q=$(( (__mfam_q << 1) | 1 ))
+        else __mfam_q=$((__mfam_q << 1)); fi
+    done
+    eval "$3=\$(( __mfam_q | (__mfam_r != 0) ))"
 }
 
 # __m_flt_norm M E P OM OE   shift a subnormal significand up to P bits (value unchanged)

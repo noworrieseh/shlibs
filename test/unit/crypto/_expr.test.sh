@@ -12,6 +12,22 @@
 ev() { x=$2; eval "R=\$(( $1 ))"; }
 
 test_text() {
+    if [ "$TEST_SHELL" = ksh ]; then
+        # ksh93 (lib/crypto/_expr.ksh): arithmetic exact only below 2^53, so a 32-bit word is cut before it
+        # is shifted left, a doubled word is the word, and the 64-bit fragments are refused
+        __crypto_expr_rotl32 _a 5 f;      assert_eq '(((_a&134217727)<<5)|_a>>27)' "$f" rotl32
+        __crypto_expr_rotl32_raw _a 5 f;  assert_eq '(((_a&134217727)<<5)|_a>>27)' "$f" rotl32_raw
+        __crypto_expr_rotr32 _x 7 f;      assert_eq '(_x>>7|((_x&127)<<25))' "$f" rotr32
+        __crypto_expr_rotl32 _t '__CRYPTO_HASH_MD5_S[_i]' f
+        assert_eq '(((_t&((1<<(32-__CRYPTO_HASH_MD5_S[_i]))-1))<<__CRYPTO_HASH_MD5_S[_i])|_t>>(32-__CRYPTO_HASH_MD5_S[_i]))' "$f" "a count that is text"
+        assert_rc 2 '__crypto_expr_rotr64 _x 1 f' rotr64
+        assert_rc 2 '__crypto_expr_shr64 _x 7 f' shr64
+        __crypto_expr_dup32 _e f;         assert_eq '_e' "$f" dup32
+        __crypto_expr_rotr32x2 _X 7 18 f; assert_eq '((_X>>7|((_X&127)<<25))^(_X>>18|((_X&262143)<<14)))' "$f" rotr32x2
+        __crypto_expr_load_be32 'b[0]' 'b[1]' 'b[2]' 'b[3]' f; assert_eq '(b[0]<<24|b[1]<<16|b[2]<<8|b[3])' "$f" load_be32
+        assert_rc 2 '__crypto_expr_load_be64 a b c d e g h i f' load_be64
+        return 0
+    fi
     __crypto_expr_rotl32 _a 5 f;      assert_eq '((_a<<5|_a>>27)&4294967295)' "$f" rotl32
     __crypto_expr_rotl32_raw _a 5 f;  assert_eq '(_a<<5|_a>>27)' "$f" rotl32_raw
     __crypto_expr_rotr32 _x 7 f;      assert_eq '((_x>>7|_x<<25)&4294967295)' "$f" rotr32
@@ -54,6 +70,7 @@ test_rotations_32() {
     done
 }
 test_rotations_64() {
+    skip_on ksh "ksh93's arithmetic is exact only below 2^53: no 64-bit fragments" && return 0
     for v in 0 1 -1 $((1 << 63)) $(((1 << 63) | 1)) $((0x0123456789abcdef)) $(((1 << 63) - 1)); do
         n=1
         while [ $n -lt 64 ]; do
@@ -82,14 +99,17 @@ test_loads() {
     b0=0 b1=127 b2=128 b3=255 b4=1 b5=2 b6=254 b7=129
     __crypto_expr_load_be32 b0 b1 b2 b3 f; eval "R=\$(( $f ))"; assert_eq $((0x007f80ff)) "$R" be32
     __crypto_expr_load_le32 b0 b1 b2 b3 f; eval "R=\$(( $f ))"; assert_eq $((0xff807f00)) "$R" le32
+    [ "$TEST_SHELL" != ksh ] || return 0     # no 64-bit loads in ksh93 (test_text)
     __crypto_expr_load_be64 b0 b1 b2 b3 b4 b5 b6 b7 f; eval "R=\$(( $f ))"; assert_eq $((0x007f80ff0102fe81)) "$R" be64
     __crypto_expr_load_le64 b7 b6 b5 b4 b3 b2 b1 b0 f; eval "R=\$(( $f ))"; assert_eq $((0x007f80ff0102fe81)) "$R" le64
 }
 test_templates() {
     # a fragment over ${1} .. ${N}, with operands put in by set -- and eval (the dash idiom; zsh's
     # ${(e)T} does the same expansion): the text a direct call makes
-    __crypto_expr_rotr64 '${1}' 14 t; __crypto_expr_rotr64 _e 14 want
-    set -- _e; eval "got=\"$t\""; assert_eq "$want" "$got" "a rotation"
+    if [ "$TEST_SHELL" != ksh ]; then      # no 64-bit rotation in ksh93 (test_text)
+        __crypto_expr_rotr64 '${1}' 14 t; __crypto_expr_rotr64 _e 14 want
+        set -- _e; eval "got=\"$t\""; assert_eq "$want" "$got" "a rotation"
+    fi
     __crypto_expr_load_be32 '${1}' '${2}' '${3}' '${4}' t
     __crypto_expr_load_be32 '${5}' '${6}' '${7}' '${8}' want
     set -- '${5}' '${6}' '${7}' '${8}'; eval "got=\"$t\""; assert_eq "$want" "$got" "a load of positional bytes"

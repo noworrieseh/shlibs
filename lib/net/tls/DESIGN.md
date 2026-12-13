@@ -236,6 +236,18 @@ in parallel, so the figures include some contention): `net.tls.open` 3.7 s, `net
 budgets for sh are set from those figures; the rest of the protocol and all error strings are the
 same as in the other shells.
 
+## ksh93
+
+ksh93 runs the POSIX client, `session.sh`, through `session.ksh` (`shlibs.base sh`), on lib/crypto's ksh
+files (exact below 2^53: lib/crypto/DESIGN.md, "ksh"). Its transport is not sh's connector helper but its
+own `/dev/tcp` (lib/net/tcp/*.ksh), one descriptor from 10 up as in bash, so `session.ksh` replaces the
+three functions that take a helper handle apart: `__net_tls_sendbytes` writes in a forked subshell that
+a closed peer's SIGPIPE ends (as `net/tcp/write.ksh`: with the trap, ksh93 reports the failed write as success), `__net_tls_sh_remap`
+keeps the descriptor (it is never 4 or 5), and `__net_tls_detach` closes the descriptor after forcing
+the fork of a subshell it is called from (a virtual subshell's close is the parent's). `available.ksh`
+is 0, as in bash. A ksh93 subshell takes a closed descriptor from 10 up for its own output, so the
+detach test there checks that nothing reaches the connection rather than that a write fails.
+
 ## zsh
 
 `session.zsh` is the protocol code of `session.bash` written again for zsh, step for step (same

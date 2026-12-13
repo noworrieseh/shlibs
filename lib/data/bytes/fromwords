@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
-shlibs.import shlibs.isvarname str.words m.fix.toword
+shlibs.import shlibs.isvarname str.words m.fix.toword data.bytes._word
 
 __data_bytes_fromwords() {
     data.array.isarray "$2" || return 2
@@ -22,22 +22,12 @@ __data_bytes_fromwords() {
             -*) m.fix.toword i64 "$__dbfw_v" __dbfw_v || return 2 ;;
             *)  m.fix.toword u64 "$__dbfw_v" __dbfw_v || return 2 ;;
         esac
-        if [ "$__dbfw_width" -eq 4 ]; then
-            __dbfw_v=$(( __dbfw_v & 0xffffffff ))
-        fi
         if [ "$__dbfw_end" = be ]; then
-            __dbfw_s=$((8 * (__dbfw_width - 1)))
-            while [ "$__dbfw_s" -ge 0 ]; do
-                __dbfw_r="$__dbfw_r $(( (__dbfw_v >> __dbfw_s) & 255 ))"
-                __dbfw_s=$((__dbfw_s - 8))
-            done
+            __data_bytes_wtob "$__dbfw_v" "$__dbfw_width" 1 __dbfw_s
         else
-            __dbfw_s=0
-            while [ "$__dbfw_s" -lt $((8 * __dbfw_width)) ]; do
-                __dbfw_r="$__dbfw_r $(( (__dbfw_v >> __dbfw_s) & 255 ))"
-                __dbfw_s=$((__dbfw_s + 8))
-            done
+            __data_bytes_wtob "$__dbfw_v" "$__dbfw_width" 0 __dbfw_s
         fi
+        __dbfw_r=$__dbfw_r$__dbfw_s
     done
     str.words "$__dbfw_r" "$__dbfw_out"
 }

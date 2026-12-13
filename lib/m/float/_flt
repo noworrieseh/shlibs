@@ -17,6 +17,7 @@ shlibs.import m._dec
 # __m_flt_pack FMT C S M E OUT             the bits as W/4 lower-case hex digits
 # __m_flt_unpack FMT HEX OC OS OM OE       the reverse
 # __m_flt_fromdec S D E10 FMT OC OS OM OE  the decimal D*10^E10 rounded correctly (bounded cost)
+# __m_flt_hexnum HEX OUT                   the value of 1 to 15 hex digits (ksh93: _flt.ksh)
 # __m_flt_in FMT X OC OS OM OE OFORM       read X: nan, inf, infinity (any case, signed), 0x and
 #                                          W/4 hex digits (bits), C99 hex-float (0x1.8p+3), or an
 #                                          m decimal; OFORM is bits, hex or dec.  Status 2 if not.
@@ -163,6 +164,10 @@ __m_flt_fromdec() {
     __m_flt_round "$1" "$__mfd_q" $((-__mfd_s)) "$__mfd_r" "$__mfd_p" "$__mfd_n" "$__mfd_x" "$5" "$6" "$7" "$8"
 }
 
+__m_flt_hexnum() {
+    eval "$2=\$((0x$1))"
+}
+
 __m_flt_in() {
     local __mfn_x=$2 __mfn_s=0 __mfn_p __mfn_n __mfn_xx __mfn_w __mfn_b __mfn_m __mfn_e __mfn_i __mfn_f __mfn_d __mfn_t __mfn_st=0 __mfn_ds
     __m_flt_format "$1" __mfn_p __mfn_n __mfn_xx __mfn_w __mfn_b || return 2
@@ -194,7 +199,8 @@ __m_flt_in() {
                 __mfn_e=$((__mfn_e + (4 * ${#__mfn_f})))
                 __mfn_d=$__mfn_t
             fi
-            __m_flt_round "$__mfn_s" $((0x${__mfn_d:-0})) "$__mfn_e" "$__mfn_st" "$__mfn_p" "$__mfn_n" "$__mfn_xx" "$3" "$4" "$5" "$6"
+            __m_flt_hexnum "${__mfn_d:-0}" __mfn_d
+            __m_flt_round "$__mfn_s" "$__mfn_d" "$__mfn_e" "$__mfn_st" "$__mfn_p" "$__mfn_n" "$__mfn_xx" "$3" "$4" "$5" "$6"
             eval "$7=hex"
             return 0
             ;;

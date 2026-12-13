@@ -44,5 +44,6 @@ test_perf() {
     # cost more than bash's native arithmetic, so it gets its own budget.
     local budget=1000000
     [ "$TEST_SHELL" = sh ] && budget=10000000
+    [ "$TEST_SHELL" = ksh ] && budget=5000000     # 20-bit limbs (sig/_common.ksh): about 1.6 s
     assert_perf "$budget" 1 'crypto.sig.rsa_pkcs1 N E SIG DG'
 }

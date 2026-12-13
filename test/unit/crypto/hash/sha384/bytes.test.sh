@@ -49,7 +49,7 @@ test_perf() {
         bash) _budget=19000 ;;    # bash: 80 rounds, one arithmetic command each, and the state text
         zsh) _budget=8000 ;;      # zsh: one block, one arithmetic command
         bash3) _budget=28000 ;;   # bash 3.2: the same code as bash 5
-        sh) _budget=33000 ;;      # sh: one eval'd text of assignments per block
+        sh|ksh) _budget=33000 ;;      # sh: one eval'd text of assignments per block
     esac
     assert_perf "$_budget" 3 "crypto.hash.sha384.bytes I O"
 }

@@ -88,6 +88,7 @@ rq GET /
 _budget=100000
 case $TEST_SHELL in
     sh) _budget=2000000 ;;  # sh: proxy arrays and dd|od reads; about 0.5 s for one exchange
+    ksh) _budget=1000000 ;; # ksh93: the POSIX client (session.ksh), about 0.2 s
 esac
 assert_perf "$_budget" 3 'net.tls.exchange req resp'   # a 60-byte request, a 160-byte response: about 15 ms
 }

@@ -13,7 +13,7 @@ __m_int_tohex() {
     __m_dec_clear "$2"
     local __mih_s __mih_d __mih_r __mih_p __mih_o=
     __m_int_parse "$1" __mih_s __mih_d || return $?
-    while [ ${#__mih_d} -gt 18 ]; do
+    while [ ${#__mih_d} -gt $__M_D ]; do
         __m_nat_divsmall "$__mih_d" 268435456 __mih_d __mih_r
         shlibs.printf __mih_p '%07x' "$__mih_r"
         __mih_o=$__mih_p$__mih_o

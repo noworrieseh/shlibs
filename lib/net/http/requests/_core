@@ -41,7 +41,7 @@ __net_http_requests_newsession() {
     data.map.set "$1" max_redirects 30
     data.map.set "$1" trust_env 1
     # the shell TLS engine; ext only when asked for (-E, engine), or where the shell engine does not run
-    # (net.tls.available: ksh93, whose crypto is not ported yet), as net.tls.available's contract says
+    # (net.tls.available: dash without nc, ncat or socat), as net.tls.available's contract says
     if net.tls.available; then
         data.map.set "$1" engine shell
     else

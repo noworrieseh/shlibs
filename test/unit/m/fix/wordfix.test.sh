@@ -8,7 +8,7 @@ test_fix() {
     data.array.global __tw_a 1 -9223372036854775808 3
     m.fix.wordfix __tw_a
     data.array.get __tw_a 1 r; m_assert_minword_text "$r"
-    assert_eq -9223372036854775807 "$(( r + 1 ))"
+    m_assert_minword_arith r
     data.array.get __tw_a 0 r; assert_eq 1 "$r"
     data.array.undeclare __tw_a
 }

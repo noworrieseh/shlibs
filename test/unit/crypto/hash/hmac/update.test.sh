@@ -42,7 +42,7 @@ test_against_one_shot() {
             data.array.repeat M "$mn" 7
             crypto.hash.hmac.bytes K M O; want=$(hx O)
             for k in 1 64; do
-                [ "$TEST_SHELL" = sh ] && [ "$k" = 1 ] && [ "$mn" -gt 65 ] && continue   # dash: a block per call
+                case $TEST_SHELL in sh|ksh) ;; *) false ;; esac && [ "$k" = 1 ] && [ "$mn" -gt 65 ] && continue   # dash: a block per call
                 imac K M "$k"; assert_eq "$want" "$GOT" "key $kn, message $mn, pieces of $k"
             done
         done

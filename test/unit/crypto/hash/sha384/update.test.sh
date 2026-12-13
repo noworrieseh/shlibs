@@ -40,7 +40,7 @@ chunked() {
 test_partition() {
     data.array.local M O
     case $TEST_SHELL in
-        sh) _lens='0 1 111 112 127 128 129 239 240 255 256 257 270' ;;  # dash: one block costs about 8 ms
+        sh|ksh) _lens='0 1 111 112 127 128 129 239 240 255 256 257 270' ;;  # dash: one block costs about 8 ms
         *)  _lens="0 1 2 63 64 65 $(i=104; while [ $i -le 136 ]; do printf '%s ' $i; i=$((i + 1)); done)239 240 255 256 257 270" ;;
     esac
     for n in $_lens; do
@@ -105,7 +105,7 @@ test_perf() {
     msg 128 M
     crypto.hash.sha384.init st
     case $TEST_SHELL in
-        bash) _budget=10000 ;; zsh) _budget=3500 ;; bash3) _budget=12000 ;; sh) _budget=13000 ;;   # about 4 times 2.5, 0.8, 2.8 and 3.1 ms
+        bash) _budget=10000 ;; zsh) _budget=3500 ;; bash3) _budget=12000 ;; sh|ksh) _budget=13000 ;;   # about 4 times 2.5, 0.8, 2.8 and 3.1 ms
     esac
     assert_perf "$_budget" 5 'crypto.hash.sha384.update st M' 'one 128-byte block'
 }
