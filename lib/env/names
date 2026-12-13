@@ -4,21 +4,25 @@ shlibs.import data.array.isarray
 shlibs.import data.array.clear
 shlibs.import data.array.append
 
-# env.names ARRAY   the names of the exported variables into the data.array.* array ARRAY
-# (must exist, emptied first): what a command started now would find in its environment.
-# Status 0; 2 for a bad ARRAY name.
+# env.names [OUT]   the names of the exported variables: what a command started now would find in its
+# environment.  With OUT, they go into that data.array.* array (must exist, emptied first); without it,
+# they are printed, one per line.  No exported variable prints nothing.
+# Status 0; 2 for an OUT that is not an array or a bad name, or for more than one argument.
 #
 # Default (bash, sh): one `export -p` (a subshell); a name is taken from each line that starts with
 # `export ` or `declare -...x...`.  A value holding a newline followed by such text adds a name that is
 # not exported (export -p prints values over several lines); names are checked with shlibs.isvarname.
-# The order is the shell's (bash sorts them).  zsh reads the parameter table with no process
-# (names.zsh).
+# The order is the shell's (bash sorts them).  The names are collected in the positional parameters, so
+# printing them needs no array.  zsh reads the parameter table with no process (names.zsh).
 __env_names() {
-    data.array.isarray "$1" || return 2
-    shlibs.isvarname "$1" || return 2
-    __enm_a=$1
+    [ $# -le 1 ] || return 2
+    if [ $# -eq 1 ]; then
+        data.array.isarray "$1" || return 2
+        shlibs.isvarname "$1" || return 2
+    fi
+    __enm_a=${1-}                       # empty: no OUT, print the names
     __enm_out=$(export -p)
-    data.array.clear "$__enm_a"
+    [ -z "$__enm_a" ] || data.array.clear "$__enm_a"
     set --
     while IFS= read -r __enm_l; do
         case $__enm_l in
@@ -34,6 +38,11 @@ __env_names() {
     done <<__ENV_NAMES_EOF__
 $__enm_out
 __ENV_NAMES_EOF__
+    if [ -z "$__enm_a" ]; then
+        unset __enm_a __enm_out __enm_l
+        [ $# -eq 0 ] || printf '%s\n' "$@"
+        return 0
+    fi
     set -- "$__enm_a" "$@"
     unset __enm_a __enm_out __enm_l
     [ $# -gt 1 ] || return 0

@@ -1,0 +1,91 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import data.array.isarray data.array.length data.array.get_fast data.array.join shell.retvar
+
+# data.array.print [--pretty] NAME [OUTVAR]   the array NAME as text, in OUTVAR or printed
+#
+# Without --pretty, only the value of each element, one per line, in index order:
+#
+#   apple
+#   banana
+#   cherry
+#
+# An element with newlines of its own takes several lines, and an empty element is an empty line.  An
+# empty array gives no text at all: nothing is printed (not even a newline), and OUTVAR is set to the
+# empty string.  Stored in OUTVAR, the text has no final newline.
+#
+# With --pretty, the layout of data.map.print: the name, and each element with its index, for a person
+# to read:
+#
+#   A = [
+#       0 = apple
+#       1 = banana
+#       2 = cherry
+#   ]
+#
+# The same as the map's with [ ] where the map has { }.  The indexes are right-aligned to the width of
+# the last one (` 9` and `10` line up), so the values start in one column.  An empty array is `A = []`, and
+# an empty element is its index and ` = ` with nothing after it.  A value with newlines goes on under its
+# first line, indented to where that line's value starts.
+#
+# Elements are shown as they are in both forms, never quoted or escaped: this is for a person to read (a
+# debugging dump) or for a loop over lines, not a format to parse back; str.quote each element for that.
+# --pretty is the only option, and only as the first argument.
+# Status 0; 2 when NAME is not an array, for a bad OUTVAR, or for the wrong argument count.
+#
+# One file for every shell.  The plain form is data.array.join with a newline for the separator; --pretty
+# reads the elements with data.array.get_fast (the index is made here, so nothing is checked twice), which
+# is native in bash and zsh and the emulation's own get in sh.  The text is built in one variable and
+# printed once.
+__data_array_print() {
+    local __apr_p=
+    if [ "${1-}" = --pretty ]; then __apr_p=1; shift; fi
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    data.array.isarray "$1" || return 2
+    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    local __apr_n __apr_i=0 __apr_w __apr_k=0 __apr_x __apr_v __apr_l __apr_ind __apr_r __apr_nl='
+'
+    data.array.length "$1" __apr_n
+    if [ -z "$__apr_p" ]; then
+        # values only; an empty array is no text, so nothing is printed for it
+        if [ "$__apr_n" -eq 0 ]; then
+            [ -z "$2" ] || shell.retvar "$2" ""
+            return 0
+        fi
+        data.array.join "$1" "$__apr_nl" "$2"
+        return
+    fi
+    if [ "$__apr_n" -eq 0 ]; then
+        __apr_r="$1 = []"
+    else
+        # the width of the largest index, and the indent of a continuation line: it starts under the
+        # value, after "    ", the index and " = " (7 characters and the index's width)
+        __apr_x=$((__apr_n - 1))
+        __apr_w=${#__apr_x}
+        __apr_ind='       '
+        while [ "$__apr_k" -lt "$__apr_w" ]; do
+            __apr_ind="$__apr_ind "
+            __apr_k=$((__apr_k + 1))
+        done
+        __apr_r="$1 = [$__apr_nl"
+        while [ "$__apr_i" -lt "$__apr_n" ]; do
+            data.array.get_fast "$1" "$__apr_i" __apr_v
+            __apr_x=$__apr_i
+            while [ "${#__apr_x}" -lt "$__apr_w" ]; do __apr_x=" $__apr_x"; done
+            __apr_l="    $__apr_x = "
+            while :; do
+                case $__apr_v in
+                    *"$__apr_nl"*)
+                        __apr_l=$__apr_l${__apr_v%%"$__apr_nl"*}$__apr_nl$__apr_ind
+                        __apr_v=${__apr_v#*"$__apr_nl"}
+                        ;;
+                    *) break ;;
+                esac
+            done
+            __apr_r=$__apr_r$__apr_l$__apr_v$__apr_nl
+            __apr_i=$((__apr_i + 1))
+        done
+        __apr_r="$__apr_r]"
+    fi
+    shell.retvar "$2" "$__apr_r"
+}

@@ -34,6 +34,7 @@ assign; without it the result is printed (a subshell costs about 750 us, an outp
 | `data.array.insert_at NAME INDEX VALUE...` | insert the VALUEs, in order, before the element at INDEX; the later elements move up. INDEX equal to the length appends, a negative INDEX counts from the end (-1: before the last, as Python's `list.insert`); no VALUE changes nothing. Status 1 for an INDEX past the length or before the start (array unchanged). bash and zsh rebuild the array from two slices and the VALUEs in one assignment; the default copies each later element up, so it costs the most near the front |
 | `data.array.remove_at NAME INDEX [OUTVAR]` | remove the element at INDEX (negative counts from the end) into OUTVAR, or print it; the later elements move down one. Status 1 for an INDEX out of range (OUTVAR emptied, array unchanged). bash and zsh rebuild the array from two slices in one assignment; the default copies each later element down one variable, so it costs the most near the front |
 | `data.array.join NAME SEP [OUTVAR]` | the elements joined with SEP |
+| `data.array.print [--pretty] NAME [OUTVAR]` | the value of each element, one per line (an empty array prints nothing); with `--pretty`, NAME as text for a person to read: `NAME = [`, one `INDEX = VALUE` line per element, `]`, and `NAME = []` when empty (see "Print"). Status 2 for a NAME that is not an array, a bad OUTVAR or the wrong argument count |
 | `data.array.reverse NAME` | reverse in place |
 | `data.array.rmdups NAME` | remove duplicates in place, keeping the first of each |
 | `data.array.randelement NAME [OUTVAR]` | a random element |
@@ -325,6 +326,51 @@ Figures from `test/run.sh -v data.array.each` for the body form (`:` as the body
 elements is 1605 us in bash 5.3, 1725 in bash 3.2, 1292 in zsh, 1064 in dash and 474 in ksh93, 450 to 850
 us more than the FUNC form; most of that is the parse check's subshell, once a call, so a long array pays
 it once. `data.map.each` reads its body the same way, with the public `data.heredoc --code`.
+
+## Print (`data.array.print`)
+
+Without an option it prints just the values, one per line, the text a loop or a pipe wants:
+
+```
+apple
+banana
+```
+
+With `--pretty` it is the counterpart of `data.map.print`, with the same layout and rules, so a dump of either
+kind reads the same way (`[ ]` where the map has `{ }`, the index where the map has the key):
+
+```
+A = [
+    0 = apple
+    1 = banana
+    2 = a
+        two lines
+]
+```
+
+Decisions:
+
+- **Plain by default, `--pretty` for the dump.** The common need is the elements themselves, so that is what
+  a bare call gives; the name, the brackets and the indexes are the display layout, asked for. `--pretty` is
+  the only option and only as the first argument, as `--index` is for `each`. The plain form is
+  `data.array.join` with a newline separator, so it is native in bash and zsh and costs one call.
+- **An empty array is no text** in the plain form: nothing is printed, not even a newline (join's empty
+  string would print a blank line, which is not what a loop over the lines expects), and OUTVAR is set to
+  the empty string. `--pretty` prints `NAME = []`, so a dump still shows that the array exists.
+  An empty element is an empty line, so the plain form cannot tell one empty element from an empty array
+  in OUTVAR; use `data.array.length` for that.
+- **For reading, not parsing.** Elements are shown as they are: no quoting, no escaping, in both forms. An
+  element that contains a newline continues on the next line (plain) or is indented under the start of its
+  value (`--pretty`), so it is not mistaken for several in the dump. A program that needs the elements back
+  uses `data.array.each` (and `str.quote` for text a shell will read again).
+- **`--pretty` right-aligns the indexes** to the width of the last one (` 9` above `10`), so every value
+  starts in one column and a continuation line has one fixed indent (7 characters and the width of the last
+  index; the map has to measure each key in characters because keys differ in length, an index is ASCII
+  digits). The index is shown, because it is what a caller debugging an off-by-one wants to see.
+- **One file for every shell.** The plain form needs only `join`; `--pretty` needs `length` and `get_fast`,
+  whose indexes it makes itself (native in bash and zsh, `get` in sh), so there is no `print.bash` or
+  `print.zsh` until a measurement says one is worth the second file (AGENTS.md). The `--pretty` text is built
+  in one variable and printed once.
 
 ## Tests
 

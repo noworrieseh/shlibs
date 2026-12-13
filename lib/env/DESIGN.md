@@ -21,7 +21,7 @@ nothing extra). The machine itself (OS, architecture, CPUs, host name, distro, v
 | `env.isexported NAME` | set and exported |
 | `env.default NAME VALUE` | assign only when unset or empty (`: "${NAME:=VALUE}"`, checked) |
 | `env.require [-q] NAME...` | status 1, and one line `env.require: not set: A B` on stderr, when any is unset or empty |
-| `env.names ARRAY` | the exported names into a data.array.* array |
+| `env.names [OUT]` | the exported names: into the data.array.* array OUT (emptied first), or, with no OUT, printed one per line (nothing printed when none is exported) |
 | `env.load [-o] [-n] FILE` | read a `.env` file without running it (below) |
 | `env.save FILE NAME...` | write NAMEs as a `.env` file that `env.load` reads back |
 | `env.with NAME=VALUE... -- COMMAND [ARG...]` | run COMMAND with the NAMEs set and exported, then put each back (value and export state, or unset) |
@@ -97,7 +97,7 @@ default file has no array syntax.
 | module | default | per-shell |
 |---|---|---|
 | `isexported` | a child `/bin/sh` is asked for `${NAME+x}` (exact: a child sees only exported variables; one process) | `.bash` (4.4+): `${NAME@a}`, falling back to the default on 4.3; `.zsh`: `${(Pt)NAME}`; no process |
-| `names` | `export -p`, one subshell; a value holding a newline and `export X=` text can add a name | `.zsh`: `$parameters`, no process |
+| `names` | `export -p`, one subshell; a value holding a newline and `export X=` text can add a name. The names are collected in `"$@"`, so printing them (no OUT) needs no array | `.zsh`: `$parameters`, no process; printed with `print -rl` |
 | `islogin` | `$0`, then `shopt -q login_shell` when `shopt` exists (dash uses `$0` only) | `.zsh`: `[[ -o login ]]` |
 | `rand`, `random` | aliases of lib/rand (`SHLIBS_ALIAS`) | — |
 | all others | one file for every shell | — |
