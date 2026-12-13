@@ -42,6 +42,22 @@ test_a_trapped_signal_does_not_end_the_wait_early() {
     assert_eq 0 "$_rc"; assert_eq 4 "$st"
 }
 
+# The child ends while the trap runs: the trap waits until it is gone, so the shell has reaped it by the time the interrupted
+# wait returns, with the signal's status (128+N).  The child's own status is still what proc.wait gives.  If the signal
+# comes before the wait has begun, the trap runs first and the test still holds (it then does not show the cut).
+_gone_trap() { [ -z "${h-}" ] || proc.gone "$h" 10; }
+
+test_a_child_that_ends_while_the_trap_runs_gives_its_own_status() {
+    skip_on ksh "ksh93 can lose the status of a child that ended while a trap ran (wait answers 127 for it)" && return 0
+    h=
+    trap '_gone_trap' USR1
+    proc.start h sh -c 'kill -USR1 "$PPID"; exit 4'
+    t_track "$h"
+    proc.wait "$h" st; _rc=$?
+    trap - USR1
+    assert_eq 0 "$_rc"; assert_eq 4 "$st"
+}
+
 test_a_process_that_is_not_this_shells_child_is_status_2() {
     h=$(proc.start h sleep 30 >/dev/null; printf '%s\n' "$h")
     t_track "$h"
@@ -73,6 +89,26 @@ test_t_a_process_that_ends_first_gives_its_status() {
     proc.start h sh -c 'exit 4'
     proc.wait -t 10 "$h" st; assert_eq 0 $?
     assert_eq 4 "$st"
+}
+
+# The same with a time limit: the wait is cut short by the script's own trapped signal, not by the timer.  The child holds its
+# signal back until the timer is running (its wait.HANDLE.sleep file), so the signal comes while the wait is blocked.
+test_t_a_child_that_ends_while_a_trap_runs_gives_its_own_status() {
+    skip_on ksh "ksh93 can lose the status of a child that ended while a trap ran (wait answers 127 for it)" && return 0
+    h=
+    fs.file.tmpdir shlibs-proc _td
+    proc.latch.hold "$TEST_DIR/go" _go
+    trap '_gone_trap' USR1
+    proc.start h sh -c 'read -r _ <"$1"; kill -USR1 "$PPID"; exit 4' x "$TEST_DIR/go"
+    t_track "$h"
+    ( proc.until -t 10 test -f "$_td/wait.$h.sleep" && proc.latch.release "$TEST_DIR/go" ) &
+    _helper=$!
+    t_track "$_helper"
+    proc.wait -t 10 "$h" st; _rc=$?
+    trap - USR1
+    proc.wait "$_helper"
+    proc.latch.drop "$_go"
+    assert_eq 0 "$_rc"; assert_eq 4 "$st"
 }
 
 test_t_the_time_runs_out_and_the_process_is_left_running() {

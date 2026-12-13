@@ -1,0 +1,53 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import env.names
+shlibs.import data.map.global data.map.ismap data.map.set
+shlibs.import data.array.local data.array.iter data.array.next data.array.iterfree
+shlibs.import data.array.undeclare
+
+# env.vars [MAP]
+#
+# The environment: every variable a command started now would find, its name a key and its value the
+# value, as a data.map map.  With MAP, the variables are added to that map: a key that is already
+# there is overwritten, and every other key is kept.  MAP is created when its name is free; a name
+# taken by something that is not a map is status 2, and a read-only map is status 1 (nothing stored).
+# Without MAP, one NAME=VALUE line is printed per variable (a value holding a newline goes on over
+# more than one line; give MAP to get every value exactly).
+#
+# The names are env.names's (what `export -p` lists in bash and sh, the parameter table in zsh), and
+# each value is read from its variable, never through eval'd text.  An exported name with no value
+# is a key with the empty value.  Status 0; 1 for a read-only MAP; 2 for more than one argument, a
+# bad MAP name, or a MAP name taken by something that is not a map.
+#
+# One file for every shell.  The array of names is global in sh and bash 3.2 (data.array.local), so
+# it is undeclared before returning; the cursor is freed too when a read-only map stops the walk.
+__env_vars() {
+    [ $# -le 1 ] || return 2
+    local __env_vars_map=${1-} __env_vars_n __env_vars_v __env_vars_it
+    local __env_vars_i __env_vars_rc=0
+    if [ $# -eq 1 ]; then
+        shlibs.isvarname "$__env_vars_map" || return 2
+        if ! data.map.ismap "$__env_vars_map"; then
+            data.map.global "$__env_vars_map" || return 2
+        fi
+    fi
+    data.array.local __env_vars_names
+    if ! env.names __env_vars_names || ! data.array.iter __env_vars_names __env_vars_it; then
+        data.array.undeclare __env_vars_names 2>/dev/null
+        return 2
+    fi
+    while data.array.next __env_vars_it __env_vars_i __env_vars_n; do
+        eval "__env_vars_v=\$$__env_vars_n"
+        if [ -n "$__env_vars_map" ]; then
+            data.map.set "$__env_vars_map" "$__env_vars_n" "$__env_vars_v" || {
+                __env_vars_rc=1
+                break
+            }
+        else
+            printf '%s=%s\n' "$__env_vars_n" "$__env_vars_v"
+        fi
+    done
+    data.array.iterfree __env_vars_it
+    data.array.undeclare __env_vars_names 2>/dev/null
+    return "$__env_vars_rc"
+}

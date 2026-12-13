@@ -21,6 +21,8 @@ are in lib/rand. The machine itself (OS, architecture, CPUs, host name, distro, 
 | `env.default NAME VALUE` | assign only when unset or empty (`: "${NAME:=VALUE}"`, checked) |
 | `env.require [-q] NAME...` | status 1, and one line `env.require: not set: A B` on stderr, when any is unset or empty |
 | `env.names [OUT]` | the exported names: into the data.array.* array OUT (emptied first), or, with no OUT, printed one per line (nothing printed when none is exported) |
+| `env.vars [MAP]` | the environment as a data.map: each exported name a key, its value the value, added to the map MAP (an existing key is overwritten, every other key kept; MAP is created when its name is free) or, with no MAP, printed as `NAME=VALUE` lines. An exported name with no value is a key with the empty value. Status 0; 1 for a read-only MAP; 2 for a bad MAP name or a name taken by something that is not a map |
+| `env.paths NAME OUT` | the entries of the colon-separated list in NAME into the data.array OUT (replaced), empty entries kept; an unset NAME gives no entries and status 1, a set but empty NAME gives one empty entry. Status 0; 2 for a bad NAME or OUT, an OUT that is not an array, or the wrong number of arguments |
 | `env.load [-o] [-n] FILE` | read a `.env` file without running it (below) |
 | `env.save FILE NAME...` | write NAMEs as a `.env` file that `env.load` reads back |
 | `env.with NAME=VALUE... -- COMMAND [ARG...]` | run COMMAND with the NAMEs set and exported, then put each back (value and export state, or unset) |
@@ -92,6 +94,15 @@ difference in a `.bash` / `.zsh` file or behind `shlibs.compat` (AGENTS.md). The
 `names.zsh` declares its working array with `data.array.local` (an alias for `local -a` in zsh), as
 AGENTS.md requires for arrays in `lib`; the portable defaults keep plain `local`, because there
 `data.array.local` makes a global proxy array.
+
+`vars` is one file for every shell and takes its names from `env.names`, so it uses that module's
+per-shell version too. It reads each value from its variable (never from eval'd `export -p` text) and
+stores the pair with `data.map.set`; the array of names is undeclared and the cursor freed before it
+returns, since in sh and bash 3.2 they are global.
+
+`paths` is one file too: `env.get` reads the variable and `str.split` splits it on `:`, so it gets
+`str.split`'s zsh version as well. It only reads the list; the functions that change `PATH`-style
+variables in place are `lib/fs/pathlist`.
 
 `__env_special` and `__env_cr` (a carriage return, from `$'\r'` with no process where the shell has it, else
 one `printf` when `set` is sourced) live in `set`; `unset`, `export`, `default`, `load`, `save` and `with`

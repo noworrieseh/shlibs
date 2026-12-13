@@ -1,0 +1,29 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import env.get
+shlibs.import data.array.isarray data.array.clear
+shlibs.import str.split
+
+# env.paths NAME OUT
+#
+# The entries of the colon-separated directory list in the variable NAME (PATH, MANPATH, FPATH,
+# LD_LIBRARY_PATH ...) into OUT, a data.array.* array (its elements are replaced).  Empty entries are
+# kept: ":a::b:" gives empty, a, empty, b, empty.  The variable is only read; its value and export
+# attribute are left alone.  A NAME that is unset gives no entries, with OUT emptied, and status 1;
+# a NAME that is set but empty gives one empty entry (the empty entry means the current directory, as
+# in PATH).  Status 0; 1 for an unset NAME; 2 for a bad NAME or OUT, an OUT that is not an array, or
+# more or fewer than two arguments.
+#
+# One file for every shell: env.get reads the variable and str.split splits it on ":"; the name and
+# the array are checked before the variable is read, so a bad OUT is 2 even when NAME is unset.
+__env_paths() {
+    [ $# -eq 2 ] || return 2
+    shlibs.isvarname "$1" || return 2
+    data.array.isarray "$2" || return 2
+    local __env_paths_v
+    if ! env.get "$1" __env_paths_v; then
+        data.array.clear "$2" || return 2
+        return 1
+    fi
+    str.split "$__env_paths_v" : "$2"
+}
