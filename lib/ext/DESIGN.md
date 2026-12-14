@@ -174,7 +174,9 @@ A pid file is written by the process it names, before that process does what mak
   writes the line itself when SCRIPTPID is gone, and TERM ends the read, so a caller that cannot answer
   does not hold it.  Without PREFIX.ack (a caller that does not open the FIFOs) nothing changes.
 - a watchdog's sleep is a small `sh` (`shlibs-ext-watchdog-sleep`) that writes its own `$$` to FLAGFILE.sleep,
-  checks that the watchdog (`$PPID`) is still alive, and only then execs `sleep`.  proc.watchdog.stop
+  checks that the watchdog is still alive, and only then execs `sleep`.  The watchdog's id is passed to it as an
+  argument (the watchdog's `$$`), not read from the sleep's `$PPID`: a shell takes `$PPID` when it starts, so one
+  that started after its watchdog was killed read 1 (always alive) and ran its whole time.  proc.watchdog.stop
   kills the watchdog, waits for it, then reads FLAGFILE.sleep: either the id was there to kill, or the
   sleep finds its watchdog gone and ends.  Before, the watchdog wrote the id after forking, and a stop in
   between left the sleep running for the whole time limit.

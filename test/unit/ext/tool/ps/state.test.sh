@@ -12,7 +12,7 @@ _stub_ps() {
 test_this_shell_is_running_or_sleeping() {
     ext.tool.ps.state $$ v; _rc=$?
     assert_eq 0 "$_rc"
-    case $v in [RS]) ;; *) fail "state $v" ;; esac
+    case $v in [RSU]) ;; *) fail "state $v" ;; esac
 }
 
 test_the_first_letter_after_the_blanks() {

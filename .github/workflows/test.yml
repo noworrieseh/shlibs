@@ -105,7 +105,7 @@ jobs:
             bash|bash3) "$(awk '$1 == "${{ matrix.shell }}" { print $2 }' test/shells.conf)" --version | head -n 1 ;;
             zsh)        zsh --version ;;
             sh)         ls -l /bin/dash; dpkg -s dash 2>/dev/null | grep '^Version' || true ;;
-            ksh)        ksh --version ;;
+            ksh)        ksh -c 'printf "%s\n" "$KSH_VERSION"' ;;
           esac
 
       - name: Diagnostics

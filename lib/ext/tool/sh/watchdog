@@ -19,7 +19,10 @@ shlibs.import ext.tool.sleep.operand
 # so the sleep either wrote its id in time to be killed, or finds the watchdog gone and ends itself; when the
 # watchdog wrote the id after forking (as it did), a stop in between left the sleep running for SECONDS.  One that
 # finds the watchdog gone removes the file it wrote: the stop may have removed the file already (2026-12-13:
-# proc.stop's test_no_watchdog_file_is_left found FLAGFILE.sleep left behind).
+# proc.stop's test_no_watchdog_file_is_left found FLAGFILE.sleep left behind).  The sleep is told the watchdog's id
+# (the watchdog's own $$) and does not read its $PPID: a shell takes $PPID when it starts, and a watchdog killed
+# before the sleep's sh had started made it 1, which is always alive, so the sleep ran its whole time (proc.limit's
+# test_a_quick_command_leaves_no_sleep: it failed now and then in full runs).
 #
 # Status 1 (and no exec) when sh is missing; 2 for a wrong argument count.
 __ext_tool_sh_watchdog() {
@@ -43,8 +46,8 @@ __ext_tool_sh_watchdog() {
     exec sh -c 's=$1 r=$2 p=$3 l=$4 t=$5 f=$6; shift 6
         [ "$p" = 0 ] || set -- "$@" "$PPID"
         nap() {
-            sh -c "printf \"%s\\n\" \"\$\$\" >\"\$1\"; kill -0 \"\$PPID\" 2>/dev/null || { rm -f \"\$1\"; exit 0; }; exec sleep \"\$2\"" \
-                shlibs-ext-watchdog-sleep "$f.sleep" "$1" &
+            sh -c "printf \"%s\\n\" \"\$\$\" >\"\$1\"; kill -0 \"\$3\" 2>/dev/null || { rm -f \"\$1\"; exit 0; }; exec sleep \"\$2\"" \
+                shlibs-ext-watchdog-sleep "$f.sleep" "$1" "$$" &
             wait "$!"
         }
         nap "$t"; rm -f "$f.sleep"

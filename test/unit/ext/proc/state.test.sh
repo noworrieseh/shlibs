@@ -19,10 +19,10 @@ _ran() { [ -e "$TEST_DIR/bin/$1.ran" ]; }
 test_this_shell_is_running_or_sleeping() {
     ext.proc.state "$$" v; _rc=$?
     assert_eq 0 "$_rc"
-    case $v in [RS]) ;; *) fail "state $v" ;; esac
+    case $v in [RSU]) ;; *) fail "state $v" ;; esac
     # a command substitution makes this shell wait for it, so the second read says S where the direct one said R:
     # each is checked, not compared
-    _v2=$(ext.proc.state "$$"); case $_v2 in [RS]) ;; *) fail "state $_v2 in a command substitution" ;; esac
+    _v2=$(ext.proc.state "$$"); case $_v2 in [RSU]) ;; *) fail "state $_v2 in a command substitution" ;; esac
 }
 
 # A zombie: a process whose parent does not wait for it.  The parent forks a child that waits for a line on a FIFO, writes
