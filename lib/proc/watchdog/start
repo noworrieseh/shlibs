@@ -30,6 +30,7 @@ __proc_watchdog_start() {
     __proc_ms "$2" __pws_ms || return 2
     __proc_secs "$__pws_ms" __pws_s
     ext.fs.remove "$3.sleep"
-    ( io.fd.closefrom 3; ext.proc.watchdog "$__pws_s" "$3" "$1" ) >/dev/null 2>&1 &
+    # redirections inside the subshell, not on it: see proc.start (ksh93 93u+m)
+    ( exec >/dev/null 2>&1; io.fd.closefrom 3; ext.proc.watchdog "$__pws_s" "$3" "$1" ) &
     eval "$4=\"\$! \$3.sleep\""
 }

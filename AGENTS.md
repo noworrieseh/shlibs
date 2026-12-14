@@ -460,7 +460,8 @@ test_roundtrip() {
 `test/run.sh -d IMAGE ...` runs the same command line inside a container of IMAGE, with the tree
 mounted at its own path, as the host's user (not root). There the shells are the names in `-s` (or
 every name in `test/shells.conf`) taken as commands on the image's PATH, not the paths
-`test/shells.conf` gives; a name the image lacks (`bash3`) is skipped, and `skip=` still applies.
+`test/shells.conf` gives; a name the image lacks is skipped (`bash3` is there only in an image that installs it, as
+`ubuntu2204:latest` does, built from `test/src/bash-3.2.tar.gz`), and `skip=` still applies.
 
 When `test/docker/IMAGE` exists, it is IMAGE's Dockerfile, and run.sh builds IMAGE from it before the
 run whenever the file changed since IMAGE was last built, or IMAGE is missing. The image's

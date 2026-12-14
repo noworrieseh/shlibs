@@ -128,11 +128,12 @@ _ae_x0^=_gc_w0,_ae_x1^=_gc_w1,_ae_x2^=_gc_w2,_ae_x3^=_gc_w3"
   done
   if ((_gc_r)); then
     # the last, short block: the output past its _gc_r bytes is zeroed before it is hashed
-    # (the input is already zero there), and cut off below
+    # (the input is already zero there), and cut off below.  The nested conditionals are
+    # parenthesized because bash 3.2 does not parse "a ? b : c ? d : e".
     ((_gc_crypt,
       _ae_x0 &= _gc_r >= 4 ? -1 : -1 << 32 - 8 * _gc_r,
-      _ae_x1 &= _gc_r >= 8 ? -1 : _gc_r <= 4 ? 0 : -1 << 64 - 8 * _gc_r,
-      _ae_x2 &= _gc_r >= 12 ? -1 : _gc_r <= 8 ? 0 : -1 << 96 - 8 * _gc_r,
+      _ae_x1 &= _gc_r >= 8 ? -1 : (_gc_r <= 4 ? 0 : -1 << 64 - 8 * _gc_r),
+      _ae_x2 &= _gc_r >= 12 ? -1 : (_gc_r <= 8 ? 0 : -1 << 96 - 8 * _gc_r),
       _ae_x3 &= _gc_r <= 12 ? 0 : -1 << 128 - 8 * _gc_r,
       _gc_hash))
     _gc_o+=("$((_ae_x0 >> 24))" "$((_ae_x0 >> 16 & 255))" "$((_ae_x0 >> 8 & 255))" "$((_ae_x0 & 255))"
@@ -269,8 +270,8 @@ _ae_x0^=_gc_w0,_ae_x1^=_gc_w1,_ae_x2^=_gc_w2,_ae_x3^=_gc_w3"
   if ((_gc_r)); then
     ((_gc_crypt,
       _ae_x0 &= _gc_r >= 4 ? -1 : -1 << 32 - 8 * _gc_r,
-      _ae_x1 &= _gc_r >= 8 ? -1 : _gc_r <= 4 ? 0 : -1 << 64 - 8 * _gc_r,
-      _ae_x2 &= _gc_r >= 12 ? -1 : _gc_r <= 8 ? 0 : -1 << 96 - 8 * _gc_r,
+      _ae_x1 &= _gc_r >= 8 ? -1 : (_gc_r <= 4 ? 0 : -1 << 64 - 8 * _gc_r),
+      _ae_x2 &= _gc_r >= 12 ? -1 : (_gc_r <= 8 ? 0 : -1 << 96 - 8 * _gc_r),
       _ae_x3 &= _gc_r <= 12 ? 0 : -1 << 128 - 8 * _gc_r,
       _gc_hash))
     _gc_o+=("$((_ae_x0 >> 24))" "$((_ae_x0 >> 16 & 255))" "$((_ae_x0 >> 8 & 255))" "$((_ae_x0 & 255))"

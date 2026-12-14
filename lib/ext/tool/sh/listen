@@ -34,12 +34,13 @@ __ext_tool_sh_listen() {
     ( ( io.fd.closefrom 3; __ext_tool_sh_portwatch "$__etl_p" "$__etl_d/port" <"$__etl_d/out" ) & ) >/dev/null 2>&1
     # the relay holds none of this shell's descriptors above 2 (the latch, the caller's connections); exec: $! is its pid
     if [ "$__etl_s" = err ]; then
-        ( io.fd.closefrom 3; exec "$@" ) >/dev/null 2>"$__etl_d/out" </dev/null &
+        ( exec >/dev/null 2>"$__etl_d/out" </dev/null; io.fd.closefrom 3; exec "$@" ) &
     else
-        ( io.fd.closefrom 3; exec "$@" ) >"$__etl_d/out" 2>&1 </dev/null &
+        ( exec >"$__etl_d/out" 2>&1 </dev/null; io.fd.closefrom 3; exec "$@" ) &
     fi
     __etl_pid=$!
-    ( io.fd.closefrom 3; ext.proc.watchdog -l "$__etl_t" "$__etl_d/port" "$__etl_pid" ) >/dev/null 2>&1 &
+    # redirections inside the subshell, not on it: see proc.start (ksh93 93u+m)
+    ( exec >/dev/null 2>&1; io.fd.closefrom 3; ext.proc.watchdog -l "$__etl_t" "$__etl_d/port" "$__etl_pid" ) &
     __etl_w=$!
     IFS= read -r __etl_n <&"$__etl_l"
     # the watchdog, then its sleep (by the id the sleep wrote), as proc.watchdog.stop does

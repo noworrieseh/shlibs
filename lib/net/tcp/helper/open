@@ -54,7 +54,8 @@ __net_tcp_helper_open() {
         ext.fs.mkfifo "$__nthO_p.in" "$__nthO_p.out" "$__nthO_p.ack" 2>/dev/null || return 1
     fi
     ext.fs.remove "$__nthO_p.child" "$__nthO_p.status" "$__nthO_p.status.t" "$__nthO_p.timedout" "$__nthO_p.connto" "$__nthO_p.waited"
-    ( io.fd.closefrom 3; ext.proc.supervise "$__nthO_p" "$$" "$@" ) </dev/null >/dev/null 2>&1 &
+    # redirections inside the subshell, not on it: see proc.start (ksh93 93u+m)
+    ( exec </dev/null >/dev/null 2>&1; io.fd.closefrom 3; ext.proc.supervise "$__nthO_p" "$$" "$@" ) &
     __nthO_pid=$!
     if ! io.fd.open __nthO_w w "$__nthO_p.in" || ! io.fd.open __nthO_r r "$__nthO_p.out"; then
         kill "$__nthO_pid" 2>/dev/null

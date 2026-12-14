@@ -94,7 +94,8 @@ __proc_wait_t() {
     __proc_secs "$__pwT_ms" __pwT_s
     __proc_secs 100 __pwT_i                                         # 0.100 (lib/ext rounds it where sleep takes no fraction)
     ext.fs.remove "$__pwT_f" "$__pwT_f.sleep"
-    ( io.fd.closefrom 3; ext.proc.watchdog -s USR2 -r "$__pwT_i" -p "$__pwT_s" "$__pwT_f" ) >/dev/null 2>&1 &
+    # redirections inside the subshell, not on it: see proc.start (ksh93 93u+m)
+    ( exec >/dev/null 2>&1; io.fd.closefrom 3; ext.proc.watchdog -s USR2 -r "$__pwT_i" -p "$__pwT_s" "$__pwT_f" ) &
     __pwT_w=$!
     while :; do
         wait "$__pwT_p" 2>/dev/null

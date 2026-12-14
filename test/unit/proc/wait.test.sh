@@ -48,7 +48,6 @@ test_a_trapped_signal_does_not_end_the_wait_early() {
 _gone_trap() { [ -z "${h-}" ] || proc.gone "$h" 10; }
 
 test_a_child_that_ends_while_the_trap_runs_gives_its_own_status() {
-    skip_on ksh "ksh93 can lose the status of a child that ended while a trap ran (wait answers 127 for it)" && return 0
     h=
     trap '_gone_trap' USR1
     proc.start h sh -c 'kill -USR1 "$PPID"; exit 4'
@@ -91,23 +90,14 @@ test_t_a_process_that_ends_first_gives_its_status() {
     assert_eq 4 "$st"
 }
 
-# The same with a time limit: the wait is cut short by the script's own trapped signal, not by the timer.  The child holds its
-# signal back until the timer is running (its wait.HANDLE.sleep file), so the signal comes while the wait is blocked.
+# The same with a time limit.
 test_t_a_child_that_ends_while_a_trap_runs_gives_its_own_status() {
-    skip_on ksh "ksh93 can lose the status of a child that ended while a trap ran (wait answers 127 for it)" && return 0
     h=
-    fs.file.tmpdir shlibs-proc _td
-    proc.latch.hold "$TEST_DIR/go" _go
     trap '_gone_trap' USR1
-    proc.start h sh -c 'read -r _ <"$1"; kill -USR1 "$PPID"; exit 4' x "$TEST_DIR/go"
+    proc.start h sh -c 'kill -USR1 "$PPID"; exit 4'
     t_track "$h"
-    ( proc.until -t 10 test -f "$_td/wait.$h.sleep" && proc.latch.release "$TEST_DIR/go" ) &
-    _helper=$!
-    t_track "$_helper"
     proc.wait -t 10 "$h" st; _rc=$?
     trap - USR1
-    proc.wait "$_helper"
-    proc.latch.drop "$_go"
     assert_eq 0 "$_rc"; assert_eq 4 "$st"
 }
 

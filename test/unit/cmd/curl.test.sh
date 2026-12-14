@@ -370,11 +370,13 @@ test_https_libressl() {
     assert_eq 0 "$3" '-k'; assert_eq final "$4"
 }
 # no ext TLS client: https needs one where the shell engine does not run (sh), or when asked for; elsewhere
-# the default is the shell engine.  PATH is a directory of everything in /usr/bin but openssl, and /bin
+# the default is the shell engine.  PATH is a directory of everything in /usr/bin and /bin but the ext TLS
+# clients, openssl and gnutls-cli (nothing else: where /bin is /usr/bin, as on Ubuntu, a PATH ending in
+# /bin would still find them)
 test_https_without_ext() {
     need_https && return 0
-    mkdir nossl && ln -s /usr/bin/* nossl/ 2>/dev/null; rm -f nossl/openssl
-    __t_path=$PATH; PATH=$PWD/nossl:/bin
+    mkdir nossl && ln -s /usr/bin/* /bin/* nossl/ 2>/dev/null; rm -f nossl/openssl nossl/gnutls-cli
+    __t_path=$PATH; PATH=$PWD/nossl
     run "cmd.curl -sS --tls ext -k '$(s /final)'"; set -- "$RC" "$ERR"
     run "cmd.curl -sS --cacert ca.pem '$(s /final)'"; set -- "$@" "$RC" "$ERR" "$OUTL"
     PATH=$__t_path

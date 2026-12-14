@@ -25,7 +25,11 @@ __proc_start() {
     local __pst_v=$1 __pst_c
     __proc_cmd "$2" __pst_c || return 2
     shift 2
-    ( io.fd.closefrom 3; __proc_start_run "$__pst_c" "$@" ) </dev/null &
+    # The redirection is made inside the subshell (exec </dev/null), not on it: ksh93 93u+m (Linux) does not let the
+    # subshell's last command replace it when the subshell has its own redirections and the script has an EXIT trap
+    # (fs.file.cleanup sets one), so the handle would be a ksh subshell with CMD as its child.  The same holds for every
+    # background subshell in lib that execs (the watchdogs, supervisors, listeners).
+    ( exec </dev/null; io.fd.closefrom 3; __proc_start_run "$__pst_c" "$@" ) &
     shell.retvar "$__pst_v" "$!"
 }
 

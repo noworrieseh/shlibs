@@ -66,7 +66,8 @@ __net_tls_ext_run() {
         # return:" and "verify error:" from s_client; "Certificate type:" or "Handshake was completed" from
         # gnutls-cli; not "verify depth is", which -verify prints before connecting)
         __net_tcp_ms_to_secs "$__ntxr_cms"
-        ( ext.tls.watch "$__net_tcp_secs" "$__ntxr_rs" "$__ntxr_ef.timeout" "$__ntxr_pid" "$__ntxr_rs" ) >/dev/null 2>&1 &
+        # redirections inside the subshell, not on it: see proc.start (ksh93 93u+m)
+        ( exec >/dev/null 2>&1; ext.tls.watch "$__net_tcp_secs" "$__ntxr_rs" "$__ntxr_ef.timeout" "$__ntxr_pid" "$__ntxr_rs" ) &
         __ntxr_cw="$! $__ntxr_ef.timeout.sleep"
     fi
     # proc.wait: a trapped signal does not cut the wait short, ksh93's 256+N is mapped, bash 3.2 does not

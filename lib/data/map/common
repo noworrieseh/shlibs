@@ -74,6 +74,8 @@ __data_map_find() {
     # Bytes, whatever the caller's locale: json._parse stores keys with LC_ALL=C, and a later lookup in
     # a UTF-8 locale must hash the same key the same way.  In bash 3.2 ${#s} and ${s%?} count characters
     # in a UTF-8 locale and bytes in C, which put the same key in two different buckets.
+    # The caller's LC_ALL is saved first and put back at the end (see there).
+    local __amf_lh=${LC_ALL+x} __amf_lo=${LC_ALL-}
     local LC_ALL=C
     local __amf_k=$2 __amf_r __amf_c __amf_g __amf_h=${#2} __amf_tab __amf_id=
     __amf_r=${__amf_k%?}
@@ -113,6 +115,15 @@ __data_map_find() {
     [ -z "$4" ] || eval "$4=\$__amf_h"
     [ -z "$5" ] || eval "$5=\$__amf_k"
     [ -z "$6" ] || eval "$6=\$__amf_tab"
+    # bash 3.2 does not set the locale back when a local LC_ALL goes away: the caller's LC_ALL comes
+    # back as a variable, but the shell stays in C, and a caller in UTF-8 counts bytes from here on.
+    # So the locale is set from the saved value here, while the local still exists (a plain
+    # assignment or unset does set it; the local's removal then leaves the same value).  A caller
+    # already in C has nothing to put back.
+    case $__amf_lo in
+        C|POSIX) ;;
+        *) if [ -n "$__amf_lh" ]; then LC_ALL=$__amf_lo; else unset LC_ALL; fi ;;
+    esac
     [ -n "$__amf_id" ]
 }
 

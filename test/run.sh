@@ -280,7 +280,7 @@ git_note() {
 # shlibs.test.dockerfile, naming the Dockerfile it was built from (cksum's CRC and length) and the
 # uid:gid it was built for (USER_UID/USER_GID: the Dockerfile makes that user); when the label differs
 # from the file as it is now and this user, or there is no such image, the image is built again first,
-# with test/docker as the build context.
+# with test/docker as the build context and test/src (source tarballs) as the named context "src".
 if [ -n "$DOCKER_IMAGE" ] && [ "${TEST_DOCKER_IMAGE-}" != "$DOCKER_IMAGE" ]; then
     command -v docker >/dev/null 2>&1 || { echo "-d: docker not found" >&2; exit 2; }
     DOCKERFILE=test/docker/$DOCKER_IMAGE
@@ -292,6 +292,7 @@ if [ -n "$DOCKER_IMAGE" ] && [ "${TEST_DOCKER_IMAGE-}" != "$DOCKER_IMAGE" ]; the
             echo "-d: building $DOCKER_IMAGE from $DOCKERFILE" >&2
             docker build --label "shlibs.test.dockerfile=$__want" \
                 --build-arg USER_UID="$(id -u)" --build-arg USER_GID="$(id -g)" \
+                --build-context src=test/src \
                 -t "$DOCKER_IMAGE" -f "$DOCKERFILE" test/docker >&2 ||
                 { echo "-d: building $DOCKER_IMAGE from $DOCKERFILE failed" >&2; exit 2; }
         fi

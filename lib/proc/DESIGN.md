@@ -258,6 +258,52 @@ parent can write "it ended".) So:
 Measured 2026-12-09 (macOS): a 0.5 s limit returns after about 0.54 s in every shell; the whole call for a process that
 ends at once is about the cost of starting and stopping the timer.
 
+## proc.wait in bash: never in `wait` with a signal trapped (wait.bash)
+
+bash 4.4 to 5.3 can lose a child's exit status in the `wait` builtin (2026-12-13, CI run #29: `got [-1]`). When a signal
+the script traps comes as the child ends, `waitpid()` in `wait` collects the child and bash leaves the builtin for the
+trap before recording the status (`CHECK_WAIT_INTR` in `waitchld`, and `trap_handler`'s longjmp; the same code in 5.1,
+5.2 and 5.3). The process is gone and every later `wait` for it gives -1. A child that signals its parent and ends at
+once (`kill -USR1 $PPID; exit 4`) loses its status in about 1 of 10 runs in bash 5.1 on Linux; macOS's scheduling
+rarely lines the two up. No shell code can get the status back, so bash must not be in `wait` when it can happen.
+
+Outside `wait`, bash's SIGCHLD handler collects a child the moment it ends and keeps its status, which `wait` then gives
+at once. So proc.wait in bash (wait.bash, which replaces `__proc_wait` and `__proc_wait_t`):
+
+- a process that has ended: `wait` reads the kept status (asked until two answers agree, since a trapped signal during
+  it gives 128+N);
+- its own child (in `jobs -p`), running, no signal trapped (`trap -p`): a blocking `wait`, which nothing can cut short;
+- its own child, running, a signal trapped, and every `-t`: `kill -0` until bash has collected it, 10 ms apart doubling
+  to 160 ms, then `wait` reads the kept status. The nap is a process (`ext.proc.sleep`): bash collects a zombie left by
+  an interrupted `wait` as it waits for a foreground child, and runs the trap after the nap. `time.sleep`'s `read -t`
+  hung here: bash runs a trap inside it, and a trap that sleeps the same way (`proc.gone`) takes the outer read's time
+  limit away. A trapped signal waits up to 160 ms for its trap;
+- running and not among its jobs: not its child, status 2.
+
+`-t` in bash has no timer, no USR2 trap and no saved traps. bash 3.2's `wait` runs a trap without leaving (SIGINT
+aside) and does not lose statuses this way; it uses the same file.
+
+The other shells, measured on Linux (ubuntu2204, a child that signals the script and ends at once, 2026-12-13):
+
+| shell | default proc.wait | with the variant |
+|---|---|---|
+| dash | none lost in 400 | (keeps the default) |
+| zsh | none lost in 400 | (keeps the default) |
+| ksh93 (93u+m) | 25 in 200 wrong (`wait` gives 1, then 127) | none in 400 (wait.ksh) |
+| bash, POSIX mode | 8 in 200 wrong (-1) | none in 400 (wait.sh) |
+
+- **wait.ksh** is `shlibs.base bash` with one change: ksh93 gives a kept status to one `wait` only (the next says 127),
+  so the status is asked for once, and its 256+N mapped to 128+N.
+- **wait.sh**: bash in POSIX mode is SHLIBS_SHELL_INT `sh`, so it reads wait.sh, which hands dash back to the default
+  (`shell.isbash || return 1`) and gives bash the bash variant. In POSIX mode bash also forgets a status after one
+  `wait`, so it asks once, as ksh93 does. The reading of `trap -p` covers its form (no SIG prefix, and every
+  signal listed, untrapped ones as `trap -- - NAME`).
+- **proc.stop** waits for its own children with `proc.wait`, not `wait`, so a later `proc.wait` finds their status.
+
+Not fixed here, found on the way: in ksh93 93u+m (Linux) a background subshell does not always exec its last command,
+so a handle from `proc.start` can be a ksh subshell with the command as its child (`$PPID` in the command is the handle),
+and the default `-t`'s watchdog sent SIGUSR2 to a process outside the script; the macOS ksh93 (93u+ 2012) does neither.
+
 ## Watchdogs and proc.limit
 
 Moved from net.tcp on 2026-12-09 (PROC.md step 5; every caller renamed, the old names removed):

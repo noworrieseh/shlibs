@@ -199,11 +199,28 @@ __cmd_curl_dump() {
     data.map.get __cmd_curl_resp allheaders __cmd_curl_h
     while IFS= read -r __cmd_curl_l; do
         printf '%s\r\n' "$__cmd_curl_l"
-    done <<__CMD_CURL_EOF__ >"${__cmd_curl_dumptarget:-/dev/stdout}"
+    done <<__CMD_CURL_EOF__
 ${__cmd_curl_h%"
 "}
 __CMD_CURL_EOF__
 }
+
+# __cmd_curl_emit TARGET COMMAND [ARG...]   run COMMAND in a subshell, its stderr discarded and its output
+# going to TARGET.  /dev/stdout is this shell's own standard output, not opened again: opening it
+# truncates it when it is a file (Linux), so a body written after the headers (-D -) would wipe them,
+# and -w would overwrite the body.  The status is COMMAND's, or 1 when TARGET cannot be written.
+__cmd_curl_emit() {
+    local __cce_t=$1
+    shift
+    if [ "$__cce_t" = /dev/stdout ]; then
+        ( "$@" ) 2>/dev/null
+    else
+        ( "$@" ) 2>/dev/null >"$__cce_t"
+    fi
+}
+
+__cmd_curl_out_body() { fs.file.copyout "$__cmd_curl_bodyf"; }          # the body
+__cmd_curl_out_include() { __cmd_curl_headers_out; fs.file.copyout "$__cmd_curl_bodyf"; }   # -i: headers, then the body
 
 __cmd_curl_headers_out() { # -i, -I: the same lines, one per line
     data.map.get __cmd_curl_resp allheaders __cmd_curl_h
@@ -417,7 +434,7 @@ __cmd_curl_main() {
     data.map.get __cmd_curl_resp body __cmd_curl_bodyf
     if docopt.enabled --var __cmd_curl_args --fail && [ "$__cmd_curl_k" -ge 400 ]; then
         __cmd_curl_err "HTTP response code $__cmd_curl_k"
-        ( __cmd_curl_dump ) 2>/dev/null || { __cmd_curl_die 23 "cannot write $__cmd_curl_dumpf"; return; }
+        __cmd_curl_emit "${__cmd_curl_dumptarget:-/dev/stdout}" __cmd_curl_dump || { __cmd_curl_die 23 "cannot write $__cmd_curl_dumpf"; return; }
         __cmd_curl_writeout
         __cmd_curl_finish 22
         return
@@ -436,18 +453,18 @@ __cmd_curl_main() {
         esac
         __cmd_curl_target=$__cmd_curl_rn
     fi
-    ( __cmd_curl_dump ) 2>/dev/null || { __cmd_curl_die 23 "cannot write $__cmd_curl_dumpf"; return; }
+    __cmd_curl_emit "${__cmd_curl_dumptarget:-/dev/stdout}" __cmd_curl_dump || { __cmd_curl_die 23 "cannot write $__cmd_curl_dumpf"; return; }
     if [ "$__cmd_curl_target" != /dev/stdout ]; then
         ( : ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_die 23 "cannot write $__cmd_curl_target"; return; }
     fi
-    # The output commands run in a subshell with stderr first: dash ends on a failed output
-    # redirection in the main shell.
+    # The output commands run in a subshell with stderr first (__cmd_curl_emit): dash ends on a failed
+    # output redirection in the main shell.
     if docopt.enabled --var __cmd_curl_args --head; then
-        ( __cmd_curl_headers_out ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_die 23 'failed writing response output'; return; }
+        __cmd_curl_emit "$__cmd_curl_target" __cmd_curl_headers_out || { __cmd_curl_die 23 'failed writing response output'; return; }
     elif docopt.enabled --var __cmd_curl_args --include; then
-        ( __cmd_curl_headers_out; fs.file.copyout "$__cmd_curl_bodyf" ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_die 23 'failed writing response output'; return; }
+        __cmd_curl_emit "$__cmd_curl_target" __cmd_curl_out_include || { __cmd_curl_die 23 'failed writing response output'; return; }
     else
-        ( fs.file.copyout "$__cmd_curl_bodyf" ) 2>/dev/null >"$__cmd_curl_target" || { __cmd_curl_die 23 'failed writing response output'; return; }
+        __cmd_curl_emit "$__cmd_curl_target" __cmd_curl_out_body || { __cmd_curl_die 23 'failed writing response output'; return; }
     fi
     __cmd_curl_writeout
     __cmd_curl_finish 0

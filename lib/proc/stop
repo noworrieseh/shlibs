@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import proc._helpers proc.gone
+shlibs.import proc._helpers proc.gone proc.wait
 shlibs.import io.fd.closefrom fs.file.tmpdir
 shlibs.import ext.proc.children ext.proc.watchdog ext.fs.remove
 
@@ -10,12 +10,13 @@ shlibs.import ext.proc.children ext.proc.watchdog ext.fs.remove
 # grace; one that ignores it, or that loses it (a TERM that lands in a child between fork and exec is caught by the handler it
 # inherited and lost with the exec), is ended by the KILL.
 #
-# Waiting, not sleeping: this shell's own children are waited for with `wait`, which returns the moment each ends; the KILL at
+# Waiting, not sleeping: this shell's own children are waited for with proc.wait, which returns as each ends; the KILL at
 # the end of the grace comes from a watchdog (ext.proc.watchdog -s KILL, a background sh with its own sleep), which this call
 # ends, with its sleep, as soon as everything has ended.  So a process that ends on TERM costs no time beyond its own, and the
 # grace is used only by one that does not.  Processes that are not this shell's children (a tree's descendants, a handle from
 # another subshell) cannot be waited for, so for those proc.gone polls, until the grace and one second more have passed.
-# Children are reaped by the wait, so proc.wait gives no status for them afterwards (in bash, zsh and ksh93 it still does).
+# Children are reaped by that proc.wait, so a later proc.wait gives no status for them in dash (bash, zsh and ksh93 keep it;
+# a plain `wait` here could lose it in bash and ksh93, see proc.wait).
 #
 # Status 0 when everything has ended (or was gone already); 1 when a process has not ended even after the KILL (one stuck in
 # the kernel, D) or the watchdog's file could not be made (everything was KILLed at once then); 2 for a bad option, SECONDS or
@@ -73,7 +74,8 @@ __proc_stop_run() {
             __pso_f=$__pso_d/stop.${__pso_sent%% *}
             __proc_secs "$__pso_ms" __pso_s
             # the ids are digits and spaces only (checked above): safe to split with eval, as zsh does not split a variable
-            eval "( io.fd.closefrom 3; ext.proc.watchdog -s KILL \"\$__pso_s\" \"\$__pso_f\" $__pso_sent ) >/dev/null 2>&1 &"
+            # redirections inside the subshell, not on it: see proc.start (ksh93 93u+m)
+            eval "( exec >/dev/null 2>&1; io.fd.closefrom 3; ext.proc.watchdog -s KILL \"\$__pso_s\" \"\$__pso_f\" $__pso_sent ) &"
             __pso_w=$!
         else
             eval "kill -KILL $__pso_sent 2>/dev/null"
@@ -86,16 +88,8 @@ __proc_stop_run() {
         __pso_p=${__pso_r%% *}
         __pso_r=${__pso_r#"$__pso_p"}
         __pso_r=${__pso_r# }
-        while :; do
-            wait "$__pso_p" 2>/dev/null
-            __pso_wrc=$?
-            kill -0 "$__pso_p" 2>/dev/null || break
-            # still there: not this shell's child (127), or a trapped signal cut the wait short
-            if [ "$__pso_wrc" -eq 127 ]; then
-                __pso_rest=${__pso_rest:+$__pso_rest }$__pso_p
-                break
-            fi
-        done
+        # 2: still there and not this shell's child, polled below
+        proc.wait "$__pso_p" __pso_wrc || __pso_rest=${__pso_rest:+$__pso_rest }$__pso_p
     done
     __proc_ms "$__pso_k" __pso_ms
     __pso_ms=$((__pso_ms + 1000))

@@ -436,9 +436,9 @@ __crypto_x509_cert_check_time_name() {
 # certificate has the extension.  An IP address matches only an IP name, any other HOST only a DNS
 # name (RFC 6125: the common name is not used).  Status 1 with X509_ERROR when nothing matches.
 __crypto_x509_name_match() {
-  local _nm_host _nm_ip _nm_n IFS=' '
+  local _nm_host _nm_ip _nm_n IFS=' ' _nm_re='^[0-9]+([.][0-9]+){3}$'   # in a variable: bash 3.2.0 cannot parse the group inline
   str.lower "$1" _nm_host
-  if [[ $_nm_host == *:* || $_nm_host =~ ^[0-9]+([.][0-9]+){3}$ ]]; then
+  if [[ $_nm_host == *:* || $_nm_host =~ $_nm_re ]]; then
     net.ip.tohex "$_nm_host" _nm_ip || { X509_ERROR='invalid IP address in URL'; return 1; }
     for _nm_n in $3; do str.lower "$_nm_n" _nm_n; [[ $_nm_n == "$_nm_ip" ]] && return 0; done
   else

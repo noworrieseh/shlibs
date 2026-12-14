@@ -341,6 +341,14 @@ So a module needs no ksh file of its own unless ksh can do the job better or nee
 - `data/array/*.ksh`, `data/map/*.ksh`, `str/words.ksh`: native indexed and associative arrays.
 - `net/tcp/open.ksh`, `close.ksh`, `write.ksh`: ksh93's own `/dev/tcp`, as in bash; `write` forks its
   subshell, because `trap '' PIPE` hides the failed write there (lib/net/tcp/DESIGN.md).
+- 64-bit integers ("Arithmetic in ksh93", below): `m/_nat.ksh`, `m/_dec.ksh`, `m/fix/*.ksh`,
+  `m/float/*.ksh`, `data/bytes/_word.ksh`, `data/sequence/each.ksh` and `next.ksh`, `rand/random.ksh`,
+  `crypto/_expr.ksh`, and in `crypto/hash` `_state.ksh`, `_stream.ksh` and the `_blocks.ksh` of each
+  hash (the POSIX sh files, on 32-bit words; SHA-384 and SHA-512 on 32-bit halves).
+- The pure-shell crypto and TLS: `crypto/util.ksh` (the POSIX crypto code on native arrays),
+  `crypto/sig/_common.ksh` (narrower limbs), `crypto/kx/x25519.ksh` (17-bit limbs),
+  `net/tls/session.ksh` and `available.ksh` (the POSIX client on ksh93's `/dev/tcp`). lib/crypto/DESIGN.md
+  and lib/net/tls/DESIGN.md, "ksh".
 
 `data.array.*` and `data.map.*` use ksh93's own arrays (`.ksh` files; lib/data/array/DESIGN.md and
 lib/data/map/DESIGN.md, "ksh93"), and `data.array.local` and `data.map.local` are real locals there,
@@ -359,7 +367,7 @@ Portable code that ksh93 reads differently from the other shells; quote these, a
 - **Subshells.** `( ... )` and `$( ... )` are virtual: no fork, so closing an fd there can close the
   parent's until something forces a fork (`ulimit -t unlimited` does). `cd` to the directory ksh thinks
   it is already in does nothing, even if that directory was removed and made again.
-- **Arithmetic** is floating point (below); `read -t 0` reads.
+- **Arithmetic** is floating point ("Arithmetic in ksh93", below); `read -t 0` reads.
 - **Arrays.** `NAME=()` makes an empty compound variable, not an empty array (use `unset NAME; typeset -a
   NAME`), and in a function `NAME+=()` with an empty list leaves NAME no longer an array. `unset
   "NAME[$KEY]"` does nothing for a key holding `[`, `]` or `\`.
@@ -368,19 +376,22 @@ Portable code that ksh93 reads differently from the other shells; quote these, a
   `stop`, `history`, `integer` and `float`, which beat a function of the same name (the test framework
   removes `r`).
 
+### Arithmetic in ksh93
+
+ksh93 arithmetic is long double, a plain double on arm64: integers above 2^53 are rounded (`(1 << 62) +
+1` loses the 1, `typeset -li` does not help), and a product beyond that does not wrap. The libraries
+that need 64-bit integers keep every intermediate below 2^53 in their `.ksh` files: a 64-bit value is
+decimal text worked with m._nat, or two 32-bit halves for its bits (`__m_fix_halves` and
+`__m_fix_unhalves`, `lib/m/fix/_fix.ksh`), and a 32-bit word shifted left is cut first. m.fix's words
+have bash's text (only -2^63 is the plain number), but ksh93 never reads one in arithmetic, and
+`m.fix.expr` refuses 64-bit types. lib/m/DESIGN.md, "ksh93: 53-bit arithmetic", has the details.
+
+ksh93u+ (arm64) also reports a division by any negative divisor as "divide by zero" (`$(( -8 / -9 ))`,
+with a literal or a variable); `%` works. Divide by the magnitude, as m.int.div does:
+`(b) < 0 ? -((a) / -(b)) : (a) / (b)` (the ternary is lazy in every shell).
+
 What ksh93 cannot do yet, and why those libraries are skipped there:
 
-- **Exact 64-bit integers.** ksh93 arithmetic is long double, a plain double on arm64: integers above
-  2^53 are rounded, and a product overflows to floating point instead of wrapping. m, crypto and every
-  hash, data.bytes pack/unpack, data.sequence's largest numbers and rand.random's wide ranges depend on
-  64-bit words (data.sequence's tests of 18-digit numbers loop forever). Porting them means 32-bit limbs
-  in `.ksh` files.
-- **The shell TLS engine.** net (TCP, HTTP, `net.tls.ext`) runs, but the TLS engine in shell code needs
-  crypto: `net.tls.available` is 1, and `net.http.requests` sessions default to the ext engine (an
-  external client: openssl, gnutls-cli). The ext engine's own host-name check, for an openssl without
-  `-verify_hostname` (LibreSSL, macOS's /usr/bin/openssl), parses the certificate with crypto.x509, so it
-  fails there too. crypto's defaults (`crypto/util`) also assume native arrays, which ksh does not use
-  for `data.array` (its `.sh` files would fit the emulation, not its defaults).
 - **The caller's name.** As in dash, there is no call stack, so `log.*` rules for one function or library
   apply only globally.
 - **Bundles.** `shlibs export` writes bundles for bash, zsh and sh only, and the bundle loader

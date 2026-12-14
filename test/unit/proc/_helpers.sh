@@ -61,9 +61,10 @@ _dead_pid() {
 # failure in the others.  A second watchdog KILLs WAITER after 15 s (status 137), so nothing hangs.  The caller imports
 # ext.proc.watchdog.
 _term_ends() {
-    ( ext.proc.watchdog -s TERM 5 "$TEST_DIR/again" "$1" ) >/dev/null 2>&1 &
+    # redirections inside the subshell, not on it: see proc.start (ksh93 93u+m)
+    ( exec >/dev/null 2>&1; ext.proc.watchdog -s TERM 5 "$TEST_DIR/again" "$1" ) &
     __te_1=$!
-    ( ext.proc.watchdog -s KILL 15 "$TEST_DIR/flag" "$1" ) >/dev/null 2>&1 &
+    ( exec >/dev/null 2>&1; ext.proc.watchdog -s KILL 15 "$TEST_DIR/flag" "$1" ) &
     __te_2=$!
     t_track "$__te_1"; t_track "$__te_2"
     kill -TERM "$1"
