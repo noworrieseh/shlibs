@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order
+shlibs.import ext.try ext.order setting.define
 shlibs.import ext.tool.mkdir.avail ext.tool.mkdir.mkdir
 shlibs.import ext.tool.perl.avail ext.tool.perl.mkdir
 shlibs.import ext.tool.python3.avail ext.tool.python3.mkdir
 
-shlibs.setting ext.fs.mkdir 'mkdir perl python3' 'the tool order for ext.fs.mkdir'
+setting.define ext.fs.mkdir 'mkdir perl python3' 'the tool order for ext.fs.mkdir'
 
 # ext.fs.mkdir [-p] [-m MODE] DIR...   create directories (`mkdir`), with -p the parents too and no error when a directory is there,
 # with -m MODE the permissions of the new directory.  Without -p an existing DIR is an error, which is how

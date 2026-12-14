@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
-shlibs.import ext.tool.awk.avail ext.tool.awk.match
+shlibs.import ext.tool.awk.avail ext.tool.awk.match setting.define
 shlibs.import ext.tool.perl.avail ext.tool.perl.match
 shlibs.import ext.tool.python3.avail ext.tool.python3.match
 
-shlibs.setting ext.text.match 'awk perl python3' 'the tool order for ext.text.match'
+setting.define ext.text.match 'awk perl python3' 'the tool order for ext.text.match'
 
 # ext.text.match [-i] ERE TEXT [OUTVAR]   status 0 when TEXT contains a match of the POSIX extended expression ERE (leftmost,
 # longest), 1 when it does not; OUTVAR gets the matched text (empty when there is none), printed with no newline

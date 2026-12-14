@@ -1,11 +1,13 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 # import: log
+# import: setting.reset
+# import: setting.set
 
 # Loggers: what SHLIBS_LOG's @NAME=TARGET sections and the log.timestamp setting do (lib/log/_common).
 
-setup() { SHLIBS_LOG=; SHLIBS_DEBUG=0; shlibs.reset log.timestamp; }
-teardown() { SHLIBS_LOG=; SHLIBS_DEBUG=0; shlibs.reset log.timestamp; exec 9>&-; }
+setup() { SHLIBS_LOG=; SHLIBS_DEBUG=0; setting.reset log.timestamp; }
+teardown() { SHLIBS_LOG=; SHLIBS_DEBUG=0; setting.reset log.timestamp; exec 9>&-; }
 
 
 __data_array_zz_t() { log.debug "array debug"; log.info "array info"; }
@@ -83,7 +85,7 @@ test_no_timestamp_by_default() {
 
 test_timestamp_setting() {
     SHLIBS_LOG=info
-    shlibs.set log.timestamp '%Y-%m-%dT%H:%M:%S.%3f'
+    setting.set log.timestamp '%Y-%m-%dT%H:%M:%S.%3f'
     run 'log.info stamped'
     assert_match "$ERR" '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3} INFO '
     assert_contains "$ERR" stamped
@@ -91,7 +93,7 @@ test_timestamp_setting() {
 
 test_timestamp_is_the_same_for_every_logger() {
     SHLIBS_LOG="info @f=file:$TEST_DIR/f.log info"
-    shlibs.set log.timestamp '%H:%M:%S.%9f'
+    setting.set log.timestamp '%H:%M:%S.%9f'
     run 'log.info same'
     assert_eq "${ERR%
 }" "$(cat "$TEST_DIR/f.log")"
@@ -99,8 +101,8 @@ test_timestamp_is_the_same_for_every_logger() {
 
 test_empty_timestamp_disables_it() {
     SHLIBS_LOG=info
-    shlibs.set log.timestamp '%H'
-    shlibs.set log.timestamp ''
+    setting.set log.timestamp '%H'
+    setting.set log.timestamp ''
     run 'log.info none'
     case $ERR in INFO*) ;; *) fail "an empty log.timestamp still stamped: $ERR" ;; esac
 }

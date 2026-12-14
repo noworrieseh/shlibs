@@ -53,7 +53,7 @@ With `--var VAR` (or `--var=VAR`) first, the three are `VAR`, `VAR_TYPE` and `VA
 `DOCOPT*` is left alone (`docopt.value` and `docopt.enabled` take the same `--var VAR`); `VAR` and
 `VAR_TYPE` are made global maps unless they are maps already (status 2 for a bad name or a variable
 that is not a map). The default name, `DOCOPT`, is the setting `docopt.var` (lib/shlibs/DESIGN.md,
-"Settings"): after `shlibs.set docopt.var ARGS`, calls without `--var` use `ARGS`, `ARGS_TYPE` and
+"Settings"): after `setting.set docopt.var ARGS`, calls without `--var` use `ARGS`, `ARGS_TYPE` and
 `ARGS_NAMES`; `local SHLIBS_CFG_docopt_var=ARGS` does it for one function. `cmd.docopts` always
 parses with `--var` maps of its own. Read a value with `data.map.get DOCOPT KEY OUTVAR`. The keys are exactly Python's: the options, arguments and
 commands of Usage, plus the described options that `[options]` stands for. An option that is only
@@ -74,7 +74,7 @@ in the usage section, an unmatched bracket, an option described twice, ...). Var
 An option the usage does not let repeat (no `...`, not written twice) and that ARGV gives twice is,
 in docopt-ng, an error: the second one is left over, so the arguments do not match (status 64;
 `testcases.docopt` checks it). Most commands do otherwise: curl, and a wrapper that puts defaults
-before `"$@"` (`curl -X GET "$@"`), expect the last one to win. `shlibs.set docopt.repeat last` (or
+before `"$@"` (`curl -X GET "$@"`), expect the last one to win. `setting.set docopt.repeat last` (or
 `local SHLIBS_CFG_docopt_repeat=last`) does that:
 
 - `-X GET -X POST` gives `POST`; `-X GET --request PUT` gives `PUT` (one option, two spellings);

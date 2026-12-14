@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order
+shlibs.import ext.try ext.order setting.define
 shlibs.import ext.tool.tr.avail ext.tool.tr.tagsplit
 shlibs.import ext.tool.perl.avail ext.tool.perl.tagsplit
 shlibs.import ext.tool.python3.avail ext.tool.python3.tagsplit
 
-shlibs.setting ext.text.tagsplit 'tr perl python3' 'the tool order for ext.text.tagsplit'
+setting.define ext.text.tagsplit 'tr perl python3' 'the tool order for ext.text.tagsplit'
 
 # ext.text.tagsplit FILE   write FILE's text with every NUL and carriage return dropped, every newline turned into a blank
 # and every "<" turned into a newline, so each tag starts a line of its own (the first step of html.links).

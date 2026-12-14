@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
-shlibs.import ext.tool.tr.avail ext.tool.tr.case
+shlibs.import ext.tool.tr.avail ext.tool.tr.case setting.define
 shlibs.import ext.tool.awk.avail ext.tool.awk.case
 shlibs.import ext.tool.perl.avail ext.tool.perl.case
 
-shlibs.setting ext.text.case 'tr awk perl' 'the tool order for ext.text.case'
+setting.define ext.text.case 'tr awk perl' 'the tool order for ext.text.case'
 
 # ext.text.case upper|lower LOCALE TEXT [OUTVAR]   TEXT with every letter converted, as the locale LOCALE (LC_ALL) knows the letters
 # (É, ß: the C locale knows only ASCII), in OUTVAR or printed; trailing newlines are kept.

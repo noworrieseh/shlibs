@@ -1,12 +1,12 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order
+shlibs.import ext.try ext.order setting.define
 shlibs.import ext.tool.procfs.avail ext.tool.procfs.exists
 shlibs.import ext.tool.ps.avail ext.tool.ps.exists
 shlibs.import ext.tool.perl.avail ext.tool.perl.exists
 shlibs.import ext.tool.python3.avail ext.tool.python3.exists
 
-shlibs.setting ext.proc.exists 'procfs ps perl python3' 'the tool order for ext.proc.exists'
+setting.define ext.proc.exists 'procfs ps perl python3' 'the tool order for ext.proc.exists'
 
 # ext.proc.exists PID   status 0 when a process with this id exists, whoever owns it; `kill -0` cannot say that for another
 # user's process.  Prints nothing.  A zombie (a process that has ended and is not yet waited for) exists; ext.proc.state

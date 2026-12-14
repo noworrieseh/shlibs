@@ -3,7 +3,7 @@
 shlibs.import ext.try ext.order ext.bytes.opts shlibs.isvarname
 shlibs.import ext.tool.dd.avail ext.tool.dd.read ext.tool.perl.avail ext.tool.perl.read ext.tool.python3.avail ext.tool.python3.read
 
-shlibs.setting ext.bytes.read 'dd perl python3' 'the tool order for ext.bytes.read'
+setting.define ext.bytes.read 'dd perl python3' 'the tool order for ext.bytes.read'
 
 # ext.bytes.read [-f FILE] [-j OFFSET] [-N LIMIT] COUNT [OUTVAR]   one read of at most COUNT bytes, as decimal
 # numbers in the form ext.bytes.dump gives them, in OUTVAR or printed.  The bytes come from standard

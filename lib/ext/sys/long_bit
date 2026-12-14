@@ -1,9 +1,9 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar shlibs.isvarname setting.define
 shlibs.import ext.tool.getconf.avail ext.tool.getconf.long_bit ext.tool.python3.avail ext.tool.python3.long_bit
 
-shlibs.setting ext.sys.long_bit 'getconf python3' 'the provider order for LONG_BIT'
+setting.define ext.sys.long_bit 'getconf python3' 'the provider order for LONG_BIT'
 
 # ext.sys.long_bit [OUTVAR]   the number of bits in a long, as `getconf LONG_BIT` gives it, in OUTVAR or
 # printed.  The tool libraries know the question; a caller never writes LONG_BIT or a getconf option.

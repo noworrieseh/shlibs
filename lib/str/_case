@@ -15,7 +15,9 @@
 
 # every character the fast path accepts: printable ASCII, tab, newline (quoted in the pattern,
 # so ] ! ^ - \ are literal there)
-__str_case_ok=' !"#$%&'"'"'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~	
+# Keep `-` first: ksh93u+ treats a quoted expansion inside a bracket expression as
+# a range operator when the hyphen occurs between other characters.
+__str_case_ok='- !"#$%&'"'"'()*+,./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~	
 '
 
 __str_case() {

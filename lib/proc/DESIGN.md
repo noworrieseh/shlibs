@@ -317,6 +317,9 @@ keeps the history (why the watchdog execs sh, why stop uses SIGKILL, why the sle
 - A watchdog is a background job of the shell that started it, so `proc.watchdog.wait` waits for it with `wait`; for one
   started elsewhere it says 2. Like `proc.wait`, it waits again when a trapped signal cut the wait short (`kill -0` still
   finds it).
+- ksh93 returns 1, not 127, when `wait` is asked about a live non-child. `proc.watchdog.wait.ksh` treats a live PID
+  after `wait` returns as a non-child; a child's wait blocks until it ends. An ended watchdog can still be queried for its
+  kept status.
 - `proc.limit` runs CMD as `( __proc_start_run CMD... ) &`, as `proc.start` does, where `__net_tcp_limited` ran
   `"$@" &`: an external command is exec'd in the subshell (so the handle is the program the watchdog kills), a function
   runs there and must end by exec'ing its program, and in bash 3.2 a function run as `f &` would have been cut short by

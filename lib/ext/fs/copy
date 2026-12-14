@@ -5,7 +5,7 @@ shlibs.import ext.tool.cp.avail ext.tool.cp.fscopy
 shlibs.import ext.tool.perl.avail ext.tool.perl.fscopy
 shlibs.import ext.tool.python3.avail ext.tool.python3.fscopy
 
-shlibs.setting ext.fs.copy 'cp perl python3' 'the tool order for ext.fs.copy'
+setting.define ext.fs.copy 'cp perl python3' 'the tool order for ext.fs.copy'
 
 # ext.fs.copy [-p|-a] SOURCE DEST   copy a file (`cp`), with -p keeping its mode, owner and times and with -a copying a
 # directory and what is below it, links as links.

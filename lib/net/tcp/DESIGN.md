@@ -49,7 +49,7 @@ Messages: `failed to connect to H:P`, `connection timed out`, `maximum time exce
   it. Its `kill` builtin takes about 1.1 ms, even `kill -0`, which `net.tcp.helper.alive` pays.
 - **The program, for /bin/sh** (`net.tcp.tool`): none is POSIX, and systems differ, so it is the setting
   `net.tcp.tool`: `auto` (the default: the first of `nc`, `ncat`, `socat` installed) or one of them
-  (`shlibs.set net.tcp.tool socat`, or `SHLIBS_CFG_net_tcp_tool=socat`). The command for each program is
+  (`setting.set net.tcp.tool socat`, or `SHLIBS_CFG_net_tcp_tool=socat`). The command for each program is
   built by lib/ext (`ext.tcp.connect`, `ext.tool.nc.connect`, `ext.tool.ncat.connect`, `ext.tool.socat.connect`: see its
   DESIGN.md); `net.tcp.tool` is the setting and the error message.  An explicit program replaces the
   `ext.tcp.connect` and `ext.tcp.connect_h` settings for that call, including with `-H`; lib/ext has no
@@ -228,4 +228,3 @@ passes a session's slot, so the PREFIX in the handle is the one its slot reuse r
 accept `-p` and ignore it). It calls `net.tcp.tool -H`, so with the setting `auto` it prefers ncat, then socat, then nc, because GNU nc resets
 the connection on stdin EOF and loses a server's last reply when net.tcp.close half-closes. `close.sh`
 is `net.tcp.helper.close -d`, then the removal of its own DIR.
-

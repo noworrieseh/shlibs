@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order
+shlibs.import ext.try ext.order setting.define
 shlibs.import ext.tool.rmdir.avail ext.tool.rmdir.rmdir
 shlibs.import ext.tool.perl.avail ext.tool.perl.rmdir
 shlibs.import ext.tool.python3.avail ext.tool.python3.rmdir
 
-shlibs.setting ext.fs.rmdir 'rmdir perl python3' 'the tool order for ext.fs.rmdir'
+setting.define ext.fs.rmdir 'rmdir perl python3' 'the tool order for ext.fs.rmdir'
 
 # ext.fs.rmdir DIR...   remove empty directories (`rmdir --`).
 #

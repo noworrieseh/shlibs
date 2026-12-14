@@ -1,37 +1,37 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar shlibs.isvarname setting.define
 shlibs.import ext.tool.sysctl ext.tool.ioreg ext.tool.system_profiler ext.tool.sysfs ext.tool.dmidecode ext.tool.kenv
 
 # One setting per system-information question.  The default is the cheapest provider that can answer
 # that field: sysfs is read by the shell, sysctl and kenv are one process, system_profiler and
 # dmidecode are slower.  A missing provider is skipped by ext.try.
-shlibs.setting ext.sys.bios_vendor 'system_profiler sysfs kenv dmidecode' 'the provider order for the BIOS vendor'
-shlibs.setting ext.sys.bios_version 'system_profiler sysfs kenv dmidecode' 'the provider order for the BIOS version'
-shlibs.setting ext.sys.bios_release_date 'sysfs kenv dmidecode' 'the provider order for the BIOS release date'
-shlibs.setting ext.sys.bios_revision 'system_profiler dmidecode' 'the provider order for the BIOS revision'
-shlibs.setting ext.sys.firmware_revision 'system_profiler dmidecode' 'the provider order for the firmware revision'
-shlibs.setting ext.sys.system_manufacturer 'system_profiler sysfs kenv dmidecode' 'the provider order for the system manufacturer'
-shlibs.setting ext.sys.system_product_name 'system_profiler sysfs kenv dmidecode' 'the provider order for the system product name'
-shlibs.setting ext.sys.system_version 'system_profiler sysctl sysfs kenv dmidecode' 'the provider order for the system version'
-shlibs.setting ext.sys.system_serial_number 'system_profiler ioreg sysfs kenv dmidecode' 'the provider order for the system serial number'
-shlibs.setting ext.sys.system_uuid 'system_profiler ioreg sysfs kenv dmidecode' 'the provider order for the system UUID'
-shlibs.setting ext.sys.system_sku_number 'dmidecode' 'the provider order for the system SKU number'
-shlibs.setting ext.sys.system_family 'sysctl dmidecode' 'the provider order for the system family'
-shlibs.setting ext.sys.baseboard_manufacturer 'system_profiler sysfs kenv dmidecode' 'the provider order for the baseboard manufacturer'
-shlibs.setting ext.sys.baseboard_product_name 'ioreg sysctl sysfs kenv dmidecode' 'the provider order for the baseboard product name'
-shlibs.setting ext.sys.baseboard_version 'sysfs kenv dmidecode' 'the provider order for the baseboard version'
-shlibs.setting ext.sys.baseboard_serial_number 'ioreg system_profiler sysfs kenv dmidecode' 'the provider order for the baseboard serial number'
-shlibs.setting ext.sys.baseboard_asset_tag 'sysfs kenv dmidecode' 'the provider order for the baseboard asset tag'
-shlibs.setting ext.sys.chassis_manufacturer 'system_profiler sysfs kenv dmidecode' 'the provider order for the chassis manufacturer'
-shlibs.setting ext.sys.chassis_type 'system_profiler sysctl dmidecode' 'the provider order for the chassis type'
-shlibs.setting ext.sys.chassis_version 'sysctl sysfs kenv dmidecode' 'the provider order for the chassis version'
-shlibs.setting ext.sys.chassis_serial_number 'system_profiler ioreg sysfs kenv dmidecode' 'the provider order for the chassis serial number'
-shlibs.setting ext.sys.chassis_asset_tag 'sysfs kenv dmidecode' 'the provider order for the chassis asset tag'
-shlibs.setting ext.sys.processor_family 'sysctl dmidecode' 'the provider order for the processor family'
-shlibs.setting ext.sys.processor_manufacturer 'sysctl dmidecode' 'the provider order for the processor manufacturer'
-shlibs.setting ext.sys.processor_version 'sysctl system_profiler dmidecode' 'the provider order for the processor version'
-shlibs.setting ext.sys.processor_frequency 'sysctl system_profiler dmidecode' 'the provider order for the processor frequency'
+setting.define ext.sys.bios_vendor 'system_profiler sysfs kenv dmidecode' 'the provider order for the BIOS vendor'
+setting.define ext.sys.bios_version 'system_profiler sysfs kenv dmidecode' 'the provider order for the BIOS version'
+setting.define ext.sys.bios_release_date 'sysfs kenv dmidecode' 'the provider order for the BIOS release date'
+setting.define ext.sys.bios_revision 'system_profiler dmidecode' 'the provider order for the BIOS revision'
+setting.define ext.sys.firmware_revision 'system_profiler dmidecode' 'the provider order for the firmware revision'
+setting.define ext.sys.system_manufacturer 'system_profiler sysfs kenv dmidecode' 'the provider order for the system manufacturer'
+setting.define ext.sys.system_product_name 'system_profiler sysfs kenv dmidecode' 'the provider order for the system product name'
+setting.define ext.sys.system_version 'system_profiler sysctl sysfs kenv dmidecode' 'the provider order for the system version'
+setting.define ext.sys.system_serial_number 'system_profiler ioreg sysfs kenv dmidecode' 'the provider order for the system serial number'
+setting.define ext.sys.system_uuid 'system_profiler ioreg sysfs kenv dmidecode' 'the provider order for the system UUID'
+setting.define ext.sys.system_sku_number 'dmidecode' 'the provider order for the system SKU number'
+setting.define ext.sys.system_family 'sysctl dmidecode' 'the provider order for the system family'
+setting.define ext.sys.baseboard_manufacturer 'system_profiler sysfs kenv dmidecode' 'the provider order for the baseboard manufacturer'
+setting.define ext.sys.baseboard_product_name 'ioreg sysctl sysfs kenv dmidecode' 'the provider order for the baseboard product name'
+setting.define ext.sys.baseboard_version 'sysfs kenv dmidecode' 'the provider order for the baseboard version'
+setting.define ext.sys.baseboard_serial_number 'ioreg system_profiler sysfs kenv dmidecode' 'the provider order for the baseboard serial number'
+setting.define ext.sys.baseboard_asset_tag 'sysfs kenv dmidecode' 'the provider order for the baseboard asset tag'
+setting.define ext.sys.chassis_manufacturer 'system_profiler sysfs kenv dmidecode' 'the provider order for the chassis manufacturer'
+setting.define ext.sys.chassis_type 'system_profiler sysctl dmidecode' 'the provider order for the chassis type'
+setting.define ext.sys.chassis_version 'sysctl sysfs kenv dmidecode' 'the provider order for the chassis version'
+setting.define ext.sys.chassis_serial_number 'system_profiler ioreg sysfs kenv dmidecode' 'the provider order for the chassis serial number'
+setting.define ext.sys.chassis_asset_tag 'sysfs kenv dmidecode' 'the provider order for the chassis asset tag'
+setting.define ext.sys.processor_family 'sysctl dmidecode' 'the provider order for the processor family'
+setting.define ext.sys.processor_manufacturer 'sysctl dmidecode' 'the provider order for the processor manufacturer'
+setting.define ext.sys.processor_version 'sysctl system_profiler dmidecode' 'the provider order for the processor version'
+setting.define ext.sys.processor_frequency 'sysctl system_profiler dmidecode' 'the provider order for the processor frequency'
 
 # ext.sys.FIELD [OUTVAR]   one system-information fact, for every FIELD in
 # lib/ext/sys/__aliases__: the BIOS, system, baseboard, chassis and processor facts that dmidecode

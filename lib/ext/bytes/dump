@@ -3,7 +3,7 @@
 shlibs.import ext.try ext.order ext.bytes.opts shell.retvar shlibs.isvarname
 shlibs.import ext.tool.od.avail ext.tool.od.dump ext.tool.hexdump.avail ext.tool.hexdump.dump ext.tool.perl.avail ext.tool.perl.dump ext.tool.python3.avail ext.tool.python3.dump
 
-shlibs.setting ext.bytes.dump 'od hexdump perl python3' 'the tool order for ext.bytes.dump'
+setting.define ext.bytes.dump 'od hexdump perl python3' 'the tool order for ext.bytes.dump'
 
 # ext.bytes.dump [-f FILE] [-j OFFSET] [-N LIMIT] [OUTVAR]   the bytes of FILE, or of standard input when there
 # is no -f, as decimal numbers (0 to 255, NUL bytes included) in OUTVAR or printed: whitespace between them,

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import m._nat
+shlibs.import m._nat setting.define
 
 # __M_D: the most decimal digits that one $(( )) always holds exactly, for the fast paths of lib/m: 18
 # where arithmetic is 64-bit (10^18 - 1 < 2^63 - 1); _dec.ksh sets 15 for ksh93, whose arithmetic is a
@@ -38,9 +38,9 @@ __M_D=18
 # __m_dec_digits OUT           the m.digits setting, checked (1 to 1000); status 2 otherwise
 # __m_dec_clear OUT            empty OUT (when it is a name), so a failed call leaves no value
 
-shlibs.setting m.digits 16 'significant digits kept by m.div, m.sqrt and a negative m.pow (1 to 1000)'
-shlibs.setting m.maxdigits 10000 'the longest significand an exact m result may have; longer is status 1'
-shlibs.setting m.plain 20 'padding zeros m prints before it switches a result to scientific form'
+setting.define m.digits 16 'significant digits kept by m.div, m.sqrt and a negative m.pow (1 to 1000)'
+setting.define m.maxdigits 10000 'the longest significand an exact m result may have; longer is status 1'
+setting.define m.plain 20 'padding zeros m prints before it switches a result to scientific form'
 
 __m_dec_clear() {
     [ -z "$1" ] || eval "$1="

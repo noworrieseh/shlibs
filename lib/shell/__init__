@@ -13,6 +13,8 @@ shlibs.import shell.version
 shlibs.import shell.isbash
 shlibs.import shell.isbash3
 shlibs.import shell.iszsh
+shlibs.import shell.isdash
+shlibs.import shell.isksh
 shlibs.import shell.isinteractive
 shlibs.import shell.islogin
 shlibs.import shell.option

@@ -1,0 +1,17 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import setting._common
+
+# setting.set KEY VALUE   change a setting (see setting.define): later calls of the module's functions
+# use VALUE.  Assigns SHLIBS_CFG_<KEY>, in the caller's scope like a plain assignment (a caller's
+# `local SHLIBS_CFG_...` is the one changed).  VALUE is stored as it is, never evaluated; the module
+# checks it where it is used.
+# Status 0; 1 for a KEY no imported module declared (a typo, or the module is not imported yet);
+# 2 for a bad KEY or not two arguments.
+__setting_set() {
+    [ $# -eq 2 ] || return 2
+    local __setting_cfg_n
+    __setting_cfgname "$1" || return 2
+    __setting_cfgknown "$1" || return 1
+    eval "SHLIBS_CFG_$__setting_cfg_n=\$2"
+}

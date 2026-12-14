@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.isvarname
+shlibs.import ext.try ext.order shlibs.isvarname setting.define
 shlibs.import ext.tool.socat.avail ext.tool.socat.forward
 shlibs.import ext.tool.ncat.avail ext.tool.ncat.forward
 shlibs.import ext.tool.python3.avail ext.tool.python3.forward
 
-shlibs.setting ext.tcp.forward 'socat ncat python3' 'the local relay order: any subset or permutation of socat, ncat and python3'
+setting.define ext.tcp.forward 'socat ncat python3' 'the local relay order: any subset or permutation of socat, ncat and python3'
 
 # ext.tcp.forward [-x PROXY] HOST PORT PIDVAR PORTVAR   start a local 127.0.0.1 listener that
 # relays to HOST:PORT, through the HTTP proxy PROXY when -x is given, and put the listener's pid and chosen

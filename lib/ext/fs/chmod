@@ -5,7 +5,7 @@ shlibs.import ext.tool.chmod.avail ext.tool.chmod.chmod
 shlibs.import ext.tool.perl.avail ext.tool.perl.chmod
 shlibs.import ext.tool.python3.avail ext.tool.python3.chmod
 
-shlibs.setting ext.fs.chmod 'chmod perl python3' 'the tool order for ext.fs.chmod'
+setting.define ext.fs.chmod 'chmod perl python3' 'the tool order for ext.fs.chmod'
 
 # ext.fs.chmod MODE FILE...   change permissions (`chmod MODE`): MODE is octal (644) or symbolic (+x, u+rw).
 #

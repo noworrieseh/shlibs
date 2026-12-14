@@ -1,12 +1,12 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order
+shlibs.import ext.try ext.order setting.define
 shlibs.import ext.tool.expr.avail ext.tool.expr.lt
 shlibs.import ext.tool.awk.avail ext.tool.awk.lt
 shlibs.import ext.tool.perl.avail ext.tool.perl.lt
 shlibs.import ext.tool.python3.avail ext.tool.python3.lt
 
-shlibs.setting ext.text.lt 'expr awk perl python3' 'the tool order for ext.text.lt'
+setting.define ext.text.lt 'expr awk perl python3' 'the tool order for ext.text.lt'
 
 # ext.text.lt A B   status 0 when A sorts before B in byte order (the C locale: "B" before "a", "10" before "9"), 1 when it
 # does not, 2 unless given exactly two arguments or when the tool fails, 3 when no tool could answer.

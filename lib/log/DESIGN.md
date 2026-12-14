@@ -109,12 +109,12 @@ script, the tests and habit already use it.
 
 ```sh
 SHLIBS_LOG_TIMESTAMP='%Y-%m-%dT%H:%M:%S.%f' ./script      # from outside: the setting's default
-shlibs.set log.timestamp '%H:%M:%S.%3f'                     # in a script
-shlibs.set log.timestamp ''                                 # no timestamps (the default)
+setting.set log.timestamp '%H:%M:%S.%3f'                     # in a script
+setting.set log.timestamp ''                                 # no timestamps (the default)
 local SHLIBS_CFG_log_timestamp='%s'                         # one function
 ```
 
-`log.timestamp` is declared as `shlibs.setting log.timestamp "${SHLIBS_LOG_TIMESTAMP-}"`, so
+`log.timestamp` is declared as `setting.define log.timestamp "${SHLIBS_LOG_TIMESTAMP-}"`, so
 `SHLIBS_LOG_TIMESTAMP` gives its default and an unset or empty one means no timestamp; a preset
 `SHLIBS_CFG_log_timestamp` wins, as for any setting. The format is `time.stamp`'s (lib/time): strftime(3)
 plus `%f` for microseconds and `%1f`-`%9f` for that many digits (`%3f`: milliseconds). The time is
@@ -159,7 +159,7 @@ again from the parsed loggers (`__log_render`): stderr's entries, then each othe
 The cost: a script that assigns `SHLIBS_LOG` after `log.add` drops what it added, and `log.remove` /
 `log.configure` normalize the text (a user's ordering and bad entries are not kept).
 
-`SHLIBS_LOG` is a plain variable, not a setting (`shlibs.set`): it is a list of sections that no other
+`SHLIBS_LOG` is a plain variable, not a setting (`setting.set`): it is a list of sections that no other
 setting is, and it has to be readable before the settings exist (the bootstrap). It replaces the
 `log.level` setting of this library's first version.
 

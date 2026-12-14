@@ -52,7 +52,7 @@ deprecated one. `shlibs.export` and a bundle's `shlibs.import` do the same, carr
 | `shlibs.isvarname NAME...` | status 0 when every NAME is a valid variable name (not empty, a letter or `_` first, then letters, digits, `_`), else 1 (also for no NAME). The one name check: every function that takes an OUTVAR, array or map name uses it before the name reaches `eval`. POSIX, about 2.5-4 us a call for one name, and about as much again for each further name (they are checked in `__shlibs_isvarname_rest`, so a single name pays for no loop); `shlibs/__init__` imports it first |
 | `shlibs.printf OUTVAR FORMAT [ARG...]` | printf whose result goes into OUTVAR (or is printed, with no newline added, when OUTVAR is empty), the same in every shell and without a subshell; see below. OUTVAR comes first, as in `printf -v`, because the arguments are open-ended. Status 1 for an invalid number or conversion, 2 for a bad OUTVAR or no FORMAT |
 | `shlibs.compat CMD...` | run CMD with bash-style semantics (see below) |
-| `shlibs.setting KEY DEFAULT [DESC]`, `shlibs.set KEY VALUE`, `shlibs.get KEY [OUTVAR]`, `shlibs.reset KEY`, `shlibs.settings [LIB]` | module defaults a script can change once instead of on every call (see Settings below) |
+| `setting.define KEY DEFAULT [DESC]`, `setting.set KEY VALUE`, `setting.get KEY [OUTVAR]`, `shlibs.reset KEY`, `shlibs.settings [LIB]` | module defaults a script can change once instead of on every call (see Settings below) |
 | `shlibs.bashbefore MAJOR [MINOR]` | status 0 when the shell is bash older than MAJOR.MINOR (1 otherwise, and outside bash): the guard every `.bash` file that needs a newer bash starts with, `if shlibs.bashbefore 4 3; then return 1; fi`, run once at source time; imported right after `isvarname`, before any `.bash` module |
 | `shlibs.export SOURCE SHELL FILE` | write FILE, a standalone script for SHELL (`bash`, `zsh`, `sh`) holding SOURCE (a module, which FILE runs with its arguments, or a script that loads shlibs) and every library file it needs; `-` prints it. Not imported by `__init__`: `cmd.shlibs` imports it for `shlibs export`. See "Standalone scripts" below |
 | `shlibs.bundled FILE [OUTVAR]` | the text of a library file (`$SHLIBS_LIB/...`) when the code runs from such a script and carries FILE; status 1 otherwise (always, outside one). For code that reads a library file as data: `docopt.read` |
@@ -135,28 +135,28 @@ maps, say) is a *setting*, declared by the module and changed by the script:
 
 ```sh
 shlibs.import docopt
-shlibs.set docopt.var ARGS          # every docopt.parse/value/enabled without --var now uses ARGS
-shlibs.get docopt.var v             # ARGS
-shlibs.reset docopt.var             # back to DOCOPT
-shlibs.settings docopt              # docopt.var=DOCOPT  # the maps ... [default: DOCOPT]
+setting.set docopt.var ARGS          # every docopt.parse/value/enabled without --var now uses ARGS
+setting.get docopt.var v             # ARGS
+setting.set docopt.var             # back to DOCOPT
+setting.lib docopt              # docopt.var=DOCOPT  # the maps ... [default: DOCOPT]
 ```
 
 | function | meaning |
 |---|---|
-| `shlibs.setting KEY DEFAULT [DESC]` | module side, when its file is sourced: declare KEY (`lib.name`) with its default and a one-line description. A value set before the import is kept; declaring again is a no-op (each file of a library that uses the setting declares it). Status 2 for a bad KEY |
-| `shlibs.set KEY VALUE` | change it; 1 for an undeclared KEY (a typo, or the module is not imported yet), 2 for bad arguments |
-| `shlibs.get KEY [OUTVAR]` | its value; 1 for an undeclared KEY |
-| `shlibs.reset KEY` | back to the declared default |
-| `shlibs.settings [LIB]` | `KEY=VALUE  # DESC [default: D]`, one per line, in declaration order; 1 when there are none |
+| `setting.define KEY DEFAULT [DESC]` | module side, when its file is sourced: declare KEY (`lib.name`) with its default and a one-line description. A value set before the import is kept; declaring again is a no-op (each file of a library that uses the setting declares it). Status 2 for a bad KEY |
+| `setting.set KEY VALUE` | change it; 1 for an undeclared KEY (a typo, or the module is not imported yet), 2 for bad arguments |
+| `setting.get KEY [OUTVAR]` | its value; 1 for an undeclared KEY |
+| `setting.set KEY` | back to the declared default |
+| `setting.lib [LIB]` | `KEY=VALUE  # DESC [default: D]`, one per line, in declaration order; 1 when there are none |
 
 **Storage.** A setting is the ordinary variable `SHLIBS_CFG_<KEY, dots as _>` (`docopt.var` is
 `SHLIBS_CFG_docopt_var`); the registry (`__shlibs_cfg_keys`, `__shlibs_cfgdef_*`, `__shlibs_cfgdoc_*`)
 only records what was declared. That gives three things for free:
 
 - **No cost on hot paths.** A module reads its setting with a plain expansion,
-  `${SHLIBS_CFG_docopt_var:-DOCOPT}`, not a function call (`shlibs.get` is for scripts).
+  `${SHLIBS_CFG_docopt_var:-DOCOPT}`, not a function call (`setting.get` is for scripts).
 - **Scoping.** `local SHLIBS_CFG_docopt_var=ARGS` in a function changes the default for that function's
-  calls only; `shlibs.set` called there changes the local, like any assignment.
+  calls only; `setting.set` called there changes the local, like any assignment.
 - **Presets.** A value assigned (or exported by a parent process) before the module is imported is kept
   by the declaration. Code that must not follow a caller's setting passes the value explicitly
   (`cmd.docopts` parses with `--var` maps of its own).

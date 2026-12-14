@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar shlibs.isvarname setting.define
 shlibs.import ext.tool.readlink.avail ext.tool.readlink.readlink
 shlibs.import ext.tool.perl.avail ext.tool.perl.readlink
 shlibs.import ext.tool.python3.avail ext.tool.python3.readlink
 
-shlibs.setting ext.fs.readlink 'readlink perl python3' 'the tool order for ext.fs.readlink'
+setting.define ext.fs.readlink 'readlink perl python3' 'the tool order for ext.fs.readlink'
 
 # ext.fs.readlink [-f] PATH [OUTVAR]   where a symbolic link points (`readlink --`), or with -f the full path with every link followed
 # (`readlink -f`; BSD readlink has had -f since macOS 12.3), in OUTVAR or printed.

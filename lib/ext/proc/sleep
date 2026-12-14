@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order validate.udecimal
+shlibs.import ext.try ext.order validate.udecimal setting.define
 shlibs.import ext.tool.sleep.avail ext.tool.sleep.sleep ext.tool.sleep.operand
 shlibs.import ext.tool.perl.avail ext.tool.perl.sleep
 shlibs.import ext.tool.python3.avail ext.tool.python3.sleep
 
-shlibs.setting ext.proc.sleep 'sleep perl python3' 'the tool order for ext.proc.sleep'
+setting.define ext.proc.sleep 'sleep perl python3' 'the tool order for ext.proc.sleep'
 
 # ext.proc.sleep SECONDS   wait for SECONDS, which may have a decimal fraction and may be 0.
 #

@@ -1,9 +1,9 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order str.isdigit shlibs.isvarname
+shlibs.import ext.try ext.order str.isdigit shlibs.isvarname setting.define
 shlibs.import ext.tool.date.avail ext.tool.date.epoch ext.tool.perl.avail ext.tool.perl.epoch ext.tool.python3.avail ext.tool.python3.epoch
 
-shlibs.setting ext.time.epoch 'date perl python3' 'the tool order for ext.time.epoch'
+setting.define ext.time.epoch 'date perl python3' 'the tool order for ext.time.epoch'
 
 # ext.time.epoch YEAR MONTH DAY HOUR MINUTE SECOND [OUTVAR]   local epoch seconds for those fields, by an
 # external tool, in OUTVAR or printed.  Every field is a non-negative whole number; the ranges are the

@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
-shlibs.import ext.tool.id.avail ext.tool.id.uid
+shlibs.import ext.tool.id.avail ext.tool.id.uid setting.define
 shlibs.import ext.tool.perl.avail ext.tool.perl.uid
 shlibs.import ext.tool.python3.avail ext.tool.python3.uid
 
-shlibs.setting ext.sys.uid 'id perl python3' 'the tool order for ext.sys.uid'
+setting.define ext.sys.uid 'id perl python3' 'the tool order for ext.sys.uid'
 
 # ext.sys.uid [OUTVAR]   the effective user id, in OUTVAR or printed.
 #

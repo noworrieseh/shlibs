@@ -1,10 +1,10 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
-shlibs.import ext.tool.ps.avail ext.tool.ps.ppids
+shlibs.import ext.tool.ps.avail ext.tool.ps.ppids setting.define
 shlibs.import ext.tool.procfs.avail ext.tool.procfs.ppids
 
-shlibs.setting ext.proc.children 'ps procfs' 'the tool order for ext.proc.children'
+setting.define ext.proc.children 'ps procfs' 'the tool order for ext.proc.children'
 
 # ext.proc.children [-r] PID [OUTVAR]   the ids of PID's children, separated by spaces, in OUTVAR or printed; with -r its
 # descendants too (children first, then theirs: the order a tree is found in).  A tool lists every process with its parent,

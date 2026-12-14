@@ -60,22 +60,22 @@ arithmetic) and ext calls it when it needs to shape a tool's argument.  For exam
 
 ### Tool orders are settings
 
-Every list of tools a topic tries is a `shlibs.setting` declaration, not a literal in the function:
-`shlibs.setting ext.tls 'openssl gnutls'` makes `SHLIBS_CFG_ext_tls` the TLS client order, and
-`shlibs.setting ext.tcp.forward 'socat ncat python3'` makes `SHLIBS_CFG_ext_tcp_forward` the relay
+Every list of tools a topic tries is a `setting.define` declaration, not a literal in the function:
+`setting.define ext.tls 'openssl gnutls'` makes `SHLIBS_CFG_ext_tls` the TLS client order, and
+`setting.define ext.tcp.forward 'socat ncat python3'` makes `SHLIBS_CFG_ext_tcp_forward` the relay
 order.  A wrapper reads the variable with a plain expansion and validates it with `ext.order`
 (lib/ext/order) before calling `ext.try`; an empty, unknown, repeated or malformed name is status 2
 with no process started.  A setting is the whole chain: `SHLIBS_CFG_ext_tls=gnutls` pins
 gnutls, while `SHLIBS_CFG_ext_tls='gnutls openssl'` prefers it and keeps openssl as fallback.  A
-script can use `shlibs.set ext.tls gnutls`, or `local SHLIBS_CFG_ext_tls=gnutls` for one function's
+script can use `setting.set ext.tls gnutls`, or `local SHLIBS_CFG_ext_tls=gnutls` for one function's
 calls.  No tool outside the setting is tried, and there is no `-T TOOL` option: the setting is how a
 caller chooses a tool.  `ext.order` takes an optional ALLOWED whitelist; the `ext.tcp` wrappers call it
 without one, so each name in the setting must be a safe token with an `ext.tool.TOOL.avail` provider that the
-wrapper imported.  That is validation only, not a fallback chain.  `shlibs.settings ext` lists the
+wrapper imported.  That is validation only, not a fallback chain.  `setting.lib ext` lists the
 declared orders.
 
 Every topic function has a setting of its own; the key is the question (`ext.fs.size`,
-`ext.sys.system_product_name`, `ext.text.sort`), and `shlibs.settings ext` lists every declared key with its
+`ext.sys.system_product_name`, `ext.text.sort`), and `setting.lib ext` lists every declared key with its
 default.  The eight stat questions and the 26 system-information questions each have a setting, not one shared
 `stat` or `dmidecode` setting: a script can ask for the size from `python3` while leaving mtime on the cheaper
 `stat`.  `ext.tcp.avail` reads the `ext.tcp.connect`/`ext.tcp.forward` settings, and `ext.time.now` is an alias

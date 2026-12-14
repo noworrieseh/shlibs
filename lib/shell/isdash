@@ -1,0 +1,7 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# shell.isdash   status 0 when the shell is zsh.
+__shell_isdash() {
+    [ "$SHLIBS_SHELL" = dash ]
+}

@@ -1,10 +1,10 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
-shlibs.import ext.tool.ps.avail ext.tool.ps.comm
+shlibs.import ext.tool.ps.avail ext.tool.ps.comm setting.define
 shlibs.import ext.tool.procfs.avail ext.tool.procfs.comm
 
-shlibs.setting ext.proc.comm 'procfs ps' 'the tool order for ext.proc.comm'
+setting.define ext.proc.comm 'procfs ps' 'the tool order for ext.proc.comm'
 
 # ext.proc.comm PID [OUTVAR]   the command name of a process, in OUTVAR or printed; the leading hyphen of a login shell ("-bash") is
 # dropped.

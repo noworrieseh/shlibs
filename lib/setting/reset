@@ -1,0 +1,13 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import setting._common
+
+# setting.reset KEY   put a setting (see setting.define) back to the default its module declared.
+# Status 0; 1 for a KEY no imported module declared; 2 for a bad KEY or not one argument.
+__setting_reset() {
+    [ $# -eq 1 ] || return 2
+    local __setting_cfg_n
+    __setting_cfgname "$1" || return 2
+    __setting_cfgknown "$1" || return 1
+    eval "SHLIBS_CFG_$__setting_cfg_n=\$__setting_cfgdef_$__setting_cfg_n"
+}

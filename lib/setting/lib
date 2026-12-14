@@ -1,0 +1,29 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import setting._common
+
+# setting.lib [LIB]   list the declared settings (see setting.define), in the order they were
+# declared, one per line:  KEY=VALUE  # DESCRIPTION [default: DEFAULT]
+# With LIB (docopt, or net.http), only the settings of that library, sub-libraries included
+# (`net` lists net.http.* too).  The listing is printed only, with no OUTVAR: it is for people.
+# Status 0; 1 when there are none to list; 2 for more than one argument.
+__setting_lib() {
+    [ $# -le 1 ] || return 2
+    local __setting_cfg_n __sts_k __sts_v __sts_def __sts_doc __sts_rc=1 __sts_rest=${__setting_cfg_keys# }
+    # walk the list with parameter expansion: zsh does not split an unquoted $var
+    while [ -n "$__sts_rest" ]; do
+        __sts_k=${__sts_rest%% *}; __sts_rest=${__sts_rest#* }
+        if [ -n "${1-}" ]; then
+            case $__sts_k in "$1".*) ;; *) continue ;; esac
+        fi
+        __setting_cfgname "$__sts_k" || continue
+        eval "__sts_v=\${SHLIBS_CFG_$__setting_cfg_n-}; __sts_def=\$__setting_cfgdef_$__setting_cfg_n; __sts_doc=\$__setting_cfgdoc_$__setting_cfg_n"
+        if [ -n "$__sts_doc" ]; then
+            printf '%s=%s  # %s [default: %s]\n' "$__sts_k" "$__sts_v" "$__sts_doc" "$__sts_def"
+        else
+            printf '%s=%s  # [default: %s]\n' "$__sts_k" "$__sts_v" "$__sts_def"
+        fi
+        __sts_rc=0
+    done
+    return "$__sts_rc"
+}

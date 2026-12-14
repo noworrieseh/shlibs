@@ -1,0 +1,33 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# Internal helpers of lib/setting, shared by its modules (imported as setting._common).
+
+# __setting_cfgname KEY: the variable suffix for KEY in __setting_cfg_n (declare it local first);
+# status 2 for a bad KEY.  Dots become underscores, so `a.b_c` and `a_b.c` name the same variable.
+__setting_cfgname() {
+    case $1 in
+        ''|.*|*.|*..*|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.]*) return 2 ;;
+        *.*) ;;
+        *) return 2 ;;
+    esac
+    local __setting_cfg_rest=$1
+    __setting_cfg_n=
+    # POSIX: dots to underscores, without a subprocess
+    while :; do
+        case $__setting_cfg_rest in
+            *.*) __setting_cfg_n=${__setting_cfg_n}${__setting_cfg_rest%%.*}_; __setting_cfg_rest=${__setting_cfg_rest#*.} ;;
+            *) __setting_cfg_n=${__setting_cfg_n}${__setting_cfg_rest}; break ;;
+        esac
+    done
+}
+
+# __setting_cfgknown KEY: status 0 if KEY was declared.  KEY must already have passed __setting_cfgname.
+__setting_cfgknown() {
+    case $__setting_cfg_keys in *" $1 "*) return 0 ;; esac
+    return 1
+}
+
+# the declared KEYs, each followed by a space; the default and description of each are
+# __setting_cfgdef_<suffix> and __setting_cfgdoc_<suffix>
+: "${__setting_cfg_keys:= }"

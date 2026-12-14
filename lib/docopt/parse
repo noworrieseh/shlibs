@@ -16,7 +16,7 @@
 # Read a result with   data.map.get DOCOPT KEY outvar
 # With --var VAR (or --var=VAR) as the first argument the results go to VAR, VAR_TYPE and
 # VAR_NAMES instead, and DOCOPT* is left alone.  The default, DOCOPT, is the setting docopt.var:
-# after `shlibs.set docopt.var ARGS` every docopt.parse, docopt.value and docopt.enabled without
+# after `setting.set docopt.var ARGS` every docopt.parse, docopt.value and docopt.enabled without
 # --var uses ARGS (`local SHLIBS_CFG_docopt_var=ARGS` does it for one function's calls).  VAR and
 # VAR_TYPE are made global maps unless they are maps already (a data.map.local of the caller's is
 # used as it is).
@@ -42,10 +42,10 @@
 # global variables in sh, so the recursive functions (the usage grammar, the matcher) keep
 # their own state in locals and strings and only append to or read the tables.
 
-shlibs.import shell.option.enable shell.option.done data.map data.array shlibs.setting str.chr str.replaceallsub_fast str.count
+shlibs.import shell.option.enable shell.option.done data.map data.array setting.define str.chr str.replaceallsub_fast str.count
 shlibs.import str.trim str.isupper docopt.usage validate.float
-shlibs.setting docopt.var DOCOPT 'the maps docopt.parse fills and docopt.value and docopt.enabled read: NAME, NAME_TYPE and NAME_NAMES'
-shlibs.setting docopt.repeat error 'an option given more than once that the usage does not let repeat: error, or last (the last one is used)'
+setting.define docopt.var DOCOPT 'the maps docopt.parse fills and docopt.value and docopt.enabled read: NAME, NAME_TYPE and NAME_NAMES'
+setting.define docopt.repeat error 'an option given more than once that the usage does not let repeat: error, or last (the last one is used)'
 
 # POSIX sh has no $'...': the control bytes this file uses come from str.chr (no process).
 str.chr 9 _DO_TAB

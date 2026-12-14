@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
 shlibs.import ext.tool.procfs.avail ext.tool.procfs.state
-shlibs.import ext.tool.ps.avail ext.tool.ps.state
+shlibs.import ext.tool.ps.avail ext.tool.ps.state setting.define
 
-shlibs.setting ext.proc.state 'procfs ps' 'the tool order for ext.proc.state'
+setting.define ext.proc.state 'procfs ps' 'the tool order for ext.proc.state'
 
 # ext.proc.state PID [OUTVAR]   the state of a process as one letter, in OUTVAR or printed: the first letter of ps's STAT
 # column, or the state field of /proc/PID/stat.  The letters are the system's: R running, S sleeping, T stopped and Z a

@@ -1,9 +1,9 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order str.isdigit shlibs.isvarname
+shlibs.import ext.try ext.order str.isdigit shlibs.isvarname setting.define
 shlibs.import ext.tool.perl.avail ext.tool.perl.isdst ext.tool.python3.avail ext.tool.python3.isdst
 
-shlibs.setting ext.time.isdst 'perl python3' 'the tool order for ext.time.isdst'
+setting.define ext.time.isdst 'perl python3' 'the tool order for ext.time.isdst'
 
 # ext.time.isdst [EPOCH [OUTVAR]]   1 when local time at EPOCH is daylight saving time, else 0, by an
 # external tool, in OUTVAR or printed.  An empty or missing EPOCH means the current time.

@@ -1,9 +1,9 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.isvarname
+shlibs.import ext.try ext.order shlibs.isvarname setting.define
 shlibs.import ext.tool.date.avail ext.tool.date.now_sec ext.tool.perl.avail ext.tool.perl.now_sec ext.tool.python3.avail ext.tool.python3.now_sec
 
-shlibs.setting ext.time.now_sec 'date perl python3' 'the tool order for ext.time.now_sec (and the ext.time.now alias)'
+setting.define ext.time.now_sec 'date perl python3' 'the tool order for ext.time.now_sec (and the ext.time.now alias)'
 
 # ext.time.now_sec [OUTVAR]   seconds since the epoch from an external tool, in OUTVAR or printed.
 # ext.time.now is an alias of this function.

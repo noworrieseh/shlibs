@@ -3,7 +3,7 @@
 
 # docopt.value [--var VAR] KEY [OUTVAR]   the value the last docopt.parse gave KEY in the DOCOPT map
 # (in VAR, for a docopt.parse --var VAR; the default name is the setting docopt.var, see
-# shlibs.setting), printed or stored in OUTVAR: true/false for commands and flags, a count for a
+# setting.define), printed or stored in OUTVAR: true/false for commands and flags, a count for a
 # repeated flag, the text of an option or argument, empty for one that was not given (None).  A list
 # KEY (<name>..., an option that may repeat) gives its elements one per line (its length is KEY,#,
 # element N is KEY,N; those keys work here too).
@@ -16,8 +16,8 @@ shlibs.import data.map.get
 shlibs.import data.map.has
 shlibs.import data.map.equals
 shlibs.import data.map.ismap
-shlibs.import shlibs.setting shell.retvar
-shlibs.setting docopt.var DOCOPT 'the maps docopt.parse fills and docopt.value and docopt.enabled read: NAME, NAME_TYPE and NAME_NAMES'
+shlibs.import setting.define shell.retvar
+setting.define docopt.var DOCOPT 'the maps docopt.parse fills and docopt.value and docopt.enabled read: NAME, NAME_TYPE and NAME_NAMES'
 __docopt_value() {
     local __dov_m=${SHLIBS_CFG_docopt_var:-DOCOPT}
     case ${1-} in

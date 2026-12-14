@@ -9,6 +9,8 @@
 
 shlibs.import validate._common
 
+shlibs.import validate.varname
+
 # --- addresses and networks ---
 shlibs.import validate.ipv4
 shlibs.import validate.ipv6

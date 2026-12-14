@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order
+shlibs.import ext.try ext.order setting.define
 shlibs.import ext.tool.mv.avail ext.tool.mv.move
 shlibs.import ext.tool.perl.avail ext.tool.perl.move
 shlibs.import ext.tool.python3.avail ext.tool.python3.move
 
-shlibs.setting ext.fs.move 'mv perl python3' 'the tool order for ext.fs.move'
+setting.define ext.fs.move 'mv perl python3' 'the tool order for ext.fs.move'
 
 # ext.fs.move SOURCE DEST   rename SOURCE to DEST, replacing DEST (`mv -f --`).  When both are on one file system this is a
 # rename(2), the atomic step of a write-then-move.

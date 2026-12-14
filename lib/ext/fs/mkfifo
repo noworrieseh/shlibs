@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order
+shlibs.import ext.try ext.order setting.define
 shlibs.import ext.tool.mkfifo.avail ext.tool.mkfifo.mkfifo
 shlibs.import ext.tool.perl.avail ext.tool.perl.mkfifo
 shlibs.import ext.tool.python3.avail ext.tool.python3.mkfifo
 
-shlibs.setting ext.fs.mkfifo 'mkfifo perl python3' 'the tool order for ext.fs.mkfifo'
+setting.define ext.fs.mkfifo 'mkfifo perl python3' 'the tool order for ext.fs.mkfifo'
 
 # ext.fs.mkfifo PATH...   create named pipes (`mkfifo --`; BSD and GNU both take the `--`).
 #

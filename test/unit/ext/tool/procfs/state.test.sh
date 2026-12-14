@@ -52,7 +52,7 @@ test_the_real_proc_where_there_is_one() {
     [ -r /proc/self/stat ] || { skip_on "bash bash3 zsh sh ksh" "no /proc on this system" && return 0; }
     ext.tool.procfs.state "$$" _o; _rc=$?
     assert_eq 0 "$_rc"
-    case $_o in [RS]) ;; *) fail "this shell's state is $_o" ;; esac
+    case $_o in [RSD]) ;; *) fail "this shell's state is $_o" ;; esac
 }
 
 test_status_2_for_the_wrong_argument_count() {

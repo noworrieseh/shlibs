@@ -3,6 +3,8 @@
 # import: docopt
 # import: data.map
 # import: data.array
+# import: setting.get
+# import: setting.set
 . "$TEST_ROOT/test/unit/docopt/_usage.sh"
 
 _NL='
@@ -416,14 +418,14 @@ test_var_bad_name() {
 
 test_setting_changes_the_default_name() {
     docopt.parse "$USAGE_NAVAL" ship new Guardian
-    shlibs.set docopt.var OPTS
+    setting.set docopt.var OPTS
     docopt.parse "$USAGE_NAVAL" ship Boat move 10 20
     _rc=$?
     data.map.get OPTS '<x>' _x
     docopt.value '<y>' _y
     docopt.enabled move; _en=$?
     docopt.parse --var DOCOPT "$USAGE_NAVAL" mine set 1 2
-    shlibs.reset docopt.var
+    setting.set docopt.var
     assert_eq 0 "$_rc"
     assert_eq 10 "$_x" "parse filled OPTS"
     assert_eq 20 "$_y" "docopt.value reads OPTS"
@@ -442,15 +444,15 @@ test_local_setting_scopes_the_default_name() {
     _scoped_parse
     data.map.get LOCALARGS '<x>' _x; assert_eq hi "$_x" "inside the function"
     dv '<x>'; assert_eq outer "$DV" "DOCOPT untouched"
-    shlibs.get docopt.var _v; assert_eq DOCOPT "$_v" "the setting is back"
+    setting.get docopt.var _v; assert_eq DOCOPT "$_v" "the setting is back"
 }
 
 test_setting_with_a_bad_name() {
-    shlibs.set docopt.var 'bad name'
+    setting.set docopt.var 'bad name'
     assert_rc 2 "docopt.parse 'Usage: p' 2>/dev/null"
     assert_rc 2 "docopt.value x"
     assert_rc 2 "docopt.enabled x"
-    shlibs.reset docopt.var
+    setting.set docopt.var
 }
 
 # ---- the docopt.repeat setting: error (docopt-ng) or last (curl) ----------------
@@ -464,7 +466,7 @@ Options:
   -H <h>                header'
 
 test_repeat_error_is_the_default() {
-    shlibs.get docopt.repeat _r; assert_eq error "$_r" "default"
+    setting.get docopt.repeat _r; assert_eq error "$_r" "default"
     assert_rc 64 'docopt.parse "$_RU" -X GET -X POST u 2>/dev/null'
     assert_rc 64 'docopt.parse "Usage: prog [options] [-a]
 
@@ -473,7 +475,7 @@ Options: -a" -aa 2>/dev/null'
 }
 
 test_repeat_last_uses_the_last_one() {
-    shlibs.set docopt.repeat last
+    setting.set docopt.repeat last
     docopt.parse "$_RU" -X GET -o a -k -X POST -k -o b u; _rc1=$?
     dv --request; _x1=$DV; dv -o; _o1=$DV; dv --insecure; _k1=$DV
     docopt.parse "$_RU" -X GET --request PUT u; _rc2=$?
@@ -481,7 +483,7 @@ test_repeat_last_uses_the_last_one() {
     docopt.parse "Usage: prog [-a]" -a -a; _rc3=$?
     docopt.parse "$_RU" u; _rc4=$?
     dv --request; _x4=$DV
-    shlibs.reset docopt.repeat
+    setting.set docopt.repeat
     assert_eq 0 "$_rc1"
     assert_eq POST "$_x1" "-X last value"
     assert_eq b "$_o1" "-o last value"
@@ -494,13 +496,13 @@ test_repeat_last_uses_the_last_one() {
 }
 
 test_repeat_last_keeps_repeatable_options() {
-    shlibs.set docopt.repeat last
+    setting.set docopt.repeat last
     docopt.parse "$_RU" -H a:1 -v -X GET -H b:2 -vv -X POST u; _rc=$?
     dv '-H,#'; _n=$DV; dv '-H,0'; _h0=$DV; dv '-H,1'; _h1=$DV; dv -v; _v=$DV; dv --request; _x=$DV
     assert_rc 64 'docopt.parse "Usage: prog [-v | -vv | -vvv]" -vvvv 2>/dev/null'
     assert_rc 64 'docopt.parse "$_RU" -X GET 2>/dev/null'
     assert_rc 64 'docopt.parse "$_RU" --bogus u 2>/dev/null'
-    shlibs.reset docopt.repeat
+    setting.set docopt.repeat
     assert_eq 0 "$_rc"
     assert_eq 2 "$_n" "-H keeps both"; assert_eq a:1 "$_h0"; assert_eq b:2 "$_h1"
     assert_eq 3 "$_v" "-v count"
@@ -515,9 +517,9 @@ _repeat_scoped() {
 test_repeat_local_and_bad_value() {
     assert_rc 0 '_repeat_scoped'
     assert_rc 64 'docopt.parse "Usage: prog [-a]" -a -a 2>/dev/null'
-    shlibs.set docopt.repeat first
+    setting.set docopt.repeat first
     assert_rc 2 'docopt.parse "Usage: prog" 2>/dev/null'
-    shlibs.reset docopt.repeat
+    setting.set docopt.repeat
 }
 
 # ---- the cache: the same DOC reuses the work that depends only on it -----------

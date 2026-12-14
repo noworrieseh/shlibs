@@ -3,6 +3,7 @@
 # import: docopt
 # import: data.map
 # import: data.array
+
 . "$TEST_ROOT/test/unit/docopt/_usage.sh"
 
 USAGE='Usage:

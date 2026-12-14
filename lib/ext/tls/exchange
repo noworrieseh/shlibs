@@ -1,10 +1,10 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order
+shlibs.import ext.try ext.order setting.define
 shlibs.import ext.tool.openssl.avail ext.tool.openssl.exchange
 shlibs.import ext.tool.gnutls.avail ext.tool.gnutls.exchange
 
-shlibs.setting ext.tls 'openssl gnutls' 'the TLS client order: any subset or permutation of openssl and gnutls'
+setting.define ext.tls 'openssl gnutls' 'the TLS client order: any subset or permutation of openssl and gnutls'
 
 # ext.tls.exchange REQFILE RESPFILE ERRFILE [-k] [-C CAFILE] [-x PROXY] [-s SESSFILE] HOST PORT   send the request in REQFILE (a file,
 # not a pipe) over a TLS connection to HOST:PORT, wait for the reply and write it to RESPFILE and the client's messages to

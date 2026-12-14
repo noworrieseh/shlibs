@@ -5,7 +5,7 @@ shlibs.import ext.tool.cat.avail ext.tool.cat.cat
 shlibs.import ext.tool.perl.avail ext.tool.perl.cat
 shlibs.import ext.tool.python3.avail ext.tool.python3.cat
 
-shlibs.setting ext.fs.cat 'cat perl python3' 'the tool order for ext.fs.cat'
+setting.define ext.fs.cat 'cat perl python3' 'the tool order for ext.fs.cat'
 
 # ext.fs.cat [-x] FILE...   write the files to standard output, one after another (`cat --`); `-` is standard input.  With -x this
 # REPLACES the calling (sub)shell with the cat, so a watchdog that kills the process kills the reader itself and not a

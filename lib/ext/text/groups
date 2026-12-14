@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
-shlibs.import ext.tool.sed.avail ext.tool.sed.groups
+shlibs.import ext.tool.sed.avail ext.tool.sed.groups setting.define
 shlibs.import ext.tool.perl.avail ext.tool.perl.groups
 shlibs.import ext.tool.python3.avail ext.tool.python3.groups
 
-shlibs.setting ext.text.groups 'sed perl python3' 'the tool order for ext.text.groups'
+setting.define ext.text.groups 'sed perl python3' 'the tool order for ext.text.groups'
 
 # ext.text.groups ERE TEXT [OUTVAR]   match TEXT (one line) against the POSIX extended expression ERE (leftmost, longest) and
 # give the whole match and its capture groups 1 to 9 as fields separated by the byte \037, in OUTVAR or printed:

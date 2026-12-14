@@ -1,10 +1,10 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.isvarname
+shlibs.import ext.try ext.order shlibs.isvarname setting.define
 shlibs.import ext.tool.openssl.avail ext.tool.openssl.exchangebg
 shlibs.import ext.tool.gnutls.avail ext.tool.gnutls.exchangebg
 
-shlibs.setting ext.tls 'openssl gnutls' 'the TLS client order: any subset or permutation of openssl and gnutls'
+setting.define ext.tls 'openssl gnutls' 'the TLS client order: any subset or permutation of openssl and gnutls'
 
 # ext.tls.exchangebg PIDVAR REQFILE RESPFILE ERRFILE [options] HOST PORT   as ext.tls.exchange, in the background; PIDVAR gets the
 # client's own process id, a child of this shell and so a proc handle: proc.wait collects its status, proc.stop ends the

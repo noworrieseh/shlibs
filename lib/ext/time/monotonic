@@ -1,9 +1,9 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.isvarname
+shlibs.import ext.try ext.order shlibs.isvarname setting.define
 shlibs.import ext.tool.perl.avail ext.tool.perl.monotonic ext.tool.python3.avail ext.tool.python3.monotonic
 
-shlibs.setting ext.time.monotonic 'perl python3' 'the tool order for ext.time.monotonic'
+setting.define ext.time.monotonic 'perl python3' 'the tool order for ext.time.monotonic'
 
 # ext.time.monotonic [OUTVAR]   microseconds from a monotonic clock, by an external tool, in OUTVAR or
 # printed.  The value has no fixed epoch: compare two readings, never with a wall-clock time.

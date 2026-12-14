@@ -1,9 +1,9 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order
+shlibs.import ext.try ext.order setting.define
 shlibs.import ext.tool.sh.avail ext.tool.sh.supervise
 
-shlibs.setting ext.proc.supervise 'sh' 'the tool order for ext.proc.supervise'
+setting.define ext.proc.supervise 'sh' 'the tool order for ext.proc.supervise'
 
 # ext.proc.supervise PREFIX SCRIPTPID COMMAND [ARG...]   REPLACES the calling (sub)shell with a sh that runs COMMAND with
 # its standard input from the FIFO PREFIX.in, its output to the FIFO PREFIX.out and its errors to PREFIX.err (the

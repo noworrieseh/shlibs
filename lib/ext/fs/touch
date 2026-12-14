@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order
+shlibs.import ext.try ext.order setting.define
 shlibs.import ext.tool.touch.avail ext.tool.touch.touch
 shlibs.import ext.tool.perl.avail ext.tool.perl.touch
 shlibs.import ext.tool.python3.avail ext.tool.python3.touch
 
-shlibs.setting ext.fs.touch 'touch perl python3' 'the tool order for ext.fs.touch'
+setting.define ext.fs.touch 'touch perl python3' 'the tool order for ext.fs.touch'
 
 # ext.fs.touch [-t STAMP] FILE...   create empty files and set the modification time of existing ones to now (`touch --`); with -t
 # to STAMP, [[CC]YY]MMDDhhmm[.ss] read as UTC (TZ=UTC0).

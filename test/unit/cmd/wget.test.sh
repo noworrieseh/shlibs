@@ -294,7 +294,7 @@ test_docopt_command_line() {
     run "cmd.wget -q -m -l 1 -np -P m '$(u /site/)'"; assert_eq 8 "$RC"
     h=127.0.0.1:$HTTP_PORT
     assert_eq "$h/robots.txt $h/site/a.html $h/site/a.html?v=1 $h/site/index.html $h/site/pic.png $h/site/sub/index.html $h/site/target.html " "$(files m)" "-l 1 with -m"
-    shlibs.set docopt.var NOTWGET; run "cmd.wget --version"; shlibs.reset docopt.var
+    setting.set docopt.var NOTWGET; run "cmd.wget --version"; setting.set docopt.var
     assert_contains "$OUT" 'cmd.wget 1.0'
     run "cmd.wget -h"; assert_eq 0 "$RC"; assert_contains "$OUT" '--no-host-directories'
 }

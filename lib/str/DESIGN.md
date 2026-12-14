@@ -228,7 +228,9 @@ The `sed` versions treat S line by line (`^` and `$` match at each line), and S 
   and newline, and the caller then runs `tr` so the locale's letters (`É`, `ß`) convert as before. The
   letters are matched with explicit lists (`[ABC...Z]`), never `[A-Z]`, whose meaning follows the
   locale's collation; the set of accepted characters is quoted inside the bracket, so `]`, `!`, `^`,
-  `-` and `\` are literal. Each pass copies everything up to the next letter to change in one
+  `-` and `\` are literal. In the ASCII whitelist, `-` comes first because ksh93u+ interprets it as
+  a range operator when it appears between characters in a dynamically expanded bracket expression.
+  Each pass copies everything up to the next letter to change in one
   expansion, so the cost grows with the letters changed, not the length. It replaced `printf | tr`
   (about 3 ms) for the `http.*` header names, which are lowered once per header in `sh` and bash 3.
 

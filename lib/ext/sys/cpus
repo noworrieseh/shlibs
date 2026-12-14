@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
 shlibs.import ext.tool.getconf.avail ext.tool.getconf.cpus ext.tool.nproc.avail ext.tool.nproc.cpus ext.tool.sysctl.avail ext.tool.sysctl.cpus ext.tool.procfs.avail ext.tool.procfs.cpus
-shlibs.import ext.tool.python3.avail ext.tool.python3.cpus
+shlibs.import ext.tool.python3.avail ext.tool.python3.cpus setting.define
 
-shlibs.setting ext.sys.cpus 'getconf nproc sysctl procfs python3' 'the tool order for ext.sys.cpus'
+setting.define ext.sys.cpus 'getconf nproc sysctl procfs python3' 'the tool order for ext.sys.cpus'
 
 # ext.sys.cpus [OUTVAR]   the number of online CPUs, in OUTVAR or printed.  A tool that gives no positive number hands
 # over to the next.  nproc honours CPU affinity and getconf does not, so in a CPU-limited Linux container the answers

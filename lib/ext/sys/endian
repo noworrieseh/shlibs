@@ -1,9 +1,9 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar shlibs.isvarname setting.define
 shlibs.import ext.tool.od.avail ext.tool.od.endian ext.tool.hexdump.avail ext.tool.hexdump.endian ext.tool.perl.avail ext.tool.perl.endian ext.tool.python3.avail ext.tool.python3.endian
 
-shlibs.setting ext.sys.endian 'od hexdump perl python3' 'the tool order for ext.sys.endian'
+setting.define ext.sys.endian 'od hexdump perl python3' 'the tool order for ext.sys.endian'
 
 # ext.sys.endian [OUTVAR]   the byte order of this machine, little or big, in OUTVAR or printed.  od and
 # hexdump read two bytes in native order, perl unpacks them and python3 says sys.byteorder; the tools

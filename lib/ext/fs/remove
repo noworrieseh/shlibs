@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order
+shlibs.import ext.try ext.order setting.define
 shlibs.import ext.tool.rm.avail ext.tool.rm.remove
 shlibs.import ext.tool.perl.avail ext.tool.perl.remove
 shlibs.import ext.tool.python3.avail ext.tool.python3.remove
 
-shlibs.setting ext.fs.remove 'rm perl python3' 'the tool order for ext.fs.remove'
+setting.define ext.fs.remove 'rm perl python3' 'the tool order for ext.fs.remove'
 
 # ext.fs.remove [-r] PATH...   delete files (with -r also directories and what is below them), `rm -f` or `rm -rf` with `--` before
 # the paths, so a name that starts with a hyphen is a path and a path that is not there is not an error.

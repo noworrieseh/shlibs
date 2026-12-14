@@ -4,6 +4,7 @@
 # import: data.map
 # import: data.array
 # import: net.tcp.tool
+# import: setting.set
 . "$TEST_ROOT/test/support/net.sh"
 . "$TEST_ROOT/test/support/certs.sh"
 
@@ -71,7 +72,7 @@ test_docopt_command_line() {
     run "cmd.curl -X '' http://x/"; assert_eq 2 "$RC"; assert_contains "$ERR" 'option --request: blank argument where content is expected'
     run "cmd.curl -k"; assert_eq 2 "$RC"; assert_contains "$ERR" 'Usage: cmd.curl'
     (cmd.curl --help >/dev/null); assert_eq 0 "$?"
-    shlibs.set docopt.var NOTCURL; run "cmd.curl --version"; shlibs.reset docopt.var
+    setting.set docopt.var NOTCURL; run "cmd.curl --version"; setting.set docopt.var
     assert_contains "$OUT" 'cmd.curl 1.0' "a caller's docopt.var does not matter"
 }
 # --tls shell without --cacert or -k finds a CA bundle (here $CURL_CA_BUNDLE), so the request reaches

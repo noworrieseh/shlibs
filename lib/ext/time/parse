@@ -1,10 +1,10 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import ext.try ext.order shlibs.isvarname
-shlibs.import ext.time._iso
+shlibs.import ext.time._iso setting.define
 shlibs.import ext.tool.date.avail ext.tool.date.parse ext.tool.perl.avail ext.tool.perl.parse ext.tool.python3.avail ext.tool.python3.parse
 
-shlibs.setting ext.time.parse 'date perl python3' 'the tool order for ext.time.parse'
+setting.define ext.time.parse 'date perl python3' 'the tool order for ext.time.parse'
 
 # ext.time.parse [-u] TEXT FORMAT [OUTVAR]   parse TEXT as epoch seconds in OUTVAR or printed, with a
 # shlibs-owned FORMAT subset: %Y %m %d %H %M %S, %% and literal characters.  %Y is four digits, the

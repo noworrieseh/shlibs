@@ -1,9 +1,9 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order validate.udecimal
+shlibs.import ext.try ext.order validate.udecimal setting.define
 shlibs.import ext.tool.sh.avail ext.tool.sh.watchdog
 
-shlibs.setting ext.proc.watchdog 'sh' 'the tool order for ext.proc.watchdog'
+setting.define ext.proc.watchdog 'sh' 'the tool order for ext.proc.watchdog'
 
 # ext.proc.watchdog [-s SIGNAL] [-r INTERVAL] [-p] [-l] SECONDS FLAGFILE [PID...]   REPLACES the calling (sub)shell with a sh that
 # waits SECONDS, then creates FLAGFILE and sends SIGNAL (a name such as TERM or KILL; TERM by default) to each PID: the time

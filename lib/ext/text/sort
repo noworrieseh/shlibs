@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order
+shlibs.import ext.try ext.order setting.define
 shlibs.import ext.tool.sort.avail ext.tool.sort.sort
 shlibs.import ext.tool.perl.avail ext.tool.perl.sort
 shlibs.import ext.tool.python3.avail ext.tool.python3.sort
 
-shlibs.setting ext.text.sort 'sort perl python3' 'the tool order for ext.text.sort'
+setting.define ext.text.sort 'sort perl python3' 'the tool order for ext.text.sort'
 
 # ext.text.sort   filter: the lines on standard input in byte order (LC_ALL=C), on standard output.
 #

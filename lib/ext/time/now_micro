@@ -1,9 +1,9 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.isvarname
+shlibs.import ext.try ext.order shlibs.isvarname setting.define
 shlibs.import ext.tool.date.avail ext.tool.date.now_micro ext.tool.perl.avail ext.tool.perl.now_micro ext.tool.python3.avail ext.tool.python3.now_micro
 
-shlibs.setting ext.time.now_micro 'date perl python3' 'the tool order for ext.time.now_micro'
+setting.define ext.time.now_micro 'date perl python3' 'the tool order for ext.time.now_micro'
 
 # ext.time.now_micro [OUTVAR]   microseconds since the epoch from an external tool, in OUTVAR or printed.
 #
