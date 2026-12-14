@@ -29,6 +29,9 @@ jobs:
           - { os: macos-26,     shell: bash3 }
           - { os: ubuntu-22.04, shell: bash3 }
           - { os: ubuntu-24.04, shell: bash3 }
+          # ksh93u+m is available from Ubuntu's ksh package.
+          - { os: ubuntu-22.04, shell: ksh }
+          - { os: ubuntu-24.04, shell: ksh }
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
@@ -43,7 +46,7 @@ jobs:
           # zsh and dash are the shells under test; socat/ncat are the TCP
           # connectors dash needs; python3, openssl and perl are used by tests;
           # gnutls-bin is the gnutls-cli the ext.tool.gnutls tests expect.
-          sudo apt-get install -y zsh dash socat ncat python3 openssl perl gnutls-bin
+          sudo apt-get install -y zsh ksh dash socat ncat python3 openssl perl gnutls-bin
 
       - name: Install tools (macOS)
         if: runner.os == 'macOS'
@@ -91,7 +94,8 @@ jobs:
               "bash   /bin/bash" \
               "bash3  $HOME/bash-3.2/bin/bash" \
               "zsh    zsh" \
-              "sh     /bin/dash" > test/shells.conf
+              "sh     /bin/dash" \
+              "ksh    /bin/ksh skip=shlibs.export,cmd.curl,cmd.wget" > test/shells.conf
           fi
           cat test/shells.conf
 
@@ -101,6 +105,7 @@ jobs:
             bash|bash3) "$(awk '$1 == "${{ matrix.shell }}" { print $2 }' test/shells.conf)" --version | head -n 1 ;;
             zsh)        zsh --version ;;
             sh)         ls -l /bin/dash; dpkg -s dash 2>/dev/null | grep '^Version' || true ;;
+            ksh)        ksh --version ;;
           esac
 
       - name: Diagnostics

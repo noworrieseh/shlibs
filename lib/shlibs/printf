@@ -98,7 +98,13 @@ __shlibs_pf_esc() {
                     *) __shlibs_pf_d=0 ;;   # \0 alone in %b
                 esac
                 __shlibs_pf_s=${__shlibs_pf_s#"$__shlibs_pf_d"}
-                __shlibs_pf_v=$((0$__shlibs_pf_d & 255))
+                # Do not prefix with zero here: ksh93 can treat that as decimal rather than octal.
+                __shlibs_pf_v=0
+                while [ -n "$__shlibs_pf_d" ]; do
+                    __shlibs_pf_v=$((__shlibs_pf_v * 8 + ${__shlibs_pf_d%"${__shlibs_pf_d#?}"}))
+                    __shlibs_pf_d=${__shlibs_pf_d#?}
+                done
+                __shlibs_pf_v=$((__shlibs_pf_v & 255))
                 ;;
             *) __shlibs_pf_r=$__shlibs_pf_r\\ ;;
         esac

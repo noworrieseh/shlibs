@@ -193,7 +193,8 @@ control), so `<&0` would give it /dev/null in dash and ksh93: stdin is copied to
 that is not open, the job reads it, and the copy is closed again. A `{ CMD <&9 9<&- & } 9<&0` group did that in
 one line, but ksh93 gave such a job's status as 0 or 127 and zsh lost it ("not a child of this shell", about 1 in
 1000 in a subshell; both measured 2026-12-09). zsh keeps stdin for a background command that redirects it, so
-`run.zsh` uses `<&0`.
+`run.zsh` uses `<&0`. `run.ksh` places the stdin redirection inside the subshell: ksh93 93u+m can otherwise keep the
+subshell as the job when its final external command is exec'd, which records the wrong PID as the semaphore holder.
 
 **Background functions in bash 3.2.** bash 3.2 execs a `command X` inside a function or `{ }` group run with
 `&`: the job ends with that program, and nothing after it in the function runs (measured 2026-12-09: `f() {

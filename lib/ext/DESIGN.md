@@ -155,6 +155,7 @@ reader blocked on it: the relays' time limit (`ext.tool.sh.listen`).  The repeat
 FLAGFILE.sleep; one left by a stop ends by itself.
 
 **The exec'ing process tools and their pid files** (`ext.proc.supervise`, `ext.proc.watchdog`, `ext.tls.watch`).
+For ksh93, the public alias directly `exec`s `/bin/sh -c` so `$!` identifies the watchdog. On 93u+m it passes `.sh.pid` to the dispatcher, which walks to the trap-owning shell for `-p`; older 93u+ uses the dispatcher's `PPID`. The dispatcher validates the setting and arguments before starting a provider. Its timer records the sleep process's own PID and watches the ksh wrapper, so stopping the wrapper ends the timer before it can write the flag. The absolute `/bin/sh` path works when the caller has changed `PATH`. Because the alias replaces its calling shell, use the documented subshell form for calls that may return an error.
 A pid file is written by the process it names, before that process does what makes the reader look:
 - the supervisor's COMMAND is a small `sh` (`shlibs-ext-supervise-cmd`) that writes its own `$$` to
   PREFIX.child, then opens the FIFOs and execs COMMAND, so the caller's FIFO opens (net.tcp.helper.open)

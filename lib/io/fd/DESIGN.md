@@ -48,10 +48,10 @@ for responses saved in a file; lib/net/tcp's helper connections use them too.
   script's there (its own are close-on-exec). The shell's own descriptors may be closed, so it is only
   for a subshell, never the main shell. About 1 ms in a subshell, nearly all of it the subshell.
 - **ksh93** takes one digit before `<` or `>` too, and a failed `exec` redirection ends the script, so
-  `open.ksh` and `close.ksh` use `exec {var}<` inside `{ command exec ...; } 2>/dev/null` (with the
-  `2>/dev/null` on the `exec` itself the redirection would stay). The descriptors ksh opens that way are
-  close-on-exec, and its own (the script being read, saved copies of 1 and 2) sit at 10 and above, where
-  closing one breaks the shell and `[ -e /dev/fd/N ]` cannot be trusted. So `open.ksh` lists the
+  `open.ksh` probes free descriptors 3 through 9 and opens them with `command exec` inside a redirected
+  group. This avoids automatic descriptors tied to a function-local variable, which ksh closes when that
+  variable leaves scope. Its own (the script being read, saved copies of 1 and 2) sit at 10 and above,
+  where closing one breaks the shell and `[ -e /dev/fd/N ]` cannot be trusted. So `open.ksh` lists the
   descriptors it gives in `__io_fd_ksh_fds`, `close.ksh` takes them off, and `closefrom.ksh` closes only
   those at FD and up. A ksh `( ... )` is not a fork until something forces one, and closing there would
   close the caller's; `closefrom.ksh` forces it (`ulimit -t unlimited`) when `${.sh.subshell}` is not 0.

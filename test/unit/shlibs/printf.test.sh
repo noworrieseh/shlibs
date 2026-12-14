@@ -49,6 +49,7 @@ test_byte_values_are_unsigned() {
 }
 test_escapes_in_the_format() {
     p "$(printf 'a\nb\tc\\d.')" 'a\nb\tc\\d.'
+    p "$(printf '\012x')" '\012x'
     p 'A' '\101'
     p 'AB' '\x41\x42'
     p "$(printf '\004g.')" '\x4g.'

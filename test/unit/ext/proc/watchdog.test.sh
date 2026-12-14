@@ -62,6 +62,8 @@ test_p_signals_the_shell_that_started_it() {
     (
         trap 'exit 7' USR1
         ( ext.proc.watchdog -s USR1 -p 0.1 "$TEST_DIR/flag" ) >/dev/null 2>&1 &
+        _wd=$!
+        t_track "$_wd"
         sleep 10 & _s=$!
         while kill -0 "$_s" 2>/dev/null; do wait "$_s"; done
         exit 0
@@ -75,6 +77,8 @@ test_r_sends_the_signal_again() {
         _n=0
         trap '_n=$((_n + 1)); [ "$_n" -lt 3 ] || exit 3' USR1
         ( ext.proc.watchdog -s USR1 -r 0.05 -p 0.05 "$TEST_DIR/flag" ) >/dev/null 2>&1 &
+        _wd=$!
+        t_track "$_wd"
         sleep 10 & _s=$!
         while kill -0 "$_s" 2>/dev/null; do wait "$_s"; done
         exit 0
@@ -90,6 +94,7 @@ test_l_writes_a_line_to_a_fifo_flag() {
     t_track "$_p"
     ( ext.proc.watchdog -l 0.1 "$TEST_DIR/latch" "$_p" ) >/dev/null 2>&1 &
     _wd=$!
+    t_track "$_wd"
     IFS= read -r _l <&8; _rc=$?
     wait "$_wd" 2>/dev/null; wait "$_p" 2>/dev/null; _rp=$?
     exec 8>&-
@@ -98,23 +103,25 @@ test_l_writes_a_line_to_a_fifo_flag() {
     case $_rp in 143|271) ;; *) fail "the pid was not TERMed: $_rp" ;; esac
 }
 
-test_status_2_and_no_exec_for_bad_arguments() {
-    ext.proc.watchdog; _a=$?
-    ext.proc.watchdog x f 1; _b=$?
-    ext.proc.watchdog 1 f x; _c=$?
-    ext.proc.watchdog 1 f; _d=$?
-    ext.proc.watchdog 1 f 1 extra; _e=$?
-    ext.proc.watchdog -s term 1 f 1; _f=$?
-    ext.proc.watchdog -s; _g=$?
-    ext.proc.watchdog -s KILL 1 f; _h=$?
-    ext.proc.watchdog -r x 1 f 1; _i=$?
-    ext.proc.watchdog -r; _j=$?
-    ext.proc.watchdog -p 1; _k=$?
+_watchdog_bad_status() { ( ext.proc.watchdog "$@" ); }
+
+test_status_2_for_bad_arguments() {
+    _watchdog_bad_status; _a=$?
+    _watchdog_bad_status x f 1; _b=$?
+    _watchdog_bad_status 1 f x; _c=$?
+    _watchdog_bad_status 1 f; _d=$?
+    _watchdog_bad_status 1 f 1 extra; _e=$?
+    _watchdog_bad_status -s term 1 f 1; _f=$?
+    _watchdog_bad_status -s; _g=$?
+    _watchdog_bad_status -s KILL 1 f; _h=$?
+    _watchdog_bad_status -r x 1 f 1; _i=$?
+    _watchdog_bad_status -r; _j=$?
+    _watchdog_bad_status -p 1; _k=$?
     assert_eq 22222222222 "$_a$_b$_c$_d$_e$_f$_g$_h$_i$_j$_k"
 }
 
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    assert_perf 12000 30 'ext.proc.watchdog x f 1'
+    assert_perf 12000 30 '( ext.proc.watchdog x f 1 )'
 }

@@ -103,7 +103,8 @@ as a negative number. In `sh` the alias goes straight to the formatter (`SHLIBS_
 - `%e %E %f %F %g %G %a %A` work everywhere, but in `sh` they run the real printf in a subshell: shell
   arithmetic has no fractions.
 - Escapes in FORMAT: `\\ \a \b \f \n \r \t \v`, `\ooo` (1 to 3 octal digits, taken modulo 256), `\xHH`
-  (1 or 2 hex digits). In a `%b` argument the same, plus `\0ooo`, and `\c`, which ends all output.
+  (1 or 2 hex digits). Octal digits are accumulated explicitly so leading zeroes have the same meaning in
+  ksh93. In a `%b` argument the same, plus `\0ooo`, and `\c`, which ends all output.
 - Numbers: decimal, `0x` hex, `0` octal, an optional sign, leading blanks, and `'c` / `"c` for the value of
   byte c. `u`, `o`, `x` and `X` show a negative number as the 64-bit unsigned value it stands for.
 - Missing arguments count as empty (0 for numbers); left-over arguments run FORMAT again (when a pass
@@ -370,7 +371,10 @@ both are handled in one place, `shlibs.source` (`source.ksh`), so the library's 
    tested on the first character before the first word: one `case` with all of them cost about 15 us a
    line in ksh93). Comment and blank lines join the command after them, so a chunk of only those is never
    checked; and in the first pass (finding `local`s and functions) a line with none of `()`, `local`, `}` or
-   `<<` is skipped on one `case`.
+   `<<` is skipped on one `case`. In ksh93u+m the runtime arrays are initialized inside the POSIX source
+   function: `typeset -a` at file scope can be local to the loader frame, leaving the transform and runner
+   with different queues. That ksh build also uses one flat command queue with a start index per source;
+   ksh93u+ keeps the original per-source nested queue.
 
 The loader's own few `local`s run before `source.ksh` exists: in ksh the loader defines a function `local`
 (typeset; the bootstrap's functions only run at the top level) and the alias `local=typeset` for the code

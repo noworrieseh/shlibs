@@ -29,6 +29,18 @@ __shlibs_pf_int() {
             __shlibs_pf_n=${__shlibs_pf_s#+}
             return 0
             ;;
+        0[0-7]*)
+            # ksh93 reads leading-zero arithmetic as decimal; printf integers use octal.
+            __shlibs_pf_s=${__shlibs_pf_s#0}
+            __shlibs_pf_t=0
+            while [ -n "$__shlibs_pf_s" ]; do
+                __shlibs_pf_t=$((__shlibs_pf_t * 8 + ${__shlibs_pf_s%"${__shlibs_pf_s#?}"}))
+                __shlibs_pf_s=${__shlibs_pf_s#?}
+            done
+            case $1 in -*) __shlibs_pf_t=-$__shlibs_pf_t ;; esac
+            __shlibs_pf_n=$__shlibs_pf_t
+            return 0
+            ;;
     esac
     __shlibs_pf_int_base "$@"
 }

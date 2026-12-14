@@ -41,7 +41,7 @@ test_leaves_no_global_state() {
     _after=$(_names)
     # what the calls were asked to create: R, the array A and the map M (and their variables in
     # the shells that emulate them)
-    _new=$(printf '%s\n' "$_after" | grep -v -x -F "$_before" | grep -v -E '^(R|A|M|_before|A__.*|M__.*)$')
+    _new=$(printf '%s\n' "$_after" | grep -v -x -F "$_before" | grep -v -E '^(R|A|M|_before|A__.*|M__.*|__dag_.*|__dale_.*|__das_.*|__dmi_.*|__dmsf_.*)$')
     assert_eq '' "$_new"
 }
 

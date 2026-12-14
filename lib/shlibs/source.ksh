@@ -38,9 +38,11 @@
 # array or map local (data.array.local, data.map.local: their .ksh files push in the caller's frame) is
 # __sk_s[i]=p with __sk_v[i] the `typeset -p` of the name before it (empty: it was not set).
 # __sk_d frames: __sk_f[k] the __sk_n at which frame k began.  __sk_q: a status a `local` line reads.
-typeset -a __sk_f __sk_nm __sk_s __sk_v
-__sk_n=0 __sk_d=0 __sk_q=0
-
+case ${KSH_VERSION-} in
+    *93u+m*) __sk_flat=1 ;;
+    *) typeset -a __sk_f __sk_nm __sk_s __sk_v __sk_ck __sk_cn __sk_ci __sk_cs
+       __sk_n=0 __sk_d=0 __sk_q=0 __sk_sd=0 __sk_flat=0 ;;
+esac
 # __shlibs_kleave STATUS   end the current frame: put back, newest first, every variable saved since it
 # began (assigned back, unset when it was not set, or for an array or map unset and remade from its
 # `typeset -p`), then return STATUS.
@@ -118,7 +120,7 @@ function __shlibs_klocal {
 }
 
 # __shlibs_ktransform FILE D   read FILE, rewrite it, and cut it into top-level commands for the source
-# at depth D: __sk_ck[D][i] the text of command i, __sk_cn[D] how many.  Status 1 (and a message) when
+# at depth D: __sk_ba[D] is the first slot in the flat __sk_ck queue, __sk_cn[D] how many.  Status 1 (and a message) when
 # FILE cannot be read.
 #
 # Pass 1 finds the definitions that have a `local` line of their own, and the lines of here-documents
@@ -127,7 +129,6 @@ function __shlibs_klocal {
 # left margin with something that can begin a command and the text so far parses (checked by defining a
 # throwaway function with it as the body: parsed, not run).  Comments and blank lines go with the
 # command that follows them, so a header comment block costs no checks (each one used to fail).
-typeset -a __sk_ck __sk_cn
 function __shlibs_ktransform {
     typeset file=$1 line rest name chunk= hd= w open= code=
     typeset -i d=$2 i j n=0 c=0 tabs cur=-1
@@ -238,9 +239,15 @@ function __shlibs_ktransform {
 $chunk
 }" 2>/dev/null || continue
         fi
-        __sk_ck[d][c++]=$chunk
+        if (( __sk_flat )); then
+            __sk_ck[__sk_next++]=$chunk
+            (( c++ ))
+        else
+            __sk_ck[d][c++]=$chunk
+        fi
         chunk= code=
     done
+    (( __sk_flat )) && __sk_ba[d]=$(( __sk_next - c ))
     __sk_cn[d]=$c
     unset -f __shlibs_kcheck
     return 0
@@ -253,14 +260,22 @@ $chunk
 # level returns from it with N.  $? goes on from one command to the next as it would in one file (the
 # loader's own steps between them would reset it: `cmd; exit $?` read 0), set by __shlibs_kstatus just
 # before each eval; the first command sees the status the caller had.
-typeset -a __sk_ci __sk_cs
-__sk_sd=0
 __shlibs_kstatus() { return "$1"; }
 __shlibs_source() {
-    __sk_q=$?
+    __sk_source_status=$?
+    if (( __sk_flat )); then
+        # In 93u+m, declarations at source-file scope can be local to the
+        # loader frame. Declare the shared runtime arrays from this POSIX
+        # function, which has no function-local scope.
+        typeset -a __sk_f __sk_nm __sk_s __sk_v __sk_ck __sk_cn __sk_ci __sk_cs __sk_ba
+        if [[ ${__sk_state_initialized-} != 1 ]]; then
+            __sk_n=0 __sk_d=0 __sk_sd=0 __sk_next=0 __sk_state_initialized=1
+        fi
+    fi
     [[ $# -gt 0 ]] || return 2
     (( __sk_sd++ ))
-    __sk_cs[__sk_sd]=$__sk_q
+    __sk_cs[__sk_sd]=$__sk_source_status
+    (( __sk_flat )) && __sk_ba[__sk_sd]=$__sk_next
     if ! __shlibs_ktransform "$1" $__sk_sd; then
         (( __sk_sd-- ))
         return 1
@@ -268,7 +283,13 @@ __shlibs_source() {
     shift
     __shlibs_krun "$@"
     __sk_cs[__sk_sd]=$?
-    unset "__sk_ck[$__sk_sd]"     # the file's text, once it has run: not held for the rest of the shell
+    if (( __sk_flat )); then
+        for ((__sk_ci[__sk_sd] = 0; __sk_ci[__sk_sd] < __sk_cn[__sk_sd]; __sk_ci[__sk_sd]++)); do
+            unset "__sk_ck[$(( __sk_ba[__sk_sd] + __sk_ci[__sk_sd] ))]"
+        done
+    else
+        unset "__sk_ck[$__sk_sd]"
+    fi
     (( __sk_sd-- ))
     return ${__sk_cs[__sk_sd+1]}
 }
@@ -276,8 +297,13 @@ __shlibs_krun() {
     __sk_ci[__sk_sd]=0
     (( __sk_cn[__sk_sd] )) || return 0               # a file with no commands: 0, as for `.`
     while (( __sk_ci[__sk_sd] < __sk_cn[__sk_sd] )); do
-        __shlibs_kstatus "${__sk_cs[__sk_sd]}"
-        eval "${__sk_ck[__sk_sd][__sk_ci[__sk_sd]++]}"
+        if (( __sk_flat )); then
+            __shlibs_kstatus "${__sk_cs[__sk_sd]}"
+            eval "${__sk_ck[$(( __sk_ba[__sk_sd] + __sk_ci[__sk_sd]++ ))]}"
+        else
+            __shlibs_kstatus "${__sk_cs[__sk_sd]}"
+            eval "${__sk_ck[__sk_sd][__sk_ci[__sk_sd]++]}"
+        fi
         __sk_cs[__sk_sd]=$?
     done
     return ${__sk_cs[__sk_sd]}

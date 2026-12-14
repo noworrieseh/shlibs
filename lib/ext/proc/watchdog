@@ -22,7 +22,9 @@ shlibs.setting ext.proc.watchdog 'sh' 'the tool order for ext.proc.watchdog'
 #
 # The only tool in the setting ext.proc.watchdog (SHLIBS_CFG_ext_proc_watchdog) is sh by default.  Status 2
 # (and no exec) for a SIGNAL that is not an upper-case name, a SECONDS or INTERVAL that is not a decimal, no PID (and no -p)
-# or one that is not digits, or a bad setting; 3 (and no exec) when no tool could answer.  It returns only on failure.
+# or one that is not digits, or a bad setting; 3 (and no exec) when no tool could answer.  In ksh93 the direct-exec
+# dispatcher itself runs to validate the setting, but it starts no configured provider for a bad value.
+# It returns only on failure.
 __ext_proc_watchdog() {
     local __epw_rc __epw_tools __epw_s=TERM __epw_p __epw_t __epw_f __epw_r= __epw_pp= __epw_l=
     while :; do

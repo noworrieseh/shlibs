@@ -64,7 +64,12 @@ test_without_t_a_grandchild_is_left_running() {
 
 # A process this shell did not start cannot be waited for: it is polled until it has gone.
 test_a_process_that_is_not_this_shells_child() {
-    h=$(proc.start h sleep 30 >/dev/null; printf '%s\n' "$h")
+    ( proc.start h sleep 30 >/dev/null; printf '%s\n' "$h" >"$TEST_DIR/handle" ) &
+    _maker=$!
+    t_track "$_maker"
+    proc.until [ -s "$TEST_DIR/handle" ] || fail "no process handle"
+    IFS= read -r h <"$TEST_DIR/handle"
+    wait "$_maker" 2>/dev/null
     t_track "$h"
     proc.stop "$h"; _rc=$?
     assert_eq 0 "$_rc"

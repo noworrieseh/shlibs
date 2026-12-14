@@ -105,6 +105,9 @@ test_with_ack_it_does_not_wait_for_a_caller_that_is_gone() {
     exec 9<"$TEST_DIR/g.out"
     exec 8>&-
     exec 9<&-
+    # Let COMMAND exit before the watcher sees the caller disappear; this test
+    # covers the acknowledgement, not the watcher's command cleanup.
+    proc.until [ -s "$TEST_DIR/g.status" ] || fail "no status"
     kill "$_caller"; wait "$_caller" 2>/dev/null
     wait "$_sv" 2>/dev/null; _rc=$?
     assert_eq 5 "$_rc" "the watcher answered for the caller"

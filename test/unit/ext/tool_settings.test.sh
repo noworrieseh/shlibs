@@ -141,7 +141,7 @@ test_a_bad_setting_is_status_2_and_starts_nothing() {
     ext.proc.comm 1 t; _record
     ext.proc.state 1 t; _record
     ext.proc.children 1 t; _record
-    ext.proc.watchdog 0 "$TEST_DIR/flag" 1; _record
+    ( ext.proc.watchdog 0 "$TEST_DIR/flag" 1 ); _record
     ext.proc.supervise "$TEST_DIR/pre" 1 cat; _record
     ext.sys.system_name t; _record
     ext.sys.machine t; _record
