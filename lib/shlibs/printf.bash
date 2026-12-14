@@ -22,17 +22,19 @@ if shlibs.bashbefore 4 3; then
                     ;;
             esac
         done
+        local __shlibs_printf_lc=${LC_ALL-} __shlibs_printf_rc=0   # for bash 3.2.0: assigned back below
         local LC_ALL=C
         if [[ -z $1 ]]; then
-            printf -- "${@:2}"
-            return
-        fi
-        shlibs.isvarname "$1" || return 2
-        if [[ -z $2 ]]; then
+            printf -- "${@:2}" || __shlibs_printf_rc=$?
+        elif ! shlibs.isvarname "$1"; then
+            __shlibs_printf_rc=2
+        elif [[ -z $2 ]]; then
             printf -v "$1" '%s' ''
-            return 0
+        else
+            printf -v "$1" -- "${@:2}" || __shlibs_printf_rc=$?
         fi
-        printf -v "$1" -- "${@:2}"
+        LC_ALL=$__shlibs_printf_lc
+        return $__shlibs_printf_rc
     }
 else
     __shlibs_printf() {

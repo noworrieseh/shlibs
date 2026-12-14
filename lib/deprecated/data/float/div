@@ -1,8 +1,9 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import data.float._common
+shlibs.import setting.define
 
-shlibs.setting DATA_FLOAT.DIV_DIGITS 16 'significant digits kept by data.float.div'
+setting.define DATA_FLOAT.DIV_DIGITS 16 'significant digits kept by data.float.div'
 
 __data_float_div() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2

@@ -13,7 +13,7 @@ __data_bytes_read() {
     [[ $# -eq 2 ]] || return 2
     shlibs.isvarname "$2" || return 2
     [[ -r $1 && ! -d $1 ]] || return 1
-    local LC_ALL=C __dbr_c __dbr_last=0
+    local __dbr_lc=${LC_ALL-} LC_ALL=C __dbr_c __dbr_last=0
     local -a __dbr_o=()
     while :; do
         IFS= read -r -d '' __dbr_c || __dbr_last=1
@@ -22,4 +22,5 @@ __data_bytes_read() {
         __dbr_o+=(0)
     done <"$1"
     eval "$2=(\"\${__dbr_o[@]}\")"
+    LC_ALL=$__dbr_lc
 }

@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import shlibs.pwd
 
 # shlibs.realpath PATH   print the physical absolute path of PATH (a directory, or a file in an
 # existing directory).  Status 1, with a message on stderr, when the directory does not exist.

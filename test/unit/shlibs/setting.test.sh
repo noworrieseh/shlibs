@@ -1,6 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 # import: shlibs
+# import: shlibs.setting
+# import: shlibs.settings
+# import: shlibs.get
+# import: shlibs.set
+# import: shlibs.reset
 
 # One setting per test (each test declares its own KEY): a declared setting stays declared.
 

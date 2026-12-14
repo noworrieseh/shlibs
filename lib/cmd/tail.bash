@@ -5,7 +5,7 @@
 shlibs.base
 
 __cmd_tail_one() {
-    local LC_ALL=C __ctl_line __ctl_all
+    local __ctl_lc=${LC_ALL-} LC_ALL=C __ctl_line __ctl_all
     local -a __ctl_ring=()
     local -i __ctl_total=0 __ctl_start=0 __ctl_i=0 __ctl_pos=0 __ctl_hasnl=1 __ctl_limit
     __ctl_o=
@@ -42,5 +42,6 @@ __cmd_tail_one() {
         done
     fi
     exec 3<&-
+    LC_ALL=$__ctl_lc
     return 0
 }

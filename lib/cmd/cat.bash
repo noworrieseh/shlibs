@@ -58,14 +58,14 @@ __cmd_cat_put() {
 __cmd_cat() {
     __cmd_takevar "$@" || return 2
     shift "$__cmd_shift"
-    local LC_ALL=C __cmd_cat_v=$__cmd_var __cmd_cat_acc= __cmd_cat_f __cmd_cat_rc=0 __cmd_cat_a
+    local __cmd_cat_lc=${LC_ALL-} LC_ALL=C __cmd_cat_v=$__cmd_var __cmd_cat_acc= __cmd_cat_f __cmd_cat_rc=0 __cmd_cat_a
     local -i __cmd_cat_n=0 __cmd_cat_b=0 __cmd_cat_s=0 __cmd_cat_no=0 __cmd_cat_blank=0 __cmd_cat_k=0
     # options before the FILEs; one this code does not do runs the system cat
     for __cmd_cat_a in "$@"; do
         case $__cmd_cat_a in
             --) ((__cmd_cat_k++)); break ;;
             ""|-|[!-]*) break ;;
-            -*[!nbsu]*) __cmd_unsupported cat "$__cmd_cat_a"; return 2 ;;
+            -*[!nbsu]*) __cmd_unsupported cat "$__cmd_cat_a"; LC_ALL=$__cmd_cat_lc; return 2 ;;
             -*) [[ $__cmd_cat_a == *n* ]] && __cmd_cat_n=1
                 [[ $__cmd_cat_a == *b* ]] && __cmd_cat_b=1
                 [[ $__cmd_cat_a == *s* ]] && __cmd_cat_s=1
@@ -96,5 +96,6 @@ __cmd_cat() {
         fi
     done
     [[ -z $__cmd_cat_v ]] || shell.retvar "$__cmd_cat_v" "$__cmd_cat_acc" raw
+    LC_ALL=$__cmd_cat_lc
     return $__cmd_cat_rc
 }

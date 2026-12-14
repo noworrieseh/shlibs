@@ -56,7 +56,7 @@ zero, 2 usage or invalid input.
 | `data.float.frombytes ARRAYVAR 32\|64 [be\|le] [OUT]` | decimal text for the bytes |
 
 `data.float.div` keeps 16 significant digits by default. Change it with
-`setting.set DATA_FLOAT.DIV_DIGITS N` or `SHLIBS_CFG_DATA_FLOAT_DIV_DIGITS=N`;
+`shlibs.set DATA_FLOAT.DIV_DIGITS N` or `SHLIBS_CFG_DATA_FLOAT_DIV_DIGITS=N`;
 the accepted range is 1 to 1000. Rounding of a division is to nearest, with
 ties handled on the retained digit; `data.float.round` uses halves away from
 zero, like `math.round`.

@@ -14,6 +14,7 @@ shlibs.import json._common shell.retvar
 # part every 256 bytes, which is added to the result every 8 KB: each append then copies a short
 # string, and the cost stays linear in the length of the text.  It works in the C locale, like the parser.
 __json_encode() {
+    local __jd_lc=${LC_ALL-}   # for bash 3.2.0: assigned back before returning
     local LC_ALL=C
     local __jd_d=$1 __jd_e=$2 __jd_u=$3 __jd_out= __jd_mid= __jd_part= __jd_st= __jd_ind= __jd_nl= __jd_sep=: \
           __jd_top __jd_k __jd_id __jd_i __jd_n __jd_t __jd_v
@@ -92,6 +93,7 @@ __json_encode() {
             fi
         fi
     done
+    LC_ALL=$__jd_lc
     shell.retvar "$4" "$__jd_out$__jd_mid$__jd_part"
 }
 

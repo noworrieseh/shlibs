@@ -39,7 +39,7 @@ __cmd_wc() {
     __cmd_takevar "$@" || return 2
     shift "$__cmd_shift"
     __cmd_flavor   # the counting below depends on it
-    local __cmd_wc_v=$__cmd_var __cmd_wc_a __cmd_wc_f __cmd_wc_line __cmd_wc_out= __cmd_wc_nums LC_ALL=C
+    local __cmd_wc_v=$__cmd_var __cmd_wc_a __cmd_wc_f __cmd_wc_line __cmd_wc_out= __cmd_wc_nums __cmd_wc_lc=${LC_ALL-} LC_ALL=C
     local -i __cmd_wc_dol=0 __cmd_wc_dow=0 __cmd_wc_doc=0 __cmd_wc_k=0 __cmd_wc_rc=0 __cmd_wc_width=1 \
              __cmd_wc_tl=0 __cmd_wc_tw=0 __cmd_wc_tc=0 __cmd_wc_nfiles __cmd_wc_min=1 __cmd_wc_sel
     local __cmd_wc_l __cmd_wc_w __cmd_wc_c
@@ -48,7 +48,7 @@ __cmd_wc() {
         case $__cmd_wc_a in
             --) ((__cmd_wc_k++)); break ;;
             ""|-|[!-]*) break ;;
-            -*[!clw]*) __cmd_unsupported wc "$__cmd_wc_a"; return 2 ;;
+            -*[!clw]*) __cmd_unsupported wc "$__cmd_wc_a"; LC_ALL=$__cmd_wc_lc; return 2 ;;
             -*) [[ $__cmd_wc_a == *l* ]] && __cmd_wc_dol=1
                 [[ $__cmd_wc_a == *w* ]] && __cmd_wc_dow=1
                 [[ $__cmd_wc_a == *c* ]] && __cmd_wc_doc=1
@@ -95,6 +95,7 @@ __cmd_wc() {
             (( __cmd_wc_doc )) && __cmd_wc_nums=${__cmd_wc_nums:+$__cmd_wc_nums }$3
             break
         done
+        LC_ALL=$__cmd_wc_lc
         shell.retvar "$__cmd_wc_v" "$__cmd_wc_nums" || return
         return $__cmd_wc_rc
     fi
@@ -128,6 +129,7 @@ __cmd_wc() {
         (( __cmd_wc_stdin )) || __cmd_wc_a+=" $__cmd_wc_f"
         __cmd_wc_out+=$__cmd_wc_a$'\n'
     done
+    LC_ALL=$__cmd_wc_lc
     if [[ -n $__cmd_wc_v ]]; then
         shell.retvar "$__cmd_wc_v" "$__cmd_wc_out" raw || return
     else

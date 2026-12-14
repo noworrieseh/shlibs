@@ -14,7 +14,7 @@ __io_fd_copy() {
     str.isdigit "$1" "$2" || return 2
     [[ $# -eq 2 ]] || shlibs.isvarname "$3" || return 2
     (( 10#$2 <= 4096 )) || { __io_fd_copy_dd "$@"; return; }
-    local LC_ALL=C __io_fc_left=$((10#$2)) __io_fc_c __io_fc_rc __io_fc_got=0
+    local __io_fc_lc=${LC_ALL-} LC_ALL=C __io_fc_left=$((10#$2)) __io_fc_c __io_fc_rc __io_fc_got=0
     while (( __io_fc_left > 0 )); do
         IFS= read -r -d '' -n "$__io_fc_left" -u "$1" __io_fc_c
         __io_fc_rc=$?
@@ -32,6 +32,7 @@ __io_fd_copy() {
         __io_fc_got=$(( __io_fc_got + ${#__io_fc_c} + 1 ))
         __io_fc_left=$(( __io_fc_left - ${#__io_fc_c} - 1 ))
     done
+    LC_ALL=$__io_fc_lc
     [[ $# -lt 3 ]] || eval "$3=\$__io_fc_got"
     (( __io_fc_got > 0 || 10#$2 == 0 ))
 }

@@ -12,8 +12,9 @@ shlibs.import shell.retvar
 # every library file).  The bytes are the same: ' is ASCII, and no UTF-8 sequence holds its byte.
 if shlibs.bashbefore 4 0; then
     __str_squote() {
-        local LC_ALL=C __str_squote_r="'\\''" __str_squote_s
+        local __str_squote_lc=${LC_ALL-} LC_ALL=C __str_squote_r="'\\''" __str_squote_s
         __str_squote_s=${1//\'/$__str_squote_r}
+        LC_ALL=$__str_squote_lc   # for bash 3.2.0: reloads the caller's locale
         shell.retvar "$2" "'$__str_squote_s'"
     }
 else

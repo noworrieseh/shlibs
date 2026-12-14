@@ -15,7 +15,7 @@ __io_fd_readwords() {
     shlibs.isvarname "$3" || return 2
     [[ $# -eq 3 ]] || shlibs.isvarname "$4" || return 2
     (( 10#$2 <= 256 )) || { __io_fd_readwords_dd "$@"; return; }
-    local LC_ALL=C IFS=' ' __io_fr_n=$((10#$2)) __io_fr_c __io_fr_rc __io_fr_got
+    local __io_fr_lc=${LC_ALL-} LC_ALL=C IFS=' ' __io_fr_n=$((10#$2)) __io_fr_c __io_fr_rc __io_fr_got
     local -a __io_fr_o=()
     while (( __io_fr_n > 0 )); do
         IFS= read -r -d '' -n "$__io_fr_n" -u "$1" __io_fr_c
@@ -29,6 +29,7 @@ __io_fd_readwords() {
         __io_fr_o+=(0)                            # read stopped at a NUL
         __io_fr_n=$(( __io_fr_n - 1 ))
     done
+    LC_ALL=$__io_fr_lc
     __io_fr_got=${#__io_fr_o[@]}
     if (( __io_fr_got )); then eval "$3=\"\${__io_fr_o[*]}\""; else eval "$3="; fi
     [[ $# -eq 3 ]] || eval "$4=\$__io_fr_got"

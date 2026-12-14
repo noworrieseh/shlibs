@@ -12,6 +12,7 @@ __data_array_sort() {
     [ $# -eq 1 ] || return 2
     data.array.isarray "$1" || return 2
     # LC_ALL beats LC_COLLATE; the caller's value comes back when the function returns.
+    local __data_array_sort_lc=${LC_ALL-}   # for bash 3.2.0: assigned back before returning
     local LC_ALL=C
     local -a __data_array_sort_a
     local __data_array_sort_n __data_array_sort_i __data_array_sort_j __data_array_sort_v
@@ -26,4 +27,5 @@ __data_array_sort() {
         __data_array_sort_a[__data_array_sort_j+1]=$__data_array_sort_v
     done
     eval "$1=(\"\${__data_array_sort_a[@]}\")"
+    LC_ALL=$__data_array_sort_lc
 }

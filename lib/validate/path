@@ -9,11 +9,13 @@ __validate_path() {
     [ $# -eq 1 ] || return 2
     [ -n "$1" ] || return 1
     # bytes, not characters: ${#s} counts characters in a multibyte locale
+    local __vp_lc=${LC_ALL-}   # for bash 3.2.0: assigned back before returning
     local LC_ALL=C __vp_s="$1/" __vp_c
     while [ -n "$__vp_s" ]; do
         __vp_c=${__vp_s%%/*}
         __vp_s=${__vp_s#*/}
-        [ "${#__vp_c}" -le 255 ] || return 1
+        [ "${#__vp_c}" -le 255 ] || { LC_ALL=$__vp_lc; return 1; }
     done
+    LC_ALL=$__vp_lc
     return 0
 }

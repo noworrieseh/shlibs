@@ -108,6 +108,9 @@ change, and update it in the same change. This file only holds what applies to e
 | pathlist | colon-separated directory lists in a variable (`PATH`, `MANPATH`) | `lib/fs/pathlist/DESIGN.md` |
 | docopt | docopt argument parsing and the `cmd` command | `lib/docopt/DESIGN.md` |
 | shlibs | loader, import, `compat` and other core functions; `shlibs.export` (`shlibs export SOURCE SHELL FILE`): a module or script with every file it needs in one standalone script, loaded by lib/shlibs/_bundle | `lib/shlibs/DESIGN.md` |
+| setting | module defaults a script can change once instead of on every call: `setting.define` (module side), `setting.get`, `setting.set`, `setting.reset`, `setting.lib` (a script's side); the value is the plain variable `SHLIBS_CFG_<KEY>` | `lib/shlibs/DESIGN.md` (Settings) |
+| shlibs.pwd, shlibs.realpath (deprecated) | the earlier subshell-based path helpers, kept under `lib/deprecated/shlibs`; `shlibs.import shlibs` no longer imports them; use `fs.path.pwd` and `fs.path.realpath` in new code | `lib/deprecated/DESIGN.md` |
+| shlibs.setting, settings, get, set, reset (deprecated) | the earlier names of the `setting.*` functions, kept under `lib/deprecated/shlibs` with a registry of their own; `shlibs.import shlibs` no longer imports them; use `setting` in new code | `lib/deprecated/DESIGN.md` |
 | log | leveled messages (`log.error` `warn` `info` `debug` `trace`; `shlibs.log` is `log.debug`) to loggers, each an instance of a registered type (`log.console`, `log.file`, `log.fd`; `log.register LABEL FUNCTION` adds more), all configured by `SHLIBS_LOG`: per-logger levels and `library=level` / `function=level` rules, `@NAME=LABEL[:ARG]` sections (`SHLIBS_LOG="warn net.tls=debug @t=file:/tmp/t.log trace"`); timestamps by the `log.timestamp` setting (default `$SHLIBS_LOG_TIMESTAMP`, a `time.stamp` format; empty: none); `log.loggers`, `target`, `config`, `add`, `remove`, `configure`, `types` read and change it | `lib/log/DESIGN.md` |
 | env, sys | environment variables, .env files, shell, session and user; which machine | `lib/env/DESIGN.md`, `lib/sys/DESIGN.md` |
 | shell | facts about the shell, and shell behaviour a function changes and puts back: `shell.name` / `shell.version` / `shell.isbash` / `shell.isbash3` / `shell.iszsh` / `shell.isinteractive` / `shell.islogin`, `shell.parent` (the shell that started this process), `shell.option.enable` / `disable` OPT..., `shell.option.names` (the options this shell has), `shell.option.state` (their states), `shell.option.done` | `lib/shell/DESIGN.md`, `lib/shell/option/DESIGN.md` |
@@ -220,7 +223,7 @@ shlibs.import array path str.trim     # a whole library, or one module
   ad-hoc globals: declare them in the module file with `setting.define LIB.NAME DEFAULT 'description'`
   (in every file of the library that reads it; a second declaration is a no-op), read them with a plain
   `${SHLIBS_CFG_LIB_NAME:-DEFAULT}` (no function call), check the value where it is used, and let an
-  explicit option on the call win. Scripts use `shlibs.set` / `setting.get` / `shlibs.reset` /
+  explicit option on the call win. Scripts use `setting.set` / `setting.get` / `setting.reset` /
   `setting.lib`, or `local SHLIBS_CFG_...` for one function. See "Settings" in lib/shlibs/DESIGN.md.
 
 ### Cross-shell gotchas found in this codebase

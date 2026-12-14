@@ -5,7 +5,7 @@
 shlibs.base
 
 __cmd_head_one() {
-    local LC_ALL=C __chd_line
+    local __chd_lc=${LC_ALL-} LC_ALL=C __chd_line
     local -i __chd_i=0
     __chd_o=
     if [[ $3 != - ]]; then
@@ -25,4 +25,5 @@ __cmd_head_one() {
         IFS= read -r -d '' -n "$2" __chd_o <&3
     fi
     exec 3<&-
+    LC_ALL=$__chd_lc
 }

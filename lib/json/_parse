@@ -20,6 +20,7 @@ shlibs.import json._refill
 # string or a number can run past its end, and those two read on when they do.  It works in the C
 # locale: bytes, which is what the window and the patterns need, and UTF-8 passes through unchanged.
 __json_decode() {
+    local __jp_lc=${LC_ALL-}   # for bash 3.2.0: assigned back before returning
     local LC_ALL=C
     local __jp_d=$1 __jp_rest= __jp_mid= __jp_buf=$2 __jp_st= __jp_top= __jp_e= __jp_root= \
           __jp_key= __jp_m=v __jp_t= __jp_r= __jp_fin=1 __jp_more=0 __jp_new=1 __jp_err=
@@ -218,9 +219,11 @@ __json_decode() {
             __json_err="invalid JSON: $__jp_err"; log.error "$__json_err"
         fi
         __json_release "$__jp_d" "$__jp_root"
+        LC_ALL=$__jp_lc
         return 2
     fi
     eval "$3=\$__jp_root"
+    LC_ALL=$__jp_lc
 }
 
 # __json_load NAME TEXT   make NAME the document TEXT: a new document; a document NAME, whose

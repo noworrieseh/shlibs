@@ -67,7 +67,7 @@ treated as `/`.
   a plain file or directory costs no process.
 - zsh: `${PATH:A}` resolves everything itself (no `cd`, so no `chpwd` hooks); a result that is still a
   link (a loop) is status 1.
-- `shlibs.realpath` (lib/shlibs) is the loader's older helper, which runs in a subshell; scripts should
+- `shlibs.realpath` (deprecated, lib/deprecated/shlibs) is the older helper, which runs in a subshell; scripts should
   use `fs.path.realpath`.
 
 ## fs.path.expanduser
