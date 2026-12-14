@@ -234,7 +234,8 @@ test_each_connect_program() {
 
 # ---- https ------------------------------------------------------------------
 # Each test runs with every engine the shell has (engines): the shell TLS engine (lib/net/tls, bash
-# with 3.2 included, zsh and dash/sh) and ext (the external TLS client, every shell), and once with no --tls, the default.
+# with 3.2 included, zsh and dash/sh) and ext (the external TLS client, every shell), and once with
+# no --tls, the default.
 # The server is test/support/http_server.py over TLS 1.3, which closes
 # without a TLS close_notify, with the test CA's leaf for localhost and 127.0.0.1 (make_certs); a
 # second server has a leaf for another name, other.test (other_server).
@@ -269,6 +270,19 @@ test_https_cacert() {
     done
     run "cmd.curl --cacert /nonexistent '$(s /final)'"; assert_eq 77 "$RC" "curl's 77"; assert_contains "$ERR" 'cannot read the CA bundle /nonexistent'
     run "cmd.curl --cacert /nonexistent '$(u /final)'"; assert_eq 0 "$RC" 'not opened for http, as with curl'
+}
+# Dash's pure-shell GCM can miss peers' handshake deadlines with large certificate flights. When that
+# exact pre-request write fails, the request layer retries with its external TLS engine; no HTTP data
+# has been sent yet. This stubs only the shell handshake so the fallback is deterministic offline.
+test_https_shell_handshake_falls_back_to_ext() {
+    [ "$TEST_SHELL" = sh ] || return 0
+    need_https && return 0
+    shlibs.import net.tls.open ext.tls.avail
+    __ext_tls_avail || { skip_on sh 'an external TLS client is needed for handshake fallback'; return 0; }
+    __net_tls_open() { TLS_ERROR='failed writing Finished record'; return 1; }
+    run "cmd.curl -sS --cacert ca.pem '$(s /final)'"
+    assert_eq 0 "$RC" "$ERR"
+    assert_eq final "$OUTL"
 }
 test_https_hostname_mismatch() {
     need_https && return 0

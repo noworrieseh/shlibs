@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: MIT
 shlibs.import shell.retvar
 
-# See open.  ksh93 takes one digit before < or > (`10<FILE` is a command named 10), so use the first free
-# descriptor from 3 to 9.  Its automatic descriptors are held in local variables and are closed when
+# See open.  ksh93 takes one digit before < or > (`10<FILE` is a command named 10), and uses descriptors
+# 3 through 5 for its own streams in some launch environments, so probe the first free descriptor from 6 to 9.
+# Its automatic descriptors are held in local variables and are closed when
 # those locals leave scope; a plain descriptor remains open for the caller.  The `exec` is a `command
 # exec`: a failed redirection on the special builtin exec ends a ksh93 script, even inside
 # { ...; } 2>/dev/null, and `command` makes it an ordinary failure.  Open descriptors are listed in
@@ -11,7 +12,7 @@ shlibs.import shell.retvar
 __io_fd_open() {
     [[ $# -eq 3 ]] || return 2
     shlibs.isvarname "$1" || return 2
-    local __io_fd_n=3
+    local __io_fd_n=6
     case $2:$3 in
         r:-) true 2>/dev/null 9<&0 || return 1; __io_fd_n=0 ;;
         w:-) true 2>/dev/null 9>&1 || return 1; __io_fd_n=1 ;;

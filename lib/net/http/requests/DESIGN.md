@@ -119,7 +119,7 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
 | `tcp` | http, no time limit, every shell | `net.tcp.open`: `/dev/tcp` in bash (3.2 included), `ztcp` in zsh, a two-FIFO handle in sh |
 | `nc` | http with a time limit in every shell | `net.tcp.tool`'s program (`nc`, `ncat` or `socat`, the setting `net.tcp.tool`) between two FIFOs |
 | `ext` | https with `-E ext` (`engine ext`): the engine with time limits | `ext.tls` with an external client between two FIFOs; the client checks the certificate at connect; a CONNECT proxy is passed to it |
-| `tls` | https by default (`-E shell`, `engine shell`; bash, zsh and sh; no time limit: such a request is refused, ValueError; a CA bundle given, found by `net.tls.cabundle` or not needed) | lib/net/tls, the shell TLS engine: one connection for the whole shell; a proxy is a CONNECT the engine makes itself (`net.tls.open`'s PROXY); its certificate is checked once per connection, before the first request or, with `-B`, in the background |
+| `tls` | https by default (`-E shell`, `engine shell`; bash, zsh, sh and ksh; no time limit: such a request is refused, ValueError; a CA bundle given, found by `net.tls.cabundle` or not needed) | lib/net/tls, the shell TLS engine: one connection for the whole shell; a proxy is a CONNECT the engine makes itself (`net.tls.open`'s PROXY); its certificate is checked once per connection, before the first request or, with `-B`, in the background |
 
 - **Why a helper process between FIFOs.** One external TLS client per connection (net.http.client starts one
   per request) and `nc` where the shell has no sockets, run by `net.tcp.helper.open` (its DESIGN: the
@@ -178,6 +178,13 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   net.http.client's `-K` does: the responses that arrive meanwhile have `unverified=1`, and
   `net.http.requests.verify` waits for the checks (`_vjobs`: "PID FILE" per check), closes the
   connection and forgets the chains when one failed. `net.http.requests.close` kills checks still running.
+  ksh93, bash 3.2 and the `sh` target run the connection's certificate check in the background while
+  the first request is exchanged, then wait before returning the response. Their pure-shell checks can
+  take long enough for a server to close an idle connection; this overlap keeps the connection active
+  without exposing a response before verification. Dash also retries the exact `failed writing Finished
+  record` handshake failure with the external TLS engine when available. The shell handshake has not
+  sent HTTP bytes at that point. Modern bash and zsh keep the synchronous check, which is fast enough
+  there.
 - **Tracing** (`-v`): `> ` and the method and URL, then the request's lines; `< ` and the response's status
   line and headers; `* ` for a new connection, a redirect and a reconnect, all on stderr.
 - **Writes** run in a subshell that ignores SIGPIPE, so writing to a connection the peer closed fails
@@ -278,8 +285,11 @@ included), zsh or sh with a TCP connector. The accessor tests use a canned respo
 `net.http.requests.json`'s included; `-j` with a document and a reference is checked against `/echo` in
 `request.test.sh`. `/conns` (connections the server accepted) shows the reuse. `crawl.test.sh` uses
 test/support/http_server.py's `/site/` tree, as net.http.client's crawl tests do; its shell-engine cases and
-`verify.test.sh`'s background checks run in bash (and zsh for verify) only, because a full certificate check
-in shell code takes seconds. `request.test.sh`'s connect time limit over ext uses net_fixture.py's
+`verify.test.sh`'s explicit background-check cases run in bash and zsh only, because full certificate
+checks in shell code take seconds. The ksh, bash 3.2 and `sh` requests paths exercise background
+verification automatically. `cmd.curl`'s dash tests also force the pre-request Finished-record error
+and check that the external-engine retry returns a verified local response.
+`request.test.sh`'s connect time limit over ext uses net_fixture.py's
 `stall` (accepts, never answers); its HTTPS proxy tests use that fixture's `connect_proxy` mode and check
 one TLS connection through the tunnel, and that a proxy that cannot be reached fails with a
 `ConnectionError` naming the proxy instead of moving to ext. All the tests run under `sh` too: plain HTTP uses the `nc`

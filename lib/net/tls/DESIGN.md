@@ -34,8 +34,8 @@ default https engine of `net.http.requests` (`-E shell`, as used by `cmd.curl` a
 (`net.tls.ext`) elsewhere. With no `--tls`, both commands use the shell engine: an https proxy is
 a CONNECT the engine makes itself (`net.tls.open`'s PROXY, below), while a time limit still needs `--tls ext`. Two small
 functions, which load nothing else, serve that choice:
-`net.tls.available` (status 0 in bash and zsh, and in sh with a TCP connector;
-`available.bash`, `available.zsh`, `available.sh`, and a default that says no) and
+`net.tls.available` (status 0 in bash, zsh and ksh, and in sh with a TCP connector;
+`available.bash`, `available.zsh`, `available.ksh`, `available.sh`, and a default that says no) and
 `net.tls.cabundle VAR [FILE...]` (the first readable CA bundle: each FILE,
 `$SSL_CERT_FILE`, then the usual system paths), since the engine has no trust store of its own.
 `net.tls.ext` is the external TLS transport (lib/net/tcp/DESIGN.md, "Which external client"); `_hostcheck` is its

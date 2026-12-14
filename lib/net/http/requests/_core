@@ -3,6 +3,7 @@
 
 shlibs.import data.map data.map.iter data.map.next data.map.iterfree str.upper str.lower str.base64enc fs.file.copyout fs.file.size fs.file.tmpdir io.fd.open io.fd.close
 shlibs.import net.tcp.deadline proc.watchdog.start proc.watchdog.stop net.tcp.helper.refused net.tls.available net.tls.cabundle
+shlibs.import ext.tls.avail
 shlibs.import net.tls.check.start net.tls.check.wait net.tls.check.pending net.tls.check.kill net.tls.handshakewatch
 shlibs.import net.http.url.parse net.http.url.resolve net.http.url.pairs net.http.header net.http.message.read
 shlibs.import net.http.message.head net.http.cookie net.http.redirect net.http.proxy.pick
@@ -24,6 +25,8 @@ shlibs.import ext.fs.remove ext.fs.move
 # whole shell, and this says which session's connection it is, so another session never sends on it.
 
 __net_http_requests_tls_owner=${__net_http_requests_tls_owner-}
+__net_http_requests_tls_async_verify=${__net_http_requests_tls_async_verify:-0}
+__net_http_requests_tls_fallback_ext=${__net_http_requests_tls_fallback_ext:-0}
 
 __net_http_requests_newsession() {
     data.map.global "$1" || return 1
@@ -193,6 +196,16 @@ __net_http_requests_tlsopen() {
                 eval "$8=SSLError $9='could not start the certificate check'"
                 return 1
             }
+        elif [ "$__net_http_requests_tls_async_verify" = 1 ]; then
+            # The full pure-shell certificate check is slow in selected
+            # shells. Overlap it with the first exchange so the peer does not
+            # time out the idle TLS connection; hold the response until it
+            # completes.
+            net.tls.check.start -b "${1}__tls" "$__nrq_to_ca" || {
+                __net_tls_close
+                eval "$8=SSLError $9='could not start the certificate check'"
+                return 1
+            }
         elif ! net.tls.check.start "${1}__tls" "$__nrq_to_ca"; then
             __net_tls_close
             eval "$8=SSLError $9=\"\${TLS_ERROR:-certificate check failed}\""
@@ -215,9 +228,16 @@ __net_http_requests_exchange() {
     shift 9
     local __nrq_x_head=$1 __nrq_x_body=$2 __nrq_x_bf=$3 __nrq_x_resp=$4 __nrq_x_out=$5 __nrq_x_ct=${6-} __nrq_x_vb=${7-}
     local __nrq_x_conn __nrq_x_fresh __nrq_x_try=0 __nrq_x_err __nrq_x_et __nrq_x_rc __nrq_x_got __nrq_x_t0 __nrq_x_cw
-    local __nrq_x_wd __nrq_x_flag __nrq_x_rfd __nrq_x_list __nrq_xkeep __nrq_x_req __nrq_x_raw __nrq_x_fd __nrq_x_d __nrq_x_cause
+    local __nrq_x_wd __nrq_x_flag __nrq_x_rfd __nrq_x_list __nrq_xkeep __nrq_x_req __nrq_x_raw __nrq_x_fd __nrq_x_d __nrq_x_cause __nrq_x_extkey
     while :; do
         __nrq_x_err= __nrq_x_et=ConnectionError __nrq_x_cause=recv __nrq_x_wd= __nrq_x_flag= __nrq_x_fresh=0 __nrq_x_cw= __nrq_x_t0=
+        if [ "$__nrq_x_kind" = tls ] && [ "$__net_http_requests_tls_fallback_ext" = 1 ]; then
+            __nrq_x_extkey="ext|$__nrq_x_host|$__nrq_x_port|$__nrq_x_tp"
+            data.map.get "$__nrq_x_s" "conn:$__nrq_x_extkey" __nrq_x_conn
+            if [ -n "$__nrq_x_conn" ]; then
+                __nrq_x_kind=ext __nrq_x_key=$__nrq_x_extkey
+            fi
+        fi
         data.map.get "$__nrq_x_s" "conn:$__nrq_x_key" __nrq_x_conn
         if [ -n "$__nrq_x_conn" ]; then
             if [ "$__nrq_x_kind" = tls ]; then
@@ -239,6 +259,15 @@ __net_http_requests_exchange() {
                             *:SSLError) __nrq_x_d=verify ;;
                             *) __nrq_x_d=connect ;;
                         esac
+                        if [ "$__nrq_x_kind" = tls ] && [ "$__net_http_requests_tls_fallback_ext" = 1 ] &&
+                            [ "$__nrq_x_err" = 'failed writing Finished record' ] && ext.tls.avail; then
+                            # The dash TLS engine can take too long to process a large certificate flight;
+                            # some peers close before it writes Finished. No HTTP bytes were sent, so retry
+                            # this handshake with the external engine when one is available.
+                            __nrq_x_kind=ext
+                            __nrq_x_key="ext|$__nrq_x_host|$__nrq_x_port|$__nrq_x_tp"
+                            continue
+                        fi
                         __net_http_requests_fail "$__nrq_x_resp" "$__nrq_x_et" "$__nrq_x_err" "$__nrq_x_d"
                         return 1
                     }
@@ -548,7 +577,7 @@ __net_http_requests_main_run() {
     local __nrq_hasbody=0 __nrq_q __nrq_frag __nrq_cur __nrq_redirs=0 __nrq_hist= __nrq_first= __nrq_scheme __nrq_host
     local __nrq_port __nrq_path __nrq_hosthdr __nrq_hp __nrq_kind __nrq_target __nrq_chost __nrq_cport __nrq_tproxy __nrq_key
     local __nrq_head __nrq_keys __nrq_k __nrq_l __nrq_ck __nrq_t0 __nrq_t1 __nrq_code __nrq_loc __nrq_auth64 __nrq_line __nrq_hd
-    local __nrq_all= __nrq_sl __nrq_jar __nrq_unv
+    local __nrq_all= __nrq_sl __nrq_jar __nrq_unv __nrq_bg __nrq_verify_error __nrq_tls_conn
     data.map.local __nrq_u
     data.map.local __nrq_h
 
@@ -729,6 +758,17 @@ __NRQ_EOF__
         __net_http_requests_exchange "$__nrq_s" "$__nrq_key" "$__nrq_kind" "$__nrq_chost" "$__nrq_cport" "$__nrq_ver" \
             "$__nrq_tproxy" "$__nrq_to" "$__nrq_m" "$__nrq_head" "$__nrq_body" "$__nrq_bfile" "$__nrq_resp" "$__nrq_bodyf" \
             "$__nrq_ct" "$__nrq_vb" || return 1
+        if [ "$__nrq_kind" = tls ] && [ "$__net_http_requests_tls_async_verify" = 1 ]; then
+            data.map.get "$__nrq_s" background __nrq_bg
+            if [ "$__nrq_bg" != 1 ] && net.tls.check.pending "${__nrq_s}__tls"; then
+                if ! net.tls.check.wait "${__nrq_s}__tls" __nrq_verify_error; then
+                    data.map.get "$__nrq_s" "conn:$__nrq_key" __nrq_tls_conn
+                    [ -z "$__nrq_tls_conn" ] || __net_http_requests_dropconn "$__nrq_s" "$__nrq_key" "$__nrq_tls_conn"
+                    __net_http_requests_fail "$__nrq_resp" SSLError "${__nrq_verify_error:-certificate check failed}" verify
+                    return 1
+                fi
+            fi
+        fi
         data.map.get "$__nrq_resp" headers __nrq_hd
         data.map.get "$__nrq_resp" status_line __nrq_sl
         __nrq_all="$__nrq_all$__nrq_sl$__net_http_requests_nl$__nrq_hd$__net_http_requests_nl"
