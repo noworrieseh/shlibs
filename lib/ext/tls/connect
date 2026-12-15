@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.isvarname setting.define
+shlibs.import ext.try ext.order is.varname setting.define
 shlibs.import ext.tool.openssl.avail ext.tool.openssl.connect
 shlibs.import ext.tool.gnutls.avail ext.tool.gnutls.connect
 
@@ -17,7 +17,7 @@ setting.define ext.tls 'openssl gnutls' 'the TLS client order: any subset or per
 __ext_tls_connect() {
     local __etc_tools __etc_rc
     [ $# -ge 3 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     ext.order "${SHLIBS_CFG_ext_tls-}" 'openssl gnutls' __etc_tools || return 2
     __ext_try connect "$__etc_tools" "$@"
     __etc_rc=$?

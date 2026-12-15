@@ -201,8 +201,8 @@ __crypto_aead_gcm_core() {
   data.bytes.valid "$_gc_iv_name" _gc_iv_b || return 2
   data.bytes.valid "$_gc_aad_name" _gc_aad_b || return 2
   data.bytes.valid "$_gc_in_name" _gc_in_b || return 2
-  shlibs.isvarname "$_gc_out_name" || return 2
-  shlibs.isvarname "$_gc_tag_name" || return 2
+  is.varname "$_gc_out_name" || return 2
+  is.varname "$_gc_tag_name" || return 2
 
   local -a _gc_key=($_gc_k_b) _gc_iv=($_gc_iv_b)
   [ ${#_gc_key[@]} -eq 16 ] || return 2

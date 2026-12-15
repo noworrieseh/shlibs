@@ -23,7 +23,7 @@
 # .bash and .zsh files keep the formatted text of the last second (__time_stamp_k*: the FORMAT, its
 # template, "SECOND|TZ" and the text) and put only the fraction in on each call.
 
-shlibs.import shell.retvar shlibs.isvarname shlibs.printf str.isdigit ext.time.format
+shlibs.import shell.retvar is.varname shlibs.printf is.digit ext.time.format
 
 # the markers: one in front of each fraction (followed by its digit count), and one in front of the nanoseconds
 # the format asks the external tool for.  Control characters strftime leaves alone.
@@ -64,7 +64,7 @@ __time_stamp_fmt() {
 __time_stamp() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     # checked before an external tool runs, so a bad name costs no process (retvar checks it again)
-    [ -z "${2-}" ] || shlibs.isvarname "$2" || return 2
+    [ -z "${2-}" ] || is.varname "$2" || return 2
     local __ts_fmt __ts_v __ts_d=000000000 __ts_r __ts_o= __ts_n
     __time_stamp_fmt "$1" "$__time_stamp_M" __ts_fmt
     case $__ts_fmt in
@@ -79,7 +79,7 @@ __time_stamp() {
         *"$__time_stamp_E"*)
             __ts_r=${__ts_v##*"$__time_stamp_E"}
             __ts_v=${__ts_v%"$__time_stamp_E$__ts_r"}
-            if str.isdigit "$__ts_r" && [ "${#__ts_r}" = 9 ]; then __ts_d=$__ts_r; fi ;;
+            if is.digit "$__ts_r" && [ "${#__ts_r}" = 9 ]; then __ts_d=$__ts_r; fi ;;
     esac
     __ts_r=$__ts_v
     while :; do

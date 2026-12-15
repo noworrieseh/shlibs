@@ -5,10 +5,10 @@
 # the script opened (`exec 9>>trace.log`; target fd:9).  No open per line, unlike log.file.  Status 1
 # for a bad N or a closed descriptor (no message: the logger reports it once).
 
-shlibs.import log.register str.isdigit
+shlibs.import log.register is.digit
 
 __log_fd() {
-    str.isdigit "$1" || return 1
+    is.digit "$1" || return 1
     { printf '%s\n' "$2" >&"$1"; } 2>/dev/null
 }
 

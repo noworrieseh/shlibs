@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shell.retvar shlibs.isvarname setting.define
+shlibs.import ext.try ext.order shell.retvar is.varname setting.define
 shlibs.import ext.tool.od.avail ext.tool.od.endian ext.tool.hexdump.avail ext.tool.hexdump.endian ext.tool.perl.avail ext.tool.perl.endian ext.tool.python3.avail ext.tool.python3.endian
 
 setting.define ext.sys.endian 'od hexdump perl python3' 'the tool order for ext.sys.endian'
@@ -16,7 +16,7 @@ setting.define ext.sys.endian 'od hexdump perl python3' 'the tool order for ext.
 __ext_sys_endian() {
     local __ese_o= __ese_rc __ese_tools
     [ $# -le 1 ] || return 2
-    [ -z "${1:-}" ] || shlibs.isvarname "$1" || return 2
+    [ -z "${1:-}" ] || is.varname "$1" || return 2
     ext.order "${SHLIBS_CFG_ext_sys_endian-}" 'od hexdump perl python3' __ese_tools || return 2
     __ext_try endian "$__ese_tools" __ese_o
     __ese_rc=$?

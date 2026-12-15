@@ -31,7 +31,7 @@ Status: 0 done or found; 1 nothing to do (`remove` matched nothing, `dedupe` fou
   create one (an unset or empty VAR becomes just the DIRs, with no stray `:`) and refuse an empty DIR.
   `remove` deletes empty entries only when given `''`; `dedupe` keeps at most one.
 - **Unset VAR.** `remove` and `dedupe` leave an unset VAR unset (status 1); `prepend` and `append` create it.
-- **Speed.** Each function reads the variable once with `eval` (the name is checked with `shlibs.isvarname`
+- **Speed.** Each function reads the variable once with `eval` (the name is checked with `is.varname`
   first; the value only passes through variables), walks it with `${x%%:*}` / `${x#*:}`, and writes it
   once. `remove` and `dedupe` keep the DIRs (or the entries seen so far) in a `:a:b:` string, so each entry
   costs one `case` test, not a loop. One file for every shell; temporaries (`__pl_`, `__plp_` ...) are unset

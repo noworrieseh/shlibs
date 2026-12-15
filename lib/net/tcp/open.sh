@@ -18,14 +18,14 @@ shlibs.import ext.fs.remove
 # .out, .err, .child and .status beside a private directory, in $TMPDIR itself, where on a shared /tmp
 # another user could put a symlink in the place of a file the supervisor writes with `>`.
 
-shlibs.import net.tcp.tool net.tcp.helper.open net.tcp.helper.close fs.file.mktemp fs.file.tmpdir str.isdigit
+shlibs.import net.tcp.tool net.tcp.helper.open net.tcp.helper.close fs.file.mktemp fs.file.tmpdir is.digit
 
 # __net_tcp_sh_parse HANDLE RFDVAR WFDVAR PIDVAR PREFIXVAR
 # Split a handle, or a plain numeric descriptor from another shell.  Status 2 for a bad handle or
 # output name; the PREFIX is the rest of the string after the first three fields.
 __net_tcp_sh_parse() {
     [ $# -eq 5 ] || return 2
-    shlibs.isvarname "$2" "$3" "$4" "$5" || return 2
+    is.varname "$2" "$3" "$4" "$5" || return 2
     # Use names distinct from the caller's output variables: its locals must not shadow them.
     local __ntq_h=$1 __ntq_r __ntq_w __ntq_p __ntq_rest
     case $__ntq_h in
@@ -40,20 +40,20 @@ __net_tcp_sh_parse() {
     __ntq_rest=${__ntq_rest#* }
     __ntq_p=${__ntq_rest%% *}
     __ntq_rest=${__ntq_rest#* }
-    str.isdigit "$__ntq_r" "$__ntq_w" "$__ntq_p" || return 2
+    is.digit "$__ntq_r" "$__ntq_w" "$__ntq_p" || return 2
     [ -n "$__ntq_rest" ] || return 2
     eval "$2=\$__ntq_r; $3=\$__ntq_w; $4=\$__ntq_p; $5=\$__ntq_rest"
 }
 
 __net_tcp_sh_rfd() {
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     local __ntw_out=$2
     set -- "$1" __ntp_r __ntp_w __ntp_p __ntp_x
     __net_tcp_sh_parse "$@" || return 2
     eval "$__ntw_out=\$__ntp_r"
 }
 __net_tcp_sh_wfd() {
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     local __ntw_out=$2
     set -- "$1" __ntp_r __ntp_w __ntp_p __ntp_x
     __net_tcp_sh_parse "$@" || return 2
@@ -68,7 +68,7 @@ __net_tcp_open() {
         shift 2
     fi
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$3" || return 2
+    is.varname "$3" || return 2
     __nto_v=$3
     # A two-FIFO connection needs a connector that shuts its write side down cleanly on stdin EOF
     # (net.tcp.close drains): GNU nc resets instead, losing a server's last reply.  -H makes auto

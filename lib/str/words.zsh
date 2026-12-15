@@ -9,7 +9,7 @@ shlibs.import data.array.local data.array.fill
 
 __str_words() {
     data.array.isarray "$2" || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     local IFS=$' \t\n'
     data.array.local _sw_w=(${=1})
     data.array.fill "$2" "${_sw_w[@]}"

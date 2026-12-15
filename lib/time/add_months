@@ -5,7 +5,7 @@ shlibs.import time.parts
 shlibs.import time.epoch
 shlibs.import time.days_in_month
 shlibs.import data.array.get
-shlibs.import str.isint
+shlibs.import is.int
 
 # time.add_months EPOCH MONTHS [OUTVAR]   EPOCH moved by MONTHS local calendar months, keeping the
 # local wall-clock time and clamping the day to the new month's length, in OUTVAR or printed.
@@ -14,8 +14,8 @@ shlibs.import str.isint
 __time_add_months() {
     data.array.local __time_add_months_p
     [ $# -ge 2 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
-    str.isint "$2" __time_add_months_n || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
+    is.int "$2" __time_add_months_n || return 2
     time.parts "$1" __time_add_months_p || return $?
     data.array.get __time_add_months_p 0 __time_add_months_y
     data.array.get __time_add_months_p 1 __time_add_months_m

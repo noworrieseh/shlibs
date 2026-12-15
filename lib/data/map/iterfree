@@ -10,7 +10,7 @@ shlibs.import data.array.isarray
 shlibs.import data.array.undeclare
 __data_map_iterfree() {
     [ $# -eq 1 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     eval "unset $1"
     if data.array.isarray "${1}__keys"; then
         data.array.undeclare "${1}__keys"

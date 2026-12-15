@@ -11,7 +11,7 @@ shlibs.import str.lower ext.sys.system_name ext.sys.system_manufacturer ext.sys.
 # A virtual machine reports its hypervisor's DMI vendor.  The answer is cached in __sys_vendor_v; it is
 # lowered with str.lower (no process for ASCII).
 __sys_vendor() {
-    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    [ -z "$1" ] || is.varname "$1" || return 2
     if [ -z "$__sys_vendor_v" ]; then
         __sys_vendor_rc=0
         __sys_vendor_o=${OSTYPE:-}

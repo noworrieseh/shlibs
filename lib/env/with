@@ -22,7 +22,7 @@ __env_with() {
         case $__ewt_a in
             --) break ;;
             *=*) __ewt_k=${__ewt_a%%=*}
-                 if ! shlibs.isvarname "$__ewt_k" || __env_special "$__ewt_k"; then
+                 if ! is.varname "$__ewt_k" || __env_special "$__ewt_k"; then
                      unset __ewt_n __ewt_a __ewt_k; return 2
                  fi
                  __ewt_n=$((__ewt_n + 1)) ;;

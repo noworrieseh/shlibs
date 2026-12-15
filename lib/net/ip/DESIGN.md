@@ -42,5 +42,5 @@ and 185 us in zsh. Called once per certificate name check, so not a hot path.
 Tests: `test/unit/net/ip/tohex.test.sh` (both families, `::` at the start, middle and end, embedded
 IPv4, and 21 malformed addresses), in all four test shells.
 
-`validate.ipv4` and `validate.ipv6` (lib/validate) still have their own parsers: they are predicates
+`is.ipv4` and `is.ipv6` (lib/is) still have their own parsers: they are predicates
 with their own rules for what counts as valid (for example on leading zeros), and were left alone.

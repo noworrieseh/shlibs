@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar is.varname
 shlibs.import ext.tool.tr.avail ext.tool.tr.case setting.define
 shlibs.import ext.tool.awk.avail ext.tool.awk.case
 shlibs.import ext.tool.perl.avail ext.tool.perl.case
@@ -19,7 +19,7 @@ __ext_text_case() {
     local __etc_o= __etc_rc __etc_tools
     [ $# -ge 3 ] && [ $# -le 4 ] || return 2
     case $1 in upper|lower) ;; *) return 2 ;; esac
-    [ -z "${4:-}" ] || shlibs.isvarname "$4" || return 2
+    [ -z "${4:-}" ] || is.varname "$4" || return 2
     ext.order "${SHLIBS_CFG_ext_text_case-}" 'tr awk perl' __etc_tools || return 2
     __ext_try case "$__etc_tools" "$1" "$2" "$3" __etc_o
     __etc_rc=$?

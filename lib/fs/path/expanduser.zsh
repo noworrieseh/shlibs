@@ -10,7 +10,7 @@ shlibs.import shell.retvar
 __fs_path_expanduser() {
     emulate -L zsh
     [[ -n "$1" ]] || return 1
-    [[ -z "$2" ]] || shlibs.isvarname "$2" || return 2
+    [[ -z "$2" ]] || is.varname "$2" || return 2
     local __pxz_r=$1 __pxz_u __pxz_h= __pxz_rc=0
     case $1 in
         '~')   __pxz_r=$HOME ;;

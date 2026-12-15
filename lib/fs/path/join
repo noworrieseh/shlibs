@@ -20,7 +20,7 @@ __fs_path_join() {
         --) shift ;;
         -?*) unset __pj_v; return 2 ;;
     esac
-    [ -z "$__pj_v" ] || shlibs.isvarname "$__pj_v" || { unset __pj_v; return 2; }
+    [ -z "$__pj_v" ] || is.varname "$__pj_v" || { unset __pj_v; return 2; }
 
     __pj_r=
     for __pj_p in "$@"; do

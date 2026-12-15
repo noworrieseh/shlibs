@@ -18,7 +18,7 @@ shlibs.import crypto.hash.sha256.bytes crypto.hash.sha256.init crypto.hash.sha25
 __crypto_hash_hmac_init() {
     [ $# -eq 2 ] || return 2
     data.array.isarray "$1" || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     data.array.local __chi_k __chi_ip
     local __chi_n __chi_w __chi_b __chi_iw= __chi_ow= __chi_j=0 __chi_st __chi_out=$2
     data.array.length "$1" __chi_n || return 2

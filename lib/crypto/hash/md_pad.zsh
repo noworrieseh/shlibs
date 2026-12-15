@@ -1,14 +1,14 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.array.isarray str.isdigit
+shlibs.import data.array.isarray is.digit
 
 # See md_pad for the contract.  zsh: the zero bytes are one ${(l:N::0:)} expansion, split into
 # digits, as in sha256.zsh and sha384.zsh before they shared this function.
 __crypto_hash_md_pad() {
     data.array.isarray "$1" || return 2
     [[ $# -eq 3 || $# -eq 4 ]] || return 2
-    str.isdigit "${4-0}" || return 2
-    shlibs.isvarname "$1" || return 2
+    is.digit "${4-0}" || return 2
+    is.varname "$1" || return 2
     case $2 in 64|128) ;; *) return 2 ;; esac
     case $3 in 8|16) ;; *) return 2 ;; esac
     setopt localoptions noksharrays

@@ -9,7 +9,7 @@ __time_now() {
     local __tn_v=$(( epochtime[1] * 1000000 + epochtime[2] / 1000 ))
     if [[ -n "$1" ]]; then
         # typeset aborts a non-interactive zsh on a bad name, so check it first
-        shlibs.isvarname "$1" || return 2
+        is.varname "$1" || return 2
         typeset -g "$1=$__tn_v"
     else
         printf '%s\n' "$__tn_v"

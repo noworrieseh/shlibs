@@ -8,7 +8,7 @@ shlibs.import shell.retvar
 __fs_path_normpath() {
     emulate -L zsh
     [[ -n "$1" ]] || return 1
-    [[ -z "$2" ]] || shlibs.isvarname "$2" || return 2
+    [[ -z "$2" ]] || is.varname "$2" || return 2
     local __pnz_c __pnz_r
     local -a __pnz_s
     for __pnz_c in "${(@s:/:)1}"; do

@@ -15,7 +15,7 @@ __m_sub() {
         shell.retvar "$3" "$__m_r"
         return
     fi
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     local __msb_s1 __msb_d1 __msb_e1 __msb_s2 __msb_d2 __msb_e2 __msb_s __msb_d __msb_e
     __m_dec_parse "$1" __msb_s1 __msb_d1 __msb_e1 || return 2

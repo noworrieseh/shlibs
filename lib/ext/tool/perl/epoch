@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shell.retvar shlibs.isvarname
+shlibs.import is.digit shell.retvar is.varname
 
 # ext.tool.perl.epoch YEAR MONTH DAY HOUR MINUTE SECOND [OUTVAR]   local epoch seconds for those fields, from
 # perl's Time::Local::timelocal, in OUTVAR or printed.  Every field is a non-negative whole number (the
@@ -14,16 +14,16 @@ __ext_tool_perl_epoch() {
     local __epe_o __epe_x __epe_v
     [ $# -ge 6 ] && [ $# -le 7 ] || return 2
     __epe_o=${7:-}
-    [ -z "$__epe_o" ] || shlibs.isvarname "$__epe_o" || return 2
+    [ -z "$__epe_o" ] || is.varname "$__epe_o" || return 2
     for __epe_x in "$1" "$2" "$3" "$4" "$5" "$6"; do
-        str.isdigit "$__epe_x" || return 2
+        is.digit "$__epe_x" || return 2
     done
     if __epe_v=$(TE_Y=$1 TE_M=$2 TE_D=$3 TE_H=$4 TE_MI=$5 TE_S=$6 perl -MTime::Local=timelocal -e '
         my $y = $ENV{TE_Y};
         $y -= 1900 if $y < 1000;
         print timelocal($ENV{TE_S}, $ENV{TE_MI}, $ENV{TE_H},
             $ENV{TE_D}, $ENV{TE_M} - 1, $y);
-    ' 2>/dev/null) && str.isdigit "${__epe_v#-}"; then
+    ' 2>/dev/null) && is.digit "${__epe_v#-}"; then
         shell.retvar "$__epe_o" "$__epe_v"
     else
         [ -z "$__epe_o" ] || eval "$__epe_o="

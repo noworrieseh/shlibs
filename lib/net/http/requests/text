@@ -10,7 +10,7 @@ shlibs.import fs.file.read fs.file.copyout data.map.get net.http.requests._util
 __net_http_requests_text() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     __net_http_requests_istype "$1" response || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     local __nrq_tx_f
     data.map.get "$1" body __nrq_tx_f
     if [ -z "$__nrq_tx_f" ] || [ ! -f "$__nrq_tx_f" ]; then

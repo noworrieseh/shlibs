@@ -428,7 +428,7 @@ an `eval` 5 to 15 us. So a call's cost is the number of commands it runs (measur
 | piece | us |
 |---|---:|
 | an empty function call / one `eval "x=1"` | 6 / 6 |
-| `shlibs.isvarname r` / `shell.retvar r 5` | 11 / 16 |
+| `is.varname r` / `shell.retvar r 5` | 11 / 16 |
 | `__m_dec_parse 1.5` (one decimal through the general parser) | 33 |
 | `__m_dec_add` of two parsed small decimals (align, add, trim) | 107 |
 | `__m_dec_fmt` | 44 |

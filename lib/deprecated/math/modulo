@@ -8,7 +8,7 @@ shlibs.import math._common
 # Every shell: both values are scaled integers, so shell % plus a sign correction is exact.
 __math_modulo() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __math_clear "$3"
     local __mm_x __mm_y __mm_r
     __math_parse "$1" __mm_x || return $?

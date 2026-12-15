@@ -14,7 +14,7 @@
 # on the common path: `2>/dev/null` would open /dev/null on every call.
 # An older bash runs the portable default (fractional `read -t` is 4.0, `exec {var}<>` 4.1).
 if shlibs.bashbefore 4 1; then return 1; fi
-shlibs.import io.fd.open ext.fs.mkfifo ext.fs.remove ext.proc.sleep validate.udecimal
+shlibs.import io.fd.open ext.fs.mkfifo ext.fs.remove ext.proc.sleep is.udecimal
 
 # the descriptor: empty before the first sleep, `-` where none can be opened
 __time_sleep_fd=
@@ -40,7 +40,7 @@ __time_sleep_open() {
 
 __time_sleep() {
     [ $# -eq 1 ] || return 2
-    validate.udecimal "$1" || return 2
+    is.udecimal "$1" || return 2
     # all zeros: nothing to wait for
     case $1 in *[123456789]*) ;; *) return 0 ;; esac
     if [ ! -p "/dev/fd/$__time_sleep_fd" ]; then

@@ -1,8 +1,26 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-# import: data.array.local data.array.fill data.array.sort str.lt str.squote shlibs.printf data.map.local data.map.set
-# import: json.parse json.dump json.free validate.path data.bytes.fromstr data.bytes.read data.bytes.random
-# import: io.fd.copy io.fd.readwords cmd.cat cmd.head cmd.tail cmd.wc
+# import: data.array.local
+# import: data.array.fill
+# import: data.array.sort
+# import: str.lt
+# import: str.squote
+# import: shlibs.printf
+# import: data.map.local
+# import: data.map.set
+# import: json.parse
+# import: json.dump
+# import: json.free
+# import: is.path
+# import: data.bytes.fromstr
+# import: data.bytes.read
+# import: data.bytes.random
+# import: io.fd.copy
+# import: io.fd.readwords
+# import: cmd.cat
+# import: cmd.head
+# import: cmd.tail
+# import: cmd.wc
 
 # A function that works in the C locale leaves the caller's locale as it was, for the text too: bash
 # 3.2.0 puts a local LC_ALL back as a variable only.  Each check compares ${#x} before and after
@@ -16,7 +34,7 @@ test_text() {
     data.array.local A; data.array.fill A b a
     data.array.sort A; kept data.array.sort
     str.lt a b; kept str.lt
-    assert_rc 3 'str.lt b a'
+    assert_rc 1 'str.lt b a'
     str.squote "$x" v; kept str.squote
     shlibs.printf v '%s' "$x"; kept shlibs.printf
     assert_rc 2 'shlibs.printf 1bad %s x'; kept 'shlibs.printf, bad name'
@@ -30,7 +48,7 @@ test_maps_and_json() {
 }
 
 test_bytes() {
-    validate.path "$x"; kept validate.path
+    is.path "$x"; kept is.path
     data.array.local B
     data.bytes.fromstr "$x" B; kept data.bytes.fromstr
     data.bytes.read "$TEST_TMP/f" B; kept data.bytes.read

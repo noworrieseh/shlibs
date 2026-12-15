@@ -7,7 +7,7 @@
 shlibs.import sys.arch.info
 
 __sys_distro() {
-    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    [ -z "$1" ] || is.varname "$1" || return 2
     sys.arch.info distro __sys_distro_v
     if [ -n "$1" ]; then
         eval "$1=\$__sys_distro_v"

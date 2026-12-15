@@ -21,7 +21,7 @@ __json_dump() {
     __json_fmtopts __jdp_u __jdp_c "$@" || return 2
     shift "$__jdp_c"
     [ $# -ge 1 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     json.isdoc -m "$1" __jdp_s || return 2
     __json_walk "$__jdp_s" "$1" get "${2:-.}" __jdp_p __jdp_k __jdp_e
     case $? in

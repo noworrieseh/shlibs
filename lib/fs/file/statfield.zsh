@@ -13,7 +13,7 @@ zmodload -F zsh/stat b:zstat 2>/dev/null
 
 __fs_file_statfield() {
     emulate -L zsh
-    [[ -z "$3" ]] || shlibs.isvarname "$3" || return 2
+    [[ -z "$3" ]] || is.varname "$3" || return 2
     [[ -n "$2" ]] && [[ -e "$2" || -L "$2" ]] || return 1
     case $1 in
         size|mtime|atime|ctime|mode|uid|gid|nlink) ;;

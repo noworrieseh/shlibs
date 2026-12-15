@@ -6,7 +6,7 @@ shlibs.import shell.retvar
 # file (or the first NUL); its status is 1 at end of file, which is expected and ignored.
 __fs_file_read() {
     [[ -n "$1" ]] || return 1
-    [[ -z "$2" ]] || shlibs.isvarname "$2" || return 2
+    [[ -z "$2" ]] || is.varname "$2" || return 2
     local __frd_s=
     if [[ "$1" == - ]]; then
         IFS= read -r -d '' __frd_s

@@ -7,13 +7,13 @@
 # SPEC, a data.map map the caller made (data.map.local or data.map.global: docopt.validation keeps
 # nothing of its own).  Several FORMATs are alternatives: a value is valid when it matches any of
 # them, tried in order.  Adding KEY again replaces its formats.  The formats (DESIGN.md):
-#   a lib/validate predicate   integer uinteger number unumber port bool url uri hostname ip email
-#                              uuid hex path ... (validate.NAME VALUE is 0)
+#   a lib/is predicate   integer uinteger number unumber port bool url uri hostname ip email
+#                              uuid hex path ... (is.NAME VALUE is 0)
 #   str                        not empty
 #   enum:A|B|C                 one of A, B, C
 #   glob:PATTERN               the shell pattern PATTERN matches the whole value
 #   regex:ERE                  the POSIX ERE matches the whole value (regex.match)
-#   file                       a pathname (validate.path); the file need not exist
+#   file                       a pathname (is.path); the file need not exist
 #   infile                     an existing readable file that is not a directory, or - (stdin)
 #   outfile                    - (stdout), or a file that can be written: its directory exists and is
 #                              writable (or the file is); nothing is created

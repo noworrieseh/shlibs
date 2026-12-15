@@ -13,7 +13,7 @@ shlibs.import str.len shell.retvar
 # One file for every shell.
 __json_length() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     local __jln_s __jln_p __jln_k __jln_e __jln_v
     json.isdoc -m "$1" __jln_s || return 2
     __json_walk "$__jln_s" "$1" get "$2" __jln_p __jln_k __jln_e

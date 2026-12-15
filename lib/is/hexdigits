@@ -1,0 +1,15 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+
+shlibs.import str.notmatch
+
+__IS_HEXDIGITS_PATTERN="''|*[!0123456789abcdefABCDEF]*"
+SHLIBS_ALIAS='str.notmatch $__IS_HEXDIGITS_PATTERN'
+
+# is.hexdigits STRING   status 0 when STRING is not empty and contains only hex digits
+__is_hexdigits_old() {
+    [ $# -eq 1 ] || return 2
+    case $1 in ''|*[!0123456789abcdefABCDEF]*) return 1 ;; esac
+    return 0
+}

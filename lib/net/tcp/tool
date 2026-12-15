@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname ext.tcp.connect setting.define
+shlibs.import is.varname ext.tcp.connect setting.define
 
 setting.define net.tcp.tool auto 'the program that makes TCP connections where the shell has no sockets (sh) or a time limit needs a process: auto (the first of nc, ncat and socat installed), nc, ncat or socat'
 
@@ -32,7 +32,7 @@ __net_tcp_tool() {
     shift $((OPTIND - 1))
     OPTIND=$__net_tcp_tl_oi
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$3" || return 2
+    is.varname "$3" || return 2
     case $__net_tcp_tl_ct in
         '') ;;
         *[!0123456789.]*|*.*.*|.) return 2 ;;

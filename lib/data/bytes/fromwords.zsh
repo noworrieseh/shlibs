@@ -1,13 +1,13 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
-shlibs.import shlibs.isvarname m.fix.toword
+shlibs.import is.varname m.fix.toword
 
 __data_bytes_fromwords() {
     data.array.isarray "$2" || return 2
     [[ $# -ge 2 ]] || return 2
     case $1 in 4|8) ;; *) return 2 ;; esac
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     setopt localoptions noksharrays cprecedences
     local __dbfw_width=$1 __dbfw_out=$2 __dbfw_end=be __dbfw_v __dbfw_s
     local -a __dbfw_o=()

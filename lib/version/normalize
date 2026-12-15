@@ -10,7 +10,7 @@ shlibs.import version._common shell.retvar
 # Status 0; 2 when VERSION is not a version, for a bad OUTVAR or wrong arguments.
 __version_normalize() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     local __vno_c __vno_p __vno_b __vno_r
     __version_split "$1" __vno_c __vno_p __vno_b || return 2
     __version_pad "$__vno_c" __vno_r

@@ -34,7 +34,7 @@ __str_split() {
     [ $# -lt 3 ] || data.array.isarray "$3" || return 2   # a data.array made by global or local
     local __sps_d=$2 __sps_p __sps_rest __sps_f __sps_n __sps_i=0 \
           __ssm_a=$3 __ssm_c= __ssm_pre= __ssm_t= __ssm_cur= __ssm_pend= __ssm_first=1
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     [ -z "$__ssm_a" ] || data.array.clear "$__ssm_a"
     if [ -z "$__sps_d" ]; then
         __str_split_emit "$1"

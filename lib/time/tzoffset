@@ -1,14 +1,14 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import time.format
-shlibs.import str.isint shell.retvar
+shlibs.import is.int shell.retvar
 
 # time.tzoffset EPOCH [OUTVAR]   the local UTC offset at EPOCH in seconds east of UTC, in OUTVAR
 # or printed.  For example, -18000 for UTC-05:00.  Status 0; 1 when the offset is unavailable;
 # 2 for a bad EPOCH or OUTVAR name.
 __time_tzoffset() {
     [ $# -ge 1 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     time.format "$1" '%z' __time_tzoffset_v || return $?
     __time_tzoffset_sign=+
     __time_tzoffset_rest=$__time_tzoffset_v
@@ -28,8 +28,8 @@ __time_tzoffset() {
             ;;
         *) return 1 ;;
     esac
-    str.isint "$__time_tzoffset_h" __time_tzoffset_h || return 1
-    str.isint "$__time_tzoffset_m" __time_tzoffset_m || return 1
+    is.int "$__time_tzoffset_h" __time_tzoffset_h || return 1
+    is.int "$__time_tzoffset_m" __time_tzoffset_m || return 1
     [ "$__time_tzoffset_h" -le 23 ] && [ "$__time_tzoffset_m" -le 59 ] || return 1
     __time_tzoffset_v=$((__time_tzoffset_h * 3600 + __time_tzoffset_m * 60))
     [ "$__time_tzoffset_sign" = - ] && __time_tzoffset_v=$(( -__time_tzoffset_v ))

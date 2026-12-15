@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shell.retvar
+shlibs.import is.varname shell.retvar
 
 # ext.order VALUE [ALLOWED] OUTVAR   validate VALUE as a space-separated list of tool names and put it
 # in OUTVAR.  With ALLOWED, every name must be in that (space-separated) list.  Without ALLOWED, every
@@ -18,7 +18,7 @@ __ext_order() {
     else
         __eo_out=$2
     fi
-    shlibs.isvarname "$__eo_out" || return 2
+    is.varname "$__eo_out" || return 2
     local __eo_rest=$1 __eo_tool __eo_seen= __eo_order=
     eval "$__eo_out="
     [ -n "$__eo_rest" ] || return 2

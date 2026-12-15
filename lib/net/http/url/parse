@@ -15,7 +15,7 @@ shlibs.import data.map str.rematch str.lower data.array.get net.http.url.parts
 # do not want a map.
 __net_http_url_parse() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     net.http.url.parts "$1" __net_http_url_parse_scheme __net_http_url_parse_host __net_http_url_parse_port \
         __net_http_url_parse_path __net_http_url_parse_hosthdr || return 1
     data.map.global "$2" 2>/dev/null || data.map.clear "$2"

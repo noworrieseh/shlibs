@@ -1,0 +1,42 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+shlibs.import is.label
+
+
+# __is_isdomain HOST ALLOW_SINGLE   DNS name; one trailing dot is accepted and
+# dropped.  ALLOW_SINGLE 1 permits a one-label name, 0 requires a dotted name whose
+# last label contains a letter.
+__is_isdomain() {
+    [ $# -eq 2 ] || return 2
+    local __vd_h=$1 __vd_allow=$2 __vd_rest __vd_label __vd_count=0
+    [ -n "$__vd_h" ] || return 1
+    [ ${#__vd_h} -le 253 ] || return 1
+    case $__vd_h in *.) __vd_h=${__vd_h%.} ;; esac
+    case $__vd_h in *.) return 1 ;; esac
+    [ -n "$__vd_h" ] || return 1
+    __vd_rest=$__vd_h
+    while :; do
+        case $__vd_rest in
+            *.*) __vd_label=${__vd_rest%%.*}; __vd_rest=${__vd_rest#*.} ;;
+            *)   __vd_label=$__vd_rest; __vd_rest= ;;
+        esac
+        is.label "$__vd_label" || return 1
+        __vd_count=$((__vd_count + 1))
+        [ -z "$__vd_rest" ] && break
+    done
+    [ "$__vd_allow" -eq 1 ] || [ "$__vd_count" -ge 2 ] || return 1
+    if [ "$__vd_count" -ge 2 ]; then
+        case $__vd_label in
+            *[abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ]*) ;;
+            *) return 1 ;;
+        esac
+    fi
+    return 0
+}
+
+# is.hostname HOST   DNS name, one or more labels; one trailing dot is allowed
+__is_hostname() {
+    [ $# -eq 1 ] || return 2
+    __is_isdomain "$1" 1
+}

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shell.retvar
+shlibs.import is.digit shell.retvar
 
 # ext.tool.date.now_millis [OUTVAR]   milliseconds since the epoch from the external date command
 # (date +%s%N with the last six digits dropped), in OUTVAR or printed.  One process per call.
@@ -10,9 +10,9 @@ shlibs.import str.isdigit shell.retvar
 # is then empty and nothing is printed); 2 for a bad OUTVAR name.  A date with no %N at all prints a
 # literal N, which is not a number, so there the call fails and ext.time.now_millis moves on.
 __ext_tool_date_now_millis() {
-    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    [ -z "$1" ] || is.varname "$1" || return 2
     local __ednm_v
-    if __ednm_v=$(date +%s%N 2>/dev/null) && str.isdigit "$__ednm_v" && [ "${#__ednm_v}" -ge 19 ]; then
+    if __ednm_v=$(date +%s%N 2>/dev/null) && is.digit "$__ednm_v" && [ "${#__ednm_v}" -ge 19 ]; then
         shell.retvar "$1" "${__ednm_v%??????}"
     else
         [ -z "$1" ] || eval "$1="

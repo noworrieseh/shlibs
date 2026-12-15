@@ -20,7 +20,7 @@ __m_mul() {
             return
         fi
     fi
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     local __mml_s1 __mml_d1 __mml_e1 __mml_s2 __mml_d2 __mml_e2 __mml_s __mml_d __mml_e
     __m_dec_parse "$1" __mml_s1 __mml_d1 __mml_e1 || return 2

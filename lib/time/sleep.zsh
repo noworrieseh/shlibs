@@ -15,7 +15,7 @@
 # A zsh without zsh/stat (or zsh/datetime, whose EPOCHREALTIME names the FIFO) runs the portable default.
 zmodload -F zsh/datetime p:EPOCHREALTIME 2>/dev/null || return 1
 zmodload -F zsh/stat b:zstat 2>/dev/null || return 1
-shlibs.import io.fd.open ext.fs.mkfifo ext.fs.remove ext.proc.sleep validate.udecimal
+shlibs.import io.fd.open ext.fs.mkfifo ext.fs.remove ext.proc.sleep is.udecimal
 
 # the descriptor (empty before the first sleep, `-` where none can be opened) and its FIFO's inode
 __time_sleep_fd= __time_sleep_ino=
@@ -40,7 +40,7 @@ __time_sleep_open() {
 
 __time_sleep() {
     [ $# -eq 1 ] || return 2
-    validate.udecimal "$1" || return 2
+    is.udecimal "$1" || return 2
     # all zeros: nothing to wait for
     case $1 in *[123456789]*) ;; *) return 0 ;; esac
     local __tsl_x __tsl_v

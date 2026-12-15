@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.quote shell.retvar shlibs.isvarname m.ceil
+shlibs.import str.quote shell.retvar is.varname m.ceil
 
 # ext.tool.ncat.connect [-c SECONDS] [-H] HOST PORT [OUTVAR]   the command that connects to HOST:PORT with
 # ncat, as words quoted for eval, in OUTVAR or printed.  -c is a connect time limit, rounded up to
@@ -20,7 +20,7 @@ __ext_tool_ncat_connect() {
     shift $((OPTIND - 1))
     OPTIND=$__enc_oi
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "${3:-}" ] || shlibs.isvarname "$3" || return 2
+    [ -z "${3:-}" ] || is.varname "$3" || return 2
     case $__enc_ct in
         '') ;;
         *[!0123456789.]*|*.*.*|.) return 2 ;;

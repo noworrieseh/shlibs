@@ -202,7 +202,7 @@ the `local` in a function that runs a few times.
 | `register` | all | `log.register` and the registry (`__log_typelist`, `__log_wr_<label>`), which `_common` reads; imports nothing |
 | `console`, `file`, `fd` | all | the built-in types: each imports `register`, defines its writer and registers it; `_common` imports all three |
 | `types` | all | `log.types` |
-| `_config` | all | for the functions below: entry and target checks, `__log_encode` (`%25` and `%20` with `str.replaceall`), `__log_render`; logger names are checked with `shlibs.isvarname` |
+| `_config` | all | for the functions below: entry and target checks, `__log_encode` (`%25` and `%20` with `str.replaceall`), `__log_render`; logger names are checked with `is.varname` |
 | `loggers`, `target`, `config`, `add`, `remove`, `configure` | all | the public functions; portable, since they only read the cache and write `SHLIBS_LOG` |
 
 The level files are the same in every shell: everything shell-specific is in `__log_at`

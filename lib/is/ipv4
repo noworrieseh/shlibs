@@ -1,0 +1,28 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+
+# is.ipv4 IP   status 0 for four decimal octets 0-255 without leading zeros
+__is_ipv4() {
+    [ $# -eq 1 ] || return 2
+    local __v4_rest=$1 __v4_field __v4_n=0
+    [ -n "$__v4_rest" ] || return 1
+    while :; do
+        case $__v4_rest in
+            *.*) __v4_field=${__v4_rest%%.*}; __v4_rest=${__v4_rest#*.} ;;
+            *)   __v4_field=$__v4_rest; __v4_rest= ;;
+        esac
+        [ -n "$__v4_field" ] || return 1
+        is.digit $__v4_field || return 1
+        #case $__v4_field in
+        #    ''|*[!0123456789]*) return 1 ;;
+        #esac
+        [ ${#__v4_field} -le 3 ] || return 1
+        case $__v4_field in 0*) [ ${#__v4_field} -eq 1 ] || return 1 ;; esac
+        [ "$__v4_field" -le 255 ] || return 1
+        __v4_n=$((__v4_n + 1))
+        [ "$__v4_n" -le 4 ] || return 1
+        [ -z "$__v4_rest" ] && break
+    done
+    [ "$__v4_n" -eq 4 ]
+}

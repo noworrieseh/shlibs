@@ -9,7 +9,7 @@ shlibs.import data.map.ismap data.map.clear data.map.set
 zmodload zsh/parameter 2>/dev/null
 __shell_option_state() {
     data.map.ismap "$1" || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     local __sos_n __sos_v
     data.map.clear "$1"
     for __sos_n in "${(k)options[@]}"; do

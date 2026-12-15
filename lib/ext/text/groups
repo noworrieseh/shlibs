@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar is.varname
 shlibs.import ext.tool.sed.avail ext.tool.sed.groups setting.define
 shlibs.import ext.tool.perl.avail ext.tool.perl.groups
 shlibs.import ext.tool.python3.avail ext.tool.python3.groups
@@ -21,7 +21,7 @@ __ext_text_groups() {
     local __etg_o= __etg_rc __etg_tools
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     [ -n "$1" ] || return 2
-    [ -z "${3:-}" ] || shlibs.isvarname "$3" || return 2
+    [ -z "${3:-}" ] || is.varname "$3" || return 2
     ext.order "${SHLIBS_CFG_ext_text_groups-}" 'sed perl python3' __etg_tools || return 2
     __ext_try groups "$__etg_tools" "$1" "$2" __etg_o
     __etg_rc=$?

@@ -9,7 +9,7 @@ shlibs.import m.fix._conv shell.retvar
 # an integer, wrong arguments or a bad OUTVAR.  OUTVAR is emptied unless the status is 0.
 __m_fix_cast() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     local __mfc_b __mfc_s __mfc_xs __mfc_xd __mfc_lo __mfc_hi __mfc_c __mfc_r __mfc_m __mfc_q
     __m_fix_type "$1" __mfc_b __mfc_s || return 2

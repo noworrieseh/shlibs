@@ -9,7 +9,7 @@ shlibs.import m._dec shell.retvar
 # Every shell: the integer square root (m._nat, Newton) of the digits scaled to N + 1 digits.
 __m_sqrt() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     __m_dec_clear "$2"
     local __msq_s __msq_d __msq_e __msq_n __msq_k __msq_z __msq_r __msq_t __msq_st=0
     __m_dec_parse "$1" __msq_s __msq_d __msq_e || return 2

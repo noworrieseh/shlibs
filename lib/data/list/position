@@ -10,8 +10,8 @@ shlibs.import data.array.iterfree shell.retvar
 # not a pattern.
 __data_list_position() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    shlibs.isvarname "$2" || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    is.varname "$2" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     data.array.iter "$2" __data_list_position_c || return $?
     while data.array.next __data_list_position_c __data_list_position_i __data_list_position_v; do
         if [ "$__data_list_position_v" = "$1" ]; then

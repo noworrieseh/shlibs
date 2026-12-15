@@ -11,7 +11,7 @@ shlibs.base
 # is not a number (a | or a space in an element included) and making more than WIDTH characters
 # for a number outside 0-255.
 __data_bytes_valid_fmt() {
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     local IFS='|' __dbv_l
     local -i __dbv_n
     __data_bytes_valid_out=

@@ -6,7 +6,7 @@ shlibs.import shell.retvar
 # shlibs script recorded it), e.g. 5.3.15(1)-release or 5.9.  Status 0; 1 when it is not known; 2 for a
 # bad OUTVAR.
 __shell_version() {
-    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    [ -z "$1" ] || is.varname "$1" || return 2
     if [ -z "${SHLIBS_SHELL_VERSION:-}" ]; then
         [ -z "$1" ] || shell.retvar "$1" ""
         return 1

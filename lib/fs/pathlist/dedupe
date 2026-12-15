@@ -10,7 +10,7 @@
 #
 # Seen entries are kept in ":k1:k2:", so each entry costs one case test.
 __fs_pathlist_dedupe() {
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     eval "__pld_in=\${$1-}"
     if [ -z "$__pld_in" ]; then unset __pld_in; return 1; fi
     __pld_in=$__pld_in:

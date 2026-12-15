@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar is.varname
 shlibs.import ext.tool.ps.avail ext.tool.ps.ppids setting.define
 shlibs.import ext.tool.procfs.avail ext.tool.procfs.ppids
 
@@ -24,7 +24,7 @@ __ext_proc_children() {
     if [ "${1-}" = -r ]; then __epch_r=1; shift; fi
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     case $1 in ''|*[!0123456789]*) return 2 ;; esac
-    [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
+    [ -z "${2:-}" ] || is.varname "$2" || return 2
     ext.order "${SHLIBS_CFG_ext_proc_children-}" 'ps procfs' __epch_tools || return 2
     __ext_try ppids "$__epch_tools" __epch_l
     __epch_rc=$?

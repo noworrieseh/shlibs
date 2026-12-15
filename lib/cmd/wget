@@ -170,7 +170,7 @@ __cmd_wget_check_header() {
     esac
 }
 # -T and --max-time: the seconds net.http.requests takes (digits and one point), which is what its
-# time limits are made from (validate.unumber would also let 1e3 and +5 through, to fail later)
+# time limits are made from (is.unumber would also let 1e3 and +5 through, to fail later)
 __cmd_wget_check_seconds() {
     __net_tcp_secs_to_ms "$1" || __cmd_wget_bad "$2" "expected a non-negative number: $1"
 }

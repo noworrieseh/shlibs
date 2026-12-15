@@ -15,7 +15,7 @@ __env_names() {
     fi
     emulate -L zsh
     if (( $# )); then
-        shlibs.isvarname "$1" || return 2
+        is.varname "$1" || return 2
     fi
     data.array.local __enm_n
     __enm_n=( ${(ko)parameters[(R)*export*]} )

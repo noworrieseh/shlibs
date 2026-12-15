@@ -22,7 +22,7 @@ shlibs.import crypto.x509._common data.map.ismap
 # One file for every shell: the work is in _common.
 __crypto_x509_verify_chain() {
     [ $# -eq 3 ] || [ $# -eq 4 ] || return 2
-    shlibs.isvarname "$3" || return 2
+    is.varname "$3" || return 2
     [ $# -eq 3 ] || data.map.ismap "$4" || return 2
     __crypto_x509_verify_chain_impl "$@"
 }

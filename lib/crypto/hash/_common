@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 __crypto_hash_copy_in() {
-    shlibs.isvarname "$1" || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$1" || return 2
+    is.varname "$2" || return 2
     local __ci_n __ci_i __ci_v __ci_s=
     eval "__ci_n=\${${1}__a_n:-}"
     if [ -n "$__ci_n" ]; then

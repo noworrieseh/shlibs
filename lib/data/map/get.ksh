@@ -7,7 +7,7 @@ shlibs.import data.map.ismap
 __data_map_get() {
     data.map.ismap "$1" || return 2
     if [[ -n $3 ]]; then
-        shlibs.isvarname "$3" || return 2
+        is.varname "$3" || return 2
         eval "$3=\${$1[\$2]}"
     else
         eval "printf '%s\n' \"\${$1[\$2]}\""

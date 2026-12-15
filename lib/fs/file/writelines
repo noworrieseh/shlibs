@@ -11,7 +11,7 @@ shlibs.import data.array.join
 # Status 0; 1 when FILE cannot be written; 2 for wrong arguments or a bad ARRAY name.
 __fs_file_writelines() {
     [ $# -eq 2 ] && [ -n "$1" ] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     __fs_file_writable "$1" || return 1
     data.array.length "$2" __fwl_n
     if [ "$__fwl_n" = 0 ]; then

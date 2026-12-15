@@ -7,7 +7,7 @@ shlibs.import m._dec shell.retvar
 # Status 0; 2 when X is not a number, N not a positive integer, for wrong arguments or a bad OUTVAR.
 __m_roundsig() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     local __mrs_s __mrs_d __mrs_e
     case $2 in ''|*[!0123456789]*|0*) return 2 ;; esac

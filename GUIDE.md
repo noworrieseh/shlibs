@@ -77,7 +77,7 @@ descriptor to its end, `fs.file.read`, `fs.file.size`, `fs.file.mktemp`, `regex.
 `cmd.*` freely.
 
 Prefer existing shlibs functions to re-implementing what they do, in scripts and in modules alike:
-`shell.retvar` to store a result rather than your own `printf -v` or `eval`, `shlibs.isvarname` to check a
+`shell.retvar` to store a result rather than your own `printf -v` or `eval`, `is.varname` to check a
 name rather than your own `case` pattern, `str.replaceall` rather than a replacement loop. Before writing
 a helper, look for one in `lib/` (each library's `DESIGN.md` lists its functions). If the function you
 need is missing or does not fit, add it to the library it belongs in, as a public function with its own
@@ -98,7 +98,7 @@ supported shells share. That means POSIX sh, plus `local`.
 | `[[ $s == *x* ]]`, `[[ $s =~ re ]]` | `case $s in *x*)`, `regex.match "$s" re` |
 | `${s,,}`, `${s^^}` | `str.lower "$s" v`, `str.upper "$s" v` |
 | `printf -v v ...`, `v=$(printf ...)` | `shlibs.printf v ...` |
-| `${!name}` | `eval "v=\$$name"` (after `shlibs.isvarname "$name"`) |
+| `${!name}` | `eval "v=\$$name"` (after `is.varname "$name"`) |
 | `<(cmd)` | a here-document, or a temporary file from `fs.file.mktemp` |
 | `for x in $str` (split on spaces) | `str.words`/`str.split` into an array; zsh does not split unquoted variables |
 
@@ -147,8 +147,8 @@ has the same name as yours, will meet.
 - **The output variable is the last argument, and optional.** `data.map.get M key value` stores the result in
   `value`; `data.map.get M key` prints it. Use the variable form in your own code: `v=$(fn)` starts a
   subshell (about 750 us), while an output variable costs a few microseconds.
-- **Check a variable name before assigning to it.** Use `shlibs.isvarname "$out" || return 2`, or
-  `[ -z "$out" ] || shlibs.isvarname "$out" || return 2` when it is optional. In zsh a bad name given
+- **Check a variable name before assigning to it.** Use `is.varname "$out" || return 2`, or
+  `[ -z "$out" ] || is.varname "$out" || return 2` when it is optional. In zsh a bad name given
   to `typeset` aborts the whole script.
 - **Store results with `shell.retvar "$out" "$value"`.** It assigns the output variable, or prints the
   value when there is none. Inside internal helpers, `eval "$out=\$value"` reaches a caller's local as
@@ -260,7 +260,7 @@ shell-specific code in your script.
 ## 7. Never run data as code
 
 - Never `eval` text that came from a caller: keys, values, file contents. `eval` only names you have
-  checked with `shlibs.isvarname`, and pass the data itself through variables:
+  checked with `is.varname`, and pass the data itself through variables:
   `eval "$out=\$value"`, not `eval "$out=$value"`.
 - Quote every expansion (`"$x"`), except inside `case` words and assignments.
 - Watch the shell-specific traps listed in `AGENTS.md` ("Cross-shell gotchas"). For example, zsh

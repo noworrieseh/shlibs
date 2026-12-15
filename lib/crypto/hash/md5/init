@@ -12,6 +12,6 @@
 # 0x10325476), in decimal as in the rest of lib/crypto.
 __crypto_hash_md5_init() {
     [ $# -eq 1 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     eval "$1='1732584193 4023233417 2562383102 271733878 0'"
 }

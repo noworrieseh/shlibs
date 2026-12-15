@@ -16,7 +16,7 @@ __m_add() {
         shell.retvar "$3" "$__m_r"
         return
     fi
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     local __mad_s1 __mad_d1 __mad_e1 __mad_s2 __mad_d2 __mad_e2 __mad_s __mad_d __mad_e
     __m_dec_parse "$1" __mad_s1 __mad_d1 __mad_e1 || return 2

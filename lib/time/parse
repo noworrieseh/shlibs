@@ -16,7 +16,7 @@ __time_parse_impl() {
     __tpp_f=$2
     __tpp_out=$3
     __tpp_utc=$4
-    [ -z "$__tpp_out" ] || shlibs.isvarname "$__tpp_out" || return 2
+    [ -z "$__tpp_out" ] || is.varname "$__tpp_out" || return 2
     __tpp_u=0
     [ "$__tpp_utc" != 1 ] || __tpp_u=1
     if [ "$__tpp_u" = 1 ]; then

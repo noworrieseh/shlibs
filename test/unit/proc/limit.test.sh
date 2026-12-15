@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 # import: proc.limit
-# import: str.isdigit
+# import: is.digit
 # import: proc.until
 . "$TEST_ROOT/test/unit/proc/_helpers.sh"
 
@@ -17,7 +17,7 @@ test_a_slow_command_is_killed_and_the_rest_give_their_status() {
 test_a_function_and_a_public_dotted_name() {
     _f() { return 5; }
     proc.limit 2 _f; _a=$?
-    proc.limit 2 str.isdigit 12; _b=$?
+    proc.limit 2 is.digit 12; _b=$?
     assert_eq '5 0' "$_a $_b"
 }
 

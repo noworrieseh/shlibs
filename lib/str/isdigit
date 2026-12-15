@@ -1,19 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+shlibs.import is.digit
 
-# str.isdigit STRING...   status 0 when every STRING is not empty and holds only the digits 0-9, 1 when any
-# is not, 2 when given no argument.  Several STRINGs cost one call, not one call each.  ASCII only: the
-# characters are spelled out because ranges such as [a-z] can match other characters outside the C locale.
-__str_isdigit() {
-    [ $# -ge 1 ] || return 2
-    case $1 in
-        ''|*[!0123456789]*) return 1 ;;
-    esac
-    while [ $# -gt 1 ]; do
-        shift
-        case $1 in
-            ''|*[!0123456789]*) return 1 ;;
-        esac
-    done
-    return 0
-}
+# str.isdigit STRING...   deprecated: use is.digit.
+__str_isdigit() { __is_digit "$@"; }

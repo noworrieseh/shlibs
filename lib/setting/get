@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import setting._common
-shlibs.import shlibs.isvarname
+shlibs.import is.varname
 shlibs.import shell.retvar
 
 # setting.get KEY [OUTVAR]   the current value of a setting (see setting.define), printed or in OUTVAR.
@@ -9,7 +9,7 @@ shlibs.import shell.retvar
 # 2 for a bad KEY or OUTVAR, or not one or two arguments.
 __setting_get() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "${2-}" ] || shlibs.isvarname "$2" || return 2
+    [ -z "${2-}" ] || is.varname "$2" || return 2
     local __setting_cfg_n __setting_get_v
     __setting_cfgname "$1" || return 2
     if ! __setting_cfgknown "$1"; then

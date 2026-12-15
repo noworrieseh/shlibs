@@ -10,7 +10,7 @@ shlibs.import ext.sys.cpus
 # the first call; the answer is cached in __sys_nproc_v, so CPU hotplug is not seen afterwards.
 # nproc(1) honours CPU affinity, getconf does not: in a CPU-limited Linux container the two differ.
 __sys_nproc() {
-    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    [ -z "$1" ] || is.varname "$1" || return 2
     if [ -z "$__sys_nproc_v" ]; then
         __sys_nproc_rc=0
         ext.sys.cpus __sys_nproc_v || { __sys_nproc_v=1; __sys_nproc_rc=1; }

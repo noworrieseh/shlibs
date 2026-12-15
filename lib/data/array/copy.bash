@@ -9,6 +9,6 @@ shlibs.import data.array.global
 __data_array_copy() {
     [ $# -eq 2 ] || return 2
     data.array.isarray "$1" || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     eval "data.array.global \"\$2\" \"\${$1[@]}\""
 }

@@ -1,0 +1,64 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+shlibs.import is.hex
+shlibs.import is.ipv4
+shlibs.import is.hexdigits
+
+# __is_ipv6_side SIDE TAIL_ALLOWED OUTVAR   count the 16-bit groups in one
+# side of a compressed IPv6 address.  An IPv4 tail counts as two groups and must
+# be the last field.  The group count goes to OUTVAR.
+__is_ipv6_side() {
+    [ $# -eq 3 ] || return 2
+    local __vis_rest=$1 __vis_tail=$2 __vis_out=$3 __vis_field __vis_count=0
+    [ -n "$__vis_rest" ] || { shell.retvar "$__vis_out" 0; return 0; }
+    while :; do
+        case $__vis_rest in
+            *:*) __vis_field=${__vis_rest%%:*}; __vis_rest=${__vis_rest#*:} ;;
+            *)   __vis_field=$__vis_rest; __vis_rest= ;;
+        esac
+        [ -n "$__vis_field" ] || return 1
+        case $__vis_field in
+            *.*)
+                [ "$__vis_tail" -eq 1 ] || return 1
+                [ -z "$__vis_rest" ] || return 1
+                is.ipv4 "$__vis_field" || return 1
+                __vis_count=$((__vis_count + 2))
+                ;;
+            *)
+                [ ${#__vis_field} -le 4 ] || return 1
+                is.hexdigits "$__vis_field" || return 1
+                __vis_count=$((__vis_count + 1))
+                ;;
+        esac
+        [ -z "$__vis_rest" ] && break
+    done
+    shell.retvar "$__vis_out" "$__vis_count"
+}
+
+# is.ipv6 IP   status 0 for a text IPv6 address (no zone identifier)
+__is_ipv6() {
+    [ $# -eq 1 ] || return 2
+    local __v6_s=$1 __v6_left= __v6_right= __v6_compressed=0
+    local __v6_lc=0 __v6_rc=0
+    [ -n "$__v6_s" ] || return 1
+    case $__v6_s in *[!0123456789abcdefABCDEF:.]*) return 1 ;; esac
+    case $__v6_s in
+        *::*)
+            __v6_compressed=1
+            __v6_left=${__v6_s%%::*}
+            __v6_right=${__v6_s#*::}
+            case $__v6_right in *::*) return 1 ;; esac
+            case $__v6_left in :*) return 1 ;; esac
+            case $__v6_right in :*) return 1 ;; esac
+            ;;
+    esac
+    if [ "$__v6_compressed" -eq 0 ]; then
+        __is_ipv6_side "$__v6_s" 1 __v6_lc || return 1
+        [ "$__v6_lc" -eq 8 ]
+        return $?
+    fi
+    __is_ipv6_side "$__v6_left" 0 __v6_lc || return 1
+    __is_ipv6_side "$__v6_right" 1 __v6_rc || return 1
+    [ $((__v6_lc + __v6_rc)) -le 7 ]
+}

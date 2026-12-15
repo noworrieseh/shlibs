@@ -7,7 +7,7 @@ shlibs.import shell.retvar
 # trust store of its own: this is what it trusts when no CA bundle is given (cmd.curl passes
 # $CURL_CA_BUNDLE first, as curl does).  Status 1 when there is none, 2 for a bad VAR.
 __net_tls_cabundle() {
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     __ntls_cb_v=$1
     shift
     for __ntls_cb_f in "$@" "${SSL_CERT_FILE:-}" /etc/ssl/cert.pem /etc/ssl/certs/ca-certificates.crt \

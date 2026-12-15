@@ -9,7 +9,7 @@ shlibs.import m.fix._conv shell.retvar
 # is not an integer, wrong arguments or a bad OUTVAR.  OUTVAR is emptied unless the status is 0.
 __m_fix_from() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     local __mfr_b __mfr_s __mfr_xs __mfr_xd __mfr_lo __mfr_hi __mfr_c __mfr_r __mfr_m __mfr_q
     __m_fix_type "$1" __mfr_b __mfr_s || return 2

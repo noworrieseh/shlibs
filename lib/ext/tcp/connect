@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.isvarname setting.define
+shlibs.import ext.try ext.order is.varname setting.define
 shlibs.import ext.tool.nc.avail ext.tool.ncat.avail ext.tool.socat.avail
 shlibs.import ext.tool.nc.connect ext.tool.ncat.connect ext.tool.socat.connect
 
@@ -35,7 +35,7 @@ __ext_tcp_connect() {
     shift $((OPTIND - 1))
     OPTIND=$__etc_oi
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "${3:-}" ] || shlibs.isvarname "$3" || return 2
+    [ -z "${3:-}" ] || is.varname "$3" || return 2
     if [ -n "$__etc_h" ]; then
         ext.order "$SHLIBS_CFG_ext_tcp_connect_h" __etc_x || return 2
     else

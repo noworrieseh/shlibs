@@ -14,7 +14,7 @@ __net_http_proxy_pick() {
     local __nhpp_a=0 __nhpp_p __nhpp_np __nhpp_e __nhpp_env=0
     [ "${1-}" != -a ] || { __nhpp_a=1; shift; }
     [ $# -eq 5 ] || return 2
-    shlibs.isvarname "$5" || return 2
+    is.varname "$5" || return 2
     __nhpp_p=$3
     if [ -z "$__nhpp_p" ] && [ "$4" = 1 ]; then
         __nhpp_env=1

@@ -20,7 +20,7 @@ shlibs.import shell.retvar
 # Portable default (`sh`, emulated arrays NAME__a_n, NAME__a_0 ...): see data.array.iter for the cursor.
 __data_array_next() {
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$1" "$2" "$3" || return 2
+    is.varname "$1" "$2" "$3" || return 2
     [ "$1" != "$2" ] && [ "$1" != "$3" ] || return 2     # a result would replace the cursor
     local __dan_s __dan_a __dan_i __dan_n __dan_v
     eval "__dan_s=\${$1-}"

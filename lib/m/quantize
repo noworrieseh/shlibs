@@ -11,7 +11,7 @@ shlibs.import m.round
 # PLACES not an integer, MODE unknown, for wrong arguments or a bad OUTVAR.  OUTVAR emptied unless 0.
 __m_quantize() {
     [ $# -ge 3 ] && [ $# -le 4 ] || return 2
-    [ -z "$4" ] || shlibs.isvarname "$4" || return 2
+    [ -z "$4" ] || is.varname "$4" || return 2
     __m_dec_clear "$4"
     case $3 in half_even|half_up|half_down|up|down|floor|ceil) ;; *) return 2 ;; esac
     __m_dec_quantize "$1" "$2" "$3" "$4"

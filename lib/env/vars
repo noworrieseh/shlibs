@@ -26,7 +26,7 @@ __env_vars() {
     local __env_vars_map=${1-} __env_vars_n __env_vars_v __env_vars_it
     local __env_vars_i __env_vars_rc=0
     if [ $# -eq 1 ]; then
-        shlibs.isvarname "$__env_vars_map" || return 2
+        is.varname "$__env_vars_map" || return 2
         if ! data.map.ismap "$__env_vars_map"; then
             data.map.global "$__env_vars_map" || return 2
         fi

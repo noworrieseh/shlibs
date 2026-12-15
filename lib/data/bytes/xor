@@ -10,7 +10,7 @@ shlibs.import data.bytes.valid data.array.global str.words
 __data_bytes_xor() {
     data.array.isarray "$3" || return 2
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$3" || return 2
+    is.varname "$3" || return 2
     data.bytes.valid "$1" __data_bytes_xor_a || return 2
     data.bytes.valid "$2" __data_bytes_xor_b || return 2
     __data_bytes_xor_out=$3

@@ -10,7 +10,7 @@ __net_http_url_pairs() {
     local __nhup_e=0 __nhup_it __nhup_k __nhup_v __nhup_out= __nhup_rc
     [ "${1-}" != -e ] || { __nhup_e=1; shift; }
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$3" || return 2
+    is.varname "$3" || return 2
     if data.map.ismap "$1"; then
         data.map.iter "$1" __nhup_it || return 2
         while :; do

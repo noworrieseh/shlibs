@@ -450,7 +450,7 @@ Costs: od 3.1, hexdump 3.4, xxd -p 3.0 (hex; the conversion loop makes it lose, 
 - **Every tool order is a setting.**  Its default is the measured order in the section above and changes with
   the measurements; a caller can still pin or reorder tools.  The `now_sec`, `now_millis` and `now_micro`
   settings put perl before python3 by default for that reason (it was python3 first).
-- **Values are checked before they are returned** (`str.isdigit` and the like), so an error message or banner a
+- **Values are checked before they are returned** (`is.digit` and the like), so an error message or banner a
   tool prints on stdout is never passed on as a time.
 - **`epoch` is local time only.**  perl's `%s` in UTC mode is unreliable (a struct tm round trip), so there is no `-u`.
 - **`parse` owns its syntax.**  Passing a caller's `FORMAT` straight to a tool was a perl API, not a

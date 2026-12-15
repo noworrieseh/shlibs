@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname ext.fs.size ext.fs.mtime ext.fs.atime ext.fs.ctime ext.fs.mode ext.fs.uid ext.fs.gid ext.fs.nlink ext.fs.file_info
+shlibs.import is.varname ext.fs.size ext.fs.mtime ext.fs.atime ext.fs.ctime ext.fs.mode ext.fs.uid ext.fs.gid ext.fs.nlink ext.fs.file_info
 
 # fs.file.statfield FIELD FILE [OUTVAR]
 #
@@ -13,7 +13,7 @@ shlibs.import shlibs.isvarname ext.fs.size ext.fs.mtime ext.fs.atime ext.fs.ctim
 # Default (bash, sh): one stat process through one of the ext.fs field functions.  zsh: zstat, no
 # process (statfield.zsh).  Temporaries start with __fsf_ and are unset before the result is stored.
 __fs_file_statfield() {
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     if [ -z "$2" ] || { [ ! -e "$2" ] && [ ! -L "$2" ]; }; then return 1; fi
     case $1 in
         size)  ext.fs.size "$2" "$3" ;;

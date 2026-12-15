@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shell.retvar
+shlibs.import is.varname shell.retvar
 
 # ext.tool.gnustat.file_info [-L] FILE OUTVAR   OUTVAR gets every field of FILE from one GNU stat process, as one line
 # of sixteen words: type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks
@@ -16,7 +16,7 @@ __ext_tool_gnustat_file_info() {
         shift
     fi
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || is.varname "$2" || return 2
     ext.tool.gnustat.avail || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
     __egl_o=$(command stat $__egl_l -c '%f %s %X %Y %Z %W %u %g %U %G %h %i %d %o %b' -- "$1" 2>/dev/null) || __egl_o=
     [ -n "$__egl_o" ] || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 3; }

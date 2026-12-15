@@ -16,6 +16,6 @@ __json_lasterror() {
         printf '%s\n' "$__json_err"
         return 0
     fi
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     eval "$1=\$__json_err"
 }

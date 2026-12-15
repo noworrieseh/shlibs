@@ -12,6 +12,6 @@ __shlibs_printf() {
         printf -- "${@:2}"
         return
     fi
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     printf -v "$1" -- "${@:2}"
 }

@@ -8,6 +8,6 @@ shlibs.import data.array.isarray
 # Returns 2 for a bad ARRAYVAR name.
 __str_words() {
     data.array.isarray "$2" || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     IFS=$' \t\n' read -r -d '' -a "$2" <<< "$1" || :
 }

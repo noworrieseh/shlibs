@@ -15,7 +15,7 @@ if (( BASH_VERSINFO[0] >= 5 )); then
         (( $# > 0 )) || return 2
         local __ami_f __ami_n __ami_r=0
         for __ami_n in "$@"; do
-            shlibs.isvarname "$__ami_n" || return 2
+            is.varname "$__ami_n" || return 2
             eval "__ami_f=\${$__ami_n@a}"
             [[ $__ami_f == *A* ]] || __ami_r=1
         done
@@ -26,7 +26,7 @@ elif (( BASH_VERSINFO[1] >= 4 )); then
         (( $# > 0 )) || return 2
         local __ami_f __ami_n __ami_r=0
         for __ami_n in "$@"; do
-            shlibs.isvarname "$__ami_n" || return 2
+            is.varname "$__ami_n" || return 2
             eval "__ami_f=\${$__ami_n@a}"
             # trust @a only when it shows the flag: an empty array can lose its flags there
             [[ $__ami_f == *A* ]] && continue
@@ -41,7 +41,7 @@ else
         (( $# > 0 )) || return 2
         local __ami_f __ami_n __ami_r=0
         for __ami_n in "$@"; do
-            shlibs.isvarname "$__ami_n" || return 2
+            is.varname "$__ami_n" || return 2
             __ami_f=$(declare -p "$__ami_n" 2>/dev/null) || { __ami_r=1; continue; }
             __ami_f=${__ami_f#declare -}
             [[ ${__ami_f%% *} == *A* ]] || __ami_r=1

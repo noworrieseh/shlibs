@@ -8,7 +8,7 @@ shlibs.import data.array.isarray
 __data_bytes_fromstr() {
     data.array.isarray "$2" || return 2
     [[ $# -eq 2 ]] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     setopt localoptions noksharrays
     local LC_ALL=C IFS=$' \t\n' __dbfs_s
     local -a __dbfs_c

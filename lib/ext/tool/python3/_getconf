@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shell.retvar
+shlibs.import is.varname shell.retvar
 
 # ext.tool.python3.FIELD OUTVAR   OUTVAR gets the number os.sysconf gives for the NAME the public alias
 # supplies (ext.tool.python3.long_bit), the same answer as `getconf NAME` for a sysconf variable.
@@ -11,7 +11,7 @@ shlibs.import shlibs.isvarname shell.retvar
 # Status 0; 1 when python3 is missing or cannot answer (OUTVAR cleared); 2 for a wrong argument count.
 __ext_tool_python3_getconf() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || is.varname "$2" || return 2
     local __epg_v
     command -v python3 >/dev/null 2>&1 || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
     __epg_v=$(command python3 -I -c 'import os, sys

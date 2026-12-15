@@ -10,7 +10,7 @@ __fs_file_glob() {
     data.array.isarray "$2" || return 2
     emulate -L zsh
     [[ -n "$1" ]] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     data.array.local __fgl_m
     __fgl_m=( ${~1}(N) )
     data.array.clear "$2"

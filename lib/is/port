@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+shlibs.import is.inrange
+
+# is.port PORT   decimal 0-65535 without leading zeros
+__is_port() {
+    [ $# -eq 1 ] || return 2
+    is.inrange "$1" 0 65535
+}

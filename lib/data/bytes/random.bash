@@ -10,7 +10,7 @@ __data_bytes_random() {
     data.array.isarray "$2" || return 2
     [[ $# -eq 2 ]] || return 2
     case $1 in ''|*[!0123456789]*) return 2 ;; esac
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     local __data_bytes_random_lc=${LC_ALL-} LC_ALL=C __data_bytes_random_n=$((10#$1)) __data_bytes_random_c
     local -a __dbrn_o=()
     if (( __data_bytes_random_n > 0 )); then

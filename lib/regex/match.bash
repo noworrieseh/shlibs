@@ -9,7 +9,7 @@ __regex_match() {
     local __rxm_i=0 __rxm_re __rxm_rc __rxm_nc=0
     if [[ $1 == -i ]]; then __rxm_i=1; shift; fi
     (( $# >= 2 && $# <= 3 )) || return 2
-    [[ -z $3 ]] || shlibs.isvarname "$3" || return 2
+    [[ -z $3 ]] || is.varname "$3" || return 2
     __rxm_re=$2
     if (( __rxm_i )); then
         shopt -q nocasematch && __rxm_nc=1

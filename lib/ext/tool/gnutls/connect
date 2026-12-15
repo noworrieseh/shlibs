@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shell.retvar ext.tool.gnutls.args
+shlibs.import is.varname shell.retvar ext.tool.gnutls.args
 
 # ext.tool.gnutls.connect OUTVAR [-k] [-C CAFILE] [-x PROXY] [-s SESSFILE] HOST PORT   OUTVAR gets the command
 # that opens a kept TLS connection to HOST:PORT, as words each in single quotes (`eval "set -- $OUTVAR"`
@@ -13,7 +13,7 @@ shlibs.import shlibs.isvarname shell.retvar ext.tool.gnutls.args
 __ext_tool_gnutls_connect() {
     local __egc_v __egc_rc __egc_a __egc_c
     [ $# -ge 3 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     __egc_v=$1
     shift
     __ext_tool_gnutls_args "$@"

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shell.retvar shlibs.isvarname setting.define
+shlibs.import ext.try ext.order shell.retvar is.varname setting.define
 shlibs.import ext.tool.gnustat ext.tool.bsdstat ext.tool.perl ext.tool.python3
 
 # One file fact per question, each with its own tool order.  The default is the same for every fact: the
@@ -23,7 +23,7 @@ setting.define ext.fs.nlink 'gnustat bsdstat perl python3' 'the provider order f
 __ext_fs_stat_field() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     [ -n "$2" ] || return 2
-    [ $# -eq 2 ] || [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ $# -eq 2 ] || [ -z "$3" ] || is.varname "$3" || return 2
     local __efs_o= __efs_order= __efs_q=$1 __efs_rc __efs_tools=
     case $1 in
         size)  __efs_tools=$SHLIBS_CFG_ext_fs_size ;;

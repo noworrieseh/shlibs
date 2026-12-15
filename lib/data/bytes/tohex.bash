@@ -8,7 +8,7 @@ shlibs.import data.bytes._common
 __data_bytes_tohex() {
     __data_bytes_valid_fmt "$1" '%02x' 2 || return 2
     if [[ -n ${2-} ]]; then
-        shlibs.isvarname "$2" || return 2
+        is.varname "$2" || return 2
         printf -v "$2" '%s' "$__data_bytes_valid_out"
     else
         printf '%s\n' "$__data_bytes_valid_out"

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shell.option.disable shell.option.done
+shlibs.import is.digit shell.option.disable shell.option.done
 
 # io.fd.closefrom FD   close every descriptor from FD up that this shell has open, as closefrom(2) does.
 # For a subshell that is about to exec a program that outlives the call (a connection's helper, a
@@ -18,7 +18,7 @@ shlibs.import str.isdigit shell.option.disable shell.option.done
 # `>&-` (and the only ones io.fd.open.sh hands out); dash keeps its own above 9, close-on-exec.
 # closefrom.bash closes any number; closefrom.zsh names those above 9 with exec {var}>&-.
 __io_fd_closefrom() {
-    [ $# -eq 1 ] && str.isdigit "$1" && [ "$1" -ge 3 ] || return 2
+    [ $# -eq 1 ] && is.digit "$1" && [ "$1" -ge 3 ] || return 2
     local __io_fd_f __io_fd_n
     shell.option.disable noglob
     for __io_fd_f in /dev/fd/*; do

@@ -8,7 +8,7 @@ shlibs.import data.array.append
 # data.list.list DST [VALUE...]   make DST (must exist, replaced) hold VALUEs in order.
 __data_list_list() {
     data.array.isarray "$1" || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     __data_list_list_dst=$1
     shift
     data.array.clear "$__data_list_list_dst" || return $?

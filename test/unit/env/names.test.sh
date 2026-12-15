@@ -46,7 +46,7 @@ test_printed_names_are_the_array_names() {
 test_every_printed_line_is_a_name() {
     local line bad=
     while IFS= read -r line; do
-        shlibs.isvarname "$line" || bad="$bad [$line]"
+        is.varname "$line" || bad="$bad [$line]"
     done <<EOF
 $(env.names)
 EOF

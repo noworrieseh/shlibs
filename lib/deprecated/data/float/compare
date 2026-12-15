@@ -4,7 +4,7 @@ shlibs.import data.float._common
 
 __data_float_compare() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     local __dfq_s1 __dfq_d1 __dfq_e1 __dfq_s2 __dfq_d2 __dfq_e2
     local __dfq_m __dfq_a __dfq_b __dfq_cmp __dfq_r
     __data_float_parts "$1" __dfq_s1 __dfq_d1 __dfq_e1 || return 2

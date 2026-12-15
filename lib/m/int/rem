@@ -16,7 +16,7 @@ __m_int_rem() {
         *)
             if [ ${#1} -le $__M_D ] && [ ${#2} -le $__M_D ]; then
                 if [ "$2" -eq 0 ]; then
-                    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+                    [ -z "$3" ] || is.varname "$3" || return 2
                     __m_dec_clear "$3"; return 1
                 fi
                 __m_r=$(($1 % $2))
@@ -25,7 +25,7 @@ __m_int_rem() {
             fi
             ;;
     esac
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     local __mir_s1 __mir_d1 __mir_s2 __mir_d2 __mir_q __mir_r __mir_s=
     __m_int_parse "$1" __mir_s1 __mir_d1 || return $?

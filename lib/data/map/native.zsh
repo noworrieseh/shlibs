@@ -8,7 +8,7 @@ shlibs.import data.map.ismap
 __data_map_native() {
     [ $# -eq 2 ] || return 2
     data.map.ismap "$1" || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     [[ ${(tP)2} == association* ]] || return 2
     [ "$1" != "$2" ] || return 0
     setopt localoptions noksharrays

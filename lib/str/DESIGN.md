@@ -7,7 +7,7 @@
 Functions that produce a string take an optional last argument, OUTVAR: the result is stored there,
 or printed with a newline when OUTVAR is left out (see "Return values" in AGENTS.md). Use OUTVAR on hot
 paths: `$(...)` costs a subshell (about 750 us in bash) and drops trailing newlines, while OUTVAR costs a
-few microseconds and keeps the value exactly. Tests (`str.eq`, `str.isint`, ...) only set their status.
+few microseconds and keeps the value exactly. Tests (`str.eq`, `is.int`, ...) only set their status.
 The file with no extension works in every POSIX shell; `.bash` and `.zsh` exist only where the
 shell can do it faster or needs other syntax. When two variants exist they must behave identically.
 
@@ -15,7 +15,7 @@ Conventions for every function:
 
 - **Status:** 0 success or true; 1 false, not found or no match (an OUTVAR is then set to the empty
   string, unless the table says otherwise); 2 usage error: wrong number of arguments, a bad OUTVAR or
-  array name (checked with `shlibs.isvarname`), or a number that is not an integer.
+  array name (checked with `is.varname`), or a number that is not an integer.
 - **Literal or pattern:** a SUB, PREFIX, SUFFIX or DELIM is literal text. A PAT is a glob pattern (bash
   `case` syntax: `*`, `?`, `[...]`); pass it through `str.escape` to match text literally. A REGEX is a
   POSIX extended regular expression.
@@ -25,7 +25,7 @@ Conventions for every function:
   `str.urldecode` work on bytes by design. The
   character-class tests and `str.quote` are ASCII only, with the letters spelled out, because ranges such
   as `[a-z]` can match other characters outside the C locale.
-- **Numbers** are read with `str.isint`, so `08` is eight (not a bad octal number) and `+3` is three.
+- **Numbers** are read with `is.int`, so `08` is eight (not a bad octal number) and `+3` is three.
 - **Arrays** made by `str.split`, `str.lines`, `str.words` and `str.rematch` are `data.array.*` arrays (see
   lib/data/array/DESIGN.md), replaced each time. The bash and zsh variants put results into them with
   `data.array.*` too; `words.zsh` splits into a work array and copies it with `data.array.fill`, and
@@ -44,13 +44,13 @@ Conventions for every function:
 | `str.istartswith S PREFIX`, `str.iendswith S SUFFIX` | the same, ignoring case; on `str.sub` + `str.ieq` (ASCII text needs no process) | default |
 | `str.match S PAT` | the whole of S matches the glob PAT | default; `.zsh` (`${~2}`) |
 | `str.isempty S` | S is empty; status 2 for no argument, so an unquoted empty variable is caught | default |
-| `str.isint S [OUTVAR]` | an optional `+` or `-` and digits; OUTVAR gets the value without sign or leading zeros (`-007` gives `-7`) | default |
-| `str.isdigit S...` | every S is not empty and only digits (`0-9`); several S cost one call; status 2 for no argument | default |
-| `str.isalpha`, `str.isalnum`, `str.isspace S` | not empty, and only letters / letters and digits / white space (`[:space:]`) | default |
-| `str.ishex S` | not empty, and only `0-9a-fA-F`; no `0x` prefix and no even-length rule (`validate.hex` adds both) | default |
+| `is.int S [OUTVAR]` | an optional `+` or `-` and digits; OUTVAR gets the value without sign or leading zeros (`-007` gives `-7`) | default |
+| `is.digit S...` | every S is not empty and only digits (`0-9`); several S cost one call; status 2 for no argument | default |
+| `is.alpha`, `is.alnum`, `str.isspace S` | not empty, and only letters / letters and digits / white space (`[:space:]`) | default |
+| `is.hexdigits S` | not empty, and only `0-9a-fA-F`; no `0x` prefix and no even-length rule (`is.hex` adds both) | default |
 | `str.isupper S`, `str.islower S` | Python's rule: at least one letter of that case and none of the other (`ABC-1` is upper, `123` is neither) | default |
 
-All tests return 2 unless given exactly the arguments shown (`str.isdigit` takes one or more).
+All tests return 2 unless given exactly the arguments shown (`is.digit` takes one or more).
 
 ### Inspecting
 
@@ -78,7 +78,7 @@ All tests return 2 unless given exactly the arguments shown (`str.isdigit` takes
 | `str.lstrip S PAT [OUTVAR]`, `str.rstrip S PAT [OUTVAR]` | remove the longest match of PAT at the start (`${1##$2}`) or end (`${1%%$2}`) | default; `.zsh` (`${~2}`) |
 | `str.strip S PAT [OUTVAR]` | remove the first match of PAT (leftmost, longest there) | default only: `str.replace` with an empty replacement (see Decisions) |
 | `str.stripall S PAT [OUTVAR]` | remove every match (leftmost-longest, non-overlapping) | default: `str.replaceall` with an empty replacement; `.bash` (`${1//$2}`), `.zsh` |
-| `str.stripzeros S [OUTVAR]` | remove leading `0`s only: `007` becomes `7`, `000` and the empty string become empty. Numeric parsers repeat this cut inline; `str.isint` also handles a sign and supplies `0` for an all-zero result | default |
+| `str.stripzeros S [OUTVAR]` | remove leading `0`s only: `007` becomes `7`, `000` and the empty string become empty. Numeric parsers repeat this cut inline; `is.int` also handles a sign and supplies `0` for an all-zero result | default |
 | `str.trimquotes S [OUTVAR]` | remove every `'` and `"` | default; `.bash` (`.zsh` sources it) |
 | `str.replace VAR PAT REP` | the first match of PAT in `$VAR` becomes the literal REP, stored back in VAR; status 1 no match (an empty PAT never matches), 2 bad VAR or argument count | default `${s%%PAT*}` and `${s##PAT}`; `.zsh` (`${~2}`) |
 | `str.replaceall VAR PAT REP` | every match, left to right, longest at each position, non-overlapping; REP is not searched again; an empty match (PAT `*`) moves on one character | as `replace` |
@@ -91,7 +91,7 @@ All tests return 2 unless given exactly the arguments shown (`str.isdigit` takes
 |---|---|---|
 | `str.chr N [OUTVAR]` | the byte with value N, 1 to 255 (0 cannot be held in a variable) | one file: an octal escape through `shlibs.printf` |
 | `str.repeat S COUNT [OUTVAR]` | S repeated COUNT (0 or more) times, built by doubling | default |
-| `str.append NAME S` | S added to the end of the variable NAME (unset counts as empty), in place like `str.replace`; prints nothing; status 2 for a bad NAME or not exactly two arguments, NAME unchanged. S is never evaluated, split or matched. It has no locals, so NAME may be any variable, even a reserved `__str_*` one or a local of the caller | default: `eval "NAME=${NAME-}$2"` after `shlibs.isvarname`; `.bash` (`.zsh` sources it) `eval "NAME+=$2"`, which does not copy the current value first: 20000 appends of 10 bytes took 3.2 s in the default, 0.2 s with `+=` (bash and zsh). A `declare -i` variable is not supported |
+| `str.append NAME S` | S added to the end of the variable NAME (unset counts as empty), in place like `str.replace`; prints nothing; status 2 for a bad NAME or not exactly two arguments, NAME unchanged. S is never evaluated, split or matched. It has no locals, so NAME may be any variable, even a reserved `__str_*` one or a local of the caller | default: `eval "NAME=${NAME-}$2"` after `is.varname`; `.bash` (`.zsh` sources it) `eval "NAME+=$2"`, which does not copy the current value first: 20000 appends of 10 bytes took 3.2 s in the default, 0.2 s with `+=` (bash and zsh). A `declare -i` variable is not supported |
 | `str.lpad`, `str.rpad`, `str.center S WIDTH CHAR [OUTVAR]` | pad with CHAR (one character; empty means a space) to WIDTH characters; `center` puts an odd remainder on the right; a longer S is unchanged | default, uses `str.repeat` |
 | `str.truncate S WIDTH SUFFIX [OUTVAR]` | S cut to WIDTH characters, SUFFIX (`...` or empty) taking the last ones; status 2 if SUFFIX is longer than WIDTH and S must be cut | default, uses `str.sub` |
 | `str.reverse S [OUTVAR]` | characters in reverse order | default (a loop); `.zsh` (`${(j::)${(@Oa)${(@s::)1}}}`) |
@@ -166,7 +166,7 @@ The `sed` versions treat S line by line (`^` and `$` match at each line), and S 
 - **No global state.** Every function keeps its working values in `local`s prefixed with its own
   name (`__str_center_w`, `__sst_q` in `__str_sub_take`), and helpers hand results back through a
   variable their caller names (`__str_sub_take STRING START LEN OUTVAR`, `__str_urldecode_lit TEXT
-  FMTVAR`, `__str_urlencode_hex CHAR OUTVAR`). Other modules use the public names: `str.isint S VAR`
+  FMTVAR`, `__str_urlencode_hex CHAR OUTVAR`). Other modules use the public names: `is.int S VAR`
   and `str.repeat S N VAR` replace the old `__str_isint_n`/`__str_isint_d` and `__str_repeat_b`/
   `__str_repeat_out` pairs, which passed results through globals. A caller may name any variable but
   the reserved `__str_*` ones. The only module-level values are constants (`__str_wrap_nl`, the sed

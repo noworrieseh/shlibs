@@ -9,7 +9,7 @@ shlibs.import data.array.length data.array.get data.array.set m.fix._fix
 # Every shell: element by element through data.array.
 __m_fix_wordfix() {
     [ $# -eq 1 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     local __mfx_n __mfx_i=0 __mfx_e
     data.array.length "$1" __mfx_n || return 2
     while [ "$__mfx_i" -lt "$__mfx_n" ]; do

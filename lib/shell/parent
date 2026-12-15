@@ -17,7 +17,7 @@ __shell_parent() {
     [ -n "${_shell_parent_shell}" ] || return 1
 
     if [ -n "$1" ]; then
-        shlibs.isvarname "$1" || return 2
+        is.varname "$1" || return 2
         eval "$1=\"\${_shell_parent_shell}\""
     else
         printf '%s\n' "${_shell_parent_shell}"

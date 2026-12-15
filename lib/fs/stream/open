@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import fs.file.size fs.path.realpath str.isdigit shell.retvar
+shlibs.import fs.file.size fs.path.realpath is.digit shell.retvar
 
 # fs.stream.open HANDLEVAR FILE   open FILE for reading in chunks (fs.stream.read), its handle in HANDLEVAR.
 # FILE must be a readable regular file (a symlink to one is followed).  The handle is text, "OFFSET SIZE PATH":
@@ -15,12 +15,12 @@ shlibs.import fs.file.size fs.path.realpath str.isdigit shell.retvar
 # itself, not its target.  One stat for the size (none in zsh).
 __fs_stream_open() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     local __fso_p __fso_n
     shell.retvar "$1" ''
     [ -n "$2" ] && [ -f "$2" ] && [ -r "$2" ] || return 1
     fs.path.realpath "$2" __fso_p || return 1
     fs.file.size "$__fso_p" __fso_n || return 1
-    str.isdigit "$__fso_n" || return 1
+    is.digit "$__fso_n" || return 1
     shell.retvar "$1" "0 $__fso_n $__fso_p"
 }

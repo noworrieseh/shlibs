@@ -9,7 +9,7 @@ shlibs.import m._dec shell.retvar
 # Every shell: m._dec on the parsed (sign, digits, exponent) of each argument.
 __m_div() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     local __mdv_s1 __mdv_d1 __mdv_e1 __mdv_s2 __mdv_d2 __mdv_e2 __mdv_s __mdv_d __mdv_e __mdv_n
     __m_dec_parse "$1" __mdv_s1 __mdv_d1 __mdv_e1 || return 2

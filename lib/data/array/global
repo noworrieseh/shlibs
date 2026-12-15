@@ -16,7 +16,7 @@ shlibs.import data.array.fill
 # cannot see a variable that is declared but has no value).
 __data_array_global() {
     [ $# -ge 1 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     local __ard_x
     eval "__ard_x=\${$1+x}\${${1}__a_n+x}"
     [ -z "$__ard_x" ] || return 1

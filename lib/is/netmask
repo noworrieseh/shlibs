@@ -1,0 +1,18 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+shlibs.import is.ipv4
+
+
+# __is_netmask MASK   dotted-quad netmask with contiguous leading ones
+__is_netmask() {
+    [ $# -eq 1 ] || return 2
+    local __vm_a __vm_b __vm_c __vm_d __vm_r __vm_m __vm_inv
+    is.ipv4 "$1" || return 1
+    __vm_a=${1%%.*}; __vm_r=${1#*.}
+    __vm_b=${__vm_r%%.*}; __vm_r=${__vm_r#*.}
+    __vm_c=${__vm_r%%.*}; __vm_d=${__vm_r#*.}
+    __vm_m=$((__vm_a * 16777216 + __vm_b * 65536 + __vm_c * 256 + __vm_d))
+    __vm_inv=$((4294967295 - __vm_m))
+    [ $((__vm_inv & (__vm_inv + 1))) -eq 0 ]
+}

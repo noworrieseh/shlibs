@@ -15,7 +15,7 @@ __net_ip_h0=0 __net_ip_h1=1 __net_ip_h2=2 __net_ip_h3=3 __net_ip_h4=4 __net_ip_h
 __net_ip_h8=8 __net_ip_h9=9 __net_ip_h10=a __net_ip_h11=b __net_ip_h12=c __net_ip_h13=d __net_ip_h14=e __net_ip_h15=f
 __net_ip_tohex() {
     [ $# -eq 1 ] || [ $# -eq 2 ] || return 2
-    [ -z "${2-}" ] || shlibs.isvarname "$2" || return 2
+    [ -z "${2-}" ] || is.varname "$2" || return 2
     local __nit_a=$1 __nit_h __nit_l __nit_r __nit_x __nit_n __nit_m
     case $__nit_a in
         *:*)

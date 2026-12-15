@@ -13,7 +13,7 @@ shlibs.import shell.retvar
 #
 # One file for every shell: a loop over the characters with ${s#?}.
 __regex_frombre() {
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     __rxb_t=$1
     __rxb_o=
     __rxb_start=1

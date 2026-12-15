@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shell.retvar ext.tool.bsdstat.avail
+shlibs.import is.varname shell.retvar ext.tool.bsdstat.avail
 
 # ext.tool.bsdstat.FIELD FILE OUTVAR   OUTVAR gets one file fact with BSD formats (stat -f): size, mtime, atime,
 # ctime (epoch seconds), mode (octal permission bits without leading zeros), uid, gid or nlink.  A symlink is
@@ -10,7 +10,7 @@ shlibs.import shlibs.isvarname shell.retvar ext.tool.bsdstat.avail
 # unknown FIELD; 3 when stat ran and failed (no such file; OUTVAR cleared).
 __ext_tool_bsdstat_stat_field() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ $# -eq 2 ] || [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ $# -eq 2 ] || [ -z "$3" ] || is.varname "$3" || return 2
     local __ebs_f __ebs_o
     ext.tool.bsdstat.avail || { [ -z "${3:-}" ] || shell.retvar "$3" ''; return 1; }
     case $1 in

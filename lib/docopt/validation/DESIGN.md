@@ -33,12 +33,12 @@ Formats:
 
 | format | a value matches when | fails with |
 |---|---|---|
-| a lib/validate predicate (`integer`, `uinteger`, `number`, `unumber`, `port`, `bool`, `url`, `uri`, `hostname`, `ip`, `email`, `uuid`, `hex`, `path` ...) | `validate.NAME VALUE` is 0 | 1, `expected a non-negative number: abc` |
+| a lib/is predicate (`integer`, `uinteger`, `number`, `unumber`, `port`, `bool`, `url`, `uri`, `hostname`, `ip`, `email`, `uuid`, `hex`, `path` ...) | `is.NAME VALUE` is 0 | 1, `expected a non-negative number: abc` |
 | `str` | it is not empty | 1, `blank argument where content is expected` (curl's words) |
 | `enum:A\|B\|C` | it is one of them | 1, `expected one of A, B, C: x` |
 | `glob:PATTERN` | `str.match VALUE PATTERN` (the whole value; no process) | 1 |
 | `regex:ERE` | `regex.match VALUE '^(ERE)$'` (native in bash and zsh, awk in sh) | 1 |
-| `file` | a pathname, `validate.path`: the text only, the file need not exist | 1 |
+| `file` | a pathname, `is.path`: the text only, the file need not exist | 1 |
 | `infile` | `-` (stdin), or a file that exists, is readable and is not a directory | 3, `cannot open F: no such file`, `F is a directory`, `cannot read F: permission denied` |
 | `outfile` | `-` (stdout), or a file that can be written: the file is writable, or it does not exist and its directory is; nothing is created | 3, `cannot write F: no such directory D`, `F is a directory`, `... permission denied` |
 | `fn:FUNCTION` | `FUNCTION VALUE MSGVAR` returns 0 | its 1 or 3, with its message |
@@ -49,10 +49,10 @@ Formats:
   `data.map.local` (or global) map the command makes, so a command that keeps no state (cmd.curl)
   still keeps none. A KEY's formats are stored in SPEC as one value, one format per line, which is why
   a format cannot hold a newline.
-- **Text checks are lib/validate's.** A predicate format is `validate.NAME`, called through `eval` so
+- **Text checks are lib/is's.** A predicate format is `is.NAME`, called through `eval` so
   its alias is expanded (`add` accepts a name only when that alias exists, and only letters and
   digits, so nothing else reaches the `eval`). docopt.validation has no number or URL parser of its
-  own; lib/validate gained `uinteger`, `unumber` and `path` for it.
+  own; lib/is gained `uinteger`, `unumber` and `path` for it.
 - **Alternatives, not conjunctions.** Several formats for one KEY mean "any of these": a value has one
   meaning at a time (curl's `-b` is a cookie string or a file). They are separate arguments, never one
   comma-separated word, because a pattern can hold a comma. With none matching, the last format's

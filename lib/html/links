@@ -18,8 +18,8 @@ shlibs.import data.array.clear data.array.append str.trim str.ltrim ext.text.tag
 __html_links() {
     data.array.isarray "$2" || return 2
     [ $# -ge 2 ] || return 2
-    shlibs.isvarname "$2" || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    is.varname "$2" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     [ -f "$1" ] && [ -r "$1" ] || return 1
     __html_l_arr=$2 __html_l_base= __html_l_hasbase=0 __html_l_skip=
     data.array.clear "$2"

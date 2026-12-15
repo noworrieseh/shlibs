@@ -14,7 +14,7 @@ __regex_match() {
     local __rxm_i= __rxm_m= __rxm_rc=1
     case ${1:-} in -i) __rxm_i=1; shift ;; esac
     [[ $# -ge 2 && $# -le 3 ]] || return 2
-    [[ -z ${3:-} ]] || shlibs.isvarname "$3" || return 2
+    [[ -z ${3:-} ]] || is.varname "$3" || return 2
     if [[ -z $__rxm_i ]]; then
         if [[ $1 =~ $2 ]]; then __rxm_rc=0 __rxm_m=${.sh.match[0]}; fi
     elif [[ $1 == *~(Ei:$2)* ]]; then

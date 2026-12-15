@@ -24,7 +24,7 @@ shlibs.import data.sequence._int log.error shell.retvar
 # integer or has more than 18 digits, or a STEP of 0 (SEQ is left alone).
 __data_sequence_new() {
     [ $# -ge 3 ] && [ $# -le 4 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     local __dsw_a __dsw_b __dsw_c __dsw_s=1
     [ $# -lt 4 ] || __dsw_s=$4        # an empty STEP given on purpose is refused below, not read as 1
     __data_sequence_int "$2" __dsw_a || { log.error "START is not an integer of up to 18 digits: $2"; return 2; }

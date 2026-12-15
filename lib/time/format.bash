@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit ext.time.format
+shlibs.import is.digit ext.time.format
 
 # bash: printf's %(FORMAT)T formats the time without a process.
 
@@ -8,12 +8,12 @@ shlibs.import str.isdigit ext.time.format
 if shlibs.bashbefore 4 3; then return 1; fi
 
 __time_format_impl() {
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     local __tf_e __tf_rc __tf_now
     case $1 in
         '') __tf_e=-1; __tf_now=1 ;;
         *)
-            str.isdigit "${1#-}" || return 2
+            is.digit "${1#-}" || return 2
             __tf_e=$1
             __tf_now=0
             ;;

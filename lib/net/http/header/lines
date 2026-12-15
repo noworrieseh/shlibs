@@ -13,7 +13,7 @@ __net_http_header_lines() {
         shift 2
     done
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     data.map.iter "$1" __nhhn_it || return 2
     while :; do
         data.map.next __nhhn_it __nhhn_k __nhhn_v

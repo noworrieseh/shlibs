@@ -1,0 +1,59 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# lib/is: validators for common data types
+#
+# Every function is a predicate: status 0 means the value is valid, 1 means it
+# is not, and 2 means the wrong number of arguments.  No function starts a
+# process, writes to stdout or takes an output variable.
+
+shlibs.import is._common
+shlibs.import is.alnum
+shlibs.import is.alpha
+
+shlibs.import is.varname
+
+# --- addresses and networks ---
+shlibs.import is.ipv4
+shlibs.import is.ipv6
+shlibs.import is.ip
+shlibs.import is.cidr
+shlibs.import is.ipv4cidr
+shlibs.import is.ipv6cidr
+shlibs.import is.netmask
+shlibs.import is.mac
+shlibs.import is.eui64
+
+# --- names and identifiers ---
+shlibs.import is.label
+shlibs.import is.hostname
+shlibs.import is.fqdn
+shlibs.import is.email
+shlibs.import is.uri
+shlibs.import is.url
+shlibs.import is.uuid
+shlibs.import is.uuidv4
+
+# --- scalar formats ---
+shlibs.import is.inrange
+shlibs.import is.int
+shlibs.import is.port
+shlibs.import is.incharset
+shlibs.import is.integer
+shlibs.import is.number
+shlibs.import is.float
+shlibs.import is.uinteger
+shlibs.import is.unumber
+shlibs.import is.udecimal
+shlibs.import is.hex
+shlibs.import is.hexdigits
+shlibs.import is.base64
+shlibs.import is.base64url
+shlibs.import is.bool
+shlibs.import is.luhn
+shlibs.import is.creditcard
+shlibs.import is.digit
+shlibs.import is.digits
+
+# --- paths ---
+shlibs.import is.path

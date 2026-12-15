@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import time.partsutc
-shlibs.import str.isint str.isdigit shell.retvar
+shlibs.import is.int is.digit shell.retvar
 
 # time.parseiso STRING [OUTVAR]   parse an ISO 8601 date/time, in OUTVAR or printed.  Accepted:
 #   YYYY-MM-DD
@@ -13,7 +13,7 @@ shlibs.import str.isint str.isdigit shell.retvar
 # bad OUTVAR name.
 __time_parseiso() {
     [ $# -ge 1 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     __time_parseiso_s=$1
     [ -n "$__time_parseiso_s" ] || return 1
     case $__time_parseiso_s in
@@ -32,9 +32,9 @@ __time_parseiso() {
     __time_parseiso_md=${__time_parseiso_date#*-}
     __time_parseiso_m=${__time_parseiso_md%%-*}
     __time_parseiso_d=${__time_parseiso_md#*-}
-    str.isint "$__time_parseiso_y" __time_parseiso_y || return 1
-    str.isint "$__time_parseiso_m" __time_parseiso_m || return 1
-    str.isint "$__time_parseiso_d" __time_parseiso_d || return 1
+    is.int "$__time_parseiso_y" __time_parseiso_y || return 1
+    is.int "$__time_parseiso_m" __time_parseiso_m || return 1
+    is.int "$__time_parseiso_d" __time_parseiso_d || return 1
     [ "$__time_parseiso_y" -ge 1 ] && [ "$__time_parseiso_y" -le 9999 ] || return 1
     [ "$__time_parseiso_m" -ge 1 ] && [ "$__time_parseiso_m" -le 12 ] || return 1
     __time_civil_days_in_month "$__time_parseiso_y" "$__time_parseiso_m" || return 1
@@ -81,16 +81,16 @@ __time_parseiso() {
             *.*)
                 __time_parseiso_frac=${__time_parseiso_sec#*.}
                 __time_parseiso_sec=${__time_parseiso_sec%%.*}
-                str.isdigit "$__time_parseiso_frac" || return 1
+                is.digit "$__time_parseiso_frac" || return 1
                 ;;
         esac
         case $__time_parseiso_sec in
             [0123456789][0123456789]) ;;
             *) return 1 ;;
         esac
-        str.isint "$__time_parseiso_h" __time_parseiso_h || return 1
-        str.isint "$__time_parseiso_mi" __time_parseiso_mi || return 1
-        str.isint "$__time_parseiso_sec" __time_parseiso_sec || return 1
+        is.int "$__time_parseiso_h" __time_parseiso_h || return 1
+        is.int "$__time_parseiso_mi" __time_parseiso_mi || return 1
+        is.int "$__time_parseiso_sec" __time_parseiso_sec || return 1
         [ "$__time_parseiso_h" -le 23 ] && [ "$__time_parseiso_mi" -le 59 ] && [ "$__time_parseiso_sec" -le 59 ] || return 1
         case $__time_parseiso_zone in
             ''|Z) __time_parseiso_off=0 ;;
@@ -108,8 +108,8 @@ __time_parseiso() {
                         ;;
                     *) return 1 ;;
                 esac
-                str.isint "$__time_parseiso_zh" __time_parseiso_zh || return 1
-                str.isint "$__time_parseiso_zm" __time_parseiso_zm || return 1
+                is.int "$__time_parseiso_zh" __time_parseiso_zh || return 1
+                is.int "$__time_parseiso_zm" __time_parseiso_zm || return 1
                 [ "$__time_parseiso_zh" -le 23 ] && [ "$__time_parseiso_zm" -le 59 ] || return 1
                 __time_parseiso_off=$((__time_parseiso_zh * 3600 + __time_parseiso_zm * 60))
                 [ "$__time_parseiso_sign" = - ] && __time_parseiso_off=$(( -__time_parseiso_off ))

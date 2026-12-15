@@ -10,8 +10,8 @@ shlibs.import data.array.get shell.retvar
 # a bad name or OUTVAR, or wrong arguments (OUTVAR is set to empty).
 __version_max() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    shlibs.isvarname "$1" || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    is.varname "$1" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     local __vmx_n __vmx_i=1 __vmx_e __vmx_best __vmx_r
     data.array.length "$1" __vmx_n
     if [ "$__vmx_n" = 0 ]; then

@@ -78,7 +78,7 @@ __env_load_line() {
     __eld_name=${__eld_s%%=*}
     __eld_s=${__eld_s#*=}
     __env_load_ltrim
-    if ! shlibs.isvarname "$__eld_name"; then __eld_why="bad name: $__eld_name"; return 1; fi
+    if ! is.varname "$__eld_name"; then __eld_why="bad name: $__eld_name"; return 1; fi
     if __env_special "$__eld_name"; then __eld_why="special variable: $__eld_name"; return 1; fi
     case $__eld_s in
         "'"*)

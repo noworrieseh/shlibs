@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+shlibs.import is.number
+
+# is.unumber NUMBER   is.number without a minus sign: a number that is not negative
+# (a negative exponent is fine: 1e-3)
+__is_unumber() {
+    [ $# -eq 1 ] || return 2
+    case $1 in -*) return 1 ;; esac
+    is.number "$1"
+}

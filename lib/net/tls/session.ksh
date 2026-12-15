@@ -15,7 +15,7 @@ __net_tls_sendbytes() {
 
 __net_tls_sh_remap() {
   [ $# -eq 2 ] || return 2
-  shlibs.isvarname "$2" || return 2
+  is.varname "$2" || return 2
   shell.retvar "$2" "$1"
 }
 

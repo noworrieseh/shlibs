@@ -6,7 +6,7 @@ shlibs.import data.map.ismap data.map.clear data.map.set
 # `NAME<TAB>on|off` line per option.
 __shell_option_state() {
     data.map.ismap "$1" || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     local __sos_m=$1 __sos_list __sos_n __sos_s __sos_r IFS=$' \t\n'
     __sos_list="$(shopt)
 $(set -o)"

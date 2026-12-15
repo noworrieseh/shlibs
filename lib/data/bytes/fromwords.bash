@@ -3,13 +3,13 @@
 shlibs.import data.array.isarray
 if shlibs.bashbefore 4 3; then return 1; fi
 
-shlibs.import shlibs.isvarname m.fix.toword
+shlibs.import is.varname m.fix.toword
 
 __data_bytes_fromwords() {
     data.array.isarray "$2" || return 2
     [ $# -ge 2 ] || return 2
     case $1 in 4|8) ;; *) return 2 ;; esac
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     local __dbfw_width=$1 __dbfw_end=be __dbfw_v __dbfw_s
     local -a __dbfw_o=()
     local -n __data_bytes_fromwords_ref=$2

@@ -17,7 +17,7 @@ __m_fix_bit() {
         and|or|xor|shl|shr|rotl|rotr) [ $# -ge 3 ] && [ $# -le 4 ] || return 2; __mfb_o=$4 ;;
         *) [ $# -ge 2 ] && [ $# -le 3 ] || return 2; __mfb_o=$3 ;;
     esac
-    [ -z "$__mfb_o" ] || shlibs.isvarname "$__mfb_o" || return 2
+    [ -z "$__mfb_o" ] || is.varname "$__mfb_o" || return 2
     __m_dec_clear "$__mfb_o"
     [ "$1" = u64 ] || __mfb_s=1
     __m_fix_in 64 "$__mfb_s" "$2" __mfb_x || return 2

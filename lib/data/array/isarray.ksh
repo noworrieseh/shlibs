@@ -7,7 +7,7 @@
 # 15 us, no fork) settles it.  Scratch values are globals (__dai_*): no `local`, no frame to pay for.
 __data_array_isarray() {
     (( $# == 1 )) || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     eval "__dai_f=\${@$1}"
     case $__dai_f in
         *-a\ *) return 0 ;;

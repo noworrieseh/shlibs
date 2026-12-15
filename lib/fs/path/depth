@@ -10,7 +10,7 @@ shlibs.import shell.retvar
 # Status 0; 1 for an empty PATH; 2 for a bad OUTVAR name.
 __fs_path_depth() {
     [ -n "$1" ] || return 1
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     __pd_in=$1/
     __pd_n=0
     while [ -n "$__pd_in" ]; do

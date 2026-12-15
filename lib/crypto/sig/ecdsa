@@ -240,7 +240,7 @@ __crypto_sig_ec_init() { # WIDTH (32 or 48)
 # __crypto_sig_ff_naf LIMBS B OUT   non-adjacent form (digits -1, 0, 1, lowest first) of a number.
 __crypto_sig_ff_naf() { # LIMBS B OUT
   [ $# -eq 3 ] || return 2
-  shlibs.isvarname "$1" "$3" || return 2
+  is.varname "$1" "$3" || return 2
   local __naf_in=$1 __naf_b=$2 __naf_out=$3 __naf_i __naf_n __naf_v __naf_c=0
   local __naf_mask=$(( (1 << $2) - 1 )) __naf_top __naf_digit __naf_x= __naf_y= __naf_list=
   data.array.length "$__naf_in" __naf_n || return 2
@@ -284,7 +284,7 @@ __crypto_sig_ff_naf() { # LIMBS B OUT
 __crypto_sig_ecdsa_fast() { # QX QY SIGNATURE DIGEST
   data.array.local _ef_P _ef_N _ef_seq _ef_rb _ef_sb _ef_zb _ef_zero _ef_n1 _ef_n2 _ef_r
   [ $# -eq 4 ] || return 2
-  shlibs.isvarname "$1" "$2" "$3" "$4" || return 2
+  is.varname "$1" "$2" "$3" "$4" || return 2
   local _ef_qx=$1 _ef_qy=$2 _ef_sig=$3 _ef_hash=$4
   local _ef_w _ef_e _ef_bits _ef_rest _ef_bit _ef_dbl _ef_d _ef_n _ef_i _ef_tag _ef_off _ef_len _ef_next
   local _ef_on=0 _ef_c _ef_sq _ef_mul _ef_ag _ef_agn _ef_aq _ef_aqn
@@ -441,7 +441,7 @@ __crypto_sig_ecdsa_verify_slow() { # QX QY SIGNATURE DIGEST
 __crypto_sig_ecdsa() { # QX QY SIGNATURE DIGEST
   data.array.local _sg_d
   [ $# -eq 4 ] || return 2
-  shlibs.isvarname "$1" "$2" "$3" "$4" || return 2
+  is.varname "$1" "$2" "$3" "$4" || return 2
   local _sg_qx=$1 _sg_qy=$2 _sg_sig=$3 _sg_dg=$4 _sg_w _sg_i
   data.array.length "$_sg_qx" _sg_w || return 2
   [ "$_sg_w" -eq 32 ] || [ "$_sg_w" -eq 48 ] || return 2

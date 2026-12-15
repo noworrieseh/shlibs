@@ -11,7 +11,7 @@ shlibs.import data.map.ismap
 __data_map_native() {
     [ $# -eq 2 ] || return 2
     data.map.ismap "$1" || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     [ "$1" != "$2" ] || return 0
     local -n __data_map_n_src=$1 __data_map_n_dst=$2
     local __data_map_n_k

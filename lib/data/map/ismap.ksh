@@ -8,7 +8,7 @@ __data_map_ismap() {
     (( $# > 0 )) || return 2
     __dmi_r=0
     for __dmi_n in "$@"; do
-        shlibs.isvarname "$__dmi_n" || return 2
+        is.varname "$__dmi_n" || return 2
         eval "__dmi_f=\${@$__dmi_n}"
         case $__dmi_f in *-A\ *) ;; *) __dmi_r=1 ;; esac
     done

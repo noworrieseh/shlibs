@@ -10,7 +10,7 @@ shlibs.import time.partsutc data.array.get shlibs.printf
 __net_http_date_format() {
     data.array.local __net_http_date_format_p
     [ $# -ge 1 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     time.partsutc "$1" __net_http_date_format_p || return 2
     data.array.get __net_http_date_format_p 6 __net_http_date_format_wd
     data.array.get __net_http_date_format_p 1 __net_http_date_format_mo

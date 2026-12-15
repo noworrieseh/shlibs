@@ -40,14 +40,14 @@ __crypto_expr_dup32() { # X OUT
 __crypto_expr_rotr32x2() { # D N1 N2 OUT
     local __ce_a __ce_b
     case $2$3 in *[!0123456789]*) return 2 ;; esac
-    [ $# -eq 4 ] && __crypto_expr_rotr32 "$1" "$2" __ce_a && __crypto_expr_rotr32 "$1" "$3" __ce_b && shlibs.isvarname "$4" || return 2
+    [ $# -eq 4 ] && __crypto_expr_rotr32 "$1" "$2" __ce_a && __crypto_expr_rotr32 "$1" "$3" __ce_b && is.varname "$4" || return 2
     eval "$4=\"(\$__ce_a^\$__ce_b)\""
 }
 __crypto_expr_rotr32x3() { # D N1 N2 N3 OUT
     local __ce_a __ce_b __ce_d
     case $2$3$4 in *[!0123456789]*) return 2 ;; esac
     [ $# -eq 5 ] && __crypto_expr_rotr32 "$1" "$2" __ce_a && __crypto_expr_rotr32 "$1" "$3" __ce_b &&
-        __crypto_expr_rotr32 "$1" "$4" __ce_d && shlibs.isvarname "$5" || return 2
+        __crypto_expr_rotr32 "$1" "$4" __ce_d && is.varname "$5" || return 2
     eval "$5=\"(\$__ce_a^\$__ce_b^\$__ce_d)\""
 }
 __crypto_expr_load_be64() { return 2; }

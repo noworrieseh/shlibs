@@ -13,7 +13,7 @@ shlibs.import shell.retvar
 # one.
 __shlibs_path() {
     [ -n "${1-}" ] && [ -n "${2-}" ] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     local __sp_f
     __shlibs_file "$1" __sp_f || return $?
     shell.retvar "$2" "$__sp_f"

@@ -33,7 +33,7 @@ __m_round() {
         fi
         ;;
     esac
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     __m_dec_quantize "$1" "$2" half_up "$3"
 }

@@ -12,7 +12,7 @@ shlibs.import json.isdoc
 __json_free() {
     [ $# -eq 1 ] || return 2
     local __jfe_s __jfe_e
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     eval "__jfe_s=\${${1}__jo-}"
     if [ -n "$__jfe_s" ] && [ "$__jfe_s" != "$1" ]; then
         eval "unset ${1}__jo ${1}__jp ${1}__jk"

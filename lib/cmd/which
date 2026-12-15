@@ -31,7 +31,7 @@ __cmd_which() {
     shift $((OPTIND - 1))
     OPTIND=$__cmd_which_oi
     [ $# -ge 1 ] || return 2
-    [ -z "$__cmd_which_v" ] || shlibs.isvarname "$__cmd_which_v" || return 2
+    [ -z "$__cmd_which_v" ] || is.varname "$__cmd_which_v" || return 2
     [ -z "$__cmd_which_v" ] || shell.retvar "$__cmd_which_v" ""
 
     __cmd_which_rc=0

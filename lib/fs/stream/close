@@ -9,6 +9,6 @@ shlibs.import shell.retvar
 # anyway: a variant that does keep a descriptor open (see DESIGN.md) releases it here.
 __fs_stream_close() {
     [ $# -eq 1 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     shell.retvar "$1" ''
 }

@@ -14,7 +14,7 @@ __data_bytes_valid() {
     __dbv_b=("${(@)${(@P)1}:#(0|[1-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])}")
     (( ${#__dbv_b} == 0 )) || return 1
     if [[ -n ${2-} ]]; then
-        shlibs.isvarname "$2" || return 2
+        is.varname "$2" || return 2
         : ${(P)2::=${(j: :)${(@P)1}}}
     fi
 }

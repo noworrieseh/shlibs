@@ -10,7 +10,7 @@ shlibs.import json.isdoc shell.retvar
 # One file for every shell.
 __json_type() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     local __jty_s __jty_p __jty_k __jty_e __jty_v
     json.isdoc -m "$1" __jty_s || return 2
     __json_walk "$__jty_s" "$1" get "$2" __jty_p __jty_k __jty_e

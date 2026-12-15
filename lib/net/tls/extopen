@@ -29,7 +29,7 @@ __net_tls_extopen() {
     shift $((OPTIND - 1))
     OPTIND=$__ntoo_oi
     [ $# -eq 4 ] || return 2
-    shlibs.isvarname "$4" || return 2
+    is.varname "$4" || return 2
     __ntoo_h=$1 __ntoo_p=$2 __ntoo_d=$3 __ntoo_v=$4
     ext.tls.avail || return 1
     local __ntoo_c

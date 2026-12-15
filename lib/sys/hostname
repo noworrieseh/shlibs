@@ -8,7 +8,7 @@ shlibs.import ext.sys.node_name
 # Portable fallback: one process, `uname -n`.  bash and zsh use their shell variable first
 # (see hostname.bash and hostname.zsh), which can differ from the system name.
 __sys_hostname_uname() {
-    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    [ -z "$1" ] || is.varname "$1" || return 2
     ext.sys.node_name "$1"
 }
 

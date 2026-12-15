@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar is.varname
 shlibs.import ext.tool.gnustat ext.tool.bsdstat ext.tool.python3
 
 setting.define ext.fs.file_info 'gnustat bsdstat python3' 'the provider order for a whole file record'
@@ -22,7 +22,7 @@ __ext_fs_file_info() {
     fi
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     [ -n "$1" ] || return 2
-    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || is.varname "$2" || return 2
     ext.order "$__efa_tools" __efa_order || return 2
     if [ -n "$__efa_l" ]; then
         __ext_try file_info "$__efa_order" -L "$1" __efa_o

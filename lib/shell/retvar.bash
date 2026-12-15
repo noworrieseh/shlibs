@@ -6,7 +6,7 @@ if shlibs.bashbefore 4 3; then return 1; fi
 
 __shell_retvar() {
     if [[ -n "$1" ]]; then
-        shlibs.isvarname "$1" || return 2
+        is.varname "$1" || return 2
         printf -v "$1" '%s' "$2"
     elif [[ -n "$3" ]]; then
         printf '%s' "$2"

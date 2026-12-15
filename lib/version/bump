@@ -11,7 +11,7 @@ shlibs.import version._common shell.retvar
 # Status 0; 2 when VERSION is not a version, for an unknown part, a bad OUTVAR or wrong arguments.
 __version_bump() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     local __vbu_i __vbu_c __vbu_p __vbu_v __vbu_in __vbu_out= __vbu_k=0 __vbu_x __vbu_tail=
     case $2 in
         major) __vbu_i=0 ;;

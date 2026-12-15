@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import str.isint shell.retvar
+shlibs.import is.int shell.retvar
 
 # str.field STRING DELIMITER N [OUTVAR]
 #
@@ -13,7 +13,7 @@ __str_field() {
     local __str_field_n __str_field_s
     [ $# -ge 3 ] || return 2
     [ -n "$2" ] || return 2
-    str.isint "$3" __str_field_n || return 2
+    is.int "$3" __str_field_n || return 2
     [ "$__str_field_n" -ge 1 ] || return 2
     __str_field_s=$1
     while [ "$__str_field_n" -gt 1 ]; do

@@ -13,6 +13,6 @@ shlibs.import crypto.x509._common
 __crypto_x509_pem_read() {
     data.array.isarray "$2" || return 2
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     __crypto_x509_pem_read_impl "$1" "$2"
 }

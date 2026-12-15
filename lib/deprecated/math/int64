@@ -34,7 +34,7 @@ __math_int64_parse() {
 
 __math_int64() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     [ -z "$2" ] || eval "$2="
     local __mi_v __mi_r
     __math_int64_parse "$1" || return 1

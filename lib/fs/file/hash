@@ -27,7 +27,7 @@ shlibs.import io.fd.open io.fd.close io.fd.read io.each
 __fs_file_hash() {
     [ $# -eq 3 ] || return 2
     case $1 in ''|*[!0123456789abcdefghijklmnopqrstuvwxyz]*) return 2 ;; esac
-    shlibs.isvarname "$3" || return 2
+    is.varname "$3" || return 2
     data.array.isarray "$3" || return 2
     local __ffh_i __ffh_u __ffh_f __ffh_st __ffh_fd __ffh_rc
     __data_array_map_func "crypto.hash.$1.init" || return 2

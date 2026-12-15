@@ -14,7 +14,7 @@ shlibs.import str._utf8 shell.retvar
 __str_replaceall() {
     local __sra_s __sra_p __sra_t __sra_pre __sra_rest __sra_out __sra_n __sra_c __sra_u8
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     [ -n "$2" ] || return 1
     eval "__sra_s=\${$1}"
     __sra_u8=0

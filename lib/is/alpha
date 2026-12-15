@@ -1,0 +1,16 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import str.notmatch
+
+__IS_ALPHA_PATTERN="''|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ]*"
+
+# is.alpha STRING   status 0 when STRING is not empty and holds only ASCII letters
+SHLIBS_ALIAS='str.notmatch $__IS_ALPHA_PATTERN'
+
+#__is_alpha_old() {
+#    [ $# -eq 1 ] || return 2
+#    case $1 in
+#        ''|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ]*) return 1 ;;
+#    esac
+#    return 0
+#}

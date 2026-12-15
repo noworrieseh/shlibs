@@ -16,7 +16,7 @@ shlibs.import shell.retvar
 # any name.
 __fs_path_normpath() {
     [ -n "$1" ] || return 1
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
 
     __pn_in=$1/
     __pn_out=

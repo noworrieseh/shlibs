@@ -27,7 +27,7 @@ __fs_path_dirname() {
         [ -z "$__dn_v" ] || { unset __dn_v; return 2; }
         __dn_v=$2
     fi
-    [ -z "$__dn_v" ] || shlibs.isvarname "$__dn_v" || { unset __dn_v; return 2; }
+    [ -z "$__dn_v" ] || is.varname "$__dn_v" || { unset __dn_v; return 2; }
 
     __dn_p=$1
     while [ "$__dn_p" != / ]; do

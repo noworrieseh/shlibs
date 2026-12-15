@@ -13,7 +13,7 @@ shlibs.import str._utf8 shell.retvar
 __str_replace() {
     local __srp_s __srp_p __srp_t __srp_pre __srp_rest __srp_h __srp_r __srp_m
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     [ -n "$2" ] || return 1
     eval "__srp_s=\${$1}"
     if __str_u8_globneed "$2" "$__srp_s" && __str_u8_pmap "$2" __srp_p; then

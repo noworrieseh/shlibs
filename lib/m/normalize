@@ -22,7 +22,7 @@ __m_normalize() {
         if [ -n "$__m_r" ]; then shell.retvar "$2" "$__m_r"; return; fi
         ;;
     esac
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     __m_dec_clear "$2"
     local __mno_s __mno_d __mno_e
     __m_dec_parse "$1" __mno_s __mno_d __mno_e || return 2

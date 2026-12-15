@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit ext.fs.cat
+shlibs.import is.digit ext.fs.cat
 
 # io.fd.copyall FD   copy everything left on the descriptor FD, NULs included, to standard output, raw,
 # until the source ends: a file at its end, a pipe or socket when the writer closes it.  The caller
@@ -19,6 +19,6 @@ shlibs.import str.isdigit ext.fs.cat
 # (io.fd.copy): faster than the process at every size measured (1 MiB in 10 to 20 ms).
 __io_fd_copyall() {
     [ $# -eq 1 ] || return 2
-    str.isdigit "$1" || return 2
+    is.digit "$1" || return 2
     ext.fs.cat - <&"$1" || return 3
 }

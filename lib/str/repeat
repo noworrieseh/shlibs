@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import str.isint shell.retvar
+shlibs.import is.int shell.retvar
 
 # str.repeat STRING COUNT [OUTVAR]   STRING repeated COUNT times (COUNT 0 gives the empty string).
 # Built by doubling, so it takes log2(COUNT) steps.  Status 2 when COUNT is not a whole number 0 or
@@ -10,7 +10,7 @@ shlibs.import str.isint shell.retvar
 __str_repeat() {
     [ $# -ge 2 ] || return 2
     local __srp_n __srp_d=$1 __srp_out=
-    str.isint "$2" __srp_n || return 2
+    is.int "$2" __srp_n || return 2
     [ "$__srp_n" -ge 0 ] || return 2
     while [ "$__srp_n" -gt 0 ]; do
         case $__srp_n in

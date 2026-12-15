@@ -16,7 +16,7 @@ shlibs.import fs.path.abspath shell.retvar
 # BASE becomes a `..`.  Temporaries (__pr_) are unset before the result is stored.
 __fs_path_relpath() {
     [ -n "$1" ] || return 1
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
 
     fs.path.abspath "$1" __pr_a
     fs.path.abspath "${2:-.}" __pr_b

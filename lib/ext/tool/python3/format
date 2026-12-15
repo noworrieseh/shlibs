@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shell.retvar shlibs.isvarname
+shlibs.import is.digit shell.retvar is.varname
 
 # ext.tool.python3.format [-u] EPOCH FORMAT [OUTVAR]   EPOCH formatted with strftime(3) FORMAT by python3's
 # time.strftime, in OUTVAR or printed; -u formats in UTC, otherwise local time.  An empty EPOCH means
@@ -17,9 +17,9 @@ __ext_tool_python3_format() {
     if [ "${1:-}" = -u ]; then __ep3f_u=1; shift; fi
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     __ep3f_e=$1 __ep3f_f=$2 __ep3f_o=${3:-}
-    [ -z "$__ep3f_o" ] || shlibs.isvarname "$__ep3f_o" || return 2
+    [ -z "$__ep3f_o" ] || is.varname "$__ep3f_o" || return 2
     if [ -n "$__ep3f_e" ]; then
-        str.isdigit "${__ep3f_e#-}" && [ "${#__ep3f_e}" -le 16 ] || return 2
+        is.digit "${__ep3f_e#-}" && [ "${#__ep3f_e}" -le 16 ] || return 2
     fi
     if __ep3f_v=$(TF_EPOCH=$__ep3f_e TF_FMT=$__ep3f_f TF_UTC=$__ep3f_u python3 -c '
 import locale, os, sys, time

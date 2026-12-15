@@ -7,7 +7,7 @@
 if shlibs.bashbefore 4 3; then return 1; fi
 
 __data_map_global() {
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     typeset -p "$1" >/dev/null 2>&1 && return 1
     typeset -gA "$1"
 }

@@ -30,7 +30,7 @@ shlibs.import data.sequence._split data.array.map
 # the call.
 __data_sequence_each() {
     [ $# -ge 2 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     __data_array_map_func "$2" || return 2           # data.array.map's helper: sets __data_array_map_f
     type "$__data_array_map_f" >/dev/null 2>&1 || return 2
     local __dse_c __dse_e __dse_t __dse_f=$__data_array_map_f

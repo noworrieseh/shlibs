@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shell.retvar
+shlibs.import is.varname shell.retvar
 
 # ext.tool.kenv.FIELD OUTVAR   OUTVAR gets a system-information fact from a FreeBSD SMBIOS kenv variable,
 # the same question as ext.tool.dmidecode.FIELD.  The public names come from lib/ext/tool/kenv/__aliases__;
@@ -11,7 +11,7 @@ shlibs.import shlibs.isvarname shell.retvar
 # 3 when kenv ran and the variable is not set (OUTVAR cleared).
 __ext_tool_kenv_dmi() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || is.varname "$2" || return 2
     local __ekk_k __ekk_v
     case $1 in
         bios_vendor) __ekk_k=smbios.bios.vendor ;;

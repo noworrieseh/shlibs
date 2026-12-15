@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order str.isdigit shell.retvar shlibs.isvarname setting.define
+shlibs.import ext.try ext.order is.digit shell.retvar is.varname setting.define
 shlibs.import ext.tool.date.avail ext.tool.date.format ext.tool.perl.avail ext.tool.perl.format ext.tool.python3.avail ext.tool.python3.format
 
 setting.define ext.time.format 'date perl python3' 'the tool order for ext.time.format'
@@ -20,9 +20,9 @@ __ext_time_format() {
     local __etf_u= __etf_rc __etf_tools
     if [ "${1:-}" = -u ]; then __etf_u=1; shift; fi
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "${3:-}" ] || shlibs.isvarname "$3" || return 2
+    [ -z "${3:-}" ] || is.varname "$3" || return 2
     if [ -n "$1" ]; then
-        str.isdigit "${1#-}" && [ "${#1}" -le 16 ] || return 2
+        is.digit "${1#-}" && [ "${#1}" -le 16 ] || return 2
     fi
     ext.order "${SHLIBS_CFG_ext_time_format-}" 'date perl python3' __etf_tools || return 2
     if [ -n "$__etf_u" ]; then

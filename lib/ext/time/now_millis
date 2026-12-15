@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.isvarname setting.define
+shlibs.import ext.try ext.order is.varname setting.define
 shlibs.import ext.tool.date.avail ext.tool.date.now_millis ext.tool.perl.avail ext.tool.perl.now_millis ext.tool.python3.avail ext.tool.python3.now_millis
 
 setting.define ext.time.now_millis 'date perl python3' 'the tool order for ext.time.now_millis'
@@ -19,7 +19,7 @@ setting.define ext.time.now_millis 'date perl python3' 'the tool order for ext.t
 __ext_time_now_millis() {
     local __etnm_rc __etnm_tools
     [ $# -le 1 ] || return 2
-    [ -z "${1:-}" ] || shlibs.isvarname "$1" || return 2
+    [ -z "${1:-}" ] || is.varname "$1" || return 2
     ext.order "${SHLIBS_CFG_ext_time_now_millis-}" 'date perl python3' __etnm_tools || return 2
     __ext_try now_millis "$__etnm_tools" "${1:-}" && return 0
     __etnm_rc=$?

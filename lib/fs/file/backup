@@ -10,7 +10,7 @@ shlibs.import ext.fs.copy shell.retvar
 # taken), keeping its mode and times (cp -p), and give the backup's name in OUTVAR or printed.
 # Status 0; 1 when FILE is not a regular file or the copy fails; 2 for a bad OUTVAR.
 __fs_file_backup() {
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     [ -n "$1" ] && [ -f "$1" ] || return 1
     time.now __fbk_t
     time.format "${__fbk_t%??????}" '%Y%m%d-%H%M%S' __fbk_t

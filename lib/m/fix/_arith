@@ -31,7 +31,7 @@ __m_fix_arith() {
         neg|abs) [ $# -ge 2 ] && [ $# -le 3 ] || return 2; __mfa_o=$3 ;;
         *) [ $# -ge 3 ] && [ $# -le 4 ] || return 2; __mfa_o=$4 ;;
     esac
-    [ -z "$__mfa_o" ] || shlibs.isvarname "$__mfa_o" || return 2
+    [ -z "$__mfa_o" ] || is.varname "$__mfa_o" || return 2
     # fast path: two plain literals of at most 18 characters (no plus, no leading zero, no 0x),
     # whose exact result shell arithmetic holds: up to 32 bits it is fitted to the type, for 64 bits
     # it already fits (|A|, |B| < 10^18), except a negative u64 result, which takes the general path

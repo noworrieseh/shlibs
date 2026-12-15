@@ -10,7 +10,7 @@ shlibs.import time.epochutc
 # such a date, 2 for a bad OUTVAR name.
 __net_http_date_parse() {
     [ $# -ge 1 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     # the words, split on spaces, commas and dashes: w1 is the weekday
     __net_http_date_parse_t=$1 __net_http_date_parse_n=0 __net_http_date_parse_w2= __net_http_date_parse_w3= __net_http_date_parse_w4= __net_http_date_parse_w5=
     while [ "$__net_http_date_parse_n" -lt 6 ]; do

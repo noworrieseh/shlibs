@@ -1,0 +1,14 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+shlibs.import is.hexdigits
+
+# is.hex HEX   optional 0x prefix and an even number of hex digits
+__is_hex() {
+    [ $# -eq 1 ] || return 2
+    local __vh_s=$1
+    case $__vh_s in 0[xX]*) __vh_s=${__vh_s#??} ;; esac
+    [ -n "$__vh_s" ] || return 1
+    [ $((${#__vh_s} % 2)) -eq 0 ] || return 1
+    is.hexdigits "$__vh_s"
+}

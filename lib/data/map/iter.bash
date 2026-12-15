@@ -16,7 +16,7 @@ if shlibs.bashbefore 4 3; then return 1; fi
 shlibs.import data.map.ismap
 __data_map_iter() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     [ "$1" != "$2" ] || return 2     # a cursor cannot be named like its map
     data.map.ismap "$1" || return 2
     local -n __data_map_ref=$1

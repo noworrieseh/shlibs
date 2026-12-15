@@ -10,8 +10,8 @@
 shlibs.import data.array.length data.array.get docopt.validation.check shell.retvar
 __docopt_validation_checkall() {
     [ $# -ge 3 ] && [ $# -le 4 ] || return 2
-    shlibs.isvarname "$3" || return 2
-    [ -z "$4" ] || shlibs.isvarname "$4" || return 2
+    is.varname "$3" || return 2
+    [ -z "$4" ] || is.varname "$4" || return 2
     local __dva_spec=$1 __dva_args=$2 __dva_keyvar=$3 __dva_msgvar=${4-}
     local __dva_n __dva_i=0 __dva_key __dva_msg __dva_rc
     data.array.length "${__dva_args}_NAMES" __dva_n || return 2

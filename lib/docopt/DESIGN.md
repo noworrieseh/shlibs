@@ -151,7 +151,7 @@ once inside a `while :` loop, so each exit is a `break`):
    builds the pattern tree. An option in Usage that no `options:` section describes is added to the option
    table: a flag unless written `--opt=<v>`, so in `-t <y>` the `<y>` is an argument.
 4. **ARGV** (`_docopt_parse_argv`): `--` and everything after it are arguments (a `[--]` in Usage is a
-   command that matches it), a word that is a number (`_da_isnumber`: `validate.float`, plus the white space
+   command that matches it), a word that is a number (`_da_isnumber`: `is.float`, plus the white space
    and underscore rules of Python's `float()`) is an argument, long options may be
    abbreviated to a unique prefix, unknown options are kept (they then fail to match).
 5. `[options]` gets the described options not elsewhere in Usage (each description, so one described twice

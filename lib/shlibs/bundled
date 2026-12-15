@@ -13,7 +13,7 @@ shlibs.import shell.retvar
 # always: this file is that case, and the bundle runtime (lib/shlibs/_bundle) defines its own
 # __shlibs_bundled; 2 for a bad OUTVAR.
 __shlibs_bundled() {
-    [ -z "${2-}" ] || shlibs.isvarname "$2" || return 2
+    [ -z "${2-}" ] || is.varname "$2" || return 2
     [ -z "${2-}" ] || shell.retvar "$2" ""
     return 1
 }

@@ -1,0 +1,11 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+shlibs.import is.ipv4
+shlibs.import is.ipv6
+
+# is.ip ADDRESS   status 0 for an IPv4 or IPv6 literal
+__is_ip() {
+    [ $# -eq 1 ] || return 2
+    is.ipv4 "$1" || is.ipv6 "$1"
+}

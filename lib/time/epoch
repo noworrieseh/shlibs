@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 shlibs.import time.partsutc
-shlibs.import str.isint ext.time.epoch
+shlibs.import is.int ext.time.epoch
 
 # time.epoch YEAR MONTH DAY [HOUR [MINUTE [SECOND [OUTVAR]]]]   local epoch seconds for those
 # fields, in OUTVAR or printed.  Missing time fields are 0.  Status 0; 1 when the fields are out
@@ -15,16 +15,16 @@ __time_epoch() {
     [ $# -ge 3 ] || return 2
     [ $# -le 7 ] || return 2
     __time_epoch_out=${7:-}
-    [ -z "$__time_epoch_out" ] || shlibs.isvarname "$__time_epoch_out" || return 2
-    str.isint "$1" __time_epoch_y || return 2
-    str.isint "$2" __time_epoch_m || return 2
-    str.isint "$3" __time_epoch_d || return 2
+    [ -z "$__time_epoch_out" ] || is.varname "$__time_epoch_out" || return 2
+    is.int "$1" __time_epoch_y || return 2
+    is.int "$2" __time_epoch_m || return 2
+    is.int "$3" __time_epoch_d || return 2
     __time_epoch_h=${4:-0}
     __time_epoch_mi=${5:-0}
     __time_epoch_s=${6:-0}
-    str.isint "$__time_epoch_h" __time_epoch_h || return 2
-    str.isint "$__time_epoch_mi" __time_epoch_mi || return 2
-    str.isint "$__time_epoch_s" __time_epoch_s || return 2
+    is.int "$__time_epoch_h" __time_epoch_h || return 2
+    is.int "$__time_epoch_mi" __time_epoch_mi || return 2
+    is.int "$__time_epoch_s" __time_epoch_s || return 2
     [ "$__time_epoch_y" -ge 1 ] && [ "$__time_epoch_y" -le 9999 ] || return 1
     [ "$__time_epoch_m" -ge 1 ] && [ "$__time_epoch_m" -le 12 ] || return 1
     __time_civil_days_in_month "$__time_epoch_y" "$__time_epoch_m" || return 1

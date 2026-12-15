@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit ext.time.isdst
+shlibs.import is.digit ext.time.isdst
 
 # time.isdst [EPOCH] [OUTVAR]   1 when local time at EPOCH is daylight saving time, else 0, in
 # OUTVAR or printed.  With no EPOCH it uses the current time.  Status 0; 1 when the platform cannot
@@ -10,9 +10,9 @@ shlibs.import str.isdigit ext.time.isdst
 __time_isdst() {
     [ $# -le 2 ] || return 2
     __time_isdst_out=${2:-}
-    [ -z "$__time_isdst_out" ] || shlibs.isvarname "$__time_isdst_out" || return 2
+    [ -z "$__time_isdst_out" ] || is.varname "$__time_isdst_out" || return 2
     if [ -n "${1:-}" ]; then
-        str.isdigit "${1#-}" || return 2
+        is.digit "${1#-}" || return 2
     fi
     ext.time.isdst "${1:-}" "$__time_isdst_out" || return 1
 }

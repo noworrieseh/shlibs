@@ -10,7 +10,7 @@ shlibs.import data.array.iter data.array.next
 # ARRAY that is not an array.  The rules are walked with data.array.iter and next.
 __net_http_robots_allow() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     data.array.iter "$1" __net_http_robots_allow_c || return 2
     __net_http_robots_allow_best=-1 __net_http_robots_allow_allow=0
     while data.array.next __net_http_robots_allow_c __net_http_robots_allow_i __net_http_robots_allow_r; do

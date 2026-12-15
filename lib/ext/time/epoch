@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order str.isdigit shlibs.isvarname setting.define
+shlibs.import ext.try ext.order is.digit is.varname setting.define
 shlibs.import ext.tool.date.avail ext.tool.date.epoch ext.tool.perl.avail ext.tool.perl.epoch ext.tool.python3.avail ext.tool.python3.epoch
 
 setting.define ext.time.epoch 'date perl python3' 'the tool order for ext.time.epoch'
@@ -19,9 +19,9 @@ setting.define ext.time.epoch 'date perl python3' 'the tool order for ext.time.e
 __ext_time_epoch() {
     local __ete_x __ete_rc __ete_tools
     [ $# -ge 6 ] && [ $# -le 7 ] || return 2
-    [ -z "${7:-}" ] || shlibs.isvarname "$7" || return 2
+    [ -z "${7:-}" ] || is.varname "$7" || return 2
     for __ete_x in "$1" "$2" "$3" "$4" "$5" "$6"; do
-        str.isdigit "$__ete_x" || return 2
+        is.digit "$__ete_x" || return 2
     done
     ext.order "${SHLIBS_CFG_ext_time_epoch-}" 'date perl python3' __ete_tools || return 2
     __ext_try epoch "$__ete_tools" "$@" && return 0

@@ -6,6 +6,6 @@
 # process ("array", "array-local", "array-export" ...).
 __data_array_isarray() {
     (( $# == 1 )) || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     [[ ${(tP)1} == array* ]]
 }

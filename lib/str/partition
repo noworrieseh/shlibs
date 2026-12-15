@@ -11,8 +11,8 @@ shlibs.import shell.retvar
 __str_partition() {
     [ $# -eq 4 ] || return 2
     [ -n "$2" ] || return 2
-    shlibs.isvarname "$3" || return 2
-    shlibs.isvarname "$4" || return 2
+    is.varname "$3" || return 2
+    is.varname "$4" || return 2
     case $1 in
         *"$2"*)
             shell.retvar "$3" "${1%%"$2"*}"

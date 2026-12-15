@@ -9,7 +9,7 @@ shlibs.import shell.retvar
 # line, each once: data, str, net, ...  Printed one per line, or stored in OUTVAR as the same lines without
 # the last newline.  Status 0; 2 for a bad OUTVAR.
 __shlibs_list() {
-    [ -z "${1-}" ] || shlibs.isvarname "$1" || return 2
+    [ -z "${1-}" ] || is.varname "$1" || return 2
     local __sl_d __sl_t= __sl_nl='
 ' __sl_r= __sl_root=
     # zsh stops at a glob that matches nothing, and a library may have no subdirectory

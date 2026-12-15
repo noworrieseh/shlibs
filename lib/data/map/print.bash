@@ -11,7 +11,7 @@ shlibs.import data.map.ismap
 __data_map_print() {
     (( $# >= 1 && $# <= 2 )) || return 2
     data.map.ismap "$1" || return 2
-    [[ -z $2 ]] || shlibs.isvarname "$2" || return 2
+    [[ -z $2 ]] || is.varname "$2" || return 2
     local -n __mpr_ref=$1
     __data_map_print_emit "$1" "$2" "${!__mpr_ref[@]}"
 }

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname ext.tool.openssl.args
+shlibs.import is.varname ext.tool.openssl.args
 
 # ext.tool.openssl.exchangebg PIDVAR REQUEST_FILE RESPONSE_FILE ERROR_FILE [options] HOST PORT   as ext.tool.openssl.exchange, in the
 # background; PIDVAR gets openssl's own process id, so `kill` ends the connection and `wait` collects its status (a function
@@ -11,7 +11,7 @@ shlibs.import shlibs.isvarname ext.tool.openssl.args
 __ext_tool_openssl_exchangebg() {
     local __eob_v __eob_rq __eob_rs __eob_ef __eob_rc
     [ $# -ge 6 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     [ -n "$2" ] && [ -n "$3" ] && [ -n "$4" ] || return 2
     command -v openssl >/dev/null 2>&1 || return 1
     __eob_v=$1 __eob_rq=$2 __eob_rs=$3 __eob_ef=$4

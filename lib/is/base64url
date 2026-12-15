@@ -1,0 +1,30 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+
+# __is_isb64url TEXT   Base64url, padding optional; length mod 4 is not 1
+__is_base64url() {
+    [ $# -eq 1 ] || return 2
+    local __vb_s=$1 __vb_rest=$1 __vb_c __vb_pad=0 __vb_seen=0 __vb_mod
+    case $__vb_s in *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_=-]*) return 1 ;; esac
+    __vb_mod=$((${#__vb_s} % 4))
+    [ "$__vb_mod" -ne 1 ] || return 1
+    while [ -n "$__vb_rest" ]; do
+        __vb_c=${__vb_rest%"${__vb_rest#?}"}
+        __vb_rest=${__vb_rest#?}
+        case $__vb_c in
+            '=')
+                __vb_seen=1
+                __vb_pad=$((__vb_pad + 1))
+                [ "$__vb_pad" -le 2 ] || return 1
+                ;;
+            *)
+                [ "$__vb_seen" -eq 0 ] || return 1
+                ;;
+        esac
+    done
+    if [ "$__vb_pad" -gt 0 ]; then
+        [ "$__vb_mod" -eq 0 ] || return 1
+    fi
+    return 0
+}

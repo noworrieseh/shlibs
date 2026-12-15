@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shell.retvar shlibs.isvarname setting.define
+shlibs.import ext.try ext.order shell.retvar is.varname setting.define
 shlibs.import ext.tool.readlink.avail ext.tool.readlink.readlink
 shlibs.import ext.tool.perl.avail ext.tool.perl.readlink
 shlibs.import ext.tool.python3.avail ext.tool.python3.readlink
@@ -21,7 +21,7 @@ __ext_fs_readlink() {
         shift
     fi
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
+    [ -z "${2:-}" ] || is.varname "$2" || return 2
     ext.order "${SHLIBS_CFG_ext_fs_readlink-}" 'readlink perl python3' __efl_tools || return 2
     if [ -n "$__efl_f" ]; then
         __ext_try readlink "$__efl_tools" -f "$1" __efl_o

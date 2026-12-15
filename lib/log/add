@@ -11,7 +11,7 @@ shlibs.import log._config
 
 __log_add() {
     [ $# -ge 2 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     local __log_an=$1 __log_aenc __log_ai
     __log_encode "$2" __log_aenc || return 2
     shift 2

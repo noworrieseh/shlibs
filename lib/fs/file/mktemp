@@ -34,7 +34,7 @@ __fs_file_mktemp() {
     done
     [ $# -eq 1 ] || [ $# -eq 2 ] || return 2
     [ -n "$1" ] || return 2
-    [ $# -lt 2 ] || shlibs.isvarname "$2" || return 2
+    [ $# -lt 2 ] || is.varname "$2" || return 2
     case $1 in
         */*) __fs_fmt_tpl=$1 ;;
         *)   __fs_fmt_tmp=${TMPDIR:-/tmp}

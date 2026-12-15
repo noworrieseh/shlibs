@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shell.retvar shlibs.isvarname
+shlibs.import is.digit shell.retvar is.varname
 
 # ext.tool.date.parse YEAR MONTH DAY HOUR MINUTE SECOND UTC [OUTVAR]   epoch seconds for those fields, from
 # the external date command, in OUTVAR or printed.  UTC is 1 for a UTC reading and 0 for local time.
@@ -17,9 +17,9 @@ __ext_tool_date_parse() {
     local __edp_o __edp_y __edp_m __edp_d __edp_h __edp_i __edp_s __edp_u __edp_x __edp_v
     [ $# -ge 7 ] && [ $# -le 8 ] || return 2
     __edp_o=${8:-}
-    [ -z "$__edp_o" ] || shlibs.isvarname "$__edp_o" || return 2
+    [ -z "$__edp_o" ] || is.varname "$__edp_o" || return 2
     for __edp_x in "$1" "$2" "$3" "$4" "$5" "$6" "$7"; do
-        str.isdigit "$__edp_x" || return 2
+        is.digit "$__edp_x" || return 2
     done
     case $7 in 0|1) ;; *) return 2 ;; esac
     __edp_y=$1 __edp_m=$2 __edp_d=$3 __edp_h=$4 __edp_i=$5 __edp_s=$6 __edp_u=$7
@@ -37,7 +37,7 @@ __ext_tool_date_parse() {
         __edp_v=$(date -d "$__edp_x" +%s 2>/dev/null ||
                 date -j -f '%Y-%m-%d %H:%M:%S' "$__edp_x" +%s 2>/dev/null)
     fi
-    if [ -n "$__edp_v" ] && str.isdigit "${__edp_v#-}"; then
+    if [ -n "$__edp_v" ] && is.digit "${__edp_v#-}"; then
         shell.retvar "$__edp_o" "$__edp_v"
     else
         [ -z "$__edp_o" ] || eval "$__edp_o="

@@ -45,7 +45,7 @@ __crypto_sig_mgf1_sha256() {
 __crypto_sig_rsa_pss() { # N E SIGNATURE DIGEST
   data.array.local __ps_n __ps_em __ps_h __ps_masked __ps_db __ps_mask __ps_salt __ps_mp __ps_check
   [ $# -eq 4 ] || return 2
-  shlibs.isvarname "$1" "$2" "$3" "$4" || return 2
+  is.varname "$1" "$2" "$3" "$4" || return 2
   local __ps_nb=$1 __ps_e=$2 __ps_sig=$3 __ps_mhash=$4
   local __ps_hlen __ps_nn __ps_en __ps_limbs __ps_top __ps_nbits=0 __ps_embits __ps_emlen __ps_dblen
   local __ps_unused __ps_i __ps_v __ps_saltlen __ps_j

@@ -6,7 +6,7 @@ shlibs.import data.map.ismap data.map.iterfree
 # FUNC between two calls, and FUNC may walk another map: nothing is kept outside the cursor itself.
 __data_map_next() {
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$1" "$2" "$3" || return 2
+    is.varname "$1" "$2" "$3" || return 2
     [ "$1" != "$2" ] && [ "$1" != "$3" ] || return 2     # a result would replace the cursor
     eval "__dmn_c=\${$1-}"
     [[ -n $__dmn_c ]] || return 2

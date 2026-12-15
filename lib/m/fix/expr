@@ -24,7 +24,7 @@ __m_fix_expr() {
         add_wrap|sub_wrap|mul_wrap|and|or|xor|shl|shr|rotl|rotr) [ $# -ge 4 ] && [ $# -le 5 ] || return 2; __mfe_o=$5; __mfe_c=$4 ;;
         *) return 2 ;;
     esac
-    [ -z "$__mfe_o" ] || shlibs.isvarname "$__mfe_o" || return 2
+    [ -z "$__mfe_o" ] || is.varname "$__mfe_o" || return 2
     __m_dec_clear "$__mfe_o"
     __m_fix_type "$2" __mfe_b __mfe_s || return 2
     case $3$__mfe_c in *[!A-Za-z0-9_\ \(\)+*/%\&\|^~\<\>!=?:-]*) return 2 ;; esac

@@ -429,7 +429,7 @@ __net_http_requests_main() {
     local __nrq_oengine= __nrq_oengine_set=0 __nrq_omax= __nrq_omax_set=0 __nrq_otrust= __nrq_otrust_set=0
     local __nrq_ok __nrq_ov __nrq_bad= __nrq_badt=ValueError
     local __nrq_oit __nrq_orc
-    shlibs.isvarname "$__nrq_resp" || return 2
+    is.varname "$__nrq_resp" || return 2
     case $__nrq_resp in __nrq_*) return 2 ;; esac
     if [ -n "$__nrq_o" ]; then
         data.map.ismap "$__nrq_o" || return 2

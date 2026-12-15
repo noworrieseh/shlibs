@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit
+shlibs.import is.digit
 shlibs.import ext.fs.remove
 
 # proc.watchdog.stop HANDLE   end the watchdog HANDLE (from proc.watchdog.start or net.tls.handshakewatch: "WATCHPID
@@ -9,7 +9,7 @@ shlibs.import ext.fs.remove
 # (2026-12-09).  Status 0; 2 for a bad HANDLE.
 __proc_watchdog_stop() {
     local __pwT_p=${1%% *} __pwT_f __pwT_s=
-    str.isdigit "$__pwT_p" || return 2
+    is.digit "$__pwT_p" || return 2
     __pwT_f=${1#"$__pwT_p"}
     __pwT_f=${__pwT_f# }
     kill -9 "$__pwT_p" 2>/dev/null

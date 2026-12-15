@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shell.retvar
+shlibs.import is.varname shell.retvar
 
 # ext.tool.dmidecode.FIELD OUTVAR   OUTVAR gets the first line of `dmidecode -s KEYWORD` that is not a
 # "# ..." notice, for the system-information question named by FIELD.  The public names come from
@@ -11,7 +11,7 @@ shlibs.import shlibs.isvarname shell.retvar
 # argument count or an unknown FIELD.
 __ext_tool_dmidecode_dmi() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || is.varname "$2" || return 2
     local __edd_k __edd_v
     case $1 in
         bios_vendor) __edd_k=bios-vendor ;;

@@ -7,6 +7,6 @@ shlibs.import data.array.isarray
 __data_array_native() {
     [ $# -eq 2 ] || return 2
     data.array.isarray "$1" || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     eval "set -A $2 -- \"\${$1[@]}\""
 }

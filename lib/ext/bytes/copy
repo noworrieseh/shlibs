@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.isvarname
+shlibs.import ext.try ext.order is.varname
 shlibs.import ext.tool.dd.avail ext.tool.dd.copy ext.tool.perl.avail ext.tool.perl.copy ext.tool.python3.avail ext.tool.python3.copy
 
 setting.define ext.bytes.copy 'dd perl python3' 'the tool order for ext.bytes.copy'
@@ -21,7 +21,7 @@ __ext_bytes_copy() {
     local __ebk_c __ebk_rc __ebk_tools
     [ $# -eq 2 ] || return 2
     case $1 in ''|*[!0123456789]*) return 2 ;; esac
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     __ebk_c=${1#"${1%%[!0]*}"}
     [ -n "$__ebk_c" ] || return 2
     ext.order "${SHLIBS_CFG_ext_bytes_copy-}" 'dd perl python3' __ebk_tools || return 2

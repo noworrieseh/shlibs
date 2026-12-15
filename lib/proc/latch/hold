@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname io.fd.open ext.fs.mkfifo
+shlibs.import is.varname io.fd.open ext.fs.mkfifo
 
 # proc.latch.hold PATH FDVAR   (the waiter) make the FIFO PATH when it is not there, and open it for reading and writing on a
 # descriptor of its own, whose number goes in FDVAR: the latch is set.  Do it before anything can release it, that is before
@@ -13,7 +13,7 @@ shlibs.import shlibs.isvarname io.fd.open ext.fs.mkfifo
 # something other than a FIFO, or a wrong argument count.
 __proc_latch_hold() {
     [ $# -eq 2 ] && [ -n "$1" ] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     if [ ! -p "$1" ]; then
         [ ! -e "$1" ] || return 2
         # another holder may make it at the same moment: then mkfifo fails and the FIFO is there

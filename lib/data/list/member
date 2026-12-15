@@ -14,8 +14,8 @@ shlibs.import data.array.slice
 __data_list_member() {
     data.array.isarray "$3" || return 2
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$2" || return 2
-    shlibs.isvarname "$3" || return 2
+    is.varname "$2" || return 2
+    is.varname "$3" || return 2
     data.array.iter "$2" __data_list_member_c || return $?
     while data.array.next __data_list_member_c __data_list_member_i __data_list_member_v; do
         if [ "$__data_list_member_v" = "$1" ]; then

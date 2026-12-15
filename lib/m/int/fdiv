@@ -16,7 +16,7 @@ __m_int_fdiv() {
         *)
             if [ ${#1} -le $__M_D ] && [ ${#2} -le $__M_D ]; then
                 if [ "$2" -eq 0 ]; then
-                    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+                    [ -z "$3" ] || is.varname "$3" || return 2
                     __m_dec_clear "$3"; return 1
                 fi
                 # -(A / -B) for a divisor below zero: ksh93u+ (arm64) reports one as "divide by zero"
@@ -26,7 +26,7 @@ __m_int_fdiv() {
             fi
             ;;
     esac
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     local __mif_s1 __mif_d1 __mif_s2 __mif_d2 __mif_q __mif_r __mif_s=
     __m_int_parse "$1" __mif_s1 __mif_d1 || return $?

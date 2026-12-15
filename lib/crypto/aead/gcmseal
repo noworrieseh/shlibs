@@ -265,7 +265,7 @@ __crypto_aead_gcm_core() {
     data.bytes.valid "$__gc_ivn" __gc_ivlist || return 2
     data.bytes.valid "$__gc_an" __gc_alist || return 2
     data.bytes.valid "$__gc_in" __gc_ilist || return 2
-    shlibs.isvarname "$__gc_outn" "$__gc_tagn" || return 2
+    is.varname "$__gc_outn" "$__gc_tagn" || return 2
 
     set -- $__gc_klist
     [ $# -eq 16 ] || return 2

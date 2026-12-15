@@ -5,7 +5,7 @@ shlibs.import shell.retvar
 # See open.  zsh: exec {var}<FILE (a number above 9 before < or > is read as a command name).
 __io_fd_open() {
     [[ $# -eq 3 ]] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     local __io_fd_n
     case $2:$3 in
         r:-) true 2>/dev/null 9<&0 || return 1; __io_fd_n=0 ;;

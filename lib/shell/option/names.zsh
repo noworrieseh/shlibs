@@ -8,7 +8,7 @@ zmodload zsh/parameter 2>/dev/null
 __shell_option_names() {
     data.array.isarray "$1" || return 2
     emulate -L zsh
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     data.array.clear "$1"
     (( ${#options} )) || return 0
     data.array.append "$1" "${(ok)options[@]}"

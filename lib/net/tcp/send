@@ -1,10 +1,10 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit
+shlibs.import is.digit
 
 # net.tcp.send FD STRING   write STRING (no newline added) to the descriptor FD.  Status 1 when the
 # write fails, 2 for an FD that is not a number.
 __net_tcp_send() {
-    str.isdigit "$1" || return 2
+    is.digit "$1" || return 2
     printf '%s' "$2" >&"$1"
 }

@@ -131,7 +131,7 @@ change, and update it in the same change. This file only holds what applies to e
 | data.sequence | integer sequences (start, end, step) held as three numbers and walked as generators, never built: `data.sequence.new`, `iter` / `next` / `iterfree` (a cursor), `each`; up to 18 digits, up or down | `lib/data/sequence/DESIGN.md` |
 | math (deprecated) | integer and decimal arithmetic without processes: `math.round`, `floor`, `ceil`, `trunc`, `abs`, `sign`, `isint`, `modulo`, `clamp`, `clamp01`, `inrange`, `lerp`, `percent`, `sum`, `average`, `median`, `min`, `max`, `gcd`, `lcm`, `pow`, `sqrt`; fixed-point helpers in `lib/deprecated/math/_common`; kept under `lib/deprecated`, with the old names working through the loader fallback; use `m` in new code | `lib/deprecated/math/DESIGN.md` |
 | m | one math library, pure shell: exact decimals (`m.add`, `div` to `m.digits` significant digits, `round`, `quantize`, `pow`, `sqrt` ...), integers of any size (`m.int.div`, `mod`, `gcd`, `powmod`, `isqrt`), fixed-width i8..u64 with checked, `_wrap` and `_sat` arithmetic, bit operations and 64-bit shell words (`m.fix.add_wrap i8 127 1`, `m.fix.toword u64 ...`), unchecked word `_fast` variants and `m.fix.expr` (the formulas as arithmetic text, for crypto-style inline `$(( ))`), IEEE 754 f16/bf16/f32/f64 (`m.float.add f64 0.1 0.2`, `tobits`, shortest `todec`); typed names from `lib/m/__aliases__` (`m.i32.add`, `m.u64.rotl_fast`, `m.f64.sqrt`), made only when imported; kernels in `lib/m/_nat` and `_dec`; independent of the deprecated `lib/deprecated/math` and `lib/deprecated/data/float` | `lib/m/DESIGN.md` |
-| validate | portable predicates for text values: IP addresses and CIDRs, netmasks, MAC/EUI-64, DNS names, email, URI/URL, UUID, ports, numbers, hex, Base64/Base64url, booleans, Luhn and credit cards; status-only, no processes, helpers in `lib/validate/_common` | `lib/validate/DESIGN.md` |
+| is | portable predicates for text values: IP addresses and CIDRs, netmasks, MAC/EUI-64, DNS names, email, URI/URL, UUID, ports, numbers, hex, Base64/Base64url, booleans, Luhn and credit cards; status-only, no processes, helpers in `lib/is/_common` | `lib/is/DESIGN.md` |
 | json | JSON documents: `json.parse` / `json.read` text into a named document, `json.get` `set` `delete` `has` `type` `keys` `length` by a jq-like path (`.a[0]["b.c"]`, `[-1]`, `[]` to append), `json.get` always gives a json var (a reference to the slot, sharing the storage), `json.value` a scalar's text, `json.copy` a deep copy, `json.dump` / `json.write` compact or pretty (`-p`, `-i N`, `--tab`), `json.new`, `json.free`, `json.isdoc` (status 0 for a document or valid reference; `net.http.requests -j` uses it), `json.lasterror` (failures are logged with `log.error`; this gives the last message); containers kept by `lib/json/_store` (one `data.map`/`data.array` per container, in zsh one map per document) | `lib/json/DESIGN.md` |
 
 Portable code uses `array.*` for indexed arrays and `data.map.*` for associative arrays, never the shell's own
@@ -203,9 +203,9 @@ shlibs.import array path str.trim     # a whole library, or one module
   the shell engine and calls `__net_tls_fetch`), and places that need a function's name rather than a call
   (`SHLIBS_ALIAS=__data_map_global`, `command -v __net_tls_fetch`).
 - Validate output-variable names before assigning (letters, digits, underscore, not
-  starting with a digit) and return 2 on a bad one: `shlibs.isvarname NAME || return 2` (several
-  names in one call: `shlibs.isvarname "$1" "$3" || return 2`), or
-  `[ -z "$OUTVAR" ] || shlibs.isvarname "$OUTVAR" || return 2` for an optional OUTVAR. Do
+  starting with a digit) and return 2 on a bad one: `is.varname NAME || return 2` (several
+  names in one call: `is.varname "$1" "$3" || return 2`), or
+  `[ -z "$OUTVAR" ] || is.varname "$OUTVAR" || return 2` for an optional OUTVAR. Do
   not write the `case` check inline. In zsh an invalid `typeset` name aborts the whole script.
 - Do not leak globals, and do not pass data between functions through global state: keep working
   values in `local`s and return results through the exit status and caller-named output variables

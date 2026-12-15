@@ -7,7 +7,7 @@ shlibs.import shell.retvar
 __fs_path_realpath() {
     emulate -L zsh
     [[ -n "$1" ]] || return 1
-    [[ -z "$2" ]] || shlibs.isvarname "$2" || return 2
+    [[ -z "$2" ]] || is.varname "$2" || return 2
     local __pq_r=${1:A}
     # :A leaves a link it cannot resolve (a loop) as it is
     [[ -L "$__pq_r" ]] && return 1

@@ -42,7 +42,7 @@ __data_array_print() {
     if [ "${1-}" = --pretty ]; then __apr_p=1; shift; fi
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     data.array.isarray "$1" || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     local __apr_n __apr_i=0 __apr_w __apr_k=0 __apr_x __apr_v __apr_l __apr_ind __apr_r __apr_nl='
 '
     data.array.length "$1" __apr_n

@@ -16,7 +16,7 @@ __regex_match() {
     local __rxm_rc __rxm_f
     if [[ $1 == -i ]]; then setopt nocasematch; shift; fi
     (( $# >= 2 && $# <= 3 )) || return 2
-    [[ -z $3 ]] || shlibs.isvarname "$3" || return 2
+    [[ -z $3 ]] || is.varname "$3" || return 2
     [[ $1 =~ $2 ]] 2>/dev/null
     __rxm_rc=$?
     if (( __rxm_rc == 1 )) && [[ -z ${__regex_match_ok[$2]-} ]]; then

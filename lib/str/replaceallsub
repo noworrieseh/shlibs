@@ -15,7 +15,7 @@
 # ${s//"SUB"/"REP"} expansion.
 __str_replaceallsub() {
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     __str_replaceallsub_do "$1" "$2" "$3"
 }
 

@@ -13,7 +13,7 @@
 # test; VAR is read and written through eval with its name checked first, and its value only ever
 # passes through variables.  Temporaries (__pl_) are unset on return.
 __fs_pathlist_remove() {
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     __pl_var=$1
     shift
     eval "__pl_in=\${$__pl_var-}"

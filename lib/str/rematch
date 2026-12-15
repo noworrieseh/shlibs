@@ -20,7 +20,7 @@ __str_rematch() {
     data.array.isarray "$3" || return 2
     local __str_rematch_out
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$3" || return 2
+    is.varname "$3" || return 2
     ext.text.groups "$2" "$1" __str_rematch_out
     case $? in
         0) ;;

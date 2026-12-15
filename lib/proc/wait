@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shell.retvar proc._helpers io.fd.closefrom fs.file.tmpdir ext.fs.remove ext.proc.watchdog
+shlibs.import is.varname shell.retvar proc._helpers io.fd.closefrom fs.file.tmpdir ext.fs.remove ext.proc.watchdog
 
 # proc.wait HANDLE [STATUSVAR]   wait until the process HANDLE (from proc.start) has ended, and give its exit status, in
 # STATUSVAR or printed: 128+N for one ended by signal N (ksh93's 256+N is mapped to that).  `wait` blocks in the shell, so
@@ -19,7 +19,7 @@ __proc_wait() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     local __pwt_p=${1%% *} __pwt_rc __pwt_r2
     case $__pwt_p in ''|0|*[!0123456789]*) return 2 ;; esac
-    [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
+    [ -z "${2:-}" ] || is.varname "$2" || return 2
     while :; do
         # 2>/dev/null: bash 3.2 reports a job killed by a signal on stderr when it is waited for
         wait "$__pwt_p" 2>/dev/null
@@ -68,7 +68,7 @@ __proc_wait_t() {
     local __pwT_ms __pwT_p=${2%% *} __pwT_v=${3:-} __pwT_d __pwT_f __pwT_s __pwT_i __pwT_w __pwT_rc __pwT_r=0 __pwT_x
     __proc_ms "$1" __pwT_ms || return 2
     case $__pwT_p in ''|0|*[!0123456789]*) return 2 ;; esac
-    [ -z "$__pwT_v" ] || shlibs.isvarname "$__pwT_v" || return 2
+    [ -z "$__pwT_v" ] || is.varname "$__pwT_v" || return 2
     # gone (or not a process at all): proc.wait has the answer (its status, or 2)
     kill -0 "$__pwT_p" 2>/dev/null || { __proc_wait "$__pwT_p" $__pwT_v; return; }
     if [ "$__pwT_ms" = 0 ]; then

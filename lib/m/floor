@@ -24,7 +24,7 @@ __m_floor() {
         if [ -n "$__m_r" ]; then shell.retvar "$2" "$__m_r"; return; fi
         ;;
     esac
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     __m_dec_clear "$2"
     local __mflr_s __mflr_d __mflr_e
     __m_dec_parse "$1" __mflr_s __mflr_d __mflr_e || return 2

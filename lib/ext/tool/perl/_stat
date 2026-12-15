@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shell.retvar
+shlibs.import is.varname shell.retvar
 
 # ext.tool.perl.FIELD FILE OUTVAR   OUTVAR gets one file fact from perl's lstat (a symlink is described itself):
 # size, mtime, atime, ctime (epoch seconds), mode (octal permission bits without leading zeros, setuid digit
@@ -12,7 +12,7 @@ shlibs.import shlibs.isvarname shell.retvar
 # 3 when there is no such file (OUTVAR cleared).
 __ext_tool_perl_stat_field() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ $# -eq 2 ] || [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ $# -eq 2 ] || [ -z "$3" ] || is.varname "$3" || return 2
     local __eps_v
     case $1 in size|mtime|atime|ctime|mode|owner_id|gid|nlink) ;; *) return 2 ;; esac
     command -v perl >/dev/null 2>&1 || { [ -z "${3:-}" ] || shell.retvar "$3" ''; return 1; }

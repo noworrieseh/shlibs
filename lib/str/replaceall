@@ -13,7 +13,7 @@ __str_replaceall() {
     local __str_replaceall_n __str_replaceall_out __str_replaceall_pre __str_replaceall_rest
     local __str_replaceall_s
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     [ -n "$2" ] || return 1
     eval "__str_replaceall_s=\${$1}"
     __str_replaceall_out=

@@ -7,7 +7,7 @@ shlibs.import math._common shell.retvar
 # or out-of-range number; 2 for bad arguments or OUTVAR.
 __math_sign() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     __math_clear "$2"
     local __msn_x
     __math_parse "$1" __msn_x || return $?

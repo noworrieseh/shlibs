@@ -21,7 +21,7 @@ __m_int_gcd() {
             fi
             ;;
     esac
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     local __mig_s __mig_a __mig_b __mig_q __mig_r
     __m_int_parse "$1" __mig_s __mig_a || return $?

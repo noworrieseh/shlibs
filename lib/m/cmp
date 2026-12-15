@@ -13,7 +13,7 @@ __m_cmp() {
         shell.retvar "$3" "$__m_r"
         return
     fi
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     local __mcm_s1 __mcm_d1 __mcm_e1 __mcm_s2 __mcm_d2 __mcm_e2 __mcm_r
     __m_dec_parse "$1" __mcm_s1 __mcm_d1 __mcm_e1 || return 2

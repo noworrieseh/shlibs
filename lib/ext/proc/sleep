@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order validate.udecimal setting.define
+shlibs.import ext.try ext.order is.udecimal setting.define
 shlibs.import ext.tool.sleep.avail ext.tool.sleep.sleep ext.tool.sleep.operand
 shlibs.import ext.tool.perl.avail ext.tool.perl.sleep
 shlibs.import ext.tool.python3.avail ext.tool.python3.sleep
@@ -17,7 +17,7 @@ setting.define ext.proc.sleep 'sleep perl python3' 'the tool order for ext.proc.
 __ext_proc_sleep() {
     local __eps_rc __eps_tools __eps_s
     [ $# -eq 1 ] || return 2
-    validate.udecimal "$1" || return 2
+    is.udecimal "$1" || return 2
     ext.order "${SHLIBS_CFG_ext_proc_sleep-}" 'sleep perl python3' __eps_tools || return 2
     __ext_try sleep "$__eps_tools" "$1"
     __eps_rc=$?

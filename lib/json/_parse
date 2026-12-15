@@ -232,7 +232,7 @@ __json_decode() {
 # (logged); NAME is then left as it was.
 __json_load() {
     local __jld_e __jld_old __jld_ro= __jld_rp= __jld_rk=
-    if ! shlibs.isvarname "$1"; then
+    if ! is.varname "$1"; then
         __json_err="bad document name: $1"; log.error "$__json_err"
         return 2
     fi

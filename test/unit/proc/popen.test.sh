@@ -5,7 +5,7 @@
 # import: io.fd.open
 # import: io.fd.close
 # import: fs.file.tmpdir
-# import: str.isdigit
+# import: is.digit
 
 test_the_output_and_the_status() {
     proc.popen fd h sh -c 'printf "one\ntwo\n"; exit 3'; _rc=$?
@@ -39,7 +39,7 @@ test_a_function_and_a_public_dotted_name() {
     _f() { printf '%s\n' "f $1"; return 4; }
     proc.popen fd h _f arg
     IFS= read -r _a <&"$fd"; io.fd.close "$fd"; proc.wait "$h" st
-    proc.popen fd h2 str.isdigit x1; io.fd.close "$fd"; proc.wait "$h2" st2
+    proc.popen fd h2 is.digit x1; io.fd.close "$fd"; proc.wait "$h2" st2
     assert_eq 'f arg 4 1' "$_a $st $st2"
 }
 

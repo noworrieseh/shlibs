@@ -9,7 +9,7 @@ if shlibs.bashbefore 4 3; then return 1; fi
 if [[ -n "${EPOCHREALTIME:-}" ]]; then
     __time_now() {
         if [[ -n "$1" ]]; then
-            shlibs.isvarname "$1" || return 2
+            is.varname "$1" || return 2
             # the decimal separator follows the locale: keep the digits only
             printf -v "$1" '%s' "${EPOCHREALTIME//[!0-9]/}"
         else

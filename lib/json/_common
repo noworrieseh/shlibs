@@ -21,7 +21,7 @@
 # A position in a document (a "slot") is a parent and a key: the parent is the encoded container
 # (empty for the root) and the key an object key or an array index.
 
-shlibs.import shlibs.isvarname
+shlibs.import is.varname
 shlibs.import shlibs.printf
 shlibs.import str.ord
 shlibs.import json._store
@@ -61,7 +61,7 @@ __json_root() {
 # __json_isref NAME   status 0 when NAME is a reference (not a document of its own).
 __json_isref() {
     local __jir_s
-    shlibs.isvarname "$1" || return 1
+    is.varname "$1" || return 1
     eval "__jir_s=\${${1}__jo-}"
     [ -n "$__jir_s" ] && [ "$__jir_s" != "$1" ]
 }
@@ -92,7 +92,7 @@ __json_mkref() {
 # (what it pointed to is not touched); a NAME that is some other variable with a value is refused
 # (message, status 2); an empty one is used.
 __json_create() {
-    shlibs.isvarname "$1" || { __json_err="bad document name: $1"; log.error "$__json_err"; return 2; }
+    is.varname "$1" || { __json_err="bad document name: $1"; log.error "$__json_err"; return 2; }
     local __jcr_r __jcr_s __jcr_n=0
     eval "__jcr_s=\${${1}__jo-}"
     if [ "$__jcr_s" = "$1" ]; then

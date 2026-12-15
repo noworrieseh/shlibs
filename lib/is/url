@@ -1,0 +1,71 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+shlibs.import is.hostname
+shlibs.import is.ipv4
+shlibs.import is.ipv6
+shlibs.import is.port
+shlibs.import is.uri
+
+# __is_url URL   scheme://authority with optional userinfo, port, path,
+# query and fragment.  A bracketed IPv6 literal is required when it has a port.
+__is_url() {
+    [ $# -eq 1 ] || return 2
+    local __vurl_s=$1 __vurl_rest __vurl_c __vurl_auth= __vurl_tail=
+    local __vurl_found=0 __vurl_user __vurl_hostport __vurl_host __vurl_port
+    case $__vurl_s in
+        [A-Za-z][A-Za-z0-9+.-]*://*) ;;
+        *) return 1 ;;
+    esac
+    __vurl_rest=${__vurl_s#*://}
+    while [ -n "$__vurl_rest" ]; do
+        __vurl_c=${__vurl_rest%"${__vurl_rest#?}"}
+        __vurl_rest=${__vurl_rest#?}
+        case $__vurl_c in
+            /|'?'|'#') __vurl_found=1; __vurl_tail=$__vurl_c$__vurl_rest; break ;;
+            *) __vurl_auth=$__vurl_auth$__vurl_c ;;
+        esac
+    done
+    [ -n "$__vurl_auth" ] || return 1
+    case $__vurl_auth in
+        *@*)
+            __vurl_user=${__vurl_auth%@*}
+            __vurl_hostport=${__vurl_auth##*@}
+            case $__vurl_hostport in *@*) return 1 ;; esac
+            __is_percent_printable "$__vurl_user" || return 1
+            ;;
+        *) __vurl_hostport=$__vurl_auth ;;
+    esac
+    [ -n "$__vurl_hostport" ] || return 1
+    case $__vurl_hostport in
+        \[*\]*)
+            __vurl_host=${__vurl_hostport#\[}
+            __vurl_host=${__vurl_host%%\]*}
+            __vurl_port=${__vurl_hostport#*\]}
+            case $__vurl_port in
+                '') __vurl_port= ;;
+                :*) __vurl_port=${__vurl_port#:} ;;
+                *) return 1 ;;
+            esac
+            [ -n "$__vurl_port" ] || return 1
+            is.ipv6 "$__vurl_host" || return 1
+            ;;
+        *:*)
+            __vurl_host=${__vurl_hostport%%:*}
+            __vurl_port=${__vurl_hostport#*:}
+            [ -n "$__vurl_port" ] || return 1
+            case $__vurl_port in *:*) return 1 ;; esac
+            __is_isdomain "$__vurl_host" 1 || is.ipv4 "$__vurl_host" || return 1
+            ;;
+        *)
+            __vurl_host=$__vurl_hostport
+            __vurl_port=
+            __is_isdomain "$__vurl_host" 1 || is.ipv4 "$__vurl_host" || return 1
+            ;;
+    esac
+    [ -z "$__vurl_port" ] || is.port "$__vurl_port" || return 1
+    if [ "$__vurl_found" -eq 1 ]; then
+        __is_percent_printable "$__vurl_tail" || return 1
+    fi
+    return 0
+}

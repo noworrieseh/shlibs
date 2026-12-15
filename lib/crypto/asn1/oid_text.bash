@@ -6,7 +6,7 @@
 
 __crypto_asn1_oid_text() { # ARRAY OFF LEN OUT
   (($# == 4)) || return 2
-  shlibs.isvarname "${1}" "${4}" || return 2
+  is.varname "${1}" "${4}" || return 2
   [[ -n $2 && -n $3 && $2$3 != *[!0-9]* ]] || return 2
   local -n _ot_a=$1 _ot_out=$4
   local pos=$2 end=$(( $2+$3 )) v n s
@@ -45,7 +45,7 @@ if shlibs.bashbefore 4 3; then
 # bash 3.2 to 4.2: a native array or a data.array.* proxy, read into a native copy.
 __crypto_asn1_oid_text() { # ARRAY OFF LEN OUT
   [ $# -eq 4 ] || return 2
-  shlibs.isvarname "$1" "$4" || return 2
+  is.varname "$1" "$4" || return 2
   case $2 in ''|*[!0-9]*) return 2 ;; esac
   case $3 in ''|*[!0-9]*) return 2 ;; esac
   local -a _ot_a

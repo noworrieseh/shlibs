@@ -29,7 +29,7 @@ __fs_path_basename() {
         [ -z "$__bn_v" ] || { unset __bn_s __bn_v; return 2; }
         __bn_v=$2
     fi
-    [ -z "$__bn_v" ] || shlibs.isvarname "$__bn_v" || { unset __bn_s __bn_v; return 2; }
+    [ -z "$__bn_v" ] || is.varname "$__bn_v" || { unset __bn_s __bn_v; return 2; }
 
     __bn_p=$1
     while [ "$__bn_p" != / ]; do

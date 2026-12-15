@@ -11,7 +11,7 @@ shlibs.import crypto.hash.sha256.bytes
 # that belong to the call.
 __crypto_hash_sha256_str() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
+    [ -z "${2:-}" ] || is.varname "$2" || return 2
     data.array.local __chs2s_in __chs2s_out
     data.bytes.fromstr "$1" __chs2s_in || return 2
     crypto.hash.sha256.bytes __chs2s_in __chs2s_out || return 2

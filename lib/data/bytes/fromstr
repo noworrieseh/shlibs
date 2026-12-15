@@ -14,7 +14,7 @@ shlibs.import data.array.global str.words ext.bytes.dump
 __data_bytes_fromstr() {
     data.array.isarray "$2" || return 2
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     __data_bytes_fromstr_l=$(printf '%s' "$1" | ext.bytes.dump) || return 2
     str.words "$__data_bytes_fromstr_l" "$2"
 }

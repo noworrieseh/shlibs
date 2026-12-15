@@ -8,7 +8,7 @@ shlibs.import math._common
 # 2 for bad arguments or OUTVAR.  All shells: scaled arithmetic, no process.
 __math_lerp() {
     [ $# -ge 3 ] && [ $# -le 4 ] || return 2
-    [ -z "$4" ] || shlibs.isvarname "$4" || return 2
+    [ -z "$4" ] || is.varname "$4" || return 2
     __math_clear "$4"
     local __ml_a __ml_b __ml_t __ml_r
     __math_parse "$1" __ml_a || return $?

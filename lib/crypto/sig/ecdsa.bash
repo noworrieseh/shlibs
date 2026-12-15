@@ -675,7 +675,7 @@ if shlibs.bashbefore 4 3; then
 # bash 3.2 to 4.2: a native array or a data.array.* proxy for each argument.
 __crypto_sig_ecdsa() { # QX QY SIGNATURE DIGEST
   [ $# -eq 4 ] || return 2
-  shlibs.isvarname "$1" "$2" "$3" "$4" || return 2
+  is.varname "$1" "$2" "$3" "$4" || return 2
   local -a _sg_qx _sg_qy _sg_sig _sg_dg _sg_d
   __crypto_na_in "$1" _sg_qx; __crypto_na_in "$2" _sg_qy; __crypto_na_in "$3" _sg_sig; __crypto_na_in "$4" _sg_dg
   local _sg_w=${#_sg_qx[@]}

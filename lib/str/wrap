@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import str.isint shell.retvar
+shlibs.import is.int shell.retvar
 
 # str.wrap STRING WIDTH [OUTVAR]
 #
@@ -15,7 +15,7 @@ __str_wrap_nl='
 __str_wrap() {
     local __str_wrap_line __str_wrap_out __str_wrap_s __str_wrap_w __str_wrap_word
     [ $# -ge 2 ] || return 2
-    str.isint "$2" __str_wrap_w || return 2
+    is.int "$2" __str_wrap_w || return 2
     [ "$__str_wrap_w" -ge 1 ] || return 2
     __str_wrap_s=$1
     # glibc's [:space:] leaves out the no-break spaces (U+00A0, U+2007, U+202F) that macOS counts as white

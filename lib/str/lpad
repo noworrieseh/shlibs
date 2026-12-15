@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import str.isint str.repeat shell.retvar
+shlibs.import is.int str.repeat shell.retvar
 
 # str.lpad STRING WIDTH CHAR [OUTVAR]
 #
@@ -12,7 +12,7 @@ shlibs.import str.isint str.repeat shell.retvar
 __str_lpad() {
     local __str_lpad_c __str_lpad_f __str_lpad_n __str_lpad_w
     [ $# -ge 3 ] || return 2
-    str.isint "$2" __str_lpad_w || return 2
+    is.int "$2" __str_lpad_w || return 2
     case $3 in
         '') __str_lpad_c=' ' ;;
         ?) __str_lpad_c=$3 ;;

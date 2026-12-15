@@ -9,7 +9,7 @@ shlibs.import m.fix._fix shell.retvar
 # Every shell: shlibs.printf on the pattern, a 64-bit one as two 32-bit halves.
 __m_fix_tohex() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     local __mfh_b __mfh_s __mfh_w __mfh_r
     __m_fix_type "$1" __mfh_b __mfh_s || return 2

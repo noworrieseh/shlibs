@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order validate.udecimal setting.define
+shlibs.import ext.try ext.order is.udecimal setting.define
 shlibs.import ext.tool.openssl.avail ext.tool.openssl.watch
 shlibs.import ext.tool.gnutls.avail ext.tool.gnutls.watch
 
@@ -19,7 +19,7 @@ setting.define ext.tls 'openssl gnutls' 'the TLS client order: any subset or per
 __ext_tls_watch() {
     local __etw_tools __etw_rc
     [ $# -eq 4 ] || [ $# -eq 5 ] || return 2
-    validate.udecimal "$1" || return 2
+    is.udecimal "$1" || return 2
     case $4 in ''|*[!0123456789]*) return 2 ;; esac
     ext.order "${SHLIBS_CFG_ext_tls-}" 'openssl gnutls' __etw_tools || return 2
     __ext_try watch "$__etw_tools" "$@"

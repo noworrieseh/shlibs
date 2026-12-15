@@ -1,0 +1,99 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+shlibs.import is.hostname
+shlibs.import is.ipv4
+shlibs.import is.ipv6
+shlibs.import is.uri
+shlibs.import is.incharset
+
+# __is_atext LOCAL   dot-atom RFC 5322 local part
+__is_atext() {
+    [ $# -eq 1 ] || return 2
+    local __vat_rest=$1 __vat_atom
+    [ -n "$__vat_rest" ] || return 1
+    while :; do
+        case $__vat_rest in
+            *.*) __vat_atom=${__vat_rest%%.*}; __vat_rest=${__vat_rest#*.} ;;
+            *)   __vat_atom=$__vat_rest; __vat_rest= ;;
+        esac
+        [ -n "$__vat_atom" ] || return 1
+        is.incharset "$__vat_atom" "$__IS_ATEXT" || return 1
+        [ -z "$__vat_rest" ] && break
+    done
+    return 0
+}
+
+# is.email EMAIL   dot-atom or quoted local part, domain name or IP literal
+__is_email() {
+    [ $# -eq 1 ] || return 2
+    local __ve_s=$1 __ve_rest __ve_pre= __ve_c __ve_local= __ve_domain=
+    local __ve_at=0 __ve_quote=0 __ve_esc=0 __ve_closed=0 __ve_q __ve_qr __ve_qc __ve_ip
+    [ -n "$__ve_s" ] || return 1
+    __ve_rest=$__ve_s
+    while [ -n "$__ve_rest" ]; do
+        __ve_c=${__ve_rest%"${__ve_rest#?}"}
+        __ve_rest=${__ve_rest#?}
+        if [ "$__ve_esc" -eq 1 ]; then
+            __ve_esc=0
+            __ve_pre=$__ve_pre$__ve_c
+            continue
+        fi
+        if [ "$__ve_quote" -eq 1 ]; then
+            case $__ve_c in
+                '\') __ve_esc=1; __ve_pre=$__ve_pre$__ve_c ;;
+                '"') __ve_quote=0; __ve_closed=1; __ve_pre=$__ve_pre$__ve_c ;;
+                *)   __ve_pre=$__ve_pre$__ve_c ;;
+            esac
+        else
+            case $__ve_c in
+                '"')
+                    [ -z "$__ve_pre" ] || return 1
+                    __ve_quote=1
+                    __ve_pre=$__ve_pre$__ve_c
+                    ;;
+                '@')
+                    __ve_at=1
+                    __ve_local=$__ve_pre
+                    __ve_domain=$__ve_rest
+                    break
+                    ;;
+                *)
+                    [ "$__ve_closed" -eq 0 ] || return 1
+                    __ve_pre=$__ve_pre$__ve_c
+                    ;;
+            esac
+        fi
+    done
+    [ "$__ve_at" -eq 1 ] || return 1
+    [ "$__ve_quote" -eq 0 ] && [ "$__ve_esc" -eq 0 ] || return 1
+    [ -n "$__ve_local" ] && [ -n "$__ve_domain" ] || return 1
+    [ ${#__ve_local} -le 64 ] || return 1
+    [ ${#__ve_domain} -le 253 ] || return 1
+    case $__ve_domain in *@*) return 1 ;; esac
+    case $__ve_local in
+        '"'*'"')
+            [ ${#__ve_local} -ge 3 ] || return 1
+            __ve_q=${__ve_local#\"}
+            __ve_q=${__ve_q%\"}
+            [ -n "$__ve_q" ] || return 1
+            __ve_qr=$__ve_q
+            while [ -n "$__ve_qr" ]; do
+                __ve_qc=${__ve_qr%"${__ve_qr#?}"}
+                __ve_qr=${__ve_qr#?}
+                __is_isprintable "$__ve_qc" || return 1
+            done
+            ;;
+        *'"'*) return 1 ;;
+        *) __is_atext "$__ve_local" || return 1 ;;
+    esac
+    case $__ve_domain in
+        \[*\])
+            __ve_ip=${__ve_domain#\[}
+            __ve_ip=${__ve_ip%\]}
+            is.ipv4 "$__ve_ip" || is.ipv6 "$__ve_ip" || return 1
+            ;;
+        *) __is_isdomain "$__ve_domain" 1 || return 1 ;;
+    esac
+    return 0
+}

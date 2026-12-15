@@ -12,6 +12,6 @@
 # 1; a POSIX shell (sh, dash) exits. The bash and zsh versions check first and return 1.
 __var_set() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     eval "$1=\$2"
 }

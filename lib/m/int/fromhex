@@ -9,7 +9,7 @@ shlibs.import m._dec shell.retvar
 # Every shell: 7 hex digits at a time, multiplied in with m._nat.
 __m_int_fromhex() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     __m_dec_clear "$2"
     local __mix_h=$1 __mix_s= __mix_r=0 __mix_t __mix_c
     case $__mix_h in -*) __mix_s=-; __mix_h=${__mix_h#-} ;; +*) __mix_h=${__mix_h#+} ;; esac

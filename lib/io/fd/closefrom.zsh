@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit
+shlibs.import is.digit
 
 # See closefrom.  zsh reads `exec 10>&-` as a command named 10 (the exec fails and a subshell would end
 # there), so descriptors above 9 are closed with exec {var}>&-.  zsh refuses to close its own ("file
@@ -9,7 +9,7 @@ shlibs.import str.isdigit
 # such an error end the shell, so it is off here (localoptions puts it back).
 __io_fd_closefrom() {
     setopt localoptions noposixbuiltins glob
-    [ $# -eq 1 ] && str.isdigit "$1" && [ "$1" -ge 3 ] || return 2
+    [ $# -eq 1 ] && is.digit "$1" && [ "$1" -ge 3 ] || return 2
     local __io_fd_f __io_fd_n
     for __io_fd_f in /dev/fd/*; do
         __io_fd_n=${__io_fd_f##*/}

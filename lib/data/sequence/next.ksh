@@ -8,7 +8,7 @@ shlibs.import m.fix._arith
 __m_fix_base __data_sequence_next
 
 __data_sequence_next() {
-    [ $# -eq 2 ] && shlibs.isvarname "$1" "$2" && [ "$1" != "$2" ] || return 2
+    [ $# -eq 2 ] && is.varname "$1" "$2" && [ "$1" != "$2" ] || return 2
     local __dsn_s __dsn_c __dsn_e __dsn_t __dsn_d=1 __dsn_k
     eval "__dsn_s=\${$1-}"
     case $__dsn_s in ''|*[!0123456789' '-]*) return 2 ;; esac

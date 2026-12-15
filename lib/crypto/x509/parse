@@ -27,7 +27,7 @@ shlibs.import crypto.x509._common data.map.ismap
 # One file for every shell: the work is in _common.
 __crypto_x509_parse() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     data.map.ismap "$2" || return 2
     __crypto_x509_parse_impl "$1" "$2"
 }

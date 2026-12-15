@@ -17,7 +17,7 @@ __env_require() {
     if [ $# -eq 0 ]; then unset __erq_q; return 2; fi
     __erq_m=
     for __erq_n in "$@"; do
-        if ! shlibs.isvarname "$__erq_n"; then unset __erq_q __erq_m __erq_n; return 2; fi
+        if ! is.varname "$__erq_n"; then unset __erq_q __erq_m __erq_n; return 2; fi
         eval "[ -n \"\${$__erq_n:-}\" ]" || __erq_m=${__erq_m:+$__erq_m }$__erq_n
     done
     set -- "$__erq_m" "$__erq_q"

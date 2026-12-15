@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order ext.bytes.opts shlibs.isvarname
+shlibs.import ext.try ext.order ext.bytes.opts is.varname
 shlibs.import ext.tool.dd.avail ext.tool.dd.read ext.tool.perl.avail ext.tool.perl.read ext.tool.python3.avail ext.tool.python3.read
 
 setting.define ext.bytes.read 'dd perl python3' 'the tool order for ext.bytes.read'
@@ -29,7 +29,7 @@ __ext_bytes_read() {
     shift "$__ebo_r"
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     __ebr_o=${2:-}
-    [ -z "$__ebr_o" ] || shlibs.isvarname "$__ebr_o" || return 2
+    [ -z "$__ebr_o" ] || is.varname "$__ebr_o" || return 2
     case $1 in ''|*[!0123456789]*) return 2 ;; esac
     __ebr_c=${1#"${1%%[!0]*}"}
     [ -n "$__ebr_c" ] || return 2

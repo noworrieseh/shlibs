@@ -6,7 +6,7 @@ shlibs.import ext.sys.username shell.retvar
 # (one process, only when neither is set).  Under sudo this is the target user (sudo sets USER), not
 # the one who ran sudo ($SUDO_USER).  Status 0; 1 when no name can be found; 2 for a bad OUTVAR.
 __env_user() {
-    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    [ -z "$1" ] || is.varname "$1" || return 2
     set -- "$1" "${USER:-${LOGNAME:-}}"
     [ -n "$2" ] || { ext.sys.username "$1"; return; }
     shell.retvar "$1" "$2"

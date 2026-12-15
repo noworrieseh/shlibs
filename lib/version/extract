@@ -17,7 +17,7 @@ shlibs.import version._common shell.retvar
 # One file for every shell: pattern matching on TEXT, no process.
 __version_extract() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     local __vex_rest=$1 __vex_first= __vex_cand= __vex_prev=" " __vex_t __vex_skip __vex_line
     while :; do
         __vex_t=${__vex_rest%%[0123456789]*}

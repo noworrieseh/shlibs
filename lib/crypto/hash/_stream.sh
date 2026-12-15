@@ -39,7 +39,7 @@ __crypto_hash_stream_swords() {
 
 # __crypto_hash_stream_update STATEVAR ARRAYVAR WORDS BLOCK NAME UNAME   see _stream
 __crypto_hash_stream_update() {
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     data.array.isarray "$2" || return 2
     local IFS=' 	
 ' _s_st=$1 _s_arr=$2 _s_t _s_in _s_total _s_k _s_w=$3 _s_bl=$4 _s_bv=__CRYPTO_HASH_${6}_BLOCK _s_b _s_i _s_a _s_o
@@ -82,7 +82,7 @@ __crypto_hash_stream_final() {
     return "$1"
 }
 __crypto_hash_stream_final_sh() {
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     data.array.isarray "$2" || return 2
     local IFS=' 	
 ' _s_st=$1 _s_out=$2 _s_pad=$7 _s_d=$8 _s_t _s_in _s_total _s_w=$3 _s_bl=$4 _s_bv=__CRYPTO_HASH_${6}_BLOCK _s_b \

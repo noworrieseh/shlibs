@@ -10,7 +10,7 @@ if shlibs.bashbefore 4 3; then return 1; fi
 __fs_file_lines() {
     data.array.isarray "$2" || return 2
     [[ -n "$1" ]] || return 1
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     if [[ "$1" == - ]]; then
         mapfile -t "$2"
     else

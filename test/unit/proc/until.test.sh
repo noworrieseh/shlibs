@@ -3,7 +3,7 @@
 # import: proc.until
 # import: proc.latch
 # import: proc.wait
-# import: str.isdigit
+# import: is.digit
 
 test_a_condition_that_is_true_returns_at_once() {
     proc.until -t 0 true; assert_eq 0 $?
@@ -36,8 +36,8 @@ test_cmd_runs_in_this_shell_with_its_arguments() {
 }
 
 test_a_public_dotted_name_is_called_as_its_function() {
-    proc.until -t 0 str.isdigit 12; assert_eq 0 $?
-    proc.until -t 0 str.isdigit x; assert_eq 1 $?
+    proc.until -t 0 is.digit 12; assert_eq 0 $?
+    proc.until -t 0 is.digit x; assert_eq 1 $?
 }
 
 test_status_2_for_bad_arguments() {

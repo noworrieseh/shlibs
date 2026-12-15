@@ -35,7 +35,7 @@ __cmd_md5sum_err() {
 __cmd_md5sum_one() {
     local __cm5_path=$1 __cm5_hexvar=$2 __cm5_rc
     [ -n "$__cm5_hexvar" ] || return 2
-    shlibs.isvarname "$__cm5_hexvar" || return 2
+    is.varname "$__cm5_hexvar" || return 2
     data.array.local __cm5_dig
     fs.file.md5 "$__cm5_path" __cm5_dig
     __cm5_rc=$?

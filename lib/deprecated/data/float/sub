@@ -5,7 +5,7 @@ shlibs.import data.float.add
 
 __data_float_sub() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     local __dfs_neg
     __data_float_negtext "$2" __dfs_neg
     if [ -n "$3" ]; then

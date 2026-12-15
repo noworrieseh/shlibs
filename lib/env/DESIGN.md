@@ -27,7 +27,7 @@ are in lib/rand. The machine itself (OS, architecture, CPUs, host name, distro, 
 | `env.save FILE NAME...` | write NAMEs as a `.env` file that `env.load` reads back |
 | `env.with NAME=VALUE... -- COMMAND [ARG...]` | run COMMAND with the NAMEs set and exported, then put each back (value and export state, or unset) |
 
-Every NAME is checked with `shlibs.isvarname` before it reaches `eval`, and values only ever pass through
+Every NAME is checked with `is.varname` before it reaches `eval`, and values only ever pass through
 variables. `set`, `unset`, `export`, `default`, `load` and `with` also refuse the names in `__env_special`
 (status 2, or 1 with a message for `load`): bash's and zsh's read-only and acting variables (`UID`,
 `EUID`, `PPID`, `BASHOPTS`, `RANDOM`, `SECONDS`, `OPTIND` ...; assigning a read-only one is a fatal error

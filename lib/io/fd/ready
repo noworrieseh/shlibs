@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit
+shlibs.import is.digit
 
 # io.fd.ready FD   status 0 when a read from the descriptor FD would not block: data is waiting, or
 # the other end has closed (on an idle kept connection that means it cannot carry another request);
@@ -9,6 +9,6 @@ shlibs.import str.isdigit
 # Portable default (bash before 4.1, sh): cannot tell, 1.  ready.bash uses read -t 0, ready.zsh
 # zselect (the zsh/zselect module).
 __io_fd_ready() {
-    str.isdigit "$1" || return 2
+    is.digit "$1" || return 2
     return 1
 }

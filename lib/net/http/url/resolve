@@ -11,7 +11,7 @@ shlibs.import net.http.url.parse net.http.url.parts shell.retvar
 __net_http_url_resolve() {
     [ $# -ge 2 ] || return 2
     if [ -n "$3" ]; then
-        shlibs.isvarname "$3" || return 2
+        is.varname "$3" || return 2
     fi
     __net_http_url_resolve_loc=$1
     __net_http_url_resolve_out=$3

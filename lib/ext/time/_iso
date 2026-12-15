@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isint str.isdigit shlibs.isvarname shell.retvar
+shlibs.import is.int is.digit is.varname shell.retvar
 
 # Internal helpers for the shlibs-owned time syntax used by ext.time.parse and ext.time.parse_iso.
 # The tools never see this text: the shell validates it, then hands plain numeric fields to each
@@ -31,7 +31,7 @@ __ext_time_iso_dim() {
 # All output variables are cleared on every failure.
 __ext_time_iso_parts() {
     [ $# -eq 8 ] || return 2
-    shlibs.isvarname "$2" "$3" "$4" "$5" "$6" "$7" "$8" || return 2
+    is.varname "$2" "$3" "$4" "$5" "$6" "$7" "$8" || return 2
     shell.retvar "$2" '' || return 2
     shell.retvar "$3" '' || return 2
     shell.retvar "$4" '' || return 2
@@ -56,9 +56,9 @@ __ext_time_iso_parts() {
     __eti_md=${__eti_date#*-}
     __eti_m=${__eti_md%%-*}
     __eti_d=${__eti_md#*-}
-    str.isint "$__eti_y" __eti_y || return 1
-    str.isint "$__eti_m" __eti_m || return 1
-    str.isint "$__eti_d" __eti_d || return 1
+    is.int "$__eti_y" __eti_y || return 1
+    is.int "$__eti_m" __eti_m || return 1
+    is.int "$__eti_d" __eti_d || return 1
     [ "$__eti_y" -ge 1 ] && [ "$__eti_y" -le 9999 ] || return 1
     [ "$__eti_m" -ge 1 ] && [ "$__eti_m" -le 12 ] || return 1
     __ext_time_iso_dim "$__eti_y" "$__eti_m" || return 1
@@ -88,16 +88,16 @@ __ext_time_iso_parts() {
             *.*)
                 __eti_frac=${__eti_s#*.}
                 __eti_s=${__eti_s%%.*}
-                str.isdigit "$__eti_frac" || return 1
+                is.digit "$__eti_frac" || return 1
                 ;;
         esac
         case $__eti_s in
             [0123456789][0123456789]) ;;
             *) return 1 ;;
         esac
-        str.isint "$__eti_h" __eti_h || return 1
-        str.isint "$__eti_mi" __eti_mi || return 1
-        str.isint "$__eti_s" __eti_s || return 1
+        is.int "$__eti_h" __eti_h || return 1
+        is.int "$__eti_mi" __eti_mi || return 1
+        is.int "$__eti_s" __eti_s || return 1
         [ "$__eti_h" -le 23 ] && [ "$__eti_mi" -le 59 ] && [ "$__eti_s" -le 59 ] || return 1
         case $__eti_zone in
             ''|Z) __eti_off=0 ;;
@@ -115,8 +115,8 @@ __ext_time_iso_parts() {
                         ;;
                     *) return 1 ;;
                 esac
-                str.isint "$__eti_zh" __eti_zh || return 1
-                str.isint "$__eti_zm" __eti_zm || return 1
+                is.int "$__eti_zh" __eti_zh || return 1
+                is.int "$__eti_zm" __eti_zm || return 1
                 [ "$__eti_zh" -le 23 ] && [ "$__eti_zm" -le 59 ] || return 1
                 __eti_off=$((__eti_zh * 3600 + __eti_zm * 60))
                 [ "$__eti_sign" = - ] && __eti_off=$(( -__eti_off ))
@@ -142,7 +142,7 @@ __ext_time_iso_parts() {
 # All output variables are cleared on every failure.
 __ext_time_format_parts() {
     [ $# -eq 8 ] || return 2
-    shlibs.isvarname "$3" "$4" "$5" "$6" "$7" "$8" || return 2
+    is.varname "$3" "$4" "$5" "$6" "$7" "$8" || return 2
     shell.retvar "$3" '' || return 2
     shell.retvar "$4" '' || return 2
     shell.retvar "$5" '' || return 2
@@ -251,12 +251,12 @@ __ext_time_format_parts() {
     [ -n "$__etf_h" ] || __etf_h=0
     [ -n "$__etf_mi" ] || __etf_mi=0
     [ -n "$__etf_s" ] || __etf_s=0
-    str.isint "$__etf_y" __etf_y || return 1
-    str.isint "$__etf_m" __etf_m || return 1
-    str.isint "$__etf_d" __etf_d || return 1
-    str.isint "$__etf_h" __etf_h || return 1
-    str.isint "$__etf_mi" __etf_mi || return 1
-    str.isint "$__etf_s" __etf_s || return 1
+    is.int "$__etf_y" __etf_y || return 1
+    is.int "$__etf_m" __etf_m || return 1
+    is.int "$__etf_d" __etf_d || return 1
+    is.int "$__etf_h" __etf_h || return 1
+    is.int "$__etf_mi" __etf_mi || return 1
+    is.int "$__etf_s" __etf_s || return 1
     [ "$__etf_y" -ge 1 ] && [ "$__etf_y" -le 9999 ] || return 1
     [ "$__etf_m" -ge 1 ] && [ "$__etf_m" -le 12 ] || return 1
     __ext_time_iso_dim "$__etf_y" "$__etf_m" || return 1

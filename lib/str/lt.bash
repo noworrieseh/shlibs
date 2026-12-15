@@ -5,7 +5,8 @@
 # caller's value comes back on return).  zsh compares by character code, which C makes bytes.
 __str_lt() {
     [[ $# -eq 2 ]] || return 2
-    local __str_lt_lc=${LC_ALL-} __str_lt_rc=0   # for bash 3.2.0: assigned back before returning
+    local __str_lt_lc=${LC_ALL-}
+    local __str_lt_rc=0
     local LC_ALL=C
     [[ $1 < $2 ]] || __str_lt_rc=1
     LC_ALL=$__str_lt_lc

@@ -13,7 +13,7 @@ shlibs.import data.array.get crypto.util
 # arguments, a bad name, OFF or LEN.
 __crypto_asn1_oid_text() { # ARRAY OFF LEN OUT
   [ $# -eq 4 ] || return 2
-  shlibs.isvarname "$1" "$4" || return 2
+  is.varname "$1" "$4" || return 2
   case $2 in ''|*[!0-9]*) return 2 ;; esac
   case $3 in ''|*[!0-9]*) return 2 ;; esac
   local __ot_name=$1 __ot_pos=$2 __ot_end=$(($2 + $3)) __ot_len=$3

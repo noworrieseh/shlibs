@@ -6,7 +6,7 @@
 # a value.  Never NAME=(): in ksh93 that is an empty compound variable, not an empty array.
 __data_array_global() {
     [ $# -ge 1 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     [[ -z $(typeset +p "$1") ]] || return 1
     __dagl_n=$1
     shift

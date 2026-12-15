@@ -9,7 +9,7 @@
 # value holding a newline and `export NAME=` would fool it.  bash 4.4+ reads ${NAME@a} and zsh
 # ${(t)NAME}, with no process (isexported.bash, isexported.zsh).
 __env_isexported() {
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     eval "[ -n \"\${$1+x}\" ]" || return 1
     command /bin/sh -c "[ -n \"\${$1+x}\" ]"
 }

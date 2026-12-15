@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import net.tcp.deadline io.fd.copyall str.isdigit ext.fs.cat proc.limit shell.retvar
+shlibs.import net.tcp.deadline io.fd.copyall is.digit ext.fs.cat proc.limit shell.retvar
 
 # net.tcp.capture [-d DEADLINE_MS] [-e ERRVAR] FD FILE
 #
@@ -27,9 +27,9 @@ __net_tcp_capture_opts() {
     done
     __net_tcp_cap_shift=$((OPTIND - 1))
     OPTIND=$__net_tcp_cap_oi
-    str.isdigit "$__net_tcp_cap_dl" || return 2
+    is.digit "$__net_tcp_cap_dl" || return 2
     if [ -n "$__net_tcp_cap_err" ]; then
-        shlibs.isvarname "$__net_tcp_cap_err" || return 2
+        is.varname "$__net_tcp_cap_err" || return 2
     fi
     return 0
 }
@@ -47,7 +47,7 @@ __net_tcp_capture() {
     __net_tcp_capture_opts "$@" || return 2
     shift "$__net_tcp_cap_shift"
     [ $# -eq 2 ] || return 2
-    str.isdigit "$1" || return 2
+    is.digit "$1" || return 2
     : >"$2" || return 1
     if [ "$__net_tcp_cap_dl" -eq 0 ]; then
         io.fd.copyall "$1" >"$2" || __net_tcp_capture_fail 'socket read failed'

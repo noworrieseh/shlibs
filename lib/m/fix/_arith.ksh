@@ -89,7 +89,7 @@ __m_fix_arith() {
         neg|abs) [ $# -ge 2 ] && [ $# -le 3 ] || return 2; __mfa_o=$3 ;;
         *) [ $# -ge 3 ] && [ $# -le 4 ] || return 2; __mfa_o=$4 ;;
     esac
-    [ -z "$__mfa_o" ] || shlibs.isvarname "$__mfa_o" || return 2
+    [ -z "$__mfa_o" ] || is.varname "$__mfa_o" || return 2
     __m_fix_type "$1" __mfa_b __mfa_s || return 2
     __m_fix_in "$__mfa_b" "$__mfa_s" "$2" __mfa_x || return 2
     case $__mfa_op in

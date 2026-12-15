@@ -22,7 +22,7 @@ shlibs.import shell.retvar
 # One POSIX file for every shell: only a case, tests and one addition, no array and no process.
 __data_sequence_next() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$1" "$2" || return 2
+    is.varname "$1" "$2" || return 2
     [ "$1" != "$2" ] || return 2     # the number would replace the cursor
     local __dsn_s __dsn_c __dsn_e __dsn_t
     eval "__dsn_s=\${$1-}"

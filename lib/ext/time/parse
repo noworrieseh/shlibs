@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.isvarname
+shlibs.import ext.try ext.order is.varname
 shlibs.import ext.time._iso setting.define
 shlibs.import ext.tool.date.avail ext.tool.date.parse ext.tool.perl.avail ext.tool.perl.parse ext.tool.python3.avail ext.tool.python3.parse
 
@@ -23,7 +23,7 @@ __ext_time_parse() {
     local __etp_y= __etp_m= __etp_d= __etp_h= __etp_mi= __etp_s=
     if [ "${1:-}" = -u ]; then __etp_u=1; shift; fi
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "${3:-}" ] || shlibs.isvarname "$3" || return 2
+    [ -z "${3:-}" ] || is.varname "$3" || return 2
     __ext_time_format_parts "$1" "$2" __etp_y __etp_m __etp_d __etp_h __etp_mi __etp_s || {
         __etp_rc=$?
         [ -z "${3:-}" ] || eval "$3="

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shell.retvar
+shlibs.import is.varname shell.retvar
 
 # ext.tool.python3.file_info [-L] FILE OUTVAR   OUTVAR gets every field of FILE as one line of sixteen words, from
 # os.lstat (os.stat with -L): type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks
@@ -16,7 +16,7 @@ __ext_tool_python3_file_info() {
     local __epl_l=0 __epl_v
     if [ "${1:-}" = -L ]; then __epl_l=1; shift; fi
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || is.varname "$2" || return 2
     command -v python3 >/dev/null 2>&1 || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
     __epl_v=$(command python3 -I -W ignore -c '
 import grp, os, pwd, stat, sys

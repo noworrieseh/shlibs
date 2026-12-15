@@ -46,7 +46,7 @@ crypto.asn1.der_read SIG "$next" tag soff slen next     # INTEGER s
 - **`oid_text` decodes the first sub-identifier fully.** The first sub-identifier is 40·X + Y; for
   X = 2 it can take more than one byte (2.999 is `88 37`). The x509 code it came from read only one
   byte there; no OID it uses is affected, but the general function would have been wrong.
-- **Output variables are checked** (`shlibs.isvarname`), even though the x509 parser calls `der_read`
+- **Output variables are checked** (`is.varname`), even though the x509 parser calls `der_read`
   about 70 times per certificate: about 60 us per call in bash 5 with the checks, and well under 1 ms
   of a certificate's parse.
 - **Arrays**: the `.bash` files (and their zsh porters) keep native byte arrays and native indexing

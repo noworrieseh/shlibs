@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shell.retvar
+shlibs.import is.varname shell.retvar
 
 # ext.tool.perl.FIELD OUTVAR   OUTVAR gets one fact from perl's POSIX::uname: system_name, machine,
 # node_name or release, the same answer as ext.tool.uname.FIELD.  The public names come from
@@ -10,7 +10,7 @@ shlibs.import shlibs.isvarname shell.retvar
 # or an unknown FIELD.
 __ext_tool_perl_uname_field() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || is.varname "$2" || return 2
     local __epu_f __epu_v
     case $1 in
         system_name) __epu_f=s ;;

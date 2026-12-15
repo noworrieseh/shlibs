@@ -85,7 +85,7 @@ __crypto_sig_mgf1_sha256() { # SEED LENGTH OUT
 
 __crypto_sig_rsa_pss() { # N E SIGNATURE DIGEST
   [ $# -eq 4 ] || return 2
-  shlibs.isvarname "$1" "$2" "$3" "$4" || return 2
+  is.varname "$1" "$2" "$3" "$4" || return 2
   local -a _ps_nb _ps_e _ps_sig _ps_mhash
   __crypto_na_in "$1" _ps_nb; __crypto_na_in "$2" _ps_e; __crypto_na_in "$3" _ps_sig; __crypto_na_in "$4" _ps_mhash
   local -a _ps_n=() _ps_em=() _ps_masked=() _ps_mask=() _ps_db=() _ps_salt=() _ps_h=() _ps_mp=() _ps_check=()

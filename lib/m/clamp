@@ -7,7 +7,7 @@ shlibs.import m._dec shell.retvar
 # arguments or a bad OUTVAR (OUTVAR emptied).
 __m_clamp() {
     [ $# -ge 3 ] && [ $# -le 4 ] || return 2
-    [ -z "$4" ] || shlibs.isvarname "$4" || return 2
+    [ -z "$4" ] || is.varname "$4" || return 2
     __m_dec_clear "$4"
     local __mcl_s1 __mcl_d1 __mcl_e1 __mcl_s2 __mcl_d2 __mcl_e2 __mcl_s3 __mcl_d3 __mcl_e3 __mcl_c
     __m_dec_parse "$1" __mcl_s1 __mcl_d1 __mcl_e1 || return 2

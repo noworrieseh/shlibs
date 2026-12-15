@@ -16,7 +16,7 @@ shlibs.import data.array.fill
 __json_keys() {
     [ $# -lt 3 ] || data.array.isarray "$3" || return 2   # a data.array made by global or local
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     local __jks_s __jks_p __jks_k __jks_e __jks_n __jks_i=0 __jks_t
     json.isdoc -m "$1" __jks_s || return 2
     __json_walk "$__jks_s" "$1" get "$2" __jks_p __jks_k __jks_e || return

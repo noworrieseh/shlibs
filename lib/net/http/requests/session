@@ -45,7 +45,7 @@ shlibs.import net.http.cookie.load net.http.cookie.set net.http.header.load data
 # cookie file (-b, -j) that cannot be read.
 __net_http_requests_session() {
     [ $# -ge 1 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     local __nrq_se_name=$1 __nrq_se_oi=$OPTIND __nrq_se_opt __nrq_se_new=0 __nrq_se_bad=0 __nrq_se_l __nrq_se_it __nrq_se_k __nrq_se_v __nrq_se_rc
     shift
     case $__nrq_se_name in __nrq_*) return 2 ;; esac

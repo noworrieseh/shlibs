@@ -1,14 +1,14 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.array.isarray str.isdigit
+shlibs.import data.array.isarray is.digit
 
 # See md_pad for the contract.  bash 4.3+: namerefs and native arrays.
 
 __crypto_hash_md_pad() {
     data.array.isarray "$1" || return 2
     [[ $# -eq 3 || $# -eq 4 ]] || return 2
-    str.isdigit "${4-0}" || return 2
-    shlibs.isvarname "$1" || return 2
+    is.digit "${4-0}" || return 2
+    is.varname "$1" || return 2
     case $2 in 64|128) ;; *) return 2 ;; esac
     case $3 in 8|16) ;; *) return 2 ;; esac
     local -n __chp_m=$1
@@ -36,7 +36,7 @@ __crypto_hash_md_pad() {
 # ---------------------------------------------------------------------------
 # (imported in a command of its own: an alias expands only in code read after it)
 if shlibs.bashbefore 4 3; then
-shlibs.import data.array.isarray str.isdigit
+shlibs.import data.array.isarray is.digit
 fi
 if shlibs.bashbefore 4 3; then
 
@@ -54,8 +54,8 @@ if shlibs.bashbefore 4 3; then
 __crypto_hash_md_pad() {
     data.array.isarray "$1" || return 2
     [ $# -eq 3 ] || [ $# -eq 4 ] || return 2
-    str.isdigit "${4-0}" || return 2
-    shlibs.isvarname "$1" || return 2
+    is.digit "${4-0}" || return 2
+    is.varname "$1" || return 2
     case $2 in 64|128) ;; *) return 2 ;; esac
     case $3 in 8|16) ;; *) return 2 ;; esac
     local __chp_block=$2 __chp_lenbytes=$3 __chp_target=$(($2 - $3))

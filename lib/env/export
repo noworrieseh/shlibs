@@ -10,7 +10,7 @@ shlibs.import env.set
 # Status 0; 2 for a bad NAME, a special or read-only shell variable, or more than two arguments.
 __env_export() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     __env_special "$1" && return 2
     [ $# -eq 1 ] || eval "$1=\$2"
     export "$1"

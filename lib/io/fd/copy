@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit ext.bytes.copy
+shlibs.import is.digit ext.bytes.copy
 
 # io.fd.copy FD COUNT [GOTVAR]   copy up to COUNT bytes, NULs included, from the descriptor FD to
 # standard output, raw (they never become numbers); the caller redirects, as in
@@ -16,8 +16,8 @@ shlibs.import str.isdigit ext.bytes.copy
 # us a byte, no process); copy.zsh everything with read -k.
 __io_fd_copy() {
     [ $# -eq 2 ] || [ $# -eq 3 ] || return 2
-    str.isdigit "$1" "$2" || return 2
-    [ $# -eq 2 ] || shlibs.isvarname "$3" || return 2
+    is.digit "$1" "$2" || return 2
+    [ $# -eq 2 ] || is.varname "$3" || return 2
     __io_fd_copy_dd "$@"
 }
 

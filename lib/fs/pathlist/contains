@@ -6,7 +6,7 @@
 # Status 0 when DIR is an entry of the colon-separated list in VAR (compared as in fs.pathlist.remove:
 # trailing slashes dropped); 1 when it is not, or VAR is unset or empty; 2 for a bad VAR name.
 __fs_pathlist_contains() {
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     eval "__plc_in=\${$1-}"
     if [ -z "$__plc_in" ]; then unset __plc_in; return 1; fi
     __plc_d=$2

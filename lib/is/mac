@@ -1,0 +1,48 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+shlibs.import is.hex
+shlibs.import is.hexdigits
+
+# __is_hexfields TEXT SEP LEN COUNT   COUNT fields of LEN hex digits each
+__is_hexfields() {
+    [ $# -eq 4 ] || return 2
+    local __vif_rest=$1 __vif_sep=$2 __vif_len=$3 __vif_count=$4
+    local __vif_field __vif_n=0
+    while :; do
+        case $__vif_rest in
+            *"$__vif_sep"*)
+                __vif_field=${__vif_rest%%"$__vif_sep"*}
+                __vif_rest=${__vif_rest#*"$__vif_sep"}
+                ;;
+            *) __vif_field=$__vif_rest; __vif_rest= ;;
+        esac
+        [ ${#__vif_field} -eq "$__vif_len" ] || return 1
+        is.hexdigits "$__vif_field" || return 1
+        __vif_n=$((__vif_n + 1))
+        [ "$__vif_n" -le "$__vif_count" ] || return 1
+        [ -z "$__vif_rest" ] && break
+    done
+    [ "$__vif_n" -eq "$__vif_count" ]
+}
+
+# __is_hexseparated TEXT PAIRS GROUPS   MAC/EUI-64 in colon, hyphen,
+# Cisco dot or bare form.  PAIRS is the octet count for : and -, GROUPS the
+# half-word count for the dot form.
+__is_hexseparated() {
+    [ $# -eq 3 ] || return 2
+    local __vhs_s=$1 __vhs_pairs=$2 __vhs_groups=$3
+    case $__vhs_s in
+        *:*) __is_hexfields "$__vhs_s" : 2 "$__vhs_pairs" ;;
+        *-*) __is_hexfields "$__vhs_s" - 2 "$__vhs_pairs" ;;
+        *.*) __is_hexfields "$__vhs_s" . 4 "$__vhs_groups" ;;
+        *)   [ ${#__vhs_s} -eq $((__vhs_pairs * 2)) ] && is.hexdigits "$__vhs_s" ;;
+    esac
+}
+
+
+# is.mac ADDRESS   48-bit MAC in xx:xx:.., xx-xx-.., xxxx.xxxx.xxxx or bare form
+__is_mac() {
+    [ $# -eq 1 ] || return 2
+    __is_hexseparated "$1" 6 3
+}

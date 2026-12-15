@@ -11,7 +11,7 @@ shlibs.import fs.file.mktemp fs.file.cleanup
 # same name inside it share the file.
 __fs_file_tmpdir() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     case $1 in ''|*[!A-Za-z0-9._-]*|.|..) return 2 ;; esac
     local __fs_td_k=__fs_file_tmpdir_ __fs_td_r=$1 __fs_td_p
     # the cache variable: NAME with "-" and "." spelled as _2d and _2e (their ASCII codes)

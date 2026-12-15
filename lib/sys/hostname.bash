@@ -5,7 +5,7 @@ shlibs.import shell.retvar
 shlibs.base
 
 __sys_hostname() {
-    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    [ -z "$1" ] || is.varname "$1" || return 2
     if [ -n "${HOSTNAME:-}" ]; then
         shell.retvar "$1" "$HOSTNAME"
         return 0

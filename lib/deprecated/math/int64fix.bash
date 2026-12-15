@@ -6,6 +6,6 @@
 
 __math_int64fix() {
     [[ $# -eq 1 ]] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     eval "$1=(\"\${$1[@]/#-9223372036854775808/(-9223372036854775807-1)}\")"
 }

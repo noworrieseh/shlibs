@@ -12,7 +12,7 @@ __m_fix_base __m_float_cmp
 __m_float_cmp() {
     [ "$1" = f64 ] || { __m_float_cmp_base "$@"; return; }
     [ $# -ge 3 ] && [ $# -le 4 ] || return 2
-    [ -z "$4" ] || shlibs.isvarname "$4" || return 2
+    [ -z "$4" ] || is.varname "$4" || return 2
     __m_dec_clear "$4"
     local __mfq_c __mfq_s __mfq_m __mfq_e __mfq_f __mfq_h __mfq_a __mfq_b __mfq_r
     __m_flt_in f64 "$2" __mfq_c __mfq_s __mfq_m __mfq_e __mfq_f || return 2

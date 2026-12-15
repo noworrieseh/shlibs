@@ -10,7 +10,7 @@ shlibs.import fs.path.basename fs.path.ext shell.retvar
 # Status 0; 1 for an empty PATH; 2 for a bad OUTVAR name.
 __fs_path_stem() {
     [ -n "$1" ] || return 1
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     fs.path.basename -- "$1" __ps_b
     [ "$__ps_b" = / ] && __ps_b=
     if fs.path.ext "$__ps_b" __ps_e; then

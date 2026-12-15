@@ -4,7 +4,7 @@ shlibs.import shell.retvar
 
 # str.stripzeros STRING [OUTVAR]   STRING without its leading 0s, in OUTVAR or printed.  "007" gives "7",
 # "0" and "000" give the empty string, and a STRING with no leading 0 is unchanged.  This is the cut
-# numeric parsers use before they supply their own default of 0; str.isint also accepts a sign and
+# numeric parsers use before they supply their own default of 0; is.int also accepts a sign and
 # supplies that default.  Status 0; 2 for a bad OUTVAR name.
 __str_stripzeros() {
     shell.retvar "$2" "${1#"${1%%[!0]*}"}"

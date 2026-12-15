@@ -11,6 +11,6 @@ shlibs.import ext.time.monotonic
 # falling back to time.monotonic_ns()), one process per call.  time.now is the cheaper wall-clock
 # reading when monotonicity is not needed.
 __time_monotonic() {
-    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    [ -z "$1" ] || is.varname "$1" || return 2
     ext.time.monotonic "$1" || return 1
 }

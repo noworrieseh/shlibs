@@ -145,7 +145,7 @@ __math_inc_str() {
 
 __math_parse() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     __math_parts "$1" || return 1
     local __mc_d=$__math_p_int$__math_p_frac __mc_k=${#__math_p_frac} __mc_r
     if [ "$__mc_k" -le 6 ]; then
@@ -171,7 +171,7 @@ __math_parse() {
 
 __math_format() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     local __mc_n=$1 __mc_s= __mc_i __mc_f
     case $__mc_n in -*) __mc_s=-; __mc_n=${__mc_n#-} ;; esac
     __mc_i=$((__mc_n / 1000000))
@@ -252,7 +252,7 @@ __math_args() {
     __math_lastarg "$@"
     __math_out=
     __math_n=$#
-    if [ -n "$__math_last" ] && shlibs.isvarname "$__math_last" && ! __math_isnum "$__math_last"; then
+    if [ -n "$__math_last" ] && is.varname "$__math_last" && ! __math_isnum "$__math_last"; then
         __math_out=$__math_last
         __math_n=$((__math_n - 1))
         if [ "$__math_n" -eq 0 ] && data.array.isarray "$1"; then

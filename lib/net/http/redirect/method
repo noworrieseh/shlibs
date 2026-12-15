@@ -12,7 +12,7 @@ __net_http_redirect_method() {
     local __nhrm_c=0 __nhrm_m
     [ "${1-}" != -c ] || { __nhrm_c=1; shift; }
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$3" || return 2
+    is.varname "$3" || return 2
     __nhrm_m=$2
     case $1 in
         301|302|303|307|308) ;;

@@ -9,7 +9,7 @@ __m_fix_base __m_fix_tohex
 __m_fix_tohex() {
     case $1 in i64|u64) ;; *) __m_fix_tohex_base "$@"; return ;; esac
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     local __mfh_s=0 __mfh_w __mfh_h __mfh_l __mfh_r
     [ "$1" = u64 ] || __mfh_s=1

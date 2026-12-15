@@ -111,7 +111,7 @@ __proc_wait() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     local __pwt_p=${1%% *}
     case $__pwt_p in ''|0|*[!0123456789]*) return 2 ;; esac
-    [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
+    [ -z "${2:-}" ] || is.varname "$2" || return 2
     __proc_wait_kind "$__pwt_p"
     case $? in
         1) wait "$__pwt_p" 2>/dev/null ;;
@@ -125,7 +125,7 @@ __proc_wait_t() {
     local __pwT_ms __pwT_p=${2%% *} __pwT_v=${3:-}
     __proc_ms "$1" __pwT_ms || return 2
     case $__pwT_p in ''|0|*[!0123456789]*) return 2 ;; esac
-    [ -z "$__pwT_v" ] || shlibs.isvarname "$__pwT_v" || return 2
+    [ -z "$__pwT_v" ] || is.varname "$__pwT_v" || return 2
     __proc_wait_kind "$__pwT_p"
     case $? in
         1|3) __proc_wait_gone "$__pwT_p" "$__pwT_ms" || return 1 ;;

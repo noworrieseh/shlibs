@@ -10,7 +10,7 @@ shlibs.import fs.path.dirname fs.path.basename
 # Status 0; 1 for an empty PATH; 2 for a missing or bad variable name.
 __fs_path_split() {
     [ -n "$1" ] || return 1
-    shlibs.isvarname "$2" "$3" || return 2
+    is.varname "$2" "$3" || return 2
     fs.path.dirname -- "$1" "$2"
     fs.path.basename -- "$1" "$3"
 }

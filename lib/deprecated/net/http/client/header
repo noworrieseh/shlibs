@@ -10,7 +10,7 @@ shlibs.import data.array.length data.array.get net.http.header.get
 __net_http_client_header() {
     [ $# -ge 1 ] || return 2
     if [ -n "${2-}" ]; then
-        shlibs.isvarname "$2" || return 2
+        is.varname "$2" || return 2
     fi
     __net_http_client_header_lines=
     data.array.length HTTP_HEADERS __net_http_client_header_n

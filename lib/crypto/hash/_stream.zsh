@@ -35,7 +35,7 @@ __crypto_hash_stream_zwords() {
 
 # __crypto_hash_stream_update STATEVAR ARRAYVAR WORDS BLOCK NAME UNAME   see _stream
 __crypto_hash_stream_update() {
-  shlibs.isvarname "$1" || return 2
+  is.varname "$1" || return 2
   data.array.isarray "$2" || return 2
   setopt localoptions noksharrays noshwordsplit
   local -a _s_v _m
@@ -58,7 +58,7 @@ __crypto_hash_stream_update() {
 
 # __crypto_hash_stream_final STATEVAR OUT WORDS BLOCK NAME UNAME PAD DIGEST   see _stream
 __crypto_hash_stream_final() {
-  shlibs.isvarname "$1" || return 2
+  is.varname "$1" || return 2
   data.array.isarray "$2" || return 2
   setopt localoptions noksharrays noshwordsplit
   local -a _s_v _m

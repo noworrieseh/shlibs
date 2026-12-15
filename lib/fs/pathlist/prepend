@@ -11,7 +11,7 @@ shlibs.import fs.pathlist.remove
 # shell reads one as `.`.
 # Status 0; 2 for a bad VAR name, no DIR, or an empty DIR.
 __fs_pathlist_prepend() {
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     [ $# -ge 2 ] || return 2
     __plp_var=$1
     shift

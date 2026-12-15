@@ -17,7 +17,7 @@ __cmd_takevar() {
         --var=*) __cmd_var=${1#--var=}; __cmd_shift=1 ;;
         *)       return 0 ;;
     esac
-    shlibs.isvarname "$__cmd_var" || return 2
+    is.varname "$__cmd_var" || return 2
 }
 
 # __cmd_flavor   bsd on macOS and the BSDs, gnu elsewhere, in __SHLIBS_CMD_FLAVOR, found once
@@ -42,7 +42,7 @@ __cmd_binary() {
         command "$@"
         return
     fi
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     __cbn_v=$1
     shift
     __cbn_o=$(command "$@"; printf '.%s' "$?")

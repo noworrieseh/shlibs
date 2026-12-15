@@ -8,7 +8,7 @@
 # In bash and zsh NAME is an ordinary array; in POSIX sh it is emulated (see global).
 __data_array_global() {
     [ $# -ge 1 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     typeset -p "$1" >/dev/null 2>&1 && return 1
     local __data_array_global_n=$1
     shift

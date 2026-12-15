@@ -9,7 +9,7 @@ shlibs.import m._dec shell.retvar
 # Every shell: exponentiation by squaring (m._nat), one division for a negative N.
 __m_pow() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     local __mpw_s __mpw_d __mpw_e __mpw_ns __mpw_nd __mpw_ne __mpw_n __mpw_k
     __m_dec_parse "$1" __mpw_s __mpw_d __mpw_e || return 2

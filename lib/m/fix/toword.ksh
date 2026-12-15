@@ -14,7 +14,7 @@ __m_fix_toword() {
         shell.retvar "$3" "$__mfw_w"
         return
     fi
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     return 2
 }

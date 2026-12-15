@@ -12,7 +12,7 @@ Read or assign a variable whose name is held in another variable, without each c
 | `var.get NAME [OUTVAR]` | the value of NAME, in OUTVAR or printed; status 0 when NAME is set (also to an empty string), 1 when it is unset (the value is then empty, and OUTVAR is cleared), 2 for a bad NAME or OUTVAR |
 | `var.set NAME VALUE` | assign VALUE to NAME; status 0, 1 when NAME is read-only (bash 4.4+ and zsh; see below), 2 for a bad NAME or not exactly two arguments |
 
-Names are checked with `shlibs.isvarname` before they reach `eval`, so `var.get 'x;rm -rf ~'` returns 2
+Names are checked with `is.varname` before they reach `eval`, so `var.get 'x;rm -rf ~'` returns 2
 and runs nothing. Values are only ever copied (`eval "NAME=\$2"`, `printf -v`), never evaluated: a
 value like `$(touch x)` is stored as it is.
 

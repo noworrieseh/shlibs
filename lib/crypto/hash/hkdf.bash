@@ -80,7 +80,7 @@ __crypto_hash_hkdf_expand() { # PRK INFO OUT LEN
     local _info_bytes _prk_bytes
     data.bytes.valid "$_info" _info_bytes || return 2
     data.bytes.valid "$_prk" _prk_bytes || return 2
-    shlibs.isvarname "$_out" || return 2
+    is.varname "$_out" || return 2
 
     local _t_bytes="" _result_bytes="" _counter=1
     local _th_bytes _res_count=0

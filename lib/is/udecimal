@@ -1,0 +1,19 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+shlibs.import str.notmatch
+
+__IS_UDEC_PATTERN="''|*[!0123456789.]*|.*|*.|*.*.*"
+SHLIBS_ALIAS='str.notmatch $__IS_UDEC_PATTERN'
+
+
+# is.udecimal TEXT   an unsigned plain decimal: one or more digits, then optionally `.` and one or more digits
+# (`5`, `0.25`, `3.000`, `010`).  No sign, exponent, `inf` or `nan`, and no bare `.5` or `5.`: the form a seconds
+# value takes for sleep and read -t (time.sleep), which is.unumber is too wide for.
+__is_udecimal_old() {
+    [ $# -eq 1 ] || return 2
+    case $1 in
+        ''|*[!0123456789.]*|.*|*.|*.*.*) return 1 ;;
+    esac
+    return 0
+}

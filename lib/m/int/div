@@ -16,7 +16,7 @@ __m_int_div() {
         *)
             if [ ${#1} -le $__M_D ] && [ ${#2} -le $__M_D ]; then
                 if [ "$2" -eq 0 ]; then
-                    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+                    [ -z "$3" ] || is.varname "$3" || return 2
                     __m_dec_clear "$3"; return 1
                 fi
                 # a divisor below zero by its magnitude: ksh93u+ (arm64) reports a negative divisor as
@@ -27,7 +27,7 @@ __m_int_div() {
             fi
             ;;
     esac
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     local __mid_s1 __mid_d1 __mid_s2 __mid_d2 __mid_q __mid_r __mid_s=
     __m_int_parse "$1" __mid_s1 __mid_d1 || return $?

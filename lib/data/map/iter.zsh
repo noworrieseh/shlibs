@@ -9,7 +9,7 @@ __data_map_iter() {
     # ${(kP)1} gives the first value instead of the keys under ksh_arrays
     setopt localoptions noksharrays
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     [ "$1" != "$2" ] || return 2     # a cursor cannot be named like its map
     data.map.ismap "$1" || return 2
     local __data_map_iter_n

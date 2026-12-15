@@ -7,7 +7,7 @@
 # Nothing is printed.  Status 0; 2 for a bad NAME or not exactly two arguments (NAME is left alone).
 #
 # STRING is data: it is never evaluated, split or matched, and a trailing newline is kept.  Only NAME,
-# which has been checked with shlibs.isvarname, goes through eval, as "NAME=${NAME-}$2".  The function
+# which has been checked with is.varname, goes through eval, as "NAME=${NAME-}$2".  The function
 # has no locals of its own, so it can append to a variable of any name, including one that
 # the other str functions reserve for their locals (__str_*), and to a local of its caller.
 #
@@ -15,6 +15,6 @@
 # is quadratic in the copying.  append.bash and append.zsh use NAME+=STRING, which does not.
 __str_append() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     eval "$1=\${$1-}\$2"
 }

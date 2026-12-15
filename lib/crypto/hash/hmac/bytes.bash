@@ -53,7 +53,7 @@ if shlibs.bashbefore 4 3; then
 __crypto_hash_hmac_bytes() {
     data.array.isarray "$3" || return 2
   [ $# -eq 3 ] || return 2
-  shlibs.isvarname "$3" || return 2
+  is.varname "$3" || return 2
   local _h_i
   local -a _h_k _h_kh _h_m _h_ih _h_ih2 _h_im _h_om
   _h_k=()

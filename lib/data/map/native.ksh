@@ -8,7 +8,7 @@ shlibs.import data.map.ismap
 __data_map_native() {
     [ $# -eq 2 ] || return 2
     data.map.ismap "$1" || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     eval "__dmn_f=\${@$2}"
     case $__dmn_f in *-A\ *) ;; *) return 2 ;; esac
     [ "$1" != "$2" ] || return 0

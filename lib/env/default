@@ -7,7 +7,7 @@ shlibs.import env.set
 # Status 0; 2 for a bad NAME, a special or read-only shell variable, or not exactly two arguments.
 __env_default() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     __env_special "$1" && return 2
     eval "[ -n \"\${$1:-}\" ]" || eval "$1=\$2"
 }

@@ -9,7 +9,7 @@
 # Outside any frame (at the top level) NAME is just made an empty global array.  About 25 us a NAME.
 __data_array_local() {
     [ $# -ge 1 ] || return 2
-    for __dalo_n in "$@"; do shlibs.isvarname "$__dalo_n" || return 2; done
+    for __dalo_n in "$@"; do is.varname "$__dalo_n" || return 2; done
     for __dalo_n in "$@"; do
         if (( __sk_d > 0 )); then
             __sk_nm[__sk_n]=$__dalo_n __sk_v[__sk_n]=$(typeset -p "$__dalo_n") __sk_s[__sk_n++]=p

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shell.retvar shlibs.isvarname setting.define
+shlibs.import ext.try ext.order shell.retvar is.varname setting.define
 shlibs.import ext.tool.sysctl ext.tool.ioreg ext.tool.system_profiler ext.tool.sysfs ext.tool.dmidecode ext.tool.kenv
 
 # One setting per system-information question.  The default is the cheapest provider that can answer
@@ -42,7 +42,7 @@ setting.define ext.sys.processor_frequency 'sysctl system_profiler dmidecode' 't
 # argument count or bad setting (no process is started); 3 when no provider could answer.
 __ext_sys_dmi_field() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || is.varname "$2" || return 2
     local __esd_o= __esd_order= __esd_rc __esd_tools=
     case $1 in
         bios_vendor)          __esd_tools=$SHLIBS_CFG_ext_sys_bios_vendor ;;

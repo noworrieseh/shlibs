@@ -17,7 +17,7 @@ __version_sort() {
     local __vso_rev= __vso_n __vso_i=0 __vso_j __vso_k __vso_e __vso_r
     if [ "$1" = -r ]; then __vso_rev=1; shift; fi
     [ $# -eq 1 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     data.array.length "$1" __vso_n
     while [ "$__vso_i" -lt "$__vso_n" ]; do
         data.array.get "$1" "$__vso_i" __vso_e

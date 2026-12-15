@@ -26,7 +26,7 @@ __docopt_iter() {
         --var=*) __doi_m=${1#--var=}; shift ;;
     esac
     [ $# -eq 1 ] || return 2
-    shlibs.isvarname "$1" "$__doi_m" || return 2
+    is.varname "$1" "$__doi_m" || return 2
     # the cursor must not replace the results it walks
     case $1 in "$__doi_m"|"${__doi_m}_TYPE"|"${__doi_m}_NAMES") return 2 ;; esac
     data.map.ismap "$__doi_m" || return 2

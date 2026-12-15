@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.isvarname validate.udecimal
+shlibs.import ext.try ext.order is.varname is.udecimal
 shlibs.import ext.tool.sleep.avail ext.tool.sleep.sleepbg ext.tool.sleep.operand
 shlibs.import ext.tool.perl.avail ext.tool.perl.sleepbg setting.define
 shlibs.import ext.tool.python3.avail ext.tool.python3.sleepbg
@@ -20,8 +20,8 @@ setting.define ext.proc.sleepbg 'sleep perl python3' 'the tool order for ext.pro
 __ext_proc_sleepbg() {
     local __epb_rc __epb_tools __epb_s
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$2" || return 2
-    validate.udecimal "$1" || return 2
+    is.varname "$2" || return 2
+    is.udecimal "$1" || return 2
     ext.order "${SHLIBS_CFG_ext_proc_sleepbg-}" 'sleep perl python3' __epb_tools || return 2
     __ext_try sleepbg "$__epb_tools" "$1" "$2"
     __epb_rc=$?

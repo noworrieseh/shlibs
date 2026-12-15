@@ -7,7 +7,7 @@ shlibs.import ext.sys.uid shell.retvar
 # One file for every shell: $EUID, which bash (POSIX mode too) and zsh keep, so no process; `id -u`
 # (one process) in a shell without it.
 __env_uid() {
-    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    [ -z "$1" ] || is.varname "$1" || return 2
     case ${EUID:-} in
         ''|*[!0123456789]*) ext.sys.uid "$1"; return 0 ;;
     esac

@@ -14,7 +14,7 @@ shlibs.import str.regex data.array.clear data.array.append
 __str_rematch() {
     data.array.isarray "$3" || return 2
     [[ $# -eq 3 ]] || return 2
-    shlibs.isvarname "$3" || return 2
+    is.varname "$3" || return 2
     local __str_rematch_x __str_rematch_r=$2 __str_rematch_c __str_rematch_n=0 __str_rematch_b=0 __str_rematch_i=0
     if ! [[ $1 =~ $2 ]]; then
         str.regex "$1" "$2" __str_rematch_x

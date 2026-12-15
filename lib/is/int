@@ -1,0 +1,28 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shell.retvar
+
+# is.int STRING [OUTVAR]
+# Status 0 when STRING is a decimal integer (optional +/-, digits). OUTVAR gets the
+# normalized arithmetic value (no + sign, no leading zeros; -0 gives 0). On status 1
+# OUTVAR is set to empty. Status 2 for a bad OUTVAR name.
+__is_int() {
+    local __sii_d
+    case $1 in
+        [+-]*) __sii_d=${1#?} ;;
+        *) __sii_d=$1 ;;
+    esac
+    case $__sii_d in
+        ''|*[!0123456789]*)
+            [ -z "${2-}" ] || shell.retvar "$2" '' || return 2
+            return 1
+            ;;
+    esac
+    __sii_d=${__sii_d#"${__sii_d%%[!0]*}"}
+    case $__sii_d in
+        '') __sii_d=0 ;;
+        *) case $1 in -*) __sii_d=-$__sii_d ;; esac ;;
+    esac
+    [ -n "${2-}" ] || return 0
+    shell.retvar "$2" "$__sii_d"
+}

@@ -37,7 +37,7 @@ __crypto_sig_rsa_key() {
 __crypto_sig_rsa_pkcs1() { # N E SIGNATURE DIGEST
   data.array.local __rp_em __rp_want __rp_tail
   [ $# -eq 4 ] || return 2
-  shlibs.isvarname "$1" "$2" "$3" "$4" || return 2
+  is.varname "$1" "$2" "$3" "$4" || return 2
   local __rp_nb=$1 __rp_e=$2 __rp_sig=$3 __rp_hash=$4
   local __rp_hlen __rp_nn __rp_en __rp_ff __rp_i __rp_v __rp_prefix __rp_prefix_n
   data.array.length "$__rp_hash" __rp_hlen || return 2

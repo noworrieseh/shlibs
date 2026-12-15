@@ -5,7 +5,7 @@ shlibs.base
 
 __proc_watchdog_wait() {
     local __pwW_p=${1%% *} __pwW_f __pwW_rc
-    str.isdigit "$__pwW_p" || return 2
+    is.digit "$__pwW_p" || return 2
     __pwW_f=${1#"$__pwW_p"}
     __pwW_f=${__pwW_f# }
     case $__pwW_f in *.sleep) __pwW_f=${__pwW_f%.sleep} ;; *) return 2 ;; esac

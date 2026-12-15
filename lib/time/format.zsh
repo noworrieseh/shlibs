@@ -1,17 +1,17 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit
+shlibs.import is.digit
 
 # zsh: the zsh/datetime module's strftime formats the time without a process.
 zmodload -F zsh/datetime b:strftime p:EPOCHSECONDS 2>/dev/null
 
 __time_format_impl() {
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     local __tf_e
     case $1 in
         '') __tf_e=${EPOCHSECONDS:-0} ;;
         *)
-            str.isdigit "${1#-}" || return 2
+            is.digit "${1#-}" || return 2
             __tf_e=$1
             ;;
     esac

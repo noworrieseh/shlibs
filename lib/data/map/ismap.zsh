@@ -7,7 +7,7 @@ __data_map_ismap() {
     (( $# > 0 )) || return 2
     local __ami_n __ami_r=0
     for __ami_n in "$@"; do
-        shlibs.isvarname "$__ami_n" || return 2
+        is.varname "$__ami_n" || return 2
         [[ ${(tP)__ami_n} == association* ]] || __ami_r=1
     done
     return $__ami_r

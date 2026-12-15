@@ -25,7 +25,7 @@ __net_http_message_nl='
 # Content-Length are errors.  Exact reads are net.tcp.recvfile's.
 __net_http_message_read() {
     [ $# -ge 4 ] && [ $# -le 5 ] || return 2
-    [ -z "${5-}" ] || shlibs.isvarname "$5" || return 2
+    [ -z "${5-}" ] || is.varname "$5" || return 2
     local __nhmr_err
     local __nhmr_l __nhmr_code __nhmr_reason __nhmr_ver __nhmr_h __nhmr_name __nhmr_v __nhmr_sl
     local __nhmr_cl __nhmr_te __nhmr_conn __nhmr_n __nhmr_size=0 __nhmr_reuse=1

@@ -20,7 +20,7 @@ __fs_path_dirname() {
         [[ -z "$__dnz_v" ]] || return 2
         __dnz_v=$2
     fi
-    [[ -z "$__dnz_v" ]] || shlibs.isvarname "$__dnz_v" || return 2
+    [[ -z "$__dnz_v" ]] || is.varname "$__dnz_v" || return 2
 
     if [[ "$1" == */* ]]; then
         __dnz_p=${1:h}

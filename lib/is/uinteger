@@ -1,0 +1,11 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+shlibs.import is.integer
+
+# is.uinteger INT   decimal digits with an optional +: an integer that is not negative
+__is_uinteger() {
+    [ $# -eq 1 ] || return 2
+    case $1 in -*) return 1 ;; esac
+    is.integer "$1"
+}

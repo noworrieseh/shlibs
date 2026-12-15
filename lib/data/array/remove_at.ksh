@@ -7,7 +7,7 @@ shlibs.import data.array.isarray data.array._int shell.retvar
 __data_array_remove_at() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
     data.array.isarray "$1" || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __dara_i=$2
     case $__dara_i in
         [0123456789]|[123456789][0123456789]|-[123456789]) ;;

@@ -11,7 +11,7 @@
 # One file for every shell.
 __env_set() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     __env_special "$1" && return 2
     eval "$1=\$2"
 }

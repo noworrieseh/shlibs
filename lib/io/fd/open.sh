@@ -10,7 +10,7 @@ shlibs.import shell.retvar
 # failed redirection does not end, so it needs no subshell.
 __io_fd_open() {
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     case $2:$3 in
         r:-) true 2>/dev/null 9<&0 || return 1; shell.retvar "$1" 0; return ;;
         w:-) true 2>/dev/null 9>&1 || return 1; shell.retvar "$1" 1; return ;;

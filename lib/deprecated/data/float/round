@@ -4,7 +4,7 @@ shlibs.import data.float._common
 
 __data_float_round() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __data_float_clear "$3"
     local __dfr_s __dfr_d __dfr_e __dfr_mag __dfr_int __dfr_frac __dfr_keep= __dfr_drop __dfr_n __dfr_i=0 __dfr_c __dfr_inc __dfr_out
     __data_float_parts "$1" __dfr_s __dfr_d __dfr_e || return 2

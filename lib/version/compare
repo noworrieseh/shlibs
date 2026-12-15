@@ -12,7 +12,7 @@ shlibs.import version._common shell.retvar
 # empty), for wrong arguments or a bad OUTVAR.
 __version_compare() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     local __vcm_r
     if __version_cmp "$1" "$2" __vcm_r; then
         shell.retvar "$3" "$__vcm_r"

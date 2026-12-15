@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname
+shlibs.import is.varname
 
 # crypto._expr: arithmetic expression fragments for the generators of lib/crypto (CRYPTO.md #3):
 # the rotations, shifts and byte loads of the hashes, written once, as text, when an expression is
@@ -64,7 +64,7 @@ __crypto_expr_op() {
 # __crypto_expr_xn X N BITS OUT   checks for a fragment of one operand and one count: X as an
 # operand in the caller's __ce_r, the count N and BITS - N in __ce_n and __ce_c (folded when N is a
 # literal from 0 to BITS - 1; a count that is text, BITS 32 only, is "N" and "(32-N)"), and OUT a
-# name.  The usual operands and counts take no further call but shlibs.isvarname's.
+# name.  The usual operands and counts take no further call but is.varname's.
 __crypto_expr_xn() {
     case $1 in
         \$\{[0123456789]\}|\$\{[0123456789][0123456789]\}) __ce_r=$1 ;;
@@ -79,7 +79,7 @@ __crypto_expr_xn() {
            __ce_c=$__ce_r; __crypto_expr_op "$2" || return 2
            __ce_n=$__ce_r __ce_r=$__ce_c __ce_c="($3-$__ce_n)" ;;
     esac
-    shlibs.isvarname "$4"
+    is.varname "$4"
 }
 
 __crypto_expr_rotl32() { # X N OUT
@@ -153,7 +153,7 @@ __crypto_expr_load() {
         case $__ce_e in be) __ce_k=$((__ce_k - 8)) ;; *) __ce_k=$((__ce_k + 8)) ;; esac
         shift
     done
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     eval "$1=\"(\${__ce_t#\\|})\""
 }
 __crypto_expr_load_be32() { [ $# -eq 5 ] || return 2; __crypto_expr_load be "$@"; }

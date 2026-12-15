@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 shlibs.import data.array.isarray
 
-shlibs.import io.fd.readwords str.words str.isdigit
+shlibs.import io.fd.readwords str.words is.digit
 
 # net.tcp.recv FD COUNT ARRAYVAR   read exactly COUNT bytes, NULs included, from the descriptor FD into
 # the byte array ARRAYVAR (lib/data/bytes; must exist, replaced).  Status 1 when the stream ends first
@@ -16,14 +16,14 @@ shlibs.import io.fd.readwords str.words str.isdigit
 __net_tcp_recv() {
     data.array.isarray "$3" || return 2
     [ $# -eq 3 ] || return 2
-    str.isdigit "$1" || return 2
+    is.digit "$1" || return 2
     __net_tcp_recv_fd "$@"
 }
 
 # __net_tcp_recv_fd FD COUNT ARRAYVAR   the read, for a numeric FD (recv.sh calls it with the read end)
 __net_tcp_recv_fd() {
-    str.isdigit "$2" || return 2
-    shlibs.isvarname "$3" || return 2
+    is.digit "$2" || return 2
+    is.varname "$3" || return 2
     local __ntr_w __ntr_got
     io.fd.readwords "$1" "$2" __ntr_w __ntr_got
     [ "$__ntr_got" -eq "$2" ] || return 1           # the stream ended first (or COUNT 0 read 0: equal)

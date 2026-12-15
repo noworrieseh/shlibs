@@ -25,7 +25,7 @@ __data_bytes_unpack_str() {
 __data_bytes_unpack() {
     data.array.isarray "$3" || return 2
     [ $# -ge 3 ] && [ $# -le 4 ] || return 2
-    shlibs.isvarname "$3" || return 2
+    is.varname "$3" || return 2
     case ${4:-0} in *[!0123456789]*) return 2 ;; esac
     __data_bytes_unpack_off=${4:-0}
     __data_bytes_unpack_off=${__data_bytes_unpack_off#"${__data_bytes_unpack_off%%[!0]*}"}

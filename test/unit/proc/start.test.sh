@@ -6,7 +6,7 @@
 # import: io.fd.open
 # import: io.fd.close
 # import: ext.proc.comm
-# import: str.isdigit
+# import: is.digit
 # import: proc.until
 . "$TEST_ROOT/test/unit/proc/_helpers.sh"
 
@@ -32,8 +32,8 @@ test_a_function_runs_with_its_arguments_and_gives_its_status() {
 }
 
 test_a_public_dotted_name_is_called_as_its_function() {
-    proc.start h str.isdigit 123; proc.wait "$h" a
-    proc.start h str.isdigit abc; proc.wait "$h" b
+    proc.start h is.digit 123; proc.wait "$h" a
+    proc.start h is.digit abc; proc.wait "$h" b
     assert_eq 01 "$a$b"
 }
 

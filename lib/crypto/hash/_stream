@@ -43,7 +43,7 @@ __crypto_hash_stream_split() {
 # 2 for a bad name, an ARRAYVAR that is not a byte array, or a STATEVAR that holds no state of WORDS
 # numbers and BLOCK-byte blocks.
 __crypto_hash_stream_update() {
-  shlibs.isvarname "$1" || return 2
+  is.varname "$1" || return 2
   data.array.isarray "$2" || return 2
   local _s_total _s_r _s_t IFS=' '
   local -a _H _m _s_c
@@ -73,7 +73,7 @@ __crypto_hash_stream_update() {
 # (PAD's byte order), and empty STATEVAR (the state is spent).  Status 0; 2 for a bad name, an OUT
 # that is not a data.array, or a STATEVAR that holds no state.
 __crypto_hash_stream_final() {
-  shlibs.isvarname "$1" || return 2
+  is.varname "$1" || return 2
   data.array.isarray "$2" || return 2
   local _s_total _s_bits _s_i
   local -a _H _m

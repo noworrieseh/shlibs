@@ -10,7 +10,7 @@ shlibs.import data.array.clear data.array.append
 __str_split() {
     [ $# -lt 3 ] || data.array.isarray "$3" || return 2   # a data.array made by global or local
     emulate -L zsh
-    [[ -z $3 ]] || shlibs.isvarname "$3" || return 2
+    [[ -z $3 ]] || is.varname "$3" || return 2
     local -a __sps_parts
     if [[ -z $2 ]]; then
         __sps_parts=("$1")

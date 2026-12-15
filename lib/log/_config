@@ -8,11 +8,11 @@
 # and change SHLIBS_LOG itself, so a `local SHLIBS_LOG` scopes them too and an exported SHLIBS_LOG
 # carries the loggers into child processes.
 
-shlibs.import shlibs.isvarname
+shlibs.import is.varname
 shlibs.import str.replaceall
 shlibs.import log._common
 
-# Logger names follow shlibs.isvarname (letters, digits and _, not a digit first), as SHLIBS_LOG's do.
+# Logger names follow is.varname (letters, digits and _, not a digit first), as SHLIBS_LOG's do.
 
 # __log_entries_ok TEXT   status 0 when every space-separated entry of TEXT is a level or
 # NAME=LEVEL (the same check as SHLIBS_LOG's)

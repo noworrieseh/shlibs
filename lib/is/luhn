@@ -1,0 +1,38 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+
+# __is_checkluhn TEXT MIN MAX   Luhn check with a length range; spaces and
+# hyphens are allowed as separators
+__is_checkluhn() {
+    [ $# -eq 3 ] || return 2
+    local __vlu_s=$1 __vlu_min=$2 __vlu_max=$3 __vlu_rest=$1 __vlu_c
+    local __vlu_d= __vlu_len __vlu_i=1 __vlu_n __vlu_sum=0
+    case $__vlu_s in *[!0123456789\ -]*) return 1 ;; esac
+    while [ -n "$__vlu_rest" ]; do
+        __vlu_c=${__vlu_rest%"${__vlu_rest#?}"}
+        __vlu_rest=${__vlu_rest#?}
+        case $__vlu_c in ' '|'-') ;; *) __vlu_d=$__vlu_d$__vlu_c ;; esac
+    done
+    __vlu_len=${#__vlu_d}
+    [ "$__vlu_len" -ge "$__vlu_min" ] && [ "$__vlu_len" -le "$__vlu_max" ] || return 1
+    __vlu_rest=$__vlu_d
+    while [ -n "$__vlu_rest" ]; do
+        __vlu_c=${__vlu_rest%"${__vlu_rest#?}"}
+        __vlu_rest=${__vlu_rest#?}
+        __vlu_n=$((__vlu_c))
+        if [ $(((__vlu_len - __vlu_i) % 2)) -eq 1 ]; then
+            __vlu_n=$((__vlu_n * 2))
+            [ "$__vlu_n" -gt 9 ] && __vlu_n=$((__vlu_n - 9))
+        fi
+        __vlu_sum=$((__vlu_sum + __vlu_n))
+        __vlu_i=$((__vlu_i + 1))
+    done
+    [ $((__vlu_sum % 10)) -eq 0 ]
+}
+
+# is.luhn TEXT   Luhn check digit; spaces and hyphens are ignored
+__is_luhn() {
+    [ $# -eq 1 ] || return 2
+    __is_checkluhn "$1" 1 19
+}

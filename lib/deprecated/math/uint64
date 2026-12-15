@@ -15,7 +15,7 @@ shlibs.import math.int64 math.int64dle shell.retvar
 
 __math_uint64() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     [ -z "$2" ] || eval "$2="
     local __mu_v __mu_q
     case $1 in

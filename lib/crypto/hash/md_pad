@@ -13,13 +13,13 @@ shlibs.import data.array.isarray
 #
 # sh: no native arrays, so the array is edited in place through data.array.length / append.  Append takes
 # all the zero bytes in one call, instead of one call per byte.
-shlibs.import data.array.length data.array.append str.isdigit
+shlibs.import data.array.length data.array.append is.digit
 
 __crypto_hash_md_pad() {
     data.array.isarray "$1" || return 2
     [ $# -eq 3 ] || [ $# -eq 4 ] || return 2
-    str.isdigit "${4-0}" || return 2
-    shlibs.isvarname "$1" || return 2
+    is.digit "${4-0}" || return 2
+    is.varname "$1" || return 2
     case $2 in 64|128) ;; *) return 2 ;; esac
     case $3 in 8|16) ;; *) return 2 ;; esac
     local __chp_block=$2 __chp_lenbytes=$3 __chp_target=$(($2 - $3))

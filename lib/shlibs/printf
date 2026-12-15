@@ -257,7 +257,7 @@ __shlibs_pf_C() {
 __shlibs_printf_sh() {
     [ $# -ge 2 ] || return 2
     if [ -n "$1" ]; then
-        shlibs.isvarname "$1" || return 2
+        is.varname "$1" || return 2
     fi
     __shlibs_pf_var=$1
     __shlibs_pf_fmt=$2

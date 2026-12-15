@@ -11,7 +11,7 @@ shlibs.import data.map.ismap data.map.clear data.map.set
 # table (state.zsh).  The order is the shell's.
 __shell_option_state() {
     data.map.ismap "$1" || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     local __sos_m=$1 __sos_list __sos_n __sos_s __sos_r
     local IFS
     IFS=' 	

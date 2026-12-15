@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shell.retvar shlibs.isvarname setting.define
+shlibs.import ext.try ext.order shell.retvar is.varname setting.define
 shlibs.import ext.tool.getconf.avail ext.tool.getconf.long_bit ext.tool.python3.avail ext.tool.python3.long_bit
 
 setting.define ext.sys.long_bit 'getconf python3' 'the provider order for LONG_BIT'
@@ -12,7 +12,7 @@ setting.define ext.sys.long_bit 'getconf python3' 'the provider order for LONG_B
 # or bad setting (no process is started); 3 when no provider could answer.
 __ext_sys_long_bit() {
     [ $# -le 1 ] || return 2
-    [ $# -eq 0 ] || [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    [ $# -eq 0 ] || [ -z "$1" ] || is.varname "$1" || return 2
     local __esl_o= __esl_order= __esl_rc __esl_tools=$SHLIBS_CFG_ext_sys_long_bit
     ext.order "$__esl_tools" __esl_order || return 2
     __ext_try long_bit "$__esl_order" __esl_o

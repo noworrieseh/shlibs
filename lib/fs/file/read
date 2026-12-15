@@ -13,7 +13,7 @@ shlibs.import shell.retvar
 # last line that has none.  bash and zsh read the file in one `read -r -d ''` (read.bash).
 __fs_file_read() {
     [ -n "$1" ] || return 1
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     if [ "$1" = - ]; then
         __fs_file_read_fd
     else

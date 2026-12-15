@@ -6,12 +6,12 @@
 # replacing its old elements.  The keys keep all their text, including white space and globs.
 # Order is not defined.  Status 2 for a bad NAME/OUTVAR or an OUTVAR that is not an array.
 shlibs.import data.map.common
-shlibs.import data.map.ismap data.array.fill shlibs.isvarname
+shlibs.import data.map.ismap data.array.fill is.varname
 __data_map_keys() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     local __amk_map=$1 __amk_out=${2-} __amk_n __amk_i=0 __amk_v
-    shlibs.isvarname "$__amk_map" || return 2
-    if [ -n "$__amk_out" ]; then shlibs.isvarname "$__amk_out" || return 2; fi
+    is.varname "$__amk_map" || return 2
+    if [ -n "$__amk_out" ]; then is.varname "$__amk_out" || return 2; fi
     data.map.ismap "$__amk_map" || return 2
     set --
     eval "__amk_n=\${${__amk_map}__n:-0}"

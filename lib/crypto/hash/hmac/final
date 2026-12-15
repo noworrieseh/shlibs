@@ -12,7 +12,7 @@ shlibs.import crypto.hash.sha256.bytes crypto.hash.sha256.final
 # Every shell (one portable file).
 __crypto_hash_hmac_final() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$1" "$2" || return 2
+    is.varname "$1" "$2" || return 2
     data.array.isarray "$2" || return 2
     data.array.local __chf_ih __chf_om
     local __chf_t __chf_in __chf_op __chf_n

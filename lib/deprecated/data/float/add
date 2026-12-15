@@ -4,7 +4,7 @@ shlibs.import data.float._common
 
 __data_float_add() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     local __dfa_s1 __dfa_d1 __dfa_e1 __dfa_s2 __dfa_d2 __dfa_e2
     local __dfa_s __dfa_d __dfa_e __dfa_out __dfa_msign
     __data_float_parts "$1" __dfa_s1 __dfa_d1 __dfa_e1 || return 2

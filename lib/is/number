@@ -1,0 +1,35 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+shlibs.import is.digit
+
+
+# __is_number NUMBER   decimal with optional fraction and exponent
+__is_number() {
+    [ $# -eq 1 ] || return 2
+    local __vn_s=$1 __vn_m __vn_e __vn_i __vn_f
+    case $__vn_s in +*|-*) __vn_s=${__vn_s#?} ;; esac
+    case $__vn_s in
+        *[eE]*)
+            __vn_m=${__vn_s%%[eE]*}
+            __vn_e=${__vn_s#*[eE]}
+            case $__vn_e in +*|-*) __vn_e=${__vn_e#?} ;; esac
+            is.digit "$__vn_e" || return 1
+            ;;
+        *) __vn_m=$__vn_s ;;
+    esac
+    case $__vn_m in
+        *.*)
+            __vn_i=${__vn_m%%.*}
+            __vn_f=${__vn_m#*.}
+            case $__vn_f in *.*) return 1 ;; esac
+            if [ -n "$__vn_i" ]; then
+                is.digit "$__vn_i" || return 1
+            elif [ -z "$__vn_f" ]; then
+                return 1
+            fi
+            [ -z "$__vn_f" ] || is.digit "$__vn_f" || return 1
+            ;;
+        *) is.digit "$__vn_m" ;;
+    esac
+}

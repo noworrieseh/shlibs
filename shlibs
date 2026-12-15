@@ -230,7 +230,7 @@ done
 
 # Import shlibs library.  From here on this file calls functions, not aliases: ksh93 parsed the whole file
 # before the bootstrap made any alias.
-__shlibs_import shlibs
+__shlibs_import shlibs is.varname
 
 # Mode: Sourced
 if $is_sourced; then
@@ -244,7 +244,7 @@ __shlibs_argv0=${0##*/}
 case $__shlibs_argv0 in
     shlibs|__*) ;;
     *)
-        if __shlibs_isvarname "$__shlibs_argv0" && [ -f "$SHLIBS_LIB/cmd/$__shlibs_argv0" ]; then
+        if __str_notmatch "$__SHLIBS_VAR" "$__shlibs_argv0" && [ -f "$SHLIBS_LIB/cmd/$__shlibs_argv0" ]; then
             __shlibs_import "cmd.$__shlibs_argv0" || exit 2
             "__cmd_$__shlibs_argv0" "$@"
             exit $?

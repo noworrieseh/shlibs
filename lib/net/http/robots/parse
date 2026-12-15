@@ -15,7 +15,7 @@ __net_http_robots_parse() {
     data.array.local __net_http_robots_parse_star
     data.array.isarray "$3" || return 2
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$3" || return 2
+    is.varname "$3" || return 2
     data.array.clear "$3"
     [ -f "$1" ] && [ -r "$1" ] || return 1
     __net_http_robots_parse_tok=${2%%[/ ]*}

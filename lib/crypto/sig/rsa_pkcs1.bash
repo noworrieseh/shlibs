@@ -69,7 +69,7 @@ __crypto_sig_rsa_key() {
 
 __crypto_sig_rsa_pkcs1() { # N E SIGNATURE DIGEST
   [ $# -eq 4 ] || return 2
-  shlibs.isvarname "$1" "$2" "$3" "$4" || return 2
+  is.varname "$1" "$2" "$3" "$4" || return 2
   local -a _rp_nb _rp_e _rp_sig _rp_hash _rp_n=() _rp_em=() _rp_prefix=() _rp_want=() _rp_tail=()
   __crypto_na_in "$1" _rp_nb; __crypto_na_in "$2" _rp_e; __crypto_na_in "$3" _rp_sig; __crypto_na_in "$4" _rp_hash
   local _rp_i _rp_ff

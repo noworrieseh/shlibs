@@ -256,7 +256,7 @@ __crypto_kx_x25519() {
   local _x_k_b _x_u_b
   data.bytes.valid "$1" _x_k_b || return 2
   data.bytes.valid "$2" _x_u_b || return 2
-  shlibs.isvarname "$3" || return 2
+  is.varname "$3" || return 2
 
   local -a _x_s=($_x_k_b) _x_b=($_x_u_b)
   [ ${#_x_s[@]} -eq 32 ] || return 2

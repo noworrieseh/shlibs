@@ -8,7 +8,7 @@
 # and aborts the whole script. eval replaces such a NAME with a plain string instead.
 __var_set() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     [[ ${(Pt)1} == *readonly* ]] && return 1
     eval "$1=\$2"
 }

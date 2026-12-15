@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname
+shlibs.import is.varname
 
 # __ext_bytes_copyrun GOTVAR COMMAND [ARGS...]   run COMMAND once with standard input and output as they
 # are, which copies at most a count of bytes from the one to the other, and put the number of bytes it

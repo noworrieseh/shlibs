@@ -26,7 +26,7 @@ if shlibs.bashbefore 4 3; then
         local LC_ALL=C
         if [[ -z $1 ]]; then
             printf -- "${@:2}" || __shlibs_printf_rc=$?
-        elif ! shlibs.isvarname "$1"; then
+        elif ! is.varname "$1"; then
             __shlibs_printf_rc=2
         elif [[ -z $2 ]]; then
             printf -v "$1" '%s' ''
@@ -44,7 +44,7 @@ else
             printf -- "${@:2}"
             return
         fi
-        shlibs.isvarname "$1" || return 2
+        is.varname "$1" || return 2
         printf -v "$1" -- "${@:2}"
     }
 fi

@@ -33,7 +33,7 @@ __m_flt_arith() {
         sqrt|neg|abs) [ $# -ge 1 ] && [ $# -le 2 ] || return 2; __mfa_o=$2 ;;
         *) [ $# -ge 2 ] && [ $# -le 3 ] || return 2; __mfa_o=$3 ;;
     esac
-    [ -z "$__mfa_o" ] || shlibs.isvarname "$__mfa_o" || return 2
+    [ -z "$__mfa_o" ] || is.varname "$__mfa_o" || return 2
     __m_dec_clear "$__mfa_o"
     __m_flt_format "$__mfa_f" __mfa_p __mfa_n __mfa_x __mfa_w __mfa_bi || return 2
     __m_flt_in "$__mfa_f" "$1" __mfa_ca __mfa_sa __mfa_ma __mfa_ea __mfa_fa || return 2

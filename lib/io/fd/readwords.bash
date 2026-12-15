@@ -6,14 +6,14 @@
 # Above 256 bytes the portable dd loop (__io_fd_readwords_dd, sourced from the default) is faster: on
 # macOS the old per-character loop took 2.9 ms for 256 bytes and 7.1 ms for 512, against 3.6 and 4.0 ms
 # for dd | od (2.6 s against 10 ms at 16 KB; bash 3.2 crosses a little lower), IO.md section 4.4.
-shlibs.import data.bytes._common str.isdigit
+shlibs.import data.bytes._common is.digit
 shlibs.base
 
 __io_fd_readwords() {
     [[ $# -eq 3 || $# -eq 4 ]] || return 2
-    str.isdigit "$1" "$2" || return 2
-    shlibs.isvarname "$3" || return 2
-    [[ $# -eq 3 ]] || shlibs.isvarname "$4" || return 2
+    is.digit "$1" "$2" || return 2
+    is.varname "$3" || return 2
+    [[ $# -eq 3 ]] || is.varname "$4" || return 2
     (( 10#$2 <= 256 )) || { __io_fd_readwords_dd "$@"; return; }
     local __io_fr_lc=${LC_ALL-} LC_ALL=C IFS=' ' __io_fr_n=$((10#$2)) __io_fr_c __io_fr_rc __io_fr_got
     local -a __io_fr_o=()

@@ -8,7 +8,7 @@ shlibs.import version._common shell.retvar
 # Status 0; 2 when VERSION is not a version, for a bad OUTVAR or wrong arguments.
 __version_core() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     local __vco_c
     __version_split "$1" __vco_c || return 2
     shell.retvar "$2" "$__vco_c"

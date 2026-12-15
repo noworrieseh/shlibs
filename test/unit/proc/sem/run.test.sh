@@ -4,7 +4,7 @@
 # import: proc.latch
 # import: proc.gone
 # import: ext.proc.watchdog
-# import: str.isdigit
+# import: is.digit
 # import: proc.until
 . "$TEST_ROOT/test/unit/proc/_helpers.sh"
 
@@ -21,7 +21,7 @@ test_it_gives_cmds_status_and_the_token_back() {
 
 test_a_public_dotted_name_and_an_external_command() {
     proc.sem.new "$TEST_DIR/s" 1 fd
-    proc.sem.run "$TEST_DIR/s" str.isdigit 12; _a=$?
+    proc.sem.run "$TEST_DIR/s" is.digit 12; _a=$?
     proc.sem.run "$TEST_DIR/s" sh -c 'exit 4'; _b=$?
     proc.sem.drop "$fd" "$TEST_DIR/s"
     assert_eq 04 "$_a$_b"

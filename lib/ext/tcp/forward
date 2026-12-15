@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shlibs.isvarname setting.define
+shlibs.import ext.try ext.order is.varname setting.define
 shlibs.import ext.tool.socat.avail ext.tool.socat.forward
 shlibs.import ext.tool.ncat.avail ext.tool.ncat.forward
 shlibs.import ext.tool.python3.avail ext.tool.python3.forward
@@ -34,7 +34,7 @@ __ext_tcp_forward() {
     __etf_host=$1 __etf_port=$2 __etf_pidvar=$3 __etf_portvar=$4
     [ -n "$__etf_host" ] && [ -n "$__etf_port" ] || return 2
     case $__etf_port in ''|*[!0123456789]*) return 2 ;; esac
-    shlibs.isvarname "$__etf_pidvar" && shlibs.isvarname "$__etf_portvar" || return 2
+    is.varname "$__etf_pidvar" && is.varname "$__etf_portvar" || return 2
     if [ -n "$__etf_x" ]; then
         case $__etf_x in
             \[*\]:*)

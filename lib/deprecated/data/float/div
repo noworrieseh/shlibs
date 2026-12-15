@@ -7,7 +7,7 @@ setting.define DATA_FLOAT.DIV_DIGITS 16 'significant digits kept by data.float.d
 
 __data_float_div() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __data_float_clear "$3"
     local __dfd_s1 __dfd_d1 __dfd_e1 __dfd_s2 __dfd_d2 __dfd_e2
     local __dfd_s __dfd_d __dfd_e __dfd_out __dfd_digits __dfd_k __dfd_num __dfd_q __dfd_rem

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname shell.retvar
+shlibs.import is.varname shell.retvar
 
 # ext.tool.bsdstat.file_info [-L] FILE OUTVAR   OUTVAR gets every field of FILE from one BSD stat process, as one line of sixteen words:
 #   type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks
@@ -17,7 +17,7 @@ __ext_tool_bsdstat_file_info() {
         shift
     fi
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ $# -eq 1 ] || [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ $# -eq 1 ] || [ -z "$2" ] || is.varname "$2" || return 2
     ext.tool.bsdstat.avail || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
     __ebl_o=$(command stat $__ebl_l -f '%Hp %Mp%Lp %z %a %m %c %B %u %g %Su %Sg %l %i %d %k %b' -- "$1" 2>/dev/null) || __ebl_o=
     [ -n "$__ebl_o" ] || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 3; }

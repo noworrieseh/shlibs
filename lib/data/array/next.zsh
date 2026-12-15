@@ -9,7 +9,7 @@ shlibs.import data.array.isarray
 __data_array_next() {
     setopt localoptions noksharrays
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$1" "$2" "$3" || return 2
+    is.varname "$1" "$2" "$3" || return 2
     [ "$1" != "$2" ] && [ "$1" != "$3" ] || return 2     # a result would replace the cursor
     local __data_array_next_s=${(P)1} __data_array_next_a __data_array_next_i __data_array_next_n __data_array_next_v
     [[ -n $__data_array_next_s ]] || return 2

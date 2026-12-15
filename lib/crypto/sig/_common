@@ -130,7 +130,7 @@ __crypto_sig_bn_from_bytes() { __crypto_sig_ff_from_bytes "$1" "$__CRYPTO_SIG_BB
 # number does not fit.
 __crypto_sig_ff_from_bytes() {
   [ $# -eq 4 ] || return 2
-  shlibs.isvarname "$1" "$4" || return 2
+  is.varname "$1" "$4" || return 2
   local __ffb_name=$1 __ffb_b=$2 __ffb_n=$3 __ffb_out=$4
   local __ffb_total __ffb_i __ffb_j=0 __ffb_acc=0 __ffb_bits=0 __ffb_v
   local __ffb_mask=$(( (1 << $2) - 1 ))
@@ -172,7 +172,7 @@ __crypto_sig_ff_from_bytes() {
 # __crypto_sig_ff_to_bytes LIMBS B WIDTH OUT   limbs (each below 2^B) -> WIDTH big-endian bytes.
 __crypto_sig_ff_to_bytes() {
   [ $# -eq 4 ] || return 2
-  shlibs.isvarname "$1" "$4" || return 2
+  is.varname "$1" "$4" || return 2
   local __ftb_name=$1 __ftb_b=$2 __ftb_width=$3 __ftb_out=$4
   local __ftb_total __ftb_i __ftb_j=0 __ftb_acc=0 __ftb_bits=0 __ftb_v
   data.array.length "$__ftb_name" __ftb_total || return 2

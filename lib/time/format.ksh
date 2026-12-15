@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit ext.time.format shell.retvar
+shlibs.import is.digit ext.time.format shell.retvar
 
 # See format.  ksh93's printf has %(FORMAT)T too (EPOCH given as #EPOCH, the current time as now), which
 # formats without a process; but it is ksh's own formatter, not strftime(3), and it is used only where
@@ -18,11 +18,11 @@ shlibs.import str.isdigit ext.time.format shell.retvar
 # Everything else is ext.time.format, one process.  The . after the text keeps a trailing newline (%n)
 # that $(...) would drop; $(...) of a builtin starts no process in ksh93.
 __time_format_impl() {
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     local __tf_a __tf_v
     case $1 in
         '') __tf_a=now ;;
-        *) str.isdigit "${1#-}" || return 2; __tf_a=#$1 ;;
+        *) is.digit "${1#-}" || return 2; __tf_a=#$1 ;;
     esac
     __tf_v=${2//%?([-_0EO])[aAbBcCdDeFgGhHIjmMnprRsStTuUVwWxXyYzZ%]/}
     if [[ $4 = 1 || -n ${TZ+x} || $1 == -* || $__tf_v == *[%\\\)]* ]]; then

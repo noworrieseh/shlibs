@@ -21,7 +21,7 @@ __time_parse_duration_number() {
 
 __time_parse_duration() {
     [ $# -ge 1 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     __time_parse_duration_s=$1
     [ -n "$__time_parse_duration_s" ] || return 1
     __time_parse_duration_sign=1

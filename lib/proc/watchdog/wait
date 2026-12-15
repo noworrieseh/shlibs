@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit
+shlibs.import is.digit
 
 # proc.watchdog.wait HANDLE   wait until the watchdog HANDLE (from proc.watchdog.start or net.tls.handshakewatch:
 # "WATCHPID FLAGFILE.sleep") is done, and say how it ended.  Status 0: it fired, so FLAGFILE exists and the PID it watched
@@ -13,7 +13,7 @@ shlibs.import str.isdigit
 # (proc.watchdog.stop waits for it) gives its result at once.  Moved from net.tcp.watchdog.wait (2026-12-09).
 __proc_watchdog_wait() {
     local __pwW_p=${1%% *} __pwW_f __pwW_rc
-    str.isdigit "$__pwW_p" || return 2
+    is.digit "$__pwW_p" || return 2
     __pwW_f=${1#"$__pwW_p"}
     __pwW_f=${__pwW_f# }
     case $__pwW_f in *.sleep) __pwW_f=${__pwW_f%.sleep} ;; *) return 2 ;; esac

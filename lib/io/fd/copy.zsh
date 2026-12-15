@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit
+shlibs.import is.digit
 
 # See copy.  zsh: read -k COUNT takes that many characters (bytes in the C locale), NULs included,
 # since zsh variables can hold NUL; fewer means the stream ended.  zsh reads in bulk, faster than a dd
@@ -8,8 +8,8 @@ shlibs.import str.isdigit
 # time, so a body never sits whole in a variable.  Moved from net.tcp.recvfile.zsh.
 __io_fd_copy() {
     [[ $# -eq 2 || $# -eq 3 ]] || return 2
-    str.isdigit "$1" "$2" || return 2
-    [[ $# -eq 2 ]] || shlibs.isvarname "$3" || return 2
+    is.digit "$1" "$2" || return 2
+    [[ $# -eq 2 ]] || is.varname "$3" || return 2
     setopt localoptions noksharrays
     local LC_ALL=C __io_fc_left=$((10#$2)) __io_fc_k __io_fc_c __io_fc_got=0
     while (( __io_fc_left > 0 )); do

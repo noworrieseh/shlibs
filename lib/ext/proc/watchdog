@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order validate.udecimal setting.define
+shlibs.import ext.try ext.order is.udecimal setting.define
 shlibs.import ext.tool.sh.avail ext.tool.sh.watchdog
 
 setting.define ext.proc.watchdog 'sh' 'the tool order for ext.proc.watchdog'
@@ -32,7 +32,7 @@ __ext_proc_watchdog() {
             -s) [ $# -ge 2 ] || return 2; __epw_s=$2; shift 2
                 case $__epw_s in ''|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789]*) return 2 ;; esac ;;
             -r) [ $# -ge 2 ] || return 2; __epw_r=$2; shift 2
-                validate.udecimal "$__epw_r" || return 2 ;;
+                is.udecimal "$__epw_r" || return 2 ;;
             -p) __epw_pp=-p; shift ;;
             -l) __epw_l=-l; shift ;;
             *) break ;;
@@ -40,7 +40,7 @@ __ext_proc_watchdog() {
     done
     [ $# -ge 2 ] || return 2
     [ $# -ge 3 ] || [ -n "$__epw_pp" ] || return 2
-    validate.udecimal "$1" || return 2
+    is.udecimal "$1" || return 2
     __epw_t=$1 __epw_f=$2
     shift 2
     for __epw_p in "$@"; do

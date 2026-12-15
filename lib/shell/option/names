@@ -12,7 +12,7 @@ shlibs.import data.array.isarray data.array.clear data.array.append
 # (names.zsh).  The order is the shell's.
 __shell_option_names() {
     data.array.isarray "$1" || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     local __son_a=$1 __son_list __son_name __son_state __son_rest
     local IFS
     IFS=' 	

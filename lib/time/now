@@ -11,7 +11,7 @@ shlibs.import ext.time.now_micro ext.time.now_sec shell.retvar
 # python3 or perl, whichever works first; see lib/ext).  When none of them has microseconds,
 # ext.time.now_sec: whole seconds.  bash 5 and zsh read a clock variable instead.
 __time_now() {
-    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    [ -z "$1" ] || is.varname "$1" || return 2
     local __tn_v __tn_rc=0
     if ! ext.time.now_micro __tn_v; then
         __tn_rc=1

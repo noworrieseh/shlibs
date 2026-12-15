@@ -10,6 +10,6 @@
 # Every shell: the initial state, in decimal (m.fix.toword and data.bytes.fromwords read decimal only).
 __crypto_hash_sha256_init() {
     [ $# -eq 1 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     eval "$1='1779033703 3144134277 1013904242 2773480762 1359893119 2600822924 528734635 1541459225 0'"
 }

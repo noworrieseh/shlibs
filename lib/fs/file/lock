@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit
+shlibs.import is.digit
 shlibs.import ext.fs.mkdir ext.fs.remove ext.fs.move
 shlibs.import time.sleep proc.gone
 
@@ -52,7 +52,7 @@ __fs_file_lock() {
 __fs_file_lock_stale() {
     [ -f "$1/pid" ] || return 1
     IFS= read -r __flk_p < "$1/pid" 2>/dev/null || [ -n "$__flk_p" ] || return 1
-    str.isdigit "$__flk_p" || return 1
+    is.digit "$__flk_p" || return 1
     proc.gone "$__flk_p" || return 1
     IFS= read -r __flk_q < "$1/pid" 2>/dev/null
     [ "$__flk_q" = "$__flk_p" ]

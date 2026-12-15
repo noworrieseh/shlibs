@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order str.isdigit shlibs.isvarname setting.define
+shlibs.import ext.try ext.order is.digit is.varname setting.define
 shlibs.import ext.tool.perl.avail ext.tool.perl.isdst ext.tool.python3.avail ext.tool.python3.isdst
 
 setting.define ext.time.isdst 'perl python3' 'the tool order for ext.time.isdst'
@@ -17,9 +17,9 @@ setting.define ext.time.isdst 'perl python3' 'the tool order for ext.time.isdst'
 __ext_time_isdst() {
     local __eti_rc __eti_tools
     [ $# -le 2 ] || return 2
-    [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
+    [ -z "${2:-}" ] || is.varname "$2" || return 2
     if [ -n "${1:-}" ]; then
-        str.isdigit "${1#-}" || return 2
+        is.digit "${1#-}" || return 2
     fi
     ext.order "${SHLIBS_CFG_ext_time_isdst-}" 'perl python3' __eti_tools || return 2
     __ext_try isdst "$__eti_tools" "${1:-}" "${2:-}" && return 0

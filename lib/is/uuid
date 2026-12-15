@@ -1,0 +1,54 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+shlibs.import is.hex
+shlibs.import is.hexdigits
+
+# __is_uuid_canonical UUID OUTVAR   validate canonical, bare 32-digit,
+# braced or URN UUID and store the hyphenated canonical form in OUTVAR.
+__is_uuid_canonical() {
+    [ $# -eq 2 ] || return 2
+    local __vuc_out=$2 __vuc_s=$1 __vuc_rest __vuc_field
+    local __vuc_a __vuc_b __vuc_c __vuc_d __vuc_e
+    case $__vuc_s in
+        [Uu][Rr][Nn]:[Uu][Uu][Ii][Dd]:*) __vuc_s=${__vuc_s#*:}; __vuc_s=${__vuc_s#*:} ;;
+    esac
+    case $__vuc_s in
+        \{*\}) __vuc_s=${__vuc_s#\{}; __vuc_s=${__vuc_s%\}} ;;
+    esac
+    case $__vuc_s in
+        *-*) ;;
+        *)
+            [ ${#__vuc_s} -eq 32 ] || return 1
+            is.hexdigits "$__vuc_s" || return 1
+            __vuc_a=${__vuc_s%"${__vuc_s#????????}"}; __vuc_s=${__vuc_s#????????}
+            __vuc_b=${__vuc_s%"${__vuc_s#????}"}; __vuc_s=${__vuc_s#????}
+            __vuc_c=${__vuc_s%"${__vuc_s#????}"}; __vuc_s=${__vuc_s#????}
+            __vuc_d=${__vuc_s%"${__vuc_s#????}"}; __vuc_s=${__vuc_s#????}
+            __vuc_e=$__vuc_s
+            __vuc_s=$__vuc_a-$__vuc_b-$__vuc_c-$__vuc_d-$__vuc_e
+            ;;
+    esac
+    set -- 8 4 4 4 12
+    __vuc_rest=$__vuc_s
+    while [ $# -gt 0 ]; do
+        case $__vuc_rest in
+            *-*) __vuc_field=${__vuc_rest%%-*}; __vuc_rest=${__vuc_rest#*-} ;;
+            *)   __vuc_field=$__vuc_rest; __vuc_rest= ;;
+        esac
+        [ ${#__vuc_field} -eq "$1" ] || return 1
+        is.hexdigits "$__vuc_field" || return 1
+        shift
+        [ -z "$__vuc_rest" ] && break
+    done
+    [ $# -eq 0 ] && [ -z "$__vuc_rest" ] || return 1
+    shell.retvar "$__vuc_out" "$__vuc_s"
+}
+
+
+# is.uuid UUID   canonical, braced or urn:uuid: UUID
+__is_uuid() {
+    [ $# -eq 1 ] || return 2
+    local __is_uuid_c
+    __is_uuid_canonical "$1" __is_uuid_c
+}

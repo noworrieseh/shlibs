@@ -18,7 +18,7 @@ shlibs.import data.sequence._split shell.retvar
 # sequence (data.sequence.new).
 __data_sequence_iter() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$1" "$2" || return 2
+    is.varname "$1" "$2" || return 2
     [ "$1" != "$2" ] || return 2     # a cursor cannot be named like its sequence
     local __dsi_a __dsi_b __dsi_c
     __data_sequence_split "$1" __dsi_a __dsi_b __dsi_c || return 2

@@ -15,7 +15,7 @@ shlibs.import str.rematch str.lower data.array.get shell.retvar
 __net_http_url_parts() {
     data.array.local __net_http_url_parts_m
     [ $# -eq 6 ] || return 2
-    shlibs.isvarname "$2" "$3" "$4" "$5" "$6" || return 2
+    is.varname "$2" "$3" "$4" "$5" "$6" || return 2
     local __net_http_url_parts_scheme __net_http_url_parts_host
     local __net_http_url_parts_port __net_http_url_parts_path __net_http_url_parts_hosthdr
     local __net_http_url_parts_def

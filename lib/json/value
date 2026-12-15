@@ -19,7 +19,7 @@ shlibs.import json._dump shell.retvar
 # One file for every shell.
 __json_value() {
     [ $# -ge 1 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     local __jvl_s __jvl_p __jvl_k __jvl_e __jvl_v
     json.isdoc -m "$1" __jvl_s || return 2
     __json_walk "$__jvl_s" "$1" get "${2:-.}" __jvl_p __jvl_k __jvl_e

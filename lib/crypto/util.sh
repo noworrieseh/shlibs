@@ -25,7 +25,7 @@ __crypto_na_len() {
 # data.array.* proxy arrays in sh.  Status 0; 1 when SRC is absent; 2 for a bad name.
 __crypto_na_copy() {
   local __cnc_src=$1 __cnc_dst=$2 __cnc_n __cnc_i=0 __cnc_v __cnc_list=
-  shlibs.isvarname "$__cnc_src" "$__cnc_dst" || return 2
+  is.varname "$__cnc_src" "$__cnc_dst" || return 2
   __crypto_na_len "$__cnc_src" __cnc_n
   [ -n "$__cnc_n" ] || return 1
   while [ "$__cnc_i" -lt "$__cnc_n" ]; do
@@ -40,7 +40,7 @@ __crypto_na_copy() {
 
 # __crypto_na_sync NAME   the proxy is already the working form in sh, so this is a no-op.
 __crypto_na_sync() {
-  shlibs.isvarname "$1" || return 2
+  is.varname "$1" || return 2
   return 0
 }
 

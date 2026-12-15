@@ -7,7 +7,7 @@ shlibs.import math._common shell.retvar
 # Every shell: validation and sign removal are text operations, no arithmetic and no process.
 __math_abs() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     __math_clear "$2"
     __math_isnum "$1" || return 1
     local __ma_r=$1

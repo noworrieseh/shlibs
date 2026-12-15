@@ -8,7 +8,7 @@ shlibs.import data.array.clear data.array.append data.array.local
 __str_rematch() {
     data.array.isarray "$3" || return 2
     [[ $# -eq 3 ]] || return 2
-    shlibs.isvarname "$3" || return 2
+    is.varname "$3" || return 2
     [[ $1 =~ $2 ]]
     case $? in
         0) ;;

@@ -33,7 +33,7 @@ __crypto_hash_md5_gen() {
     else F='_c^(_b|(~_d))'
     fi
     # Arithmetic expansion keeps the constant decimal: a zsh integer assigned a hex literal prints
-    # as "16#...", which would then leak into the state text the next update has to validate.
+    # as "16#...", which would then leak into the state text the next update has to is.
     k=$(( ${__CRYPTO_HASH_MD5_K[i]} )) g=${__CRYPTO_HASH_MD5_G[i]}
     # each quarter rotates by the same four counts in turn: make their fragments at its start
     if ((i % 16 < 4)); then __crypto_expr_rotl32 _t ${__CRYPTO_HASH_MD5_S[i]} r; R[i%4]=$r; fi

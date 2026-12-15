@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import proc._helpers str.isdigit io.fd.closefrom
+shlibs.import proc._helpers is.digit io.fd.closefrom
 shlibs.import ext.fs.remove
 shlibs.import ext.proc.watchdog
 
@@ -24,8 +24,8 @@ shlibs.import ext.proc.watchdog
 # Status 0; 2 for a PID that is not digits, a SECONDS that is not a decimal, a bad VAR or a wrong argument count.
 __proc_watchdog_start() {
     [ $# -eq 4 ] || return 2
-    shlibs.isvarname "$4" || return 2
-    str.isdigit "$1" || return 2
+    is.varname "$4" || return 2
+    is.digit "$1" || return 2
     local __pws_ms __pws_s
     __proc_ms "$2" __pws_ms || return 2
     __proc_secs "$__pws_ms" __pws_s

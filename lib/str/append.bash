@@ -8,6 +8,6 @@
 # adds numbers to it where the default evaluates the joined text, and the shells differ on both.
 __str_append() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     eval "$1+=\$2"
 }

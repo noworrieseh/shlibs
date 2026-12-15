@@ -11,7 +11,7 @@
 if (( BASH_VERSINFO[0] >= 5 )); then
     __data_array_isarray() {
         (( $# == 1 )) || return 2
-        shlibs.isvarname "$1" || return 2
+        is.varname "$1" || return 2
         local __data_array_ia_f
         eval "__data_array_ia_f=\${$1@a}"
         [[ $__data_array_ia_f == *a* ]]
@@ -19,7 +19,7 @@ if (( BASH_VERSINFO[0] >= 5 )); then
 elif (( BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4 )); then
     __data_array_isarray() {
         (( $# == 1 )) || return 2
-        shlibs.isvarname "$1" || return 2
+        is.varname "$1" || return 2
         local __data_array_ia_f
         eval "__data_array_ia_f=\${$1@a}"
         # trust @a only when it shows the flag: an empty array can lose its flags there
@@ -32,13 +32,13 @@ elif (( BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4 )); then
 elif (( BASH_VERSINFO[0] < 4 )); then
     __data_array_isarray() {
         (( $# == 1 )) || return 2
-        shlibs.isvarname "$1" || return 2
+        is.varname "$1" || return 2
         compgen -A arrayvar -X "!$1" >/dev/null
     }
 else
     __data_array_isarray() {
         (( $# == 1 )) || return 2
-        shlibs.isvarname "$1" || return 2
+        is.varname "$1" || return 2
         local __data_array_ia_f
         __data_array_ia_f=$(declare -p "$1" 2>/dev/null) || return 1
         __data_array_ia_f=${__data_array_ia_f#declare -}

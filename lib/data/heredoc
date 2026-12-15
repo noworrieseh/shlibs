@@ -36,7 +36,7 @@ __data_heredoc() {
     local __dh_c= __dh_t= __dh_n= __dh_l __dh_s __dh_rc=0
     if [ "${1-}" = --code ]; then __dh_c=1; shift; fi
     [ $# -le 1 ] || return 2
-    [ -z "${1-}" ] || shlibs.isvarname "$1" || return 2
+    [ -z "${1-}" ] || is.varname "$1" || return 2
     [ ! -t 0 ] || return 2
     while IFS= read -r __dh_l || [ -n "$__dh_l" ]; do
         if [ -n "$__dh_c" ]; then

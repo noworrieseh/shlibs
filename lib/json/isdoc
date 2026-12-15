@@ -15,7 +15,7 @@ __json_isdoc() {
     local __jid_m= __jid_s __jid_e
     case $1 in -m) __jid_m=1; shift ;; esac
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    if ! shlibs.isvarname "$1" || { [ -n "$2" ] && ! shlibs.isvarname "$2"; }; then
+    if ! is.varname "$1" || { [ -n "$2" ] && ! is.varname "$2"; }; then
         [ -z "$__jid_m" ] || { __json_err="bad document name: $1"; log.error "$__json_err"; }
         return 2
     fi

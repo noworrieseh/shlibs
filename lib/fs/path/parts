@@ -17,7 +17,7 @@ shlibs.import data.array.clear data.array.append
 __fs_path_parts() {
     data.array.isarray "$2" || return 2
     [ -n "$1" ] || return 1
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     __pp_in=$1/
     __pp_a=$2
     case $1 in /*) set -- / ;; *) set -- ;; esac

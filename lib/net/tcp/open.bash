@@ -9,7 +9,7 @@ if shlibs.bashbefore 4 3; then
     __net_tcp_open() {
         [[ ${1-} != -p ]] || { [[ $# -ge 2 ]] || return 2; shift 2; }   # (PREFIX: the sh helper's files)
         [[ $# -eq 3 ]] || return 2
-        shlibs.isvarname "$3" || return 2
+        is.varname "$3" || return 2
         local __net_tcp_open_fd=10
         while (( __net_tcp_open_fd < 256 )); do
             if ! { true >&"$__net_tcp_open_fd"; } 2>/dev/null && ! { true <&"$__net_tcp_open_fd"; } 2>/dev/null; then
@@ -25,7 +25,7 @@ else
     __net_tcp_open() {
         [[ ${1-} != -p ]] || { [[ $# -ge 2 ]] || return 2; shift 2; }   # (PREFIX: the sh helper's files)
         [[ $# -eq 3 ]] || return 2
-        shlibs.isvarname "$3" || return 2
+        is.varname "$3" || return 2
         local __net_tcp_open_fd
         { exec {__net_tcp_open_fd}<>"/dev/tcp/$1/$2"; } 2>/dev/null || return 1
         shell.retvar "$3" "$__net_tcp_open_fd"

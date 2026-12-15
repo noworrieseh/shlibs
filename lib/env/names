@@ -11,14 +11,14 @@ shlibs.import data.array.append
 #
 # Default (bash, sh): one `export -p` (a subshell); a name is taken from each line that starts with
 # `export ` or `declare -...x...`.  A value holding a newline followed by such text adds a name that is
-# not exported (export -p prints values over several lines); names are checked with shlibs.isvarname.
+# not exported (export -p prints values over several lines); names are checked with is.varname.
 # The order is the shell's (bash sorts them).  The names are collected in the positional parameters, so
 # printing them needs no array.  zsh reads the parameter table with no process (names.zsh).
 __env_names() {
     [ $# -le 1 ] || return 2
     if [ $# -eq 1 ]; then
         data.array.isarray "$1" || return 2
-        shlibs.isvarname "$1" || return 2
+        is.varname "$1" || return 2
     fi
     __enm_a=${1-}                       # empty: no OUT, print the names
     __enm_out=$(export -p)
@@ -34,7 +34,7 @@ __env_names() {
             *) continue ;;
         esac
         __enm_l=${__enm_l%%=*}
-        shlibs.isvarname "$__enm_l" && set -- "$@" "$__enm_l"
+        is.varname "$__enm_l" && set -- "$@" "$__enm_l"
     done <<__ENV_NAMES_EOF__
 $__enm_out
 __ENV_NAMES_EOF__

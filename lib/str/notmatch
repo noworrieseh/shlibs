@@ -1,0 +1,18 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# str.notmatch PATTERN STRING...   status 0 when the whole of STRING matches the glob PATTERN, 1 when it
+# does not, 2 unless given exactly two arguments.  match.zsh adds the ${~2} zsh needs.
+__str_notmatch() {
+    [ $# -gt 1 ] || return 2
+    local PAT=$1
+    eval "case \"\$2\" in $PAT) return 1 ;; esac"
+    while [ $# -gt 2 ]; do
+        shift
+        eval "case \"\$2\" in $PAT) return 1 ;; esac"
+    done
+    #case $1 in
+    #    $2) return 1 ;;
+    #esac
+    return 0
+}

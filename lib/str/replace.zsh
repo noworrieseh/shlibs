@@ -6,7 +6,7 @@ shlibs.import shell.retvar
 __str_replace() {
     local __str_replace_pre __str_replace_s
     [[ $# -eq 3 ]] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     [[ -n $2 ]] || return 1
     __str_replace_s=${(P)1}
     case $__str_replace_s in

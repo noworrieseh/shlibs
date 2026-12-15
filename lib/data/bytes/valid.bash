@@ -26,7 +26,7 @@ __data_bytes_valid() {
         [[ $__dbv_l != *'|'* ]] || return 1
     fi
     if [[ -n ${2-} ]]; then
-        shlibs.isvarname "$2" || return 2
+        is.varname "$2" || return 2
         [[ $IFS == ' ' ]] || __dbv_l=
         printf -v "$2" '%s' "$__dbv_l"
     fi

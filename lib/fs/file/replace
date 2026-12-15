@@ -14,7 +14,7 @@ shlibs.import fs.file.atomicwrite shell.retvar
 __fs_file_replace() {
     [ $# -eq 3 ] || [ $# -eq 4 ] || return 2
     [ -n "$1" ] && [ -n "$2" ] || return 2
-    [ -z "$4" ] || shlibs.isvarname "$4" || return 2
+    [ -z "$4" ] || is.varname "$4" || return 2
     fs.file.read "$1" __frp_s || { unset __frp_s; return 1; }
     __frp_o=
     __frp_n=0

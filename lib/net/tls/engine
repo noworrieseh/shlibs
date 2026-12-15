@@ -25,8 +25,8 @@ __net_tls_engine() {
     shift $((OPTIND - 1))
     OPTIND=$__ntle_oi
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    shlibs.isvarname "$1" || return 2
-    [ -z "${2-}" ] || shlibs.isvarname "$2" || return 2
+    is.varname "$1" || return 2
+    [ -z "${2-}" ] || is.varname "$2" || return 2
     if [ "$__ntle_x$__ntle_t" = 00 ] && net.tls.available; then
         if [ "$__ntle_k" = 1 ]; then
             __ntle_e=shell

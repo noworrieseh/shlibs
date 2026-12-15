@@ -1,0 +1,18 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+
+shlibs.import str.notmatch
+
+#__IS_LABEL_PATTERN="''|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-]*|-*|*-"
+#SHLIBS_ALIAS='str.notmatch $__IS_LABEL_PATTERN'
+
+# __is_label LABEL   DNS label: 1-63 chars, alnum at each end
+__is_label() {
+    [ $# -eq 1 ] || return 2
+    [ ${#1} -ge 1 ] && [ ${#1} -le 63 ] || return 1
+    case $1 in
+        ''|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-]*|-*|*-) return 1 ;;
+    esac
+    return 0
+}

@@ -15,7 +15,7 @@ __env_save() {
     __esv_f=$1
     shift
     for __esv_n in "$@"; do
-        shlibs.isvarname "$__esv_n" || { unset __esv_f __esv_n; return 2; }
+        is.varname "$__esv_n" || { unset __esv_f __esv_n; return 2; }
     done
     __esv_out=
     __esv_rc=0

@@ -43,7 +43,7 @@
 # their own state in locals and strings and only append to or read the tables.
 
 shlibs.import shell.option.enable shell.option.done data.map data.array setting.define str.chr str.replaceallsub_fast str.count
-shlibs.import str.trim str.isupper docopt.usage validate.float
+shlibs.import str.trim str.isupper docopt.usage is.float
 setting.define docopt.var DOCOPT 'the maps docopt.parse fills and docopt.value and docopt.enabled read: NAME, NAME_TYPE and NAME_NAMES'
 setting.define docopt.repeat error 'an option given more than once that the usage does not let repeat: error, or last (the last one is used)'
 
@@ -498,7 +498,7 @@ _da_option() {
 }
 
 # _da_isnumber WORD: does docopt-ng take WORD for an argument, not an option?  It does where Python's
-# float() accepts it (-1, -2.5, -1e3, -1_000, -inf, -nan: docopt-ng's isanumber).  validate.float is the
+# float() accepts it (-1, -2.5, -1e3, -1_000, -inf, -nan: docopt-ng's isanumber).  is.float is the
 # grammar; this adds what float() allows on top of it: white space around the word, and a single
 # underscore between two digits.  (Unicode digits, which float() also takes, are not matched.)
 _da_isnumber() {
@@ -511,7 +511,7 @@ _da_isnumber() {
             case $__nu_s in _*|*_|*[!0123456789]_*|*_[!0123456789]*) return 1 ;; esac
             str.replaceallsub_fast __nu_s _ '' || : ;;
     esac
-    validate.float "$__nu_s"
+    is.float "$__nu_s"
 }
 
 # _da_prefix LONG: the one long option that LONG is a prefix of, in REPLY; empty if there is none
@@ -933,7 +933,7 @@ __docopt_parse() {
                _DP_VAR=$2; shift 2 ;;
         --var=*) _DP_VAR=${1#--var=}; shift ;;
     esac
-    shlibs.isvarname "$_DP_VAR" || { docopt_usage_error "bad result variable name: $_DP_VAR"; return 2; }
+    is.varname "$_DP_VAR" || { docopt_usage_error "bad result variable name: $_DP_VAR"; return 2; }
     data.map.ismap "$_DP_VAR" || data.map.global "$_DP_VAR" ||
         { docopt_usage_error "result variable $_DP_VAR is already a variable that is not a map"; return 2; }
     data.map.ismap "${_DP_VAR}_TYPE" || data.map.global "${_DP_VAR}_TYPE" ||

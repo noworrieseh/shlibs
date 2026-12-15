@@ -8,7 +8,7 @@ shlibs.import math._common math.gcd shell.retvar
 # dividing before multiplying so that ordinary pairs cannot overflow.
 __math_lcm() {
     [ $# -ge 2 ] && [ $# -le 3 ] || return 2
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __math_clear "$3"
     __math_isint_literal "$1" && __math_isint_literal "$2" || return 1
     local __ml_a=${1#-} __ml_b=${2#-} __ml_g

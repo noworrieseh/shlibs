@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import shlibs.isvarname io.fd.open ext.fs.mkfifo ext.fs.mkdir ext.fs.remove
+shlibs.import is.varname io.fd.open ext.fs.mkfifo ext.fs.mkdir ext.fs.remove
 
 # proc.sem.new PATH N FDVAR   (the owner) make a counting semaphore of N tokens (1 to 512): the FIFO PATH, held open for
 # reading and writing on a descriptor whose number goes in FDVAR, with N newlines in it, and the directory PATH.holders for
@@ -16,7 +16,7 @@ __proc_sem_new() {
     [ $# -eq 3 ] && [ -n "$1" ] || return 2
     case $2 in ''|0*|*[!0123456789]*) return 2 ;; esac
     [ "$2" -le 512 ] || return 2
-    shlibs.isvarname "$3" || return 2
+    is.varname "$3" || return 2
     local __psn_t= __psn_i=0 __psn_fd
     [ ! -e "$1" ] && [ ! -e "$1.holders" ] || return 1
     ext.fs.mkfifo "$1" 2>/dev/null || return 1

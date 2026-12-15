@@ -11,7 +11,7 @@ __m_fix_base __data_sequence_each
 
 __data_sequence_each() {
     local __dse_c __dse_e __dse_t __dse_f __dse_d=1 __dse_k
-    if [ $# -lt 2 ] || ! shlibs.isvarname "$1" || ! __data_sequence_split "$1" __dse_c __dse_e __dse_t ||
+    if [ $# -lt 2 ] || ! is.varname "$1" || ! __data_sequence_split "$1" __dse_c __dse_e __dse_t ||
         { [ ${#__dse_c} -le 16 ] && [ ${#__dse_e} -le 16 ] && [ ${#__dse_t} -le 16 ]; }; then
         __data_sequence_each_base "$@"
         return

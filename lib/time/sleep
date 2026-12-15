@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.proc.sleep validate.udecimal
+shlibs.import ext.proc.sleep is.udecimal
 # time.sleep SECONDS   sleep for SECONDS, which may have a decimal fraction and may be 0 (no wait).  In zsh and ksh93 a
 # trapped signal can end the wait early.  This default is one ext.proc.sleep process (sleep, else perl or python3 for a
 # fraction the sleep program does not take); bash 4.1+, zsh and ksh93 wait without a process (sleep.bash, sleep.zsh,
@@ -8,7 +8,7 @@ shlibs.import ext.proc.sleep validate.udecimal
 # Status 0; 1 when sleep fails; 2 for a bad number or argument count.
 __time_sleep() {
     [ $# -eq 1 ] || return 2
-    validate.udecimal "$1" || return 2
+    is.udecimal "$1" || return 2
     # all zeros: nothing to wait for
     case $1 in *[123456789]*) ;; *) return 0 ;; esac
     ext.proc.sleep "$1"

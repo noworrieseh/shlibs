@@ -1,0 +1,15 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# is.incharset STRING SET   status 0 when STRING is not empty and every character in it is found in SET
+__is_incharset() {
+    [ $# -eq 2 ] || return 2
+    [ -n "$1" ] || return 1
+    local __ic_rest=$1 __ic_c
+    while [ -n "$__ic_rest" ]; do
+        __ic_c=${__ic_rest%"${__ic_rest#?}"}
+        __ic_rest=${__ic_rest#?}
+        case $2 in *"$__ic_c"*) ;; *) return 1 ;; esac
+    done
+    return 0
+}

@@ -12,7 +12,7 @@ shlibs.import crypto.hash.sha1.bytes
 # collision-resistant hash.
 __crypto_hash_sha1_str() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "${2:-}" ] || shlibs.isvarname "$2" || return 2
+    [ -z "${2:-}" ] || is.varname "$2" || return 2
     data.array.local __chs1s_in __chs1s_out
     data.bytes.fromstr "$1" __chs1s_in || return 2
     crypto.hash.sha1.bytes __chs1s_in __chs1s_out || return 2

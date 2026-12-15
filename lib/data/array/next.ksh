@@ -5,7 +5,7 @@ shlibs.import data.array.isarray
 # See next.  ksh93: native arrays, as next.bash (eval assignments where bash has printf -v).
 __data_array_next() {
     [ $# -eq 3 ] || return 2
-    shlibs.isvarname "$1" "$2" "$3" || return 2
+    is.varname "$1" "$2" "$3" || return 2
     [ "$1" != "$2" ] && [ "$1" != "$3" ] || return 2     # a result would replace the cursor
     eval "__dane_s=\${$1-}"
     [[ -n $__dane_s ]] || return 2

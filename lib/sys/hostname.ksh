@@ -7,7 +7,7 @@ shlibs.base
 # portable `uname -n` is asked on the first call, and its answer kept in __sys_hostname_ksh for the rest of the
 # script, the same lifetime.
 __sys_hostname() {
-    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    [ -z "$1" ] || is.varname "$1" || return 2
     if [ -z "${__sys_hostname_ksh-}" ]; then
         __sys_hostname_uname __sys_hostname_ksh || return 1
     fi

@@ -6,7 +6,7 @@
 
 __crypto_asn1_der_read() { # ARRAY POS TAG OFF LEN NEXT
   (($# == 6)) || return 2
-  shlibs.isvarname "${1}" "${3}" "${4}" "${5}" "${6}" || return 2
+  is.varname "${1}" "${3}" "${4}" "${5}" "${6}" || return 2
   local -n _dr_a=$1 _dr_tag=$3 _dr_off=$4 _dr_len=$5 _dr_next=$6
   local p=$2 first count v i tagv
   [[ -n $p && $p != *[!0-9]* ]] || return 2
@@ -47,7 +47,7 @@ if shlibs.bashbefore 4 3; then
 # bash 3.2 to 4.2: a native array or a data.array.* proxy, read into a native copy.
 __crypto_asn1_der_read() { # ARRAY POS TAG CONTENT_OFFSET LENGTH NEXT
   [ $# -eq 6 ] || return 2
-  shlibs.isvarname "$1" "$3" "$4" "$5" "$6" || return 2
+  is.varname "$1" "$3" "$4" "$5" "$6" || return 2
   case $2 in ''|*[!0-9]*) return 2 ;; esac
   local -a _dr_a
   __crypto_na_in "$1" _dr_a

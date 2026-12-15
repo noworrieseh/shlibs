@@ -163,7 +163,7 @@ __net_tls_record_decrypt() { # KEY IV SEQ HEADER CT TAG OUT_CONTENT OUT_TYPE OK
 __net_tls_sh_remap() {
   [ $# -eq 2 ] || return 2
   local _mr_h=$1 _mr_out=$2 _mr_r _mr_w _mr_p _mr_x _mr_nr= _mr_nw= _mr_c
-  shlibs.isvarname "$_mr_out" || return 2
+  is.varname "$_mr_out" || return 2
   __net_tcp_sh_parse "$_mr_h" _mr_r _mr_w _mr_p _mr_x || return 2
   if [ "$_mr_r" -ne 4 ] && [ "$_mr_r" -ne 5 ] && [ "$_mr_w" -ne 4 ] && [ "$_mr_w" -ne 5 ]; then
     shell.retvar "$_mr_out" "$_mr_h"

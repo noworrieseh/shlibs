@@ -46,7 +46,7 @@ __net_tcp_helper_open() {
     local __nthO_c=0 __nthO_p __nthO_v __nthO_pid __nthO_r= __nthO_w= __nthO_s __nthO_ok=0 __nthO_x=
     [ "${1-}" != -c ] || { __nthO_c=1; shift; }
     [ $# -ge 3 ] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     __nthO_p=$1 __nthO_v=$2
     shift 2
     if [ ! -p "$__nthO_p.in" ] || [ ! -p "$__nthO_p.out" ] || [ ! -p "$__nthO_p.ack" ]; then

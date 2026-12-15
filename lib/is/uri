@@ -1,0 +1,51 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+shlibs.import is.hex
+shlibs.import is.hexdigits
+
+# __is_isprintable TEXT   empty is fine; only printable ASCII (0x20-0x7e)
+__is_isprintable() {
+    [ $# -eq 1 ] || return 2
+    local __vp_rest=$1 __vp_c
+    while [ -n "$__vp_rest" ]; do
+        __vp_c=${__vp_rest%"${__vp_rest#?}"}
+        __vp_rest=${__vp_rest#?}
+        case $__IS_PRINTABLE in
+            *"$__vp_c"*) ;;
+            *) return 1 ;;
+        esac
+    done
+    return 0
+}
+
+# __is_percent_printable TEXT   printable ASCII with well-formed %HH escapes
+__is_percent_printable() {
+    [ $# -eq 1 ] || return 2
+    local __vpp_rest=$1 __vpp_c __vpp_h
+    while [ -n "$__vpp_rest" ]; do
+        __vpp_c=${__vpp_rest%"${__vpp_rest#?}"}
+        __vpp_rest=${__vpp_rest#?}
+        case $__vpp_c in ' ') return 1 ;; esac
+        __is_isprintable "$__vpp_c" || return 1
+        case $__vpp_c in
+            %)
+                [ ${#__vpp_rest} -ge 2 ] || return 1
+                __vpp_h=${__vpp_rest%"${__vpp_rest#??}"}
+                is.hexdigits "$__vpp_h" || return 1
+                __vpp_rest=${__vpp_rest#??}
+                ;;
+        esac
+    done
+    return 0
+}
+
+# __is_uri URI   scheme: with printable, percent-encoded content
+__is_uri() {
+    [ $# -eq 1 ] || return 2
+    case $1 in
+        [A-Za-z][A-Za-z0-9+.-]*:*) ;;
+        *) return 1 ;;
+    esac
+    __is_percent_printable "$1"
+}

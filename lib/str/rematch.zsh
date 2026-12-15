@@ -11,7 +11,7 @@ __str_rematch() {
     local __str_rematch_x
     setopt localoptions noksharrays
     [[ $# -eq 3 ]] || return 2
-    shlibs.isvarname "$3" || return 2
+    is.varname "$3" || return 2
     if ! { [[ $1 =~ $2 ]]; } 2>/dev/null; then
         str.regex "$1" "$2" __str_rematch_x
         return

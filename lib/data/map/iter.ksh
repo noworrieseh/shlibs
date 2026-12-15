@@ -6,7 +6,7 @@ shlibs.import data.map.ismap
 # which would be a compound variable), and "NAME 0 COUNT" in ITER, as iter.bash.
 __data_map_iter() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     [ "$1" != "$2" ] || return 2     # a cursor cannot be named like its map
     data.map.ismap "$1" || return 2
     unset "${2}__keys"

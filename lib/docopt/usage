@@ -13,7 +13,7 @@ shlibs.import shell.retvar
 # One file for every shell: parameter expansion only, no process.
 __docopt_usage() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     local __dou_t=$1 __dou_nl='
 '
     while :; do

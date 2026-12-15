@@ -141,7 +141,7 @@ variables local, so it works in dash without leaking globals. `__init__` imports
   error paths.
 - **Validation before arithmetic.** Every function checks its argument count and OUTVAR name first,
   then empties OUTVAR, then parses numbers and computes. A bad OUTVAR never reaches `eval` (it is
-  checked with `shlibs.isvarname`); a bad value returns 1 with OUTVAR empty.
+  checked with `is.varname`); a bad value returns 1 with OUTVAR empty.
 - **Leading zeros are stripped** before any number reaches `$(( ))`, because bash and dash read
   `010` as octal while zsh reads it as decimal. `__math_isint_literal`, `__math_parse`, `gcd`, `lcm`
   and `sqrt` all normalise first. The same applies to exponents and the exponent of `pow`.

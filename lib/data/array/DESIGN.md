@@ -63,7 +63,7 @@ non-array did depended on the shell: `get s 0` on `s=hello` gave `hello` in bash
 zsh and status 1 in sh; `append` onto a scalar turned it into an array in bash and zsh and left it alone in
 sh; `get` on a map read its key `0` in bash 5; `length`, `get`, `append`, `concat` and `slice` silently
 treated or created an unset name as an empty array, which hid typos. The check costs one `isarray` call
-instead of one `shlibs.isvarname` call (measured 7-23 us for `isarray` in the four test shells; bash
+instead of one `is.varname` call (measured 7-23 us for `isarray` in the four test shells; bash
 4.0-4.3 fork on every check and 4.4 for an empty array or a non-array, see its row); hot paths use
 `get_fast`/`set_fast`. Elements may hold any text: spaces, newlines,
 empty strings, glob characters, `$(...)`, quotes. There are no holes: `set` beyond the end fails.

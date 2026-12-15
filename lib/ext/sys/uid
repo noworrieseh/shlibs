@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import ext.try ext.order shell.retvar shlibs.isvarname
+shlibs.import ext.try ext.order shell.retvar is.varname
 shlibs.import ext.tool.id.avail ext.tool.id.uid setting.define
 shlibs.import ext.tool.perl.avail ext.tool.perl.uid
 shlibs.import ext.tool.python3.avail ext.tool.python3.uid
@@ -16,7 +16,7 @@ setting.define ext.sys.uid 'id perl python3' 'the tool order for ext.sys.uid'
 __ext_sys_uid() {
     local __esi_o= __esi_rc __esi_tools
     [ $# -le 1 ] || return 2
-    [ -z "${1:-}" ] || shlibs.isvarname "$1" || return 2
+    [ -z "${1:-}" ] || is.varname "$1" || return 2
     ext.order "${SHLIBS_CFG_ext_sys_uid-}" 'id perl python3' __esi_tools || return 2
     __ext_try uid "$__esi_tools" __esi_o
     __esi_rc=$?

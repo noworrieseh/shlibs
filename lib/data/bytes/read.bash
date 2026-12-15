@@ -11,7 +11,7 @@ shlibs.import data.bytes._common
 __data_bytes_read() {
     data.array.isarray "$2" || return 2
     [[ $# -eq 2 ]] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     [[ -r $1 && ! -d $1 ]] || return 1
     local __dbr_lc=${LC_ALL-} LC_ALL=C __dbr_c __dbr_last=0
     local -a __dbr_o=()

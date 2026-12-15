@@ -7,7 +7,7 @@ shlibs.import shell.retvar
 # and the first six digits of the nanoseconds make the microseconds, as text (no arithmetic: ksh93's is
 # a double on arm64, exact only to 2^53, which this number is still below, but text needs no care).
 __time_now() {
-    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    [ -z "$1" ] || is.varname "$1" || return 2
     local __tn_t __tn_n
     __tn_t=$(printf '%(%s %N)T' now)
     __tn_n=${__tn_t#* }

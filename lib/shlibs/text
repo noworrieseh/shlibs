@@ -16,7 +16,7 @@ shlibs.import shell.retvar
 # name, no NAME or a bad OUTVAR.
 __shlibs_text() {
     [ -n "${1-}" ] || return 2
-    [ -z "${2-}" ] || shlibs.isvarname "$2" || return 2
+    [ -z "${2-}" ] || is.varname "$2" || return 2
 
     local __st_rel __st_f __st_l __st_t= __st_nl='
 '

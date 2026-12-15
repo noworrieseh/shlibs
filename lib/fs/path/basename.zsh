@@ -21,7 +21,7 @@ __fs_path_basename() {
         [[ -z "$__bnz_v" ]] || return 2
         __bnz_v=$2
     fi
-    [[ -z "$__bnz_v" ]] || shlibs.isvarname "$__bnz_v" || return 2
+    [[ -z "$__bnz_v" ]] || is.varname "$__bnz_v" || return 2
 
     __bnz_p=${1:t}
     [[ -z "$__bnz_p" && "$1" == /* ]] && __bnz_p=/

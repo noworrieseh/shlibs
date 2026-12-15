@@ -10,8 +10,8 @@
 # text: the value is copied, not evaluated). Written out rather than through shell.retvar, which
 # would add a second function call to a call that is mostly calls.
 __var_get() {
-    shlibs.isvarname "$1" || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    is.varname "$1" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     eval "__var_get_v=\${$1-} __var_get_set=\${$1+x}"
     if [ -n "$2" ]; then
         eval "$2=\$__var_get_v"

@@ -172,7 +172,7 @@ __sys_arch_info() {
             return "$__sys_arch_info_rc"
             ;;
         name|bits|endian|distro|os)
-            [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+            [ -z "$2" ] || is.varname "$2" || return 2
             data.map.get SYS_ARCHINFO "$1" __sys_arch_info_v
             if [ -n "$2" ]; then
                 eval "$2=\$__sys_arch_info_v"

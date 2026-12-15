@@ -1,9 +1,0 @@
-# Copyright (c) 2026 Andrew Selkirk
-# SPDX-License-Identifier: MIT
-shlibs.import validate._common
-
-# validate.ip ADDRESS   status 0 for an IPv4 or IPv6 literal
-__validate_ip() {
-    [ $# -eq 1 ] || return 2
-    __validate_isip "$1"
-}

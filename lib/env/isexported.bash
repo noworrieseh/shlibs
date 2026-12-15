@@ -8,7 +8,7 @@ if shlibs.bashbefore 4 3; then return 1; fi
 
 if (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )); then
     __env_isexported() {
-        shlibs.isvarname "$1" || return 2
+        is.varname "$1" || return 2
         local __eix_a
         eval "[[ -n \"\${$1+x}\" ]]" || return 1
         eval "__eix_a=\${$1@a}"

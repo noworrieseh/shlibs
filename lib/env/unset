@@ -7,7 +7,7 @@ shlibs.import env.set
 __env_unset() {
     [ $# -ge 1 ] || return 2
     for __eu_n in "$@"; do
-        if ! shlibs.isvarname "$__eu_n" || __env_special "$__eu_n"; then unset __eu_n; return 2; fi
+        if ! is.varname "$__eu_n" || __env_special "$__eu_n"; then unset __eu_n; return 2; fi
     done
     unset __eu_n
     unset -v "$@"

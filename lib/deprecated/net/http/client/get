@@ -11,7 +11,7 @@ shlibs.import net.http.client.fetch net.http.client.cleanup fs.file.read fs.file
 __net_http_client_get() {
     [ $# -ge 1 ] || return 2
     if [ -n "$2" ]; then
-        shlibs.isvarname "$2" || return 2
+        is.varname "$2" || return 2
     fi
     local __nhcg_out=$2 __nhcg_v=
     net.http.client.fetch -L "$1" || return 1

@@ -9,7 +9,7 @@ shlibs.import data.map.keys data.map.ismap data.array.local data.array.length da
 # OUTVAR is a bad name, or the arguments are wrong.
 __data_map_keylines() {
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     data.map.ismap "$1" || return 2
     data.array.local __dmkl_keys
     local __dmkl_out= __dmkl_n __dmkl_nl='

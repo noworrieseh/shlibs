@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit
+shlibs.import is.digit
 
 # See closefrom.  ksh93 keeps descriptors of its own from 10 up, where it also hands out the ones exec
 # {VAR} opens: the script it is reading, and copies of 1 and 2 that it put aside for a redirection such
@@ -16,7 +16,7 @@ shlibs.import str.isdigit
 # unlimited` first makes ksh93 fork it (the known way to force that), the fork the other shells pay
 # anyway.  The 2>/dev/null is on the braces: on exec itself it would stay.
 __io_fd_closefrom() {
-    [ $# -eq 1 ] && str.isdigit "$1" && [ "$1" -ge 3 ] || return 2
+    [ $# -eq 1 ] && is.digit "$1" && [ "$1" -ge 3 ] || return 2
     (( ${.sh.subshell} == 0 )) || ulimit -t unlimited 2>/dev/null
     local __io_fd_n __io_fd_keep=' '
     for __io_fd_n in ${__io_fd_ksh_fds-}; do

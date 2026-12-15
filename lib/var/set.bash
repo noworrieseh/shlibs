@@ -10,7 +10,7 @@ if shlibs.bashbefore 4 3; then return 1; fi
 if (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )); then
     __var_set() {
         [ $# -eq 2 ] || return 2
-        shlibs.isvarname "$1" || return 2
+        is.varname "$1" || return 2
         local -n __var_set_ref=$1    # prefixed: a nameref named like NAME would point at itself
         [[ ${__var_set_ref@a} == *r* ]] && return 1
         printf -v "$1" '%s' "$2"
@@ -18,7 +18,7 @@ if (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )
 else
     __var_set() {
         [ $# -eq 2 ] || return 2
-        shlibs.isvarname "$1" || return 2
+        is.varname "$1" || return 2
         printf -v "$1" '%s' "$2"
     }
 fi

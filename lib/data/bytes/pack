@@ -3,7 +3,7 @@
 shlibs.import data.array.local
 shlibs.import data.array.isarray
 
-shlibs.import data.bytes._common data.bytes.calcsize data.bytes.valid data.bytes.fromstr str.isint data.array.global str.words m.fix.isvalid m.fix.toword data.bytes._word
+shlibs.import data.bytes._common data.bytes.calcsize data.bytes.valid data.bytes.fromstr is.int data.array.global str.words m.fix.isvalid m.fix.toword data.bytes._word
 
 # data.bytes.pack FORMAT ARRAYVAR [VALUE...]
 #
@@ -16,7 +16,7 @@ shlibs.import data.bytes._common data.bytes.calcsize data.bytes.valid data.bytes
 __data_bytes_pack_int() {
     # __data_bytes_pack_int VALUE CODE   VALUE as a 64-bit two's complement number in __data_bytes_pack_v;
     # status 1 when it is not an integer or does not fit CODE
-    str.isint "$1" __data_bytes_pack_d || return 1
+    is.int "$1" __data_bytes_pack_d || return 1
     case $2 in
         b) __data_bytes_pack_t=i8 ;;
         B) __data_bytes_pack_t=u8 ;;
@@ -36,7 +36,7 @@ __data_bytes_pack() {
     data.array.local __data_bytes_pack_sa
     data.array.isarray "$2" || return 2
     [ $# -ge 2 ] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     data.bytes.calcsize "$1" __data_bytes_pack_size || return 2
     __data_bytes_fmt_begin "$1"
     __data_bytes_pack_out=$2

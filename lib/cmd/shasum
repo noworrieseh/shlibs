@@ -73,7 +73,7 @@ __cmd_shasum_one() {
     local __csh_path=$1 __csh_alg=$2 __csh_hexvar=$3 __csh_rc
     __cmd_shasum_ferr=
     [ -n "$__csh_hexvar" ] || return 2
-    shlibs.isvarname "$__csh_hexvar" || return 2
+    is.varname "$__csh_hexvar" || return 2
     case $__csh_alg in 1|256|384) ;; *) return 2 ;; esac
     data.array.local __csh_dig
     case $__csh_alg in

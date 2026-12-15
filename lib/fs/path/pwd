@@ -5,7 +5,7 @@ shlibs.import shell.retvar
 # fs.path.pwd [OUTVAR]   the physical absolute path of the current working directory.
 # Status 0; 2 for a bad OUTVAR name.
 __fs_path_pwd() {
-    [ -z "$1" ] || shlibs.isvarname "$1" || return 2
+    [ -z "$1" ] || is.varname "$1" || return 2
     if pwd -P >/dev/null 2>&1; then
         __fs_path_pwd_v=$(pwd -P)
     else

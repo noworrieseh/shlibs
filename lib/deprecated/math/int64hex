@@ -15,7 +15,7 @@ shlibs.import shell.retvar
 
 __math_int64hex() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     [ -z "$2" ] || eval "$2="
     local __mh_s=$1 __mh_lo __mh_v
     case $__mh_s in 0x*|0X*) __mh_s=${__mh_s#0[xX]} ;; esac

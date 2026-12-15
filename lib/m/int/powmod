@@ -8,7 +8,7 @@ shlibs.import m.int._int shell.retvar
 # Every shell: square and multiply, reducing by M after each product.
 __m_int_powmod() {
     [ $# -ge 3 ] && [ $# -le 4 ] || return 2
-    [ -z "$4" ] || shlibs.isvarname "$4" || return 2
+    [ -z "$4" ] || is.varname "$4" || return 2
     __m_dec_clear "$4"
     local __mip2_sb __mip2_b __mip2_se __mip2_e __mip2_sm __mip2_m __mip2_r=1 __mip2_q __mip2_t
     __m_int_parse "$1" __mip2_sb __mip2_b || return $?

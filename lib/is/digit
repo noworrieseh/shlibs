@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+shlibs.import str.notmatch
+
+#NUM="''|*[!0123456789]*"
+#SHLIBS_ALIAS='str.notmatch $NUM'
+
+# is.digit STRING...   status 0 when every STRING is not empty and holds only decimal digits.
+# Status 2 when given no argument.
+__is_digit() {
+    [ $# -ge 1 ] || return 2
+    case $1 in
+        ''|*[!0123456789]*) return 1 ;;
+    esac
+    while [ $# -gt 1 ]; do
+        shift
+        case $1 in
+            ''|*[!0123456789]*) return 1 ;;
+        esac
+    done
+    return 0
+}

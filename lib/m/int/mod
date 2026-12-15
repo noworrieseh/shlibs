@@ -16,7 +16,7 @@ __m_int_mod() {
         *)
             if [ ${#1} -le $__M_D ] && [ ${#2} -le $__M_D ]; then
                 if [ "$2" -eq 0 ]; then
-                    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+                    [ -z "$3" ] || is.varname "$3" || return 2
                     __m_dec_clear "$3"; return 1
                 fi
                 __m_r=$(($1 % $2)); [ "$__m_r" -eq 0 ] || [ $(( (__m_r < 0) != ($2 < 0) )) -eq 0 ] || __m_r=$((__m_r + $2))
@@ -25,7 +25,7 @@ __m_int_mod() {
             fi
             ;;
     esac
-    [ -z "$3" ] || shlibs.isvarname "$3" || return 2
+    [ -z "$3" ] || is.varname "$3" || return 2
     __m_dec_clear "$3"
     local __mim_s1 __mim_d1 __mim_s2 __mim_d2 __mim_q __mim_r __mim_s=
     __m_int_parse "$1" __mim_s1 __mim_d1 || return $?

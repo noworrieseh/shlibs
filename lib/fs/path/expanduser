@@ -15,7 +15,7 @@ shlibs.import shell.retvar
 # not know is an error there, not a word left as it is).  No process.
 __fs_path_expanduser() {
     [ -n "$1" ] || return 1
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     __px_rc=0
     case $1 in
         '~')   __px_r=$HOME ;;

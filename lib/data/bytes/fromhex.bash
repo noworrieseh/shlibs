@@ -11,7 +11,7 @@ shlibs.import data.array.isarray
 __data_bytes_fromhex() {
     data.array.isarray "$2" || return 2
     [[ $# -eq 2 ]] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     local __dbfh_h=${1//[[:space:]]/} __dbfh_c
     local -i __dbfh_i __dbfh_j __dbfh_n __dbfh_m __dbfh_v
     local -a __dbfh_o=()

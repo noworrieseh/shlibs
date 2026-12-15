@@ -21,7 +21,7 @@ __env_get() {
         --) shift ;;
         -?*) unset __eg_hd __eg_d; return 2 ;;
     esac
-    if ! shlibs.isvarname "$1" || { [ -n "$2" ] && ! shlibs.isvarname "$2"; }; then
+    if ! is.varname "$1" || { [ -n "$2" ] && ! is.varname "$2"; }; then
         unset __eg_hd __eg_d; return 2
     fi
     eval "__eg_s=\${$1+x}"

@@ -1,14 +1,14 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isint shell.retvar
+shlibs.import is.int shell.retvar
 
 # time.duration SECONDS [OUTVAR]   a compact human duration such as "1d 2h 3m 4s", in OUTVAR or
 # printed.  Zero is "0s"; a negative value starts with "-".  Status 0; 2 for a bad number or
 # OUTVAR name.
 __time_duration() {
     [ $# -ge 1 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
-    str.isint "$1" __time_duration_s || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
+    is.int "$1" __time_duration_s || return 2
     __time_duration_sign=
     if [ "$__time_duration_s" -lt 0 ]; then
         __time_duration_sign=-

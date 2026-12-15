@@ -312,7 +312,7 @@ __m_dec_vargs() {
     shift 2
     [ $# -ge 1 ] || return 2
     eval "__mdv2_l=\${$#}"
-    if shlibs.isvarname "$__mdv2_l"; then
+    if is.varname "$__mdv2_l"; then
         [ $# -ge 2 ] || return 2
         eval "$__mdv2_o=\$__mdv2_l $__mdv2_n=\$(($# - 1))"
     else

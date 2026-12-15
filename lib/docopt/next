@@ -39,7 +39,7 @@ shlibs.import data.map.get
 shlibs.import data.map.ismap shell.retvar
 __docopt_next() {
     [ $# -eq 4 ] || return 2
-    shlibs.isvarname "$1" "$2" "$3" "$4" || return 2
+    is.varname "$1" "$2" "$3" "$4" || return 2
     [ "$1" != "$2" ] && [ "$1" != "$3" ] && [ "$1" != "$4" ] || return 2
     data.array.isarray "$4" || return 2
     local __don_it=$1 __don_kv=$2 __don_tv=$3 __don_av=$4 __don_s __don_m

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.import str.isint str.sub shell.retvar
+shlibs.import is.int str.sub shell.retvar
 
 # str.truncate STRING WIDTH SUFFIX [OUTVAR]
 #
@@ -12,7 +12,7 @@ shlibs.import str.isint str.sub shell.retvar
 __str_truncate() {
     local __str_truncate_k __str_truncate_r __str_truncate_w
     [ $# -ge 3 ] || return 2
-    str.isint "$2" __str_truncate_w || return 2
+    is.int "$2" __str_truncate_w || return 2
     [ "$__str_truncate_w" -ge 0 ] || return 2
     if [ "${#1}" -le "$__str_truncate_w" ]; then
         shell.retvar "$4" "$1"

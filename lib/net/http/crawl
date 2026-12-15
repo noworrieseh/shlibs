@@ -73,7 +73,7 @@ __net_http_crawl() {
     case $__nhcw_depth$__nhcw_cut in *[!0123456789]*|'') return 2 ;; esac
     [ $# -eq 4 ] || return 2
     __nhcw_fetch=$1 __nhcw_ctx=$2 __nhcw_start=${3%%#*} __nhcw_res=$4
-    shlibs.isvarname "$__nhcw_fetch" || return 2
+    is.varname "$__nhcw_fetch" || return 2
     data.map.ismap "$__nhcw_res" || return 2
     case $__nhcw_agent in *[[:cntrl:]]*) return 2 ;; esac
     net.http.url.parts "$__nhcw_start" __nhcw_us __nhcw_uh __nhcw_up __nhcw_upath __nhcw_uhh 2>/dev/null || return 2

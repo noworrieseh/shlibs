@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is._common
+shlibs.import is.hostname
+
+# is.fqdn HOST   dotted DNS name whose last label contains a letter
+__is_fqdn() {
+    [ $# -eq 1 ] || return 2
+    __is_isdomain "$1" 0
+}

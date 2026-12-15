@@ -25,7 +25,7 @@ __docopt_values() {
     esac
     data.map.ismap "$__dovs_m" || return 2
     [ $# -eq 2 ] || return 2
-    shlibs.isvarname "$2" || return 2
+    is.varname "$2" || return 2
     data.array.isarray "$2" || return 2
     local __dovs_key=$1 __dovs_out=$2 __dovs_n=0 __dovs_i=0 __dovs_e="" __dovs_rc=0
     if data.map.equals "${__dovs_m}_TYPE" "$__dovs_key" list; then

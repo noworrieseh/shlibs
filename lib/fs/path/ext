@@ -12,7 +12,7 @@ shlibs.import shell.retvar
 #
 # One file for every shell; temporaries (__pe_) are unset before the result is stored.
 __fs_path_ext() {
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     __pe_n=$1
     while :; do
         case $__pe_n in

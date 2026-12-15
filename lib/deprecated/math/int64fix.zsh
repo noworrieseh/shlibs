@@ -6,7 +6,7 @@
 
 __math_int64fix() {
     [[ $# -eq 1 ]] || return 2
-    shlibs.isvarname "$1" || return 2
+    is.varname "$1" || return 2
     setopt localoptions noksharrays
     local -a __mf_a
     __mf_a=("${(@P)1}")

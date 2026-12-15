@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit ext.bytes.read
+shlibs.import is.digit ext.bytes.read
 
 # See readwords.  zsh: read -k COUNT takes that many characters (bytes in the C locale), NULs included,
 # since zsh variables can hold NUL; it blocks until COUNT or the end, so fewer means the end.  The
@@ -9,9 +9,9 @@ shlibs.import str.isdigit ext.bytes.read
 # section 4.4); above, the dd loop, written here because zsh does not split $var for set --.
 __io_fd_readwords() {
     [[ $# -eq 3 || $# -eq 4 ]] || return 2
-    str.isdigit "$1" "$2" || return 2
-    shlibs.isvarname "$3" || return 2
-    [[ $# -eq 3 ]] || shlibs.isvarname "$4" || return 2
+    is.digit "$1" "$2" || return 2
+    is.varname "$3" || return 2
+    [[ $# -eq 3 ]] || is.varname "$4" || return 2
     setopt localoptions noksharrays
     local LC_ALL=C __io_fr_n=$((10#$2)) __io_fr_c __io_fr_r= __io_fr_l __io_fr_got=0
     local -a __io_fr_ch __io_fr_w

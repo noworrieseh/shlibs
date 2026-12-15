@@ -47,7 +47,7 @@ __crypto_cipher_aes() {
     local _k_bytes _b_bytes _out=$3
     data.bytes.valid "$1" _k_bytes || return 2
     data.bytes.valid "$2" _b_bytes || return 2
-    shlibs.isvarname "$_out" || return 2
+    is.varname "$_out" || return 2
 
     set -- $_k_bytes
     [ $# -eq 16 ] || return 2

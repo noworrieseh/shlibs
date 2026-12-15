@@ -9,7 +9,7 @@ shlibs.import m.int._int shell.retvar
 # Every shell: division by 16^7 (7 hex digits per m._nat step), each part through shlibs.printf.
 __m_int_tohex() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
-    [ -z "$2" ] || shlibs.isvarname "$2" || return 2
+    [ -z "$2" ] || is.varname "$2" || return 2
     __m_dec_clear "$2"
     local __mih_s __mih_d __mih_r __mih_p __mih_o=
     __m_int_parse "$1" __mih_s __mih_d || return $?

@@ -1,13 +1,13 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import str.isdigit shell.option.disable shell.option.done
+shlibs.import is.digit shell.option.disable shell.option.done
 
 # See closefrom.  bash (3.2 on) names any descriptor before >&-, so every number from FD up is closed:
 # io.fd.open hands out 10 and up, and /dev/tcp sockets (net.tcp.open.bash) are there too.  bash's own
 # descriptors (255, the script) are close-on-exec; closing them in a subshell that only execs or runs
 # code it has read is harmless.
 __io_fd_closefrom() {
-    [ $# -eq 1 ] && str.isdigit "$1" && [ "$1" -ge 3 ] || return 2
+    [ $# -eq 1 ] && is.digit "$1" && [ "$1" -ge 3 ] || return 2
     local __io_fd_f __io_fd_n
     shell.option.disable noglob
     for __io_fd_f in /dev/fd/*; do
