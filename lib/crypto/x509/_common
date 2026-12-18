@@ -1,6 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
+
 shlibs.import data.array.local data.array.isarray data.array.global
+shlibs.import crypto.util data.bytes.tostr data.map.clear data.map.set \
+  data.array.clear data.array.fill data.array.append data.array.slice data.array.join data.array.local \
+  crypto.hash.sha256.bytes crypto.hash.sha384.bytes crypto.asn1.der_read crypto.asn1.oid_text \
+  str.lower time.now time.epochutc net.ip.tohex is.digit
 
 # module state: data.array arrays made once, when the module is loaded (only data.array.global and
 # data.array.local make arrays)
@@ -8,15 +13,6 @@ for __shlibs_arr in __CRYPTO_X509_CERT_SERIAL __CRYPTO_X509_RSA_E __CRYPTO_X509_
     data.array.isarray "$__shlibs_arr" || data.array.global "$__shlibs_arr"
 done
 unset __shlibs_arr
-# crypto.x509 internals: the certificate checks behind crypto.x509.* (the public functions are one
-# default file each; see DESIGN.md).  Portable sh port of _common.bash: POSIX syntax throughout and
-# data.array.* proxy arrays (NAME__a_n, NAME__a_0 ...; crypto.util's __crypto_na_len and __CRYPTO_AE) instead of native arrays.  The DER walk reads
-# the proxies through crypto.asn1 and writes its own results as proxies; data.bytes, crypto.hash and
-# crypto.sig take the same proxies at the boundaries.  Errors in X509_ERROR.
-shlibs.import crypto.util data.bytes.tostr data.map.clear data.map.set \
-  data.array.clear data.array.fill data.array.append data.array.slice data.array.join data.array.local \
-  crypto.hash.sha256.bytes crypto.hash.sha384.bytes crypto.asn1.der_read crypto.asn1.oid_text \
-  str.lower time.now time.epochutc net.ip.tohex is.digit
 
 X509_ERROR=
 

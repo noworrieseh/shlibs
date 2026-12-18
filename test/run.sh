@@ -472,6 +472,12 @@ file_label() {
 # run_file SHELL_INDEX FILE OUT ERR [ONLY]: run one test file through the harness (ONLY: just
 # these tests, space separated)
 run_file() {
+
+    # Leave this here commented
+    # echo TEST_SHELL=${SHELL_NAMES[$1]} TEST_SHELL_CMD=${SHELL_CMDS[$1]} TEST_SHELL_SKIP=${SHELL_SKIPS[$1]} \
+    #    TEST_PERF_SCALE=$PERF_SCALE TEST_NO_PERF=$NO_PERF TEST_HOST_BUSY=$HOST_BUSY TEST_ONLY=${5:-} "${SHELL_CMDS[$1]}" test/framework/harness.sh "$ROOT/$2" STDOUT "$3" STDERR "$4" 
+
+
     TEST_SHELL=${SHELL_NAMES[$1]} TEST_SHELL_CMD=${SHELL_CMDS[$1]} TEST_SHELL_SKIP=${SHELL_SKIPS[$1]} \
         TEST_PERF_SCALE=$PERF_SCALE TEST_NO_PERF=$NO_PERF TEST_HOST_BUSY=$HOST_BUSY TEST_ONLY=${5:-} "${SHELL_CMDS[$1]}" test/framework/harness.sh "$ROOT/$2" \
         > "$3" 2> "$4" < /dev/null 3>&-
