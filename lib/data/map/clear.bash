@@ -4,7 +4,7 @@
 # data.map.clear NAME... (see clear).  bash 4.3+ (clear.zsh sources this file): assigning () empties a
 # whole associative array at once.  Every NAME is checked before any is cleared.
 # Written for bash 4.3+: an older bash runs the portable default instead.
-if shlibs.bashbefore 4 3; then return 1; fi
+if shell.bashbefore 4 3; then return 1; fi
 
 shlibs.import data.map.ismap
 __data_map_clear() {

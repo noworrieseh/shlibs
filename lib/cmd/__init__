@@ -4,7 +4,7 @@
 # Commands written in shell code: functions that do what a standard command does, with its options
 # where they make sense, so that a script need not start a process (see DESIGN.md).
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import cmd.cat
 shlibs.import cmd.curl
@@ -22,4 +22,4 @@ shlibs.import cmd.wc
 shlibs.import cmd.wget
 shlibs.import cmd.which
 
-shlibs.log "Done"
+log.debug "Done"

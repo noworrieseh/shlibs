@@ -3,7 +3,7 @@
 # Descriptors (see DESIGN.md and ../DESIGN.md): io.fd.open, io.fd.close, io.fd.closefrom, io.fd.ready,
 # reads that never read ahead: io.fd.read, io.fd.readwords, io.fd.copy; and a copy to the end, io.fd.copyall.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import io.fd.open
 shlibs.import io.fd.close
@@ -14,4 +14,4 @@ shlibs.import io.fd.read
 shlibs.import io.fd.copy
 shlibs.import io.fd.copyall
 
-shlibs.log "Done"
+log.debug "Done"

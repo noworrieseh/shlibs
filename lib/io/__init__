@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: MIT
 # How bytes move (see DESIGN.md): io.fd (descriptors and reads that never read ahead), io.each.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import io.fd
 shlibs.import io.each
 
-shlibs.log "Done"
+log.debug "Done"

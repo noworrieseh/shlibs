@@ -5,9 +5,9 @@
 #   ext.tool.expr.avail          status 0 when expr is on PATH
 #   ext.tool.expr.lt
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.expr.avail
 shlibs.import ext.tool.expr.lt
 
-shlibs.log "Done"
+log.debug "Done"

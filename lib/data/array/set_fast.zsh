@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 # data.array.set_fast NAME INDEX VALUE (see set_fast).  zsh: the subscript is INDEX + 1, or INDEX
-# under ksh_arrays (shlibs.compat).
+# under ksh_arrays (shell.compat).
 __data_array_set_fast() {
     if [[ -o ksharrays ]]; then
         eval "$1[\$2]=\$3"

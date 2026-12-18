@@ -14,7 +14,7 @@
 #   ext.tool.python3.endian [OUTVAR]                      little or big
 #   ext.tool.python3.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR   start a local relay (see ext.tcp)
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.python3.avail
 shlibs.import ext.tool.python3.now_micro
@@ -60,4 +60,4 @@ shlibs.import ext.tool.python3.file_info
 shlibs.import ext.tool.python3.forward
 shlibs.aliases ext.tool.python3
 
-shlibs.log "Done"
+log.debug "Done"

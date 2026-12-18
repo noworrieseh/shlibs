@@ -25,35 +25,34 @@ treats a file called `shlibs`/`curl`/`wget` (or a link of any name to it) as the
 `$0` as sourced. ksh93 loads too ("ksh" below). `test/framework/harness.sh` now runs all the `shlibs`
 tests under `sh` except `bundled` and `export`: `shlibs.export` is disabled in every shell because it
 is too slow, and `bundled`'s outside-a-bundle half is tested by the other shells.
-`shlibs.aliases` works in dash through `lib/shlibs/_aliases` without a `.sh` variant; `shlibs.map`
-generates its target call with a quoted `"$@"`, so arguments containing spaces survive in bash,
-bash 3.2, zsh and dash. `lib/token` is retired to `lib/deprecated/token`.
+`shlibs.aliases` works in dash through `lib/shlibs/_aliases` without a `.sh` variant. `lib/token` is
+retired to `lib/deprecated/token`.
 
 Deprecated libraries live under `lib/deprecated` but keep their old public names (`math.*`,
 `data.float.*`). When a name has no file at its normal path, `shlibs.import` tries
 `lib/deprecated/<path>` before reporting the name unknown; an existing module is never shadowed by a
 deprecated one. `shlibs.export` and a bundle's `shlibs.import` do the same, carrying those files under
-`deprecated/...`. See `lib/deprecated/DESIGN.md`.
+`deprecated/...`. See `lib/deprecated/DESIGN.md`. `shlibs.compat` is one of them: use `shell.compat`
+(`lib/shell`), which the deprecated name forwards to. `shlibs.list`, `shlibs.remove`, `shlibs.clean`,
+`shlibs.register`, `shlibs.map` and `shlibs.log` are deprecated too: `shlibs.import shlibs` no longer
+imports them, but each name still works when imported explicitly. Use `log.debug` (`lib/log`), which
+`shlibs.import shlibs` does import first, replacing the bootstrap's plain `DEBUG` writer.
 
 | function | meaning |
 |---|---|
 | `shlibs.import LIB[.FUNC]` | find the implementation file (`FUNC.<SHLIBS_SHELL_INT>`, else `FUNC`), source it, and create the alias `lib.func` for `__lib_func`; a directory is imported through its `__init__`. A file may set `SHLIBS_ALIAS` to bind a different function. A module whose alias exists is skipped; a missing normal path falls back to `lib/deprecated` (see above) |
 | `shlibs.install LIB` | make a library available: fetch it from an `http` entry of `SHLIBS_SOURCES` (wget) into `SHLIBS_LIB`, which is the cache. It does nothing for a directory entry: directories are read in place (see "Where the library is stored"), so a library one of them holds is already available (status 0, nothing copied). A library already under `lib/deprecated` is not fetched again. The core `shlibs` package must already be in `SHLIBS_LIB`: the loader does not fetch or copy it |
 | `shlibs.source FILE [ARG...]` | run FILE in the current shell as `.` does, with ARG... as its positional parameters, and return its status (its last command's, or a top-level `return N`); 2 without FILE. Every file the loader reads goes through it (the bootstrap, `shlibs.import`, `shlibs.base`; the test harness reads a test file with it in ksh), and so does a script run by the shebang mode of `./shlibs`. `.` itself in bash, zsh and sh; in ksh93 the file is rewritten as it is read (`source.ksh`, "ksh" below). The bootstrap loads it first, with `.`, and does not list it in `__shlibs_bootstrapped`: it is running whenever a module is read, so an import never replaces it |
-| `shlibs.base [VARIANT]` | in a variant file: source the implementation it builds on, the default (`shlibs.base`) or another variant of the same module (`shlibs.base bash`), found as `shlibs.import` finds files, so no path appears in the variant. Status of the sourced file; 1 when there is no such file; 2 for a bad VARIANT or when nothing is loading. A variant that only wants the default for an old shell does not need it: `return 1` (see `shlibs.bashbefore`) |
+| `shlibs.base [VARIANT]` | in a variant file: source the implementation it builds on, the default (`shlibs.base`) or another variant of the same module (`shlibs.base bash`), found as `shlibs.import` finds files, so no path appears in the variant. Status of the sourced file; 1 when there is no such file; 2 for a bad VARIANT or when nothing is loading. A variant that only wants the default for an old shell does not need it: `return 1` (see `shell.bashbefore`) |
 | `shlibs.exists NAME [KINDVAR]` | does the library hold NAME (a dotted name), in any variant, in the library or `lib/deprecated`: status 0 and KINDVAR `package` or `module`; 1 and empty when not; 2 for a bad name. Loaded by the bootstrap, because `lib/log` asks it |
 | `shlibs.text NAME [OUTVAR]` | the text of a module (its default file, else the file for this shell) or package (`__init__`), printed or stored; asks `shlibs.bundled` first. For code that reads a library file as data: `docopt.read -m cmd.curl`. Status 1 when there is none, 2 for a bad name or OUTVAR |
 | `shlibs.path NAME OUTVAR` | a real file for NAME, for the one case where a library file is run by another process (`sh "$path"`, lib/ext/tool/gnutls/_client). Status 1 when the library has no file for it (a bundle does not yet) |
-| `shlibs.list [OUTVAR]` / `shlibs.remove NAME` / `shlibs.clean` | the libraries the library holds (root first, then each directory source, each name once), one per line; remove a package or a module (all variants) by dotted name from the root only (status 1 when the root does not hold it, also when only a directory source does; 3 when the files could not be deleted); delete the whole installed library, the root, never a source (refused for an empty or root `SHLIBS_LIB`). What `shlibs list`, `remove` and `clean` call |
-| `shlibs.register NAME MODULE` / `shlibs.hasmodule NAME` | make a second alias for a module; test whether an alias exists |
-| `shlibs.map FN DEST` | create a function `FN` that calls `DEST` with all its arguments, including ones containing spaces (`DEST "$@"`, quoted in every shell) |
+| `shlibs.hasmodule NAME` | test whether an alias exists |
 | `shlibs.hasfunc FILE FN` / `shlibs.getfunc FILE` | whether a file defines a function; list its functions. In bash/zsh a clean sub-shell sources the file; in dash `hasfunc` does the same with `command -v` and `getfunc` lists the POSIX function definitions in the file |
-| `shlibs.log MSG...` | a debug message: calls `log.debug` (lib/log/DESIGN.md), naming the code that called `shlibs.log`; silent unless `SHLIBS_LOG` enables debug for the caller (`SHLIBS_LOG="info net.tls=debug"`) or `SHLIBS_DEBUG` is set and not 0. Until `shlibs/__init__` imports it, the bootstrap's own `__shlibs_log` writes plain `DEBUG` lines on stderr under `SHLIBS_DEBUG` |
 | `is.varname NAME...` | status 0 when every NAME is a valid variable name (not empty, a letter or `_` first, then letters, digits, `_`), else 1 (also for no NAME). The one name check: every function that takes an OUTVAR, array or map name uses it before the name reaches `eval`. POSIX, about 2.5-4 us a call for one name, and about as much again for each further name (they are checked in `__is_varname_rest`, so a single name pays for no loop); `shlibs/__init__` imports it first |
 | `shlibs.printf OUTVAR FORMAT [ARG...]` | printf whose result goes into OUTVAR (or is printed, with no newline added, when OUTVAR is empty), the same in every shell and without a subshell; see below. OUTVAR comes first, as in `printf -v`, because the arguments are open-ended. Status 1 for an invalid number or conversion, 2 for a bad OUTVAR or no FORMAT |
-| `shlibs.compat CMD...` | run CMD with bash-style semantics (see below) |
 | `setting.define KEY DEFAULT [DESC]`, `setting.set KEY VALUE`, `setting.get KEY [OUTVAR]`, `setting.reset KEY`, `setting.lib [LIB]` (lib/setting) | module defaults a script can change once instead of on every call (see Settings below) |
-| `shlibs.bashbefore MAJOR [MINOR]` | status 0 when the shell is bash older than MAJOR.MINOR (1 otherwise, and outside bash): the guard every `.bash` file that needs a newer bash starts with, `if shlibs.bashbefore 4 3; then return 1; fi`, run once at source time; imported right after `is.varname`, before any `.bash` module |
+| `shell.bashbefore MAJOR [MINOR]` | status 0 when the shell is bash older than MAJOR.MINOR (1 otherwise, and outside bash): the guard every `.bash` file that needs a newer bash starts with, `if shell.bashbefore 4 3; then return 1; fi`, run once at source time; imported right after `is.varname`, before any `.bash` module |
 | `shlibs.export SOURCE SHELL FILE` | write FILE, a standalone script for SHELL (`bash`, `zsh`, `sh`) holding SOURCE (a module, which FILE runs with its arguments, or a script that loads shlibs) and every library file it needs; `-` prints it. Not imported by `__init__`: `cmd.shlibs` imports it for `shlibs export`. See "Standalone scripts" below |
 | `shlibs.bundled FILE [OUTVAR]` | the text of a library file (`$SHLIBS_LIB/...`) when the code runs from such a script and carries FILE; status 1 otherwise (always, outside one). For code that reads a library file as data: `docopt.read` |
 | `shlibs.running` | small helper used by the command line (`fs.path.pwd/basename/dirname/realpath` are the public path functions; `shlibs.pwd` and `shlibs.realpath` are deprecated, see lib/deprecated/DESIGN.md) |
@@ -72,16 +71,6 @@ the root has it, 120-130 us when the second source or nothing does). The directo
 until it or `SHLIBS_LIB` changes. `export` and `_bundle` are the exception for now: in a bundle they replace the library with
 a fake `SHLIBS_LIB`, and `shlibs export` does not look in the directory sources. The rule that nothing else reads `SHLIBS_LIB`
 is a test, `test/unit/shlibs/sourcing.test.sh`; how sources behave is `test/unit/shlibs/sources.test.sh`.
-
-## `shlibs.compat`
-
-`compat` (default) is `"$@"`. `compat.zsh` does `emulate -L zsh; setopt ksh_arrays sh_word_split
-typeset_silent` and then `"$@"`, so code written for bash (0-based arrays, `for x in $str`, a repeated
-`local`) runs unchanged in zsh, with the caller's options restored on return. Functions that such code
-calls (`data.map.*`, `data.array.*`, `str.*`) must also work under those options; the zsh implementations use
-`setopt localoptions noksharrays` wherever they expand arrays. Under `sh` (dash) the default is also a plain
-call: there are no native arrays to emulate, so the native-array tests in `compat.test.sh` are skipped
-there; the portable `data.array.*` calls work as in every other shell.
 
 ## `shlibs.printf`
 
@@ -182,7 +171,7 @@ up state when it is sourced without guarding against a second run (with the chec
 its own, so its `__init__` is sourced each time and imports only the modules that are missing.
 
 The exception is the bootstrap. Before the library exists, the `shlibs` script defines a minimal
-`__shlibs_log` (stderr, `SHLIBS_DEBUG` only) and sources `install` and `import` itself, and makes their aliases, listing each in
+`__log_debug` (stderr, `SHLIBS_DEBUG` only) and sources `install` and `import` itself, and makes their aliases, listing each in
 `__shlibs_bootstrapped`. `shlibs.import` replaces a listed alias's module the first time it is asked
 for (`shlibs/__init__` does that) and drops it from the list, so after start-up the list is empty and
 every alias is treated alike.
@@ -263,8 +252,8 @@ that is handled is a library `__init__` that imports its modules in a loop (`dat
 in the file it starts from (`str/sub.zsh`: `shlibs.base bash` is `str/sub.bash`, `shlibs.base` is
 `str/sub`), and in a zsh bundle that file's imports come before the variant's, as for a file it sources at
 the top level. `lib/shlibs/import`, `install`, `bundled` and `base` are not copied: the runtime defines
-them, and bootstraps `shlibs.base` with log, install and import, because lib/log's variant files call it
-while shlibs/__init__ imports `shlibs.log`.
+them, and bootstraps `shlibs.base` with `log.debug`, install and import, because lib/log's variant files
+call it while shlibs/__init__ imports `log.debug`.
 
 **Table names.** An imported name with no file that a library's `__aliases__` declares brings in
 that table, as text read through `shlibs.bundled`, and the NEEDS modules of the rows it matches.
@@ -299,7 +288,7 @@ made for (status 2). An sh bundle starts with `#!/bin/sh` and runs in either POS
 calls sh: dash (the sh target the tests use; `SHLIBS_SHELL` is `dash` there, as with the loader) or bash
 in POSIX mode (`/bin/sh` on macOS).
 
-**Not yet in a bundle.** The runtime does not define `shlibs.base`, `shlibs.exists`, `shlibs.text`, `shlibs.path`, `shlibs.list`, `shlibs.remove` and `shlibs.clean`, and the walk does not follow `shlibs.base`, so a bundle that includes a module with a variant file (any `.zsh` or `.sh`, most `.bash`) stops with `command not found: shlibs.base`. Export was not a priority when `shlibs.base` replaced `. "${SHLIBS_LIB}/..."`; SOURCING.md has the plan. The sentence below about `lib/log` predates `shlibs.exists` and `SHLIBS_MODULE_FILE`.
+**Not yet in a bundle.** The runtime does not define `shlibs.base`, `shlibs.exists`, `shlibs.text` or `shlibs.path` (nor the deprecated `shlibs.list`, `shlibs.remove` and `shlibs.clean`), and the walk does not follow `shlibs.base`, so a bundle that includes a module with a variant file (any `.zsh` or `.sh`, most `.bash`) stops with `command not found: shlibs.base`. Export was not a priority when `shlibs.base` replaced `. "${SHLIBS_LIB}/..."`; SOURCING.md has the plan. The sentence below about `lib/log` predates `shlibs.exists` and `SHLIBS_MODULE_FILE`.
 
 **Limits.** A file a library reads from disk under a computed name is not there (lib/log/_common tests
 `-d "$SHLIBS_LIB/<rule>"` to tell a library from a function in a `SHLIBS_LOG` rule, so in a bundle a
@@ -410,7 +399,7 @@ Other ksh93 details found on the way:
   `set -o` a table; the one-letter options are the same letters in `$-` as in sh.  shell.option._option.ksh
   reads the no-letter ones from that line (`__shell_option_was`); the default's stack and
   shell.option.done serve ksh as they are (lib/shell/option/DESIGN.md).
-- No call stack for POSIX functions (as in dash): `shlibs.log` and `log.*` cannot name their caller.
+- No call stack for POSIX functions (as in dash): `log.debug` and `log.*` cannot name their caller.
 - ksh93u+ crashed (segmentation fault) once, in `net.http.client.crawl`'s tests (not ported, skipped);
   not yet reproduced.
 

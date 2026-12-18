@@ -8,7 +8,7 @@
 # net.tcp.capture's time limit, then KILL after the grace, and waited for: a plain kill and wait would hang on a worker
 # that did not end on TERM); the worker is otherwise waited for with proc.wait.
 # Written for bash 4.3+: an older bash runs the portable default instead.
-if shlibs.bashbefore 4 3; then return 1; fi
+if shell.bashbefore 4 3; then return 1; fi
 
 shlibs.base
 shlibs.import net.tcp.open net.tcp.close net.tcp.sendfile net.tcp.capture proc.stop proc.wait

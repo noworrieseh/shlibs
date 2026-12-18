@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 # import: log
+# import: shlibs.log
 
 setup() { SHLIBS_LOG=; SHLIBS_DEBUG=0; }
 teardown() { SHLIBS_LOG=; SHLIBS_DEBUG=0; }
@@ -151,7 +152,7 @@ test_unset_variables_under_nounset() {
     assert_contains "$ERR" "WARN"
 }
 
-test_shlibs_log_is_log_debug() {
+test_deprecated_shlibs_log_forwards_here() {
     SHLIBS_LOG=debug
     run 'shlibs.log via shlibs'
     assert_contains "$ERR" "DEBUG"

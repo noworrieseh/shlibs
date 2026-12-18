@@ -4,7 +4,7 @@
 # TCP connections and request/response exchanges over TCP (see DESIGN.md).  lib/deprecated/net/http/client builds on
 # these; net.tls.ext is the same exchange over an external TLS client.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import net.tcp.deadline
 shlibs.import net.tcp.open
@@ -20,4 +20,4 @@ shlibs.import net.tcp.tool
 shlibs.import net.tcp.exchange
 shlibs.import net.tcp.helper
 
-shlibs.log "Done"
+log.debug "Done"

@@ -3,7 +3,7 @@
 
 # The environment of the script: its variables, .env files, its session and its user (see DESIGN.md).  Random numbers live in lib/rand.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import env.issh
 shlibs.import env.set          # first of the variable functions: __env_special
@@ -30,4 +30,4 @@ shlibs.import env.user
 shlibs.import env.home
 shlibs.import env.tmpdir
 
-shlibs.log "Done"
+log.debug "Done"

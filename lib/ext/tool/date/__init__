@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.date.avail
 shlibs.import ext.tool.date.now_micro
@@ -10,4 +10,4 @@ shlibs.import ext.tool.date.format
 shlibs.import ext.tool.date.epoch
 shlibs.import ext.tool.date.parse
 
-shlibs.log "Done"
+log.debug "Done"

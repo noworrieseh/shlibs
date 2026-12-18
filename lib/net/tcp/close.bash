@@ -4,7 +4,7 @@ shlibs.import is.digit
 
 # See close.
 # Written for bash 4.3+: an older bash runs the portable default instead.
-if shlibs.bashbefore 4 3; then return 1; fi
+if shell.bashbefore 4 3; then return 1; fi
 
 __net_tcp_close() {
     is.digit "$1" || return 2

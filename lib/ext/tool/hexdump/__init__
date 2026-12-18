@@ -7,11 +7,11 @@
 #   ext.tool.hexdump.endian [OUTVAR]               little or big
 # The topic library is ext.bytes.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.hexdump.avail
 shlibs.import ext.tool.hexdump.dump
 shlibs.import ext.tool.hexdump.random
 shlibs.import ext.tool.hexdump.endian
 
-shlibs.log "Done"
+log.debug "Done"

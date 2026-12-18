@@ -5,10 +5,10 @@
 #   ext.tool.find.avail                                       status 0 when find is available
 #   ext.tool.find.paths DIR TYPE NAME NULL [OUTVAR]            the paths below DIR (see __aliases__)
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.find.avail
 shlibs.import ext.tool.find._find
 shlibs.aliases ext.tool.find
 
-shlibs.log "Done"
+log.debug "Done"

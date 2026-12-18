@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # import: str.words
 # import: data.array
-# import: shlibs.compat
+# import: shell.compat
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
 test_splits_on_spaces() {
@@ -57,10 +57,10 @@ test_bad_array_name_is_rejected() {
     assert_rc 2 "str.words 'a b' ''"
 }
 
-test_works_under_shlibs_compat() {
+test_works_under_shell_compat() {
     data.array.global w
     f() { str.words "x y z" w; data.array.get w 0 a; data.array.get w 2 b; echo "$a$b"; }
-    assert_out "xz" 'shlibs.compat f'
+    assert_out "xz" 'shell.compat f'
 }
 
 test_the_callers_ifs_does_not_matter() {

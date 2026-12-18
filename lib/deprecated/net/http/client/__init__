@@ -3,7 +3,7 @@
 # The curl-style HTTP/1.1 client (see DESIGN.md): net.http.client.fetch does the work, the others help
 # with it.  cmd.curl and cmd.wget have moved to net.http.requests; this client remains for its callers.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import net.http.client.header
 shlibs.import net.http.client.cleanup
@@ -13,4 +13,4 @@ shlibs.import net.http.client.verify
 shlibs.import net.http.client.close
 shlibs.import net.http.client.crawl
 
-shlibs.log "Done"
+log.debug "Done"

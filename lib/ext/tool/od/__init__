@@ -7,11 +7,11 @@
 #   ext.tool.od.endian [OUTVAR]               little or big
 # The topic library is ext.bytes, which checks the arguments and calls these.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.od.avail
 shlibs.import ext.tool.od.dump
 shlibs.import ext.tool.od.random
 shlibs.import ext.tool.od.endian
 
-shlibs.log "Done"
+log.debug "Done"

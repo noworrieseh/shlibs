@@ -376,7 +376,7 @@ __crypto_sig_ecdsa_verify_slow() { # QX_BYTES QY_BYTES SIGNATURE_BYTES MESSAGE_H
 # handles them.  They do not happen for honest signatures.
 
 # (bash 4.3+: an associative array; bash 3.2 to 4.2 keep the entries in scalars, __crypto_sig_ec_get/_set)
-shlibs.bashbefore 4 3 || declare -Ag __CRYPTO_SIG_EC=()
+shell.bashbefore 4 3 || declare -Ag __CRYPTO_SIG_EC=()
 __CRYPTO_SIG_EC_VARS=()
 
 __crypto_sig_ec_init() { # WIDTH (32 or 48)
@@ -659,10 +659,10 @@ __crypto_sig_ecdsa_fast() {
 # Everything else in this file is shared by every bash.
 # ---------------------------------------------------------------------------
 # (imported in a command of its own: an alias expands only in code read after it)
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 shlibs.import crypto.util crypto.sig._common crypto.asn1.der_read data.bytes.fromhex
 fi
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 
 # crypto.sig.ecdsa QX QY SIGNATURE DIGEST   check the ECDSA signature SIGNATURE (DER: SEQUENCE of the
 # INTEGERs r and s, as X.509 and TLS carry it) of the message whose hash is DIGEST, made with the

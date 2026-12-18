@@ -10,7 +10,7 @@ shlibs.import shell.retvar
 # bash 3.2 does it in the C locale (local LC_ALL=C, put back on return): in a UTF-8 locale it matches
 # the pattern as wide characters, and an 80 KB file took over 12 s (1 s in C; shlibs export quotes
 # every library file).  The bytes are the same: ' is ASCII, and no UTF-8 sequence holds its byte.
-if shlibs.bashbefore 4 0; then
+if shell.bashbefore 4 0; then
     __str_squote() {
         local __str_squote_lc=${LC_ALL-} LC_ALL=C __str_squote_r="'\\''" __str_squote_s
         __str_squote_s=${1//\'/$__str_squote_r}

@@ -3,7 +3,7 @@
 
 # data.map.copy SRC DST (see copy).  bash 4.3+: key by key through namerefs.
 # Written for bash 4.3+: an older bash runs the portable default instead.
-if shlibs.bashbefore 4 3; then return 1; fi
+if shell.bashbefore 4 3; then return 1; fi
 
 shlibs.import data.map.global
 shlibs.import data.map.ismap

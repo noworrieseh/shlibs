@@ -5,10 +5,10 @@
 #   ext.tool.ioreg.avail                  status 0 when ioreg is available
 #   ext.tool.ioreg.FIELD [OUTVAR]         a system-information fact (see __aliases__)
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.ioreg.avail
 shlibs.import ext.tool.ioreg._dmi
 shlibs.aliases ext.tool.ioreg
 
-shlibs.log "Done"
+log.debug "Done"

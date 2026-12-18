@@ -4,12 +4,7 @@ current_shell="${BASH:-${ZSH_ARGZERO:-$_}}"
 # SPDX-License-Identifier: MIT
 
 # Usage:
-#   shlibs list
-#   shlibs info <name>
-#   shlibs add <url>
-#   shlibs remove <name>
 #   shlibs help <package>
-#   shlibs clean
 #   shlibs export <source> <shell> <file>
 #   shlibs -c <script>
 #
@@ -102,7 +97,7 @@ elif [ -n "${BASH_VERSION}" ]; then
     SHLIBS_SRC=${BASH_SOURCE[0]}
     SHLIBS_CALLER=${BASH_SOURCE[1]}
     # every bash loads the .bash files; a file that needs a newer bash than the one running hands it
-    # the portable default itself (shlibs.bashbefore)
+    # the portable default itself (shell.bashbefore)
     SHLIBS_SHELL_INT='bash'
     # bash in POSIX mode (/bin/sh on macOS, bash --posix) is the "sh" target: it gets the
     # portable defaults, not the bash variants
@@ -214,13 +209,14 @@ shlibs_load() {
         alias shlibs.$1="__shlibs_$1"
         __shlibs_bootstrapped="${__shlibs_bootstrapped}shlibs.$1 "
 }
-# The bootstrap's shlibs.log: a debug line on stderr when SHLIBS_DEBUG is set and not 0.  shlibs/__init__
-# imports the real one first thing (lib/shlibs/log, which calls log.debug) and it replaces this.
-__shlibs_log() {
+# The bootstrap's log.debug: a debug line on stderr when SHLIBS_DEBUG is set and not 0.  shlibs/__init__
+# imports the real one first thing (lib/log/debug) and it replaces this; callers parsed before then
+# already name __log_debug, so they pick up the real body.
+__log_debug() {
         case ${SHLIBS_DEBUG:-0} in 0) ;; *) printf 'DEBUG %s\n' "$*" >&2 ;; esac
 }
-alias shlibs.log=__shlibs_log
-__shlibs_bootstrapped="${__shlibs_bootstrapped}shlibs.log "
+alias log.debug=__log_debug
+__shlibs_bootstrapped="${__shlibs_bootstrapped}log.debug "
 # base: variant files loaded during the bootstrap (lib/log) start from their base with it;
 # exists: lib/log asks whether a name is a package, and install and import reach the library through the
 # store functions it holds
@@ -244,7 +240,7 @@ __shlibs_argv0=${0##*/}
 case $__shlibs_argv0 in
     shlibs|__*) ;;
     *)
-        if __str_notmatch "$__SHLIBS_VAR" "$__shlibs_argv0" && [ -f "$SHLIBS_LIB/cmd/$__shlibs_argv0" ]; then
+        if __is_varname "$__shlibs_argv0" && [ -f "$SHLIBS_LIB/cmd/$__shlibs_argv0" ]; then
             __shlibs_import "cmd.$__shlibs_argv0" || exit 2
             "__cmd_$__shlibs_argv0" "$@"
             exit $?
@@ -292,7 +288,7 @@ fi
 unset -f __shlibs_isshebang
 
 # Mode: Tool
-__shlibs_log "Run cmd.shlibs"
+__log_debug "Run cmd.shlibs"
 __shlibs_import cmd.shlibs || exit 2
 __cmd_shlibs "$@"
 

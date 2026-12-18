@@ -5,9 +5,9 @@
 #   ext.tool.touch.avail          status 0 when touch is available
 #   ext.tool.touch.touch
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.touch.avail
 shlibs.import ext.tool.touch.touch
 
-shlibs.log "Done"
+log.debug "Done"

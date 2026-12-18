@@ -4,7 +4,7 @@ shlibs.import shell.retvar
 
 # See open.  bash 4.1+: exec {var}<FILE lets the shell pick the descriptor.  An older bash runs the
 # portable default.
-if shlibs.bashbefore 4 1; then return 1; fi
+if shell.bashbefore 4 1; then return 1; fi
 
 __io_fd_open() {
     [[ $# -eq 3 ]] || return 2

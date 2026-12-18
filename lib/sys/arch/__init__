@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import sys.arch.info  # name, bits, endian, distro, os; the rest read it
 shlibs.import sys.arch.name
@@ -12,4 +12,4 @@ shlibs.import sys.arch.is32
 shlibs.import sys.arch.little
 shlibs.import sys.arch.big
 
-shlibs.log "Done"
+log.debug "Done"

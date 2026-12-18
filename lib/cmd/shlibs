@@ -33,7 +33,7 @@ __cmd_shlibs_autoimport() {
 }
 
 __cmd_shlibs() {
-    shlibs.log "$*"
+    log.debug "$*"
 
     # The usage text is in the shlibs script itself.  $0 is the function name in zsh.
     docopt.read "${SHLIBS_SRC:-$0}" USAGE
@@ -48,42 +48,11 @@ __cmd_shlibs() {
     [ $# -gt 0 ] || set -- --help
     docopt.parse "$USAGE" "$@" || return $?
 
-    #data.map.print DOCOPT
-
-    if docopt.enabled list; then
-        local _lib _libs
-        shlibs.list _libs
-        while IFS= read -r _lib; do
-            [ -z "$_lib" ] || echo "Library: ${_lib}"
-        done <<CMD_SHLIBS_EOF
-$_libs
-CMD_SHLIBS_EOF
-    elif docopt.enabled info; then
-        echo info
-
-    elif docopt.enabled add; then
-        local _name
-        docopt.value "<url>" _name
-        shlibs.import "${_name}"
-
-    elif docopt.enabled remove; then
-        local _name
-        docopt.value "<name>" _name
-        if shlibs.remove "${_name}"; then
-            echo "Package ${_name} removed"
-        else
-            echo "Package ${_name} not installed"
-        fi
-
-    elif docopt.enabled help; then
+    if docopt.enabled help; then
         local _name
         docopt.value "<package>" _name
         docopt.read -m "${_name}" USAGE
         docopt.parse "$USAGE" "--help"
-
-    elif docopt.enabled clean; then
-        echo "Clean installation"
-        shlibs.clean
 
     elif docopt.enabled export; then
         # a standalone script: SOURCE (a module or a script) for SHELL, with what it needs (shlibs.export)

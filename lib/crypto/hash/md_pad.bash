@@ -35,10 +35,10 @@ __crypto_hash_md_pad() {
 # Everything else in this file is shared by every bash.
 # ---------------------------------------------------------------------------
 # (imported in a command of its own: an alias expands only in code read after it)
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 shlibs.import data.array.isarray is.digit
 fi
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 
 # crypto.hash.md_pad ARRAYVAR BLOCK LENBYTES [TOTALBYTES]   append Merkle-Damgard padding to a native byte array.
 #

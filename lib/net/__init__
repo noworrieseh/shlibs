@@ -4,11 +4,11 @@
 # Networking: IP addresses (net.ip), TCP transport (net.tcp), TLS (net.tls) and HTTP (net.http: URLs,
 # dates, robots.txt, cookies ...; net.http.requests is imported on its own).
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import net.ip
 shlibs.import net.tcp
 shlibs.import net.tls
 shlibs.import net.http
 
-shlibs.log "Done"
+log.debug "Done"

@@ -17,11 +17,11 @@
 # is not an integer, a step of 0 or a variable that is not a sequence returns 2; the end of a sequence
 # returns 1 from next.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 for __data_sequence_init_i in new iter next iterfree each; do
     shlibs.import data.sequence.${__data_sequence_init_i}
 done
 unset __data_sequence_init_i   # a top-level loop variable would leak into the caller
 
-shlibs.log "Done"
+log.debug "Done"

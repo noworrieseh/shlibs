@@ -5,7 +5,7 @@
 # DESIGN.md): pure bash in bash 4.3+; the bash 3.2 and sh defaults are full portable pure-shell ports,
 # with no openssl calls.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import crypto.hash
 shlibs.import crypto.aead
@@ -15,4 +15,4 @@ shlibs.import crypto.asn1
 shlibs.import crypto.sig
 shlibs.import crypto.x509
 
-shlibs.log "Done"
+log.debug "Done"

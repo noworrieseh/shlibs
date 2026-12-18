@@ -1,30 +1,24 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.log "Entered"
+log.debug "Entered"
 
-shlibs.import shlibs.log
-shlibs.import is.varname   # first: every other module checks names with it
-shlibs.import shlibs.bashbefore   # before any .bash module: their guards use it
+shlibs.import log.debug   # first: replaces the bootstrap body; log.* needs no other core module
+shlibs.import is.varname   # next: every other module checks names with it
+shlibs.import shell.bashbefore   # before any .bash module: their guards use it
 shlibs.import shlibs.hasfunc
 shlibs.import shlibs.install
 shlibs.import shlibs.import
 shlibs.import shlibs.base   # right after import: a variant file starts from its base with it
 shlibs.import shlibs.source   # loaded by the bootstrap before anything else, and never replaced (it is running)
 shlibs.import shlibs.exists   # loaded by the bootstrap: lib/log asks it
-shlibs.import shlibs.map
-shlibs.import shlibs.register
 shlibs.import shlibs.hasmodule
 shlibs.import shlibs.bundled   # docopt.read asks it for files a bundle carries
 shlibs.import shlibs._aliases  # after bundled: the loader's fallback for names a library's _aliases table declares
 shlibs.import shlibs.text   # after bundled and exists: the text of a module or package by name
 shlibs.import shlibs.path
-shlibs.import shlibs.list
-shlibs.import shlibs.remove
-shlibs.import shlibs.clean
 shlibs.import shlibs.aliases
 shlibs.import shlibs.printf   # str and others store formatted text with it
-shlibs.import shlibs.compat
 shlibs.import setting   # settings modules declare and scripts change (lib/setting)
 # log.timestamp belongs to lib/log, but log is loaded by the bootstrap, before settings exist: it is
 # declared here, where every script passes, with the time.stamp it formats with (lib/log/DESIGN.md)
@@ -33,4 +27,4 @@ setting.define log.timestamp "${SHLIBS_LOG_TIMESTAMP-}" 'the format of the times
 shlibs.import shlibs.getfunc
 shlibs.import shlibs.running
 
-shlibs.log "Done"
+log.debug "Done"

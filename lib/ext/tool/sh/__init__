@@ -6,11 +6,11 @@
 #   ext.tool.sh.watchdog
 #   ext.tool.sh.supervise
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.sh.avail
 shlibs.import ext.tool.sh.watchdog
 shlibs.import ext.tool.sh.supervise
 shlibs.import ext.tool.sh.listen
 
-shlibs.log "Done"
+log.debug "Done"

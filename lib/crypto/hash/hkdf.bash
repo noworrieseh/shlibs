@@ -63,12 +63,12 @@ __crypto_hash_hkdf() {
 # Everything else in this file is shared by every bash.
 # ---------------------------------------------------------------------------
 # (imported in a command of its own: an alias expands only in code read after it)
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 shlibs.import data.array.local
 shlibs.import data.array.isarray
 shlibs.import crypto.hash.hmac.bytes data.bytes.fromstr data.bytes.valid data.array.clear data.array.append
 fi
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 
 __crypto_hash_hkdf_extract() { # SALT IKM OUT
     crypto.hash.hmac.bytes "$1" "$2" "$3"

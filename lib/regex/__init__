@@ -3,10 +3,10 @@
 
 # POSIX regular expressions in every shell (see DESIGN.md).
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import regex.match
 shlibs.import regex.escape
 shlibs.import regex.frombre
 
-shlibs.log "Done"
+log.debug "Done"

@@ -4,10 +4,10 @@
 # X.509 certificates: parsing, chain and name checks (see DESIGN.md).  Pure bash (3.2 and later) and
 # zsh, and a portable default for sh.
 
-shlibs.log "Entered"
+log.debug "Entered"
 shlibs.import crypto.x509.verify
 shlibs.import crypto.x509.verify_chain
 shlibs.import crypto.x509.parse
 shlibs.import crypto.x509.pem_read
 shlibs.import crypto.x509.hostmatch
-shlibs.log "Done"
+log.debug "Done"

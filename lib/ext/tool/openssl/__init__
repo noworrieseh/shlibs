@@ -12,7 +12,7 @@
 #
 # Helpers (not public): __ext_tool_openssl_probe, __ext_tool_openssl_args, __ext_tool_openssl_add.  Callers use the topic ext.tls.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.openssl.avail
 shlibs.import ext.tool.openssl.exchange
@@ -20,4 +20,4 @@ shlibs.import ext.tool.openssl.exchangebg
 shlibs.import ext.tool.openssl.connect
 shlibs.import ext.tool.openssl.watch
 
-shlibs.log "Done"
+log.debug "Done"

@@ -23,7 +23,7 @@
 #   usage text docopt.read takes from lib/cmd/curl).
 # - shlibs.base evaluates the module's default or variant file from the bundle, not from disk; it is
 #   bootstrapped with log, install and import, as the shlibs script loads it before shlibs/__init__
-#   (lib/log's variant files start from their base while shlibs.log is imported).
+#   (lib/log's variant files start from their base while log.debug is imported).
 
 if [ -n "${ZSH_VERSION-}" ]; then
     setopt aliases
@@ -66,8 +66,8 @@ case $__shlibs_bundle_shell in
         ;;
 esac
 
-# the bootstrap's shlibs.log, as in the shlibs script: shlibs/__init__ replaces it with lib/shlibs/log
-__shlibs_log() {
+# the bootstrap's log.debug, as in the shlibs script: shlibs/__init__ replaces it with lib/log/debug
+__log_debug() {
     case ${SHLIBS_DEBUG:-0} in 0) ;; *) printf 'DEBUG %s\n' "$*" >&2 ;; esac
 }
 
@@ -104,7 +104,7 @@ __shlibs_bundle_import() {
     if alias "$1" >/dev/null 2>&1; then
         case $__shlibs_bootstrapped in
             *" $1 "*)
-                __shlibs_log "Replacing bootstrapped $1"
+                __log_debug "Replacing bootstrapped $1"
                 __shlibs_bootstrapped=${__shlibs_bootstrapped%%" $1 "*}" "${__shlibs_bootstrapped#*" $1 "}
                 ;;
             *) return 0 ;;
@@ -133,7 +133,7 @@ __shlibs_bundle_import() {
     fi
     if __shlibs_bundle_id "$__sbi_p.$SHLIBS_SHELL_INT" __sbi_n; then
         __shlibs_bundle_register "$__sbi_p.$SHLIBS_SHELL_INT" "$1" "$__sbi_f" && return 0
-        __shlibs_log "Falling back to the default of $1"
+        __log_debug "Falling back to the default of $1"
     fi
     if __shlibs_bundle_id "$__sbi_p" __sbi_n; then
         __shlibs_bundle_register "$__sbi_p" "$1" "$__sbi_f"
@@ -170,7 +170,7 @@ __shlibs_bundle_register() {
 __shlibs_base() {
     local __sb_f __sb_n
     [ -n "${__shlibs_load_stem-}" ] || {
-        __shlibs_log "base: no module is being loaded"
+        __log_debug "base: no module is being loaded"
         return 2
     }
     __sb_f=$__shlibs_load_stem
@@ -180,10 +180,10 @@ __shlibs_base() {
         *) __sb_f=$__sb_f.$1 ;;
     esac
     __shlibs_bundle_id "${__sb_f#"$SHLIBS_LIB"/}" __sb_n || {
-        __shlibs_log "base: no file for ${SHLIBS_MODULE-} ${1-default}"
+        __log_debug "base: no file for ${SHLIBS_MODULE-} ${1-default}"
         return 1
     }
-    __shlibs_log "BASE ${__sb_f}"
+    __log_debug "BASE ${__sb_f}"
     __shlibs_bundle_source "$__sb_f"
 }
 
@@ -201,7 +201,7 @@ __shlibs_import() {
 # the library file FILE ($SHLIBS_LIB/PATH) when the bundle holds it.
 __shlibs_bundled() {
     local __sbd_n __sbd_t=
-    [ -z "${2-}" ] || __str_notmatch "$__SHLIBS_VAR" "$2" || return 2
+    [ -z "${2-}" ] || __is_varname "$2" || return 2
     case $1 in
         "$SHLIBS_LIB"/*) __shlibs_bundle_id "${1#"$SHLIBS_LIB"/}" __sbd_n ;;
         *) false ;;
@@ -215,12 +215,12 @@ __shlibs_bundled() {
 
 # __shlibs_bundle_start   the bootstrap, as the shlibs script does it: aliases for log, install, import
 # and base, listed in __shlibs_bootstrapped so that shlibs/__init__ replaces them, then the shlibs
-# library.  base comes first because __init__ imports shlibs.log, and lib/log's variant files call it.
+# library.  base comes first because __init__ imports log.debug, and lib/log's variant files call it.
 __shlibs_bundle_start() {
-    alias shlibs.log=__shlibs_log
+    alias log.debug=__log_debug
     alias shlibs.install=__shlibs_install
     alias shlibs.import=__shlibs_import
     alias shlibs.base=__shlibs_base
-    __shlibs_bootstrapped=' shlibs.log shlibs.install shlibs.import shlibs.base '
+    __shlibs_bootstrapped=' log.debug shlibs.install shlibs.import shlibs.base '
     __shlibs_import shlibs
 }

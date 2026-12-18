@@ -62,10 +62,10 @@ __crypto_sig_rsa_pss() { # N E SIGNATURE DIGEST
 # Everything else in this file is shared by every bash.
 # ---------------------------------------------------------------------------
 # (imported in a command of its own: an alias expands only in code read after it)
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 shlibs.import crypto.util crypto.sig._common crypto.sig.rsa_pkcs1 crypto.hash.sha256.bytes
 fi
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 
 # __crypto_sig_sha256 IN OUT   crypto.hash.sha256.bytes on native arrays
 __crypto_sig_sha256() { __crypto_na_out "$1" "$1"; crypto.hash.sha256.bytes "$1" "$2" || return; __crypto_na_sync "$2"; }

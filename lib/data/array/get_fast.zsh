@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 # data.array.get_fast NAME INDEX [OUTVAR] (see get_fast).  zsh: arrays count from 1 unless ksh_arrays
-# is set (shlibs.compat sets it), so the subscript is INDEX + 1 or INDEX; [[ -o ]] costs less than
+# is set (shell.compat sets it), so the subscript is INDEX + 1 or INDEX; [[ -o ]] costs less than
 # emulate -L.
 __data_array_get_fast() {
     local __dagf_v

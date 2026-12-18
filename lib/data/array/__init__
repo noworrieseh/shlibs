@@ -48,11 +48,11 @@
 # Without <outvar> a result is printed.  A bad array name, variable name or index returns 2;
 # an index out of range, or an empty array for pop/shift/randelement, returns 1.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 for __data_array_init_i in global declare local undeclare clear fill isarray length get set get_fast set_fast append push pop unshift shift remove_at insert_at join reverse rmdups randelement sort copy concat native repeat slice map iter next iterfree each print; do
     shlibs.import data.array.${__data_array_init_i}
 done
 unset __data_array_init_i   # a top-level loop variable would leak into the caller (and take the name "item")
 
-shlibs.log "Done"
+log.debug "Done"

@@ -3,7 +3,7 @@
 shlibs.import is.digit
 
 # See close.  bash 4.1+.
-if shlibs.bashbefore 4 1; then return 1; fi
+if shell.bashbefore 4 1; then return 1; fi
 
 __io_fd_close() {
     is.digit "$1" || return 2

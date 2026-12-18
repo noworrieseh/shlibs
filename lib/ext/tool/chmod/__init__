@@ -5,9 +5,9 @@
 #   ext.tool.chmod.avail          status 0 when chmod is available
 #   ext.tool.chmod.chmod
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.chmod.avail
 shlibs.import ext.tool.chmod.chmod
 
-shlibs.log "Done"
+log.debug "Done"

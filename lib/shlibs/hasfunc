@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 __shlibs_hasfunc() {
-    shlibs.log "$*"
+    log.debug "$*"
 	local FILE=$1
 	local FN=$2
 	local __shf_shell=${SHLIBS_SHELL_CMD:-/bin/dash}
@@ -24,6 +24,6 @@ __shlibs_hasfunc() {
         zsh -f -c 'source "$1"; [[ -n ${(k)functions[$2]} ]]' zsh "$FILE" "$FN"
         local CODE=$?
 	fi
-	shlibs.log "Return $CODE"
+	log.debug "Return $CODE"
 	return $CODE
 }

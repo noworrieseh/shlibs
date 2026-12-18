@@ -29,7 +29,7 @@
 # Status: 0 ok; 1 not found (car, cadr, last, null, member, position), with the output left
 # empty; 2 for a bad name, index or argument count.  A destination must be a data.array; it is replaced.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import data.array
 
@@ -39,4 +39,4 @@ for __data_list_init_i in list cons car cdr first rest cadr cddr length nth nthc
 done
 unset __data_list_init_i
 
-shlibs.log "Done"
+log.debug "Done"

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import data.array      # str.words, str.split, str.lines and str.rematch make data.array.* arrays
 
@@ -88,4 +88,4 @@ shlibs.import str.squote
 shlibs.import str.urlencode
 shlibs.import str.urldecode
 
-shlibs.log "Done"
+log.debug "Done"

@@ -6,10 +6,10 @@
 #   proc.watchdog.stop HANDLE                      end it early (and its sleep), and wait for it
 #   proc.watchdog.wait HANDLE                      wait until it is done: 0 it fired, 1 it did not
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import proc.watchdog.start
 shlibs.import proc.watchdog.stop
 shlibs.import proc.watchdog.wait
 
-shlibs.log "Done"
+log.debug "Done"

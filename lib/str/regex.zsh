@@ -3,7 +3,7 @@
 shlibs.import shell.retvar
 
 # See regex.  zsh keeps the groups in $match, which noksharrays makes 1-based, so this
-# works whether or not the caller runs under shlibs.compat.
+# works whether or not the caller runs under shell.compat.
 #
 # zsh's [[ =~ ]] returns 1 both for no match and for a regex that does not compile (it only
 # prints an error), so on a failed match the regex is checked once, in a subshell, and the

@@ -16,7 +16,7 @@ shlibs.import data.bytes.fromhex data.bytes.tohex data.bytes.eq_fast data.bytes.
 
 X509_ERROR=
 # (bash 4.3+: an associative array; bash 3.2 to 4.2 use __CRYPTO_X509_B64, at the end of this file)
-if ! shlibs.bashbefore 4 3; then
+if ! shell.bashbefore 4 3; then
 declare -Ag __CRYPTO_X509_BASE64_INDEX=()
 if ((${#__CRYPTO_X509_BASE64_INDEX[@]}==0)); then
   _bcert_b64_alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
@@ -616,14 +616,14 @@ __crypto_x509_pem_read_impl() { # FILE ARRAY
 # Everything else in this file is shared by every bash.
 # ---------------------------------------------------------------------------
 # (imported in a command of its own: an alias expands only in code read after it)
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 shlibs.import crypto.util data.bytes.fromhex data.bytes.tohex data.bytes.tostr \
   data.map.clear data.map.set crypto.hash.sha256.bytes crypto.hash.sha384.bytes \
   crypto.asn1.der_read crypto.asn1.oid_text crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss \
   str.lower time.now time.epochutc net.ip.tohex
 __CRYPTO_X509_B64=()   # base64 decoding table (__crypto_x509_b64_init)
 fi
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 
 __crypto_x509_b64_init() {
   [ ${#__CRYPTO_X509_B64[@]} -gt 0 ] && return 0

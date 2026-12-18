@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 # normpath first: abspath, relpath, isunder and commonpath build on it.  Modules call each other by
 # their public names (fs.path.normpath), and import what they use at the top of their own file.
@@ -25,4 +25,4 @@ shlibs.import fs.path.expanduser
 shlibs.import fs.path.realpath
 shlibs.import fs.path.pwd
 
-shlibs.log "Done"
+log.debug "Done"

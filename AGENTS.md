@@ -8,7 +8,7 @@ avoid forking a subshell on hot paths.
 
 **All code under `lib/` follows `GUIDE.md`.** Read it before writing or changing a module. Where this
 file is more specific (file naming, bash versions, settings, testing), follow both. In particular, use
-the existing shlibs functions (`shell.retvar`, `shlibs.isvarname`, `str.*`, `data.map.*` ...) rather than
+the existing shlibs functions (`shell.retvar`, `is.varname`, `str.*`, `data.map.*` ...) rather than
 re-implementing them in a module; add a missing function to its library instead of writing a private one.
 
 ## Supported shells
@@ -17,7 +17,7 @@ re-implementing them in a module; add a missing function to its library instead 
 
 | `SHLIBS_SHELL_INT` | shells |
 |---|---|
-| `bash` | every bash, 3.2 to 5.x: the `.bash` files, each of which hands a bash too old for it the portable default (`shlibs.bashbefore`, below) |
+| `bash` | every bash, 3.2 to 5.x: the `.bash` files, each of which hands a bash too old for it the portable default (`shell.bashbefore`, below) |
 | `zsh` | zsh 5.9 |
 | `sh` | the POSIX target: `/bin/dash` in `test/shells.conf`, and bash started with `--posix` (which sets `SHLIBS_SHELL=bash` but the same `SHLIBS_SHELL_INT=sh`). Only the default files load (and any `name.sh`) |
 | `ksh` | ksh93 (`/bin/ksh`, 93u+): the default files, read through `shlibs.source`, which emulates `local` and runs a file one top-level command at a time (lib/shlibs/DESIGN.md, "ksh"), and any `name.ksh` |
@@ -53,11 +53,11 @@ on the difference:
 
 | difference | where it goes |
 |---|---|
-| the file's whole approach needs a newer bash (associative arrays, namerefs: lib/data/map, the crypto libraries) | a guard at its top hands an older bash the portable default: `if shlibs.bashbefore 4 3; then return 1; fi` (`shlibs.import` loads the default when the shell's file returns 1) |
-| one feature varies by version, same approach (`${x@a}` from 5.0, `exec {fd}<>` from 4.1, bash 3.2's `printf 'c` bug) | an `if shlibs.bashbefore ...; then ... else ... fi` in the file that defines the function one way or the other (`map/ismap.bash`, `net/tcp/open.bash`, `shlibs/printf.bash`) |
+| the file's whole approach needs a newer bash (associative arrays, namerefs: lib/data/map, the crypto libraries) | a guard at its top hands an older bash the portable default: `if shell.bashbefore 4 3; then return 1; fi` (`shlibs.import` loads the default when the shell's file returns 1) |
+| one feature varies by version, same approach (`${x@a}` from 5.0, `exec {fd}<>` from 4.1, bash 3.2's `printf 'c` bug) | an `if shell.bashbefore ...; then ... else ... fi` in the file that defines the function one way or the other (`map/ismap.bash`, `net/tcp/open.bash`, `shlibs/printf.bash`) |
 
 Both run once, when the file is sourced, never per call. A zsh file that starts from a `.bash` file (`shlibs.base bash`) passes
-through the guard (`shlibs.bashbefore` is false outside bash). Files written before this rule use 4.3
+through the guard (`shell.bashbefore` is false outside bash). Files written before this rule use 4.3
 (the old bash 3 boundary) in their guard; lower it where the code needs less.
 
 The `sh` target runs the defaults, but in bash: bash's POSIX mode still accepts `local`, `[[ ]]` and
@@ -111,7 +111,7 @@ change, and update it in the same change. This file only holds what applies to e
 | setting | module defaults a script can change once instead of on every call: `setting.define` (module side), `setting.get`, `setting.set`, `setting.reset`, `setting.lib` (a script's side); the value is the plain variable `SHLIBS_CFG_<KEY>` | `lib/shlibs/DESIGN.md` (Settings) |
 | shlibs.pwd, shlibs.realpath (deprecated) | the earlier subshell-based path helpers, kept under `lib/deprecated/shlibs`; `shlibs.import shlibs` no longer imports them; use `fs.path.pwd` and `fs.path.realpath` in new code | `lib/deprecated/DESIGN.md` |
 | shlibs.setting, settings, get, set, reset (deprecated) | the earlier names of the `setting.*` functions, kept under `lib/deprecated/shlibs` with a registry of their own; `shlibs.import shlibs` no longer imports them; use `setting` in new code | `lib/deprecated/DESIGN.md` |
-| log | leveled messages (`log.error` `warn` `info` `debug` `trace`; `shlibs.log` is `log.debug`) to loggers, each an instance of a registered type (`log.console`, `log.file`, `log.fd`; `log.register LABEL FUNCTION` adds more), all configured by `SHLIBS_LOG`: per-logger levels and `library=level` / `function=level` rules, `@NAME=LABEL[:ARG]` sections (`SHLIBS_LOG="warn net.tls=debug @t=file:/tmp/t.log trace"`); timestamps by the `log.timestamp` setting (default `$SHLIBS_LOG_TIMESTAMP`, a `time.stamp` format; empty: none); `log.loggers`, `target`, `config`, `add`, `remove`, `configure`, `types` read and change it | `lib/log/DESIGN.md` |
+| log | leveled messages (`log.error` `warn` `info` `debug` `trace`; the old `shlibs.log` is deprecated and forwards to `log.debug`) to loggers, each an instance of a registered type (`log.console`, `log.file`, `log.fd`; `log.register LABEL FUNCTION` adds more), all configured by `SHLIBS_LOG`: per-logger levels and `library=level` / `function=level` rules, `@NAME=LABEL[:ARG]` sections (`SHLIBS_LOG="warn net.tls=debug @t=file:/tmp/t.log trace"`); timestamps by the `log.timestamp` setting (default `$SHLIBS_LOG_TIMESTAMP`, a `time.stamp` format; empty: none); `log.loggers`, `target`, `config`, `add`, `remove`, `configure`, `types` read and change it | `lib/log/DESIGN.md` |
 | env, sys | environment variables, .env files, shell, session and user; which machine | `lib/env/DESIGN.md`, `lib/sys/DESIGN.md` |
 | shell | facts about the shell, and shell behaviour a function changes and puts back: `shell.name` / `shell.version` / `shell.isbash` / `shell.isbash3` / `shell.iszsh` / `shell.isinteractive` / `shell.islogin`, `shell.parent` (the shell that started this process), `shell.option.enable` / `disable` OPT..., `shell.option.names` (the options this shell has), `shell.option.state` (their states), `shell.option.done` | `lib/shell/DESIGN.md`, `lib/shell/option/DESIGN.md` |
 | rand | pseudo-random numbers (`rand.rand`, `rand.random`) | `lib/rand/DESIGN.md` |
@@ -163,7 +163,7 @@ shlibs.import array path str.trim     # a whole library, or one module
 - **Imports go at the top of a script.** Public names are aliases, and an alias only
   exists for code parsed after the import. A library that calls another module's
   alias inside a function must import that module first (this was the cause of the
-  fs.path.basename and shlibs.register bugs).
+  fs.path.basename bug and the old, now deprecated shlibs.register bug).
 - `SHLIBS_LIB` is the `lib` directory next to the `shlibs` script (or the `SHLIBS_LIB` the caller set), so a
   copy of the tree (a worktree, a checkout in `/tmp`, a container) runs its own library. bash and zsh find the
   script themselves; dash cannot tell where a sourced file is, so a dash script that sources `shlibs` sets
@@ -174,7 +174,7 @@ shlibs.import array path str.trim     # a whole library, or one module
   exercised without the loader:
 
   ```sh
-  shlibs.bashbefore() { return 1; }; shlibs.import() { :; }       # stand-ins for the loader
+  shell.bashbefore() { return 1; }; shlibs.import() { :; }       # stand-ins for the loader
   . lib/crypto/hash/sha256/_blocks                                # the SHA-256 block routine alone
   _H=(0x6a09e667 0xbb67ae85 0x3c6ef372 0xa54ff53a 0x510e527f 0x9b05688c 0x1f83d9ab 0x5be0cd19)
   _m=(97 98 99 128 0 0 ...)                                       # one padded 64-byte block
@@ -213,7 +213,7 @@ shlibs.import array path str.trim     # a whole library, or one module
   names (`__data_map_ref`, not `_arr`), so a caller's variable cannot collide with them.
 - Library code outside the per-shell files (`*.bash`, `*.zsh`) must not test
   for a shell or use shell-only syntax. Put the difference in shlibs: a per-shell file
-  variant, or `shlibs.compat` for code written in bash style. Functions that `shlibs.compat`
+  variant, or `shell.compat` for code written in bash style. Functions that `shell.compat`
   code calls (`data.map.*`, `array.*`, `str.*`) must work under its zsh options too: use
   `setopt localoptions noksharrays` in zsh implementations that expand arrays.
 - Never `eval` caller-supplied text (keys, values). Pass data through variables.
@@ -271,7 +271,7 @@ shlibs.import array path str.trim     # a whole library, or one module
   `${x//pat/rep}`: put a pattern with `/` in a variable.
 - zsh `set -A name --foo bar` drops a first word that starts with `-` when `ksh_arrays` is on;
   assign with `name=(...)` instead.
-- Unquoted `$@` in a generated function (see lib/shlibs/map) splits arguments.
+- Unquoted `$@` in a generated function (see the deprecated `lib/deprecated/shlibs/map`) splits arguments.
 - zsh slows *every* function call with the number of variables in the shell (an empty function: 8
   us with a few hundred, 34 us with 10000 arrays; each `data.*` call from 36 to 154 us). A design
   with one global per item (a map or array per record) slows the whole script; lib/json keeps a

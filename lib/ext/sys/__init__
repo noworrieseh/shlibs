@@ -22,7 +22,7 @@
 # Each starts a process.  The lib files cache what they use (sys.arch, sys.nproc, sys.vendor) or use the
 # shell's own variables first ($EUID, $HOSTNAME, $OSTYPE).
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.sys._uname
 shlibs.import ext.sys.long_bit
@@ -33,4 +33,4 @@ shlibs.import ext.sys.cpus
 shlibs.import ext.sys.endian
 shlibs.aliases ext.sys
 
-shlibs.log "Done"
+log.debug "Done"

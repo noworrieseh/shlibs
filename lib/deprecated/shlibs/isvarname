@@ -3,4 +3,4 @@
 shlibs.import is.varname
 
 # Compatibility name: use is.varname.
-__shlibs_isvarname() { __str_notmatch "$__SHLIBS_VAR" "$@"; }
+__shlibs_isvarname() { is.varname "$@"; }

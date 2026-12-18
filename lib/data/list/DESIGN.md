@@ -95,5 +95,5 @@ status. `append`, `member`, `position` and `remove` scan with `data.array.get` a
 `test/unit/data/list/*.test.sh`, one file per function, all shells. They use
 `test/unit/data/array/_helpers.sh` for `contents` and cover the empty/absent list, destination
 replacement and aliasing with the source, text that needs quoting, bad names/indices, the `sh`
-default, and `shlibs.compat` where useful. Every file has a `test_perf`; the `sh` target runs
+default, and `shell.compat` where useful. Every file has a `test_perf`; the `sh` target runs
 `/bin/dash` against the default files and all of them pass.

@@ -14,7 +14,7 @@
 #   ext.text.lt A B                            status 0 when A sorts before B in byte order (str.lt)
 #   ext.text.tagsplit FILE                     FILE's text with each "<" starting a line (html.links)
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.text.groups
 shlibs.import ext.text.resub
@@ -24,4 +24,4 @@ shlibs.import ext.text.sort
 shlibs.import ext.text.lt
 shlibs.import ext.text.tagsplit
 
-shlibs.log "Done"
+log.debug "Done"

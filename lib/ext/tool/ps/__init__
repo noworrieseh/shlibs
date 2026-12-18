@@ -8,7 +8,7 @@
 #   ext.tool.ps.state
 #   ext.tool.ps.ppids
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.ps.avail
 shlibs.import ext.tool.ps.exists
@@ -16,4 +16,4 @@ shlibs.import ext.tool.ps.comm
 shlibs.import ext.tool.ps.state
 shlibs.import ext.tool.ps.ppids
 
-shlibs.log "Done"
+log.debug "Done"

@@ -5,9 +5,9 @@
 #   ext.tool.mv.avail          status 0 when mv is available
 #   ext.tool.mv.move
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.mv.avail
 shlibs.import ext.tool.mv.move
 
-shlibs.log "Done"
+log.debug "Done"

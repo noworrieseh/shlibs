@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # import: data.array
 # import: data.map
-# import: shlibs.compat
+# import: shell.compat
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
 test_appends_one_element() {
@@ -44,9 +44,9 @@ test_bad_name_is_rejected() {
     assert_rc 2 "data.array.append 'bad name' x"
 }
 
-test_works_under_shlibs_compat() {
+test_works_under_shell_compat() {
     f() { data.array.declare a p; data.array.append a q r; contents a; }
-    assert_out "p|q|r|" 'shlibs.compat f'
+    assert_out "p|q|r|" 'shell.compat f'
 }
 
 # a name that is not an array (a scalar, a map, nothing) is refused with status 2 and left alone, as in

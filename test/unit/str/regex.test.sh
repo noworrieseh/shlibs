@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 # import: str.regex
+# import: shell.compat
 
 test_prints_the_first_group() { assert_out "123" "str.regex abc123 '([0-9]+)'"; }
 test_no_match_fails() { assert_rc 1 "str.regex abc '([0-9]+)'"; }
@@ -27,9 +28,9 @@ test_bad_output_variable_name_is_rejected() {
     assert_rc 2 "str.regex abc '(b)' 'bad name'"
 }
 
-test_works_under_shlibs_compat() {
+test_works_under_shell_compat() {
     f() { str.regex "key=value" '=(.*)' r; echo "$r"; }
-    assert_out value 'shlibs.compat f'
+    assert_out value 'shell.compat f'
 }
 
 test_bad_regex_is_status_2() {

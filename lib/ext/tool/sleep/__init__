@@ -8,7 +8,7 @@
 #   ext.tool.sleep.sleep
 #   ext.tool.sleep.sleepbg
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.sleep.avail
 shlibs.import ext.tool.sleep.fraction
@@ -16,4 +16,4 @@ shlibs.import ext.tool.sleep.operand
 shlibs.import ext.tool.sleep.sleep
 shlibs.import ext.tool.sleep.sleepbg
 
-shlibs.log "Done"
+log.debug "Done"

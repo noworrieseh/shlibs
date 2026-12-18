@@ -5,7 +5,7 @@ shlibs.import data.array.isarray
 # fs.file.lines for bash 4+: see the default.  mapfile -t reads every line in one builtin (a last line
 # with no newline included) into the native array that data.array.* uses in bash.
 # Written for bash 4.3+: an older bash runs the portable default instead.
-if shlibs.bashbefore 4 3; then return 1; fi
+if shell.bashbefore 4 3; then return 1; fi
 
 __fs_file_lines() {
     data.array.isarray "$2" || return 2

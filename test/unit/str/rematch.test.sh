@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # import: str.rematch
 # import: data.array
-# import: shlibs.compat
+# import: shell.compat
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
 test_match_and_groups() { data.array.global M; str.rematch 'key=value' '([a-z]+)=([a-z]+)' M; assert_eq 0 $?; assert_eq "key=value|key|value|" "$(contents M)"; }
@@ -13,7 +13,7 @@ test_no_match_leaves_the_array_alone() { data.array.declare M keep; str.rematch 
 test_literal_parentheses_do_not_count_as_groups() { data.array.global M; str.rematch 'f(x)' 'f\((x)\)' M; assert_eq "f(x)|x|" "$(contents M)"; }
 test_bad_regex() { assert_rc 2 "str.rematch abc 'a(' M"; assert_rc 2 "str.rematch abc 'a(' M"; }
 test_bad_arguments() { assert_rc 2 "str.rematch abc b"; assert_rc 2 "str.rematch abc b 'bad name'"; }
-test_works_under_shlibs_compat() { data.array.global M; f() { str.rematch 'a=1' '(.)=(.)' M; data.array.get M 2 r; echo "$r"; }; assert_out 1 'shlibs.compat f'; }
+test_works_under_shell_compat() { data.array.global M; f() { str.rematch 'a=1' '(.)=(.)' M; data.array.get M 2 r; echo "$r"; }; assert_out 1 'shell.compat f'; }
 
 # ---- performance ------------------------------------------------------------
 

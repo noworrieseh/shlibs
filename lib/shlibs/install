@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 __shlibs_install() {
-    shlibs.log "Install $1"
+    log.debug "Install $1"
     local _pkg=$1
     local _pkgdir= _rest=$_pkg
     while :; do
@@ -16,13 +16,13 @@ __shlibs_install() {
     __shlibs_store_root
     _root=$__shlibs_store_p
     if [ ! -e "${_root}" ]; then
-        shlibs.log "Create library folder ${_root}"
+        log.debug "Create library folder ${_root}"
         mkdir -p "${_root}"
     fi
     __shlibs_store_path "${_pkgdir}"
     _dst=$__shlibs_store_p
     if [ -e "${_dst}" ]; then
-    #    shlibs.log "Library already exists: ${_pkg}"
+    #    log.debug "Library already exists: ${_pkg}"
         return 0
     fi
     # deprecated libraries live under lib/deprecated but keep their old import names
@@ -32,14 +32,14 @@ __shlibs_install() {
     fi
     if [ ! -e "${_dst}" ]; then
         while IFS=: read -r src || [ -n "$src" ]; do
-            shlibs.log "CHECK $src"
+            log.debug "CHECK $src"
             case "$src" in
                 http*)
                     wget --recursive --no-parent --no-host-directories \
                         --cut-dirs=0 -P "${_root}" \
                         ${src}/${_pkgdir}
                     if [ $? -eq 0 ]; then
-                        shlibs.log "Found library ${_pkg}: ${src}"
+                        log.debug "Found library ${_pkg}: ${src}"
                         return 0
                     fi
                     ;;
@@ -52,6 +52,6 @@ __shlibs_install() {
 $SHLIBS_SOURCES
 SHLIBS_INSTALL_EOF
     fi
-    shlibs.log "Library not found: ${_pkg}"
+    log.debug "Library not found: ${_pkg}"
     return 1
 }

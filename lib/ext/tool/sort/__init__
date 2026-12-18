@@ -5,9 +5,9 @@
 #   ext.tool.sort.avail          status 0 when sort is on PATH
 #   ext.tool.sort.sort
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.sort.avail
 shlibs.import ext.tool.sort.sort
 
-shlibs.log "Done"
+log.debug "Done"

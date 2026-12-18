@@ -6,7 +6,7 @@
 
 The primitives a TLS 1.3 client needs, on byte arrays (lib/data/bytes), from bashcurl's `bash_crypto.sh`.
 The `.bash` files are pure bash (no external tools) and run in every bash: bash 4.3+ uses their
-namerefs, and bash 3.2 to 4.2 the `eval`-copying versions of those functions in an `if shlibs.bashbefore
+namerefs, and bash 3.2 to 4.2 the `eval`-copying versions of those functions in an `if shell.bashbefore
 4 3` block at the end of each file ("One bash file per module" below). The `.zsh` files are pure zsh (see
 "zsh" below; `crypto.asn1`, `crypto.sig` and `crypto.x509` in zsh are their `.bash` files adapted as
 they are read, by the porter in util.zsh). Where a module has a `.bash` file, its extensionless default
@@ -102,7 +102,7 @@ the hash generators in `crypto._expr` (`lib/crypto/_expr`, below),
   bash's namerefs and integer arrays and runs hot loops (AES rounds, field multiplication) as single
   large arithmetic expressions. The `.bash` files keep that form and run in every bash: the functions
   that take arrays by name with `local -n` (and, in `sig/ecdsa` and `x509/_common`, every function
-  that differs, since they also use associative arrays) are defined again in an `if shlibs.bashbefore
+  that differs, since they also use associative arrays) are defined again in an `if shell.bashbefore
   4 3` block at the end of the file, copying arguments in and out with `eval` and working on native
   arrays; the tables, constants and expression generators are shared. The block's imports are in an
   `if` of their own just before it, because an alias only expands in code read after the import.

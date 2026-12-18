@@ -44,11 +44,11 @@ __crypto_hash_hmac_bytes() { # KEY MSG OUT
 # Everything else in this file is shared by every bash.
 # ---------------------------------------------------------------------------
 # (imported in a command of its own: an alias expands only in code read after it)
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 shlibs.import data.array.isarray
 shlibs.import crypto.hash.sha256.bytes crypto.hash._common
 fi
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 
 __crypto_hash_hmac_bytes() {
     data.array.isarray "$3" || return 2

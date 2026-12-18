@@ -5,9 +5,9 @@
 #   ext.tool.cp.avail          status 0 when cp is available
 #   ext.tool.cp.fscopy
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.cp.avail
 shlibs.import ext.tool.cp.fscopy
 
-shlibs.log "Done"
+log.debug "Done"

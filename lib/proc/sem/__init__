@@ -9,7 +9,7 @@
 #   proc.sem.reclaim PATH            give back the tokens of recorded holders that have ended
 #   proc.sem.drop FD [PATH]          (the owner) close it (and remove the FIFO and the records)
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import proc.sem.new
 shlibs.import proc.sem.wait
@@ -18,4 +18,4 @@ shlibs.import proc.sem.run
 shlibs.import proc.sem.reclaim
 shlibs.import proc.sem.drop
 
-shlibs.log "Done"
+log.debug "Done"

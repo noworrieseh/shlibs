@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 # import: data.list
-# import: shlibs.compat
+# import: shell.compat
 # import: data.array
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
@@ -49,10 +49,10 @@ test_bad_arguments() {
     assert_rc 2 "data.list.car L 'bad name'"
 }
 
-test_works_under_shlibs_compat() {
+test_works_under_shell_compat() {
     data.array.global L
     f() { data.list.list L x y; data.list.car L v; echo "$v"; }
-    assert_out x 'shlibs.compat f'
+    assert_out x 'shell.compat f'
 }
 
 # ---- performance ------------------------------------------------------------

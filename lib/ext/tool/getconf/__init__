@@ -6,11 +6,11 @@
 #   ext.tool.getconf.long_bit [OUTVAR]   the value of getconf LONG_BIT (see __aliases__)
 #   ext.tool.getconf.cpus [OUTVAR]       online CPUs
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.getconf.avail
 shlibs.import ext.tool.getconf._getconf
 shlibs.import ext.tool.getconf.cpus
 shlibs.aliases ext.tool.getconf
 
-shlibs.log "Done"
+log.debug "Done"

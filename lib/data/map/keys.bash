@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 # Written for bash 4.3+: an older bash runs the portable default instead.
-if shlibs.bashbefore 4 3; then return 1; fi
+if shell.bashbefore 4 3; then return 1; fi
 
 shlibs.import data.map.ismap data.array.fill
 __data_map_keys() {

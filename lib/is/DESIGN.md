@@ -77,7 +77,8 @@ variable (`__is_ipv6_side` in `is.ipv6`, `__is_uuid_canonical` in `is.uuid`). `_
   predicate cost as much as a few hundred calls.
 - **Variable names use a direct case check.** `is.varname` runs throughout the loader and library
   hot paths. It checks each argument without calling `str.notmatch` or evaluating a generated pattern,
-  keeping the check cheap and avoiding extra ksh93 emulated-local calls.
+  keeping the check cheap and avoiding extra ksh93 emulated-local calls. The old `shlibs.isvarname`
+  name lives in `lib/deprecated/shlibs/isvarname` and forwards here.
 - **Strict where ambiguity is possible.** IPv4 octets, ports and CIDR prefixes reject leading zeros
   (`010` is octal in bash arithmetic and ambiguous in addresses). IPv6 group leading zeros are fine.
   Base64 requires `=` padding; Base64url accepts the unpadded form, as RFC 4648 recommends for URLs.

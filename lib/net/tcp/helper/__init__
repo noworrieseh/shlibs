@@ -3,11 +3,11 @@
 # Connections through a helper program between two FIFOs (see DESIGN.md): net.tcp.helper.open, alive,
 # close, refused.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import net.tcp.helper.open
 shlibs.import net.tcp.helper.alive
 shlibs.import net.tcp.helper.close
 shlibs.import net.tcp.helper.refused
 
-shlibs.log "Done"
+log.debug "Done"

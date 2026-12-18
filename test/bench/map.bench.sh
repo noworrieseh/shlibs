@@ -29,7 +29,7 @@ BENCH_N=500     # calls per measurement
 
 bench_has_native() {
     case $SHLIBS_SHELL_INT in
-        bash) shlibs.bashbefore 4 0 && return 1; return 0 ;;
+        bash) shell.bashbefore 4 0 && return 1; return 0 ;;
         zsh) return 0 ;;
     esac
     return 1

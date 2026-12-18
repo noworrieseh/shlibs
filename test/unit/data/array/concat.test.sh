@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 # import: data.array
 # import: data.map
+# import: shell.compat
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
 setup() { data.array.declare A a b; data.array.declare B c 'd e'; }
@@ -24,7 +25,7 @@ test_bad_arguments() {
     assert_rc 2 "data.array.concat 'bad name' A"
     assert_rc 2 "data.array.concat C 'bad name'"
 }
-test_works_under_shlibs_compat() { data.array.global C; f() { data.array.clear C; data.array.concat C A B; data.array.get C 2 r; echo "$r"; }; assert_out c 'shlibs.compat f'; }
+test_works_under_shell_compat() { data.array.global C; f() { data.array.clear C; data.array.concat C A B; data.array.get C 2 r; echo "$r"; }; assert_out c 'shell.compat f'; }
 
 # a name that is not an array (a scalar, a map, nothing) is refused with status 2 and left alone, as in
 # every shell; data.map.* refuses a non-map the same way

@@ -70,7 +70,7 @@ call `env.with` itself. Status is COMMAND's.
 | `env.isssh` | `SSH_CONNECTION`, `SSH_CLIENT` or `SSH_TTY` set |
 
 Library code still should not branch on the shell with these or with the `shell.is*` functions: put the
-difference in a `.bash` / `.zsh` file or behind `shlibs.compat` (AGENTS.md). They are for scripts.
+difference in a `.bash` / `.zsh` file or behind `shell.compat` (AGENTS.md). They are for scripts.
 
 ## User
 

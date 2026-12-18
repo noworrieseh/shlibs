@@ -7,11 +7,11 @@
 #   proc.latch.wait FD             (the waiter) take one release, waiting for it if it has not come
 #   proc.latch.drop FD [PATH]      close it (and remove the FIFO)
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import proc.latch.hold
 shlibs.import proc.latch.release
 shlibs.import proc.latch.wait
 shlibs.import proc.latch.drop
 
-shlibs.log "Done"
+log.debug "Done"

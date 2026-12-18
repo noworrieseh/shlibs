@@ -4,7 +4,7 @@
 # The requests-style client is imported on its own: shlibs.import net.http.requests.  The curl-style
 # client net.http.client is deprecated (lib/deprecated/net/http/client): import it by name.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import net.http.url
 shlibs.import net.http.date
@@ -16,4 +16,4 @@ shlibs.import net.http.redirect
 shlibs.import net.http.proxy
 shlibs.import net.http.crawl
 
-shlibs.log "Done"
+log.debug "Done"

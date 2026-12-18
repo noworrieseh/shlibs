@@ -12,7 +12,7 @@
 #
 # Helpers (not public): __ext_tool_gnutls_args, __ext_tool_gnutls_add.  The shared client script is _client.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.gnutls.avail
 shlibs.import ext.tool.gnutls.exchange
@@ -20,4 +20,4 @@ shlibs.import ext.tool.gnutls.exchangebg
 shlibs.import ext.tool.gnutls.connect
 shlibs.import ext.tool.gnutls.watch
 
-shlibs.log "Done"
+log.debug "Done"

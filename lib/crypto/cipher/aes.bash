@@ -492,10 +492,10 @@ __crypto_cipher_aes() {
 # with eval.  crypto.aead.gcmseal calls __crypto_cipher_aes_expandw with the key's name, as above.
 # ---------------------------------------------------------------------------
 # (imported in a command of its own: an alias expands only in code read after it)
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 shlibs.import data.bytes.valid
 fi
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 
 __crypto_cipher_aes_expandw() { # KEY OUT   44 big-endian round-key words; status 2 for a bad KEY
   __crypto_cipher_aes_init

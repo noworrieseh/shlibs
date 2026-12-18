@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # import: data.array
 # import: data.map
-# import: shlibs.compat
+# import: shell.compat
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
 test_reverses_in_place() {
@@ -50,9 +50,9 @@ test_bad_name_is_rejected() {
     assert_rc 2 "data.array.reverse 'bad name'"
 }
 
-test_works_under_shlibs_compat() {
+test_works_under_shell_compat() {
     f() { data.array.declare a x y z; data.array.reverse a; contents a; }
-    assert_out "z|y|x|" 'shlibs.compat f'
+    assert_out "z|y|x|" 'shell.compat f'
 }
 
 # a name that is not an array (a scalar, a map, nothing) is refused with status 2 and left alone, as in

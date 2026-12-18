@@ -14,14 +14,14 @@
 # It sources the file here, in the caller, as `.` would (shlibs.source), and has its status.  Use it at the top of a
 # variant file, as the first line or after the shlibs.import lines the variant needs; a variant that
 # only wants the default for an old shell does not need it: `return 1` hands the module to the default
-# (see shlibs.bashbefore).
+# (see shell.bashbefore).
 #
 # VARIANT is a shell's suffix (letters and digits).  Status 1 when the module has no such file, 2 when
 # VARIANT is not a suffix or nothing is being loaded (shlibs.base belongs in a file that shlibs.import
 # sources).
 __shlibs_base() {
     [ -n "${__shlibs_load_stem-}" ] || {
-        shlibs.log "base: no module is being loaded"
+        log.debug "base: no module is being loaded"
         return 2
     }
     local __sb_f=$__shlibs_load_stem
@@ -31,9 +31,9 @@ __shlibs_base() {
         *) __sb_f=$__sb_f.$1 ;;
     esac
     [ -f "$__sb_f" ] || {
-        shlibs.log "base: no file for ${SHLIBS_MODULE-} ${1-default}"
+        log.debug "base: no file for ${SHLIBS_MODULE-} ${1-default}"
         return 1
     }
-    shlibs.log "BASE ${__sb_f}"
+    log.debug "BASE ${__sb_f}"
     __shlibs_source "$__sb_f"
 }

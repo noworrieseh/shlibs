@@ -5,10 +5,10 @@
 #   ext.tool.socat.connect [-c SECS] [-H] HOST PORT [OUTVAR]  the command that connects (see ext.tool.socat.connect)
 #   ext.tool.socat.forward HOST PORT PROXYHOST PROXYPORT PIDVAR PORTVAR  start a local relay (see ext.tcp)
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.socat.avail
 shlibs.import ext.tool.socat.connect
 shlibs.import ext.tool.socat.forward
 
-shlibs.log "Done"
+log.debug "Done"

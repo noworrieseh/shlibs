@@ -9,7 +9,7 @@
 #   ext.tool.procfs.state
 #   ext.tool.procfs.ppids
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.procfs.avail
 shlibs.import ext.tool.procfs.cpus
@@ -18,4 +18,4 @@ shlibs.import ext.tool.procfs.exists
 shlibs.import ext.tool.procfs.state
 shlibs.import ext.tool.procfs.ppids
 
-shlibs.log "Done"
+log.debug "Done"

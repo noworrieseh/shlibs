@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 # shell.isbash3   status 0 when the shell is bash older than 4.3 (no namerefs, no associative arrays
-# ...): the versions whose .bash files hand over to the portable default (shlibs.bashbefore 4 3).
+# ...): the versions whose .bash files hand over to the portable default (shell.bashbefore 4 3).
 # It is also true for /bin/sh on macOS, which is bash 3.2 in POSIX mode.
 # Reads BASH_VERSION, not the BASH_VERSINFO array, so the file is plain POSIX.
 __shell_isbash3() {

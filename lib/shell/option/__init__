@@ -4,7 +4,7 @@
 # Shell options (see DESIGN.md): shell.option.enable OPT... and shell.option.disable OPT... turn options
 # on or off and remember them, and shell.option.done puts the last group back.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import shell.option.enable
 shlibs.import shell.option.disable
@@ -12,4 +12,4 @@ shlibs.import shell.option.names
 shlibs.import shell.option.state
 shlibs.import shell.option.done
 
-shlibs.log "Done"
+log.debug "Done"

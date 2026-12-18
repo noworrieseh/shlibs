@@ -5,7 +5,7 @@
 # KEYVAR and VALVAR; status 0 got one, 1 no more (the cursor is dropped), 2 bad name or argument
 # count, no such cursor, or the map was undeclared (see next).
 # bash 4.3+: an older bash runs the portable default instead.
-if shlibs.bashbefore 4 3; then return 1; fi
+if shell.bashbefore 4 3; then return 1; fi
 
 # ITER="NAME POS COUNT" and the keys to visit are in the data.array ITER__keys (see iter.bash).
 # This is the hot function of a loop, so it reads the key list and the map through namerefs instead of

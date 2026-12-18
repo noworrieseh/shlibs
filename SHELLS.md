@@ -46,14 +46,14 @@ at the top of a script or module — a function body parsed before the import ca
 A module whose alias already exists is imported only once. Library directories have no alias of
 their own, so an `__init__` may be sourced more than once; it imports only the missing modules.
 `lib/shlibs/_aliases` tables (used by `lib/m`) are the other source of names. `shlibs.aliases` reads
-those tables in dash with the same POSIX code as the other shells; `shlibs.map` now generates
-`DEST "$@"` with a quoted expansion, so a mapped function keeps arguments containing spaces in
+those tables in dash with the same POSIX code as the other shells. The deprecated `shlibs.map` now
+generates `DEST "$@"` with a quoted expansion, so a mapped function keeps arguments containing spaces in
 every shell (it used to split them in bash and dash).
 
 ### What must stay in the default
 
 The extensionless file is the contract. It must not test for a shell or use syntax only one shell
-accepts. New syntax belongs in a per-shell file or in `shlibs.compat`. The one project-wide
+accepts. New syntax belongs in a per-shell file or in `shell.compat`. The one project-wide
 exception is `local`: bash, zsh, dash and busybox have it, ksh93 does not. Under `sh`, process
 substitution is unavailable even when the interpreter is bash POSIX mode, so read command output
 from a here-document instead.
@@ -114,7 +114,7 @@ zsh 5.9 has native arrays, associative arrays and `${(P)NAME}` indirection, but 
 from bash:
 
 - Arrays are 1-based unless `ksh_arrays` is set. Library `.zsh` files that expand arrays use
-  `setopt localoptions noksharrays`; `shlibs.compat` sets `ksh_arrays sh_word_split typeset_silent`
+  `setopt localoptions noksharrays`; `shell.compat` sets `ksh_arrays sh_word_split typeset_silent`
   locally so bash-style code runs unchanged.
 - Unquoted `$var` does not word-split. Field splitting needs `${(@ps:,:)s}` (see `str/split.zsh`).
 - `[[ -n $x ]]`, not `[[ $x ]]`; `${s:$i:1}`, not `${s:i:1}` with a variable whose name looks
@@ -457,9 +457,9 @@ children under the shell it claims to test.
 
 ### dash cannot name the caller
 
-dash has no `FUNCNAME` and no call stack, so the portable defaults of `lib/log` and `shlibs.log` do
-not know which function or library called them. `log.debug` and `shlibs.log` cannot name the caller,
-and the `SHLIBS_LOG` rules that apply to one function or one library (`lib=level`, `function=level`)
+dash has no `FUNCNAME` and no call stack, so the portable default of `lib/log` (and the deprecated
+`shlibs.log` that forwards to it) does not know which function or library called it. `log.debug` and
+`shlibs.log` cannot name the caller, and the `SHLIBS_LOG` rules that apply to one function or one library (`lib=level`, `function=level`)
 do not take effect in dash: only the global level does. Skipped under `sh`: `log._common
 test_rules_per_logger`, `log.debug test_caller_name`, `test_function_rule_beats_library_rule`,
 `test_library_rule`, `test_library_rule_covers_its_init`, `test_rule_can_silence_and_order_does_not_matter`,
@@ -522,8 +522,9 @@ Not dash issues, listed here so they are in one place; the tests mark them `xfai
 - `shlibs.import` returns 0 for a library that does not exist (`test_unknown_library_reports_failure`).
 - `shlibs.install` copies `outer/inner` to `lib/inner` instead of `lib/outer/inner`
   (`test_dotted_names_map_to_directories`).
-- `shlibs.register` is defined before `shlibs.hasmodule` is imported in `shlibs/__init__`, so the alias
-  it uses does not exist yet (`test_existing_name_is_refused`, `test_registers_a_new_name`).
+- `shlibs.register` used to be defined before `shlibs.hasmodule` was imported in `shlibs/__init__`, so
+  the alias it uses did not exist yet. It is deprecated now and imported explicitly, after
+  `shlibs.hasmodule`, so the old xfails are gone.
 
 ### The loader finds its library next to itself
 

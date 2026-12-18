@@ -18,7 +18,7 @@ shlibs.import shell.retvar
 # without a newline is still read.  In a standalone script made by `shlibs export` the library is not on
 # disk: the text of a module comes from the bundle (shlibs.text, shlibs.bundled).
 __docopt_read() {
-    shlibs.log "Arg $*"
+    log.debug "Arg $*"
     local __dor_mod=0
     if [ "${1-}" = -m ]; then
         __dor_mod=1

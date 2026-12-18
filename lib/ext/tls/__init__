@@ -18,7 +18,7 @@
 # -k does not check the certificate, -C names the CA file, -x connects through an HTTP proxy, -s is the file where a client
 # that cannot check the host name saves the session so that the caller can (it exists afterwards).
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tls.avail
 shlibs.import ext.tls.exchange
@@ -26,4 +26,4 @@ shlibs.import ext.tls.exchangebg
 shlibs.import ext.tls.connect
 shlibs.import ext.tls.watch
 
-shlibs.log "Done"
+log.debug "Done"

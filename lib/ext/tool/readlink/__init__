@@ -5,9 +5,9 @@
 #   ext.tool.readlink.avail          status 0 when readlink is available
 #   ext.tool.readlink.readlink
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.readlink.avail
 shlibs.import ext.tool.readlink.readlink
 
-shlibs.log "Done"
+log.debug "Done"

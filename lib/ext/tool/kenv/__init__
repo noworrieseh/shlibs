@@ -5,10 +5,10 @@
 #   ext.tool.kenv.avail                  status 0 when kenv is available
 #   ext.tool.kenv.FIELD [OUTVAR]         an SMBIOS fact (see __aliases__)
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.kenv.avail
 shlibs.import ext.tool.kenv._kenv
 shlibs.aliases ext.tool.kenv
 
-shlibs.log "Done"
+log.debug "Done"

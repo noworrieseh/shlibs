@@ -167,7 +167,7 @@ for `SYS_ARCHINFO`.
 - zsh: `typeset -g "name[$k]=v"` evaluates `$` and `$(...)` in the key and fails on `]`; the setter is
   `eval "name[\$2]=\$3"` with a validated name. With that, even `*`, `@` and `(i)x` are ordinary keys.
 - zsh: `keys`/`values` assign real arrays (`${(@kP)1}`); both must run under `noksharrays` or they return
-  the first value when `ksh_arrays` is set (as under `shlibs.compat`).
+  the first value when `ksh_arrays` is set (as under `shell.compat`).
 - bash 3: `data.array.get` on a missing key must clear OUTVAR, or callers that reuse a variable see a stale
   value (this broke docopt).
 
@@ -334,6 +334,6 @@ Figures from `test/run.sh -b map` on the owner's Mac (macOS, 50 keys, microsecon
 
 `keys` and `values` now fill a `data.array`, so their figures include one `data.array.fill` dispatch and
 the array writes. bash 3.2 has no native associative arrays: it runs the portable default and reports
-`n/a` for native (the benchmark gates native comparisons with `shlibs.bashbefore 4 0`). `delete + set`
+`n/a` for native (the benchmark gates native comparisons with `shell.bashbefore 4 0`). `delete + set`
 got slower: a new key now also stores its key variable and updates the bucket list, and both calls hash
 the key.

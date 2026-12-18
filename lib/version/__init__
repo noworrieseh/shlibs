@@ -25,7 +25,7 @@
 #
 # Status: 0 true or ok; 1 false, or nothing found; 2 not a version, a bad range or wrong arguments.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 for __version_init_i in isvalid issemver compare eq ne lt le gt ge atleast between satisfies \
         major minor patch prerelease build core parts parse normalize bump sort max min extract; do
@@ -33,4 +33,4 @@ for __version_init_i in isvalid issemver compare eq ne lt le gt ge atleast betwe
 done
 unset __version_init_i
 
-shlibs.log "Done"
+log.debug "Done"

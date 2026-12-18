@@ -5,7 +5,7 @@ shlibs.import is.digit
 # See capture.  bash: the original bash_net.sh loop, read -t with the time that is left (bash reports
 # a timeout as a status above 128).
 # Written for bash 4.3+: an older bash runs the portable default instead.
-if shlibs.bashbefore 4 3; then return 1; fi
+if shell.bashbefore 4 3; then return 1; fi
 
 shlibs.base
 

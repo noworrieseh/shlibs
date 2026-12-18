@@ -59,7 +59,7 @@ the caller-named locals are just array names to those functions. Native arrays r
   arithmetic command per field operation: the array-code check took 11 s for P-256 and 9 s for
   RSA-2048 before it, against the times below. A `data.array.*` call per limb would put a function
   call and an `eval` back in the hot loop.
-- the bash 3.2 to 4.2 functions (the `if shlibs.bashbefore 4 3` block at the end of each `.bash` file)
+- the bash 3.2 to 4.2 functions (the `if shell.bashbefore 4 3` block at the end of each `.bash` file)
   work on native arrays with `eval` copies and convert at the boundary
   (`crypto/util`'s `__crypto_na_in`/`out`), so they can accept a `data.bytes` proxy or a native array;
   their P-256 check is ~0.64 s here. Converting every byte access to `data.array.*` would add a call

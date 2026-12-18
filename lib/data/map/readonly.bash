@@ -8,7 +8,7 @@
 # checks, then typeset -gr on the marker and on the native associative array (-g: in zsh typeset -r
 # in a function would make a local).
 # Written for bash 4.3+: an older bash runs the portable default instead.
-if shlibs.bashbefore 4 3; then return 1; fi
+if shell.bashbefore 4 3; then return 1; fi
 
 shlibs.import data.map.ismap
 __data_map_readonly() {

@@ -5,9 +5,9 @@
 #   ext.tool.mkfifo.avail          status 0 when mkfifo is available
 #   ext.tool.mkfifo.mkfifo
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.mkfifo.avail
 shlibs.import ext.tool.mkfifo.mkfifo
 
-shlibs.log "Done"
+log.debug "Done"

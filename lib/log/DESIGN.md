@@ -9,7 +9,7 @@
 | `log.error MESSAGE...` | 1 | something failed; the caller gives up or reports it |
 | `log.warn MESSAGE...` | 2 | something is wrong but the caller carries on |
 | `log.info MESSAGE...` | 3 | progress a user may want to see |
-| `log.debug MESSAGE...` | 4 | what a library is doing; **`shlibs.log` is an alias of it** |
+| `log.debug MESSAGE...` | 4 | what a library is doing; the loader and every `__init__` call it directly, and the deprecated `shlibs.log` forwards to it |
 | `log.trace MESSAGE...` | 5 | finer than debug: per-iteration or per-byte detail |
 
 Each call makes one line, `[TIMESTAMP ]LEVEL caller: MESSAGE` (`WARN __net_tls_fetch: ...`), and writes it
@@ -198,7 +198,7 @@ the `local` in a function that runs a few times.
 | `error`, `warn`, `info`, `debug`, `trace` | all | step 1: the cache check and the `__log_max` `case`, then `__log_at LEVEL LABEL MESSAGE` |
 | `_common` | sh (and sourced by the others) | `__log_parse`, `__log_sync`, `__log_levelof`, `__log_lvl_find`, `__log_dispatch`, `__log_write`, `__log_decode`, `__log_find`, `__log_complain` (the configuration warnings), `__log_stamp` (through `time.stamp`), and defaults of `__log_at` (no caller) and `__log_lvl_for` (no cache). Parses once when sourced |
 | `_common.bash` | bash 3.2+ | sources `_common`, replaces `__log_at` (`FUNCNAME`/`BASH_SOURCE`) and `__log_lvl_for` (cache through `${!var}` and `printf -v`) |
-| `_common.zsh` | zsh | the same with `funcstack`, `${(P)var}` and `typeset -g`; `noksharrays` because `shlibs.compat` code may call it with `ksh_arrays` on |
+| `_common.zsh` | zsh | the same with `funcstack`, `${(P)var}` and `typeset -g`; `noksharrays` because `shell.compat` code may call it with `ksh_arrays` on |
 | `register` | all | `log.register` and the registry (`__log_typelist`, `__log_wr_<label>`), which `_common` reads; imports nothing |
 | `console`, `file`, `fd` | all | the built-in types: each imports `register`, defines its writer and registers it; `_common` imports all three |
 | `types` | all | `log.types` |
@@ -218,21 +218,24 @@ caller's.
 `__log_warn` is `log.warn`'s function, so the configuration warnings go through `__log_complain`, which
 always writes to stderr (a warning about a logger cannot go through the loggers).
 
-**Loading.** `shlibs.log` is `lib/shlibs/log`: `__shlibs_log() { log.debug "$@"; }`, which imports
-`log.debug`. Before the library exists, the `shlibs` script defines a minimal `__shlibs_log` of its own
-(a `DEBUG MESSAGE` line on stderr when `SHLIBS_DEBUG` is set and not 0) and lists it in
-`__shlibs_bootstrapped`; `shlibs/__init__` imports `shlibs.log` first thing, which replaces it. So the
-loader's first few lines (`Arg shlibs`, `Install shlibs`, `Entered`) are plain stderr lines that
-`SHLIBS_LOG` does not see, and everything from there on goes through the loggers.
+**Loading.** `log.debug` is `lib/log/debug`. Before the library exists, the `shlibs` script defines a
+minimal `__log_debug` of its own (a `DEBUG MESSAGE` line on stderr when `SHLIBS_DEBUG` is set and not
+0) and lists it in `__shlibs_bootstrapped`; `shlibs/__init__` imports `log.debug` first thing, which
+redefines `__log_debug` and drops it from the list. Functions the bootstrap sourced before that
+already call `__log_debug` by name, so they pick up the real body. The loader's first few lines
+(`Arg shlibs`, `Install shlibs`, `Entered`) are plain stderr lines that `SHLIBS_LOG` does not see, and
+everything from there on goes through the loggers.
 
 `lib/log` is loaded by ordinary imports from then on: `debug` (and each level) imports `_common`,
 `_common` imports the built-in types `console`, `file` and `fd` (so `SHLIBS_LOG` can name them from the
 first parse), and each type imports `register`, which keeps the registry and imports nothing. None of
-them needs another core module, which is what lets `shlibs.log` be imported before them.
+them needs another core module, which is what lets `log.debug` be imported before them.
 
-Since `shlibs.log` is a function that calls `log.debug`, it is one frame deeper than a direct
-`log.debug`: `__log_at` skips a `__shlibs_log` frame, so the caller named (and matched by rules) is the
-code that called `shlibs.log`. The wrapper costs one function call on the silent path.
+`lib/shlibs/log` is deprecated: `__shlibs_log() { log.debug "$@"; }` lives in
+`lib/deprecated/shlibs/log` and is made only by an explicit `shlibs.import shlibs.log`. That wrapper
+is one frame deeper than a direct `log.debug`, so `__log_at` skips a `__shlibs_log` frame and names
+the code that called the old name. Direct calls name their own caller. The deprecated wrapper costs
+one function call on the silent path; nothing in the library uses it.
 
 ## Performance
 
@@ -240,7 +243,7 @@ M-series Mac, bash 5.3 and zsh 5.9, from `test/run.sh -v log`:
 
 | call | bash | zsh |
 |---|---|---|
-| silent: no logger enables the level (every library's `shlibs.log`, normally), any number of loggers | 2-5 us | 5-7 us |
+| silent: no logger enables the level (every library's `log.debug`, normally), any number of loggers | 2-5 us | 5-7 us |
 | silent: a rule enables the level for another library | 45-50 us | 50-70 us (the test's caller is `(eval)`: uncached) |
 | printed to stderr | 80-110 us | 80-110 us |
 | printed to a file | about 100 us more (open and close) | |
@@ -249,7 +252,7 @@ M-series Mac, bash 5.3 and zsh 5.9, from `test/run.sh -v log`:
 
 A printed line costs about three times what it did with one built-in stderr logger (the logger loop,
 `eval`s for the per-logger variables, the write function); silent calls, which are nearly all of them,
-cost the same. Library hot paths do not log: today's `shlibs.log` calls are in the loader and the
+cost the same. Library hot paths do not log: today's `log.debug` calls are in the loader and the
 `__init__` files. Budgets: 50 us silent, 250 us for the rest of the level functions, 500 us for the
 functions that change `SHLIBS_LOG`, 2500 us for a parse.
 
@@ -260,7 +263,7 @@ functions that change `SHLIBS_LOG`, 2500 us for a parse.
 - `debug.test.sh`: the caller's name, a library rule (not leaking to other libraries or to script
   functions), a function rule beating its library's, a rule that silences, a library rule covering its
   `__init__`, sh using only the default, bad entries, extra spaces, a message with `-n`, `\n`, `\t` and
-  `%s` printed as is, unset variables under `set -u`, `shlibs.log` being `log.debug`. Stand-in functions
+  `%s` printed as is, unset variables under `set -u`, the deprecated `shlibs.log` forwarding to `log.debug`. Stand-in functions
   named `__data_array_zz_t` play library code.
 - `_common.test.sh`: loggers. A file logger's own levels, appending, `%20`/`%25` paths, an fd logger,
   one line to every logger, rules per logger, `@stderr`, `SHLIBS_DEBUG` affecting only stderr, the `log.timestamp` setting (on, empty, the same text to every logger, a `local`),
@@ -272,7 +275,8 @@ functions that change `SHLIBS_LOG`, 2500 us for a parse.
 - `loggers`, `target`, `config`, `add`, `remove`, `configure` `.test.sh`: each function, its statuses,
   `local SHLIBS_LOG` scoping a `log.add`, and that a bad call leaves `SHLIBS_LOG` alone.
 
-Every file has its `test_perf`. `test/unit/shlibs/log.test.sh` keeps checking `shlibs.log` itself.
+Every file has its `test_perf`. `test/unit/shlibs/log.test.sh` keeps checking the deprecated
+`shlibs.log` itself; it imports that name explicitly and runs with `-D`.
 The whole set runs under `sh` (dash) too; only the caller/rule tests that need `FUNCNAME`/`funcstack`
 are skipped there, as documented above.
 

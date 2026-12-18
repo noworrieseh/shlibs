@@ -185,11 +185,11 @@ __crypto_aead_gcmseal() {
 # Everything else in this file is shared by every bash.
 # ---------------------------------------------------------------------------
 # (imported in a command of its own: an alias expands only in code read after it)
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 shlibs.import data.array.isarray
 shlibs.import data.bytes.valid data.array.clear data.array.append
 fi
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 
 __crypto_aead_gcm_core() {
   [ -n "$__CRYPTO_AEAD_GCM_MUL" ] || __crypto_aead_gcm_init

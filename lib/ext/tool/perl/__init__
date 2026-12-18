@@ -15,7 +15,7 @@
 #   ext.tool.perl.endian [OUTVAR]                      little or big
 #   ext.tool.perl.case upper|lower LOCALE TEXT OUTVAR  TEXT in upper or lower case, UTF-8 letters included (ext.text.case)
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.perl.avail
 shlibs.import ext.tool.perl.now_micro
@@ -58,4 +58,4 @@ shlibs.import ext.tool.perl.readlink
 shlibs.import ext.tool.perl._stat
 shlibs.aliases ext.tool.perl
 
-shlibs.log "Done"
+log.debug "Done"

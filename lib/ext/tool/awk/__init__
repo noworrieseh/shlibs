@@ -5,11 +5,11 @@
 #   ext.tool.awk.avail          status 0 when awk is on PATH
 #   ext.tool.awk.match
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.awk.avail
 shlibs.import ext.tool.awk.match
 shlibs.import ext.tool.awk.lt
 shlibs.import ext.tool.awk.case
 
-shlibs.log "Done"
+log.debug "Done"

@@ -3,13 +3,6 @@
 # import: cmd.shlibs
 
 # Runs the real command line tool with the shell under test.
-test_list_shows_the_libraries() {
-    run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" list'
-    assert_eq 0 "$RC"
-    assert_contains "$OUT" "Library: data"
-    assert_contains "$OUT" "Library: fs"
-}
-
 test_unknown_command_is_a_usage_error() {
     run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" bogus-command'
     assert_ne 0 "$RC"
@@ -19,7 +12,7 @@ test_no_arguments_shows_the_usage() {
     run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs"'
     assert_eq 0 "$RC"
     assert_contains "$OUT" "Usage:"
-    assert_contains "$OUT" "shlibs list"
+    assert_contains "$OUT" "shlibs export"
     assert_empty "$ERR" "nothing on stderr"
 }
 
@@ -27,7 +20,7 @@ test_help_shows_the_usage() {
     run '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" --help'
     assert_eq 0 "$RC"
     assert_contains "$OUT" "Usage:"
-    assert_contains "$OUT" "shlibs list"
+    assert_contains "$OUT" "shlibs export"
 }
 
 # ---- -c: run script code ------------------------------------------------------
@@ -82,12 +75,12 @@ c
 
 test_a_link_with_another_name_runs_the_command_line() {
     link foo
-    run '"$TEST_SHELL_CMD" "$TEST_DIR/foo" list'
+    run '"$TEST_SHELL_CMD" "$TEST_DIR/foo" --help'
     assert_eq 0 "$RC"
-    assert_contains "$OUT" "Library: cmd"
+    assert_contains "$OUT" "shlibs export"
     link __init__
-    run '"$TEST_SHELL_CMD" "$TEST_DIR/__init__" list'
-    assert_contains "$OUT" "Library: cmd"
+    run '"$TEST_SHELL_CMD" "$TEST_DIR/__init__" --help'
+    assert_contains "$OUT" "shlibs export"
 }
 
 # ---- performance ------------------------------------------------------------
@@ -99,7 +92,7 @@ test_perf() {
         ksh) _budget=1250000 _n=3 ;;  # rewrites each file it reads (lib/shlibs/DESIGN.md, "ksh"): about 0.3 s
         *) _budget=250000 _n=3 ;;
     esac
-    assert_perf "$_budget" "$_n" '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" list' 'shlibs list as a command'
+    assert_perf "$_budget" "$_n" '"$TEST_SHELL_CMD" "$TEST_ROOT/shlibs" -c :' 'shlibs -c as a command'
 }
 
 # --- where the library is: next to the script, not at a fixed path (see __shlibs_locate in shlibs) ---

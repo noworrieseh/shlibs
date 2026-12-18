@@ -218,7 +218,7 @@ The `sed` versions treat S line by line (`^` and `$` match at each line), and S 
 - **zsh:** an unquoted `$2` in `${1##$2}` is not a glob; `${~2}` makes it one. `$match` is unset, not empty,
   when a regex has no groups, and `"${match[@]}"` then gives one empty word. Nested expansions inside
   double quotes are scalars unless flagged `@`. The zsh functions that expand arrays set
-  `localoptions noksharrays`, so they work under `shlibs.compat`.
+  `localoptions noksharrays`, so they work under `shell.compat`.
 - **Processes that remain in `sh`:** `lower`, `upper`, `capitalize`, `ieq` through `tr`, but only for
   text that is not ASCII; `lt`, `gt` through `expr`; `regex`, `rematch`, `resub` through `sed`; nothing
   else (`ord`, `chr`, `urlencode` and `urldecode` start no process in any shell). bash 3 runs the same

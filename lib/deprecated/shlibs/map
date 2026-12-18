@@ -4,9 +4,9 @@
 __shlibs_map() {
     local fn=$1
     local destfn=$2
-    shlibs.log "Mapping $fn to $destfn"
+    log.debug "Mapping $fn to $destfn"
     case $destfn in
-        *unknown*) eval "${fn}() { shlibs.log 'Unknown function' ; }" ;;
+        *unknown*) eval "${fn}() { log.debug 'Unknown function' ; }" ;;
         # Quote "$@" in the generated function: an unquoted expansion splits arguments with spaces
         # in bash and dash (zsh does not split), so the mapped function did not pass them through.
         *) eval "${fn}() { ${destfn} \"\$@\" ; }" ;;

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # import: data.array
 # import: data.map
-# import: shlibs.compat
+# import: shell.compat
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
 test_sorts_in_byte_order() {
@@ -70,9 +70,9 @@ test_bad_array_name_is_rejected() {
     assert_rc 2 "data.array.sort 1abc"
 }
 
-test_works_under_shlibs_compat() {
+test_works_under_shell_compat() {
     f() { data.array.declare k c a b '<x>'; data.array.sort k; contents k; }
-    assert_out "<x>|a|b|c|" 'shlibs.compat f'
+    assert_out "<x>|a|b|c|" 'shell.compat f'
 }
 
 test_sorts_every_element_of_a_longer_list() {

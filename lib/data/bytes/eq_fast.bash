@@ -4,7 +4,7 @@
 # See eq_fast.  bash 4.3+: namerefs to the two arrays, no copy; bash 3.2: copies made with one
 # eval.  Then one arithmetic command per byte, every byte looked at.
 
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
     __data_bytes_eq_fast() {
         local -a __dbef_a __dbef_b
         eval "__dbef_a=(\"\${$1[@]}\") __dbef_b=(\"\${$2[@]}\")"

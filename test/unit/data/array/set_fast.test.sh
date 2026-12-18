@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 # import: data.array
-# import: shlibs.compat
+# import: shell.compat
 . "$TEST_ROOT/test/unit/data/array/_helpers.sh"
 
 test_sets_and_appends() {
@@ -15,9 +15,9 @@ l|$(touch z)|' "$(contents a)"
     assert_no_file z
 }
 
-test_works_under_shlibs_compat() {
+test_works_under_shell_compat() {
     f() { data.array.declare a p q; data.array.set_fast a 1 Q; data.array.set_fast a 2 R; data.array.join a , v; echo "$v"; }
-    assert_out "p,Q,R" 'shlibs.compat f'
+    assert_out "p,Q,R" 'shell.compat f'
 }
 
 test_perf() {

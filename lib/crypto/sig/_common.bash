@@ -489,10 +489,10 @@ __crypto_sig_rsa_public_op() { # N E SIGNATURE_BYTES OUT_BYTES
 # Everything else in this file is shared by every bash.
 # ---------------------------------------------------------------------------
 # (imported in a command of its own: an alias expands only in code read after it)
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 shlibs.import crypto.util
 fi
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 
 __crypto_sig_bn_compare() { # A B OUT
   eval "local -a _bc_a=(\"\${$1[@]}\")"

@@ -10,10 +10,10 @@
 #
 # connect only builds a command and starts nothing.  forward starts a process whose pid the caller owns.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tcp.avail
 shlibs.import ext.tcp.connect
 shlibs.import ext.tcp.forward
 
-shlibs.log "Done"
+log.debug "Done"

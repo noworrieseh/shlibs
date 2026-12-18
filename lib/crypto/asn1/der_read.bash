@@ -32,10 +32,10 @@ __crypto_asn1_der_read() { # ARRAY POS TAG OFF LEN NEXT
 # Everything else in this file is shared by every bash.
 # ---------------------------------------------------------------------------
 # (imported in a command of its own: an alias expands only in code read after it)
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 shlibs.import crypto.util
 fi
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 
 # crypto.asn1.der_read ARRAY POS TAGVAR OFFVAR LENVAR NEXTVAR   read the DER element (tag, length,
 # contents) that starts at offset POS of the byte array ARRAY: its tag byte in TAGVAR, the offset of

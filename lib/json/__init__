@@ -30,11 +30,11 @@
 # Paths: .  .key  .a.b  [0]  [-1]  ["any key"]  .list[2].name  and [] (append, json.set only).
 # Status: 0 ok; 1 the path (or file) is not there; 2 bad arguments, path or JSON.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 for __json_init_i in new parse read dump write get value set delete has type keys length copy isdoc lasterror free; do
     shlibs.import json.${__json_init_i}
 done
 unset __json_init_i
 
-shlibs.log "Done"
+log.debug "Done"

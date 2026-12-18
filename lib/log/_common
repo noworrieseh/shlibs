@@ -4,7 +4,7 @@
 # lib/log/_common: what every log.* level shares (see DESIGN.md).  No public functions.
 #
 # The .bash and .zsh files source it and replace __log_at and __log_lvl_for.  It is imported by
-# lib/shlibs/log, first thing in shlibs/__init__, before the other core modules: it uses none of them.
+# log.debug, first thing in shlibs/__init__, before the other core modules: it uses none of them.
 #
 # Logger types (log.console, log.file, log.fd, and later others) register a writer function under a
 # label with log.register: __log_wr_<label> is the function, __log_typelist the labels.  A logger's target

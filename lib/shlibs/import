@@ -5,13 +5,13 @@
 #shlibs.import str.startswith
 
 __shlibs_import_register() {
-    shlibs.log "Arg $*"
+    log.debug "Arg $*"
     local FILE=$1
     local LIBN=$2
     local FN=$3
-    shlibs.log "REGISTER check ${LIBN}"
+    log.debug "REGISTER check ${LIBN}"
 
-    shlibs.log "SOURCE ${FILE}"
+    log.debug "SOURCE ${FILE}"
     # SHLIBS_ALIAS belongs to the file being sourced: keep an outer import's value (a file may
     # set it and then import something) and put it back afterwards, so that a module this file
     # imports cannot leave its own SHLIBS_ALIAS (data.map.local's `local -A`) for this one
@@ -49,22 +49,22 @@ __shlibs_import_register() {
         unset SHLIBS_ALIAS
     fi
 
-    shlibs.log "CREATE ${LIBN}=${FN}"
+    log.debug "CREATE ${LIBN}=${FN}"
 
     #if [[ "$FN" != "__"* ]]; then
-    #    shlibs.log "Make ALIAS ${LIBN}=${FN}"
+    #    log.debug "Make ALIAS ${LIBN}=${FN}"
         alias "${LIBN}"="${FN}"
         return
     #fi
 
     #body=$(declare -f ${FN} | tail -n +2)
-    #shlibs.log "Make FUNCTION ${LIBN}"
+    #log.debug "Make FUNCTION ${LIBN}"
     #eval "${LIBN}() ${body}"
 
 }
 
 __shlibs_import() {
-    shlibs.log "Arg $*"
+    log.debug "Arg $*"
     local __sib_pre __sib_post __sib_chars __sib_rest __sib_mod __sib_file __sib_stem __sib_al
 	while [ $# -gt 0 ]; do
 	    #echo "LIB=$LIB"
@@ -85,14 +85,14 @@ __shlibs_import() {
 		if [ "$__sib_al" = 1 ]; then
 		    case $__shlibs_bootstrapped in
 		        *" ${LIB} "*)
-		            shlibs.log "Replacing bootstrapped ${LIB}"
+		            log.debug "Replacing bootstrapped ${LIB}"
 		            # POSIX: remove the one " ${LIB} " entry, without the bash / pattern form
 		            __sib_pre=${__shlibs_bootstrapped%%" ${LIB} "*}
 		            __sib_post=${__shlibs_bootstrapped#*" ${LIB} "}
 		            __shlibs_bootstrapped="$__sib_pre $__sib_post"
 		            ;;
 		        *)
-		            shlibs.log "Already imported: ${LIB}"
+		            log.debug "Already imported: ${LIB}"
 		            shift
 		            continue
 		            ;;
@@ -130,11 +130,11 @@ __shlibs_import() {
 		    fi
 		fi
 		#if shlibs.hasmodule $LIB; then
-		#    shlibs.log "Already imported $LIB"
+		#    log.debug "Already imported $LIB"
 		#	shift
 		#    continue
 		#else
-		#    shlibs.log "Not imported yet $LIB"
+		#    log.debug "Not imported yet $LIB"
 		#fi
 		#echo "LIBPATH=$LIBPATH"
         if [ -e "${LIBPATH}" ] && [ -d "${LIBPATH}" ]; then
@@ -146,14 +146,14 @@ __shlibs_import() {
 			    __shlibs_source "${LIBPATH}/__init__"
 			    SHLIBS_MODULE=$__sib_mod SHLIBS_MODULE_FILE=$__sib_file __shlibs_load_stem=$__sib_stem
 			else
-			    shlibs.log "Missing __init__: ${LIBPATH}"
+			    log.debug "Missing __init__: ${LIBPATH}"
 			fi
 			shift
 			continue
 		fi
 	    if [ -e "${LIBPATH}.${SHLIBS_SHELL_INT}" ]; then
 		    LIBSHELL="${LIBPATH}.${SHLIBS_SHELL_INT}"
-		    shlibs.log "Found shell specific impl: ${LIBSHELL}"
+		    log.debug "Found shell specific impl: ${LIBSHELL}"
 			if __shlibs_import_register "${LIBSHELL}" "${LIB}" "__${LIBFN}"; then
 			    shift
 				continue
@@ -166,13 +166,13 @@ __shlibs_import() {
                 shift
                 continue
             fi
-            shlibs.log "Unknown library: $LIB"
+            log.debug "Unknown library: $LIB"
             shift
             continue
 		fi
 
 		if ! __shlibs_import_register "${LIBPATH}" "${LIB}" "__${LIBFN}"; then
-            shlibs.log "Import failed ${LIBPATH}"
+            log.debug "Import failed ${LIBPATH}"
         fi
 		shift
 

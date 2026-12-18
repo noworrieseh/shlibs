@@ -23,7 +23,7 @@
 #
 # Each starts a process.  The lib files use the shell's own tests ([ -e ]) and, in zsh, zstat first.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.fs.remove
 shlibs.import ext.fs.move
@@ -40,4 +40,4 @@ shlibs.import ext.fs.file_info
 shlibs.import ext.fs.paths
 shlibs.aliases ext.fs
 
-shlibs.log "Done"
+log.debug "Done"

@@ -1,6 +1,11 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-# import: shlibs.log
+# import: log.debug
+
+test_shlibs_log_is_not_imported_by_the_core() {
+    assert_fails 'shlibs.hasmodule shlibs.log'
+    assert_ok 'shlibs.hasmodule log.debug'
+}
 
 test_import_makes_the_module_available() {
     assert_rc 1 'shlibs.hasmodule sys.os'

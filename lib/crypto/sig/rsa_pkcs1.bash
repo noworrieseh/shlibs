@@ -52,10 +52,10 @@ __crypto_sig_rsa_pkcs1() { # N E SIGNATURE DIGEST
 # Everything else in this file is shared by every bash.
 # ---------------------------------------------------------------------------
 # (imported in a command of its own: an alias expands only in code read after it)
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 shlibs.import crypto.util crypto.sig._common
 fi
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 
 # __crypto_sig_rsa_key N_BYTES OUT_LIMBS   the modulus as 26-bit limbs, leading zero bytes dropped;
 # status 1 for a modulus of fewer than 64 bytes (512 bits) or more than 2048 bytes

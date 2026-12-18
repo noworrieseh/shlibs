@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import sys.os
 shlibs.import sys.arch      # loads sys.arch.info and the convenience readers
@@ -10,4 +10,4 @@ shlibs.import sys.hostname
 shlibs.import sys.vendor
 shlibs.import sys.distro
 
-shlibs.log "Done"
+log.debug "Done"

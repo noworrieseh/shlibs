@@ -44,7 +44,7 @@
 #   time.parse_duration STRING [OUTVAR]     parse "1h30m" or "PT1H30M"
 #   time.rel EPOCH [OUTVAR]                 "3 hours ago", "in 2 days" or "now"
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 for __time_init_i in now seconds now_ms now_ns monotonic sleep date stamp \
         format formatutc parse parseutc iso8601 parseiso tzoffset tzname isdst \
@@ -55,4 +55,4 @@ for __time_init_i in now seconds now_ms now_ns monotonic sleep date stamp \
 done
 unset __time_init_i
 
-shlibs.log "Done"
+log.debug "Done"

@@ -6,10 +6,10 @@
 #   ext.tool.tr.case
 #   ext.tool.tr.tagsplit
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.tr.avail
 shlibs.import ext.tool.tr.case
 shlibs.import ext.tool.tr.tagsplit
 
-shlibs.log "Done"
+log.debug "Done"

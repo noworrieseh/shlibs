@@ -13,7 +13,7 @@
 # waits, as in the portable default, and that shell does not try again (__time_sleep_fd is `-`).  Nothing is redirected
 # on the common path: `2>/dev/null` would open /dev/null on every call.
 # An older bash runs the portable default (fractional `read -t` is 4.0, `exec {var}<>` 4.1).
-if shlibs.bashbefore 4 1; then return 1; fi
+if shell.bashbefore 4 1; then return 1; fi
 shlibs.import io.fd.open ext.fs.mkfifo ext.fs.remove ext.proc.sleep is.udecimal
 
 # the descriptor: empty before the first sleep, `-` where none can be opened

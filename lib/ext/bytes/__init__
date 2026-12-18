@@ -14,11 +14,11 @@
 # Each starts a process (3 to 5 ms; 40 ms when only python3 can answer).  Where the shell can read bytes
 # itself (read -n in bash, read -k in zsh) the lib files do that and call these only for the rest.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.bytes.dump
 shlibs.import ext.bytes.read
 shlibs.import ext.bytes.copy
 shlibs.import ext.bytes.random
 
-shlibs.log "Done"
+log.debug "Done"

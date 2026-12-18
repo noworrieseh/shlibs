@@ -11,8 +11,8 @@ shlibs.base
 # SHLIBS_MODULE_FILE (relative to the library), and matches rules as the library's own name
 # (net/tls/__init__ is __net_tls, so net.tls=debug covers it); any other file is shown as the shell
 # reports it, without rules.
-# shlibs.log is a function that calls log.debug (lib/shlibs/log): its frame is skipped, so the caller
-# is the code that called shlibs.log.
+# The deprecated shlibs.log is a function that calls log.debug: its frame is skipped, so the caller
+# named is the code that called shlibs.log, not the wrapper.
 __log_at() {
     local __log_d=2 __log_who __log_key
     [ "${FUNCNAME[2]-}" != __shlibs_log ] || __log_d=3

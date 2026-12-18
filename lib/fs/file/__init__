@@ -4,7 +4,7 @@
 # Script-level file operations (see DESIGN.md).  Commands such as head, tail, grep and stat are in
 # lib/cmd; path strings in lib/fs/path; binary content in `data.bytes`.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import fs.file.read
 shlibs.import fs.file.copyout
@@ -35,4 +35,4 @@ shlibs.import fs.file.setmtime
 shlibs.import fs.file.mode
 shlibs.import fs.file.touch
 
-shlibs.log "Done"
+log.debug "Done"

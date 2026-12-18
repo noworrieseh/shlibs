@@ -10,9 +10,9 @@ shlibs.base
 # file the loader is sourcing is shown as SHLIBS_MODULE_FILE, relative to the library, and matched as
 # the library's own name: net/tls/__init__ is __net_tls; any other file has no rules), or nothing at a
 # script's top level.
-# shlibs.log is a function that calls log.debug (lib/shlibs/log): its frame is skipped, so the caller
-# is the code that called shlibs.log.
-# noksharrays: shlibs.compat code may call this with ksh_arrays on, which would shift the index.
+# The deprecated shlibs.log is a function that calls log.debug: its frame is skipped, so the caller
+# named is the code that called shlibs.log, not the wrapper.
+# noksharrays: shell.compat code may call this with ksh_arrays on, which would shift the index.
 __log_at() {
     setopt localoptions noksharrays
     local __log_who=${funcstack[3]-} __log_key

@@ -4,7 +4,7 @@
 # Callers in lib use a topic library (ext.time, ext.tcp, ext.fs, ...) rather than a tool library; see
 # lib/ext/tool/DESIGN.md.  Importing the whole namespace loads every tool's functions.
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.awk
 shlibs.import ext.tool.bsdstat
@@ -50,4 +50,4 @@ shlibs.import ext.tool.touch
 shlibs.import ext.tool.tr
 shlibs.import ext.tool.uname
 
-shlibs.log "Done"
+log.debug "Done"

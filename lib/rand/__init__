@@ -1,9 +1,9 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import rand.rand
 shlibs.import rand.random     # imports rand.rand itself too
 
-shlibs.log "Done"
+log.debug "Done"

@@ -203,7 +203,7 @@ the argument's name.
 ## Shell neutrality
 
 `parse` is one file for every shell, written in the POSIX sh that dash accepts, plus `local`. It does
-not test for a shell. What differs between shells comes from shlibs: `shlibs.compat` (bash-style word
+not test for a shell. What differs between shells comes from shlibs: `shell.compat` (bash-style word
 splitting and silent repeated `local`), `data.array.*` for every indexed array, `data.map.*` for every
 associative array, and `str.*` for the string operations that bash and zsh do faster natively:
 

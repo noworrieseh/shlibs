@@ -4,7 +4,7 @@
 # Colon-separated directory lists held in a variable: PATH, MANPATH, FPATH, LD_LIBRARY_PATH ...
 # (see DESIGN.md).
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import fs.pathlist.remove   # first: prepend and append call it
 shlibs.import fs.pathlist.prepend
@@ -12,4 +12,4 @@ shlibs.import fs.pathlist.append
 shlibs.import fs.pathlist.contains
 shlibs.import fs.pathlist.dedupe
 
-shlibs.log "Done"
+log.debug "Done"

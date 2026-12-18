@@ -1,17 +1,17 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-# shlibs.bashbefore MAJOR [MINOR]   status 0 when the shell is bash older than MAJOR.MINOR (MINOR
+# shell.bashbefore MAJOR [MINOR]   status 0 when the shell is bash older than MAJOR.MINOR (MINOR
 # defaults to 0), 1 otherwise (a newer bash, or not bash at all).  A .bash file whose code needs a
 # newer bash starts with a guard that hands an older one the portable default:
 #
-#   if shlibs.bashbefore 4 3; then return 1; fi
+#   if shell.bashbefore 4 3; then return 1; fi
 #
 # shlibs.import falls back to the default file when the shell's file returns 1.  The guard runs once,
 # when the file is sourced, so no call pays for it.  zsh files that start from a .bash file
 # (shlibs.base bash) pass through the guard (zsh is not bash).
 # Reads BASH_VERSION, not the BASH_VERSINFO array, so the file is plain POSIX.
-__shlibs_bashbefore() {
+__shell_bashbefore() {
     [ -n "${BASH_VERSION:-}" ] || return 1
     local __sbb_maj=${BASH_VERSION%%.*} __sbb_min=${BASH_VERSION#*.}
     __sbb_min=${__sbb_min%%.*}

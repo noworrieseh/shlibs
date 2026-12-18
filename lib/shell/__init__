@@ -5,8 +5,10 @@
 # shell.isinteractive, shell.islogin), which shell started this process (shell.parent), and shell features
 # this code changes and must put back (shell.option, see lib/shell/option/DESIGN.md).
 
-shlibs.log "Entered"
+log.debug "Entered"
 
+shlibs.import shell.bashbefore
+shlibs.import shell.compat
 shlibs.import shell.parent
 shlibs.import shell.name
 shlibs.import shell.version
@@ -20,4 +22,4 @@ shlibs.import shell.islogin
 shlibs.import shell.option
 shlibs.import shell.retvar
 
-shlibs.log "Done"
+log.debug "Done"

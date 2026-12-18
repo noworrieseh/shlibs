@@ -6,10 +6,10 @@
 #   ext.tool.uname.avail                  status 0 when uname is available
 #   ext.tool.uname.FIELD [OUTVAR]         a uname fact (see __aliases__)
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.tool.uname.avail
 shlibs.import ext.tool.uname._uname
 shlibs.aliases ext.tool.uname
 
-shlibs.log "Done"
+log.debug "Done"

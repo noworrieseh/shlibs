@@ -31,10 +31,10 @@ __crypto_asn1_oid_text() { # ARRAY OFF LEN OUT
 # Everything else in this file is shared by every bash.
 # ---------------------------------------------------------------------------
 # (imported in a command of its own: an alias expands only in code read after it)
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 shlibs.import crypto.util
 fi
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
 
 # crypto.asn1.oid_text ARRAY OFF LEN OUTVAR   the contents of a DER OBJECT IDENTIFIER (LEN bytes at
 # offset OFF of the byte array ARRAY, as crypto.asn1.der_read gives them) in dotted form, such as

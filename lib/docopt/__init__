@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-shlibs.log "docopt/__init__" "Entered"
+log.debug "docopt/__init__" "Entered"
 
 shlibs.import docopt.read
 shlibs.import docopt.parse
@@ -12,6 +12,6 @@ shlibs.import docopt.iter
 shlibs.import docopt.next
 shlibs.import docopt.usage
 
-shlibs.log "docopt/__init__" "Done"
+log.debug "docopt/__init__" "Done"
 
 __DOCOPT_INIT=1

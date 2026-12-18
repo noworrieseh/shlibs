@@ -8,7 +8,7 @@
 # negative number): a call with any argument that starts with ' or " goes to the shell-code
 # formatter in the default file, which reads 'c from its byte table.  An empty FORMAT leaves the
 # variable as it was in bash 3.2, so it is emptied here.
-if shlibs.bashbefore 4 3; then
+if shell.bashbefore 4 3; then
     shlibs.base
     SHLIBS_ALIAS=__shlibs_printf
     __shlibs_printf() {

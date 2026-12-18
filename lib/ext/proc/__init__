@@ -21,7 +21,7 @@
 # `kill` and `wait` are shell built-ins and stay in the lib files.  lib/proc is the layer above: it starts, waits for and stops
 # a script's own processes, and asks these functions only what needs a tool (a process's state, its children).
 
-shlibs.log "Entered"
+log.debug "Entered"
 
 shlibs.import ext.proc.sleep
 shlibs.import ext.proc.sleepbg
@@ -32,4 +32,4 @@ shlibs.import ext.proc.children
 shlibs.import ext.proc.watchdog
 shlibs.import ext.proc.supervise
 
-shlibs.log "Done"
+log.debug "Done"
