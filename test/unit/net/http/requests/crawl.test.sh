@@ -101,7 +101,7 @@ test_tls_bad_certificate() {
 test_perf() {
     need && return 0
     case $TEST_SHELL in
-        sh) _budget=5000000 ;;
+        dash) _budget=5000000 ;;
         bash3) _budget=2500000 ;;
         *) _budget=1000000 ;;
     esac

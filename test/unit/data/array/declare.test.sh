@@ -76,7 +76,7 @@ test_bad_name_is_rejected() {
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=250 ;;   # portable default: about 55 us on macOS
+        dash) _budget=250 ;;   # portable default: about 55 us on macOS
         *) _budget=50 ;;
     esac
     # a fresh name each call: declaring a name twice fails

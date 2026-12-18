@@ -107,7 +107,7 @@ test_outvar_may_be_any_name() { shlibs.printf __shlibs_pf_out '%s' ok; assert_eq
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=2500 ;;   # the shell-code formatter: about 440 us for three conversions
+        dash) _budget=2500 ;;   # the shell-code formatter: about 440 us for three conversions
         *) _budget=250 ;;     # printf -v: about 30 us
     esac
     assert_perf "$_budget" 500 "shlibs.printf v '%s=%05d|%x' key 42 255"

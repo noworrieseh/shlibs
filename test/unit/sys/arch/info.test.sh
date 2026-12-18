@@ -214,7 +214,7 @@ test_perf() {
 test_perf_key() {
     sys.arch.info
     case $TEST_SHELL in
-        bash3|sh) _budget=300 ;;   # emulated data.map.get (lib/data/map)
+        bash3|dash) _budget=300 ;;   # emulated data.map.get (lib/data/map)
         *)        _budget=100 ;;
     esac
     assert_perf "$_budget" 50 'sys.arch.info bits _v' 'sys.arch.info KEY OUTVAR'
@@ -223,7 +223,7 @@ test_perf_key() {
 test_perf_copy() {
     sys.arch.info
     case $TEST_SHELL in
-        bash3|sh) _budget=2000 ;;  # emulated maps: declare, 3 gets, 3 sets, undeclare
+        bash3|dash) _budget=2000 ;;  # emulated maps: declare, 3 gets, 3 sets, undeclare
         *)        _budget=400 ;;
     esac
     assert_perf "$_budget" 20 'sys.arch.info map info; data.map.undeclare info' 'sys.arch.info map MAPVAR + data.map.undeclare'

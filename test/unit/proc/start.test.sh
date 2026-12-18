@@ -60,7 +60,7 @@ test_no_descriptor_above_2_reaches_it() {
 }
 
 test_a_function_that_exits_runs_no_zshexit_hooks() {
-    skip_on "bash bash3 sh ksh" "zshexit hooks are zsh's" && return 0
+    skip_on "bash bash3 dash ksh" "zshexit hooks are zsh's" && return 0
     eval '_hook() { : >"$TEST_DIR/hook-ran"; }; zshexit_functions+=(_hook)'
     _g() { exit 3; }
     proc.start h _g

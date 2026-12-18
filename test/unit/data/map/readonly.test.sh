@@ -85,7 +85,7 @@ test_empty_map() {
 # A fresh map each call: readonly cannot be undone.
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=500 ;;   # emulated: readonly on each item variable
+        bash3|dash) _budget=500 ;;   # emulated: readonly on each item variable
         *)        _budget=2000 ;;  # native: one typeset -p in a command substitution (a fork)
     esac
     _i=0

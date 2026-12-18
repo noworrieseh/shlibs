@@ -33,6 +33,6 @@ test_bad() { assert_rc 2 'net.http.cookie.store nomap h / x'; }
 
 test_perf() {
     data.map.global J
-    case $TEST_SHELL in sh) _budget=60000 ;; bash3) _budget=25000 ;; *) _budget=8000 ;; esac
+    case $TEST_SHELL in dash) _budget=60000 ;; bash3) _budget=25000 ;; *) _budget=8000 ;; esac
     assert_perf "$_budget" 10 "net.http.cookie.store J h / 'Set-Cookie: a=1; Path=/'" 'one cookie'
 }

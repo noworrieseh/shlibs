@@ -25,7 +25,7 @@ test_missing_arguments() {
 
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=100000 ;;  # two portable format calls run perl
+        bash3|dash) _budget=100000 ;;  # two portable format calls run perl
         *) _budget=2500 ;;
     esac
     assert_perf "$_budget" 20 'time.same_day 1700000000 1699920000'

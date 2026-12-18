@@ -24,7 +24,7 @@ __shlibs_remove() {
         __shlibs_store_local "$__sr_rel"
         __ext_fs_remove -r "$__shlibs_store_p" || return 3
     else
-        for __sr_s in '' .sh .bash .zsh; do
+        for __sr_s in '' .dash .bash .zsh; do
             __shlibs_store_local "$__sr_rel$__sr_s"
             [ -e "$__shlibs_store_p" ] || continue
             __ext_fs_remove "$__shlibs_store_p" || return 3

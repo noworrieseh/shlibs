@@ -58,7 +58,7 @@ test_huge_and_zero_padded_positions() {
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=1000 ;;     # one eval per element: about 320 us
+        dash) _budget=1000 ;;     # one eval per element: about 320 us
         bash3) _budget=200 ;;   # about 136 us
         *) _budget=150 ;;       # about 93 us in bash, 74 us in zsh
     esac

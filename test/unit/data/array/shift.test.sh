@@ -90,7 +90,7 @@ test_argument_count() {
 test_perf() {
     data.array.declare a; i=0; while [ $i -lt 1000 ]; do data.array.append a $i; i=$((i + 1)); done
     case $TEST_SHELL in
-        sh) _budget=25000 _n=20 ;;   # portable default moves every element: about 5.4 ms on macOS
+        dash) _budget=25000 _n=20 ;;   # portable default moves every element: about 5.4 ms on macOS
         *) _budget=5000 _n=100 ;;
     esac
     assert_perf "$_budget" "$_n" 'data.array.shift a v' 'shift from 1000'

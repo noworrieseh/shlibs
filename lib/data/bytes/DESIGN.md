@@ -146,7 +146,7 @@ which does not help when `LC_ALL` is set, defined its helpers as global function
 `_val`, gave `Q` values above 2^63-1 as negative numbers, and printed space-separated values (ambiguous
 for strings with spaces; now an array).
 
-Tests: `test/unit/data/bytes`, one file per function, all shells. The `sh` target runs `/bin/dash`
+Tests: `test/unit/data/bytes`, one file per function, all shells. The `dash` target runs `/bin/dash`
 against the default files (the `od`-based ones for string, file and random bytes) and all of them pass.
 
 **Tool access:** `read`, `fromstr` and `random` use `ext.bytes.dump` and `ext.bytes.random` for their portable default (lib/ext/DESIGN.md).

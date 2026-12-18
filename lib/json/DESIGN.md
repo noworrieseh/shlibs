@@ -297,7 +297,7 @@ makes a whole document), and a one-call way to turn a JSON array into a `data.ar
 `test/unit/json/*.test.sh`, in every shell: every function's statuses, paths, escapes in both
 directions, a hostile-text test (keys and values with `$(...)`, backquotes, `;` are never run), text
 longer than the window, repeated keys, keys with `%`, 0x1E, 0x1F or nothing in them, and a list of
-invalid inputs that must all be refused. The `sh` target runs `/bin/dash` against the defaults, and
+invalid inputs that must all be refused. The `dash` target runs `/bin/dash` against the defaults, and
 every case passes: `json.length` of a string counts with `str.len`, which counts UTF-8 characters
 under dash too (its `${#s}` counts bytes).
 `json.lasterror` has a `test_perf`, measured at 6 us under dash and 13 us under bash 5.

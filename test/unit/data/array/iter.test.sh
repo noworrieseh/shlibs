@@ -58,7 +58,7 @@ test_leaves_nothing_after_free() {
 test_perf() {
     data.array.global P; i=0; while [ "$i" -lt 50 ]; do data.array.append P "v$i"; i=$((i + 1)); done
     case $TEST_SHELL in             # one isarray call: 15 us in sh, 35 to 60 in the others
-        sh) _budget=100 ;;
+        dash) _budget=100 ;;
         *) _budget=250 ;;
     esac
     assert_perf "$_budget" 50 'data.array.iter P CUR' 'iter'

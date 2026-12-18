@@ -29,6 +29,6 @@ test_not_a_session() {
 }
 
 test_perf() {
-    case $TEST_SHELL in sh|bash3) _budget=10000 ;; *) _budget=5000 ;; esac     # sh, bash 3.2: the portable map
+    case $TEST_SHELL in dash|bash3) _budget=10000 ;; *) _budget=5000 ;; esac     # dash, bash 3.2: the portable map
     assert_perf "$_budget" 20 'net.http.requests.session P; net.http.requests.close P'
 }

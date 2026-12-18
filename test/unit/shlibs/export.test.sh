@@ -105,7 +105,7 @@ test_script_keeps_its_first_lines_and_loses_the_loader() {
         *"$TEST_ROOT/shlibs"*) fail "the line that loads shlibs is still there" ;;
     esac
     case $XT_SHELL in
-        sh) assert_eq '#!/bin/sh' "${t%%"
+        dash) assert_eq '#!/bin/sh' "${t%%"
 "*}" ;;
         *) assert_eq "#!/usr/bin/env $XT_SHELL" "${t%%"
 "*}" ;;

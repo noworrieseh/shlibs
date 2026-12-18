@@ -68,7 +68,7 @@ test_unsupported() {
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=100000; _n=5 ;;    # POSIX sh: regex.match runs awk for each line (for now)
+        dash) _budget=100000; _n=5 ;;    # POSIX sh: regex.match runs awk for each line (for now)
         *) _budget=5000; _n=50 ;;
     esac
     assert_perf "$_budget" "$_n" 'cmd.grep --var v -i foo g.txt'

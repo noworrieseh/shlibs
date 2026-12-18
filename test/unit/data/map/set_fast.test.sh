@@ -24,7 +24,7 @@ test_several_pairs() {
 }
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) assert_perf 250 500 'data.map.set_fast T color blue' ;;   # the checked data.map.set: 44 us
+        bash3|dash) assert_perf 250 500 'data.map.set_fast T color blue' ;;   # the checked data.map.set: 44 us
         *) assert_perf 50 500 'data.map.set_fast T color blue' ;;           # 3-6 us (bash 5, zsh)
     esac
 }

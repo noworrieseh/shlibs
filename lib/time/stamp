@@ -12,7 +12,7 @@
 #   bash 5+       EPOCHREALTIME and printf %()T: microseconds (%7f .. %9f end in zeros)
 #   bash 4.2-4.4  printf %()T with the current time: whole seconds, so the fraction is zeros
 #   zsh           zsh/datetime's epochtime and strftime: nanoseconds
-#   this file     bash 3.2-4.1 and the sh target, which have no process-free clock: one external
+#   this file     bash 3.2-4.1 and the dash target, which have no process-free clock: one external
 #                 process per call (ext.time.format: date, else perl, else python3).  The fraction
 #                 comes from the same process: "%N" (nanoseconds, in GNU and macOS date) is put after
 #                 the formatted text behind a marker, and the digits are cut to the %f or %Nf the

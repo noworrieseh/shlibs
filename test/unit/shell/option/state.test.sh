@@ -23,7 +23,7 @@ test_tracks_the_enabled_state() {
             data.map.get M extendedglob v
             assert_eq on "$v"
             ;;
-        sh|ksh)
+        dash|ksh)
             set +o notify
             shell.option.state M
             data.map.get M notify v
@@ -81,7 +81,7 @@ test_perf() {
         bash3) _b=60000 ;;
         zsh) _b=30000 ;;
         bash) _b=25000 ;;
-        sh) _b=10000 ;;
+        dash) _b=10000 ;;
         *) _b=5000 ;;
     esac
     assert_perf "$_b" 10 'shell.option.state M'

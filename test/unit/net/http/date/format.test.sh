@@ -14,7 +14,7 @@ test_bad_arguments() { assert_rc 2 "net.http.date.format"; assert_rc 2 "net.http
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=5000 ;;   # about 1.3 ms: time.partsutc and data.array.get in sh code
+        dash) _budget=5000 ;;   # about 1.3 ms: time.partsutc and data.array.get in sh code
         *) _budget=2500 ;;    # about 0.5 ms
     esac
     assert_perf "$_budget" 200 'net.http.date.format 784111777 v'

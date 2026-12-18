@@ -20,7 +20,7 @@ only what needs a tool:
 | `popen` | `ext.fs.mkfifo`, `ext.fs.remove`, `fs.file.tmpdir`, `io.fd.open`, `io.fd.closefrom`, `proc.latch.*` |
 | `sem.*` | `ext.fs.mkfifo`, `ext.fs.mkdir` (new), `ext.fs.move`, `ext.fs.remove` (records), `proc.gone`, `proc.latch.release` |
 
-Imports go from `proc` down to `ext`, `io` and `fs`; nothing in `ext` imports `proc`. The exec'ing `sh`
+Imports go from `proc` down to `ext`, `io` and `fs`; nothing in `ext` imports `proc`. The exec'ing `dash`
 helpers in ext (`ext.tool.sh.supervise`, `watchdog`) cannot call `proc`, being separate programs; where they
 take part in a protocol defined here (the supervisor's `PREFIX.ack` is a latch), they follow it by hand and
 say so.
@@ -291,11 +291,11 @@ The other shells, measured on Linux (ubuntu2204, a child that signals the script
 | dash | none lost in 400 | (keeps the default) |
 | zsh | none lost in 400 | (keeps the default) |
 | ksh93 (93u+m) | 25 in 200 wrong (`wait` gives 1, then 127) | none in 400 (wait.ksh) |
-| bash, POSIX mode | 8 in 200 wrong (-1) | none in 400 (wait.sh) |
+| bash, POSIX mode | 8 in 200 wrong (-1) | none in 400 (wait.dash) |
 
 - **wait.ksh** is `shlibs.base bash` with one change: ksh93 gives a kept status to one `wait` only (the next says 127),
   so the status is asked for once, and its 256+N mapped to 128+N.
-- **wait.sh**: bash in POSIX mode is SHLIBS_SHELL_INT `sh`, so it reads wait.sh, which hands dash back to the default
+- **wait.dash**: bash in POSIX mode is SHLIBS_SHELL_INT `dash`, so it reads wait.dash, which hands dash back to the default
   (`shell.isbash || return 1`) and gives bash the bash variant. In POSIX mode bash also forgets a status after one
   `wait`, so it asks once, as ksh93 does. The reading of `trap -p` covers its form (no SIG prefix, and every
   signal listed, untrapped ones as `trap -- - NAME`).

@@ -5,8 +5,8 @@
 # lib/shlibs: the core
 
 The loader (`./shlibs`) sets `SHLIBS_SHELL` (`bash`, `zsh`, `dash`, `ksh`), `SHLIBS_SHELL_INT` (which implementation files to
-use: `bash` (every version), `zsh`, `ksh` (ksh93, see "ksh" below), and `sh` for the POSIX target: bash in POSIX mode, detected from
-`$SHELLOPTS`, and dash, the `sh` target in test/shells.conf; see AGENTS.md), `SHLIBS_SHELL_VERSION`,
+use: `bash` (every version), `zsh`, `ksh` (ksh93, see "ksh" below), and `dash` for the POSIX target: bash in POSIX mode, detected from
+`$SHELLOPTS`, and dash, the `dash` target in test/shells.conf; see AGENTS.md), `SHLIBS_SHELL_VERSION`,
 `SHLIBS_SRC`, `SHLIBS_CALLER` and `SHLIBS_LIB`, defines `shlibs.import`, and imports this library. `SHLIBS_SRC` (the script, absolute, links resolved) is exported, so a child process starts shlibs with `. "$SHLIBS_SRC"`; `SHLIBS_LIB` is the one the caller set, else the `lib` of the installed copy, else the `lib` beside the script (`__shlibs_locate` in the script). An installed copy knows its directory: install.sh writes it into the line `__shlibs_home=''`, so it needs no help from the shell, and `SHLIBS_SRC` is that directory's `shlibs` however the copy was reached (`bin/shlibs`, the `current` link). In a checkout, dash cannot tell where a sourced file is, so its caller sets `SHLIBS_SRC`, as the test harness does. With no library found, sourcing fails (status 1, "shlibs: no library at ..."); there is no fixed fallback path. Loading only reads the library: it creates and copies nothing. While a file is sourced the loader sets `SHLIBS_MODULE` (the module's name) and `SHLIBS_MODULE_FILE` (its file named relative to the library, `str/sub.bash`: a name, not a location) and puts the outer values back. Run as a command it is the `shlibs` tool,
 `cmd.shlibs` in lib/cmd (`list`, `info`, `add`, `remove`, `help`, `clean`; no arguments prints the usage,
 the same as `--help`). Run
@@ -23,9 +23,9 @@ replaced with POSIX forms, and `hasfunc`/`getfunc` have dash branches. Dash cann
 that sourced it, so a script may set `SHLIBS_SOURCED=1` before `. PATH/shlibs`. The loader otherwise
 treats a file called `shlibs`/`curl`/`wget` (or a link of any name to it) as the command and any other
 `$0` as sourced. ksh93 loads too ("ksh" below). `test/framework/harness.sh` now runs all the `shlibs`
-tests under `sh` except `bundled` and `export`: `shlibs.export` is disabled in every shell because it
+tests under `dash` except `bundled` and `export`: `shlibs.export` is disabled in every shell because it
 is too slow, and `bundled`'s outside-a-bundle half is tested by the other shells.
-`shlibs.aliases` works in dash through `lib/shlibs/_aliases` without a `.sh` variant. `lib/token` is
+`shlibs.aliases` works in dash through `lib/shlibs/_aliases` without a `.dash` variant. `lib/token` is
 retired to `lib/deprecated/token`.
 
 Deprecated libraries live under `lib/deprecated` but keep their old public names (`math.*`,
@@ -53,7 +53,7 @@ imports them, but each name still works when imported explicitly. Use `log.debug
 | `shlibs.printf OUTVAR FORMAT [ARG...]` | printf whose result goes into OUTVAR (or is printed, with no newline added, when OUTVAR is empty), the same in every shell and without a subshell; see below. OUTVAR comes first, as in `printf -v`, because the arguments are open-ended. Status 1 for an invalid number or conversion, 2 for a bad OUTVAR or no FORMAT |
 | `setting.define KEY DEFAULT [DESC]`, `setting.set KEY VALUE`, `setting.get KEY [OUTVAR]`, `setting.reset KEY`, `setting.lib [LIB]` (lib/setting) | module defaults a script can change once instead of on every call (see Settings below) |
 | `shell.bashbefore MAJOR [MINOR]` | status 0 when the shell is bash older than MAJOR.MINOR (1 otherwise, and outside bash): the guard every `.bash` file that needs a newer bash starts with, `if shell.bashbefore 4 3; then return 1; fi`, run once at source time; imported right after `is.varname`, before any `.bash` module |
-| `shlibs.export SOURCE SHELL FILE` | write FILE, a standalone script for SHELL (`bash`, `zsh`, `sh`) holding SOURCE (a module, which FILE runs with its arguments, or a script that loads shlibs) and every library file it needs; `-` prints it. Not imported by `__init__`: `cmd.shlibs` imports it for `shlibs export`. See "Standalone scripts" below |
+| `shlibs.export SOURCE SHELL FILE` | write FILE, a standalone script for SHELL (`bash`, `zsh`, `dash`) holding SOURCE (a module, which FILE runs with its arguments, or a script that loads shlibs) and every library file it needs; `-` prints it. Not imported by `__init__`: `cmd.shlibs` imports it for `shlibs export`. See "Standalone scripts" below |
 | `shlibs.bundled FILE [OUTVAR]` | the text of a library file (`$SHLIBS_LIB/...`) when the code runs from such a script and carries FILE; status 1 otherwise (always, outside one). For code that reads a library file as data: `docopt.read` |
 | `shlibs.running` | small helper used by the command line (`fs.path.pwd/basename/dirname/realpath` are the public path functions; `shlibs.pwd` and `shlibs.realpath` are deprecated, see lib/deprecated/DESIGN.md) |
 
@@ -78,18 +78,18 @@ POSIX sh can only get printf's text into a variable through `$(...)`, which fork
 0.7 ms on macOS): printf began as an external command, and a command cannot set its shell's variables.
 `printf -v` (bash 3.1+, zsh) can, but sh has no such option. So shlibs has its own printf.
 
-**Files.** `printf` (default, used by `sh`) is a printf written in shell code: it walks FORMAT with
+**Files.** `printf` (default, used by `dash`) is a printf written in shell code: it walks FORMAT with
 `case` and parameter expansion, takes the arguments from its own positional parameters, and assigns the
 result with one `eval`. `printf.bash` and `printf.zsh` call `printf -v` (zsh with `octalzeroes`).
 In bash older than 4.3, `printf.bash` sources the default and uses `printf -v` too, except for a call with an argument that
 starts with `'` or `"`, which goes to the shell-code formatter, because bash 3.2 gives a byte above 127
-as a negative number. In `sh` the alias goes straight to the formatter (`SHLIBS_ALIAS`), saving a call.
+as a negative number. In `dash` the alias goes straight to the formatter (`SHLIBS_ALIAS`), saving a call.
 
 **The subset every shell gives the same result for** (tested in `test/unit/shlibs/printf.test.sh`):
 
 - Conversions: `%% %s %b %c %d %i %u %o %x %X`; flags `- + space # 0` (`0` only for numbers); a width and
   a precision, either of which may be `*` (a negative `*` width means `-`, a negative precision none).
-- `%e %E %f %F %g %G %a %A` work everywhere, but in `sh` they run the real printf in a subshell: shell
+- `%e %E %f %F %g %G %a %A` work everywhere, but in `dash` they run the real printf in a subshell: shell
   arithmetic has no fractions.
 - Escapes in FORMAT: `\\ \a \b \f \n \r \t \v`, `\ooo` (1 to 3 octal digits, taken modulo 256), `\xHH`
   (1 or 2 hex digits). Octal digits are accumulated explicitly so leading zeroes have the same meaning in
@@ -109,7 +109,7 @@ extensions); `%c` of an empty argument (zsh gives NUL); the `0` flag with `%s`; 
 `%ld` (zsh rejects them); a lone `%` at the end, or an unknown conversion (all give status 1, with
 different partial output).
 
-**Cost.** `printf -v`: about 20-35 us. The shell-code formatter in `sh` (bash 3.2 in POSIX mode, where
+**Cost.** `printf -v`: about 20-35 us. The shell-code formatter in `dash` (bash 3.2 in POSIX mode, where
 every statement costs a few microseconds): about 75 us for text without `%` or `\`, 140-160 us for one
 plain `%s` or `%d`, 250-300 us for a conversion with flags or a width, about 440 us for
 `'%s=%05d|%x'`; a subshell is about 700 us. The first call that needs a byte by value builds a table of
@@ -288,7 +288,7 @@ made for (status 2). An sh bundle starts with `#!/bin/sh` and runs in either POS
 calls sh: dash (the sh target the tests use; `SHLIBS_SHELL` is `dash` there, as with the loader) or bash
 in POSIX mode (`/bin/sh` on macOS).
 
-**Not yet in a bundle.** The runtime does not define `shlibs.base`, `shlibs.exists`, `shlibs.text` or `shlibs.path` (nor the deprecated `shlibs.list`, `shlibs.remove` and `shlibs.clean`), and the walk does not follow `shlibs.base`, so a bundle that includes a module with a variant file (any `.zsh` or `.sh`, most `.bash`) stops with `command not found: shlibs.base`. Export was not a priority when `shlibs.base` replaced `. "${SHLIBS_LIB}/..."`; SOURCING.md has the plan. The sentence below about `lib/log` predates `shlibs.exists` and `SHLIBS_MODULE_FILE`.
+**Not yet in a bundle.** The runtime does not define `shlibs.base`, `shlibs.exists`, `shlibs.text` or `shlibs.path` (nor the deprecated `shlibs.list`, `shlibs.remove` and `shlibs.clean`), and the walk does not follow `shlibs.base`, so a bundle that includes a module with a variant file (any `.zsh` or `.dash`, most `.bash`) stops with `command not found: shlibs.base`. Export was not a priority when `shlibs.base` replaced `. "${SHLIBS_LIB}/..."`; SOURCING.md has the plan. The sentence below about `lib/log` predates `shlibs.exists` and `SHLIBS_MODULE_FILE`.
 
 **Limits.** A file a library reads from disk under a computed name is not there (lib/log/_common tests
 `-d "$SHLIBS_LIB/<rule>"` to tell a library from a function in a `SHLIBS_LOG` rule, so in a bundle a

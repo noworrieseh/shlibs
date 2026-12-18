@@ -42,7 +42,7 @@ test_wrong_arguments() {
 # bash3 has no associative arrays: the portable emulation is slower (lib/data/map/DESIGN.md).
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=250 ;;
+        bash3|dash) _budget=250 ;;
         *) _budget=100 ;;
     esac
     assert_perf "$_budget" 500 'data.map.equals T color blue'

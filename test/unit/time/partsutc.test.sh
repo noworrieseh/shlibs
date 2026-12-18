@@ -47,7 +47,7 @@ test_missing_arguments() {
 test_perf() {
     data.array.global P
     case $TEST_SHELL in
-        sh) _budget=2500 ;;  # portable array emulation
+        dash) _budget=2500 ;;  # portable array emulation
         *) _budget=1000 ;;
     esac
     assert_perf "$_budget" 500 'time.partsutc 1700000000 P'

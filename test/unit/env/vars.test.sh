@@ -104,7 +104,7 @@ test_perf() {
         bash3) _b=250000 ;;   # the emulated map copies every pair into several variables
         zsh)   _b=50000 ;;
         bash)  _b=100000 ;;   # env.names runs export -p in a subshell
-        sh)    _b=100000 ;;
+        dash)    _b=100000 ;;
         *)     _b=25000 ;;
     esac
     assert_perf "$_b" 10 'env.vars V'

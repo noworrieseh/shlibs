@@ -12,7 +12,7 @@ m_vectors() {
         [ "$op" = "$__tv_op" ] || continue
         # dash keeps -2^63 as a number, and ksh93 never reads a 64-bit word in arithmetic: both give it as
         # plain text; the vectors were written for the portable expression text.
-        if { [ "${TEST_SHELL:-}" = sh ] || [ "${TEST_SHELL:-}" = ksh ]; } && [ "$want" = '(-9223372036854775807-1)' ]; then
+        if { [ "${TEST_SHELL:-}" = dash ] || [ "${TEST_SHELL:-}" = ksh ]; } && [ "$want" = '(-9223372036854775807-1)' ]; then
             want=-9223372036854775808
         fi
         cmd="$__tv_p.$op"
@@ -32,7 +32,7 @@ m_vectors() {
 # m_assert_minword_text WORD   the word m.fix.toword gives for -2^63 in this shell.
 m_assert_minword_text() {
     case $TEST_SHELL in
-        sh|ksh) assert_eq -9223372036854775808 "$1" ;;
+        dash|ksh) assert_eq -9223372036854775808 "$1" ;;
         *) assert_eq '(-9223372036854775807-1)' "$1" ;;
     esac
 }
@@ -46,7 +46,7 @@ m_assert_minword_arith() {
 
 m_assert_minword_repr() {
     case $TEST_SHELL in
-        sh|ksh) assert_eq "$2" "$1" 'sh and ksh keep -2^63 as a number' ;;
+        dash|ksh) assert_eq "$2" "$1" 'sh and ksh keep -2^63 as a number' ;;
         *) if [ "$2" = -9223372036854775808 ]; then
                assert_ne -9223372036854775808 "$1" '-2^63 never comes back as plain text'
            else

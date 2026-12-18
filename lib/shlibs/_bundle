@@ -13,7 +13,7 @@
 #   too late for the rest of that file.  Before a file is evaluated, the modules its top-level lines
 #   (`shlibs.import` at the start of a line) import are imported, with those of the files it sources
 #   at the top level (__shlibs_bundle_deps): the modules sourcing would have imported by then.  bash
-#   and dash (the sh shells: dash, and bash in POSIX mode) read an eval string a command at a time,
+#   and dash (the dash shells: dash, and bash in POSIX mode) read an eval string a command at a time,
 #   as `.` does: bash and sh
 #   bundles have none.
 # - `. "${SHLIBS_LIB}/x"` in a library file was rewritten by shlibs.export to
@@ -36,13 +36,13 @@ elif [ -n "${BASH_VERSION-}" ]; then
     SHLIBS_SHELL=bash
     SHLIBS_SHELL_VERSION=$BASH_VERSION
     SHLIBS_SHELL_INT=bash
-    case ":${SHELLOPTS}:" in *:posix:*) SHLIBS_SHELL_INT=sh ;; esac
+    case ":${SHELLOPTS}:" in *:posix:*) SHLIBS_SHELL_INT=dash ;; esac
     SHLIBS_SRC=${BASH_SOURCE[0]-$0}
 else
     # dash, as the shlibs loader names it (shlibs.hasfunc and shlibs.getfunc test for dash)
     SHLIBS_SHELL=dash
     SHLIBS_SHELL_VERSION=${DASH_VERSION-}
-    SHLIBS_SHELL_INT=sh
+    SHLIBS_SHELL_INT=dash
     SHLIBS_SRC=$0
 fi
 SHLIBS_CALLER=$SHLIBS_SRC
@@ -55,7 +55,7 @@ SHLIBS_LIB=/dev/null/shlibs-bundle/lib
 : "${SHLIBS_DEBUG:=0}"
 
 # The bundle holds the files of the shell it was made for (SHLIBS_SHELL_INT), and needs that shell: an sh
-# bundle runs in any POSIX shell the loader also calls sh (dash, or bash in POSIX mode, as /bin/sh is on
+# bundle runs in any POSIX shell the loader also calls dash (dash, or bash in POSIX mode, as /bin/sh is on
 # macOS).
 case $__shlibs_bundle_shell in
     "$SHLIBS_SHELL_INT") ;;

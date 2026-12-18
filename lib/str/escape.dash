@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 shlibs.import shell.retvar
 
-# str.escape STRING [OUTVAR] for the sh target (dash).
+# str.escape STRING [OUTVAR] for the dash target.
 #
 # Same as the default, except `^` is left alone.  In dash a backslash before `^` in a pattern that
 # comes from a variable is kept as a literal backslash, so `\^x` does not match `^x`.  `^` is not a

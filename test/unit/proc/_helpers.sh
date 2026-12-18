@@ -73,7 +73,7 @@ _term_ends() {
     __te_stop "$__te_2" "$TEST_DIR/flag"
     if [ -f "$TEST_DIR/again" ]; then
         case $TEST_SHELL in
-            sh|bash3) note "the first TERM came as the read started; the second ended it" ;;
+            dash|bash3) note "the first TERM came as the read started; the second ended it" ;;
             *) fail "the first TERM did not end the wait" ;;
         esac
     fi

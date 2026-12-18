@@ -23,6 +23,6 @@ test_cannot_write() { data.map.global J; assert_rc 1 'net.http.cookie.save J /no
 test_perf() {
     data.map.global J; net.http.cookie.store J h / 'Set-Cookie: a=1; Path=/
 Set-Cookie: b=2; Path=/'
-    case $TEST_SHELL in sh|bash3) _budget=40000 ;; *) _budget=10000 ;; esac
+    case $TEST_SHELL in dash|bash3) _budget=40000 ;; *) _budget=10000 ;; esac
     assert_perf "$_budget" 10 'net.http.cookie.save J out' 'two cookies'
 }

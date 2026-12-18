@@ -81,7 +81,7 @@ test_perf() {
     # checks every key in ARGS_NAMES (flags/counts/lists too), so much more than one check
     case $TEST_SHELL in
         bash3) _budget=25000 ;;
-        sh) _budget=10000 ;;
+        dash) _budget=10000 ;;
         zsh) _budget=7500 ;;
         *) _budget=10000 ;;
     esac

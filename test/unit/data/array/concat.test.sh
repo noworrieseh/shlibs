@@ -47,7 +47,7 @@ test_not_an_array_is_status_2() {
 test_perf() {
     data.array.global C
     case $TEST_SHELL in
-        sh) _budget=2500 ;;   # one call per element in the portable emulation: about 1000 us
+        dash) _budget=2500 ;;   # one call per element in the portable emulation: about 1000 us
         bash3) _budget=500 ;; # about 250 us
         *) _budget=250 ;;     # about 190 us in bash, 100 us in zsh
     esac

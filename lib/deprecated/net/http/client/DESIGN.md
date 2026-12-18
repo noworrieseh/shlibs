@@ -68,7 +68,7 @@ Status: 0 a response arrived, whatever its HTTP status; 1 none did (`HTTP_ERROR`
 
 Tests: `test/unit/net/http/client` (the server in `test/support/http_server.py`; the https tests need openssl
 for the server). These run under sh too, including the shell-engine cases when a connector is installed;
-ext is the other transport. The `sh` performance budgets are in the tests' `case $TEST_SHELL`
+ext is the other transport. The `dash` performance budgets are in the tests' `case $TEST_SHELL`
 branches.
 
 - **Keep-alive is for the bash engine** (`-K`): its handshake costs about 0.5 to 1.7 s and its

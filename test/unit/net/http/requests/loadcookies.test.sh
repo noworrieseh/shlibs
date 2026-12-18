@@ -44,6 +44,6 @@ test_bad_arguments() {
 
 test_perf() {
     net.http.requests.session S
-    case $TEST_SHELL in sh|bash3) _budget=60000 ;; *) _budget=20000 ;; esac
+    case $TEST_SHELL in dash|bash3) _budget=60000 ;; *) _budget=20000 ;; esac
     assert_perf "$_budget" 20 'net.http.requests.loadcookies S jar.txt' 'a five-cookie file'
 }

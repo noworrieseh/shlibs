@@ -3,7 +3,7 @@
 shlibs.base sh
 shlibs.import m.fix._fix
 
-# See _stream.sh, which ksh93 runs: its arithmetic is exact only below 2^53 (lib/m/DESIGN.md "ksh93:
+# See _stream.dash, which ksh93 runs: its arithmetic is exact only below 2^53 (lib/m/DESIGN.md "ksh93:
 # 53-bit arithmetic").  The 32-bit hashes need nothing more.  SHA-384 and SHA-512 (sha384/_blocks.ksh)
 # keep their 64-bit words as two 32-bit halves, _H0h _H0l .. for the state, the registers and the
 # schedule, so the state text's halves go to and come from those names (__crypto_hash_stream_swords

@@ -32,6 +32,6 @@ test_bad() {
 
 test_perf() {
     data.map.global P; for i in 1 2 3 4 5 6 7 8; do data.map.set P "k$i" v; done
-    case $TEST_SHELL in sh|bash3) _budget=3000 ;; *) _budget=300 ;; esac
+    case $TEST_SHELL in dash|bash3) _budget=3000 ;; *) _budget=300 ;; esac
     assert_perf "$_budget" 50 'data.map.keylines P k' 'eight keys'
 }

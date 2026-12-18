@@ -13,7 +13,7 @@ test_bad_output_variable_name() { assert_rc 2 "str.trimquotes a 'bad name'"; }
 
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=250 ;;   # portable default: about 50 us on macOS
+        bash3|dash) _budget=250 ;;   # portable default: about 50 us on macOS
         *) _budget=50 ;;
     esac
     assert_perf "$_budget" 500 "str.trimquotes \"it's 'q'\" v"

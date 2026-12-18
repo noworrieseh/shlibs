@@ -70,7 +70,7 @@ net.tls.open 127.0.0.1 "$HTTPS_PORT" localhost ca.pem 0 || { fail "$TLS_ERROR"; 
     # one P-256 signature, about 0.35 s (the 18 ms measured before was -s failing without the key)
 _budget=2500000
 case $TEST_SHELL in
-    sh) _budget=10000000 ;;  # sh: portable signature checks and proxy arrays; about 3.9 s
+    dash) _budget=10000000 ;;  # sh: portable signature checks and proxy arrays; about 3.9 s
 esac
 assert_perf "$_budget" 1 '__TLS_S_VERIFIED=0; net.tls.verify -s'
 }

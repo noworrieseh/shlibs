@@ -7,7 +7,7 @@
 # with status 1 and leave the shell alone: a SIGPIPE would end it without a word (seen under load on the CI
 # runners, where the server's close came before the client's last write).
 test_a_write_to_a_closed_peer_fails_and_the_shell_survives() {
-    case $TEST_SHELL in sh) return 0 ;; esac    # sh writes through a handle: the proxy and exchange tests cover it
+    case $TEST_SHELL in dash) return 0 ;; esac    # dash writes through a handle: the proxy and exchange tests cover it
     command -v mkfifo >/dev/null 2>&1 || return 0
     mkfifo p
     exec 5<>p 6>p

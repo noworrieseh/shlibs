@@ -34,7 +34,7 @@ test_bad_arguments() { assert_rc 2 "net.http.url.resolve x"; assert_rc 2 "net.ht
 
 test_perf() {
     case $TEST_SHELL in
-        sh|bash3) _budget=25000 _n=20 ;;
+        dash|bash3) _budget=25000 _n=20 ;;
         *) _budget=1250 _n=200 ;;
     esac
     assert_perf "$_budget" "$_n" "net.http.url.resolve z http://h/a/b v"

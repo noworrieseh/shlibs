@@ -111,6 +111,6 @@ test_wrong_arguments() {
 }
 test_perf() {
     parse -m 2.5
-    case $TEST_SHELL in bash3|sh) _budget=1000 ;; *) _budget=500 ;; esac
+    case $TEST_SHELL in bash3|dash) _budget=1000 ;; *) _budget=500 ;; esac
     assert_perf "$_budget" 300 'docopt.validation.check S A --max-time'
 }

@@ -4,7 +4,7 @@ shlibs.import crypto._expr
 
 # See _blocks.  sh: pure POSIX shell (dash), no native arrays.  The input bytes come from a
 # data.array.* proxy through data.bytes.valid (one call, then positional parameters); the padded
-# message is edited in that proxy by crypto.hash.md_pad.  As in the other crypto .sh files, one 64-byte
+# message is edited in that proxy by crypto.hash.md_pad.  As in the other crypto .dash files, one 64-byte
 # block is one generated expression over scalars (_w0.._w15, _H0.._H4, the renamed registers), so
 # there is no array indexing in the hot loop.  dash has no comma operator in arithmetic, so the
 # expression is a string of semicolon-separated assignments, evaluated with one eval per block.

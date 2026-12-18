@@ -7,7 +7,7 @@
 script() {
     printf '. "%s/shlibs"\nshlibs.import fs.file.cleanup\n%s\n' "$TEST_ROOT" "$1" > s.sh
     case $TEST_SHELL in
-        sh)    /bin/sh s.sh ;;
+        dash)    /bin/sh s.sh ;;
         bash3) /bin/bash s.sh ;;
         zsh)   zsh s.sh ;;
         *)     bash s.sh ;;

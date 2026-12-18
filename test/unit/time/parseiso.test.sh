@@ -73,7 +73,7 @@ test_missing_argument() {
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=5000 ;;  # portable string handling and arrays
+        dash) _budget=5000 ;;  # portable string handling and arrays
         *) _budget=1000 ;;
     esac
     assert_perf "$_budget" 500 "time.parseiso '2023-11-14T22:13:20Z' v"

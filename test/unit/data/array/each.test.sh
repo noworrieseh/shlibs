@@ -209,7 +209,7 @@ test_bad_arguments() {
 }
 
 test_works_when_ksh_arrays_is_set() {
-    skip_on "bash bash3 sh" "ksh_arrays is a zsh option" && return 0
+    skip_on "bash bash3 dash" "ksh_arrays is a zsh option" && return 0
     data.array.global A alpha beta
     setopt localoptions ksh_arrays
     E_OUT=

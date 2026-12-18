@@ -42,7 +42,7 @@ __shlibs_store_nl='
 
 # status 0 when the root P (a path without a suffix) holds a package or a module, in any variant
 __shlibs_store_holds() {
-    [ -d "$1" ] || [ -f "$1" ] || [ -f "$1.${SHLIBS_SHELL_INT}" ] || [ -f "$1.bash" ] || [ -f "$1.zsh" ] || [ -f "$1.sh" ]
+    [ -d "$1" ] || [ -f "$1" ] || [ -f "$1.${SHLIBS_SHELL_INT}" ] || [ -f "$1.bash" ] || [ -f "$1.zsh" ] || [ -f "$1.dash" ]
 }
 
 __shlibs_store_dirs_parse() {
@@ -140,7 +140,7 @@ __shlibs_find() {
             __sf_k=package
             break
         fi
-        for __sf_s in '' ".${SHLIBS_SHELL_INT}" .bash .zsh .sh; do
+        for __sf_s in '' ".${SHLIBS_SHELL_INT}" .bash .zsh .dash; do
             if [ -f "$__sf_p$__sf_s" ]; then
                 __sf_k=module
                 break 2

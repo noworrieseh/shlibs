@@ -3,7 +3,7 @@
 shlibs.base sh
 shlibs.import m.fix._fix
 
-# See _blocks.sh, whose round constants this uses.  ksh93's arithmetic is exact only below 2^53
+# See _blocks.dash, whose round constants this uses.  ksh93's arithmetic is exact only below 2^53
 # (lib/m/DESIGN.md "ksh93: 53-bit arithmetic"), so every 64-bit word is two 32-bit halves, NAMEh and
 # NAMEl (the names _stream.ksh makes local): a sum adds the low halves first and carries their bits
 # above 32 into the high half, and a rotation or shift moves bits between the halves.  The generated

@@ -71,14 +71,14 @@ value, and 2 for a usage error such as a bad number or variable name.
 | `now.bash` | bash 5+ | `$EPOCHREALTIME`, no process; bash 4.3 and 4.4 source `now` |
 | `now.zsh` | zsh | `$epochtime` from `zsh/datetime`, no process |
 | `now.ksh` | ksh93 | `$(printf '%(%s %N)T' now)`: a builtin in `$(...)`, no process in ksh93 (about 50 us); microseconds cut from `%N` as text |
-| `format` (no extension) | bash 3.2, `sh`, ... | `ext.time.format` (lib/ext): `date`, else perl `POSIX::strftime`, else python3, for the current time and for an arbitrary epoch |
+| `format` (no extension) | bash 3.2, `dash`, ... | `ext.time.format` (lib/ext): `date`, else perl `POSIX::strftime`, else python3, for the current time and for an arbitrary epoch |
 | `format.bash` | bash 4.3+ | `printf '%(FORMAT)T'`; negative epochs fall back to perl |
 | `format.zsh` | zsh | `strftime` from `zsh/datetime` |
 | `format.ksh` | ksh93 | ksh's own `printf '%(FORMAT)T'` only where it agrees with strftime: local time with `TZ` unset, an epoch of 0 or more, and the conversions listed in the file (no `%k %l %P`, no widths, no `\` or `)`); UTC, any `TZ` and the rest go to `ext.time.format` (see Gotchas) |
-| `stamp` (no extension) | bash 3.2-4.1, `sh` | one `ext.time.format` process per call; `%N` goes after a marker in the same format and its digits are cut to each `%f`/`%Nf` (zeros when the tool prints no digits, as perl and python3 do); holds `__time_stamp_fmt`, which turns `%f`/`%Nf` into a marker (or zeros) so a second's formatted text can be reused |
+| `stamp` (no extension) | bash 3.2-4.1, `dash` | one `ext.time.format` process per call; `%N` goes after a marker in the same format and its digits are cut to each `%f`/`%Nf` (zeros when the tool prints no digits, as perl and python3 do); holds `__time_stamp_fmt`, which turns `%f`/`%Nf` into a marker (or zeros) so a second's formatted text can be reused |
 | `stamp.bash` | bash 4.2+ | `printf %()T`, bash 5's `EPOCHREALTIME` for the fraction (4.2-4.4: zeros); caches the last second's text per FORMAT and `TZ` (the conversion costs 100-200 us on macOS with `TZ` unset) |
 | `stamp.zsh` | zsh | `strftime` and `epochtime` from `zsh/datetime`, nanoseconds; the same cache |
-| `sleep` (no extension) | bash 3.2-4.0, `sh` | `ext.proc.sleep`: one `sleep` process, 3.5 ms or more for 0.001 (perl or python3 for a fraction the program does not take) |
+| `sleep` (no extension) | bash 3.2-4.0, `dash` | `ext.proc.sleep`: one `sleep` process, 3.5 ms or more for 0.001 (perl or python3 for a fraction the program does not take) |
 | `sleep.bash` | bash 4.1+ | `read -t SECONDS` on a FIFO held open for reading and writing, so it never has data: no process (1.2 ms for 0.001).  Made in the first call (one mkfifo, one rm; the name is removed at once), moved to a high descriptor (250 down), and checked with `[ -p /dev/fd/N ]` before each read (bash's test looks at the descriptor, no process), so a file other code opened on its number after a subshell closed it is never read.  Data on the FIFO or an error: that wait goes to `ext.proc.sleep` and the next call makes a new FIFO.  Nothing is redirected per call (`2>/dev/null` costs about 20 us) |
 | `sleep.zsh` | zsh | `read -t SECONDS` on a FIFO, as `sleep.bash` (1.2 ms for 0.001; `zselect`, tried first, counts hundredths and waited 10 ms).  zsh cannot move a descriptor above 9 to a number of its choosing, so each read is checked with `[[ -p /dev/fd/N ]]` and the FIFO's inode (`zstat`, zsh/stat) |
 | `sleep.ksh` | ksh93 | `LC_ALL=C sleep SECONDS`: the builtin, no process (1.2 ms for 0.001).  The prefix because the builtin reads the locale's decimal sign: `0.1` is a bad number under de_DE |
@@ -155,14 +155,14 @@ helpers; only `parseutc` and `formatutc` call them directly outside their own mo
 - ksh93's `%()T` is not strftime(3): it has its own zone tables (America/Vancouver in November printed
   MST), and once it has formatted in `UTC0` it stays in UTC even after `TZ` changes again. So
   `format.ksh` uses it only with `TZ` unset and never for UTC, and `formatutc` and any set `TZ` take one
-  `ext.time.format` process in ksh, as in `sh`.
+  `ext.time.format` process in ksh, as in `dash`.
 - `time.now_ns` is derived from `time.now` and therefore has microsecond resolution: its last
   three digits are always zero.  Do not use it as a real nanosecond clock.
 - The portable `time.now` is one process: `ext.time.now_micro` runs `date +%s%N` (macOS and GNU both have `%N`) and cuts
   it to microseconds, about 2 ms on macOS and 0.4 ms on a Linux VM; where `date` cannot, perl (4 ms) and then
   python3 (29 ms) answer.  The order is by measured cost (see lib/ext/DESIGN.md).  The perf tests of `time.now`
   and of what calls it (`time.seconds`, `now_ms`, `now_ns`, `rel`, `net.tcp.deadline`) have a budget of 25 ms in
-  `bash3` and `sh`, the cost of one `date` process.
+  `bash3` and `dash`, the cost of one `date` process.
 - The portable default runs one external process for an arbitrary `time.format` epoch, for
   `time.parse`/`time.parseutc` (date, perl or python3), for `time.epoch`, and for `time.isdst`/`time.monotonic`.  All of them
   go through lib/ext (`ext.time.*`): nothing in lib outside lib/ext starts `date`, `perl` or `python3` for a time.  These are
@@ -187,7 +187,7 @@ Every module has `test/unit/time/<function>.test.sh` with a `test_perf` test.  T
 negative epochs, early years, leap days, month clamping, invalid fields, OUTVAR validation and
 ISO offsets.
 The variants `format.bash`, `format.zsh`, `now.bash` and `now.zsh` are exercised through the
-`format` and `now` tests; `__init__` is covered by importing the whole library. The `sh` target runs
+`format` and `now` tests; `__init__` is covered by importing the whole library. The `dash` target runs
 `/bin/dash` against the defaults, and all of them pass.
 
 ```sh

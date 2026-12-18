@@ -40,7 +40,7 @@ test_bad_arguments() {
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=2500 ;;
+        dash) _budget=2500 ;;
         *) _budget=1000 ;;
     esac
     assert_perf "$_budget" 200 "data.array.map R double 1 2 3 4"

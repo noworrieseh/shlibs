@@ -12,8 +12,8 @@ setup() { net_have_python && http_server; }
 teardown() { servers_stop; }
 # A returned 0 means "skip" here and in need(): dash has no sockets, so it needs a connector.
 need_tcp() {
-    [ "$TEST_SHELL" = sh ] || return 1
-    net.tcp.tool 127.0.0.1 1 cmd || { skip_on sh "nc, ncat or socat is needed for sh sockets"; return 0; }
+    [ "$TEST_SHELL" = dash ] || return 1
+    net.tcp.tool 127.0.0.1 1 cmd || { skip_on dash "nc, ncat or socat is needed for dash sockets"; return 0; }
     return 1
 }
 need() {
@@ -82,7 +82,7 @@ test_shell_tls_finds_a_ca_bundle() {
     run "cmd.curl --tls shell https://127.0.0.1:1/"; unset CURL_CA_BUNDLE
     assert_eq 7 "$RC"
     case $TEST_SHELL in
-        bash|bash3|zsh|sh|ksh) assert_contains "$ERR" 'failed to connect to 127.0.0.1:1' ;;   # the pure-shell engine runs
+        bash|bash3|zsh|dash|ksh) assert_contains "$ERR" 'failed to connect to 127.0.0.1:1' ;;   # the pure-shell engine runs
         *)    assert_contains "$ERR" 'the shell TLS engine is not available in this shell' ;;
     esac
 }
@@ -240,7 +240,7 @@ test_each_connect_program() {
 # The server is test/support/http_server.py over TLS 1.3, which closes
 # without a TLS close_notify, with the test CA's leaf for localhost and 127.0.0.1 (make_certs); a
 # second server has a leaf for another name, other.test (other_server).
-shell_tls() { case $TEST_SHELL in bash|bash3|zsh|sh|ksh) return 0 ;; *) return 1 ;; esac; }
+shell_tls() { case $TEST_SHELL in bash|bash3|zsh|dash|ksh) return 0 ;; *) return 1 ;; esac; }
 engines() { if shell_tls; then echo 'shell ext'; else echo ext; fi; }
 need_https() {
     have_openssl || { skip_on "$TEST_SHELL" "openssl is needed for the test server"; return 0; }
@@ -276,10 +276,10 @@ test_https_cacert() {
 # exact pre-request write fails, the request layer retries with its external TLS engine; no HTTP data
 # has been sent yet. This stubs only the shell handshake so the fallback is deterministic offline.
 test_https_shell_handshake_falls_back_to_ext() {
-    [ "$TEST_SHELL" = sh ] || return 0
+    [ "$TEST_SHELL" = dash ] || return 0
     need_https && return 0
     shlibs.import net.tls.open ext.tls.avail
-    __ext_tls_avail || { skip_on sh 'an external TLS client is needed for handshake fallback'; return 0; }
+    __ext_tls_avail || { skip_on dash 'an external TLS client is needed for handshake fallback'; return 0; }
     __net_tls_open() { TLS_ERROR='failed writing Finished record'; return 1; }
     run "cmd.curl -sS --cacert ca.pem '$(s /final)'"
     assert_eq 0 "$RC" "$ERR"
@@ -413,7 +413,7 @@ test_https_shell_engine_elsewhere() {
 test_perf() {
     need && return 0
     case $TEST_SHELL in
-        sh|bash3) _budget=250000 ;;
+        dash|bash3) _budget=250000 ;;
         *) _budget=50000 ;;
     esac
     assert_perf "$_budget" 3 "cmd.curl -s -o /dev/null "$(u /)""

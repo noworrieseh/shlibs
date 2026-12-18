@@ -58,7 +58,7 @@ chunked() {
 test_partition() {
     data.array.local M O
     case $TEST_SHELL in
-        sh|ksh) _lens='0 1 55 56 63 64 65 119 120 127 128 129 140 255 256 511' ;;
+        dash|ksh) _lens='0 1 55 56 63 64 65 119 120 127 128 129 140 255 256 511' ;;
         *)  _lens=$(i=0; while [ $i -le 142 ]; do printf '%s ' $i; i=$((i + 1)); done) ;;
     esac
     for n in $_lens; do
@@ -136,7 +136,7 @@ test_perf() {
     case $TEST_SHELL in
         bash)     _one=10000 _upd=5000 ;;  # measured: 2.6 ms one-shot, 0.9 ms update
         zsh)      _one=3000  _upd=1000 ;;  # measured: 0.8 ms one-shot, 0.22 ms update
-        bash3|sh|ksh) _one=10000 _upd=5000 ;;  # measured: 4.0 ms one-shot, 1.1 ms update
+        bash3|dash|ksh) _one=10000 _upd=5000 ;;  # measured: 4.0 ms one-shot, 1.1 ms update
     esac
     assert_perf "$_one" 5 "crypto.hash.md5.bytes M O" 'one block, one-shot'
     assert_perf "$_upd" 5 'crypto.hash.md5.update st M' 'one block, incremental'

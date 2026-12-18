@@ -40,7 +40,7 @@ test_missing_arguments() {
 
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=100000 ;;  # portable parts/format and time.parse run perl
+        bash3|dash) _budget=100000 ;;  # portable parts/format and time.parse run perl
         *) _budget=50000 ;;
     esac
     assert_perf "$_budget" 10 'time.add_years 1700000000 1 v'

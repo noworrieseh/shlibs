@@ -34,6 +34,6 @@ test_bad_arguments() {
 
 test_perf() {
     canned 200 OK "$H"
-    case $TEST_SHELL in sh|bash3) _budget=5000 ;; *) _budget=2500 ;; esac      # sh, bash 3.2: the portable map
+    case $TEST_SHELL in dash|bash3) _budget=5000 ;; *) _budget=2500 ;; esac      # dash, bash 3.2: the portable map
     assert_perf "$_budget" 100 'net.http.requests.header r x-many v'
 }

@@ -100,7 +100,7 @@ test_perf() {
     # bash 5 and bash 3.2 0.7 ms, zsh 0.14 ms: two slices; sh 6.8 ms: the default copies the 998 later
     # elements one variable at a time
     case $TEST_SHELL in
-        sh) assert_perf 25000 20 'data.array.remove_at a 1 v; data.array.append a x' 'remove_at 1 of 1000' ;;
+        dash) assert_perf 25000 20 'data.array.remove_at a 1 v; data.array.append a x' 'remove_at 1 of 1000' ;;
         *)  assert_perf 5000 50 'data.array.remove_at a 1 v; data.array.append a x' 'remove_at 1 of 1000' ;;
     esac
 }

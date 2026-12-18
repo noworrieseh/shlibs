@@ -218,7 +218,7 @@ The first character of a short-option bundle is cut inline with `${s%"${s#?}"}`:
 `[ ]` and `case` for `[[ ]]`, `$(( ))` for `(( ))`, `while` for C-style `for`, concatenation for `+=`.
 
 It never indexes an array itself (`${a[i]}`, `a+=(...)`, `local -a`). `data.array.*` arrays are global
-variables in `sh`, so the recursive functions (the grammar, `_docopt_mult`, `_dm`) keep their state in
+variables in `dash`, so the recursive functions (the grammar, `_docopt_mult`, `_dm`) keep their state in
 locals and strings and only append to or read the tables.
 
 History: the dash port first lived beside the bash/zsh file as `parse.sh` and `parse.bash`, with `parse`
@@ -235,7 +235,7 @@ Gotchas met here:
 - `_docopt_option_text` and friends set `REPLY`: save it before calling another function.
 - Case-insensitive matches (`usage:`, `options:`, `[default: `) are spelled-out `case` patterns, and
   "upper-case word" spells the letters out, since `[A-Z]` can match lower case outside the C locale and
-  `str.lower` is a process in `sh`.
+  `str.lower` is a process in `dash`.
 - `data.map` keys must not contain 0x1E or 0x1F, hence 0x01 for the space placeholder.
 
 ## `cmd.docopts`
@@ -246,10 +246,10 @@ arguments with `docopt.parse`. Its design is in lib/cmd/DESIGN.md.
 ## Performance
 
 Per parse of the Naval Fate usage on macOS (`test_perf` in parse.test.sh), before the cache: 13 ms in
-bash 5.3, 16 ms in bash 3.2, 10 ms in zsh, 19 ms in `sh`. `sh` used to take 220 to 300 ms because the
+bash 5.3, 16 ms in bash 3.2, 10 ms in zsh, 19 ms in `dash`. `dash` used to take 220 to 300 ms because the
 portable `str.regex` runs `sed`; nothing here runs a process now. The same test now measures the cached
 path (the DOC is constant) at 2.7 ms in bash 5.3, 8.5 ms in bash 3.2, 1.9 ms in zsh and 3.2 ms in
-`sh`, so its budget is 50 ms. The 221 reference cases take about a second in each shell (they are all
+`dash`, so its budget is 50 ms. The 221 reference cases take about a second in each shell (they are all
 different DOCs, so the cache does not help them). Running `cmd.docopts` as a command takes about 0.12 s
 (ksh93 0.3 s), dominated by starting the shell and loading shlibs; a call in a shell that has it loaded takes
 27-50 ms (two docopt builds).

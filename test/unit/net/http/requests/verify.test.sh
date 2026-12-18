@@ -50,6 +50,6 @@ test_reconnect_to_the_same_chain() {
 
 test_perf() {
     net.http.requests.session S
-    case $TEST_SHELL in sh|bash3) _budget=5000 ;; *) _budget=2000 ;; esac
+    case $TEST_SHELL in dash|bash3) _budget=5000 ;; *) _budget=2000 ;; esac
     assert_perf "$_budget" 50 'net.http.requests.verify S' 'nothing pending'
 }

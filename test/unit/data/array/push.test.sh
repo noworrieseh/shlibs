@@ -57,7 +57,7 @@ test_works_under_shell_compat() {
 
 # ksh_arrays is the zsh option that makes arrays 0-based; push.zsh must leave it as it found it.
 test_works_when_ksh_arrays_is_set() {
-    skip_on "bash bash3 sh ksh" "ksh_arrays is a zsh option" && return 0
+    skip_on "bash bash3 dash ksh" "ksh_arrays is a zsh option" && return 0
     data.array.declare a x
     setopt localoptions ksh_arrays
     data.array.push a 1 2
@@ -91,7 +91,7 @@ test_perf() {
     # time.  Measured alone: 132 us in bash 5, 190 in bash 3.2, 88 in zsh, 1117 in sh (500 calls,
     # growing array).  The budget is about four times those figures.
     case $TEST_SHELL in
-        sh) _budget=5000 ;;
+        dash) _budget=5000 ;;
         *)  _budget=500 ;;
     esac
     assert_perf "$_budget" 500 'data.array.push a x'

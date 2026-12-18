@@ -16,7 +16,7 @@ test_bad_arguments() { data.array.declare B x; assert_rc 2 "data.bytes.tostr B";
 test_perf() {
     data.array.declare A 104 101 108 108 111
     case $TEST_SHELL in
-        sh) _budget=2500 ;;   # the shell-code shlibs.printf
+        dash) _budget=2500 ;;   # the shell-code shlibs.printf
         *) _budget=1000 ;;   # about 250 us
     esac
     assert_perf "$_budget" 200 "data.bytes.tostr A v"

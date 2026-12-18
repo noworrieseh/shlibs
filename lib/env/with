@@ -8,7 +8,7 @@ shlibs.import env.isexported
 # Run COMMAND (a command, builtin or function) with each NAME set to VALUE and exported, then put every
 # NAME back as it was: its old value and export state, or unset.  This is what `NAME=VALUE command`
 # does for an external command, made dependable for functions and builtins too, where POSIX lets the
-# assignment outlast the call (bash does so in POSIX mode, the sh target).  COMMAND runs in the current
+# assignment outlast the call (bash does so in POSIX mode, the dash target).  COMMAND runs in the current
 # shell, so its other changes to variables stay.  Calls may nest.
 # Status: COMMAND's; 2 for no `--`, no COMMAND, an argument before `--` that is not NAME=VALUE, or a
 # special or read-only shell variable (nothing is changed then).

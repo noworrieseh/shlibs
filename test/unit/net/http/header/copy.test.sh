@@ -28,6 +28,6 @@ test_bad() { assert_rc 2 'net.http.header.copy nomap D'; }
 
 test_perf() {
     data.map.global S; data.map.global D; net.http.header.set S 'A: 1'; net.http.header.set S 'B: 2'
-    case $TEST_SHELL in sh|bash3) _budget=6000 ;; *) _budget=800 ;; esac
+    case $TEST_SHELL in dash|bash3) _budget=6000 ;; *) _budget=800 ;; esac
     assert_perf "$_budget" 30 'net.http.header.copy S D'
 }

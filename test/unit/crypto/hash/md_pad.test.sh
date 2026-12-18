@@ -10,7 +10,7 @@
 # and sync_proxy has nothing to copy.  The other shells keep the native array and its bridge.
 native_a() {
     local __na_i=0 __na_v=${3:-97}
-    if [ "$TEST_SHELL" = sh ] || [ "$TEST_SHELL" = ksh ]; then
+    if [ "$TEST_SHELL" = dash ] || [ "$TEST_SHELL" = ksh ]; then
         data.array.clear "$1"
         while [ $__na_i -lt $2 ]; do
             data.array.append "$1" "$__na_v"
@@ -27,7 +27,7 @@ native_a() {
 
 sync_proxy() {
     local __sp_n __sp_i=0 __sp_v
-    case $TEST_SHELL in sh|ksh) return 0 ;; esac
+    case $TEST_SHELL in dash|ksh) return 0 ;; esac
     eval "__sp_n=\${#$1[@]}"
     eval "$1"__a_n=$__sp_n
     while [ $__sp_i -lt $__sp_n ]; do
@@ -126,7 +126,7 @@ test_perf() {
         bash) _budget=1000 ;;            # direct call on a native array
         zsh) _budget=250 ;;              # one zero-fill expansion
         bash3) _budget=2500 ;;           # eval loop of the bash 3.2 version in md_pad.bash
-        sh|ksh) _budget=2500 ;;              # data.array.append proxies: one call, not one per zero byte
+        dash|ksh) _budget=2500 ;;              # data.array.append proxies: one call, not one per zero byte
     esac
     assert_perf "$_budget" 200 'native_a M 3; crypto.hash.md_pad M 64 8'
 }

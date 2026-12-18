@@ -14,7 +14,7 @@ test_bad_arguments() { assert_rc 2 "str.ord ''"; assert_rc 2 "str.ord a 'bad nam
 
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=1000 ;;   # the shell-code shlibs.printf (bash 3.2's own gives negative bytes): about 240 us
+        bash3|dash) _budget=1000 ;;   # the shell-code shlibs.printf (bash 3.2's own gives negative bytes): about 240 us
         *) _budget=250 ;;           # about 50 us
     esac
     assert_perf "$_budget" 500 "str.ord A v"

@@ -19,7 +19,7 @@ re-implementing them in a module; add a missing function to its library instead 
 |---|---|
 | `bash` | every bash, 3.2 to 5.x: the `.bash` files, each of which hands a bash too old for it the portable default (`shell.bashbefore`, below) |
 | `zsh` | zsh 5.9 |
-| `sh` | the POSIX target: `/bin/dash` in `test/shells.conf`, and bash started with `--posix` (which sets `SHLIBS_SHELL=bash` but the same `SHLIBS_SHELL_INT=sh`). Only the default files load (and any `name.sh`) |
+| `dash` | the POSIX target: `/bin/dash` in `test/shells.conf`, and bash started with `--posix` (which sets `SHLIBS_SHELL=bash` but the same `SHLIBS_SHELL_INT=dash`). Only the default files load (and any `name.dash`) |
 | `ksh` | ksh93 (`/bin/ksh`, 93u+): the default files, read through `shlibs.source`, which emulates `local` and runs a file one top-level command at a time (lib/shlibs/DESIGN.md, "ksh"), and any `name.ksh` |
 
 There is no separate bash 3 file type any more. bash 3.2 and 4.0 to 4.2 (no namerefs, no associative
@@ -27,8 +27,8 @@ arrays, no `${x,,}` before 4.0) still run in the test suite, as the `bash3` test
 macOS), and every `.bash` file must work there or step aside for the default.
 
 `SHLIBS_SHELL` is the shell's real name (`bash`, `zsh`, `dash`, `ksh`): it stays `bash` in bash's POSIX mode,
-where `SHLIBS_SHELL_INT` is `sh`. The test framework labels its shells `bash`, `bash3` (bash 3.2), `zsh`,
-`sh` and `ksh` (see `test/shells.conf`, where `sh` runs `/bin/dash` and `ksh` `/bin/ksh`). Every library is
+where `SHLIBS_SHELL_INT` is `dash`. The test framework labels its shells `bash`, `bash3` (bash 3.2), `zsh`,
+`dash` and `ksh` (see `test/shells.conf`, where `dash` runs `/bin/dash` and `ksh` `/bin/ksh`). Every library is
 ported to dash, and every test file runs in bash, bash3, zsh and sh; ksh runs every library except those
 its `skip=` list in `test/shells.conf` names (not ported yet: SHELLS.md, "ksh"). A test that cannot apply
 to a shell says so with `skip_on`.
@@ -60,11 +60,11 @@ Both run once, when the file is sourced, never per call. A zsh file that starts 
 through the guard (`shell.bashbefore` is false outside bash). Files written before this rule use 4.3
 (the old bash 3 boundary) in their guard; lower it where the code needs less.
 
-The `sh` target runs the defaults, but in bash: bash's POSIX mode still accepts `local`, `[[ ]]` and
-arrays, so it shows that a default behaves correctly, not that it is strictly POSIX: dash (the `sh` test
+The `dash` target runs the defaults, but in bash: bash's POSIX mode still accepts `local`, `[[ ]]` and
+arrays, so it shows that a default behaves correctly, not that it is strictly POSIX: dash (the `dash` test
 shell) and ksh93 are what check that. ksh93 also cannot parse a bare `)` in a pattern (`${x%) *}`: quote
 it, `${x%') '*}`) or zsh-only syntax anywhere in a file it reads (put such code in a `.zsh` file, or in an
-`eval` string in the loader). Under `sh`, bash's POSIX mode also turns off process substitution (`<(...)`): read a command's
+`eval` string in the loader). Under `dash`, bash's POSIX mode also turns off process substitution (`<(...)`): read a command's
 output from a here-document instead. Do not add syntax that only one shell accepts outside a per-shell
 file.
 
@@ -243,14 +243,14 @@ shlibs.import array path str.trim     # a whole library, or one module
 - bash 3.2 has no associative arrays and no namerefs; `lib/data/map` emulates them (see its DESIGN.md).
 - dash arithmetic has no comma operator and does not evaluate an expression held in a variable
   (`$((1,2))` is a syntax error; `x='a=1,b=2,3'; $((x))` fails). Where bash and zsh use one comma
-  expression as a subroutine, a `.sh` file must generate semicolon-separated assignments and run
-  them with `eval`, split into chunks if needed (lib/crypto/hash/sha256/_blocks.sh). A pasted
+  expression as a subroutine, a `.dash` file must generate semicolon-separated assignments and run
+  them with `eval`, split into chunks if needed (lib/crypto/hash/sha256/_blocks.dash). A pasted
   `-9223372036854775808` is clamped to `-9223372036854775807`; compute it as
-  `-9223372036854775807 - 1` and keep the resulting word in a variable (lib/m/fix/_fix.sh).
+  `-9223372036854775807 - 1` and keep the resulting word in a variable (lib/m/fix/_fix.dash).
 - dash also ends the script on a redirection error in a compound command used as a condition, and its
   `exec` accepts only descriptors 0 to 9 before `<` or `>`. Probe descriptors in a subshell, keep
-  dash-specific descriptor choices in a `.sh` file (`lib/net/http/requests/_fd.sh`), and redirect stderr
-  before a redirection that may fail (`lib/net/http/requests/save.sh`, `lib/cmd/curl`, `lib/cmd/wget`).
+  dash-specific descriptor choices in a `.dash` file (`lib/net/http/requests/_fd.sh`), and redirect stderr
+  before a redirection that may fail (`lib/net/http/requests/save.dash`, `lib/cmd/curl`, `lib/cmd/wget`).
   Standalone `(( ))` is not an arithmetic command in dash either: use `[ $# -gt 0 ]`, not `(( $# ))`
   (`lib/cmd/shlibs`).
 - zsh arithmetic, found porting lib/crypto (details in lib/crypto/DESIGN.md, "zsh"): its default operator
@@ -320,11 +320,11 @@ test/run.sh -b map          # benchmark lib/data/map against native associative 
 test/orphans.sh [-k]        # list (-k: stop) test processes an earlier run left behind
 test/orphans.sh -a [-k]     # every test process, running runs included (any shlibs checkout), not only orphans
 test/run.sh -o net          # the same -k first, then the tests (only when nothing else is testing)
-test/run.sh -d ubuntu2204:latest -s "bash zsh sh" data   # in a docker container; see "Docker test images"
+test/run.sh -d ubuntu2204:latest -s "bash zsh dash" data   # in a docker container; see "Docker test images"
 ```
 
 Run it after any change, in every shell of `test/shells.conf` (`bash` is `/opt/homebrew/bin/bash`,
-5.x; `bash3` is `/bin/bash`, 3.2; `zsh`; `sh` is `/bin/dash`; `ksh` is `/bin/ksh`, ksh93, which skips the
+5.x; `bash3` is `/bin/bash`, 3.2; `zsh`; `dash` is `/bin/dash`; `ksh` is `/bin/ksh`, ksh93, which skips the
 libraries its `skip=` names: a test file reports one `SKIP all` entry there). It exits non-zero only on a real
 failure.
 
@@ -334,7 +334,7 @@ failure.
 
 - **A full run leaves out the heavy tests:** `test/run.sh -X shlibs.export -X cmd.wget -X cmd.curl`.
   These three build and run bundles or drive whole HTTP(S) clients and dominate a run (cmd.curl alone
-  takes about 10 minutes under `sh`, where it uses the pure-shell TLS engine). Run them only when the
+  takes about 10 minutes under `dash`, where it uses the pure-shell TLS engine). Run them only when the
   change can affect them: lib/shlibs/export or lib/shlibs/_bundle and what a bundle carries, lib/cmd/wget
   or lib/cmd/curl, or the networking they use (net.http, net.tls, net.tcp). Then run them on their own
   (`test/run.sh shlibs.export cmd.wget cmd.curl`).
@@ -410,7 +410,7 @@ failure.
   `(nohup test/run.sh crypto net.tls >/tmp/t.log 2>&1 </dev/null &)`, then `head -1 /tmp/t.log` names
   the log; look there for `finished:` (or `== summary ==` in /tmp/t.log).
   While iterating, run one shell and one function: `test/run.sh -v -s bash crypto.kx.x25519`.
-- The pure-shell crypto and x509 tests run in `bash` and `zsh`; the tls tests also run in `sh` (dash,
+- The pure-shell crypto and x509 tests run in `bash` and `zsh`; the tls tests also run in `dash` (
   with a TCP connector). The remaining shells check the status-2 stub and skip the rest
   (`only_pure || return 0`, `pure_crypto`, in `test/unit/crypto/_helpers.sh`).
   Inside such a test bash arrays may be used directly (`U=("${S[@]}")`); note that `data.array.copy`
@@ -491,7 +491,7 @@ To add a test environment:
 5. Try it on something small first (the first run builds the image, which takes minutes):
    `test/run.sh -d IMAGE -s bash version`, then each shell, then a full run with the usual
    `-X shlibs.export -X cmd.wget -X cmd.curl`. A test that fails only in the image is a real result
-   (a different tool version or `sh`): fix the library or mark it `xfail_on`, as on the host.
+   (a different tool version or `dash`): fix the library or mark it `xfail_on`, as on the host.
 
 ### Performance tests
 

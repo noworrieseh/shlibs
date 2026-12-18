@@ -19,6 +19,6 @@ test_bad() { assert_rc 2 'io.fd.close x'; assert_rc 2 'io.fd.close'; }
 
 test_perf() {
     : >f
-    case $TEST_SHELL in sh) _budget=5000 ;; bash3) _budget=2000 ;; *) _budget=200 ;; esac
+    case $TEST_SHELL in dash) _budget=5000 ;; bash3) _budget=2000 ;; *) _budget=200 ;; esac
     assert_perf "$_budget" 50 'io.fd.open fd r f; io.fd.close "$fd"' 'open and close'
 }

@@ -18,7 +18,7 @@ test_bad_arguments() { assert_rc 2 'net.http.requests.delete'; assert_rc 2 'net.
 test_perf() {
     rq_need && return 0
     net.http.requests.session S
-    case $TEST_SHELL in sh|bash3) _budget=250000 ;; *) _budget=50000 ;; esac   # sh, bash 3.2: the portable map, perl's clock
+    case $TEST_SHELL in dash|bash3) _budget=250000 ;; *) _budget=50000 ;; esac   # dash, bash 3.2: the portable map, perl's clock
     rq_o session S data k=v
     assert_perf "$_budget" 10 "net.http.requests.delete $(rq_u /echo) O r"
 }

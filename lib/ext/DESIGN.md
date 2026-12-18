@@ -157,7 +157,7 @@ FLAGFILE.sleep; one left by a stop ends by itself.
 **The exec'ing process tools and their pid files** (`ext.proc.supervise`, `ext.proc.watchdog`, `ext.tls.watch`).
 For ksh93, the public alias directly `exec`s `/bin/sh -c` so `$!` identifies the watchdog. On 93u+m it passes `.sh.pid` to the dispatcher, which walks to the trap-owning shell for `-p`; older 93u+ uses the dispatcher's `PPID`. The dispatcher validates the setting and arguments before starting a provider. Its timer records the sleep process's own PID and watches the ksh wrapper, so stopping the wrapper ends the timer before it can write the flag. The absolute `/bin/sh` path works when the caller has changed `PATH`. Because the alias replaces its calling shell, use the documented subshell form for calls that may return an error.
 A pid file is written by the process it names, before that process does what makes the reader look:
-- the supervisor's COMMAND is a small `sh` (`shlibs-ext-supervise-cmd`) that writes its own `$$` to
+- the supervisor's COMMAND is a small `dash` (`shlibs-ext-supervise-cmd`) that writes its own `$$` to
   PREFIX.child, then opens the FIFOs and execs COMMAND, so the caller's FIFO opens (net.tcp.helper.open)
   return only after PREFIX.child is complete.  PREFIX.status is written to PREFIX.status.t and renamed.
   Before, the supervisor wrote PREFIX.child after the fork, in no order with the opens: under load
@@ -173,7 +173,7 @@ A pid file is written by the process it names, before that process does what mak
   PREFIX.out: bash 5 restarts that open, which then waits for good for a writer that is gone.  The watcher
   writes the line itself when SCRIPTPID is gone, and TERM ends the read, so a caller that cannot answer
   does not hold it.  Without PREFIX.ack (a caller that does not open the FIFOs) nothing changes.
-- a watchdog's sleep is a small `sh` (`shlibs-ext-watchdog-sleep`) that writes its own `$$` to FLAGFILE.sleep,
+- a watchdog's sleep is a small `dash` (`shlibs-ext-watchdog-sleep`) that writes its own `$$` to FLAGFILE.sleep,
   checks that the watchdog is still alive, and only then execs `sleep`.  The watchdog's id is passed to it as an
   argument (the watchdog's `$$`), not read from the sleep's `$PPID`: a shell takes `$PPID` when it starts, so one
   that started after its watchdog was killed read 1 (always alive) and ran its whole time.  proc.watchdog.stop

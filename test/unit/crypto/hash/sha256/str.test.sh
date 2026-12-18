@@ -49,7 +49,7 @@ test_text_is_not_run() {
 }
 
 test_no_leaks() {
-    skip_on sh "data.array.local is a global array there, emptied on each call" && return 0
+    skip_on dash "data.array.local is a global array there, emptied on each call" && return 0
     crypto.hash.sha256.str abc r
     assert_no_vars __chs2s "internal names left behind"
 }
@@ -68,7 +68,7 @@ test_perf() {
         bash)     _budget=10000 ;;   # measured 2.8 ms: sha256.bytes plus fromstr and tohex, no process
         zsh)      _budget=5000 ;;    # measured 1.3 ms
         bash3)    _budget=15000 ;;   # measured 4.0 ms
-        sh|ksh)       _budget=35000 ;;   # measured 8.8 ms (ext.bytes.dump in fromstr forks once)
+        dash|ksh)       _budget=35000 ;;   # measured 8.8 ms (ext.bytes.dump in fromstr forks once)
     esac
     assert_perf "$_budget" 5 'crypto.hash.sha256.str abc r'
 }

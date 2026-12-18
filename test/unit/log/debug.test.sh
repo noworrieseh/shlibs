@@ -81,14 +81,14 @@ __data_array_zz_u() { log.debug "array zz_u"; }
 __data_map_zz_t() { log.debug "map zz_t"; }
 
 test_caller_name() {
-    skip_on "sh ksh" "the portable default does not name the caller (dash and ksh93 have no call stack)" && return 0
+    skip_on "dash ksh" "the portable default does not name the caller (dash and ksh93 have no call stack)" && return 0
     SHLIBS_LOG=debug
     run '__t_log_caller'
     assert_contains "$ERR" "DEBUG __t_log_caller: from a function"
 }
 
 test_library_rule() {
-    skip_on "sh ksh" "rules need the caller's name (bash and zsh)" && return 0
+    skip_on "dash ksh" "rules need the caller's name (bash and zsh)" && return 0
     SHLIBS_LOG="warn data.array=debug"
     run '__data_array_zz_t; __data_map_zz_t; __t_log_caller'
     assert_contains "$ERR" "array zz_t"
@@ -96,7 +96,7 @@ test_library_rule() {
 }
 
 test_function_rule_beats_library_rule() {
-    skip_on "sh ksh" "rules need the caller's name (bash and zsh)" && return 0
+    skip_on "dash ksh" "rules need the caller's name (bash and zsh)" && return 0
     SHLIBS_LOG="data.array=off data.array.zz_t=debug"
     run '__data_array_zz_t; __data_array_zz_u'
     assert_contains "$ERR" "array zz_t"
@@ -104,7 +104,7 @@ test_function_rule_beats_library_rule() {
 }
 
 test_rule_can_silence_and_order_does_not_matter() {
-    skip_on "sh ksh" "rules need the caller's name (bash and zsh)" && return 0
+    skip_on "dash ksh" "rules need the caller's name (bash and zsh)" && return 0
     SHLIBS_LOG="data.array.zz_t=off debug"
     run '__data_array_zz_t; __data_array_zz_u'
     assert_contains "$ERR" "array zz_u"
@@ -112,14 +112,14 @@ test_rule_can_silence_and_order_does_not_matter() {
 }
 
 test_library_rule_covers_its_init() {
-    skip_on "sh ksh" "rules need the caller's name (bash and zsh)" && return 0
+    skip_on "dash ksh" "rules need the caller's name (bash and zsh)" && return 0
     SHLIBS_LOG="net.ip=debug"
     run 'shlibs.import net.ip'
     assert_contains "$ERR" "DEBUG net/ip/__init__: Entered"
 }
 
 test_sh_uses_the_default_only() {
-    case $TEST_SHELL in sh) ;; *) return 0 ;; esac
+    case $TEST_SHELL in dash) ;; *) return 0 ;; esac
     SHLIBS_LOG="off data.array=debug"
     run '__data_array_zz_t'
     assert_empty "$ERR"

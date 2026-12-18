@@ -31,7 +31,7 @@ test_works_under_shell_compat() {
 test_perf() {
     data.array.declare a x y z
     case $TEST_SHELL in
-        sh) assert_perf 250 500 'data.array.get_fast a 1 v' ;;     # the checked data.array.get: 38 us
+        dash) assert_perf 250 500 'data.array.get_fast a 1 v' ;;     # the checked data.array.get: 38 us
         *) assert_perf 50 500 'data.array.get_fast a 1 v' ;;       # 3-7 us (bash 5, bash 3.2, zsh)
     esac
 }

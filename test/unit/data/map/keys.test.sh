@@ -102,7 +102,7 @@ test_print_empty_prints_nothing() {
 }
 
 test_works_when_ksh_arrays_is_set() {
-    skip_on "bash bash3 sh ksh" "ksh_arrays is a zsh option" && return 0
+    skip_on "bash bash3 dash ksh" "ksh_arrays is a zsh option" && return 0
     data.map.declare T
     data.map.set T alpha 1
     data.map.set T beta 2
@@ -136,7 +136,7 @@ test_perf() {
     data.map.declare T; i=0; while [ "$i" -lt 50 ]; do data.map.set T "k$i" "v$i"; i=$((i + 1)); done
     data.array.local K
     case $TEST_SHELL in
-        bash3|sh) _budget=5000 ;;
+        bash3|dash) _budget=5000 ;;
         *) _budget=250 ;;   # keys now fills a data.array (one extra dispatch)
     esac
     assert_perf "$_budget" 50 'data.map.keys T K' 'keys of 50'

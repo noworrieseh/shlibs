@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 shlibs.base sh
 
-# See session.sh, the POSIX client that ksh93 runs, on lib/crypto's ksh files (exact below 2^53).  Its
+# See session.dash, the POSIX client that ksh93 runs, on lib/crypto's ksh files (exact below 2^53).  Its
 # transport is sh's connector helper; ksh93's is its own /dev/tcp (lib/net/tcp/*.ksh), where a handle is
 # one descriptor, 10 or above, as in bash.  So the three functions that take a helper handle apart are
 # replaced: a record is written to the descriptor in a forked subshell, which a closed peer's SIGPIPE

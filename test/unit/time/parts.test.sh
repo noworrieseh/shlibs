@@ -44,7 +44,7 @@ test_missing_arguments() {
 test_perf() {
     data.array.global P
     case $TEST_SHELL in
-        bash3|sh) _budget=50000 ;;  # portable format runs perl
+        bash3|dash) _budget=50000 ;;  # portable format runs perl
         *) _budget=5000 ;;
     esac
     assert_perf "$_budget" 50 'time.parts 1700000000 P'

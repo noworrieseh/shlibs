@@ -40,7 +40,7 @@ net.tls.close
 # with chunks that span records, until the connection ends, and a request body sent in several records.
 test_large_bodies() {
 only_pure || return 0
-[ "$TEST_SHELL" = sh ] && { skip_on sh 'a 16 KB record costs seconds of data.array copies under dash'; return 0; }
+[ "$TEST_SHELL" = dash ] && { skip_on dash 'a 16 KB record costs seconds of data.array copies under dash'; return 0; }
 ka_ready || { skip_on "$TEST_SHELL" "openssl and python3 are needed for the test server" && return 0; }
 python3 -c 'import sys; sys.stdout.buffer.write(bytes(i % 251 for i in range(50000)))' >all
 head -c 40000 all >want40; cp all want50
@@ -87,7 +87,7 @@ net.tls.open 127.0.0.1 "$HTTPS_PORT" localhost '' 1 || { fail "$TLS_ERROR"; retu
 rq GET /
 _budget=100000
 case $TEST_SHELL in
-    sh) _budget=2000000 ;;  # sh: proxy arrays and dd|od reads; about 0.5 s for one exchange
+    dash) _budget=2000000 ;;  # sh: proxy arrays and dd|od reads; about 0.5 s for one exchange
     ksh) _budget=1000000 ;; # ksh93: the POSIX client (session.ksh), about 0.2 s
 esac
 assert_perf "$_budget" 3 'net.tls.exchange req resp'   # a 60-byte request, a 160-byte response: about 15 ms

@@ -29,5 +29,5 @@ One file per function, for every shell.
 
 ## Tests
 
-`test/unit/html/links.test.sh`, all shells. The `sh` target runs `/bin/dash` against the one default
+`test/unit/html/links.test.sh`, all shells. The `dash` target runs `/bin/dash` against the one default
 file; all cases pass.

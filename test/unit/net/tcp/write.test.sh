@@ -30,7 +30,7 @@ test_bad() { assert_rc 2 'net.tcp.write x y'; }
 
 test_perf() {
     : >out; io.fd.open fd w out
-    case $TEST_SHELL in sh|bash3) _budget=6000 ;; *) _budget=3000 ;; esac    # a subshell each
+    case $TEST_SHELL in dash|bash3) _budget=6000 ;; *) _budget=3000 ;; esac    # a subshell each
     assert_perf "$_budget" 30 "net.tcp.write $fd abc"
     io.fd.close "$fd"
 }

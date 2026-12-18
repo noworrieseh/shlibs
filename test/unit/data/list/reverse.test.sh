@@ -57,7 +57,7 @@ test_bad_arguments() {
 test_perf() {
     data.array.global D
     case $TEST_SHELL in
-        sh) _budget=2500 ;;   # data.array.slice plus data.array.reverse in the default
+        dash) _budget=2500 ;;   # data.array.slice plus data.array.reverse in the default
         *)  _budget=1000 ;;
     esac
     assert_perf "$_budget" 500 'data.list.reverse L D'

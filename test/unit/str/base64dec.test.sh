@@ -13,7 +13,7 @@ test_bad_output_variable_name() { assert_rc 2 "str.base64dec Zg== 'bad name'"; }
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=5000 ;;   # the shell-code shlibs.printf
+        dash) _budget=5000 ;;   # the shell-code shlibs.printf
         *) _budget=5000 ;;   # about 1 ms: b64dec, then tostr
     esac
     assert_perf "$_budget" 200 "str.base64dec aGVsbG8gd29ybGQ= v"

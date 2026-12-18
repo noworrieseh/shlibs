@@ -128,7 +128,7 @@ test_no_leaks() {
 # Generation time only (a generator makes each fragment once, as a template: see crypto._expr).
 # Measured: a rotation 45 us in bash and zsh, 18 us in dash; a load of subscripts 160 and 72 us.
 test_perf() {
-    case $TEST_SHELL in sh) _r=100 _l=300 ;; *) _r=200 _l=650 ;; esac
+    case $TEST_SHELL in dash) _r=100 _l=300 ;; *) _r=200 _l=650 ;; esac
     assert_perf "$_r" 200 '__crypto_expr_rotl32 _a 5 f' "one rotation fragment"
     assert_perf "$_l" 100 "__crypto_expr_load_be32 'b[0]' 'b[1]' 'b[2]' 'b[3]' f" "one load fragment"
 }

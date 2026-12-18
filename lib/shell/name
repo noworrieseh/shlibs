@@ -3,7 +3,7 @@
 shlibs.import shell.retvar
 
 # shell.name [OUTVAR]   the shell shlibs is running in, as its file-selection name: bash (any version),
-# zsh or sh (POSIX target).  Status 0; 2 for a bad OUTVAR.
+# zsh or dash (POSIX target).  Status 0; 2 for a bad OUTVAR.
 __shell_name() {
     shell.retvar "$1" "$SHLIBS_SHELL_INT"
 }

@@ -18,7 +18,7 @@ test_bad_arguments() { assert_rc 2 "net.http.client.get"; assert_rc 2 "net.http.
 test_perf() {
     need && return 0
     case $TEST_SHELL in
-        sh|bash3) _budget=200000 ;;
+        dash|bash3) _budget=200000 ;;
         *) _budget=60000 ;;
     esac
     assert_perf "$_budget" 5 "net.http.client.get http://127.0.0.1:$HTTP_PORT/ v"

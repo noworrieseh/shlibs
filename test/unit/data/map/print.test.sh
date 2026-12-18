@@ -66,7 +66,7 @@ test_local_map() {
 
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=2500 ;;
+        bash3|dash) _budget=2500 ;;
         *) _budget=1000 ;;
     esac
     assert_perf "$_budget" 100 'data.map.print T R'

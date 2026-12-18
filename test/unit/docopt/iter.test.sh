@@ -71,6 +71,6 @@ test_wrong_arguments() {
 
 test_perf() {
     docopt.parse --var A "$USAGE" -k
-    case $TEST_SHELL in bash3|sh) _budget=500 ;; *) _budget=250 ;; esac
+    case $TEST_SHELL in bash3|dash) _budget=500 ;; *) _budget=250 ;; esac
     assert_perf "$_budget" 200 'docopt.iter --var A it'
 }

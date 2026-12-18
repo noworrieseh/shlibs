@@ -78,6 +78,6 @@ test_perf() {
     crlf 'HTTP/1.1 200 OK
 Content-Length: 5
 ' >in; printf 'hello' >>in
-    case $TEST_SHELL in sh) _budget=40000 ;; bash3) _budget=15000 ;; *) _budget=5000 ;; esac   # sh: a dd for the body
+    case $TEST_SHELL in dash) _budget=40000 ;; bash3) _budget=15000 ;; *) _budget=5000 ;; esac   # sh: a dd for the body
     assert_perf "$_budget" 20 'rd GET in' 'a small response from a file'
 }

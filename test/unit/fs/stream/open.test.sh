@@ -70,7 +70,7 @@ test_perf() {
     printf 'hello' >f
     case $TEST_SHELL in
         zsh) _budget=1000 ;;     # zstat: no process
-        sh|bash3) _budget=15000 ;;
+        dash|bash3) _budget=15000 ;;
         *) _budget=10000 ;;      # one stat process
     esac
     assert_perf "$_budget" 20 'fs.stream.open h f'

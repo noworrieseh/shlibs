@@ -22,6 +22,6 @@ test_missing() { data.map.global J; assert_rc 1 'net.http.cookie.load J nofile';
 
 test_perf() {
     data.map.global J
-    case $TEST_SHELL in sh|bash3) _budget=40000 ;; *) _budget=10000 ;; esac
+    case $TEST_SHELL in dash|bash3) _budget=40000 ;; *) _budget=10000 ;; esac
     assert_perf "$_budget" 10 'net.http.cookie.load J jar.txt' 'four cookies'
 }

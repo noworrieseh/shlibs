@@ -13,5 +13,5 @@ test_get() {
 test_bad() { assert_rc 2 'net.http.cookie.get nomap a'; }
 
 test_perf() { data.map.global J; net.http.cookie.set J a 1; net.http.cookie.set J b 2
-    case $TEST_SHELL in sh|bash3) _budget=4000 ;; *) _budget=800 ;; esac
+    case $TEST_SHELL in dash|bash3) _budget=4000 ;; *) _budget=800 ;; esac
     assert_perf "$_budget" 50 'net.http.cookie.get J b v'; }

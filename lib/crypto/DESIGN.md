@@ -14,7 +14,7 @@ is the POSIX version that dash runs: `data.array.*` proxies and generated arithm
 semicolon-separated assignments run by `eval`. The block routines of the incremental hashes
 (`md5/_blocks`, `sha1/_blocks`, `sha256/_blocks`), their shared state parser and stream skeleton
 (`hash/_state`, `hash/_stream`) and `util` are laid out the other way: a default for every bash, a
-`.zsh` file and a `.sh` file for dash. No function in this library shells out to openssl.
+`.zsh` file and a `.dash` file for dash. No function in this library shells out to openssl.
 
 `crypto` is split by what the primitive does: `hash` (MD5, SHA-1, SHA-2, HMAC, HKDF), `aead` (AES-GCM), `cipher`
 (AES block), `kx` (X25519), `sig` (ECDSA and RSA signature checks), `asn1` (DER reading) and `x509`
@@ -24,13 +24,13 @@ crypto.aead.gcmseal`).
 | function | meaning | default file |
 |---|---|---|
 | `crypto.hash.sha256.bytes IN OUT` | SHA-256 (32 bytes) | `hash/sha256/bytes`: one portable file, `init`, `update` with all of IN, `final` (IO.md 6.3: one block routine, one padding path; against the separate one-shot it replaced: 3 bytes 2.6 ms against 2.3 in bash 5.3, 1.3 against 1.5 in zsh, 6.7 against 6.3 in dash; 4 KB in dash 295 ms against 773) |
-| `crypto.hash.sha256.init STATE`, `.update STATE CHUNK`, `.final STATE OUT` | SHA-256 a piece at a time (IO.md section 6): STATE is one variable of text (`H0..H7 TOTAL CARRY...`, decimal), so it works in dash, holds no global, and a copy forks the hash; `update` takes any number of bytes and keeps up to 63 for the next call; `final` spends the state. `fs.file.sha256` and `io.each` use them | the package `hash/sha256`: `init`, `update` and `final`, one portable file each (`update` and `final` call `hash/_stream` with SHA-256's word count and names); internal `_blocks` (the round constants and `__crypto_hash_sha256_blocks` in bash, one generated expression per block in `_blocks.zsh` and `_blocks.sh`) |
+| `crypto.hash.sha256.init STATE`, `.update STATE CHUNK`, `.final STATE OUT` | SHA-256 a piece at a time (IO.md section 6): STATE is one variable of text (`H0..H7 TOTAL CARRY...`, decimal), so it works in dash, holds no global, and a copy forks the hash; `update` takes any number of bytes and keeps up to 63 for the next call; `final` spends the state. `fs.file.sha256` and `io.each` use them | the package `hash/sha256`: `init`, `update` and `final`, one portable file each (`update` and `final` call `hash/_stream` with SHA-256's word count and names); internal `_blocks` (the round constants and `__crypto_hash_sha256_blocks` in bash, one generated expression per block in `_blocks.zsh` and `_blocks.dash`) |
 | `crypto.hash.sha384.bytes IN OUT` | SHA-384 (48 bytes) | `hash/sha384/bytes`: one portable file, `init`, `update` with all of IN, `final` (against the separate one-shot it replaced, 3 bytes: 4.7 ms against 4.0 in bash 5.3, 1.95 against 1.6 in zsh, 7.9 against 16 under dash; 1 KB: the same in bash and zsh, 31 ms against 240 under dash) |
-| `crypto.hash.sha384.init STATE`, `.update STATE CHUNK`, `.final STATE OUT` | SHA-384 a piece at a time: STATE is one variable of text (`H0hi H0lo .. H7hi H7lo TOTAL CARRY...`, decimal: the eight 64-bit words as 32-bit halves, high half first, since zsh cannot read -2^63 back from text and dash no literal above 2^63 - 1; 17 to 144 numbers), the up to 127 unused bytes wait for the next call, and `final` spends it; a copy forks the hash | the package `hash/sha384`: `init`, `update` and `final`, one portable file each, on `hash/_stream` (BLOCK 128); internal `_blocks` (the round constants as signed decimals and one arithmetic command per round in bash, one generated expression per block in `_blocks.zsh` and `_blocks.sh`) |
+| `crypto.hash.sha384.init STATE`, `.update STATE CHUNK`, `.final STATE OUT` | SHA-384 a piece at a time: STATE is one variable of text (`H0hi H0lo .. H7hi H7lo TOTAL CARRY...`, decimal: the eight 64-bit words as 32-bit halves, high half first, since zsh cannot read -2^63 back from text and dash no literal above 2^63 - 1; 17 to 144 numbers), the up to 127 unused bytes wait for the next call, and `final` spends it; a copy forks the hash | the package `hash/sha384`: `init`, `update` and `final`, one portable file each, on `hash/_stream` (BLOCK 128); internal `_blocks` (the round constants as signed decimals and one arithmetic command per round in bash, one generated expression per block in `_blocks.zsh` and `_blocks.dash`) |
 | `crypto.hash.md5.bytes IN OUT` | MD5 (16 bytes, RFC 1321; for old formats and checksums only — broken as a cryptographic hash) | `hash/md5/bytes`: one portable file, `init`, `update` with all of IN, `final` |
-| `crypto.hash.md5.init STATE`, `.update STATE CHUNK`, `.final STATE OUT` | MD5 a piece at a time: STATE is one variable of text (`A B C D TOTAL CARRY...`, decimal, five to 68 words), the up to 63 unused bytes wait for the next call, and `final` spends it; a copy forks the hash | the package `hash/md5`: `init`, `update` and `final`, one portable file each, on `hash/_stream`; internal `_blocks` (the K, G and S tables and one arithmetic command per round in bash, one generated expression per block in `_blocks.zsh` and `_blocks.sh`); `fs.file.md5` streams a file through them |
+| `crypto.hash.md5.init STATE`, `.update STATE CHUNK`, `.final STATE OUT` | MD5 a piece at a time: STATE is one variable of text (`A B C D TOTAL CARRY...`, decimal, five to 68 words), the up to 63 unused bytes wait for the next call, and `final` spends it; a copy forks the hash | the package `hash/md5`: `init`, `update` and `final`, one portable file each, on `hash/_stream`; internal `_blocks` (the K, G and S tables and one arithmetic command per round in bash, one generated expression per block in `_blocks.zsh` and `_blocks.dash`); `fs.file.md5` streams a file through them |
 | `crypto.hash.sha1.bytes IN OUT` | SHA-1 (20 bytes, FIPS 180-4; for formats that name it, such as git object ids, and for old checksums only: it is broken as a collision-resistant hash) | `hash/sha1/bytes`: one portable file, `init`, `update` with all of IN, `final` |
-| `crypto.hash.sha1.init STATE`, `.update STATE CHUNK`, `.final STATE OUT` | SHA-1 a piece at a time: STATE is one variable of text (`H0..H4 TOTAL CARRY...`, decimal, six to 69 words), the up to 63 unused bytes wait for the next call, and `final` spends it; a copy forks the hash | the package `hash/sha1`: `init`, `update` and `final`, one portable file each, on `hash/_stream`; internal `_blocks` (the four round constants and one arithmetic command per round in bash, one generated expression per block in `_blocks.zsh` and `_blocks.sh`) |
+| `crypto.hash.sha1.init STATE`, `.update STATE CHUNK`, `.final STATE OUT` | SHA-1 a piece at a time: STATE is one variable of text (`H0..H4 TOTAL CARRY...`, decimal, six to 69 words), the up to 63 unused bytes wait for the next call, and `final` spends it; a copy forks the hash | the package `hash/sha1`: `init`, `update` and `final`, one portable file each, on `hash/_stream`; internal `_blocks` (the four round constants and one arithmetic command per round in bash, one generated expression per block in `_blocks.zsh` and `_blocks.dash`) |
 | `crypto.hash.{md5,sha1,sha256,sha384}.str STRING [OUTVAR]` | the digest of the bytes of a string (UTF-8 text gives its bytes, read in the C locale) as lower-case hex (32, 40, 64 or 96 digits), in OUTVAR or printed; status 2 for a bad argument count or OUTVAR | `hash/<hash>/str`: one portable file each: `data.bytes.fromstr`, the hash's `bytes`, `data.bytes.tohex`, on two `data.array.local` arrays. No block code of its own, so its cost is the hash's one-shot plus the conversions: for "abc" (2026-12-02, Apple silicon) MD5 / SHA-1 / SHA-256 / SHA-384 take 2.0 / 2.3 / 2.8 / 3.4 ms in bash 5.3, 2.8 / 3.6 / 4.0 / 5.0 ms in bash 3.2, 0.8 / 0.95 / 1.3 / 1.5 ms in zsh and 7.2 / 8.0 / 8.8 / 10 ms under dash, where `data.bytes.fromstr` runs `ext.bytes.dump`, one process |
 | `crypto.hash.hmac.bytes KEY MSG OUT` | HMAC-SHA256 | `hash/hmac/bytes.bash` (every bash), `.zsh`; the default: POSIX sh over the sh SHA-256 |
 | `crypto.hash.hmac.init KEY STATE`, `.update STATE CHUNK`, `.final STATE OUT` | HMAC-SHA256 a piece at a time: STATE is the inner SHA-256 state (fed the key XOR ipad block), a `/` and the 64 key XOR opad bytes; `final` spends it | the package `hash/hmac`: one portable file each, on `crypto.hash.sha256.init/update/final` and `.bytes` (the work is in the SHA-256 files) |
@@ -60,7 +60,7 @@ with more to say have their own design docs: `sig/DESIGN.md`, `asn1/DESIGN.md`, 
 (below); there is no `util.bash`. The default `util` has the native/proxy array bridge of the bash 3.2
 to 4.2 functions of crypto.sig and crypto.x509 (the blocks at the end of their `.bash` files:
 `__crypto_na_in`, `na_out`, `na_sync`, `na_fromhex`, `na_tohex`, `na_eq`), which nothing in bash 4.3+
-calls. `util.sh` is the sh form of that bridge: `na_in` and `na_out` copy
+calls. `util.dash` is the sh form of that bridge: `na_in` and `na_out` copy
 between proxy arrays, `na_sync` is a no-op, and `na_fromhex`, `na_tohex` and `na_eq` wrap `data.bytes.*`.
 The byte helpers the crypto, x509 and tls code shared are the general data.bytes
 functions, whose bash and zsh files use the same techniques: `fromhex`, `tohex`, `write`, `read`,
@@ -96,7 +96,7 @@ the hash generators in `crypto._expr` (`lib/crypto/_expr`, below),
   tables built at load (the X25519 inversion chain, the TLS and X.509 state) are
   made once with `data.array.isarray NAME || data.array.global NAME`. The sh-only private helpers that
   write a result through a name (`__crypto_na_copy`, `__crypto_sig_ff_from_bytes` and the other
-  `.sh` converters) make that array themselves when it is new, as they always did: under dash every
+  `.dash` converters) make that array themselves when it is new, as they always did: under dash every
   emulated array is global anyway, and their callers are the modules' own functions.
 - **One bash file per module, with a block for bash 3.2 to 4.2.** The pure code was written for
   bash's namerefs and integer arrays and runs hot loops (AES rounds, field multiplication) as single
@@ -107,14 +107,14 @@ the hash generators in `crypto._expr` (`lib/crypto/_expr`, below),
   arrays; the tables, constants and expression generators are shared. The block's imports are in an
   `if` of their own just before it, because an alias only expands in code read after the import.
   (Until 2026-12 those versions were the extensionless defaults, whole copies of the `.bash` files,
-  and the sh code was in `.sh` files; the default of `crypto.aead.gcmseal` also carried its own AES
+  and the sh code was in `.dash` files; the default of `crypto.aead.gcmseal` also carried its own AES
   functions, which replaced crypto.cipher.aes's when both were imported, see CRYPTO.md.) Keeping the
   namerefs for 4.3+ is measured: the `eval` versions under bash 5 took 54% longer for a one-block GCM
   record (2.3 ms against 1.5 ms), 42% for a 4-byte SHA-384, 13 to 16% for HMAC and HKDF-Expand-Label,
   6% for a P-256 ECDSA check and 3% for X25519. Under sh the defaults keep the same algorithms on
   `data.array.*` proxies: dash has neither a comma operator nor expression-valued arithmetic, so
   generated hot loops are compiled once into semicolon-separated assignments and run with `eval`
-  (`sha256/_blocks.sh`, `x25519`, `ecdsa`). Where `data.bytes.*` writes its `NAME__a_N`
+  (`sha256/_blocks.dash`, `x25519`, `ecdsa`). Where `data.bytes.*` writes its `NAME__a_N`
   representation, the bash 3.2 code converts at the boundary. `hash/_common` holds `__crypto_hash_copy_in`, the input bridge of the bash defaults
   (`hash/_stream`, `hmac/bytes`); it accepts either the proxy form or a native array on
   input and writes both on output. (Its proxy-to-proxy `_common.sh` went with the sh one-shot SHA-256
@@ -177,7 +177,7 @@ the hash generators in `crypto._expr` (`lib/crypto/_expr`, below),
   low 32 bits of the sum, which is masked. The five registers rotate by renaming, as in sha256's eight:
   the new `a` is written over the name that held `e`, and `b` is rotated in place as the new `c`; 80 is a
   multiple of 5, so the names are back where they started after the last round (`_blocks.zsh`,
-  `_blocks.sh`; the bash file moves them in one command per round instead). The circular buffer of 16
+  `_blocks.dash`; the bash file moves them in one command per round instead). The circular buffer of 16
   words reads w[i-3], w[i-8] and w[i-14] at `(i+13)`, `(i+8)` and `(i+2)` mod 16 and overwrites w[i-16].
   Checked against the FIPS 180-4 vectors, against Python's `hashlib` for every length from 0 to 260 in
   bash 5, bash 3.2 and zsh (0 to 140 in the unit tests, a subset under dash), and fed in pieces of 1,
@@ -193,9 +193,9 @@ the hash generators in `crypto._expr` (`lib/crypto/_expr`, below),
   CARRY...`) is checked and split by one parser, `hash/_state`: `__crypto_hash_state_text` (the
   patterns, every shell), `__crypto_hash_state_load` (bash: into `_H`, `_s_total`, `_m`) and
   `__crypto_hash_state_zload` (`_state.zsh`: into the integer scalars a zsh block reads; the text
-  check is inlined there, a zsh call costing ~14 µs). `_stream.zsh` and `_stream.sh` keep per-word-count
+  check is inlined there, a zsh call costing ~14 µs). `_stream.zsh` and `_stream.dash` keep per-word-count
   texts that move the state in and out (`__CRYPTO_HASH_STREAM_ZIN8_64` ..., cached on first use), and
-  `_stream.sh` runs a block by the name of its expression instead of copying the 24 KB text (dash
+  `_stream.dash` runs a block by the name of its expression instead of copying the 24 KB text (dash
   spends ~190 µs on a copy). They replaced nine `update`/`final` files and three `_state` files per
   shell. Measured against the copies they replaced (fresh process per figure, the least of three, Apple
   silicon): dash and SHA-256 or a 64-byte update in zsh unchanged (±2%); MD5 and SHA-1 one-shot in zsh
@@ -366,15 +366,15 @@ is safe. lib/net/tls has a zsh session too (lib/net/tls/DESIGN.md).
 
 ## sh (dash)
 
-`SHLIBS_SHELL_INT=sh` loads a module's `.sh` file when it has one, and otherwise its default. They keep the same
+`SHLIBS_SHELL_INT=dash` loads a module's `.dash` file when it has one, and otherwise its default. They keep the same
 public names and algorithms but work on `data.array.*` proxies: there are no native arrays, `[[ ]]`,
-`(( ))`, `${x:i:n}` or process substitutions. `crypto.util.sh` supplies the proxy bridge. Generated
+`(( ))`, `${x:i:n}` or process substitutions. `crypto/util.dash` supplies the proxy bridge. Generated
 arithmetic is compiled once into semicolon-separated assignments and run with `eval`, because dash
 rejects both comma expressions and expression-valued arithmetic.
 
 | group | sh files | note |
 |---|---|---|
-| hash | the defaults `md_pad`, `hmac/bytes`, `hkdf`, `_expr` (crypto); `_state.sh`, `_stream.sh`, `sha256/_blocks.sh`, `sha384/_blocks.sh`, `md5/_blocks.sh`, `sha1/_blocks.sh` | the SHA-256, SHA-1 and MD5 block expressions over positional parameters (MD5's length field is little-endian, so `_stream.sh`'s final builds its padding with `le`); HMAC and HKDF chain through the sh SHA-256 |
+| hash | the defaults `md_pad`, `hmac/bytes`, `hkdf`, `_expr` (crypto); `_state.dash`, `_stream.dash`, `sha256/_blocks.dash`, `sha384/_blocks.dash`, `md5/_blocks.dash`, `sha1/_blocks.dash` | the SHA-256, SHA-1 and MD5 block expressions over positional parameters (MD5's length field is little-endian, so `_stream.dash`'s final builds its padding with `le`); HMAC and HKDF chain through the sh SHA-256 |
 | cipher / aead | the defaults `cipher/aes`, `aead/gcmseal`, `aead/gcmopen` | scalar AES; `gcmopen` uses the decrypt helper of gcmseal, whose GHASH is bit-at-a-time |
 | kx | the default `kx/x25519` | the same ten-limb field arithmetic; ladder and inversion templates are eval'd assignments |
 | asn1 | the defaults `asn1/der_read`, `oid_text` | `data.array.*` proxies throughout |
@@ -419,13 +419,13 @@ tags, X25519 points), byte for byte, and under `set -e` and a caller's `ksh_arra
 
 ## ksh (ksh93)
 
-ksh93 runs the POSIX code that dash runs (the extensionless defaults and the `.sh` files, through
+ksh93 runs the POSIX code that dash runs (the extensionless defaults and the `.dash` files, through
 `util.ksh` and the `.ksh` files below), with two differences from dash. Its `data.array` is native, so
-the POSIX code reads an array through `util.sh`'s `__crypto_na_len NAME OUT` and names element I as
+the POSIX code reads an array through `util.dash`'s `__crypto_na_len NAME OUT` and names element I as
 `${NAME$__CRYPTO_AE$I$__CRYPTO_AZ}` (dash: the proxy scalar `NAME__a_I`; `util.ksh`: `NAME[I]`). And
 its arithmetic is exact only below 2^53 (lib/m/DESIGN.md, "ksh93: 53-bit arithmetic"):
 
-- `hash/_state.ksh`, `hash/_stream.ksh` and each hash's `_blocks.ksh` start from the `.sh` files
+- `hash/_state.ksh`, `hash/_stream.ksh` and each hash's `_blocks.ksh` start from the `.dash` files
   (`shlibs.base sh`): one generated text of assignments per block, words in scalars.
 - `_expr.ksh` gives 32-bit fragments that stay below 2^53: a word shifted left is masked first
   (`((x&134217727)<<5)|x>>27`), a doubled word (`dup32`) is the word itself, and the fused sigma
@@ -433,7 +433,7 @@ its arithmetic is exact only below 2^53 (lib/m/DESIGN.md, "ksh93: 53-bit arithme
 - SHA-384 and SHA-512 (`hash/sha384/_blocks.ksh`) work on 32-bit halves, `NAMEh` and `NAMEl`: a sum adds
   the low halves and carries into the high one, a rotation moves bits between the halves. The state
   text already holds halves; `_stream.ksh` loads them into those names (made local by its wrappers of
-  update and final, with the `.sh` file's own locals, whose `IFS` value with a newline the emulated
+  update and final, with the `.dash` file's own locals, whose `IFS` value with a newline the emulated
   `local` cannot read), and the block also leaves each word as signed 64-bit text for the digest.
 
 - `sig`: a Montgomery step sums 2N products of two limbs, so the limb widths are variables of

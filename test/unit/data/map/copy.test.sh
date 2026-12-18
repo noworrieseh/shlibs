@@ -96,7 +96,7 @@ test_perf() {
     _i=0
     while [ "$_i" -lt 10 ]; do data.map.set S "k$_i" "v$_i"; _i=$((_i + 1)); done
     case $TEST_SHELL in
-        bash3|sh) _budget=1000 ;;  # emulated: 13 value variables copied one by one
+        bash3|dash) _budget=1000 ;;  # emulated: 13 value variables copied one by one
         *)        _budget=200 ;;
     esac
     _i=0

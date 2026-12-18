@@ -31,7 +31,7 @@ for text.
 | `fs.file.unlock LOCKDIR` | release it, only if `$$` holds it | rm, rmdir |
 | `fs.file.mktemp [-d] [-u] TEMPLATE [OUTVAR]` | a new file (`-d` directory) that no other process made first, mode 600 (700); the trailing X's of TEMPLATE become random letters and digits; a TEMPLATE with no `/` is made in `$TMPDIR` (else /tmp); `-u` only finds a free name. Status 1 when nothing could be made (missing or unwritable directory, 100 names taken), nothing printed. `cmd.mktemp` is a front end over it | a file: one subshell per try (umask 077, noclobber: O_EXCL); a directory: one mkdir through `ext.fs.mkdir`, `.zsh`: the `zf_mkdir` builtin, no process |
 | `fs.file.tmpdir NAME VAR` | a private directory for this process (NAME.random in `$TMPDIR`, mode 700), made once and removed at exit; names inside it need not be random | `fs.file.mktemp -d` on the first call for NAME |
-| `fs.file.copyout FILE` | the bytes of FILE on standard output, exactly (NULs included); the caller redirects (`>&"$fd"`, `>"$copy"`); `-` is standard input. Status 1 when FILE cannot be opened (missing, a directory, no permission) or the copy failed, nothing printed. What library code uses where a script would write `cat FILE` | `io.fd.open`, `io.fd.copyall`, `io.fd.close`: no process up to 4096 bytes in bash, none in zsh; `.sh` one `ext.fs.cat` on FILE itself, so it takes none of dash's descriptors 3 to 9 (a net.tcp connection in sh holds two) |
+| `fs.file.copyout FILE` | the bytes of FILE on standard output, exactly (NULs included); the caller redirects (`>&"$fd"`, `>"$copy"`); `-` is standard input. Status 1 when FILE cannot be opened (missing, a directory, no permission) or the copy failed, nothing printed. What library code uses where a script would write `cat FILE` | `io.fd.open`, `io.fd.copyall`, `io.fd.close`: no process up to 4096 bytes in bash, none in zsh; `.dash` one `ext.fs.cat` on FILE itself, so it takes none of dash's descriptors 3 to 9 (a net.tcp connection in sh holds two) |
 | `fs.file.cleanup PATH...` | removes the paths (`ext.fs.remove -r`) when the script exits; an earlier EXIT trap still runs | one subshell on the first call (bash, sh) |
 | `fs.file.glob PATTERN ARRAY` | glob matches into ARRAY; no match is an empty array (nullglob in every shell) | none |
 | `fs.file.list [-a] [-t f\|d\|l] DIR ARRAY` | entry names of DIR, sorted; `-a` dot names (first); `-t` regular files, directories or symlinks | none |
@@ -127,6 +127,6 @@ remain native arrays at the builtin boundary.
 Temporaries in the default files use a per-function prefix (`__frd_`, `__fwl_`, `__faw_`, `__flk_` ...)
 and are unset on return.
 
-Tests: `test/unit/fs/file`. The `sh` target runs `/bin/dash` against the defaults and all of them pass.
+Tests: `test/unit/fs/file`. The `dash` target runs `/bin/dash` against the defaults and all of them pass.
 `fs.file.cleanup` is tested by running a small script in a new shell of the kind under test, since
 cleanup happens when that shell exits.

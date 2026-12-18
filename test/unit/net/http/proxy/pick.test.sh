@@ -27,6 +27,6 @@ test_unsupported() {
 
 test_perf() {
     no_proxy='a,b,c'
-    case $TEST_SHELL in sh|bash3) _budget=3000 ;; *) _budget=800 ;; esac
+    case $TEST_SHELL in dash|bash3) _budget=3000 ;; *) _budget=800 ;; esac
     assert_perf "$_budget" 50 'net.http.proxy.pick http h http://p:1 1 v'
 }

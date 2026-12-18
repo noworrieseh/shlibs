@@ -18,7 +18,7 @@ test_bad_arguments() { assert_rc 2 "str.chr 0"; assert_rc 2 "str.chr 256"; asser
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=1000 ;;   # the shell-code shlibs.printf: about 200 us
+        dash) _budget=1000 ;;   # the shell-code shlibs.printf: about 200 us
         *) _budget=500 ;;     # about 70 us
     esac
     assert_perf "$_budget" 500 "str.chr 65 v"

@@ -5,7 +5,7 @@
 test_isbash() {
     case $TEST_SHELL in
         bash|bash3) assert_ok 'shell.isbash' ;;
-        sh)         # /bin/sh is bash in POSIX mode on macOS, dash or another shell elsewhere
+        dash)         # /bin/sh is bash in POSIX mode on macOS, dash or another shell elsewhere
                     if [ -n "${BASH_VERSION:-}" ]; then assert_ok 'shell.isbash'; else assert_rc 1 'shell.isbash'; fi ;;
         *)          assert_rc 1 'shell.isbash' ;;
     esac

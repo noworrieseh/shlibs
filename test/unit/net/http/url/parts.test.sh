@@ -30,7 +30,7 @@ test_bad_arguments() {
 test_perf() {
     case $TEST_SHELL in
         bash3) _budget=5000 _n=50 ;;   # about 900 us in bash 3.2
-        sh) _budget=25000 _n=20 ;;   # about 4.5 ms: str.rematch runs sed
+        dash) _budget=25000 _n=20 ;;   # about 4.5 ms: str.rematch runs sed
         *) _budget=1500 _n=200 ;;
     esac
     assert_perf "$_budget" "$_n" "net.http.url.parts http://example.com:8080/a s h p pp_path hh"

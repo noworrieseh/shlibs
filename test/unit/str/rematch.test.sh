@@ -20,7 +20,7 @@ test_works_under_shell_compat() { data.array.global M; f() { str.rematch 'a=1' '
 test_perf() {
     data.array.global M
     case $TEST_SHELL in
-        sh) _budget=25000 _n=20 ;;   # portable default runs sed: about 3.3 ms
+        dash) _budget=25000 _n=20 ;;   # portable default runs sed: about 3.3 ms
         *) _budget=500 _n=200 ;;   # about 65 us
     esac
     assert_perf "$_budget" "$_n" "str.rematch key=value '([a-z]+)=([a-z]+)' M"

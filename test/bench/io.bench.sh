@@ -101,6 +101,6 @@ test_crossover() {
         if [ -z "$__x_t" ] && [ "$__x_d" -lt "$__x_r" ]; then __x_t="between $__x_prev and $__x_n bytes"; fi
         __x_prev=$__x_n
     done
-    if [ "$SHLIBS_SHELL_INT" = sh ]; then note "sh: recv is a dd loop already; T does not apply"
+    if [ "$SHLIBS_SHELL_INT" = dash ]; then note "sh: recv is a dd loop already; T does not apply"
     else note "T: dd | od first wins ${__x_t:-above 16384 bytes}"; fi
 }

@@ -34,7 +34,7 @@ test_perf() {
     case $TEST_SHELL in
         bash) _budget=6000 _n=5 ;;     # pure bash: one block, one arithmetic command per round (~1.2 ms)
         zsh) _budget=2500 _n=5 ;;      # pure zsh: one block, one arithmetic command (~0.4 ms)
-        bash3|sh|ksh) _budget=10000 _n=5 ;; # portable default: native arrays plus proxy copies (~2.1 ms)
+        bash3|dash|ksh) _budget=10000 _n=5 ;; # portable default: native arrays plus proxy copies (~2.1 ms)
     esac
     assert_perf "$_budget" "$_n" "crypto.hash.sha256.bytes I O"
 }

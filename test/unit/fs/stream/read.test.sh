@@ -154,7 +154,7 @@ test_perf() {
     data.array.global A
     head -c 64 /dev/urandom >p
     case $TEST_SHELL in
-        sh) _budget=30000 ;;     # dash: one subshell, one od, and 64 proxy pushes
+        dash) _budget=30000 ;;     # dash: one subshell, one od, and 64 proxy pushes
         bash3) _budget=15000 ;;
         *) _budget=10000 ;;      # one subshell and one od process (about 3 ms)
     esac
@@ -168,7 +168,7 @@ test_perf_far_chunk() {
     data.array.local A
     # a dd, an od and str.words of 8 KB.  sh: str.words into a data.array costs about 90 ms for 8 KB under
     # dash (one variable per byte), so the seek is checked by the other shells (the same dd and od).
-    case $TEST_SHELL in sh) _budget=500000 ;; *) _budget=25000 ;; esac
+    case $TEST_SHELL in dash) _budget=500000 ;; *) _budget=25000 ;; esac
     assert_perf "$_budget" 5 'h="8380416 8388608 $PWD/big"; fs.stream.read h 8192 A' 'the last 8 KB of 8 MB'
 }
 # An offset that is not a multiple of COUNT takes od -j; the bytes must be the same either way.

@@ -93,7 +93,7 @@ test_a_name_given_twice() {
 # bash3 has no associative arrays: the portable emulation is slower (lib/data/map/DESIGN.md).
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=500 ;;
+        bash3|dash) _budget=500 ;;
         *) _budget=250 ;;
     esac
     assert_perf "$_budget" 200 'data.map.declare T; data.map.undeclare T' 'declare + undeclare'

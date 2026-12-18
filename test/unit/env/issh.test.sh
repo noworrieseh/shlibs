@@ -4,7 +4,7 @@
 
 test_issh() {
     case $TEST_SHELL in
-        sh) assert_ok "env.issh" ;;
+        dash) assert_ok "env.issh" ;;
         *)  assert_fails "env.issh" ;;
     esac
 }

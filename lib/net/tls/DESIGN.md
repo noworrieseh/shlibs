@@ -18,13 +18,13 @@
 | `net.tls.fetch HOST PORT SNI REQUEST_FILE RESPONSE_FILE [CA_BUNDLE] [INSECURE]` | deprecated (lib/deprecated/net/tls/fetch; its only caller was the deprecated net.http.client; `shlibs.import net.tls` no longer imports it): one connection: open, the request, everything until the server closes, close, verify; RESPONSE_FILE only when the check passes (the response is streamed to `RESPONSE_FILE.part.PID`, mode 600, and moved into place after the check; every failure removes it) |
 
 Status 0 ok, 1 failure (`TLS_ERROR`), 2 usage, or a shell with no port (the default `session` file has
-stubs). The code is in `session.bash`, `session.zsh` and `session.sh` (see "zsh" and "POSIX sh" below);
+stubs). The code is in `session.bash`, `session.zsh` and `session.dash` (see "zsh" and "POSIX sh" below);
 the per-function files only import it. The certificate checks are lib/crypto/x509's public functions
 (`crypto.x509.verify_chain`, with a LEAFMAP that gives the leaf's key, and `crypto.x509.parse` for
 `-s`), and the signatures lib/crypto/sig's; the session's own parts are the Certificate message
 (`__net_tls_certificate_list`, into an array of hex DER certificates) and the CertificateVerify check
 (`__net_tls_certificate_verify`), which were in x509 until it got a public API. `fetch.bash` reads the
-request and copies the response with `data.array.*`; `.zsh` and `.sh` are the same steps in the
+request and copies the response with `data.array.*`; `.zsh` and `.dash` are the same steps in the
 shells' own syntax.
 
 It is bashcurl's `tls_bash.sh` (`tb_` became `__net_tls_`, `TB_ERR` `TLS_ERROR`), on lib/net
@@ -35,12 +35,12 @@ default https engine of `net.http.requests` (`-E shell`, as used by `cmd.curl` a
 a CONNECT the engine makes itself (`net.tls.open`'s PROXY, below), while a time limit still needs `--tls ext`. Two small
 functions, which load nothing else, serve that choice:
 `net.tls.available` (status 0 in bash, zsh and ksh, and in sh with a TCP connector;
-`available.bash`, `available.zsh`, `available.ksh`, `available.sh`, and a default that says no) and
+`available.bash`, `available.zsh`, `available.ksh`, `available.dash`, and a default that says no) and
 `net.tls.cabundle VAR [FILE...]` (the first readable CA bundle: each FILE,
 `$SSL_CERT_FILE`, then the usual system paths), since the engine has no trust store of its own.
 `net.tls.ext` is the external TLS transport (lib/net/tcp/DESIGN.md, "Which external client"); `_hostcheck` is its
 host-name check for a client without a name-check option, on lib/crypto/x509. In sh,
-`available.sh` says yes when a connector in `ext.tcp.connect` is installed (or the one named by
+`available.dash` says yes when a connector in `ext.tcp.connect` is installed (or the one named by
 `net.tcp.tool`, which replaces that order for the check): the engine itself never calls an external TLS client or a
 connector directly, it uses `net.tcp.open`; only the test servers use openssl. The external
 transport's implementation is `__net_tls_extengine`, with `SHLIBS_ALIAS` pointing `net.tls.ext` at
@@ -67,7 +67,7 @@ P-256 and P-384, RSA-PSS and RSA PKCS#1 with SHA-256.
   `__net_tls_drain` until the close). The buffer holds a header block, a chunk-size line or one record.
   The framing rules did not change; the response file is truncated first, so after a failure it holds
   what came. `fetch` streams through `__net_tls_drain` into its `.part` file. The same change is in
-  `session.bash`, `.zsh` and `.sh`; `test_large_bodies` (exchange) covers 40 KB with a length, 50 KB
+  `session.bash`, `.zsh` and `.dash`; `test_large_bodies` (exchange) covers 40 KB with a length, 50 KB
   chunked with chunks across records, 40 KB until the close and a 40 KB request, in bash, bash 3.2 and
   zsh. Under dash a 16 KB record still costs seconds of `data.array` copies in `__net_tls_fill` (one
   call per element), so the test skips there; taking record payloads as words (`io.fd.readwords`) would
@@ -195,19 +195,19 @@ lib/crypto `.bash` file declines and its portable default runs, which is the mai
 
 ## POSIX sh
 
-`session.sh` is the protocol code of `session.bash` step for step (same functions, globals and
-messages) in POSIX syntax, on the sh files of lib/crypto. `fetch.sh` differs from `fetch.bash` only
-in the file comment and `[ $# -ge 5 ]`; `available.sh` checks the connector without importing
+`session.dash` is the protocol code of `session.bash` step for step (same functions, globals and
+messages) in POSIX syntax, on the sh files of lib/crypto. `fetch.dash` differs from `fetch.bash` only
+in the file comment and `[ $# -ge 5 ]`; `available.dash` checks the connector without importing
 anything. There is no socket API: `net.tcp.open.sh` starts `nc`, `ncat` or `socat` through
 `net.tcp.tool` and returns a descriptor handle (`rfd wfd helperpid prefix`), which TLS passes to
 `net.tcp.close` and to its own writers. A record's header and body are read with `net.tcp.recv`,
-whose `recv.sh` never reads past COUNT (`dd bs=K count=1`, repeated on a short read). The engine
+whose `recv.dash` never reads past COUNT (`dd bs=K count=1`, repeated on a short read). The engine
 used to read with its own `od -An -v -tu1 -N N`, which is not exact on a pipe (`od` buffers through
 stdio and drops what it read ahead), so it hung whenever the server's next record was already in the
 FIFO; see lib/net/tcp/DESIGN.md. The helpers that pull the read/write fd out of the handle
 (`__net_tcp_sh_rfd`, `__net_tcp_sh_wfd`) once passed output names that were locals of
 `__net_tcp_sh_parse` under dash, so they set nothing, and TLS parsed the handle itself; the parser's
-locals are now `__ntq_*`, both helpers work (checked under dash), and `recv.sh` uses them.
+locals are now `__ntq_*`, both helpers work (checked under dash), and `recv.dash` uses them.
 `__net_tls_sendbytes` still parses the handle with its own prefixed locals. `net.tcp.open.sh` can choose descriptors 4 and 5, but `net.http.client.fetch`'s
 response parser opens its raw response on 4 and its chunked file on 5 and closes them: after the first
 kept request the socket would be gone and every later request would reconnect (two or three
@@ -230,7 +230,7 @@ detach used to close nothing, on that mistaken reading.
 `[[ ]]`, C-style `for`, `printf -v`, `$'...'`, `${a[@]}`, `${s:i:n}`, `BASH_REMATCH`, hex in `[ ]`
 or arithmetic expression variables. The TLS_DEBUG timings use `date +%s` (sh has no `SECONDS`).
 
-Measured under `test/run.sh -v -s sh net.tls` (Apple silicon, test servers on loopback, test files
+Measured under `test/run.sh -v -s dash net.tls` (Apple silicon, test servers on loopback, test files
 in parallel, so the figures include some contention): `net.tls.open` 3.7 s, `net.tls.fetch` insecure
 14.2 s, `net.tls.exchange` of a 160-byte response 0.50 s, `net.tls.verify -s` 4.1 s. The test
 budgets for sh are set from those figures; the rest of the protocol and all error strings are the
@@ -238,7 +238,7 @@ same as in the other shells.
 
 ## ksh93
 
-ksh93 runs the POSIX client, `session.sh`, through `session.ksh` (`shlibs.base sh`), on lib/crypto's ksh
+ksh93 runs the POSIX client, `session.dash`, through `session.ksh` (`shlibs.base sh`), on lib/crypto's ksh
 files (exact below 2^53: lib/crypto/DESIGN.md, "ksh"). Its transport is not sh's connector helper but its
 own `/dev/tcp` (lib/net/tcp/*.ksh), one descriptor from 10 up as in bash, so `session.ksh` replaces the
 three functions that take a helper handle apart: `__net_tls_sendbytes` writes in a forked subshell that

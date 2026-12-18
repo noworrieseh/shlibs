@@ -49,7 +49,7 @@ test_array_local_to_a_caller() {
     data.array.global L
     _f() { data.array.clear L; data.array.isarray L; }
     case $TEST_SHELL in
-        sh) ;;
+        dash) ;;
         *) _f() { local -a L; data.array.isarray L; } ;;
     esac
     assert_ok '_f'

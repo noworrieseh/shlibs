@@ -294,7 +294,7 @@ test_matches_shasum_binary() {
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=150000 _n=5 ;;
+        dash) _budget=150000 _n=5 ;;
         bash3) _budget=50000 _n=10 ;;
         bash|ksh) _budget=50000 _n=20 ;; # bash measured 28 ms; ksh measured 32 ms after accounting for its
                                          # slower portable SHA path. The digest reads through io.each.

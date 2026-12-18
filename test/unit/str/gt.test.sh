@@ -9,7 +9,7 @@ test_wrong_number_of_arguments() { assert_rc 2 "str.gt a"; }
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=10000 _n=20 ;;   # str.lt runs expr: about 2 ms
+        dash) _budget=10000 _n=20 ;;   # str.lt runs expr: about 2 ms
         *) _budget=100 _n=500 ;;   # about 18 us
     esac
     assert_perf "$_budget" "$_n" "str.gt banana apple"

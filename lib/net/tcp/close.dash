@@ -1,10 +1,10 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-# See close.  Under dash the argument is the connection handle returned by open.sh.  Close the write
+# See close.  Under dash the argument is the connection handle returned by open.dash.  Close the write
 # end first so a TLS close_notify already written reaches the helper, give it a moment to drain, then
-# stop the supervisor and remove the FIFOs, and the connection's own directory when open.sh made it
-# (PREFIX DIR/c, DIR conn.XXXXXXXX).  A prefix of the caller's (open.sh -p) is left in place.  A plain
+# stop the supervisor and remove the FIFOs, and the connection's own directory when open.dash made it
+# (PREFIX DIR/c, DIR conn.XXXXXXXX).  A prefix of the caller's (open.dash -p) is left in place.  A plain
 # numeric descriptor (from another shell) is also accepted and simply closed.
 
 shlibs.import net.tcp.open net.tcp.helper.close ext.fs.remove

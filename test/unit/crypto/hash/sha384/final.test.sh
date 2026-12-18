@@ -27,7 +27,7 @@ test_bad() {
 test_perf() {
     data.array.local O
     case $TEST_SHELL in
-        bash) _budget=18000 ;; zsh) _budget=7000 ;; bash3) _budget=26000 ;; sh|ksh) _budget=31000 ;;   # about 4 times 4.3, 1.7, 6.4 and 7.6 ms
+        bash) _budget=18000 ;; zsh) _budget=7000 ;; bash3) _budget=26000 ;; dash|ksh) _budget=31000 ;;   # about 4 times 4.3, 1.7, 6.4 and 7.6 ms
     esac
     assert_perf "$_budget" 5 'crypto.hash.sha384.init st; crypto.hash.sha384.final st O' 'padding and one block'
 }

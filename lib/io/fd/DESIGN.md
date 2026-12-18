@@ -6,7 +6,7 @@
 
 | function | meaning | files |
 |---|---|---|
-| `io.fd.open VAR r\|w\|rw FILE` | open FILE on a free descriptor, its number in VAR (writing needs an existing FILE: a FIFO; a directory is not opened). FILE `-` is standard input (r, VAR 0) or output (w, VAR 1). `rw` (`<>`) on a FIFO never waits for the other end (see "FIFOs") | default: probe 10..255 with `eval`; `.bash` (4.1+), `.zsh` and `.ksh` `exec {var}<FILE`; `.sh` probe 3..9 in subshells |
+| `io.fd.open VAR r\|w\|rw FILE` | open FILE on a free descriptor, its number in VAR (writing needs an existing FILE: a FIFO; a directory is not opened). FILE `-` is standard input (r, VAR 0) or output (w, VAR 1). `rw` (`<>`) on a FIFO never waits for the other end (see "FIFOs") | default: probe 10..255 with `eval`; `.bash` (4.1+), `.zsh` and `.ksh` `exec {var}<FILE`; `.dash` probe 3..9 in subshells |
 | `io.fd.close FD` | close it; 0, 1 and 2 are left open (status 0) | default `eval "exec N>&-"`; `.bash`, `.zsh`, `.ksh` `exec {fd}>&-` |
 | `io.fd.closefrom FD` | close every open descriptor from FD (3 or more) up, as closefrom(2): in a subshell about to exec or run on its own, so it holds none of the caller's connections | the names in `/dev/fd`, by a glob (no process); default (sh) 3..9 only; `.bash` any number; `.zsh` `exec {fd}>&-` above 9, `POSIX_BUILTINS` off; `.ksh` only the descriptors `io.fd.open` gave (below) |
 | `io.fd.ready FD` | status 0 when a read would not block (data waiting, or the other end closed) | default: 1 (cannot tell; ksh too); `.bash` `read -t 0`; `.zsh` `zselect` |
@@ -38,7 +38,7 @@ for responses saved in a file; lib/net/tcp's helper connections use them too.
     read on it never sees the end while it is open. Not POSIX for a FIFO, but macOS and Linux allow it.
     `rw` is refused for `-` (status 2).
 - **dash** accepts only descriptors 0 to 9 before `<` or `>`, and a failed redirection on a compound
-  command exits the shell, so `open.sh` probes 3..9, each in a subshell.
+  command exits the shell, so `open.dash` probes 3..9, each in a subshell.
 - **bash before 4.1** has no `{var}` redirections and runs the portable default: a descriptor in a
   variable needs `eval` before `<` or `>`.
 - **`closefrom`** (2026-12, for lib/net: a helper, watchdog or background check that inherited the

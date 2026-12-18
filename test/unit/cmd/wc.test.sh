@@ -38,7 +38,7 @@ test_unsupported() {
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=25000 _n=20 ;;   # POSIX sh cannot read NUL bytes: runs wc
+        dash) _budget=25000 _n=20 ;;   # POSIX sh cannot read NUL bytes: runs wc
         ksh) _budget=10000 _n=200 ;; # nor can ksh93: runs wc, about 2.3 ms
         *) _budget=1000 _n=200 ;;
     esac

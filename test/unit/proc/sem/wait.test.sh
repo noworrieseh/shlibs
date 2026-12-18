@@ -76,7 +76,7 @@ test_perf() {
     # no process: the open, an empty holders directory, the read, the close (and the post that gives the token back); dash's
     # io.fd.open looks for a free descriptor first (3.3 ms measured), bash 3.2's portable one too (0.55 ms)
     case $TEST_SHELL in
-        sh) assert_perf 15000 100 'proc.sem.wait "$TEST_DIR/s"; proc.sem.post "$TEST_DIR/s"' ;;
+        dash) assert_perf 15000 100 'proc.sem.wait "$TEST_DIR/s"; proc.sem.post "$TEST_DIR/s"' ;;
         bash3) assert_perf 2500 100 'proc.sem.wait "$TEST_DIR/s"; proc.sem.post "$TEST_DIR/s"' ;;
         *) assert_perf 2500 100 'proc.sem.wait "$TEST_DIR/s"; proc.sem.post "$TEST_DIR/s"' ;;
     esac

@@ -50,6 +50,6 @@ test_bad_regex_and_arguments() {
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
-    case $TEST_SHELL in sh) _b=25000; _n=20 ;; *) _b=500; _n=500 ;; esac
+    case $TEST_SHELL in dash) _b=25000; _n=20 ;; *) _b=500; _n=500 ;; esac
     assert_perf "$_b" "$_n" 'regex.match "the quick brown fox" "q[a-z]+k" m'
 }

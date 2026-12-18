@@ -47,6 +47,6 @@ test_parse_help_is_docopt_usage() {
     assert_eq "$T" "$DOCOPT_HELP_OUTPUT"
 }
 test_perf() {
-    case $TEST_SHELL in bash3|sh) _budget=200 ;; *) _budget=100 ;; esac
+    case $TEST_SHELL in bash3|dash) _budget=200 ;; *) _budget=100 ;; esac
     assert_perf "$_budget" 500 'docopt.usage "$D" V'
 }

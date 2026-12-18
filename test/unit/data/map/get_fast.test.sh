@@ -27,7 +27,7 @@ test_into_a_caller_local() {
 
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) assert_perf 250 500 'data.map.get_fast T color v' ;;     # the checked data.map.get: 53 us
+        bash3|dash) assert_perf 250 500 'data.map.get_fast T color v' ;;     # the checked data.map.get: 53 us
         *) assert_perf 50 500 'data.map.get_fast T color v' ;;             # 6-7 us (bash 5, zsh)
     esac
 }

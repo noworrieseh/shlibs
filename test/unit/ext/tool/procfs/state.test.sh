@@ -49,7 +49,7 @@ test_no_procfs_is_status_1() {
 
 test_the_real_proc_where_there_is_one() {
     unset __ext_tool_procfs_root
-    [ -r /proc/self/stat ] || { skip_on "bash bash3 zsh sh ksh" "no /proc on this system" && return 0; }
+    [ -r /proc/self/stat ] || { skip_on "bash bash3 zsh dash ksh" "no /proc on this system" && return 0; }
     ext.tool.procfs.state "$$" _o; _rc=$?
     assert_eq 0 "$_rc"
     case $_o in [RSD]) ;; *) fail "this shell's state is $_o" ;; esac

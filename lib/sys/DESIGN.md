@@ -91,7 +91,7 @@ read-only data.map. Each test runs in its own subshell.
 - `sys.os` (`sys.arch.info os`): `$OSTYPE` when it is set (bash, including its POSIX mode, and zsh), so no
   process; else `uname -s`. Both spellings go through `__sys_os_norm`.
 - `sys.hostname`: `$HOSTNAME` in bash and `$HOST` in zsh, so no process; an empty variable falls back to
-  `uname -n` through `__sys_hostname_uname`. The `sh` default always runs `uname -n`. The shell variable
+  `uname -n` through `__sys_hostname_uname`. The `dash` default always runs `uname -n`. The shell variable
   can differ from the system name (`$HOSTNAME` is often the short name where `uname -n` is the FQDN).
 - `sys.arch.name`: `uname -m` through `__sys_arch_norm`. This is the kernel's view: an x86_64 process under
   Rosetta sees `amd64`, and Mac OS X on a G5 says `Power Macintosh`, which maps to `ppc`.
@@ -108,11 +108,11 @@ read-only data.map. Each test runs in its own subshell.
 
 ## Tests
 
-`test/unit/sys/*.test.sh` and `test/unit/sys/arch/*.test.sh`, all shells; the `sh` target runs `/bin/dash`
+`test/unit/sys/*.test.sh` and `test/unit/sys/arch/*.test.sh`, all shells; the `dash` target runs `/bin/dash`
 against the defaults. The normalisers are tested from
 tables of real strings; `arch/info.test.sh` checks whole rows through `__sys_arch_info_load RAW [OSRAW]`.
 Tests that plant a value use `data.map.set SYS_ARCHINFO KEY VALUE` (with the testing hook), and call `data.map.get
 MAP KEY`, not `MAP.get`. Each function has a cached `test_perf`; those that start a process also have
 `test_perf_first_call`. `hostname.test.sh` compares against the shell variable where one is used and
-against `uname -n` in `sh`: about 22-33 us in bash/bash3/zsh, so the budget is 50 us there, and about
-2.4 ms in `sh`, whose budget is 10000 us.
+against `uname -n` in `dash`: about 22-33 us in bash/bash3/zsh, so the budget is 50 us there, and about
+2.4 ms in `dash`, whose budget is 10000 us.

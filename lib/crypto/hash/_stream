@@ -20,7 +20,7 @@ shlibs.import crypto.hash._state crypto.hash._common crypto.hash.md_pad data.byt
 #
 # bash (3.2 and later) here: the carry and the chunk in native arrays, the whole blocks through
 # __crypto_hash_NAME_blocks (the hash's _blocks), which reads _m and _H by dynamic scope.
-# _stream.zsh and _stream.sh run their shell's generated block expression instead.
+# _stream.zsh and _stream.dash run their shell's generated block expression instead.
 
 # __crypto_hash_stream_join / _split   between the state's 32-bit halves and the 64-bit words of a
 # 128-byte-block hash, in the caller's _H

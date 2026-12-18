@@ -33,7 +33,7 @@ test_perf() {
     proc.latch.drop "$fd"
     # the portable io.fd.open (dash, bash 3.2) looks for a free descriptor first
     case $TEST_SHELL in
-        sh|bash3) assert_perf 2500 200 'proc.latch.hold "$TEST_DIR/l" fd; proc.latch.drop "$fd"' ;;
+        dash|bash3) assert_perf 2500 200 'proc.latch.hold "$TEST_DIR/l" fd; proc.latch.drop "$fd"' ;;
         *) assert_perf 500 200 'proc.latch.hold "$TEST_DIR/l" fd; proc.latch.drop "$fd"' ;;
     esac
 }

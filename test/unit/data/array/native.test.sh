@@ -32,20 +32,20 @@ convert() {
 }
 
 test_converts_into_a_native_array() {
-    skip_on sh "no native arrays" && return 0
+    skip_on dash "no native arrays" && return 0
     data.array.global s x 'b c' '' z
     assert_eq "x|b c||z| 4" "$(convert s)"
     assert_eq "x|b c||z|" "$(contents s)" "source unchanged"
 }
 
 test_replaces_what_out_held() {
-    skip_on sh "no native arrays" && return 0
+    skip_on dash "no native arrays" && return 0
     data.array.global s a b
     assert_eq "a|b| 2" "$(convert s old1 old2 old3)"
 }
 
 test_native_index_0_is_the_first() {
-    skip_on sh "no native arrays" && return 0
+    skip_on dash "no native arrays" && return 0
     data.array.global s first second
     _f() {
         eval "$__nt_decl nt_o"
@@ -56,13 +56,13 @@ test_native_index_0_is_the_first() {
 }
 
 test_empty_array() {
-    skip_on sh "no native arrays" && return 0
+    skip_on dash "no native arrays" && return 0
     data.array.global s
     assert_eq " 0" "$(convert s keep)"
 }
 
 test_scalar_out_becomes_an_array() {
-    skip_on sh "no native arrays" && return 0
+    skip_on dash "no native arrays" && return 0
     data.array.global s a 'b c'
     _f() {
         local nt_sc=text
@@ -73,14 +73,14 @@ test_scalar_out_becomes_an_array() {
 }
 
 test_onto_itself() {
-    skip_on sh "no native arrays" && return 0
+    skip_on dash "no native arrays" && return 0
     data.array.global s a 'b c'
     assert_ok 'data.array.native s s'
     assert_eq "a|b c|" "$(native_contents s)"
 }
 
 test_hostile_elements() {
-    skip_on sh "no native arrays" && return 0
+    skip_on dash "no native arrays" && return 0
     data.array.global s '$HOME' '$(touch cmdsub)' '`touch bt`' "it's" 'say "hi"' 'back\slash' '*' '@' '-b' "x
 y"
     assert_eq "$(contents s) 10" "$(convert s)"

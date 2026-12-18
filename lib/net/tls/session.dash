@@ -197,7 +197,7 @@ __net_tls_sh_remap() {
 }
 
 # Read one TLS record from HANDLE. Sets __TLS_REC_TYPE, __TLS_REC_HDR, __TLS_REC_PAYLOAD.  The header and
-# then the body come from net.tcp.recv, whose sh read never takes a byte past COUNT (see recv.sh).
+# then the body come from net.tcp.recv, whose sh read never takes a byte past COUNT (see recv.dash).
 __net_tls_read_record() { # HANDLE
   data.array.local _rr_hdr
   net.tcp.recv "$1" 5 _rr_hdr || return 1

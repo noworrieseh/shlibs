@@ -154,7 +154,7 @@ test_not_an_array() {
 test_perf() {
     data.array.global P apple banana cherry
     case $TEST_SHELL in
-        bash3|sh) _budget=2500 ;;
+        bash3|dash) _budget=2500 ;;
         *) _budget=1000 ;;
     esac
     assert_perf "$_budget" 100 'data.array.print P R'
@@ -163,7 +163,7 @@ test_perf() {
 test_perf_pretty() {
     data.array.global P apple banana cherry
     case $TEST_SHELL in
-        bash3|sh) _budget=2500 ;;
+        bash3|dash) _budget=2500 ;;
         *) _budget=1000 ;;
     esac
     assert_perf "$_budget" 100 'data.array.print --pretty P R'

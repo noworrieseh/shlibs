@@ -161,5 +161,5 @@ Gotchas:
 Tests: `test/unit/math` has one test file per module, each with a `test_perf`. They check values,
 rounding boundaries (halves, negative digits, carries), negative divisors and bounds, exponents,
 leading zeros, array inputs, print mode, every status, and bad OUTVAR names under all four shells,
-including real dash (`sh`). The sh perf figures are well inside the existing budgets: the slowest
+including real dash (`dash`). The sh perf figures are well inside the existing budgets: the slowest
 are `math.median` 1238 us (budget 10000) and `math.sum` 434 us (budget 5000).

@@ -134,12 +134,12 @@ test_perf_long() {
     data.array.global P
     __t_long , 4000
     case $TEST_SHELL in
-        sh) assert_perf 500000 3 'str.split "$L" , P' '4000 parts at ,' ;;     # 66 ms
+        dash) assert_perf 500000 3 'str.split "$L" , P' '4000 parts at ,' ;;     # 66 ms
         *) assert_perf 250000 3 'str.split "$L" , P' '4000 parts at ,' ;;      # 1-23 ms
     esac
     __t_long '::' 4000
     case $TEST_SHELL in
-        sh) assert_perf 5000000 2 'str.split "$L" :: P' '4000 parts at ::' ;;  # 1.2 s
+        dash) assert_perf 5000000 2 'str.split "$L" :: P' '4000 parts at ::' ;;  # 1.2 s
         *) assert_perf 2500000 2 'str.split "$L" :: P' '4000 parts at ::' ;;   # 0-0.5 s
     esac
 }

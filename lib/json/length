@@ -25,7 +25,7 @@ __json_length() {
     case $__jln_e in
         o*) __json_s_klen "$__jln_s" "${__jln_e#o}" __jln_v ;;
         a*) __json_s_alen "$__jln_s" "${__jln_e#a}" __jln_v ;;
-        s*) str.len "${__jln_e#s}" __jln_v ;;   # characters, also in dash (str/len.sh)
+        s*) str.len "${__jln_e#s}" __jln_v ;;   # characters, also in dash (str/len.dash)
         z) __jln_v=0 ;;
         *) __json_err="$2 has no length"; log.error "$__json_err"; return 2 ;;
     esac

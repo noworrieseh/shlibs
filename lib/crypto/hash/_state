@@ -10,7 +10,7 @@
 # BLOCK bytes not yet part of a full block.  It is valid when it is
 # not empty, has only digits and single spaces (none leading or trailing), no word with a leading
 # zero (the word 0 itself aside), WORDS + 1 to WORDS + BLOCK words, and exactly TOTAL mod BLOCK
-# carry words.  bash (3.2 and later) here; _state.zsh shares the text check, _state.sh has its own.
+# carry words.  bash (3.2 and later) here; _state.zsh shares the text check, _state.dash has its own.
 
 # __crypto_hash_state_text TEXT   status 0 when TEXT has the characters of a state: only digits and
 # single spaces, no leading or trailing space, no word with a leading zero; 2 otherwise.  The word

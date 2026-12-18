@@ -5,7 +5,7 @@
 # .final.  bash (3.2 and later): the round constants, the word-index and rotation tables, and one
 # arithmetic command per round.  Words are masked to 32 bits; the rotations need no doubling trick
 # (a left rotate by n is (x<<n | x>>(32-n)) & 0xffffffff, and x is below 2^32).  _blocks.zsh and
-# _blocks.sh generate one expression for a whole block instead (see lib/crypto/DESIGN.md).  Each
+# _blocks.dash generate one expression for a whole block instead (see lib/crypto/DESIGN.md).  Each
 # arithmetic command ends in ",1": a "((...))" whose value is 0 has status 1, which would end a
 # script running under set -e.
 

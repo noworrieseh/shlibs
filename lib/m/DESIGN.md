@@ -162,7 +162,7 @@ lib/m/
                 fast path (m._dec)
   add sub ...   the decimal functions, one file each
   int/          _int (integer parsing) and the m.int functions
-  fix/          _fix (types, words, range; _fix.sh keeps dash's -2^63 form), _arith (__m_fix_arith),
+  fix/          _fix (types, words, range; _fix.dash keeps dash's -2^63 form), _arith (__m_fix_arith),
                 _bits (__m_fix_bit), _expr (the formula templates and their cache),
                 _fast (__m_fix_fast1/2), _conv (limits, any-size input); the public names
   float/        _flt (formats, rounding, pack/unpack, decimal and hex-float input),
@@ -172,7 +172,7 @@ lib/m/
                 m.i8 ... m.u64 and m.f16 ... m.f64 names (Names, below)
 ```
 
-For dash there is one shell variant: `lib/m/fix/_fix.sh` sources the default and overrides
+For dash there is one shell variant: `lib/m/fix/_fix.dash` sources the default and overrides
 `__m_fix_minword` (below). ksh93 has more, because its arithmetic is exact only below 2^53 ("ksh93:
 53-bit arithmetic", below): `_nat.ksh`, `_dec.ksh`, and in fix/ `_fix.ksh`, `_arith.ksh`, `_bits.ksh`,
 `_expr.ksh`, `_fast.ksh`, `toword.ksh`, `fromword.ksh`, `tohex.ksh`, and in float/ `_flt.ksh`,
@@ -272,7 +272,7 @@ it and dash clamps it. bash and zsh instead store the expression `(-922337203685
 they evaluate when the word is used in arithmetic; dash stores the number that
 `$(( -9223372036854775807 - 1 ))` produces, since it does not evaluate an expression held in a
 variable. Every 64-bit intermediate that can be -2^63 goes through `__m_fix_minword` (directly, or
-via `__m_fix_word`), so the choice is made once, in `lib/m/fix/_fix.sh`. The public forms come back
+via `__m_fix_word`), so the choice is made once, in `lib/m/fix/_fix.dash`. The public forms come back
 through `m.fix.toword` and `m.fix.wordfix`; all of them read back as the same bits in their own
 shell. Use a word as a bare name inside arithmetic (`$(( a >> 8 ))`), not as `$(( $a >> 8 ))`:
 the expansion pastes bash's and zsh's expression as text, which sh cannot evaluate, while sh's

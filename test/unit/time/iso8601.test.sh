@@ -36,7 +36,7 @@ test_bad_variable_name() {
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=5000 ;;  # portable array emulation
+        dash) _budget=5000 ;;  # portable array emulation
         *) _budget=2500 ;;
     esac
     assert_perf "$_budget" 500 'time.iso8601 1700000000 v'

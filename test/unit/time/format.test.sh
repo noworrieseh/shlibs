@@ -30,7 +30,7 @@ test_bad_variable_name() {
 
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=50000 ;;  # the portable default runs perl (about 12 ms on macOS)
+        bash3|dash) _budget=50000 ;;  # the portable default runs perl (about 12 ms on macOS)
         *) _budget=1000 ;;         # printf %()T / strftime
     esac
     assert_perf "$_budget" 100 "time.format 1700000000 '%Y' v"

@@ -106,7 +106,7 @@ test_connection_refused() { net.http.client.fetch http://127.0.0.1:1/; assert_eq
 test_shell_engine_is_reached() {
     net.http.client.fetch -T shell -k https://127.0.0.1:1/; assert_eq 1 $?
     case $TEST_SHELL in
-        bash|bash3|zsh|sh) assert_eq 'failed to connect to 127.0.0.1:1' "$HTTP_ERROR" ;;   # the pure-shell engine runs
+        bash|bash3|zsh|dash) assert_eq 'failed to connect to 127.0.0.1:1' "$HTTP_ERROR" ;;   # the pure-shell engine runs
         *)    assert_eq 'the shell TLS engine is not available in this shell' "$HTTP_ERROR" ;;
     esac
 }
@@ -147,7 +147,7 @@ test_bad_options() {
 test_perf() {
     need && return 0
     case $TEST_SHELL in
-        sh|bash3) _budget=200000 ;;   # nc, tr, sed, dd: tens of processes
+        dash|bash3) _budget=200000 ;;   # nc, tr, sed, dd: tens of processes
         *) _budget=50000 ;;
     esac
     assert_perf "$_budget" 5 "net.http.client.fetch '$(u /)'"

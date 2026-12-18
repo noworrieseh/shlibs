@@ -141,8 +141,8 @@ rest still applies. Everything is compared as strings, never in arithmetic (the 
 `(( SHLIBS_DEBUG ))` ran command substitutions in a value like `a[$(cmd)]`), and `SHLIBS_LOG` is split
 with `${x%% *}`, not word splitting, which zsh does not do.
 
-**Rules need the caller's name**, which only the bash and zsh files can get. Under the `sh` target
-(dash and bash in POSIX mode; `SHLIBS_SHELL_INT=sh`) each logger applies only its default, and lines
+**Rules need the caller's name**, which only the bash and zsh files can get. Under the `dash` target
+(dash and bash in POSIX mode; `SHLIBS_SHELL_INT=dash`) each logger applies only its default, and lines
 have no caller.
 
 ### Why the functions change SHLIBS_LOG instead of keeping loggers of their own
@@ -277,7 +277,7 @@ functions that change `SHLIBS_LOG`, 2500 us for a parse.
 
 Every file has its `test_perf`. `test/unit/shlibs/log.test.sh` keeps checking the deprecated
 `shlibs.log` itself; it imports that name explicitly and runs with `-D`.
-The whole set runs under `sh` (dash) too; only the caller/rule tests that need `FUNCNAME`/`funcstack`
+The whole set runs under `dash` too; only the caller/rule tests that need `FUNCNAME`/`funcstack`
 are skipped there, as documented above.
 
 ## Not done yet

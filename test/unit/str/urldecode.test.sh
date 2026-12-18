@@ -24,7 +24,7 @@ test_bad_output_variable_name() { assert_rc 2 "str.urldecode a 'bad name'"; }
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=2500 ;;   # the shell-code shlibs.printf: about 350 us
+        dash) _budget=2500 ;;   # the shell-code shlibs.printf: about 350 us
         *) _budget=1000 ;;    # about 170 us
     esac
     assert_perf "$_budget" 200 "str.urldecode 'a%20b%26c%3Dd' v"

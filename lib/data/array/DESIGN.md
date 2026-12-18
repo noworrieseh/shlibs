@@ -72,7 +72,7 @@ empty strings, glob characters, `$(...)`, quotes. There are no holes: `set` beyo
 
 | file | used when | what it is |
 |---|---|---|
-| `NAME` (no extension) | `sh`: dash and bash in POSIX mode | POSIX emulation (below) |
+| `NAME` (no extension) | `dash`: dash and bash in POSIX mode | POSIX emulation (below) |
 | `NAME.bash` | bash 4.3+ | native arrays |
 | `NAME.zsh` | zsh | native arrays, 1-based, so `get`, `set`, `shift`, `push`, `reverse`, `rmdups`, `randelement`, `sort` are written out; for `append`, `declare`, `undeclare`, `clear`, `length`, `unshift`, `join` it sources `NAME.bash`; `concat` sources `NAME` and sets `noksharrays` locally |
 | `_int` | every shell (internal) | `__data_array_int VALUE OUTVAR`: an index, count or slice position read as a decimal integer (see "Indexes and counts") |
@@ -137,7 +137,7 @@ nothing. `get_fast` and `set_fast` check nothing.
 
 - **bash, bash 3, zsh:** a native data.array. `data.array.declare` just creates it, so a native array can be
   handed to `data.array.*` in these shells. That is a convenience, not a contract: code that may run under
-  `sh` must create its arrays with `data.array.declare`.
+  `dash` must create its arrays with `data.array.declare`.
 - **default (POSIX):** variables `NAME__a_n` (the count) and `NAME__a_0`, `NAME__a_1`, ... (the
   elements). Index lookups are constant time. Working values are `local`s, each function's with a
   prefix of its own (`__arg_` in get, `__arf_` in `fill` ...), so nothing is left behind and a
@@ -217,7 +217,7 @@ on a 1000-element array; the last column is `iter` + `iterfree`):
 | bash 5.3 | 43 | 59 | 59 |
 | bash 3.2 | 59 | 49 | 66 |
 | zsh 5.9 | 35 | 38 | 49 |
-| `sh` (dash, default) | 15 | 45 | 26 |
+| `dash` ( default) | 15 | 45 | 26 |
 
 `iter` is one `data.array.isarray` call (bash 4.0 to 4.3 fork for it, see its row), once per walk.
 
@@ -374,6 +374,6 @@ Decisions:
 
 ## Tests
 
-`test/unit/data/array/*.test.sh` (all shells, `iter`/`next` and `each` included (each: ARG order, VALUE first and `--index` after it, a library function as FUNC, a stop status, nested walks on one array, awkward elements and ARGs; the body form, with and without `--index`: order, awkward elements, status, continue/break/return, caller state, a nested body walk, the local, syntax and empty-body refusals): awkward elements, an append and a remove during the walk, nested cursors, an array undeclared mid-walk, `ksh_arrays` in zsh; they use only `data.array.*` through `_helpers.sh`). The `sh` shell
+`test/unit/data/array/*.test.sh` (all shells, `iter`/`next` and `each` included (each: ARG order, VALUE first and `--index` after it, a library function as FUNC, a stop status, nested walks on one array, awkward elements and ARGs; the body form, with and without `--index`: order, awkward elements, status, continue/break/return, caller state, a nested body walk, the local, syntax and empty-body refusals): awkward elements, an append and a remove during the walk, nested cursors, an array undeclared mid-walk, `ksh_arrays` in zsh; they use only `data.array.*` through `_helpers.sh`). The `dash` shell
 in `test/shells.conf` runs `/bin/dash` against the default files; all of them pass, with the documented
 `data.array.local` global-instead-of-local case skipped there.

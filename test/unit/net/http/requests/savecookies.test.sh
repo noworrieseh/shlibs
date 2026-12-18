@@ -50,6 +50,6 @@ test_perf() {
     net.http.requests.session S -b 'a=1'
     printf '127.0.0.1	FALSE	/	FALSE	0	a	1\n127.0.0.1	FALSE	/	FALSE	0	b	2\n' >in
     net.http.requests.loadcookies S in
-    case $TEST_SHELL in sh|bash3) _budget=60000 ;; *) _budget=20000 ;; esac
+    case $TEST_SHELL in dash|bash3) _budget=60000 ;; *) _budget=20000 ;; esac
     assert_perf "$_budget" 20 'net.http.requests.savecookies S out' 'two cookies'
 }

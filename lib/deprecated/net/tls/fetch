@@ -10,7 +10,7 @@
 # Deprecated (lib/deprecated/DESIGN.md): its only caller was net.http.client, itself deprecated.  New code
 # uses net.tls.open, net.tls.exchange, net.tls.verify and net.tls.close, or net.http.requests.
 #
-# Shell code for bash and zsh: see fetch.bash; for dash/sh: see fetch.sh.  This default
+# Shell code for bash and zsh: see fetch.bash; for dash/sh: see fetch.dash.  This default
 # file is used by the other shells, and only fails (status 2): use net.tls.ext there.
 __net_tls_fetch() {
     TLS_ERROR='the shell TLS engine is not available in this shell'

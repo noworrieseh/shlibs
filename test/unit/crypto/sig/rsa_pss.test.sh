@@ -39,7 +39,7 @@ test_perf() {
     # RSA-2048: about 0.34 s in bash 5, 0.49 s portable; ~2.3 s in real dash (data.array.* proxy limbs
     # and a compiled expression), so sh gets its own budget.
     local budget=1000000
-    [ "$TEST_SHELL" = sh ] && budget=10000000
+    [ "$TEST_SHELL" = dash ] && budget=10000000
     [ "$TEST_SHELL" = ksh ] && budget=5000000     # 20-bit limbs (sig/_common.ksh): about 1.6 s
     assert_perf "$budget" 1 'crypto.sig.rsa_pss N E SIG DG'
 }

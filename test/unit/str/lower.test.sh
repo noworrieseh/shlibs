@@ -35,7 +35,7 @@ test_utf8_letters() {
 # (str._case, a loop per letter to change), no process.
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=500 ;;
+        bash3|dash) _budget=500 ;;
         *) _budget=50 ;;
     esac
     assert_perf "$_budget" 200 "str.lower 'HeLLo WORLD' v"
@@ -44,7 +44,7 @@ test_perf() {
 # Text that is not ASCII still costs the tr process in the default.
 test_perf_non_ascii() {
     case $TEST_SHELL in
-        bash3|sh) _budget=5000 ;;
+        bash3|dash) _budget=5000 ;;
         *) _budget=50 ;;
     esac
     assert_perf "$_budget" 50 "str.lower 'ÉCOLE' v"

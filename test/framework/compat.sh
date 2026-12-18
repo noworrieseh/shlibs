@@ -27,7 +27,7 @@ elif [ -n "${KSH_VERSION:-}" ] && (eval '[ -n "${.sh.version-}" ]') 2>/dev/null;
     t_option_on()     { case " $(set +o) " in *" --$1 "*) return 0 ;; esac; return 1; }
     # ksh93 predefines the alias r='hist -s', which beats a test's helper function r (net.http.crawl's)
     unalias r 2>/dev/null
-elif [ "${TEST_SHELL:-}" = sh ] || [ "${TEST_SHELL_CMD##*/}" = dash ] || [ -n "${DASH_VERSION:-}" ]; then
+elif [ "${TEST_SHELL:-}" = dash ] || [ "${TEST_SHELL_CMD##*/}" = dash ] || [ -n "${DASH_VERSION:-}" ]; then
     # dash has no compgen, declare -F or $(set -o) function list.  The test file is known, so list
     # its POSIX function definitions directly; command -v finds functions once the file is sourced.
     __t_functions() {

@@ -26,6 +26,6 @@ test_missing_and_printed() {
 test_bad() { assert_rc 2 'net.http.header.get x'; assert_rc 2 "net.http.header.get x y 'bad name'"; }
 
 test_perf() {
-    case $TEST_SHELL in sh|bash3) _budget=4000 ;; *) _budget=800 ;; esac
+    case $TEST_SHELL in dash|bash3) _budget=4000 ;; *) _budget=800 ;; esac
     assert_perf "$_budget" 50 "net.http.header.get \"\$H\" x-a v" 'five lines'
 }

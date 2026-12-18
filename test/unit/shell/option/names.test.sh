@@ -17,7 +17,7 @@ test_lists_options_this_shell_has() {
             case " $all " in *' glob '*) ;; *) fail "glob missing" ;; esac
             case " $all " in *' pipefail '*) ;; *) fail "pipefail missing" ;; esac
             ;;
-        sh)
+        dash)
             case " $all " in *' noglob '*) ;; *) fail "noglob missing" ;; esac
             ;;
         *)
@@ -46,7 +46,7 @@ test_perf() {
     data.array.global N
     case $TEST_SHELL in
         zsh) _b=1000 ;;
-        sh|ksh) _b=5000 ;;
+        dash|ksh) _b=5000 ;;
         *) _b=10000 ;;
     esac
     assert_perf "$_b" 20 'shell.option.names N'

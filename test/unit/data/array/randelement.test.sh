@@ -78,7 +78,7 @@ test_argument_count() {
 test_perf() {
     data.array.declare a red green blue
     case $TEST_SHELL in
-        sh) _budget=500 _n=500 ;;   # portable default: two rand.rand draws, no process (about 70 us)
+        dash) _budget=500 _n=500 ;;   # portable default: two rand.rand draws, no process (about 70 us)
         *) _budget=250 _n=500 ;;
     esac
     assert_perf "$_budget" "$_n" 'data.array.randelement a v'

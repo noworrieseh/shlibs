@@ -18,7 +18,7 @@ test_scope() {
     _f() { data.array.local LS; data.array.append LS v; }
     _f
     case $TEST_SHELL in
-        sh)
+        dash)
             # no arrays in POSIX sh: the array is global there (see lib/data/array/local)
             assert_ok 'data.array.isarray LS' ;;
         *)
@@ -38,7 +38,7 @@ test_each_call_starts_empty() {
 }
 
 test_does_not_touch_a_global_of_the_same_name() {
-    skip_on sh "data.array.local is global in sh (the portable emulation)" && return 0
+    skip_on dash "data.array.local is global in dash (the portable emulation)" && return 0
     data.array.global GL outer
     _f() { data.array.local GL; data.array.append GL inner; }
     _f
@@ -59,7 +59,7 @@ test_several_names() {
 test_perf() {
     _f() { data.array.local LP; data.array.append LP v; }
     case $TEST_SHELL in
-        sh) _budget=250 ;;
+        dash) _budget=250 ;;
         *) _budget=100 ;;
     esac
     assert_perf "$_budget" 200 '_f' 'data.array.local + data.array.append in a function'

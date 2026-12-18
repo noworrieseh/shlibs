@@ -34,14 +34,14 @@ test_text() {
     done
 }
 test_load_parts() {
-    case $TEST_SHELL in sh|ksh) skip_on "sh ksh" "sh and ksh split the words in crypto.hash._stream"; return 0 ;; esac
+    case $TEST_SHELL in dash|ksh) skip_on "dash ksh" "dash and ksh split the words in crypto.hash._stream"; return 0 ;; esac
     ld '1 2 3 4 0' 4 64; assert_eq 0 $? "no carry"
     assert_eq '1 2 3 4' "$LD_H" "words"; assert_eq 0 "$LD_T" "total"; assert_eq '' "$LD_M" "carry"
     ld '9 8 7 6 5 4 3 2 66 1 2' 8 64; assert_eq 0 $? "a carry"
     assert_eq '9 8 7 6 5 4 3 2' "$LD_H"; assert_eq 66 "$LD_T"; assert_eq '1 2' "$LD_M"
 }
 test_load_bounds() {
-    case $TEST_SHELL in sh|ksh) skip_on "sh ksh" "sh and ksh split the words in crypto.hash._stream"; return 0 ;; esac
+    case $TEST_SHELL in dash|ksh) skip_on "dash ksh" "dash and ksh split the words in crypto.hash._stream"; return 0 ;; esac
     assert_rc 2 "ld '1 2 3 4' 4 64" "WORDS words, no total"
     assert_rc 0 "ld '1 2 3 4 128' 4 64" "TOTAL mod BLOCK = 0"
     assert_rc 0 "ld '1 2 3 4 63 $(words 63 1)' 4 64" "63 carry bytes: WORDS + BLOCK words"
@@ -59,7 +59,7 @@ test_load_bounds() {
     assert_fails '[ -e pwned ]' "nothing was run"
 }
 test_no_leaks() {
-    case $TEST_SHELL in sh|ksh) __crypto_hash_state_text '1 2 3 4 0' ;; *) ld '1 2 3 4 1 7' 4 64 ;; esac
+    case $TEST_SHELL in dash|ksh) __crypto_hash_state_text '1 2 3 4 0' ;; *) ld '1 2 3 4 1 7' 4 64 ;; esac
     assert_no_vars _s_
     assert_no_vars __crypto_hash_state
 }
@@ -69,6 +69,6 @@ test_no_leaks() {
 test_perf() {
     st='1779033703 3144134277 1013904242 2773480762 1359893119 2600822924 528734635 1541459225 70 1 2 3 4 5 6'
     assert_perf 60 200 "__crypto_hash_state_text '$st'" "the text check of a SHA-256 state"   # 10 to 15 us
-    case $TEST_SHELL in sh|ksh) return 0 ;; esac
+    case $TEST_SHELL in dash|ksh) return 0 ;; esac
     assert_perf 250 200 "ld '$st' 8 64" "a SHA-256 state, loaded (through the test's ld)"   # 40 to 60 us
 }

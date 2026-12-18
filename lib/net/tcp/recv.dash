@@ -5,7 +5,7 @@ shlibs.import data.array.isarray
 shlibs.import net.tcp.open
 shlibs.base
 
-# See recv.  Under dash FD is the connection handle from open.sh; read from its read end.  The read
+# See recv.  Under dash FD is the connection handle from open.dash; read from its read end.  The read
 # itself is io.fd.readwords's dd loop, which never takes a byte more than COUNT (od -N reads ahead:
 # that hung the shell TLS engine whenever the server's next record was already in the FIFO).
 __net_tcp_recv() {

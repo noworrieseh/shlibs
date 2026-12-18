@@ -14,7 +14,7 @@ shell.option.done
 
 | package | what | design |
 |---|---|---|
-| name | `shell.name [OUTVAR]`: `bash` (any version), `zsh` or `sh`: the loader's name for the shell | this file |
+| name | `shell.name [OUTVAR]`: `bash` (any version), `zsh` or `dash`: the loader's name for the shell | this file |
 | bashbefore | `shell.bashbefore MAJOR [MINOR]`: status 0 when the running shell is bash older than MAJOR.MINOR (1 otherwise, and outside bash): the guard `.bash` files use to hand an old bash the portable default (`if shell.bashbefore 4 3; then return 1; fi`) | this file |
 | compat | `shell.compat CMD [ARG...]`: run CMD with bash-style semantics (arrays 0-based, unquoted expansions word-split, a repeated `local` silent), restoring the caller's options afterwards; the old name is `shlibs.compat` (`lib/deprecated/shlibs`) | this file |
 | version | `shell.version [OUTVAR]`: `$BASH_VERSION` or `$ZSH_VERSION`, as the shlibs script recorded it; dash has no version variable, so it stores an empty string and returns 1 | this file |
@@ -30,7 +30,7 @@ shell.option.done
 typeset_silent` and then `"$@"`, so code written for bash (0-based arrays, `for x in $str`, a repeated
 `local`) runs unchanged in zsh, with the caller's options restored on return. Functions that such code
 calls (`data.map.*`, `data.array.*`, `str.*`) must also work under those options; the zsh implementations use
-`setopt localoptions noksharrays` wherever they expand arrays. Under `sh` (dash) the default is also a plain
+`setopt localoptions noksharrays` wherever they expand arrays. Under `dash` the default is also a plain
 call: there are no native arrays to emulate, so the native-array tests in `compat.test.sh` are skipped
 there; the portable `data.array.*` calls work as in every other shell. `shlibs.compat` is the deprecated
 name and forwards here (`lib/deprecated/shlibs/compat`).
@@ -38,7 +38,7 @@ name and forwards here (`lib/deprecated/shlibs/compat`).
 ## Tests
 
 `test/unit/shell` has one file per module. `shell.islogin` starts a login shell of the kind under test, except under
-`sh`, where dash cannot report one; `shell.version` expects status 1 there. `shell.isbash3` used to test only
+`dash`, where dash cannot report one; `shell.version` expects status 1 there. `shell.isbash3` used to test only
 `BASH_VERSINFO[0] == 3`, which said no for bash 4.0 to 4.2; it tests bash older than 4.3 from `BASH_VERSION`, so
 the default file has no array syntax.
 

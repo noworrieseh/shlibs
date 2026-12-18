@@ -110,7 +110,7 @@ test_argument_count() { ix_reset; assert_rc 2 'data.array.insert_at ix_A'; asser
 test_perf() {
     data.array.declare a; i=0; while [ $i -lt 1000 ]; do data.array.append a $i; i=$((i + 1)); done
     case $TEST_SHELL in
-        sh) assert_perf 25000 20 'data.array.insert_at a 1 x; data.array.pop a v' 'insert_at 1 of 1000' ;;
+        dash) assert_perf 25000 20 'data.array.insert_at a 1 x; data.array.pop a v' 'insert_at 1 of 1000' ;;
         *)  assert_perf 5000 50 'data.array.insert_at a 1 x; data.array.pop a v' 'insert_at 1 of 1000' ;;
     esac
 }

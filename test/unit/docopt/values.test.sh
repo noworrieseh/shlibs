@@ -81,6 +81,6 @@ test_wrong_arguments() {
 test_perf() {
     parse -H 'Accept: application/json' -H 'X-Token: abc' f.txt
     data.array.local got
-    case $TEST_SHELL in bash3|sh) _budget=1000 ;; *) _budget=500 ;; esac
+    case $TEST_SHELL in bash3|dash) _budget=1000 ;; *) _budget=500 ;; esac
     assert_perf "$_budget" 200 'docopt.values --var A -H got'
 }

@@ -14,7 +14,7 @@ test_bad_arguments() { assert_rc 2 "data.bytes.random x R"; assert_rc 2 "data.by
 test_perf() {
     data.array.global R
     case $TEST_SHELL in
-        sh|zsh|ksh) _budget=10000 _n=20 ;;   # od: one process
+        dash|zsh|ksh) _budget=10000 _n=20 ;;   # od: one process
         *) _budget=1000 _n=100 ;;
     esac
     assert_perf "$_budget" "$_n" "data.bytes.random 16 R"

@@ -135,7 +135,7 @@ test_many_keys() {
     data.map.keys T K
     data.array.get K 0 first
     data.array.get K -1 last
-    case $first$last in k0k999) ;; *) case $TEST_SHELL in bash3|sh) fail "the emulation lists keys in the order they were added" ;; esac ;; esac
+    case $first$last in k0k999) ;; *) case $TEST_SHELL in bash3|dash) fail "the emulation lists keys in the order they were added" ;; esac ;; esac
 }
 
 # several KEY VALUE pairs in one call, in order
@@ -161,7 +161,7 @@ test_several_pairs_on_a_readonly_map() {
 }
 test_perf_several_pairs() {
     data.map.global T
-    case $TEST_SHELL in bash3|sh) _budget=1000 ;; *) _budget=200 ;; esac
+    case $TEST_SHELL in bash3|dash) _budget=1000 ;; *) _budget=200 ;; esac
     assert_perf "$_budget" 300 'data.map.set T a 1 b 2 c 3 d 4 e 5' 'five pairs'
 }
 test_perf_many_keys() {
@@ -170,14 +170,14 @@ test_perf_many_keys() {
     i=0
     while [ $i -lt 1000 ]; do data.map.set T "12.key$i" "v$i"; i=$((i + 1)); done
     case $TEST_SHELL in
-        bash3|sh) assert_perf 500 200 'data.map.set T 12.key500 x' 'set at 1000 keys' ;;     # 125 us
+        bash3|dash) assert_perf 500 200 'data.map.set T 12.key500 x' 'set at 1000 keys' ;;     # 125 us
         *) assert_perf 500 200 'data.map.set T 12.key500 x' 'set at 1000 keys' ;;         # zsh 16 us; bash 5's own maps 98 us
     esac
 }
 
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=250 ;;     # the emulation: 85 us (the bucket hash and the escape test)
+        bash3|dash) _budget=250 ;;     # the emulation: 85 us (the bucket hash and the escape test)
         *) _budget=50 ;;
     esac
     assert_perf "$_budget" 500 'data.map.set T color blue'

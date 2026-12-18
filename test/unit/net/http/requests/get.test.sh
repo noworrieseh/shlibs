@@ -79,7 +79,7 @@ test_perf() {
     net.http.requests.session S
     rq_o session S; net.http.requests.get "$(rq_u /)" O r
     case $TEST_SHELL in
-        sh|bash3) _budget=250000 ;;   # the portable map and dd; sh also runs nc (once) and perl's clock
+        dash|bash3) _budget=250000 ;;   # the portable map and dd; sh also runs nc (once) and perl's clock
         *) _budget=50000 ;;
     esac
     rq_o session S

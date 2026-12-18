@@ -68,7 +68,7 @@ only_pure || return 0
 ka_ready || return 0
 _budget=2500000
 case $TEST_SHELL in
-    sh) _budget=10000000 ;;  # sh: proxy arrays throughout the handshake; about 3.6 s here
+    dash) _budget=10000000 ;;  # sh: proxy arrays throughout the handshake; about 3.6 s here
 esac
 assert_perf "$_budget" 1 "net.tls.open 127.0.0.1 $HTTPS_PORT localhost '' 1"   # one handshake: about 0.45 s
 }

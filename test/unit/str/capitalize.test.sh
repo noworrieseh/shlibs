@@ -21,7 +21,7 @@ test_utf8_first_character() {
 
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=500 _n=500 ;;   # str.upper in shell code (str._case): about 70 us
+        bash3|dash) _budget=500 _n=500 ;;   # str.upper in shell code (str._case): about 70 us
         *) _budget=100 _n=500 ;;   # about 17 us
     esac
     assert_perf "$_budget" "$_n" "str.capitalize hello v"

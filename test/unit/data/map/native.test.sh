@@ -6,7 +6,7 @@
 # OUT is the caller's own native associative array, declared the shell's way and read with the shell's
 # own syntax; that syntax is kept in eval text so that dash and bash 3.2 can read this file (their tests
 # never run it).  bash 3.2 and dash have no native maps.
-__nm_none="bash3 sh"
+__nm_none="bash3 dash"
 __nm_native="bash zsh ksh"
 case $TEST_SHELL in
     ksh) __nm_decl='typeset -A' ;;
@@ -122,7 +122,7 @@ test_argument_count() {
 test_perf() {
     data.map.global M; data.map.set M a 1 b 2 c 3 d 4 e 5 f 6 g 7 h 8 i 9 j 10
     case $TEST_SHELL in
-        bash3|sh) _budget=60 ;;    # the checks only (status 1)
+        bash3|dash) _budget=60 ;;    # the checks only (status 1)
         *) _budget=150 ;;          # key by key in bash and ksh93 (data.map.copy: 200)
     esac
     case " $__nm_native " in *" $TEST_SHELL "*) eval "$__nm_decl nm_p" ;; esac

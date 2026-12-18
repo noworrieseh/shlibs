@@ -25,7 +25,7 @@ test_bad_variable_name() {
 test_perf() {
     sys.distro _v
     case $TEST_SHELL in
-        bash3|sh) _budget=300 ;;   # emulated data.map.get (lib/data/map)
+        bash3|dash) _budget=300 ;;   # emulated data.map.get (lib/data/map)
         *)        _budget=250 ;;
     esac
     assert_perf "$_budget" 50 'sys.distro _v'

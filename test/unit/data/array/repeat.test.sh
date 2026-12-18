@@ -27,7 +27,7 @@ test_argument_count() { assert_rc 2 'data.array.repeat rp_R 2'; assert_rc 2 'dat
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=1000 ;;   # one eval per element: about 320 us
+        dash) _budget=1000 ;;   # one eval per element: about 320 us
         *) _budget=250 ;;     # about 90 us
     esac
     assert_perf "$_budget" 200 "data.array.repeat Z 16 0"

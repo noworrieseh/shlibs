@@ -25,6 +25,6 @@ test_no_bundle() {
 test_bad() { assert_rc 2 'net.tls.engine'; assert_rc 2 'net.tls.engine -z e'; assert_rc 2 "net.tls.engine 'bad name'"; }
 
 test_perf() {
-    case $TEST_SHELL in sh|bash3) _budget=3000 ;; *) _budget=600 ;; esac
+    case $TEST_SHELL in dash|bash3) _budget=3000 ;; *) _budget=600 ;; esac
     assert_perf "$_budget" 50 'net.tls.engine -k e f'
 }

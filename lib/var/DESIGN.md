@@ -24,7 +24,7 @@ a `local NAME`, they read and assign that local; otherwise the global.
 | file | used when | what it is |
 |---|---|---|
 | `get` | every shell | one `eval` reading `${NAME-}` and `${NAME+x}`, then OUTVAR assigned or the value printed |
-| `set` | bash 3.2, `sh` | `eval "NAME=\$2"` |
+| `set` | bash 3.2, `dash` | `eval "NAME=\$2"` |
 | `set.bash` | bash 4.3+ | `printf -v`; from bash 4.4 a nameref's `${ref@a}` shows the `r` attribute first |
 | `set.zsh` | zsh | `${(Pt)NAME}` (`scalar-readonly`) checked first, then `eval "NAME=\$2"`: `typeset -g` reaches a caller's local too, but on a NAME that is already an array or a map it fails with "inconsistent type for assignment", and a typeset error aborts a zsh script |
 
@@ -35,16 +35,16 @@ already, and a second one cost about 6 us.
 
 Assigning a read-only variable is the shell's own error, and shells react differently (see
 `lib/data/map/DESIGN.md`, "Read-only maps"): bash 5 skips the rest of the calling function and line, bash 3.2
-prints "readonly variable" and returns 1, a POSIX shell (`sh`, dash) exits. So `var.set` looks first
+prints "readonly variable" and returns 1, a POSIX shell (`dash`, dash) exits. So `var.set` looks first
 where that is cheap: bash 4.4+ (`${ref@a}` contains `r`) and zsh (`${(Pt)NAME}` contains `readonly`)
 return 1 and change nothing. POSIX has no cheap test (only `readonly -p` in a command substitution, a
-process per call), so the default, used by bash 3.2 and `sh`, leaves it to the shell; bash 4.3 has no
+process per call), so the default, used by bash 3.2 and `dash`, leaves it to the shell; bash 4.3 has no
 `@a` and does too.
 
 ## Tests
 
 `test/unit/var/get.test.sh` and `set.test.sh`, all shells: values with `$(...)`, backticks, spaces and
 newlines round-trip unevaluated; unset versus empty; a caller's local; bad names and argument counts;
-read-only (in a subshell for bash 3.2 and `sh`, where the shell's own error may exit). The `sh` target
+read-only (in a subshell for bash 3.2 and `dash`, where the shell's own error may exit). The `dash` target
 runs `/bin/dash` against the default `get` and `set` files; all of them pass. Measured on macOS:
 `var.get` about 20-23 us, `var.set` 7-14 us.

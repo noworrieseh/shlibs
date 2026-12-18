@@ -16,8 +16,8 @@
 teardown() { servers_stop; }
 need() {
     net_have_python || { skip_on "$TEST_SHELL" "python3 is needed for the test server"; return 0; }
-    if [ "$TEST_SHELL" = sh ] && ! net.tcp.tool 127.0.0.1 1 __pc_cmd; then
-        skip_on sh "nc, ncat or socat is needed for sh sockets"
+    if [ "$TEST_SHELL" = dash ] && ! net.tcp.tool 127.0.0.1 1 __pc_cmd; then
+        skip_on dash "nc, ncat or socat is needed for sh sockets"
         return 0
     fi
     return 1

@@ -224,7 +224,7 @@ __log_lvl_for() {
 
 # __log_stamp FORMAT OUTVAR   OUTVAR = the current time in FORMAT, by time.stamp (lib/time: strftime
 # plus %f, never a process); status 1 when it cannot give one (not loaded yet, or a shell without a
-# process-free clock: bash 3.2-4.1, the sh target), and the line goes out without a timestamp.
+# process-free clock: bash 3.2-4.1, the dash target), and the line goes out without a timestamp.
 # lib/shlibs/__init__ imports time.stamp once its core modules are in (time.stamp needs them; this
 # file is imported before them), so it is called by its function name, once `command -v` finds it.
 __log_stamp() {

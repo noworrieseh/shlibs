@@ -7,25 +7,25 @@
 # an option that is off by default, and how to read it, per shell.  POSIX sh and ksh have only set -o
 # options: notify is off by default and, unlike noclobber or noglob, does not change how the
 # harness's own redirections and word lists behave.
-opt_name() { case $TEST_SHELL in zsh) echo extendedglob ;; sh|ksh) echo notify ;; *) echo extglob ;; esac; }
+opt_name() { case $TEST_SHELL in zsh) echo extendedglob ;; dash|ksh) echo notify ;; *) echo extglob ;; esac; }
 opt_on() {
     case $TEST_SHELL in
         zsh) [[ -o extendedglob ]] ;;
-        sh|ksh) t_option_on notify ;;
+        dash|ksh) t_option_on notify ;;
         *)   shopt -q extglob ;;
     esac
 }
 opt_off_now() {
     case $TEST_SHELL in
         zsh) unsetopt extendedglob ;;
-        sh|ksh) set +o notify ;;
+        dash|ksh) set +o notify ;;
         *)   shopt -u extglob ;;
     esac
 }
 opt_on_now() {
     case $TEST_SHELL in
         zsh) setopt extendedglob ;;
-        sh|ksh) set -o notify ;;
+        dash|ksh) set -o notify ;;
         *)   shopt -s extglob ;;
     esac
 }
@@ -62,14 +62,14 @@ test_unknown_option_fails() {
 test_perf() {
     o=$(opt_name)
     case $TEST_SHELL in
-        sh) _budget=1000 _n=500 ;;  # notify read from $-: 140 us (it used to fork $(set +o): about 630 us)
+        dash) _budget=1000 _n=500 ;;  # notify read from $-: 140 us (it used to fork $(set +o): about 630 us)
         *) _budget=1000 _n=500 ;;  # 120-215 us (bash: extglob, a shopt name)
     esac
     assert_perf "$_budget" "$_n" 'shell.option.enable $o; shell.option.done' 'shell.option.enable + shell.option.done'
 }
 
 test_shopt_names_are_unknown_in_posix_sh() {
-    case $TEST_SHELL in sh|ksh) ;; *) skip_on all "only POSIX sh and ksh lack shopt" && return 0 ;; esac
+    case $TEST_SHELL in dash|ksh) ;; *) skip_on all "only dash and ksh lack shopt" && return 0 ;; esac
     assert_rc 1 'shell.option.enable extglob'
     assert_rc 1 'shell.option.done'                 # nothing was pushed
 }
@@ -96,7 +96,7 @@ test_no_working_variable_is_left() {
 
 test_an_option_without_a_letter() {
     # pipefail has no one-letter form: the default reads it from $(set +o).  dash has no pipefail.
-    skip_on sh "dash has no pipefail option" && return 0
+    skip_on dash "dash has no pipefail option" && return 0
     case $TEST_SHELL in zsh) skip_on zsh "setopt names" && return 0 ;; esac
     set +o pipefail
     shell.option.enable pipefail

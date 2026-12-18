@@ -14,6 +14,6 @@ test_curl_same_origin() {
 test_bad() { assert_rc 2 'net.http.redirect.credentials nope http://h/'; }
 
 test_perf() {
-    case $TEST_SHELL in bash3) _budget=12000 ;; sh) _budget=60000 ;; *) _budget=3000 ;; esac   # two URLs parsed
+    case $TEST_SHELL in bash3) _budget=12000 ;; dash) _budget=60000 ;; *) _budget=3000 ;; esac   # two URLs parsed
     assert_perf "$_budget" 20 'net.http.redirect.credentials http://h/a http://h/b'
 }

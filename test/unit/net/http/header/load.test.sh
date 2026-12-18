@@ -25,7 +25,7 @@ test_bad_map_source_leaves_no_cursor() {
 
 test_perf() {
     data.map.global M
-    case $TEST_SHELL in sh|bash3) _budget=6000 ;; *) _budget=1200 ;; esac
+    case $TEST_SHELL in dash|bash3) _budget=6000 ;; *) _budget=1200 ;; esac
     assert_perf "$_budget" 30 "net.http.header.load M 'A: 1
 B: 2'"
 }

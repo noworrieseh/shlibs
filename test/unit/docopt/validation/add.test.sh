@@ -36,6 +36,6 @@ test_wrong_arguments() {
 }
 test_perf() {
     data.map.global S
-    case $TEST_SHELL in bash3|sh) _budget=400 ;; *) _budget=200 ;; esac
+    case $TEST_SHELL in bash3|dash) _budget=400 ;; *) _budget=200 ;; esac
     assert_perf "$_budget" 300 'docopt.validation.add S --max-time unumber'
 }

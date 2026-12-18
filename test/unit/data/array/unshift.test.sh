@@ -70,7 +70,7 @@ test_argument_count() {
 test_perf() {
     data.array.declare a
     case $TEST_SHELL in
-        sh) _budget=5000 ;;   # portable default moves every element: about 720 us on macOS
+        dash) _budget=5000 ;;   # portable default moves every element: about 720 us on macOS
         *) _budget=500 ;;
     esac
     assert_perf "$_budget" 200 'data.array.unshift a x' 'unshift up to 200'

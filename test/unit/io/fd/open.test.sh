@@ -77,6 +77,6 @@ test_a_file_named_dash_is_opened_as_dot_slash_dash() {
 
 test_perf() {
     : >f
-    case $TEST_SHELL in sh) _budget=5000 ;; bash3) _budget=2000 ;; *) _budget=200 ;; esac   # sh: a subshell a probe
+    case $TEST_SHELL in dash) _budget=5000 ;; bash3) _budget=2000 ;; *) _budget=200 ;; esac   # sh: a subshell a probe
     assert_perf "$_budget" 50 'io.fd.open fd r f; io.fd.close "$fd"' 'open and close'
 }

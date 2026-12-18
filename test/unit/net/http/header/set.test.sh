@@ -19,6 +19,6 @@ test_bad() {
 
 test_perf() {
     data.map.global M
-    case $TEST_SHELL in sh|bash3) _budget=3000 ;; *) _budget=500 ;; esac
+    case $TEST_SHELL in dash|bash3) _budget=3000 ;; *) _budget=500 ;; esac
     assert_perf "$_budget" 50 "net.http.header.set M 'X-Test: value'"
 }

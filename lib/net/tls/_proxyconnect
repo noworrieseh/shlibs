@@ -4,7 +4,7 @@
 shlibs.import data.array.local data.array.get net.tcp.send net.tcp.recv net.tcp.helper.refused shlibs.printf
 
 # (internal to lib/net/tls) the HTTP CONNECT of a connection through a proxy, for the three session
-# files (session.bash, session.zsh, session.sh), which import this one default file: it keeps to POSIX
+# files (session.bash, session.zsh, session.dash), which import this one default file: it keeps to POSIX
 # syntax and does all its I/O through net.tcp.send and net.tcp.recv, which understand a descriptor in
 # bash and zsh and the connection handle of sh alike.
 #

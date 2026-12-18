@@ -55,7 +55,7 @@ test_wrong_arguments() {
 test_perf() {
     docopt.parse "$U" list
     case $TEST_SHELL in
-        bash3|sh) _budget=250 ;;
+        bash3|dash) _budget=250 ;;
         *) _budget=100 ;;
     esac
     assert_perf "$_budget" 500 'docopt.enabled list'

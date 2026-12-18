@@ -83,7 +83,7 @@ test_wrong_arguments() {
 test_perf() {
     docopt.parse "$U" add http://x --speed=7
     case $TEST_SHELL in
-        bash3|sh) _budget=500 ;;
+        bash3|dash) _budget=500 ;;
         *) _budget=250 ;;
     esac
     assert_perf "$_budget" 500 'docopt.value --speed V'

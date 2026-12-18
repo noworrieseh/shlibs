@@ -12,8 +12,8 @@ setup() { net_have_python && http_server; }
 teardown() { servers_stop; }
 # A returned 0 means "skip" here and in need(): dash has no sockets, so it needs a connector.
 need_tcp() {
-    [ "$TEST_SHELL" = sh ] || return 1
-    net.tcp.tool 127.0.0.1 1 cmd || { skip_on sh "nc, ncat or socat is needed for sh sockets"; return 0; }
+    [ "$TEST_SHELL" = dash ] || return 1
+    net.tcp.tool 127.0.0.1 1 cmd || { skip_on dash "nc, ncat or socat is needed for dash sockets"; return 0; }
     return 1
 }
 need() {
@@ -179,7 +179,7 @@ test_https_ext() {
 # --tls=shell (lib/net/tls, TLS 1.3 in shell code): the main HTTPS engine, and the default where it runs.
 # It runs in bash (3.2 included), zsh and dash/sh; the other shells say so.  One server and one set of
 # certificates for each test (make_certs).
-shell_tls() { case $TEST_SHELL in bash|bash3|zsh|sh|ksh) return 0 ;; *) return 1 ;; esac; }
+shell_tls() { case $TEST_SHELL in bash|bash3|zsh|dash|ksh) return 0 ;; *) return 1 ;; esac; }
 test_shell_tls_other_shells() {
     shell_tls && return 0
     run "cmd.wget --tls=shell --no-check-certificate https://localhost:1/"
@@ -304,7 +304,7 @@ test_docopt_command_line() {
 test_perf() {
     need && return 0
     case $TEST_SHELL in
-        sh|bash3) _budget=250000 ;;
+        dash|bash3) _budget=250000 ;;
         *) _budget=50000 ;;
     esac
     assert_perf "$_budget" 3 "cmd.wget -q -O /dev/null "$(u /)""

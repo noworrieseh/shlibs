@@ -180,7 +180,7 @@ name, the same on every system and with no process in zsh, use `fs.file.statfiel
     loaded; about 0.12 s as a command, and 0.3 s in ksh93, which rewrites each file it reads
     (lib/shlibs/DESIGN.md, "ksh").
 
-  Tests: `test/unit/cmd/docopts.test.sh`. The ones that evaluate a list skip `sh`, the empty list skips ksh93,
+  Tests: `test/unit/cmd/docopts.test.sh`. The ones that evaluate a list skip `dash`, the empty list skips ksh93,
   and the ones that evaluate `-A` skip bash 3.2, zsh, sh and ksh93.
 - **`curl` is an adapter on `net.http.requests`.** It knows curl's options and the client's documented
   option keys (lib/net/http/requests/request), nothing of the client's internals:
@@ -261,5 +261,5 @@ name, the same on every system and with no process in zsh, use `fs.file.statfiel
   the server's `Last-Modified` time, with or without `-N`, as wget does.
 
 Tests: `test/unit/cmd` (the links in `shlibs.test.sh`; `head`, `tail`, `grep` and `stat` share the fixtures
-in `_file_fixtures.sh`). All `cmd` tests run under `sh` (dash); the `curl` and `wget` network tests need
+in `_file_fixtures.sh`). All `cmd` tests run under `dash`; the `curl` and `wget` network tests need
 python3 for the local server and a TCP connector in sh, and run both HTTPS engines there.

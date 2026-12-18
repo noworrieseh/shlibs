@@ -35,7 +35,7 @@ test_perf() {
     : >"$TEST_DIR/f"
     # the close only (with an open to have something to close: dash's descriptors stop at 9, so no fixed number)
     case $TEST_SHELL in
-        sh|bash3) assert_perf 2500 200 'io.fd.open fd r "$TEST_DIR/f"; proc.sem.drop "$fd"' ;;
+        dash|bash3) assert_perf 2500 200 'io.fd.open fd r "$TEST_DIR/f"; proc.sem.drop "$fd"' ;;
         *) assert_perf 500 200 'io.fd.open fd r "$TEST_DIR/f"; proc.sem.drop "$fd"' ;;
     esac
 }

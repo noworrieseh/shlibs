@@ -86,7 +86,7 @@ test_perf() {
     # (dash has no native arrays or fast string slicing; every byte goes through data.array.*)
     case $TEST_SHELL in
         bash|zsh) assert_perf 50000 5 'crypto.x509.parse __PT_D M' ;;
-        sh) assert_perf 500000 5 'crypto.x509.parse __PT_D M' ;;
+        dash) assert_perf 500000 5 'crypto.x509.parse __PT_D M' ;;
         *) assert_perf 100000 5 'crypto.x509.parse __PT_D M' ;;
     esac
 }

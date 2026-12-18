@@ -29,7 +29,7 @@ test_utf8_question_mark_is_one_character() {
 
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=500 _n=500 ;;   # portable default (str.replaceall): about 75 us
+        bash3|dash) _budget=500 _n=500 ;;   # portable default (str.replaceall): about 75 us
         *) _budget=100 _n=500 ;;   # about 16 us
     esac
     assert_perf "$_budget" "$_n" 'str.stripall a-b-c - v'

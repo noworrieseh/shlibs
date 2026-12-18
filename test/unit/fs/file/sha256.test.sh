@@ -16,7 +16,7 @@ want() {
 # Sizes around the 8 KB pieces and the 64-byte blocks, NULs and high bytes included.
 test_sizes() {
     data.array.local O
-    case $TEST_SHELL in sh|ksh) _sizes='0 1 64 8192 8193' ;; *) _sizes='0 1 55 64 8191 8192 8193 20000' ;; esac
+    case $TEST_SHELL in dash|ksh) _sizes='0 1 64 8192 8193' ;; *) _sizes='0 1 55 64 8191 8192 8193 20000' ;; esac
     for n in $_sizes; do
         head -c "$n" /dev/urandom >f
         want f; [ -n "$WANT" ] || { skip_on "$TEST_SHELL" 'no shasum, sha256sum or python3 to compare with'; return 0; }
@@ -49,7 +49,7 @@ test_perf() {
         bash) _budget=50000 ;;       # measured: 19.8 ms (open, two reads: the second finds the end)
         zsh) _budget=10000 ;;        # measured: 3.0 ms (reads with a builtin, no dd | od)
         bash3) _budget=50000 ;;      # measured: 21.3 ms
-        sh) _budget=50000 ;;         # measured: 22.4 ms
+        dash) _budget=50000 ;;         # measured: 22.4 ms
         ksh) _budget=50000 ;;        # measured: 13 to 19 ms
     esac
     assert_perf "$_budget" 5 'fs.file.sha256 f O' '100 bytes'

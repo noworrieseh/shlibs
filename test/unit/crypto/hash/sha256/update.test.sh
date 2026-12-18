@@ -39,7 +39,7 @@ chunked() {
 test_partition() {
     data.array.local M O
     case $TEST_SHELL in
-        sh|ksh) _lens='0 1 55 56 63 64 65 119 120 127 128 129 140' ;;  # dash: one block costs about 3 ms
+        dash|ksh) _lens='0 1 55 56 63 64 65 119 120 127 128 129 140' ;;  # dash: one block costs about 3 ms
         *)  _lens=$(i=0; while [ $i -le 140 ]; do printf '%s ' $i; i=$((i + 1)); done) ;;
     esac
     for n in $_lens; do
@@ -105,7 +105,7 @@ test_perf() {
     case $TEST_SHELL in
         bash) _budget=6000 ;;          # one block, about 1.2 ms, and the state text
         zsh) _budget=2500 ;;           # one block, about 0.4 ms
-        bash3|sh|ksh) _budget=15000 ;;     # the portable default / the eval'd block of sh.sh
+        bash3|dash|ksh) _budget=15000 ;;     # the portable default / the eval'd block of sh.sh
     esac
     assert_perf "$_budget" 5 'crypto.hash.sha256.update st M' 'one 64-byte block'
 }

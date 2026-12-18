@@ -47,7 +47,7 @@ test_prints_help_without_arguments() {
 }
 
 test_global_variables() {
-    skip_on sh "a list is a native array assignment; sh has the portable data.array emulation" && return 0
+    skip_on dash "a list is a native array assignment; dash has the portable data.array emulation" && return 0
     data.array.global args
     cli "run -k abc ls a 'b c'"
     assert_eq 0 "$RC"
@@ -63,7 +63,7 @@ test_global_variables() {
 }
 
 test_option_default_is_used() {
-    skip_on sh "a list is a native array assignment; sh has the portable data.array emulation" && return 0
+    skip_on dash "a list is a native array assignment; dash has the portable data.array emulation" && return 0
     skip_on ksh "in ksh93 NAME=() is a compound variable, not an empty array" && return 0
     data.array.global args
     cli "run ls"
@@ -74,7 +74,7 @@ test_option_default_is_used() {
 }
 
 test_prefix_for_variable_names() {
-    skip_on sh "a list is a native array assignment; sh has the portable data.array emulation" && return 0
+    skip_on dash "a list is a native array assignment; dash has the portable data.array emulation" && return 0
     data.array.global opt_args
     run 'cmd.docopts -G opt -h "$CLI_USAGE" : run -n ls x'
     eval "$OUT"
@@ -86,7 +86,7 @@ test_prefix_for_variable_names() {
 }
 
 test_associative_array_output() {
-    skip_on "bash3 zsh sh ksh" "declare -A is bash 4+ (the docopts program prints bash; zsh keeps the quotes of a['key'] in the key)" && return 0
+    skip_on "bash3 zsh dash ksh" "declare -A is bash 4+ (the docopts program prints bash; zsh keeps the quotes of a['key'] in the key)" && return 0
     run 'cmd.docopts -A arr -h "$CLI_USAGE" : run -n ls "a b"'
     assert_eq 0 "$RC"
     eval "$OUT"
@@ -210,7 +210,7 @@ test_stdin_without_the_separator_is_a_usage_error() {
 }
 
 test_options_first_flag() {
-    skip_on sh "a list is a native array assignment; sh has the portable data.array emulation" && return 0
+    skip_on dash "a list is a native array assignment; dash has the portable data.array emulation" && return 0
     # -O: after the first positional every word is positional, even one that looks like an option
     data.array.global args
     run 'cmd.docopts -O -h "$CLI_USAGE" : run ls -n x'
@@ -409,7 +409,7 @@ cmd='ls'" "$OUTL"
 }
 
 test_counted_options_and_options_without_a_value_in_an_associative_array() {
-    skip_on "bash3 zsh sh ksh" "declare -A is bash 4+ (the docopts program prints bash; zsh keeps the quotes of a['key'] in the key)" && return 0
+    skip_on "bash3 zsh dash ksh" "declare -A is bash 4+ (the docopts program prints bash; zsh keeps the quotes of a['key'] in the key)" && return 0
     run 'cmd.docopts -A m -h "$COUNT_USAGE" : -v -v ls'
     assert_eq 0 "$RC"
     eval "$OUT"
@@ -431,7 +431,7 @@ a['run']=true" "$OUTL"
 # a quote, an empty word, a newline, a $ and a * in the values, in both outputs, and the output can be
 # evaluated twice
 test_values_are_safe_to_eval() {
-    skip_on sh "a list is a native array assignment; sh has the portable data.array emulation" && return 0
+    skip_on dash "a list is a native array assignment; dash has the portable data.array emulation" && return 0
     _o=$(cmd.docopts -h 'Usage: t <a>...' : "it's" '' 'x
 y' '$HOME' '*')
     assert_eq 0 $?
@@ -448,7 +448,7 @@ y' "$v" "a,2"
 
 # the same values, in an associative array
 test_values_are_safe_to_eval_in_an_associative_array() {
-    skip_on "bash3 zsh sh ksh" "declare -A is bash 4+ (the docopts program prints bash; zsh keeps the quotes of a['key'] in the key)" && return 0
+    skip_on "bash3 zsh dash ksh" "declare -A is bash 4+ (the docopts program prints bash; zsh keeps the quotes of a['key'] in the key)" && return 0
     _o=$(cmd.docopts -A m -h 'Usage: t <a>...' : "it's" '' 'x
 y')
     assert_eq 0 $?

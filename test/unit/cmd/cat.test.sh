@@ -50,7 +50,7 @@ test_unsupported_option() {
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=25000 _n=20 ;;   # POSIX sh cannot keep NUL bytes: runs cat
+        dash) _budget=25000 _n=20 ;;   # POSIX sh cannot keep NUL bytes: runs cat
         ksh) _budget=10000 _n=200 ;; # nor can ksh93: runs cat, about 2 ms
         *) _budget=1000 _n=200 ;;
     esac

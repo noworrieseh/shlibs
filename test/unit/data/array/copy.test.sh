@@ -84,7 +84,7 @@ test_argument_count() {
 test_perf() {
     data.array.declare s a b c d e f g h i j
     case $TEST_SHELL in
-        sh) _budget=500 ;;      # emulated: element by element
+        dash) _budget=500 ;;      # emulated: element by element
         bash3) _budget=250 ;;   # bash 3.2 is slower here
         *)  _budget=100 ;;
     esac

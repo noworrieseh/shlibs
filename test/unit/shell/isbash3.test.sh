@@ -5,7 +5,7 @@
 test_isbash3() {
     case $TEST_SHELL in
         bash3) assert_ok 'shell.isbash3' ;;
-        sh)    # /bin/sh is bash 3.2 in POSIX mode on macOS, dash or another shell elsewhere
+        dash)    # /bin/sh is bash 3.2 in POSIX mode on macOS, dash or another shell elsewhere
                case ${BASH_VERSION:-} in
                    3.*) assert_ok 'shell.isbash3' ;;
                    *)   assert_rc 1 'shell.isbash3' ;;

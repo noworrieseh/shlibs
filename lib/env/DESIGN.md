@@ -109,5 +109,5 @@ one `printf` when `set` is sourced) live in `set`; `unset`, `export`, `default`,
 import it. Temporaries in the default files use a per-function prefix (`__eg_`, `__eld_`, `__ewt_` ...) and
 are unset before the result is stored.
 
-Tests: `test/unit/env` (one file per module, each with `test_perf`). The `sh` target runs `/bin/dash`
+Tests: `test/unit/env` (one file per module, each with `test_perf`). The `dash` target runs `/bin/dash`
 against the defaults. The `env.uid` / `env.isroot` perf budgets allow the one `id -u` process dash needs.

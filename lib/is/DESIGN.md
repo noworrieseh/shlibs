@@ -113,7 +113,7 @@ Gotchas:
   glob character).
 
 Tests: `test/unit/is` has one file per module with value, rejection, argument and `test_perf`
-cases; `test/run.sh -v is` passes in each of the four shells. The `sh` target runs
+cases; `test/run.sh -v is` passes in each of the four shells. The `dash` target runs
 `/bin/dash` against the portable defaults; all of them pass. The parsers were also
 cross-checked against Python `ipaddress` and `uuid` on about 2,500 generated inputs in every shell
 (random and boundary IPv4/IPv6/CIDR/netmasks, plus UUID variants). Measured costs range from about

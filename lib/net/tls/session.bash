@@ -18,7 +18,7 @@ shlibs.import io.fd.open io.fd.read io.fd.close io.each
 shlibs.import net.tls._proxyconnect shell.retvar
 
 # __net_tls_sendbytes FD ARRAY   write a byte array to the descriptor.  A close_notify (or a final request) can
-# land after the peer has closed its socket: the write ignores SIGPIPE, as session.sh's does, so that does not
+# land after the peer has closed its socket: the write ignores SIGPIPE, as session.dash's does, so that does not
 # end the caller's shell (silently: under load the server's close came first and killed the test).
 __net_tls_sendbytes() { ( trap '' PIPE; data.bytes.write "$2" ) >&"$1" 2>/dev/null; }
 

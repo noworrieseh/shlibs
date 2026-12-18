@@ -112,7 +112,7 @@ which sees every kind of variable in bash and zsh, even one declared without a v
 only test `${NAME+x}` and `${NAME__tab+x}` (the emulated map's key table), so it misses a variable
 declared without a value and an empty bash 3 data.array. In dash, a bare `local NAME` is invisible to
 `${NAME+x}` (bash and zsh show it as empty), so `data.map.global` cannot refuse that name;
-`ismap.test.sh` skips that one case under `sh` and tests an assigned empty local in every shell. The
+`ismap.test.sh` skips that one case under `dash` and tests an assigned empty local in every shell. The
 declare perf test declares a new name per call.
 
 ## Why `data.map.local` is an alias
@@ -136,7 +136,7 @@ declared the map, and they cannot be local.
 copies the emulation's variables as they are (key table, counter, each `NAME__itemN_v`), so the copy
 keeps SRC's item ids and needs no key lookups; bash copies key by key through namerefs; zsh assigns
 `"${(@kv)SRC}"` in one go. Measured on macOS, 13 keys: about 67 us in zsh, 97 us in bash 5.3, 190-245
-us in `sh` and bash 3.2. `lib/sys` uses it for `sys.arch.info map VAR`.
+us in `dash` and bash 3.2. `lib/sys` uses it for `sys.arch.info map VAR`.
 
 ## Read-only maps
 
@@ -152,7 +152,7 @@ error is not an API (measured on macOS, `data.map.set` on a readonly map without
 | bash 5.3 | "readonly variable", then the rest of the calling function and of the caller's line were skipped |
 | bash 3.2 (emulated) | "readonly variable", and `data.map.set` returned 0: a silent failure |
 | zsh 5.9 | "read-only variable", status 1, carries on |
-| `sh` (bash --posix) | the shell exited: fatal in a non-interactive POSIX shell (dash and ksh too) |
+| `dash` (bash --posix) | the shell exited: fatal in a non-interactive POSIX shell (dash and ksh too) |
 
 So a direct write like `M[k]=x` to a read-only map still behaves like that; writes through `data.map.*` do
 not. `readonly` cannot be undone, so a read-only map lives until the shell ends, and calling
@@ -249,7 +249,7 @@ Figures from `test/run.sh -v data.map.iter data.map.next data.map.iterfree`, us 
 | bash 5.3 | 69 | 61 | 131 |
 | zsh 5.9 | 36 | 44 | 82 |
 | bash 3.2 (default) | 44 | 106 | 90 |
-| `sh` (dash, default) | 21 | 53 | 41 |
+| `dash` ( default) | 21 | 53 | 41 |
 
 `iterfree` costs more in bash and zsh because it checks for `ITER__keys` with `data.array.isarray`
 (a `declare -p` subshell before bash 5); it is called once, after a `break`.
@@ -315,7 +315,7 @@ jars and request options with `data.map.iter`/`data.map.next` (and `data.map.eac
 ## Tests and benchmark
 
 `test/unit/data/map/*.test.sh` (all shells, `iter`/`next` and `each` included (each: ARG order, the body form ($1 key, $2 value, status, continue/break/return, nested bodies, the cursor a return leaves freed, the local, syntax and empty-body refusals), a stop status, nested walks on one map and on two, three levels deep, a delete and an add during the walk, nothing left behind): the same hostile keys, a delete and an add during the walk, nested cursors, a map undeclared mid-walk, `ksh_arrays` in zsh; including a hostile-key round trip that also checks that
-no key was executed; `bash3` and `sh` run them against the default files). The `sh` target runs
+no key was executed; `bash3` and `dash` run them against the default files). The `dash` target runs
 `/bin/dash` against the defaults; its only skips are the zsh `ksh_arrays` case, the global-instead-of-local
 `data.map.local` case, and the invisible bare-local case above. `test/run.sh -b map`
 (`test/bench/data.map.bench.sh`) compares `data.map.*` with native arrays.

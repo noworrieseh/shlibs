@@ -19,7 +19,7 @@ shlibs.import ext.fs.chmod shell.retvar
 # shlibs.export SOURCE SHELL FILE
 #
 # Write FILE, a standalone script that runs without shlibs installed: the shlibs library and every
-# module SOURCE needs, for SHELL (bash, zsh or sh), carried in the file itself.  `-` as FILE prints it.
+# module SOURCE needs, for SHELL (bash, zsh or dash), carried in the file itself.  `-` as FILE prints it.
 # SOURCE is either
 #   - a module, `cmd.curl` or `cmd/curl`: FILE runs it with its arguments (`FILE ARGS` is
 #     `cmd.curl ARGS`), and has its exit status; a library (`data.map`) gives a file that only imports
@@ -54,8 +54,8 @@ __shlibs_export() {
     # zsh bundles: each file's DEPS by its path, for __shlibs_export_expand
     data.map.local __sx_depm
     case $__sx_shell in
-        bash|zsh|sh) ;;
-        *) printf 'shlibs.export: SHELL is bash, zsh or sh, not %s\n' "$__sx_shell" >&2; return 2 ;;
+        bash|zsh|dash) ;;
+        *) printf 'shlibs.export: SHELL is bash, zsh or dash, not %s\n' "$__sx_shell" >&2; return 2 ;;
     esac
 
     # a module, if it is one; otherwise a script
@@ -230,7 +230,7 @@ __shlibs_export() {
     done
 
     # zsh: what each file imports before it is evaluated, with what the files it sources import.  zsh
-    # parses a whole eval string first; bash and the sh shells (dash, bash in POSIX mode) read it a
+    # parses a whole eval string first; bash and the dash shells (dash, bash in POSIX mode) read it a
     # command at a time, as `.` does, and need none.
     if [ "$__sx_shell" = zsh ]; then
         while IFS= read -r __sx_l; do
@@ -248,7 +248,7 @@ SHLIBS_EXPORT_EOF
         return 1
     }
     case $__sx_shell in
-        sh) __sx_res='#!/bin/sh' ;;
+        dash) __sx_res='#!/bin/sh' ;;
         *) __sx_res="#!/usr/bin/env $__sx_shell" ;;
     esac
     data.array.join __sx_texts '' __sx_vars

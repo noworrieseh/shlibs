@@ -74,6 +74,6 @@ test_bad() {
 }
 
 test_perf() {
-    case $TEST_SHELL in sh) _budget=3000000 ;; bash3) _budget=1500000 ;; *) _budget=400000 ;; esac
+    case $TEST_SHELL in dash) _budget=3000000 ;; bash3) _budget=1500000 ;; *) _budget=400000 ;; esac
     assert_perf "$_budget" 3 'net.http.crawl -l 0 -R -P out fetch ctx http://t/ R' 'five URLs from files'
 }

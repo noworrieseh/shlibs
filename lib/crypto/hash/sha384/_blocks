@@ -6,13 +6,13 @@ shlibs.import crypto._expr
 # crypto.hash.sha384.update and .final.  bash (3.2 and later): the round constants, the per-round
 # expressions and __crypto_hash_sha384_blocks, one arithmetic command per round.  bash arithmetic is
 # 64-bit, so each SHA-512 word is one integer: additions wrap mod 2^64 by themselves, and since ">>"
-# is an arithmetic shift every right shift is masked.  _blocks.zsh and _blocks.sh generate one
+# is an arithmetic shift every right shift is masked.  _blocks.zsh and _blocks.dash generate one
 # expression for a whole block instead (see lib/crypto/DESIGN.md).  Each arithmetic command ends in
 # ",1": a "((...))" whose value is 0 has status 1, which would end a script running under set -e.
 
 # Round constants K[0..79] as signed 64-bit decimals (those above 2^63 wrap to negative, the same
 # bits), which every shell reads: zsh and dash refuse a literal above 2^63, where bash wraps it.
-# Shared with _blocks.zsh (sourced); _blocks.sh has the same list as text.
+# Shared with _blocks.zsh (sourced); _blocks.dash has the same list as text.
 __CRYPTO_HASH_SHA384_K=(
   4794697086780616226 8158064640168781261 -5349999486874862801 -1606136188198331460
   4131703408338449720 6480981068601479193 -7908458776815382629 -6116909921290321640

@@ -20,8 +20,8 @@ jobs:
         os: [ubuntu-22.04, ubuntu-24.04, macos-15, macos-26]
         # bash  = bash 5.x (system bash on Linux, Homebrew bash on macOS)
         # zsh   = system/apt zsh
-        # sh    = real dash, the POSIX target
-        shell: [bash, zsh, sh]
+        # dash  = real dash, the POSIX target
+        shell: [bash, zsh, dash]
         include:
           # bash3 = the 3.2 that macOS ships as /bin/bash; on Linux, GNU bash
           #          3.2.57 built from source (cached)
@@ -88,13 +88,13 @@ jobs:
               "bash   $(brew --prefix)/bin/bash" \
               "bash3  /bin/bash" \
               "zsh    zsh" \
-              "sh     /bin/dash" > test/shells.conf
+              "dash   /bin/dash" > test/shells.conf
           else
             printf '%s\n' \
               "bash   /bin/bash" \
               "bash3  $HOME/bash-3.2/bin/bash" \
               "zsh    zsh" \
-              "sh     /bin/dash" \
+              "dash   /bin/dash" \
               "ksh    /bin/ksh skip=shlibs.export,cmd.curl,cmd.wget" > test/shells.conf
           fi
           cat test/shells.conf
@@ -104,7 +104,7 @@ jobs:
           case "${{ matrix.shell }}" in
             bash|bash3) "$(awk '$1 == "${{ matrix.shell }}" { print $2 }' test/shells.conf)" --version | head -n 1 ;;
             zsh)        zsh --version ;;
-            sh)         ls -l /bin/dash; dpkg -s dash 2>/dev/null | grep '^Version' || true ;;
+            dash)         ls -l /bin/dash; dpkg -s dash 2>/dev/null | grep '^Version' || true ;;
             ksh)        ksh -c 'printf "%s\n" "$KSH_VERSION"' ;;
           esac
 

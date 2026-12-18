@@ -68,7 +68,7 @@ test_works_under_shell_compat() {
 test_perf() {
     data.array.global D
     case $TEST_SHELL in
-        sh) _budget=1000 ;;   # data.array.slice copies element by element in the default
+        dash) _budget=1000 ;;   # data.array.slice copies element by element in the default
         *)  _budget=500 ;;
     esac
     assert_perf "$_budget" 500 'data.list.cdr L D'

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 # net.tcp.open [-p PREFIX] HOST PORT FDVAR   open a TCP connection to HOST:PORT and put its file
-# descriptor, open for reading and writing, in FDVAR.  In sh, where FDVAR gets a handle (open.sh), -p
+# descriptor, open for reading and writing, in FDVAR.  In sh, where FDVAR gets a handle (open.dash), -p
 # names the files of its helper (PREFIX.in, .out ...: a slot in a directory the caller owns, as
 # net.http.requests' sessions do) instead of a new temporary directory; the other shells ignore it.  It stays open until net.tcp.close.  Status 1 when the connection
 # fails (quietly), 2 for a bad FDVAR or not exactly three arguments, or when the shell cannot open

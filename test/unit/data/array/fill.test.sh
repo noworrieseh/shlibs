@@ -37,7 +37,7 @@ test_argument_count() {
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=250 ;;
+        dash) _budget=250 ;;
         *)  _budget=100 ;;
     esac
     assert_perf "$_budget" 100 'data.array.fill A 1 2 3'

@@ -23,6 +23,6 @@ test_matching() {
 test_bad() { assert_rc 2 'net.http.cookie.header nomap h / http v'; assert_rc 2 "net.http.cookie.header J h / http 'bad name'"; }
 
 test_perf() {
-    case $TEST_SHELL in sh) _budget=60000 ;; bash3) _budget=25000 ;; *) _budget=8000 ;; esac
+    case $TEST_SHELL in dash) _budget=60000 ;; bash3) _budget=25000 ;; *) _budget=8000 ;; esac
     assert_perf "$_budget" 10 'net.http.cookie.header J h.example.com /x http v' 'five cookies'
 }

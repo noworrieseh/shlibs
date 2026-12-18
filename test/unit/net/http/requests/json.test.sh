@@ -83,6 +83,6 @@ test_bad_arguments() {
 
 test_perf() {
     canned 200 OK '' '{"name":"shlibs","tags":["a","b"],"ok":true}'
-    case $TEST_SHELL in sh) _budget=25000 ;; *) _budget=10000 ;; esac   # json.read: about 2 ms, sh reads the file with a loop
+    case $TEST_SHELL in dash) _budget=25000 ;; *) _budget=10000 ;; esac   # json.read: about 2 ms, dash reads the file with a loop
     assert_perf "$_budget" 20 'net.http.requests.json r D'
 }

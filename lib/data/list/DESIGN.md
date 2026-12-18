@@ -58,7 +58,7 @@ variables cannot collide with them (lib/data/array and lib/version now use `loca
 ## Representation
 
 A list is an `data.array.*` array, so a native bash/zsh array can be handed to these functions, but code
-that may run under `sh` must create lists with `data.list.list` or `data.array.declare`. Every function goes
+that may run under `dash` must create lists with `data.list.list` or `data.array.declare`. Every function goes
 through `data.array.*`; none of them touches `${a[i]}`, `a=(...)` or `${#a[@]}`.
 
 Destinations must exist and are replaced: `data.array.clear` empties a destination before it is filled, and
@@ -87,13 +87,13 @@ status. `append`, `member`, `position` and `remove` scan with `data.array.get` a
   alias only expands where the text is parsed, not through `"$func"`. A callback API would need a
   shell-specific calling convention or `eval`; both are worse than using a loop.
 - **Performance:** a list operation is a handful of `data.array.*` calls (about 30 to 300 us), and the
-  scan/build operations cost one `data.array.get`/`data.array.append` per element. The `sh` default copies
+  scan/build operations cost one `data.array.get`/`data.array.append` per element. The `dash` default copies
   elements one at a time in `data.array.slice`, so its budgets are higher; `test_perf` says why.
 
 ## Tests
 
 `test/unit/data/list/*.test.sh`, one file per function, all shells. They use
 `test/unit/data/array/_helpers.sh` for `contents` and cover the empty/absent list, destination
-replacement and aliasing with the source, text that needs quoting, bad names/indices, the `sh`
-default, and `shell.compat` where useful. Every file has a `test_perf`; the `sh` target runs
+replacement and aliasing with the source, text that needs quoting, bad names/indices, the `dash`
+default, and `shell.compat` where useful. Every file has a `test_perf`; the `dash` target runs
 `/bin/dash` against the default files and all of them pass.

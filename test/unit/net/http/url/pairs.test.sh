@@ -35,6 +35,6 @@ test_bad() { assert_rc 2 'net.http.url.pairs a b'; assert_rc 2 "net.http.url.pai
 
 test_perf() {
     data.map.global M; data.map.set M a 1; data.map.set M b 2
-    case $TEST_SHELL in sh) _budget=20000 ;; bash3) _budget=6000 ;; *) _budget=1500 ;; esac
+    case $TEST_SHELL in dash) _budget=20000 ;; bash3) _budget=6000 ;; *) _budget=1500 ;; esac
     assert_perf "$_budget" 30 "net.http.url.pairs -e M '&' v"
 }

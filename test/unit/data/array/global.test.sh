@@ -39,7 +39,7 @@ test_bad_name_is_status_2() {
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=500 ;;
+        dash) _budget=500 ;;
         *) _budget=250 ;;
     esac
     assert_perf "$_budget" 200 'data.array.global PG 1 2 3; data.array.undeclare PG' 'global + undeclare'

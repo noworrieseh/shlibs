@@ -94,7 +94,7 @@ one prefix removal, which made the whole library faster (see the table below).
 `test/unit/data/float/*.test.sh` covers decimal syntax, normalisation, the four
 operations, comparison, rounding, signed zero, NaN/Inf, binary32/64 boundaries
 (smallest subnormal, largest finite, overflow), byte order and usage errors. The
-tests now run under all four shells, including real dash (`sh`); the earlier
+tests now run under all four shells, including real dash (`dash`); the earlier
 47-case IEEE-754 oracle was checked against Python's `struct` and `decimal`
 modules with no failures, and no Python code is used by the library.
 
@@ -122,7 +122,7 @@ dash column is the portable code path:
 | `tobytes` | 18526 | 13163 | 100000 |
 | `frombytes` | 8065 | 7618 | 50000 |
 
-These replace the earlier figures (where `sh` meant bash in POSIX mode and the
+These replace the earlier figures (where `dash` meant bash in POSIX mode and the
 slowest costs were 203 to 50246 us/call). The one-shot zero strip in `big_norm`
 and the removal of `10#` are the main gains; the budgets leave about four to six
 times the slowest measured cost, as `TEST_PERF_SCALE` is not applied inside

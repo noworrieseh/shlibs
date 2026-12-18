@@ -24,7 +24,7 @@ shlibs.import shell.retvar
 #
 # Portable default (bash before 4.1): the first descriptor from 10 up that is not open, with eval,
 # because a descriptor held in a variable cannot be written before < or > there.  open.bash and
-# open.zsh let the shell pick (exec {var}<FILE); open.sh is dash's, which allows only 3 to 9.  The test
+# open.zsh let the shell pick (exec {var}<FILE); open.dash is dash's, which allows only 3 to 9.  The test
 # that 0 or 1 is open copies it to 9 for the length of a builtin (the shell puts back whatever 9 was):
 # `<&0` alone is not a test, since bash and dash skip a copy of a descriptor onto itself; and 2>/dev/null
 # comes first, so that it already applies when the copy fails.

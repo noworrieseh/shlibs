@@ -88,7 +88,7 @@ test_default_no_tool_at_all() {
 test_perf() {
     case $TEST_SHELL in
         # portable default: ext.time.now_micro, one date process per call (about 2 ms on macOS)
-        bash3|sh) _budget=25000 ;;
+        bash3|dash) _budget=25000 ;;
         ksh) _budget=250 ;;      # printf %()T in a $(...), no process: about 48 us
         *) _budget=50 ;;         # a clock variable, no process
     esac

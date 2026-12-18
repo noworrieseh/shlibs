@@ -100,7 +100,7 @@ test_perf() {
     # four URLs over the loopback (a connection and a python thread each): about 0.27 s; 0.45 s in
     # bash 3.2 and 0.75 s in sh, where the arrays and http.parse (one awk per URL) are sh code
     case $TEST_SHELL in
-        sh) _budget=5000000 ;;
+        dash) _budget=5000000 ;;
         bash3) _budget=2500000 ;;
         *) _budget=1000000 ;;
     esac

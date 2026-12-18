@@ -78,7 +78,7 @@ test_no_name_is_rejected() { assert_rc 2 'data.map.clear'; }
 # bash3 has no associative arrays: the portable emulation is slower (lib/data/map/DESIGN.md).
 test_perf() {
     case $TEST_SHELL in
-        bash3|sh) _budget=500 ;;
+        bash3|dash) _budget=500 ;;
         *) _budget=500 ;;
     esac
     data.map.declare T

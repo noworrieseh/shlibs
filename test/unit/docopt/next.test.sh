@@ -158,6 +158,6 @@ test_not_a_docopt_cursor() {
 test_perf() {
     parse -v -v -k -H a -H 'b c' --name x u1 u2
     data.array.local got
-    case $TEST_SHELL in bash3|sh) _budget=12000 ;; *) _budget=6000 ;; esac
+    case $TEST_SHELL in bash3|dash) _budget=12000 ;; *) _budget=6000 ;; esac
     assert_perf "$_budget" 100 'docopt.iter --var A it; while docopt.next it k t got; do :; done'
 }

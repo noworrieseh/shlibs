@@ -88,7 +88,7 @@ arrived, whatever its code; 1 when none did; 2 for a refused option or value.
 | `_conn` | the four kinds of connection (below), on net.tcp and net.tls |
 | `_util` | the response map's type check, byte lengths, the `-v` trace, a session's proxies |
 | `crawl` | `net.http.crawl` with a session as its fetcher |
-| `save`, `save.sh` | write a response body to a file; sh maps a failed redirection to status 1 |
+| `save`, `save.dash` | write a response body to a file; sh maps a failed redirection to status 1 |
 
 What is not requests-specific lives in shared packages, which net.http.client uses too: the response
 reader (`net.http.message.read`) and the request head (`net.http.message.head`), header maps
@@ -103,9 +103,9 @@ process's private directory (`fs.file.tmpdir shlibs-requests`). Their DESIGN.md 
 in each shell; this one says how requests puts them together.
 
 Internal files (`_name`) are imported like modules and their functions are called by their `__` names.
-`save.sh` puts the `fs.file.copyout` copy in a subshell with stderr redirected first and returns the documented
+`save.dash` puts the `fs.file.copyout` copy in a subshell with stderr redirected first and returns the documented
 status 1 when the destination cannot be created; dash reports such a redirection failure as 2. Measured
-under dash with `test/run.sh -v -s sh net.http.requests.save net.http.requests.get`: `save.sh` 2.3 ms/call
+under dash with `test/run.sh -v -s dash net.http.requests.save net.http.requests.get`: `save.dash` 2.3 ms/call
 (budget 10 ms) and a GET on a kept connection 19.5 ms/call (budget 250 ms).
 
 ## Connections
@@ -178,7 +178,7 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   net.http.client's `-K` does: the responses that arrive meanwhile have `unverified=1`, and
   `net.http.requests.verify` waits for the checks (`_vjobs`: "PID FILE" per check), closes the
   connection and forgets the chains when one failed. `net.http.requests.close` kills checks still running.
-  ksh93, bash 3.2 and the `sh` target run the connection's certificate check in the background while
+  ksh93, bash 3.2 and the `dash` target run the connection's certificate check in the background while
   the first request is exchanged, then wait before returning the response. Their pure-shell checks can
   take long enough for a server to close an idle connection; this overlap keeps the connection active
   without exposing a response before verification. Dash also retries the exact `failed writing Finished
@@ -191,7 +191,7 @@ keep-alive, or a body that ends with the connection), a read or write fails, or 
   instead of ending the script.
 - **zsh subshells and `exit`.** A zsh subshell that ends with `exit` runs the script's `zshexit` hooks,
   and fs.file.cleanup's removes the files registered by the parent (see Bugs found). The library has no
-  `exit` in a subshell, and the watchdog `exec`s `sh`.
+  `exit` in a subshell, and the watchdog `exec`s `dash`.
 
 ## Decisions
 
@@ -286,15 +286,15 @@ included), zsh or sh with a TCP connector. The accessor tests use a canned respo
 `request.test.sh`. `/conns` (connections the server accepted) shows the reuse. `crawl.test.sh` uses
 test/support/http_server.py's `/site/` tree, as net.http.client's crawl tests do; its shell-engine cases and
 `verify.test.sh`'s explicit background-check cases run in bash and zsh only, because full certificate
-checks in shell code take seconds. The ksh, bash 3.2 and `sh` requests paths exercise background
+checks in shell code take seconds. The ksh, bash 3.2 and `dash` requests paths exercise background
 verification automatically. `cmd.curl`'s dash tests also force the pre-request Finished-record error
 and check that the external-engine retry returns a verified local response.
 `request.test.sh`'s connect time limit over ext uses net_fixture.py's
 `stall` (accepts, never answers); its HTTPS proxy tests use that fixture's `connect_proxy` mode and check
 one TLS connection through the tunnel, and that a proxy that cannot be reached fails with a
-`ConnectionError` naming the proxy instead of moving to ext. All the tests run under `sh` too: plain HTTP uses the `nc`
-helper (socket opens are status 2 there). The `sh` files above are covered by the same tests; their
-`test_perf` budgets have a `sh` branch where the portable map or `dd` is slower.
+`ConnectionError` naming the proxy instead of moving to ext. All the tests run under `dash` too: plain HTTP uses the `nc`
+helper (socket opens are status 2 there). The `dash` files above are covered by the same tests; their
+`test_perf` budgets have a `dash` branch where the portable map or `dd` is slower.
 
 ## Bugs found in other libraries (not changed here)
 

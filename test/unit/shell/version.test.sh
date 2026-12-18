@@ -7,7 +7,7 @@ test_version() {
     shell.version r
     _rc=$?
     case $TEST_SHELL in
-        sh)
+        dash)
             # dash has no version variable, so the loader records an empty one
             assert_eq 1 "$_rc"
             assert_empty "$r"

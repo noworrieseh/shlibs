@@ -53,7 +53,7 @@ test_missing_arguments() {
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=1000 ;;  # portable string handling
+        dash) _budget=1000 ;;  # portable string handling
         *) _budget=500 ;;
     esac
     assert_perf "$_budget" 500 'time.epochutc 2023 11 14 22 13 20 v'

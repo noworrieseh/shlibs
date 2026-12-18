@@ -74,13 +74,13 @@ test_bad_variable_name() {
 test_perf() {
     sys.os _v
     case $TEST_SHELL in
-        bash3|sh) _budget=300 ;;   # emulated data.map.get (lib/data/map)
+        bash3|dash) _budget=300 ;;   # emulated data.map.get (lib/data/map)
         *)        _budget=100 ;;
     esac
     assert_perf "$_budget" 50 'sys.os _v'
 }
 
-# The first call loads SYS_ARCHINFO: uname -m (and uname -s in sh, which has no $OSTYPE).
+# The first call loads SYS_ARCHINFO: uname -m (and uname -s in dash, which has no $OSTYPE).
 test_perf_first_call() {
     assert_perf 10000 10 'unset __sys_arch_info_ok; sys.os _v'
 }

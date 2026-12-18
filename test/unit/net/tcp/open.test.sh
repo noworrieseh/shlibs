@@ -21,8 +21,8 @@ need() {
 }
 
 test_sh_has_a_connector() {
-    [ "$TEST_SHELL" = sh ] || return 0
-    net.tcp.tool 127.0.0.1 1 cmd || { skip_on sh "nc, ncat or socat is needed for sh sockets"; return 0; }
+    [ "$TEST_SHELL" = dash ] || return 0
+    net.tcp.tool 127.0.0.1 1 cmd || { skip_on dash "nc, ncat or socat is needed for sh sockets"; return 0; }
     assert_nonempty "$cmd"
 }
 test_open_send_capture() {
@@ -113,7 +113,7 @@ test_prefix() {
     net_fixture exchange
     mkdir -m 700 slots
     net.tcp.open -p "$TEST_DIR/slots/c.0" 127.0.0.1 "$NET_PORT" fd; assert_eq 0 $? "open"
-    if [ "$TEST_SHELL" = sh ]; then
+    if [ "$TEST_SHELL" = dash ]; then
         case $fd in *" $TEST_DIR/slots/c.0") ;; *) fail "the handle's PREFIX: $fd" ;; esac
         assert_ok "[ -p '$TEST_DIR/slots/c.0.in' ]"
     fi
@@ -128,7 +128,7 @@ test_prefix() {
 # close removes that directory
 test_files_in_a_private_directory() {
     need && return 0
-    [ "$TEST_SHELL" = sh ] || return 0
+    [ "$TEST_SHELL" = dash ] || return 0
     net_fixture exchange
     mkdir -m 700 tmp
     TMPDIR=$TEST_DIR/tmp net.tcp.open 127.0.0.1 "$NET_PORT" fd; assert_eq 0 $? "open"
@@ -166,7 +166,7 @@ test_bad_arguments() {
 test_perf() {
     case $TEST_SHELL in
         zsh) _budget=10000; _n=20 ;;   # ztcp
-        sh)  _budget=100000; _n=10 ;;  # nc, two FIFOs, a supervisor and the refusal probe
+        dash)  _budget=100000; _n=10 ;;  # nc, two FIFOs, a supervisor and the refusal probe
         *)   _budget=1000;  _n=20 ;;
     esac
     assert_perf "$_budget" "$_n" "net.tcp.open 127.0.0.1 1 fd"   # a refused connection

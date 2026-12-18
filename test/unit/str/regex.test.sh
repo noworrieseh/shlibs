@@ -47,7 +47,7 @@ test_a_good_regex_that_does_not_match_is_status_1_twice() {
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=25000 _n=20 ;;   # portable default runs a process: about 2.8 ms on macOS
+        dash) _budget=25000 _n=20 ;;   # portable default runs a process: about 2.8 ms on macOS
         *) _budget=100 _n=500 ;;
     esac
     assert_perf "$_budget" "$_n" "str.regex abc123 '([0-9]+)' v"

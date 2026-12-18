@@ -19,7 +19,7 @@ test_scope() {
     _f() { data.map.local LS; data.map.set LS k v; }
     _f
     case $TEST_SHELL in
-        bash3|sh)
+        bash3|dash)
             # no associative arrays: the map is global there (see lib/data/map/local)
             assert_ok 'data.map.ismap LS' ;;
         *)
@@ -38,7 +38,7 @@ test_each_call_starts_empty() {
 }
 
 test_does_not_touch_a_global_of_the_same_name() {
-    skip_on "bash3 sh" "data.map.local is global in bash 3 and sh (the portable emulation)" && return 0
+    skip_on "bash3 dash" "data.map.local is global in bash 3 and sh (the portable emulation)" && return 0
     data.map.global GL
     data.map.set GL k outer
     _f() { data.map.local GL; data.map.set GL k inner; }
@@ -63,7 +63,7 @@ test_perf() {
         # bash 3.2 emulates the map with ordinary variables and hashes keys in the C locale; measured
         # 300 us here for local + set, where bash 5 and zsh take 35 to 45 us.
         bash3) _budget=500 ;;
-        sh) _budget=250 ;;
+        dash) _budget=250 ;;
         *) _budget=100 ;;
     esac
     assert_perf "$_budget" 200 '_f' 'data.map.local + data.map.set in a function'

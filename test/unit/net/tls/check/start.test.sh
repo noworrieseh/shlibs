@@ -20,7 +20,7 @@ need() {
 # session is given a stand-in connection, a cat between FIFOs in sh, a plain descriptor elsewhere.
 test_detach_closes_only_its_copy() {
     shlibs.import net.tls.session
-    if [ "$TEST_SHELL" = sh ]; then
+    if [ "$TEST_SHELL" = dash ]; then
         net.tcp.helper.open "$TEST_DIR/d" _h cat || { fail "no helper"; return; }
         _r=${_h%% *}; _w=${_h#* }; _w=${_w%% *}; _p=${_h#* * }; _p=${_p%% *}
     else

@@ -25,7 +25,7 @@ test_utf8_width_is_in_characters() {
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=500 _n=500 ;;   # about 75 us
+        dash) _budget=500 _n=500 ;;   # about 75 us
         *) _budget=250 _n=500 ;;   # about 40 us
     esac
     assert_perf "$_budget" "$_n" "str.truncate 'a long line of text' 10 ... v"

@@ -86,9 +86,9 @@ test_map_functions_refuse_non_maps() {
 # empty variable in bash and zsh, but dash does not expose it to ${LM+x}, so the default emulation
 # cannot see that the name is taken (nor in ksh, whose emulated `local` keeps the outer value as dash
 # does: lib/shlibs/source.ksh).  Test an assigned empty local in every shell instead.
-if [ "$TEST_SHELL" = sh ] || [ "$TEST_SHELL" = ksh ]; then
+if [ "$TEST_SHELL" = dash ] || [ "$TEST_SHELL" = ksh ]; then
     test_local_scalar_is_refused() {
-        skip_on "sh ksh" "dash and ksh cannot see a bare local declared without a value" && return 0
+        skip_on "dash ksh" "dash and ksh cannot see a bare local declared without a value" && return 0
     }
 else
     test_local_scalar_is_refused() {
@@ -121,7 +121,7 @@ test_local_empty_scalar_is_refused() {
 test_perf() {
     data.map.declare M
     case $TEST_SHELL in
-        bash3|sh) _budget=100 ;;
+        bash3|dash) _budget=100 ;;
         *) _budget=50 ;;
     esac
     assert_perf "$_budget" 500 'data.map.ismap M'

@@ -44,7 +44,7 @@ test_utf8_positions_are_characters() {
 
 test_perf() {
     case $TEST_SHELL in
-        sh) _budget=500 _n=500 ;;   # pattern of ? built by doubling: about 100 us
+        dash) _budget=500 _n=500 ;;   # pattern of ? built by doubling: about 100 us
         *) _budget=250 _n=500 ;;   # about 55 us
     esac
     assert_perf "$_budget" "$_n" "str.sub abcdefghij 3 4 v"

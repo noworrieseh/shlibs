@@ -45,7 +45,7 @@ the bytes mean (`data.bytes`, `crypto`). `fs` and `net` import `io`; `io` import
 |---|---|---|
 | bash 3.2 and later (`readwords.bash`, T = 256) | `read -r -d '' -n COUNT -u FD`, NUL-safe, characters to numbers with `__data_bytes_codes` (data.bytes._common) | `dd bs=COUNT count=1 <&FD \| od` in a loop until COUNT or the end |
 | zsh (`readwords.zsh`, T = 16384) | `read -k`, one printf for the conversion | the same `dd \| od` loop |
-| sh, and the default | the `dd \| od` loop (from `net/tcp/recv.sh`) | the same |
+| sh, and the default | the `dd \| od` loop (from `net/tcp/recv.dash`) | the same |
 
 Under dash the conversion, not the read, dominates: `str.words` into a `data.array` costs about 46 ms at
 4 KB and 400 ms at 16 KB whichever reader is used (IO.md section 11).

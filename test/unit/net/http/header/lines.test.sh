@@ -14,6 +14,6 @@ test_bad() { assert_rc 2 'net.http.header.lines nomap v'; data.map.global M; ass
 
 test_perf() {
     data.map.global M; net.http.header.set M 'A: 1'; net.http.header.set M 'B: 2'; net.http.header.set M 'Host: h'
-    case $TEST_SHELL in sh|bash3) _budget=4000 ;; *) _budget=600 ;; esac
+    case $TEST_SHELL in dash|bash3) _budget=4000 ;; *) _budget=600 ;; esac
     assert_perf "$_budget" 50 'net.http.header.lines -x host M v'
 }
