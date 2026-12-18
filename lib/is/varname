@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 
-# is.varname NAME...   status 0 when every NAME is a valid shell variable name, else 1 (also for
-# no NAME at all).
+# is.varname NAME...   status 0 when every NAME is a valid shell variable name, 1 when any name is
+# invalid, and 2 when no name is given.
 #
 # A valid name is not empty, starts with a letter or an underscore, and holds only letters, digits and
 # underscores. Every function that assigns to a caller-supplied variable (an OUTVAR, an array or map
@@ -17,22 +17,21 @@
 #
 # One name, the usual case, is checked in a function as short as the single-name version was: a
 # loop, a local, or even a longer body costs about a microsecond more per call here.  The other names
-# go to __is_varname_rest, a shift loop with a case each.  No NAME at all: $1 is empty, status 1.
+# go to __is_varname_rest, a shift loop with a case each. No NAME is a usage error (status 2).
 
-shlibs.import str.notmatch
+SHLIBS_ALIAS=__is_varname
 
-__IS_VAR_PATTERN="''|[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_]*|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_]*"
-SHLIBS_ALIAS='str.notmatch $__IS_VAR_PATTERN'
-
-
-__is_varname_old() {
+# This predicate is called on hot paths across the libraries. A direct case check avoids an eval
+# through str.notmatch on every name, including in ksh93's emulated-local call stack.
+__is_varname() {
+    [ $# -gt 0 ] || return 2
     case $1 in
         ''|[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_]*|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_]*) return 1 ;;
     esac
     case $# in 1) return 0 ;; esac
     __is_varname_rest "$@"
 }
-__is_varname_rest_old() {
+__is_varname_rest() {
     while shift; [ $# -gt 0 ]; do
         case $1 in
             ''|[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_]*|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_]*) return 1 ;;

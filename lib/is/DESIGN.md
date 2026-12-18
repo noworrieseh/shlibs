@@ -75,6 +75,9 @@ variable (`__is_ipv6_side` in `is.ipv6`, `__is_uuid_canonical` in `is.uuid`). `_
 - **No process and no regex.** `case`, `${s#pat}`, `${s%pat}`, `${#s}` and `$((...))` are enough for
   every grammar here. The sh implementation of `regex.match` starts `awk`, which would make a simple
   predicate cost as much as a few hundred calls.
+- **Variable names use a direct case check.** `is.varname` runs throughout the loader and library
+  hot paths. It checks each argument without calling `str.notmatch` or evaluating a generated pattern,
+  keeping the check cheap and avoiding extra ksh93 emulated-local calls.
 - **Strict where ambiguity is possible.** IPv4 octets, ports and CIDR prefixes reject leading zeros
   (`010` is octal in bash arithmetic and ambiguous in addresses). IPv6 group leading zeros are fine.
   Base64 requires `=` padding; Base64url accepts the unpadded form, as RFC 4648 recommends for URLs.

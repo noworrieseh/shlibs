@@ -179,7 +179,7 @@ test_https_ext() {
 # --tls=shell (lib/net/tls, TLS 1.3 in shell code): the main HTTPS engine, and the default where it runs.
 # It runs in bash (3.2 included), zsh and dash/sh; the other shells say so.  One server and one set of
 # certificates for each test (make_certs).
-shell_tls() { case $TEST_SHELL in bash|bash3|zsh|sh) return 0 ;; *) return 1 ;; esac; }
+shell_tls() { case $TEST_SHELL in bash|bash3|zsh|sh|ksh) return 0 ;; *) return 1 ;; esac; }
 test_shell_tls_other_shells() {
     shell_tls && return 0
     run "cmd.wget --tls=shell --no-check-certificate https://localhost:1/"

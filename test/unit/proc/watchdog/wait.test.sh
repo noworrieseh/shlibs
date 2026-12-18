@@ -24,11 +24,16 @@ test_stopped() {
     kill "$p"; wait "$p" 2>/dev/null
 }
 
-# a watchdog started in a subshell is not this shell's child: wait cannot wait for it
+# A separate sh starts the watchdog and exits; it is then a live process, but not this shell's child.
 test_not_a_child() {
     sleep 30 & p=$!
     t_track "$p"
-    w=$(proc.watchdog.start "$p" 30 flag w; printf '%s' "$w")
+    w=$(sh -c '
+        . "$SHLIBS_SRC"
+        shlibs.import proc.watchdog.start
+        proc.watchdog.start "$1" 30 flag w
+        printf "%s" "$w"
+    ' sh "$p")
     t_track "${w%% *}"
     proc.watchdog.wait "$w"; assert_eq 2 $?
     proc.watchdog.stop "$w"

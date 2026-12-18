@@ -8,6 +8,8 @@
 # import: proc.until
 . "$TEST_ROOT/test/unit/proc/_helpers.sh"
 
+_sem_run_file_exists() { [ -f "$1" ]; }
+
 test_it_gives_cmds_status_and_the_token_back() {
     proc.sem.new "$TEST_DIR/s" 1 fd
     _f() { printf '%s\n' "$1" >"$TEST_DIR/out"; return 3; }
@@ -40,13 +42,12 @@ test_cmd_reads_this_shells_stdin() {
 test_a_mutex_runs_one_cmd_at_a_time() {
     proc.sem.new "$TEST_DIR/m" 1 fd
     proc.latch.hold "$TEST_DIR/gate" _gate
-    proc.latch.hold "$TEST_DIR/a_in" _ain
     _ready_hold
-    ( proc.sem.run "$TEST_DIR/m" sh -c 'echo "in A" >>"$1"; printf "\n" 1<>"$2"; read -r _ <"$3"; echo "out A" >>"$1"' \
-        x "$TEST_DIR/log" "$TEST_DIR/a_in" "$TEST_DIR/gate" ) &
+    ( proc.sem.run "$TEST_DIR/m" sh -c 'echo "in A" >>"$1"; read -r _ <"$2"; echo "out A" >>"$1"' \
+        x "$TEST_DIR/log" "$TEST_DIR/gate" ) &
     _a=$!
     t_track "$_a"
-    proc.latch.wait "$_ain"
+    proc.until -t 10 _sem_run_file_exists "$TEST_DIR/log" || fail 'A did not acquire the mutex within 10 seconds'
     ( proc.latch.release "$TEST_DIR/ready"; proc.sem.run "$TEST_DIR/m" sh -c 'echo "in B" >>"$1"; echo "out B" >>"$1"' \
         x "$TEST_DIR/log" ) &
     _b=$!
@@ -55,7 +56,7 @@ test_a_mutex_runs_one_cmd_at_a_time() {
     proc.latch.release "$TEST_DIR/gate"
     wait "$_a"; wait "$_b"
     proc.sem.drop "$fd" "$TEST_DIR/m"
-    proc.latch.drop "$_gate"; proc.latch.drop "$_ain"
+    proc.latch.drop "$_gate"
     assert_eq 'in A
 out A
 in B

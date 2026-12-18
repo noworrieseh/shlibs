@@ -82,7 +82,7 @@ test_shell_tls_finds_a_ca_bundle() {
     run "cmd.curl --tls shell https://127.0.0.1:1/"; unset CURL_CA_BUNDLE
     assert_eq 7 "$RC"
     case $TEST_SHELL in
-        bash|bash3|zsh|sh) assert_contains "$ERR" 'failed to connect to 127.0.0.1:1' ;;   # the pure-shell engine runs
+        bash|bash3|zsh|sh|ksh) assert_contains "$ERR" 'failed to connect to 127.0.0.1:1' ;;   # the pure-shell engine runs
         *)    assert_contains "$ERR" 'the shell TLS engine is not available in this shell' ;;
     esac
 }
@@ -179,7 +179,8 @@ test_dump_header_stdout_and_write_out_escapes() {
     need && return 0
     run "cmd.curl -s -D - '$(u /final)'"; assert_contains "$OUT" 'HTTP/1.1 200 OK'; assert_contains "$OUT" 'Content-Type: text/plain'
     cr=$(printf '\r'); assert_eq "$(printf '\nfinal')" "${OUTL##*"$cr"}" "the body after the headers' blank line"
-    assert_eq "$(printf '200\t6')" "$(cmd.curl -s -o /dev/null -w '%{http_code}\t%{size_download}\n' "$(u /final)")"
+    run "cmd.curl -s -o /dev/null -w '%{http_code}\t%{size_download}\n' '$(u /final)'"
+    assert_eq "$(printf '200\t6')" "$OUTL"
 }
 # --max-time and --connect-timeout (/delay answers after 0.5 s), with curl's statuses: 28 for a time
 # limit that ran out, 2 for one that is not a number
@@ -239,7 +240,7 @@ test_each_connect_program() {
 # The server is test/support/http_server.py over TLS 1.3, which closes
 # without a TLS close_notify, with the test CA's leaf for localhost and 127.0.0.1 (make_certs); a
 # second server has a leaf for another name, other.test (other_server).
-shell_tls() { case $TEST_SHELL in bash|bash3|zsh|sh) return 0 ;; *) return 1 ;; esac; }
+shell_tls() { case $TEST_SHELL in bash|bash3|zsh|sh|ksh) return 0 ;; *) return 1 ;; esac; }
 engines() { if shell_tls; then echo 'shell ext'; else echo ext; fi; }
 need_https() {
     have_openssl || { skip_on "$TEST_SHELL" "openssl is needed for the test server"; return 0; }

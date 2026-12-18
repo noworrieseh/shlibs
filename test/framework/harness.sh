@@ -51,9 +51,12 @@ shlibs.import time.now      # the clock for perf / assert_perf (test/framework/a
 shlibs.import proc.wait proc.stop
 
 sed -n 's/^# *import: *//p' "$TEST_FILE" > "$TEST_TMP/imports"
+# Import the test's modules together; repeated import calls can crash ksh93's source/locals machinery.
+set --
 while IFS= read -r __t_mod; do
-    [ -n "$__t_mod" ] && shlibs.import "$__t_mod"
+    [ -n "$__t_mod" ] && set -- "$@" "$__t_mod"
 done < "$TEST_TMP/imports"
+shlibs.import "$@"
 
 . ./test/framework/assert.sh
 # ksh93 reads a test file through shlibs.source (__t_source, framework/compat.sh); the others with `.`
