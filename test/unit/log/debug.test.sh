@@ -81,14 +81,14 @@ __data_array_zz_u() { log.debug "array zz_u"; }
 __data_map_zz_t() { log.debug "map zz_t"; }
 
 test_caller_name() {
-    skip_on "dash ksh" "the portable default does not name the caller (dash and ksh93 have no call stack)" && return 0
+    skip_on dash "the portable default does not name the caller (dash has no call stack)" && return 0
     SHLIBS_LOG=debug
     run '__t_log_caller'
     assert_contains "$ERR" "DEBUG __t_log_caller: from a function"
 }
 
 test_library_rule() {
-    skip_on "dash ksh" "rules need the caller's name (bash and zsh)" && return 0
+    skip_on dash "rules need the caller's name (the portable default has none)" && return 0
     SHLIBS_LOG="warn data.array=debug"
     run '__data_array_zz_t; __data_map_zz_t; __t_log_caller'
     assert_contains "$ERR" "array zz_t"
@@ -96,7 +96,7 @@ test_library_rule() {
 }
 
 test_function_rule_beats_library_rule() {
-    skip_on "dash ksh" "rules need the caller's name (bash and zsh)" && return 0
+    skip_on dash "rules need the caller's name (the portable default has none)" && return 0
     SHLIBS_LOG="data.array=off data.array.zz_t=debug"
     run '__data_array_zz_t; __data_array_zz_u'
     assert_contains "$ERR" "array zz_t"
@@ -104,7 +104,7 @@ test_function_rule_beats_library_rule() {
 }
 
 test_rule_can_silence_and_order_does_not_matter() {
-    skip_on "dash ksh" "rules need the caller's name (bash and zsh)" && return 0
+    skip_on dash "rules need the caller's name (the portable default has none)" && return 0
     SHLIBS_LOG="data.array.zz_t=off debug"
     run '__data_array_zz_t; __data_array_zz_u'
     assert_contains "$ERR" "array zz_u"
@@ -112,7 +112,7 @@ test_rule_can_silence_and_order_does_not_matter() {
 }
 
 test_library_rule_covers_its_init() {
-    skip_on "dash ksh" "rules need the caller's name (bash and zsh)" && return 0
+    skip_on dash "rules need the caller's name (the portable default has none)" && return 0
     SHLIBS_LOG="net.ip=debug"
     run 'shlibs.import net.ip'
     assert_contains "$ERR" "DEBUG net/ip/__init__: Entered"
@@ -157,4 +157,35 @@ test_deprecated_shlibs_log_forwards_here() {
     run 'shlibs.log via shlibs'
     assert_contains "$ERR" "DEBUG"
     assert_contains "$ERR" "via shlibs"
+}
+
+# ---- the caller's name is read at each call (ksh93 names it through an alias: lib/log/_common.ksh) ----
+
+# a function with a `local` line runs as NAME__sk under ksh93 (shlibs.source's wrapper): the name is NAME
+__t_log_local() { local x=1; log.debug "with local $x"; }
+
+test_caller_name_of_a_function_with_local() {
+    skip_on dash "the portable default does not name the caller" && return 0
+    SHLIBS_LOG=debug
+    run '__t_log_local'
+    assert_contains "$ERR" "DEBUG __t_log_local: with local 1"
+    case $ERR in *__sk*) fail "the wrapper's suffix shows: $ERR" ;; esac
+}
+
+# a call from a function outside a library is not given the name of an earlier caller
+test_caller_is_not_stale() {
+    skip_on dash "the portable default does not name the caller" && return 0
+    SHLIBS_LOG="off data.array=debug"
+    run '__t_log_caller; __data_array_zz_t; __t_log_caller; __data_array_zz_u'
+    assert_contains "$ERR" "array zz_t"
+    assert_contains "$ERR" "array zz_u"
+    case $ERR in *"from a function"*) fail "a rule for data.array reached a function outside it: $ERR" ;; esac
+}
+
+# under set -u, the top level (no function: ${.sh.fun} is unset in ksh93) is not an unbound variable
+test_caller_name_under_nounset() {
+    SHLIBS_LOG=debug
+    run '(set -u; __t_log_caller; log.debug top; echo ok)'
+    assert_eq ok "$OUTL"
+    assert_contains "$ERR" "top"
 }

@@ -141,9 +141,10 @@ rest still applies. Everything is compared as strings, never in arithmetic (the 
 `(( SHLIBS_DEBUG ))` ran command substitutions in a value like `a[$(cmd)]`), and `SHLIBS_LOG` is split
 with `${x%% *}`, not word splitting, which zsh does not do.
 
-**Rules need the caller's name**, which only the bash and zsh files can get. Under the `dash` target
-(dash and bash in POSIX mode; `SHLIBS_SHELL_INT=dash`) each logger applies only its default, and lines
-have no caller.
+**Rules need the caller's name**, which only the bash, zsh and ksh files can get: bash and zsh read the
+call stack, and ksh93, which has none, has the caller name itself (see 'How a call decides'). Under the
+`dash` target (dash and bash in POSIX mode; `SHLIBS_SHELL_INT=dash`) each logger applies only its default,
+and lines have no caller.
 
 ### Why the functions change SHLIBS_LOG instead of keeping loggers of their own
 
@@ -175,7 +176,7 @@ built from and parses again when they differ, so a change is seen on the next ca
    case (`log.debug` with no debugging asked for) and costs one `local` (the saved `$?`) and two `case`s,
    however many loggers there are.
 2. Otherwise `__log_at` finds the caller: `FUNCNAME[2]` in bash, `funcstack[3]` in zsh (caller ->
-   `__log_<level>` -> `__log_at`). Code outside a function (a library's `__init__`) is named by the file the loader is
+   `__log_<level>` -> `__log_at`), `__log_who` in ksh (below). Code outside a function (a library's `__init__`) is named by the file the loader is
    sourcing, `SHLIBS_MODULE_FILE` (relative to the library: `net/tls/__init__`), and matched as the library
    itself (`__net_tls`); a file sourced any other way is shown as the shell reports it and has no rules. Whether
    a rule names a library or a function is asked of `shlibs.exists`.
@@ -199,14 +200,37 @@ the `local` in a function that runs a few times.
 | `_common` | sh (and sourced by the others) | `__log_parse`, `__log_sync`, `__log_levelof`, `__log_lvl_find`, `__log_dispatch`, `__log_write`, `__log_decode`, `__log_find`, `__log_complain` (the configuration warnings), `__log_stamp` (through `time.stamp`), and defaults of `__log_at` (no caller) and `__log_lvl_for` (no cache). Parses once when sourced |
 | `_common.bash` | bash 3.2+ | sources `_common`, replaces `__log_at` (`FUNCNAME`/`BASH_SOURCE`) and `__log_lvl_for` (cache through `${!var}` and `printf -v`) |
 | `_common.zsh` | zsh | the same with `funcstack`, `${(P)var}` and `typeset -g`; `noksharrays` because `shell.compat` code may call it with `ksh_arrays` on |
+| `_common.ksh` | ksh93 | the same with `__log_who` (the caller's name, see below) and a cache through `eval` |
+| `error.ksh`, `warn.ksh`, `info.ksh`, `debug.ksh`, `trace.ksh` | ksh93 | the default file, then `SHLIBS_ALIAS='__log_who=${.sh.fun-} __log_<level>'`: the alias that names the caller |
 | `register` | all | `log.register` and the registry (`__log_typelist`, `__log_wr_<label>`), which `_common` reads; imports nothing |
 | `console`, `file`, `fd` | all | the built-in types: each imports `register`, defines its writer and registers it; `_common` imports all three |
 | `types` | all | `log.types` |
 | `_config` | all | for the functions below: entry and target checks, `__log_encode` (`%25` and `%20` with `str.replaceall`), `__log_render`; logger names are checked with `is.varname` |
 | `loggers`, `target`, `config`, `add`, `remove`, `configure` | all | the public functions; portable, since they only read the cache and write `SHLIBS_LOG` |
 
-The level files are the same in every shell: everything shell-specific is in `__log_at`
+The level functions are the same in every shell: everything shell-specific is in `__log_at`
 and `__log_lvl_for` (and in `time.stamp`), which run only when a level is enabled somewhere.
+ksh93's level files add only the alias that names the caller.
+
+**ksh93 has no call stack**: `${.sh.fun}` is the running function and nothing above it. So the caller
+names itself. `log.debug` is the alias `__log_who=${.sh.fun-} __log_debug` (`debug.ksh` sets it through
+`SHLIBS_ALIAS`, which the loader gives to `alias`), and an alias is text, so `${.sh.fun-}` is read in the
+caller, where `log.debug` is written. `__log_at` reads `__log_who`, then unsets it: a prefix assignment on a
+function call stays after the call in ksh93, and a call that did not come through the alias would otherwise
+name the last caller. Details:
+
+- The alias needs single quotes in the `.ksh` files; in double quotes `${.sh.fun}` is read when the file is
+  sourced, and names the loader.
+- `${.sh.fun-}`, not `${.sh.fun}`: at a script's top level it is unset, which `set -u` would refuse.
+- A function with a `local` line runs as `NAME__sk` (the wrapper `shlibs.source` makes, lib/shlibs/DESIGN.md,
+  'ksh'): `__log_at` drops the suffix.
+- A library file the loader is sourcing runs inside `__shlibs_krun`: it is named by `SHLIBS_MODULE_FILE`, as in
+  bash. The top level of any other file has no caller.
+- Aliases are read when code is parsed: a script's function defined above its `shlibs.import log` calls
+  `__log_debug` with no name of its own (the loader's functions are read again when `log.debug` is imported,
+  and name themselves as in bash).
+- The deprecated `shlibs.log` has a `log.ksh` of its own with the same alias; its wrapper hands the name to
+  `__log_debug`, so the line names the code that called `shlibs.log`.
 
 The cache variables (`__log_src`, `__log_gen`, `__log_cnt`, `__log_max`,
 `__log_name<I>`, `__log_tgt<I>`, `__log_raw<I>`, `__log_def<I>`, `__log_rul<I>`, `__log_ent<I>`,
@@ -239,7 +263,8 @@ one function call on the silent path; nothing in the library uses it.
 
 ## Performance
 
-M-series Mac, bash 5.3 and zsh 5.9, from `test/run.sh -v log`:
+M-series Mac, bash 5.3 and zsh 5.9, from `test/run.sh -v log` (ksh93u+, from `test/run.sh -s ksh -v log.debug`:
+silent 13 us, silent with rules for other libraries 80 us, printed to stderr 140 us):
 
 | call | bash | zsh |
 |---|---|---|
@@ -263,8 +288,9 @@ functions that change `SHLIBS_LOG`, 2500 us for a parse.
 - `debug.test.sh`: the caller's name, a library rule (not leaking to other libraries or to script
   functions), a function rule beating its library's, a rule that silences, a library rule covering its
   `__init__`, sh using only the default, bad entries, extra spaces, a message with `-n`, `\n`, `\t` and
-  `%s` printed as is, unset variables under `set -u`, the deprecated `shlibs.log` forwarding to `log.debug`. Stand-in functions
-  named `__data_array_zz_t` play library code.
+  `%s` printed as is, unset variables under `set -u`, the deprecated `shlibs.log` forwarding to `log.debug`; the
+  caller of a function with a `local` line (ksh93's `NAME__sk`), no caller named from an earlier call, and the
+  top level under `set -u`. Stand-in functions named `__data_array_zz_t` play library code.
 - `_common.test.sh`: loggers. A file logger's own levels, appending, `%20`/`%25` paths, an fd logger,
   one line to every logger, rules per logger, `@stderr`, `SHLIBS_DEBUG` affecting only stderr, the `log.timestamp` setting (on, empty, the same text to every logger, a `local`),
   bad sections, an unwritable target reported once; the parse's cost.
@@ -277,8 +303,8 @@ functions that change `SHLIBS_LOG`, 2500 us for a parse.
 
 Every file has its `test_perf`. `test/unit/shlibs/log.test.sh` keeps checking the deprecated
 `shlibs.log` itself; it imports that name explicitly and runs with `-D`.
-The whole set runs under `dash` too; only the caller/rule tests that need `FUNCNAME`/`funcstack`
-are skipped there, as documented above.
+The whole set runs under `dash` too; only the caller/rule tests, which need the caller's name, are
+skipped there, as documented above.
 
 ## Not done yet
 

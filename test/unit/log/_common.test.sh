@@ -54,7 +54,7 @@ test_one_line_reaches_every_logger() {
 }
 
 test_rules_per_logger() {
-    skip_on "dash ksh" "rules need the caller's name (bash and zsh)" && return 0
+    skip_on dash "rules need the caller's name (the portable default has none)" && return 0
     SHLIBS_LOG="warn data.array=info @f=file:$TEST_DIR/f.log off data.array=debug"
     run '__data_array_zz_t'
     assert_contains "$ERR" "array info"
