@@ -225,7 +225,7 @@ test_unknown_source_fails() {
 }
 
 test_usage_errors() {
-    assert_rc 2 'shlibs.export str.upper ksh "$TEST_DIR/x" 2>/dev/null'
+    assert_rc 2 'shlibs.export str.upper fish "$TEST_DIR/x" 2>/dev/null'
     assert_rc 2 'shlibs.export str.upper bash'
 }
 

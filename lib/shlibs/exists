@@ -4,7 +4,7 @@
 # shlibs.exists NAME [KINDVAR]   does the library hold NAME, and as what?
 #
 # NAME is a dotted name as shlibs.import takes it: a package (net.tls, a directory of the library) or a
-# module (str.sub, a file) in any variant (FUNC, FUNC.sh, FUNC.bash, FUNC.zsh), in the library, in a
+# module (str.sub, a file) in any variant (FUNC, FUNC.dash, FUNC.bash, FUNC.zsh), in the library, in a
 # directory of SHLIBS_SOURCES or in the deprecated area of either.  A module that only has a variant for another shell counts: this asks what the
 # library holds, not what this shell would load.
 # Status 0 when it holds NAME; KINDVAR then has package or module.  1 when it does not (KINDVAR is set

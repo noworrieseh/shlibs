@@ -16,6 +16,11 @@
 #   and dash (the dash shells: dash, and bash in POSIX mode) read an eval string a command at a time,
 #   as `.` does: bash and sh
 #   bundles have none.
+# - ksh93 has no `local` and parses a dot script whole, so a ksh bundle carries lib/shlibs/source.ksh and
+#   reads the runtime below, and every library file, through __shlibs_source_text: the same rewrite as
+#   ./shlibs gives a file (`local` emulated, a file run one top-level command at a time).  The files are
+#   text in variables, so nothing is written to disk.  The footer of such a bundle calls functions, not
+#   aliases: a bundle that is sourced is parsed whole too, before the aliases exist.
 # - `. "${SHLIBS_LIB}/x"` in a library file was rewritten by shlibs.export to
 #   `__shlibs_bundle_source "${SHLIBS_LIB}/x"`; a `return` at the top of a file returns from that
 #   function as it would from `.`.
@@ -38,6 +43,15 @@ elif [ -n "${BASH_VERSION-}" ]; then
     SHLIBS_SHELL_INT=bash
     case ":${SHELLOPTS}:" in *:posix:*) SHLIBS_SHELL_INT=dash ;; esac
     SHLIBS_SRC=${BASH_SOURCE[0]-$0}
+elif [ -n "${KSH_VERSION-}" ] && eval '[ -n "${.sh.version-}" ]' 2>/dev/null; then
+    # ksh93 (93u+), as ./shlibs names it.  The bundle's first lines saved ${.sh.file}, which is not
+    # the file inside an eval.  `local` is typeset for code read after this, as in ./shlibs.
+    SHLIBS_SHELL=ksh
+    eval 'SHLIBS_SHELL_VERSION=${.sh.version}'
+    SHLIBS_SHELL_INT=ksh
+    SHLIBS_SRC=${__shlibs_bundle_src:-$0}
+    eval 'local() { typeset "$@"; }'
+    alias local=typeset
 else
     # dash, as the shlibs loader names it (shlibs.hasfunc and shlibs.getfunc test for dash)
     SHLIBS_SHELL=dash
@@ -89,7 +103,11 @@ __shlibs_bundle_source() {
         return 1
     }
     __shlibs_bundle_deps "$__sbs_n"
-    eval "eval \"\${__shlibs_bundle_t$__sbs_n}\""
+    # ksh93: the text goes through the rewrite that gives a file `local` (lib/shlibs/source.ksh)
+    case $SHLIBS_SHELL_INT in
+        ksh) eval "__shlibs_source_text \"\${__shlibs_bundle_t$__sbs_n}\"" ;;
+        *) eval "eval \"\${__shlibs_bundle_t$__sbs_n}\"" ;;
+    esac
 }
 
 # __shlibs_bundle_import NAME   shlibs.import for one name, as lib/shlibs/import does it: skip a
@@ -100,8 +118,14 @@ __shlibs_bundle_source() {
 # when NAME is not in the bundle or its file fails.
 __shlibs_bundle_import() {
     # __shlibs_load_stem: empty for a library's __init__, as lib/shlibs/import has it (no shlibs.base there)
-    local __sbi_p= __sbi_f= __sbi_r=$1 __sbi_n= __shlibs_load_stem=
-    if alias "$1" >/dev/null 2>&1; then
+    local __sbi_p= __sbi_f= __sbi_r=$1 __sbi_n= __shlibs_load_stem= __sbi_al=0
+    # a name with other characters cannot be an alias, and is not asked: ksh93 ends the script when alias, a
+    # special builtin, is given one (as lib/shlibs/import)
+    case $1 in
+        ''|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-]*) ;;
+        *) alias "$1" >/dev/null 2>&1 && __sbi_al=1 ;;
+    esac
+    if [ "$__sbi_al" = 1 ]; then
         case $__shlibs_bootstrapped in
             *" $1 "*)
                 __log_debug "Replacing bootstrapped $1"
@@ -213,6 +237,27 @@ __shlibs_bundled() {
     __shell_retvar "${2-}" "$__sbd_t" raw
 }
 
+# __shlibs_bundle_id PATH VAR   VAR is the number of PATH's text (__shlibs_bundle_tN); 1: not bundled.  The
+# case entries (`PATH) __sbid_n=N ;;`) are put at the marker line by shlibs.export, which is also why this
+# text lives here and not in a string there: shlibs.export may itself be read by ksh93's rewrite.
+__shlibs_bundle_id() {
+    local __sbid_n
+    case $1 in
+#SHLIBS_BUNDLE_IDS
+        *) return 1 ;;
+    esac
+    eval "$2=\$__sbid_n"
+}
+
+# __shlibs_bundle_deps N   import what file N's top-level lines import, before it is evaluated (zsh; the
+# entries are put at the marker line by shlibs.export, and are none for the other shells)
+__shlibs_bundle_deps() {
+    case $1 in
+#SHLIBS_BUNDLE_DEPS
+    esac
+    return 0
+}
+
 # __shlibs_bundle_start   the bootstrap, as the shlibs script does it: aliases for log, install, import
 # and base, listed in __shlibs_bootstrapped so that shlibs/__init__ replaces them, then the shlibs
 # library.  base comes first because __init__ imports log.debug, and lib/log's variant files call it.
@@ -221,6 +266,9 @@ __shlibs_bundle_start() {
     alias shlibs.install=__shlibs_install
     alias shlibs.import=__shlibs_import
     alias shlibs.base=__shlibs_base
+    # ksh93: shlibs.source is the running reader (source.ksh, carried in the bundle's first lines); it is
+    # never imported, as in ./shlibs (importing it again would reset its frames)
+    case $SHLIBS_SHELL_INT in ksh) alias shlibs.source=__shlibs_source ;; esac
     __shlibs_bootstrapped=' log.debug shlibs.install shlibs.import shlibs.base '
     __shlibs_import shlibs
 }

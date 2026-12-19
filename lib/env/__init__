@@ -16,7 +16,6 @@ shlibs.import env.default
 shlibs.import env.require
 shlibs.import env.names
 shlibs.import env.vars
-shlibs.import env.paths
 shlibs.import env.load
 shlibs.import env.save
 shlibs.import env.with

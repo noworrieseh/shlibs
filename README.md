@@ -50,9 +50,9 @@ Every feature works in every supported shell, POSIX sh included.
 | bash | 3.2 (macOS `/bin/bash`) through 5.x |
 | zsh | 5.9 |
 | POSIX sh | dash, and bash in `--posix` mode |
-| ksh | ksh93 (93u+). Most libraries are supported; the rest are listed in `test/shells.conf` and [SHELLS.md](SHELLS.md) |
+| ksh | ksh93 (93u+). Every library is supported, `shlibs export` included; the few tests that cannot apply are explained in [SHELLS.md](SHELLS.md) |
 
-Every library runs in bash 4.3+, bash 3.2, zsh and dash, and the test suite runs in each of them.
+Every library runs in bash 4.3+, bash 3.2, zsh, dash and ksh93, and the test suite runs in each of them.
 
 ## Getting started
 

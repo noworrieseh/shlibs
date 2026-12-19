@@ -394,8 +394,10 @@ What ksh93 cannot do yet, and why those libraries are skipped there:
 
 - **The caller's name.** As in dash, there is no call stack, so `log.*` rules for one function or library
   apply only globally.
-- **Bundles.** `shlibs export` writes bundles for bash, zsh and sh only, and the bundle loader
-  (`lib/shlibs/_bundle`) does not have the ksh rewrite.
+
+Bundles work: `shlibs export SOURCE ksh FILE` writes a ksh93 bundle. It carries `lib/shlibs/source.ksh`, and
+the bundle runtime and every library file are text that `__shlibs_source_text` reads through the same
+rewrite as a file (`local` emulated, one top-level command at a time), so nothing is written to disk.
 
 ## Cross-shell guarantees
 

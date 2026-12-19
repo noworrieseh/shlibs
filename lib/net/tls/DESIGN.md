@@ -238,7 +238,7 @@ same as in the other shells.
 
 ## ksh93
 
-ksh93 runs the POSIX client, `session.dash`, through `session.ksh` (`shlibs.base sh`), on lib/crypto's ksh
+ksh93 runs the POSIX client, `session.dash`, through `session.ksh` (`shlibs.base dash`), on lib/crypto's ksh
 files (exact below 2^53: lib/crypto/DESIGN.md, "ksh"). Its transport is not sh's connector helper but its
 own `/dev/tcp` (lib/net/tcp/*.ksh), one descriptor from 10 up as in bash, so `session.ksh` replaces the
 three functions that take a helper handle apart: `__net_tls_sendbytes` writes in a forked subshell that

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.base sh
+shlibs.base dash
 shlibs.import m.fix._fix
 
 # See _blocks.dash, whose round constants this uses.  ksh93's arithmetic is exact only below 2^53

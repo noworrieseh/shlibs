@@ -19,7 +19,7 @@ shlibs.import ext.fs.chmod shell.retvar
 # shlibs.export SOURCE SHELL FILE
 #
 # Write FILE, a standalone script that runs without shlibs installed: the shlibs library and every
-# module SOURCE needs, for SHELL (bash, zsh or dash), carried in the file itself.  `-` as FILE prints it.
+# module SOURCE needs, for SHELL (bash, zsh, dash or ksh), carried in the file itself.  `-` as FILE prints it.
 # SOURCE is either
 #   - a module, `cmd.curl` or `cmd/curl`: FILE runs it with its arguments (`FILE ARGS` is
 #     `cmd.curl ARGS`), and has its exit status; a library (`data.map`) gives a file that only imports
@@ -36,7 +36,8 @@ shlibs.import ext.fs.chmod shell.retvar
 # when FUNC.SHELL fails (so a bash bundle runs in every bash, 3.2 to 5).  An import whose name is only known when it runs (`shlibs.import "$x"`)
 # cannot be followed: it is reported on stderr, and the bundle says "not in this bundle" if it is
 # reached; a library __init__ that imports its modules in such a loop brings in the whole directory.
-# How the bundle loads the files: lib/shlibs/_bundle.
+# How the bundle loads the files: lib/shlibs/_bundle.  A ksh bundle also carries lib/shlibs/source.ksh, which
+# reads every file as text (ksh93 has no `local` and parses a dot script whole).
 #
 # Status 0; 1 when SOURCE is neither a module nor a readable script, or FILE cannot be written;
 # 2 for a bad SHELL or not three arguments.
@@ -46,7 +47,7 @@ __shlibs_export() {
     local __sx_lib=$SHLIBS_LIB __sx_mode= __sx_mod= __sx_p= __sx_r= __sx_text= __sx_q= __sx_item=
     local __sx_head= __sx_tail= __sx_seenf=' ' __sx_seenm=' ' __sx_n=0 __sx_vars= __sx_ids= __sx_deps=
     local __sx_mods= __sx_files= __sx_dep= __sx_dyn= __sx_w= __sx_i=0 __sx_len=0 __sx_e= __sx_res=
-    local __sx_root= __sx_meta= __sx_l=
+    local __sx_root= __sx_meta= __sx_l= __sx_rt= __sx_ksrc=
     data.array.local __sx_ents
     # the files' texts, one __shlibs_bundle_tN=... each, joined once at the end: appending each to one
     # string would copy it every time (a cmd.curl bundle is 1.6 MB)
@@ -54,8 +55,8 @@ __shlibs_export() {
     # zsh bundles: each file's DEPS by its path, for __shlibs_export_expand
     data.map.local __sx_depm
     case $__sx_shell in
-        bash|zsh|dash) ;;
-        *) printf 'shlibs.export: SHELL is bash, zsh or dash, not %s\n' "$__sx_shell" >&2; return 2 ;;
+        bash|zsh|dash|ksh) ;;
+        *) printf 'shlibs.export: SHELL is bash, zsh, dash or ksh, not %s\n' "$__sx_shell" >&2; return 2 ;;
     esac
 
     # a module, if it is one; otherwise a script
@@ -148,14 +149,14 @@ __shlibs_export() {
                 case $__sx_seenf in *" $__sx_p "*) continue ;; esac
                 __sx_seenf="$__sx_seenf$__sx_p "
                 __sx_dep= __sx_mods= __sx_files= __sx_dyn=
-                case $__sx_p in
-                    */__aliases__)
+                case $__sx_shell:$__sx_p in
+                    *:*/__aliases__)
                         fs.file.read "$__sx_lib/$__sx_p" __sx_text || {
                             printf 'shlibs.export: cannot read %s\n' "$__sx_lib/$__sx_p" >&2
                             return 1
                         }
                         ;;
-                    shlibs/import|shlibs/install|shlibs/bundled|shlibs/base)
+                    *:shlibs/import|*:shlibs/install|*:shlibs/bundled|*:shlibs/base|ksh:shlibs/source|ksh:shlibs/source.ksh)
                         __sx_text="# lib/$__sx_p: the bundle runtime defines this function (lib/shlibs/_bundle)
 "
                         ;;
@@ -220,7 +221,7 @@ __shlibs_export() {
                 str.squote "$__sx_text" __sx_text
                 data.array.append __sx_texts "__shlibs_bundle_t$__sx_n=$__sx_text
 "
-                __sx_ids="$__sx_ids        $__sx_p) __sx_n=$__sx_n ;;
+                __sx_ids="$__sx_ids        $__sx_p) __sbid_n=$__sx_n ;;
 "
                 __sx_meta="$__sx_meta$__sx_n|$__sx_p|$__sx_dep
 "
@@ -252,38 +253,61 @@ SHLIBS_EXPORT_EOF
         *) __sx_res="#!/usr/bin/env $__sx_shell" ;;
     esac
     data.array.join __sx_texts '' __sx_vars
-    __sx_res="$__sx_res
+    # the walk's results go into the runtime at its marker lines (the functions are in lib/shlibs/_bundle)
+    str.replaceall __sx_text '#SHLIBS_BUNDLE_IDS
+' "$__sx_ids"
+    str.replaceall __sx_text '#SHLIBS_BUNDLE_DEPS
+' "$__sx_deps"
+    __sx_rt="__shlibs_bundle_start || exit 2
+"
+    if [ "$__sx_shell" = ksh ]; then
+        # ksh93: lib/shlibs/source.ksh as it is (it uses no `local`: the loader reads it with `.`), then the
+        # files' texts, then the runtime and the functions above as one text, read through
+        # __shlibs_source_text like every library file: they use `local`
+        fs.file.read "$__sx_lib/shlibs/source.ksh" __sx_ksrc || {
+            printf 'shlibs.export: cannot read %s\n' "$__sx_lib/shlibs/source.ksh" >&2
+            return 1
+        }
+        str.squote "$__sx_text
+$__sx_rt" __sx_rt
+        __sx_res="$__sx_res
+$__sx_head# ---- shlibs bundle: \`shlibs export $__sx_src $__sx_shell\`, $__sx_n library files.  Generated: change
+# the library or the script and export again rather than editing this part.
+__shlibs_bundle_shell=$__sx_shell
+eval '__shlibs_bundle_src=\${.sh.file}'
+$__sx_ksrc
+$__sx_vars
+__shlibs_bundle_rt=$__sx_rt
+__shlibs_source_text \"\$__shlibs_bundle_rt\" || exit 2
+__shlibs_bundle_rt=
+# ---- end of the shlibs bundle
+"
+    else
+        __sx_res="$__sx_res
 $__sx_head# ---- shlibs bundle: \`shlibs export $__sx_src $__sx_shell\`, $__sx_n library files.  Generated: change
 # the library or the script and export again rather than editing this part.
 __shlibs_bundle_shell=$__sx_shell
 $__sx_text
 $__sx_vars
-# __shlibs_bundle_id PATH VAR   VAR is the number of PATH's text (__shlibs_bundle_tN); 1: not bundled
-__shlibs_bundle_id() {
-    local __sx_n
-    case \$1 in
-$__sx_ids        *) return 1 ;;
-    esac
-    eval \"\$2=\\\$__sx_n\"
-}
-
-# __shlibs_bundle_deps N   import what file N's top-level lines import, before it is evaluated
-__shlibs_bundle_deps() {
-    case \$1 in
-$__sx_deps    esac
-    return 0
-}
-
-__shlibs_bundle_start || exit 2
-# ---- end of the shlibs bundle
+$__sx_rt# ---- end of the shlibs bundle
 "
+    fi
+    # a ksh bundle that is sourced is parsed whole before the bundle has made any alias: the footer of a
+    # library bundle (made to be sourced) calls the function; a module bundle is run, and read a command at a time
     case $__sx_mode in
         script) __sx_res=$__sx_res$__sx_tail ;;
         module) __sx_res="${__sx_res}shlibs.import $__sx_root || exit 2
 $__sx_root \"\$@\"
 " ;;
-        library) __sx_res="${__sx_res}shlibs.import $__sx_root
-" ;;
+        library)
+            if [ "$__sx_shell" = ksh ]; then
+                __sx_res="${__sx_res}__shlibs_import $__sx_root
+"
+            else
+                __sx_res="${__sx_res}shlibs.import $__sx_root
+"
+            fi
+            ;;
     esac
     if [ "$__sx_out" = - ]; then
         printf '%s' "$__sx_res"

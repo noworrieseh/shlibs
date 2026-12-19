@@ -133,13 +133,21 @@ function __shlibs_ktransform {
     typeset file=$1 line rest name chunk= hd= w open= code=
     typeset -i d=$2 i j n=0 c=0 tabs cur=-1
     typeset -a lines def text wrap
-    if [[ ! -f $file || ! -r $file ]]; then
+    if [[ ${__sk_kind-} == text ]]; then
+        # shlibs.source.text: the text is in __sk_text (a file a bundle carries: lib/shlibs/_bundle)
+        __sk_kind=
+        while IFS= read -r line || [[ -n $line ]]; do
+            lines[n++]=$line
+        done <<< "$__sk_text"
+        __sk_text=
+    elif [[ ! -f $file || ! -r $file ]]; then
         print -u2 -- "shlibs.source: cannot read $file"
         return 1
+    else
+        while IFS= read -r line || [[ -n $line ]]; do
+            lines[n++]=$line
+        done < "$file"
     fi
-    while IFS= read -r line || [[ -n $line ]]; do
-        lines[n++]=$line
-    done < "$file"
     # pass 1.  open: the definitions whose body is still open, innermost first, as "LINE:INDENT "; cur is
     # the innermost (-1: none)
     for (( i = 0; i < n; i++ )); do
@@ -261,6 +269,18 @@ $chunk
 # loader's own steps between them would reset it: `cmd; exit $?` read 0), set by __shlibs_kstatus just
 # before each eval; the first command sees the status the caller had.
 __shlibs_kstatus() { return "$1"; }
+# __shlibs_source_text TEXT [ARG...]   __shlibs_source for code held in a variable, not a file: the text of a
+# library file in a standalone script made by `shlibs export` (lib/shlibs/_bundle).  Read as a file is, with
+# the same status rules; it ends with a newline or not.  The caller's $? reaches the first command.
+__shlibs_source_text() {
+    __sk_tq=$?
+    __sk_text=$1
+    shift
+    case $__sk_text in *$'\n') __sk_text=${__sk_text%?} ;; esac
+    __sk_kind=text
+    __shlibs_kstatus "$__sk_tq"
+    __shlibs_source - "$@"
+}
 __shlibs_source() {
     __sk_source_status=$?
     if (( __sk_flat )); then

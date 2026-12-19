@@ -3,7 +3,7 @@
 
 # shlibs.base [VARIANT]   load the implementation the file being sourced builds on
 #
-# A module can have one file per shell: FUNC.bash, FUNC.zsh, FUNC.sh and the portable default FUNC.
+# A module can have one file per shell: FUNC.bash, FUNC.zsh, FUNC.dash and the portable default FUNC.
 # shlibs.import loads the one for the running shell, and the default when there is none or it fails.
 # A variant calls shlibs.base to start from another file of the same module, instead of sourcing it by
 # its path, so that it need not know where the library is stored:

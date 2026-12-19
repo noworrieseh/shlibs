@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.base sh
+shlibs.base dash
 shlibs.import m.fix._fix
 
 # See _stream.dash, which ksh93 runs: its arithmetic is exact only below 2^53 (lib/m/DESIGN.md "ksh93:

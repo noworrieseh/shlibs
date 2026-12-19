@@ -392,13 +392,21 @@ Other ksh93 details found on the way:
   builtin printf rounds the same way. `printf.ksh` keeps a decimal argument as text and works out `%u %o %x
   %X` of a negative or 16-digit number in 32-bit halves. The libraries that need exact 64-bit arithmetic (m,
   crypto and the hashes, data.bytes pack/unpack, data.sequence's largest numbers, rand.random's wide
-  ranges) are not ported: test/shells.conf skips them for ksh (`skip=`); net runs with the ext TLS engine.
+  ranges) have `.ksh` files that keep every intermediate below 2^53 (test/shells.conf no longer skips them).
 - `$(...)` of builtins runs without a fork (about 12-20 us), unlike bash: `time.now` and `time.format`
   use `$(printf '%(...)T')` (lib/time/DESIGN.md).
 - Options: `set +o` is one line (`set --default --noglob --pipefail ...`, the options that are on), and
   `set -o` a table; the one-letter options are the same letters in `$-` as in sh.  shell.option._option.ksh
   reads the no-letter ones from that line (`__shell_option_was`); the default's stack and
   shell.option.done serve ksh as they are (lib/shell/option/DESIGN.md).
+- Bundles (`shlibs export SOURCE ksh FILE`, lib/shlibs/_bundle): the bundle holds source.ksh as it is, the
+  files' texts as variables, and the runtime plus the generated `__shlibs_bundle_id`/`_deps` as one text.
+  Each is read with `__shlibs_source_text TEXT` (source.ksh: `__shlibs_ktransform` takes its lines from
+  `__sk_text` when `__sk_kind` is `text`).  The `local` and function lines of `lib/shlibs/export` itself are
+  rewritten when ksh reads it, so the templates it fills in live in `_bundle` (marker lines
+  `#SHLIBS_BUNDLE_IDS`, `#SHLIBS_BUNDLE_DEPS`), not in strings there.  `shlibs.source` is an alias made by
+  `__shlibs_bundle_start` (importing it again would reset the frames); a library bundle's footer calls
+  `__shlibs_import`, as a sourced ksh file is parsed before its aliases exist.
 - No call stack for POSIX functions (as in dash): `log.debug` and `log.*` cannot name their caller.
 - ksh93u+ crashed (segmentation fault) once, in `net.http.client.crawl`'s tests (not ported, skipped);
   not yet reproduced.

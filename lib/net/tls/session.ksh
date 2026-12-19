@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.base sh
+shlibs.base dash
 
 # See session.dash, the POSIX client that ksh93 runs, on lib/crypto's ksh files (exact below 2^53).  Its
 # transport is sh's connector helper; ksh93's is its own /dev/tcp (lib/net/tcp/*.ksh), where a handle is

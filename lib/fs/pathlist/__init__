@@ -11,5 +11,6 @@ shlibs.import fs.pathlist.prepend
 shlibs.import fs.pathlist.append
 shlibs.import fs.pathlist.contains
 shlibs.import fs.pathlist.dedupe
+shlibs.import fs.pathlist.array
 
 log.debug "Done"

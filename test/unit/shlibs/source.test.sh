@@ -151,6 +151,37 @@ test_ported_libraries_start_every_local_on_its_line() {
     assert_empty "$_bad" "a local in the middle of a line (start it on its own line)"
 }
 
+# ksh93 only (source.ksh): __shlibs_source_text reads code held in a variable as shlibs.source reads a file.  A
+# standalone script made by `shlibs export` (lib/shlibs/_bundle) reads every library file this way.
+test_source_text_reads_a_variable_as_a_file() {
+    skip_on "bash bash3 zsh dash" "only ksh93 reads through source.ksh" && return 0
+    SRC_X=outer
+    _st=$(printf '%s\n' 'SRC_T=ran' '__src_tf() {' '    local SRC_X=inner' '    SRC_TL=$SRC_X' '}' \
+        '__src_tf' '(exit 3)' 'SRC_TS=$?')
+    __shlibs_source_text "$_st"
+    assert_eq ran "$SRC_T"
+    assert_eq inner "$SRC_TL" "the function has its local"
+    assert_eq outer "$SRC_X" "and it came back"
+    assert_eq 3 "$SRC_TS" "the status goes on between commands"
+    assert_rc 7 '__shlibs_source_text "SRC_T=1; return 7; SRC_T=2"'
+    assert_eq 1 "$SRC_T"
+    (exit 5); __shlibs_source_text 'SRC_Q=$?'
+    assert_eq 5 "$SRC_Q" "the first command sees the caller's status"
+    assert_rc 0 '(exit 5); __shlibs_source_text ""' "an empty text is 0"
+}
+
+test_source_text_with_and_without_a_final_newline() {
+    skip_on "bash bash3 zsh dash" "only ksh93 reads through source.ksh" && return 0
+    _st=$(printf 'SRC_N=1\n'; printf x)
+    __shlibs_source_text "${_st%x}"
+    assert_eq 1 "$SRC_N"
+    _st=$(printf 'false\n\n(exit 4)\n'; printf x)
+    assert_rc 4 '__shlibs_source_text "${_st%x}"' "a blank line between commands"
+    # a trailing comment is not a command: the status is the last command's
+    _st=$(printf 'false\n# end\n'; printf x)
+    assert_rc 1 '__shlibs_source_text "${_st%x}"'
+}
+
 test_perf() {
     _src 'SRC_P=1' '__src_p3() {' '    local __src_a=$1 __src_b=$2 __src_c' '    __src_c=$__src_a$__src_b' '}'
     case $TEST_SHELL in

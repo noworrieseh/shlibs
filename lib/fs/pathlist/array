@@ -4,7 +4,7 @@ shlibs.import env.get
 shlibs.import data.array.isarray data.array.clear
 shlibs.import str.split
 
-# env.paths NAME OUT
+# fs.pathlist.array NAME OUT
 #
 # The entries of the colon-separated directory list in the variable NAME (PATH, MANPATH, FPATH,
 # LD_LIBRARY_PATH ...) into OUT, a data.array.* array (its elements are replaced).  Empty entries are
@@ -16,14 +16,14 @@ shlibs.import str.split
 #
 # One file for every shell: env.get reads the variable and str.split splits it on ":"; the name and
 # the array are checked before the variable is read, so a bad OUT is 2 even when NAME is unset.
-__env_paths() {
+__fs_pathlist_array() {
     [ $# -eq 2 ] || return 2
     is.varname "$1" || return 2
     data.array.isarray "$2" || return 2
-    local __env_paths_v
-    if ! env.get "$1" __env_paths_v; then
+    local __fs_pathlist_array_v
+    if ! env.get "$1" __fs_pathlist_array_v; then
         data.array.clear "$2" || return 2
         return 1
     fi
-    str.split "$__env_paths_v" : "$2"
+    str.split "$__fs_pathlist_array_v" : "$2"
 }

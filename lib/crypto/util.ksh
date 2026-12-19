@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.base sh
+shlibs.base dash
 
 # See util.dash, which ksh93 runs, as it runs the POSIX crypto code (the defaults of asn1, sig, kx and
 # x509): ksh93's data.array is native, so an element is NAME[I] and the length ${#NAME[@]}.

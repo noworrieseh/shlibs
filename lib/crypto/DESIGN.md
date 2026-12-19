@@ -426,7 +426,7 @@ the POSIX code reads an array through `util.dash`'s `__crypto_na_len NAME OUT` a
 its arithmetic is exact only below 2^53 (lib/m/DESIGN.md, "ksh93: 53-bit arithmetic"):
 
 - `hash/_state.ksh`, `hash/_stream.ksh` and each hash's `_blocks.ksh` start from the `.dash` files
-  (`shlibs.base sh`): one generated text of assignments per block, words in scalars.
+  (`shlibs.base dash`): one generated text of assignments per block, words in scalars.
 - `_expr.ksh` gives 32-bit fragments that stay below 2^53: a word shifted left is masked first
   (`((x&134217727)<<5)|x>>27`), a doubled word (`dup32`) is the word itself, and the fused sigma
   rotations are written as rotations of the word. The 64-bit fragments return status 2.

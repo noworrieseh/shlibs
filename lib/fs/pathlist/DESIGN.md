@@ -6,7 +6,7 @@
 
 Functions for the colon-separated lists the shell and other programs read from a variable: `PATH`,
 `MANPATH`, `FPATH`, `INFOPATH`, `LD_LIBRARY_PATH`, `PYTHONPATH` ... Each takes the variable's *name* and
-changes it in place (its export attribute is kept).
+changes it in place (its export attribute is kept), except `array`, which only reads it.
 
 | function | meaning |
 |---|---|
@@ -15,9 +15,10 @@ changes it in place (its export attribute is kept).
 | `fs.pathlist.remove VAR DIR...` | remove every entry equal to one of the DIRs |
 | `fs.pathlist.contains VAR DIR` | status 0 when DIR is an entry |
 | `fs.pathlist.dedupe VAR` | keep the first copy of each entry |
+| `fs.pathlist.array VAR OUT` | the entries into the data.array OUT (replaced), empty entries kept; VAR is only read, not changed. An unset VAR gives no entries and status 1; a set but empty VAR gives one empty entry |
 
 Status: 0 done or found; 1 nothing to do (`remove` matched nothing, `dedupe` found no duplicates,
-`contains` did not find it); 2 a bad variable name, no DIR, or an empty DIR given to `prepend`/`append`.
+`contains` did not find it, `array` was given an unset VAR); 2 a bad variable name, no DIR, or an empty DIR given to `prepend`/`append`; for `array`, a bad VAR or OUT, an OUT that is not an array, or the wrong number of arguments.
 
 ## Decisions
 
@@ -36,5 +37,7 @@ Status: 0 done or found; 1 nothing to do (`remove` matched nothing, `dedupe` fou
   once. `remove` and `dedupe` keep the DIRs (or the entries seen so far) in a `:a:b:` string, so each entry
   costs one `case` test, not a loop. One file for every shell; temporaries (`__pl_`, `__plp_` ...) are unset
   on return.
+- **`array` is one file for every shell**: `env.get` reads the variable and `str.split` splits it on `:`, so it
+  gets `str.split`'s zsh version as well. It was `env.paths` in lib/env.
 
 Tests: `test/unit/fs/pathlist`. The `dash` target runs `/bin/dash` against the defaults; all of them pass.

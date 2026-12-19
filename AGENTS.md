@@ -29,9 +29,9 @@ macOS), and every `.bash` file must work there or step aside for the default.
 `SHLIBS_SHELL` is the shell's real name (`bash`, `zsh`, `dash`, `ksh`): it stays `bash` in bash's POSIX mode,
 where `SHLIBS_SHELL_INT` is `dash`. The test framework labels its shells `bash`, `bash3` (bash 3.2), `zsh`,
 `dash` and `ksh` (see `test/shells.conf`, where `dash` runs `/bin/dash` and `ksh` `/bin/ksh`). Every library is
-ported to dash, and every test file runs in bash, bash3, zsh and sh; ksh runs every library except those
-its `skip=` list in `test/shells.conf` names (not ported yet: SHELLS.md, "ksh"). A test that cannot apply
-to a shell says so with `skip_on`.
+ported to dash, and every test file runs in bash, bash3, zsh, sh and ksh; a test that cannot apply
+to a shell says so with `skip_on` (ksh's reasons: SHELLS.md, "ksh"), and a shell that cannot run a whole library
+is named in the `skip=` list of `test/shells.conf` (ksh's is empty).
 
 **File naming rule.** A function's implementation is a file in `lib/<library>/`. The file with no
 extension is the default and must work in every shell, including POSIX sh (no arrays, `[[ ]]`,
@@ -107,7 +107,7 @@ change, and update it in the same change. This file only holds what applies to e
 | io | how bytes move: descriptors the shell picks (`io.fd.open VAR r\|w FILE`, `close`, `ready`: would a read block), reads that never read ahead (`io.fd.read`, `io.fd.copy`), a copy to the end (`io.fd.copyall`) and the chunk loop `io.each` | `lib/io/DESIGN.md`, `lib/io/fd/DESIGN.md` |
 | pathlist | colon-separated directory lists in a variable (`PATH`, `MANPATH`) | `lib/fs/pathlist/DESIGN.md` |
 | docopt | docopt argument parsing and the `cmd` command | `lib/docopt/DESIGN.md` |
-| shlibs | loader, import, `compat` and other core functions; `shlibs.export` (`shlibs export SOURCE SHELL FILE`): a module or script with every file it needs in one standalone script, loaded by lib/shlibs/_bundle | `lib/shlibs/DESIGN.md` |
+| shlibs | loader, import, `compat` and other core functions; `shlibs.export` (`shlibs export SOURCE SHELL FILE`): a module or script with every file it needs in one standalone script, loaded by lib/shlibs/_bundle; SHELL is bash, zsh, dash or ksh (a ksh bundle also carries lib/shlibs/source.ksh and reads every file through `__shlibs_source_text`) | `lib/shlibs/DESIGN.md` |
 | setting | module defaults a script can change once instead of on every call: `setting.define` (module side), `setting.get`, `setting.set`, `setting.reset`, `setting.lib` (a script's side); the value is the plain variable `SHLIBS_CFG_<KEY>` | `lib/shlibs/DESIGN.md` (Settings) |
 | shlibs.pwd, shlibs.realpath (deprecated) | the earlier subshell-based path helpers, kept under `lib/deprecated/shlibs`; `shlibs.import shlibs` no longer imports them; use `fs.path.pwd` and `fs.path.realpath` in new code | `lib/deprecated/DESIGN.md` |
 | shlibs.setting, settings, get, set, reset (deprecated) | the earlier names of the `setting.*` functions, kept under `lib/deprecated/shlibs` with a registry of their own; `shlibs.import shlibs` no longer imports them; use `setting` in new code | `lib/deprecated/DESIGN.md` |
@@ -125,7 +125,7 @@ change, and update it in the same change. This file only holds what applies to e
 | net.http.client (deprecated) | curl-style HTTP/1.1 client: `net.http.client.fetch`, redirects, cookies, proxies; `net.http.client.crawl` (wget `-r`); kept under `lib/deprecated`, with the old names working through the loader fallback; `shlibs.import net.http` no longer imports it; use net.http.requests in new code | `lib/deprecated/net/http/client/DESIGN.md` |
 | net.http.requests | requests-shaped HTTP/1.1 client: a response map with a body file, kept-alive sessions, redirects, cookies, proxies and forms/JSON; helpers over FIFOs where the shell has no sockets | `lib/net/http/requests/DESIGN.md` |
 | html | what a crawler needs from HTML: `html.links` | `lib/html/DESIGN.md` |
-| crypto, net.tls | pure bash (4.3+) and pure zsh SHA-2, HMAC, HKDF, AES-GCM, X25519 (`crypto.hash`, `crypto.aead`, `crypto.cipher`, `crypto.kx`), signature checks (`crypto.sig`: ECDSA P-256/P-384, RSA PKCS#1 v1.5 and PSS), DER reading (`crypto.asn1`), certificates (`crypto.x509`: verify, verify_chain, parse, pem_read, hostmatch); zsh adapts the sig, asn1 and x509 bash files at load (crypto/util.zsh), TLS 1.3 (`net.tls`: bash, 3.2 included, zsh and dash/sh; bash before 4.3 runs the crypto defaults); all `crypto` defaults are full portable pure-shell ports with no openssl calls | `lib/crypto/DESIGN.md`, `lib/crypto/sig/DESIGN.md`, `lib/crypto/asn1/DESIGN.md`, `lib/crypto/x509/DESIGN.md`, `lib/net/tls/DESIGN.md` |
+| crypto, net.tls | pure bash (4.3+) and pure zsh SHA-2, HMAC, HKDF, AES-GCM, X25519 (`crypto.hash`, `crypto.aead`, `crypto.cipher`, `crypto.kx`), signature checks (`crypto.sig`: ECDSA P-256/P-384, RSA PKCS#1 v1.5 and PSS), DER reading (`crypto.asn1`), certificates (`crypto.x509`: verify, verify_chain, parse, pem_read, hostmatch); zsh adapts the sig, asn1 and x509 bash files at load (crypto/util.zsh), TLS 1.3 (`net.tls`: bash, 3.2 included, zsh, dash/sh and ksh; bash before 4.3 runs the crypto defaults); all `crypto` defaults are full portable pure-shell ports with no openssl calls | `lib/crypto/DESIGN.md`, `lib/crypto/sig/DESIGN.md`, `lib/crypto/asn1/DESIGN.md`, `lib/crypto/x509/DESIGN.md`, `lib/net/tls/DESIGN.md` |
 | net.ip | IP addresses as data: `net.ip.tohex` (the canonical bytes of an IPv4 or IPv6 address, as hex) | `lib/net/ip/DESIGN.md` |
 | data.list | Lisp-style lists on top of `array.*` (`data.list.car`, `data.list.cdr`; `lisp.*` removed) | `lib/data/list/DESIGN.md` |
 | data.sequence | integer sequences (start, end, step) held as three numbers and walked as generators, never built: `data.sequence.new`, `iter` / `next` / `iterfree` (a cursor), `each`; up to 18 digits, up or down | `lib/data/sequence/DESIGN.md` |
@@ -324,8 +324,8 @@ test/run.sh -d ubuntu2204:latest -s "bash zsh dash" data   # in a docker contain
 ```
 
 Run it after any change, in every shell of `test/shells.conf` (`bash` is `/opt/homebrew/bin/bash`,
-5.x; `bash3` is `/bin/bash`, 3.2; `zsh`; `dash` is `/bin/dash`; `ksh` is `/bin/ksh`, ksh93, which skips the
-libraries its `skip=` names: a test file reports one `SKIP all` entry there). It exits non-zero only on a real
+5.x; `bash3` is `/bin/bash`, 3.2; `zsh`; `dash` is `/bin/dash`; `ksh` is `/bin/ksh`, ksh93; a library a shell's `skip=` names reports one `SKIP all` entry per test
+file there). It exits non-zero only on a real
 failure.
 
 - **HTTPS tests need a TLS 1.3-capable python3.** The `python3` first on PATH here is Apple's LibreSSL

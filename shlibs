@@ -41,6 +41,10 @@ SHLIBS_SOURCES=""
 # install's own version directory).  Empty in a checkout, where the library is found from the script's place.
 __shlibs_home=''
 
+# SHLIBS_SRC: path of this shlibs
+# SHLIBS_LIB: path of shlibs library
+# SHLIBS_CALLER: script that sourced shlibs
+
 # __shlibs_locate   find this script and, from it, the library.
 #  - SHLIBS_SRC: this script, as an absolute path.  An installed copy is $__shlibs_home/shlibs, however it
 #    was reached (bin/shlibs, the current link), so it keeps to its own version.  A checkout is found from
