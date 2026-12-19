@@ -5,33 +5,18 @@
 # and DESIGN.md).  Everything else is the default's.
 shlibs.base
 
-# __log_at LEVEL LABEL MESSAGE   find the caller and dispatch.  Called as caller -> __log_<level> ->
-# __log_at, so the caller is FUNCNAME[2].  Code outside a function (a library's __init__, a script's
-# top level) shows as "source" or "main": a library file the loader is sourcing is named by
-# SHLIBS_MODULE_FILE (relative to the library), and matches rules as the library's own name
-# (net/tls/__init__ is __net_tls, so net.tls=debug covers it); any other file is shown as the shell
-# reports it, without rules.
+# __log_caller   (see _common) the caller of __log_<level>.  Called as caller -> __log_<level> -> __log_at ->
+# __log_caller, so the caller is FUNCNAME[3].  Code outside a function (a library's __init__, a script's
+# top level) shows as "source" or "main": it has no name, and __log_cf is the file BASH_SOURCE reports.
 # The deprecated shlibs.log is a function that calls log.debug: its frame is skipped, so the caller
 # named is the code that called shlibs.log, not the wrapper.
-__log_at() {
-    local __log_d=2 __log_who __log_key
-    [ "${FUNCNAME[2]-}" != __shlibs_log ] || __log_d=3
-    __log_who=${FUNCNAME[$__log_d]-}
-    case $__log_who in
-        source|main|'')
-            if [ -n "${SHLIBS_MODULE_FILE-}" ]; then
-                __log_who=$SHLIBS_MODULE_FILE
-                __log_key=${__log_who%/__init__}
-                __log_key=${__log_key%.bash}
-                __log_key=__${__log_key//\//_}
-            else
-                __log_who=${BASH_SOURCE[$__log_d]-}
-                __log_key=
-            fi
-            ;;
-        *) __log_key=$__log_who ;;
-    esac
-    __log_dispatch "$1" "$2" "$__log_who" "$__log_key" "$3"
+__log_caller() {
+    local __log_d=3
+    [ "${FUNCNAME[3]-}" != __shlibs_log ] || __log_d=4
+    __log_cn=${FUNCNAME[$__log_d]-}
+    case $__log_cn in source|main) __log_cn= ;; esac
+    [ -n "$__log_cn" ] || __log_cf=${BASH_SOURCE[$__log_d]-}
+    return 0
 }
 
 # __log_lvl_for I KEY   logger I's level for KEY, cached in __log_c<gen>_<I><KEY> until the next parse;

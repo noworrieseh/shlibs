@@ -407,7 +407,8 @@ Other ksh93 details found on the way:
   `#SHLIBS_BUNDLE_IDS`, `#SHLIBS_BUNDLE_DEPS`), not in strings there.  `shlibs.source` is an alias made by
   `__shlibs_bundle_start` (importing it again would reset the frames); a library bundle's footer calls
   `__shlibs_import`, as a sourced ksh file is parsed before its aliases exist.
-- No call stack for POSIX functions (as in dash): `log.debug` and `log.*` cannot name their caller.
+- No call stack: `${.sh.fun}` is the running function and nothing above it. `log.*` names its caller through
+  an alias that reads it where `log.<level>` is written (lib/log/DESIGN.md).
 - ksh93u+ crashed (segmentation fault) once, in `net.http.client.crawl`'s tests (not ported, skipped);
   not yet reproduced.
 

@@ -175,8 +175,8 @@ built from and parses again when they differ, so a change is seen on the next ca
 1. `case $__log_max in [45]) ...`: a level no logger enables anywhere returns here. This is the common
    case (`log.debug` with no debugging asked for) and costs one `local` (the saved `$?`) and two `case`s,
    however many loggers there are.
-2. Otherwise `__log_at` finds the caller: `FUNCNAME[2]` in bash, `funcstack[3]` in zsh (caller ->
-   `__log_<level>` -> `__log_at`), `__log_who` in ksh (below). Code outside a function (a library's `__init__`) is named by the file the loader is
+2. Otherwise `__log_at` asks `__log_caller` for the caller: `FUNCNAME[3]` in bash, `funcstack[4]` in zsh (caller ->
+   `__log_<level>` -> `__log_at` -> `__log_caller`), `__log_who` in ksh (below). Code outside a function (a library's `__init__`) is named by the file the loader is
    sourcing, `SHLIBS_MODULE_FILE` (relative to the library: `net/tls/__init__`), and matched as the library
    itself (`__net_tls`); a file sourced any other way is shown as the shell reports it and has no rules. Whether
    a rule names a library or a function is asked of `shlibs.exists`.
@@ -197,8 +197,8 @@ the `local` in a function that runs a few times.
 | file | shells | what |
 |---|---|---|
 | `error`, `warn`, `info`, `debug`, `trace` | all | step 1: the cache check and the `__log_max` `case`, then `__log_at LEVEL LABEL MESSAGE` |
-| `_common` | sh (and sourced by the others) | `__log_parse`, `__log_sync`, `__log_levelof`, `__log_lvl_find`, `__log_dispatch`, `__log_write`, `__log_decode`, `__log_find`, `__log_complain` (the configuration warnings), `__log_stamp` (through `time.stamp`), and defaults of `__log_at` (no caller) and `__log_lvl_for` (no cache). Parses once when sourced |
-| `_common.bash` | bash 3.2+ | sources `_common`, replaces `__log_at` (`FUNCNAME`/`BASH_SOURCE`) and `__log_lvl_for` (cache through `${!var}` and `printf -v`) |
+| `_common` | sh (and sourced by the others) | `__log_parse`, `__log_sync`, `__log_levelof`, `__log_lvl_find`, `__log_dispatch`, `__log_write`, `__log_decode`, `__log_find`, `__log_complain` (the configuration warnings), `__log_stamp` (through `time.stamp`), `__log_at` (finds the caller through `__log_caller`, and makes a library file's rule key from `SHLIBS_MODULE_FILE`), and defaults of `__log_caller` (none: dash) and `__log_lvl_for` (no cache). Parses once when sourced |
+| `_common.bash` | bash 3.2+ | sources `_common`, replaces `__log_caller` (`FUNCNAME`/`BASH_SOURCE`) and `__log_lvl_for` (cache through `${!var}` and `printf -v`) |
 | `_common.zsh` | zsh | the same with `funcstack`, `${(P)var}` and `typeset -g`; `noksharrays` because `shell.compat` code may call it with `ksh_arrays` on |
 | `_common.ksh` | ksh93 | the same with `__log_who` (the caller's name, see below) and a cache through `eval` |
 | `error.ksh`, `warn.ksh`, `info.ksh`, `debug.ksh`, `trace.ksh` | ksh93 | the default file, then `SHLIBS_ALIAS='__log_who=${.sh.fun-} __log_<level>'`: the alias that names the caller |
@@ -208,14 +208,14 @@ the `local` in a function that runs a few times.
 | `_config` | all | for the functions below: entry and target checks, `__log_encode` (`%25` and `%20` with `str.replaceall`), `__log_render`; logger names are checked with `is.varname` |
 | `loggers`, `target`, `config`, `add`, `remove`, `configure` | all | the public functions; portable, since they only read the cache and write `SHLIBS_LOG` |
 
-The level functions are the same in every shell: everything shell-specific is in `__log_at`
+The level functions are the same in every shell: everything shell-specific is in `__log_caller`
 and `__log_lvl_for` (and in `time.stamp`), which run only when a level is enabled somewhere.
 ksh93's level files add only the alias that names the caller.
 
 **ksh93 has no call stack**: `${.sh.fun}` is the running function and nothing above it. So the caller
 names itself. `log.debug` is the alias `__log_who=${.sh.fun-} __log_debug` (`debug.ksh` sets it through
 `SHLIBS_ALIAS`, which the loader gives to `alias`), and an alias is text, so `${.sh.fun-}` is read in the
-caller, where `log.debug` is written. `__log_at` reads `__log_who`, then unsets it: a prefix assignment on a
+caller, where `log.debug` is written. `__log_caller` reads `__log_who`, then unsets it: a prefix assignment on a
 function call stays after the call in ksh93, and a call that did not come through the alias would otherwise
 name the last caller. Details:
 
@@ -223,7 +223,7 @@ name the last caller. Details:
   sourced, and names the loader.
 - `${.sh.fun-}`, not `${.sh.fun}`: at a script's top level it is unset, which `set -u` would refuse.
 - A function with a `local` line runs as `NAME__sk` (the wrapper `shlibs.source` makes, lib/shlibs/DESIGN.md,
-  'ksh'): `__log_at` drops the suffix.
+  'ksh'): `__log_caller` drops the suffix.
 - A library file the loader is sourcing runs inside `__shlibs_krun`: it is named by `SHLIBS_MODULE_FILE`, as in
   bash. The top level of any other file has no caller.
 - Aliases are read when code is parsed: a script's function defined above its `shlibs.import log` calls
@@ -257,14 +257,16 @@ them needs another core module, which is what lets `log.debug` be imported befor
 
 `lib/shlibs/log` is deprecated: `__shlibs_log() { log.debug "$@"; }` lives in
 `lib/deprecated/shlibs/log` and is made only by an explicit `shlibs.import shlibs.log`. That wrapper
-is one frame deeper than a direct `log.debug`, so `__log_at` skips a `__shlibs_log` frame and names
+is one frame deeper than a direct `log.debug`, so `__log_caller` skips a `__shlibs_log` frame and names
 the code that called the old name. Direct calls name their own caller. The deprecated wrapper costs
 one function call on the silent path; nothing in the library uses it.
 
 ## Performance
 
 M-series Mac, bash 5.3 and zsh 5.9, from `test/run.sh -v log` (ksh93u+, from `test/run.sh -s ksh -v log.debug`:
-silent 13 us, silent with rules for other libraries 80 us, printed to stderr 140 us):
+silent 14 us, silent with rules for other libraries 95 us, printed to stderr 160 us).  The caller is found in
+`__log_caller`, called by one `__log_at` shared by every shell: that is a function call and a few locals on
+the paths that are not silent, 10 to 15 us in each shell, and nothing on the silent path:
 
 | call | bash | zsh |
 |---|---|---|

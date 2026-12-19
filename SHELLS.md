@@ -390,10 +390,9 @@ ksh93u+ (arm64) also reports a division by any negative divisor as "divide by ze
 with a literal or a variable); `%` works. Divide by the magnitude, as m.int.div does:
 `(b) < 0 ? -((a) / -(b)) : (a) / (b)` (the ternary is lazy in every shell).
 
-What ksh93 cannot do yet, and why those libraries are skipped there:
-
-- **The caller's name.** As in dash, there is no call stack, so `log.*` rules for one function or library
-  apply only globally.
+The caller's name: ksh93 has no call stack (`${.sh.fun}` is the running function, nothing above it), so
+`log.*` is an alias that reads the function's name where it is written, and `log.*` rules for one function
+or library work as in bash and zsh (lib/log/DESIGN.md). Nothing else is known to be missing.
 
 Bundles work: `shlibs export SOURCE ksh FILE` writes a ksh93 bundle. It carries `lib/shlibs/source.ksh`, and
 the bundle runtime and every library file are text that `__shlibs_source_text` reads through the same

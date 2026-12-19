@@ -276,10 +276,46 @@ __log_dispatch() {
     done
 }
 
-# __log_at LEVEL LABEL MESSAGE   the portable default cannot name the caller, so every logger
-# applies only its default level (rules for libraries and functions need the .bash or .zsh file)
+# __log_caller   find the caller of the level function that called __log_at (the .bash, .zsh and .ksh files
+# replace this).  Called from __log_at, it sets the variables __log_at declares: __log_cn, the caller's
+# function name (empty outside a function: a script's top level, or a file being sourced), and __log_cf,
+# the file the shell reports for such code (empty when it does not say).  Status 1: this shell cannot name
+# the caller (the portable default: dash has no call stack).
+__log_caller() {
+    return 1
+}
+
+# __log_at LEVEL LABEL MESSAGE   name the caller and dispatch.  WHO is what the line shows and KEY what
+# rules match: a function is its own name for both.  Code outside a function is named by the file the
+# loader is sourcing, SHLIBS_MODULE_FILE (relative to the library), and matches rules as the library's own
+# name (net/tls/__init__ is __net_tls, so net.tls=debug covers it); any other file is shown as the shell
+# reports it (__log_cf), without rules.  Without a caller (__log_caller fails), every logger applies only
+# its default level: rules for libraries and functions need the .bash, .zsh or .ksh file.
 __log_at() {
-    __log_dispatch "$1" "$2" "" "" "$3"
+    local __log_cn= __log_cf= __log_w= __log_key= __log_s
+    if ! __log_caller; then
+        __log_dispatch "$1" "$2" "" "" "$3"
+        return
+    fi
+    if [ -n "$__log_cn" ]; then
+        __log_w=$__log_cn
+        __log_key=$__log_cn
+    elif [ -n "${SHLIBS_MODULE_FILE-}" ]; then
+        __log_w=$SHLIBS_MODULE_FILE
+        __log_s=${__log_w%/__init__}
+        __log_s=${__log_s%".$SHLIBS_SHELL_INT"}
+        # POSIX: slashes to underscores, without a subprocess
+        __log_key=__
+        while :; do
+            case $__log_s in
+                */*) __log_key=$__log_key${__log_s%%/*}_ __log_s=${__log_s#*/} ;;
+                *) __log_key=$__log_key$__log_s; break ;;
+            esac
+        done
+    else
+        __log_w=$__log_cf
+    fi
+    __log_dispatch "$1" "$2" "$__log_w" "$__log_key" "$3"
 }
 
 # parsed on the first call (any text has a ":", so the empty text never matches): the logger types

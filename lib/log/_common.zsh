@@ -5,33 +5,20 @@
 # and DESIGN.md).  Everything else is the default's.
 shlibs.base
 
-# __log_at LEVEL LABEL MESSAGE   find the caller and dispatch.  Called as caller -> __log_<level> ->
-# __log_at, so the caller is funcstack[3]: a function's name, or the path of a sourced file (a library
-# file the loader is sourcing is shown as SHLIBS_MODULE_FILE, relative to the library, and matched as
-# the library's own name: net/tls/__init__ is __net_tls; any other file has no rules), or nothing at a
-# script's top level.
+# __log_caller   (see _common) the caller of __log_<level>.  Called as caller -> __log_<level> -> __log_at ->
+# __log_caller, so the caller is funcstack[4]: a function's name, or the path of a sourced file (no name:
+# __log_cf is that path), or nothing at a script's top level.
 # The deprecated shlibs.log is a function that calls log.debug: its frame is skipped, so the caller
 # named is the code that called shlibs.log, not the wrapper.
 # noksharrays: shell.compat code may call this with ksh_arrays on, which would shift the index.
-__log_at() {
+__log_caller() {
     setopt localoptions noksharrays
-    local __log_who=${funcstack[3]-} __log_key
-    [ "$__log_who" != __shlibs_log ] || __log_who=${funcstack[4]-}
-    case $__log_who in
-        */*)
-            if [ -n "${SHLIBS_MODULE_FILE-}" ]; then
-                __log_who=$SHLIBS_MODULE_FILE
-                __log_key=${__log_who%/__init__}
-                __log_key=${__log_key%.zsh}
-                __log_key=__${__log_key//\//_}
-            else
-                __log_key=
-            fi
-            ;;
-        '') __log_key= ;;
-        *) __log_key=$__log_who ;;
+    __log_cn=${funcstack[4]-}
+    [ "$__log_cn" != __shlibs_log ] || __log_cn=${funcstack[5]-}
+    case $__log_cn in
+        */*) __log_cf=$__log_cn __log_cn= ;;
     esac
-    __log_dispatch "$1" "$2" "$__log_who" "$__log_key" "$3"
+    return 0
 }
 
 # __log_lvl_for I KEY   logger I's level for KEY, cached in __log_c<gen>_<I><KEY> until the next parse;
