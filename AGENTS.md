@@ -167,6 +167,8 @@ shlibs.import array path str.trim     # a whole library, or one module
 - dash has no call stack: `shlibs.stack.enable` (before the imports) keeps one as a plugin, and `lib/log` names its
   caller from it (`lib/log/_common.dash`). Only wrapped library functions, the loader's functions and the files it
   sources have a frame. `shlibs.profile.enable` times library functions the same way (lib/shlibs/DESIGN.md).
+- `shlibs.trace.enable [NAME...]` writes a line for each call of the tracked library functions, and for its return (its
+  own output: stderr or `shlibs.trace.output PATH`, not lib/log). Like the other plugins, enable it before the imports.
 - **Imports go at the top of a script.** Public names are aliases, and an alias only
   exists for code parsed after the import. A library that calls another module's
   alias inside a function must import that module first (this was the cause of the

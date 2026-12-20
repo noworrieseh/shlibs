@@ -1,0 +1,16 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.trace._state
+
+# shlibs.trace.output [PATH]   where the trace goes: PATH, appended to a line at a time (the file is opened for
+# each line, so it can be removed or rotated while tracing), or stderr when there is no PATH.  Status 0; 2 for a
+# PATH with a newline in it or too many arguments.
+__shlibs_trace_output() {
+    [ $# -le 1 ] || return 2
+    case ${1-} in
+        *'
+'*) return 2 ;;
+    esac
+    __shlibs_trace_out=${1-}
+    return 0
+}

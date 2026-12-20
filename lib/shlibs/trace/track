@@ -1,0 +1,18 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.plugin shlibs.trace._state
+
+# shlibs.trace.track NAME...   trace these functions as well (public names or functions, as in
+# shlibs.trace.enable): they join the list, and the plugin is created, or enabled again, if it is not
+# enabled.  When everything is traced already (enable with no names) there is nothing to add.
+# Status 0; 2 for no name or a name that is not one.
+__shlibs_trace_track() {
+    local __stt_n __stt_f __stt_only=${__shlibs_trace_only-}
+    [ $# -gt 0 ] || return 2
+    for __stt_n in "$@"; do
+        __shlibs_plugin_fn "$__stt_n" __stt_f || return 2
+        case " $__stt_only " in *" $__stt_f "*) ;; *) __stt_only=${__stt_only:+$__stt_only }$__stt_f ;; esac
+    done
+    __shlibs_trace_only=$__stt_only
+    __shlibs_trace_sync
+}

@@ -1,0 +1,100 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+# shlibs.trace._state: the plugin's handler and what the functions share (internals)
+#
+#   __shlibs_trace_all     1: every wrapped function is traced (shlibs.trace.enable with no names)
+#   __shlibs_trace_only    otherwise, the functions traced, space-separated (__str_upper)
+#   __shlibs_trace_out     the file the lines are appended to; empty: stderr
+#   __shlibs_trace_depth   the traced calls running now: a call is indented by the ones it is inside
+#
+# __shlibs_trace_handler PHASE FN [...]   the plugin handler (lib/shlibs/import, __shlibs_api_call)
+# __shlibs_trace_quote VALUE OUTVAR       VALUE as a shell word: bare when it is plain, else in single quotes
+# __shlibs_trace_has FN                   status 0 when FN is traced
+# __shlibs_trace_sync                     make the plugin match the list: created (enabled) when something is
+#                                         traced, otherwise left as it is
+
+shlibs.import is.varname shell.retvar shlibs.plugin._registry
+
+__shlibs_trace_all=${__shlibs_trace_all-}
+__shlibs_trace_only=${__shlibs_trace_only-}
+__shlibs_trace_out=${__shlibs_trace_out-}
+__shlibs_trace_depth=${__shlibs_trace_depth-0}
+
+__shlibs_trace_has() {
+    [ -z "${__shlibs_trace_all-}" ] || return 0
+    case " ${__shlibs_trace_only-} " in
+        *" $1 "*) return 0 ;;
+    esac
+    return 1
+}
+
+__shlibs_trace_quote() {
+    local __stq_v=$1 __stq_r=
+    case $__stq_v in
+        '') __stq_r="''" ;;
+        *[!A-Za-z0-9_./:=@%+,-]*)
+            while :; do
+                case $__stq_v in
+                    *\'*) __stq_r=$__stq_r${__stq_v%%\'*}"'\\''"; __stq_v=${__stq_v#*\'} ;;
+                    *) break ;;
+                esac
+            done
+            __stq_r="'$__stq_r$__stq_v'"
+            ;;
+        *) __stq_r=$__stq_v ;;
+    esac
+    eval "$2=\$__stq_r"
+}
+
+# one line: "[trace] " and two spaces for each traced call the call is inside, then
+#     -> FN ARG...        a call, each argument quoted as a shell word
+#     <- FN rc=STATUS     its return
+# An argument is shown whole, whatever its length.
+__shlibs_trace_handler() {
+    local __sth_ph=$1 __sth_fn=${2-} __sth_rc= __sth_l __sth_q __sth_i=0 __sth_ind=
+    case $__sth_fn in
+        ''|*[!A-Za-z0-9_]*) return 0 ;;
+    esac
+    __shlibs_trace_has "$__sth_fn" || return 0
+    shift 2
+    case $__sth_ph in
+        before)
+            while [ "$__sth_i" -lt "$__shlibs_trace_depth" ]; do
+                __sth_ind="$__sth_ind  "
+                __sth_i=$((__sth_i + 1))
+            done
+            __sth_l="[trace] $__sth_ind-> $__sth_fn"
+            while [ $# -gt 0 ]; do
+                __shlibs_trace_quote "$1" __sth_q
+                __sth_l="$__sth_l $__sth_q"
+                shift
+            done
+            __shlibs_trace_depth=$((__shlibs_trace_depth + 1))
+            ;;
+        after)
+            __sth_rc=$1
+            [ "$__shlibs_trace_depth" -le 0 ] || __shlibs_trace_depth=$((__shlibs_trace_depth - 1))
+            while [ "$__sth_i" -lt "$__shlibs_trace_depth" ]; do
+                __sth_ind="$__sth_ind  "
+                __sth_i=$((__sth_i + 1))
+            done
+            __sth_l="[trace] $__sth_ind<- $__sth_fn rc=$__sth_rc"
+            ;;
+        *) return 0 ;;
+    esac
+    if [ -n "${__shlibs_trace_out-}" ]; then
+        printf '%s\n' "$__sth_l" >>"$__shlibs_trace_out" 2>/dev/null || :
+    else
+        printf '%s\n' "$__sth_l" >&2
+    fi
+    return 0
+}
+
+__shlibs_trace_sync() {
+    local __sts_x
+    if shlibs.plugin.read trace enabled __sts_x; then
+        shlibs.plugin.update trace enabled 1
+    else
+        shlibs.plugin.create trace __shlibs_trace_handler
+    fi
+}

@@ -1,0 +1,16 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# shlibs.trace: log the calls of tracked library functions, with a plugin (lib/shlibs/plugin): each call with
+# its arguments, and its status when it returns.  It has its own output (stderr, or a file) and its own list
+# of functions; it does not use lib/log or SHLIBS_LOG.  Not imported by shlibs/__init__: a script enables it,
+# and only then imports the modules to trace.  See lib/shlibs/DESIGN.md, "Tracing".
+
+shlibs.import shlibs.plugin
+shlibs.import shlibs.trace._state
+shlibs.import shlibs.trace.enable
+shlibs.import shlibs.trace.disable
+shlibs.import shlibs.trace.track
+shlibs.import shlibs.trace.untrack
+shlibs.import shlibs.trace.list
+shlibs.import shlibs.trace.output

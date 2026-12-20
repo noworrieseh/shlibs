@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.plugin shlibs.trace._state
+
+# shlibs.trace.enable [NAME...]   start tracing: create the plugin "trace" (or enable it again) and set the
+# functions to trace, replacing the list: NAME... as public names (str.upper) or functions (__str_upper);
+# with none, every function that is wrapped.  shlibs.trace.track and .untrack change the list afterwards.
+# Only modules imported after this are traced (lib/shlibs/DESIGN.md, "Plugins"): enable first, import next.
+# Status 0; 2 for a name that is not one.
+__shlibs_trace_enable() {
+    local __ste_only= __ste_n __ste_f
+    for __ste_n in "$@"; do
+        __shlibs_plugin_fn "$__ste_n" __ste_f || return 2
+        case " $__ste_only " in *" $__ste_f "*) ;; *) __ste_only=${__ste_only:+$__ste_only }$__ste_f ;; esac
+    done
+    if [ $# -eq 0 ]; then
+        __shlibs_trace_all=1
+    else
+        __shlibs_trace_all=
+    fi
+    __shlibs_trace_only=$__ste_only
+    __shlibs_trace_sync
+}

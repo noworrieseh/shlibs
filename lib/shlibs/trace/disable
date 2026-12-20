@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.plugin shlibs.trace._state
+
+# shlibs.trace.disable   stop tracing: delete the plugin.  The list and the output are kept for the next
+# shlibs.trace.enable or .track to change.  Aliases made while it was enabled stay wrapped, and run what
+# plugins remain.  Status 0; 1 when it was not enabled.
+__shlibs_trace_disable() {
+    shlibs.plugin.delete trace || return
+    __shlibs_trace_depth=0
+    return 0
+}

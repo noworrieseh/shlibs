@@ -14,29 +14,14 @@
 # __shlibs_profile_fn NAME OUTVAR           the function for a public name (str.upper -> __str_upper); a name
 #                                           that starts with __ is a function already.  Status 1: not a name
 
-shlibs.import is.varname shell.retvar time.now
+shlibs.import is.varname shell.retvar time.now shlibs.plugin._registry
 
 __shlibs_profile_only=${__shlibs_profile_only-}
 __shlibs_profile_fns=${__shlibs_profile_fns-}
 __shlibs_profile_stack=${__shlibs_profile_stack-}
 
 __shlibs_profile_fn() {
-    local __spf_n=$1 __spf_r=
-    case $__spf_n in
-        __*) ;;
-        *)
-            while :; do
-                case $__spf_n in
-                    *.*) __spf_r=${__spf_r}${__spf_n%%.*}_; __spf_n=${__spf_n#*.} ;;
-                    *) __spf_n=__${__spf_r}${__spf_n}; break ;;
-                esac
-            done
-            ;;
-    esac
-    case $__spf_n in
-        ''|__|*[!A-Za-z0-9_]*) return 1 ;;
-    esac
-    eval "$2=\$__spf_n"
+    __shlibs_plugin_fn "$@"
 }
 
 # The clock is read last in `before` and first in `after`, so the bookkeeping is outside the interval.  What

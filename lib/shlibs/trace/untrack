@@ -1,0 +1,28 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.plugin shlibs.trace._state
+
+# shlibs.trace.untrack NAME...   stop tracing these functions (the plugin stays enabled, tracing the rest).
+# Status 0; 1 when every function is traced (enable with no names: the list is not one to take from) or a
+# function is not on the list (the others are still taken off); 2 for no name or a name that is not one.
+__shlibs_trace_untrack() {
+    local __stu_n __stu_f __stu_rest __stu_o __stu_new __stu_rc=0
+    [ $# -gt 0 ] || return 2
+    for __stu_n in "$@"; do
+        __shlibs_plugin_fn "$__stu_n" __stu_f || return 2
+    done
+    [ -z "${__shlibs_trace_all-}" ] || return 1
+    for __stu_n in "$@"; do
+        __shlibs_plugin_fn "$__stu_n" __stu_f
+        __shlibs_trace_has "$__stu_f" || { __stu_rc=1; continue; }
+        __stu_rest=${__shlibs_trace_only-}
+        __stu_new=
+        while [ -n "$__stu_rest" ]; do
+            __stu_o=${__stu_rest%% *}
+            case $__stu_rest in *' '*) __stu_rest=${__stu_rest#* } ;; *) __stu_rest= ;; esac
+            [ "$__stu_o" = "$__stu_f" ] || __stu_new=${__stu_new:+$__stu_new }$__stu_o
+        done
+        __shlibs_trace_only=$__stu_new
+    done
+    return "$__stu_rc"
+}

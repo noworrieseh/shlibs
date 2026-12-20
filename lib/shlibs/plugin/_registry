@@ -14,6 +14,7 @@
 # __shlibs_plugin_has NAME           status 0 when the plugin exists
 # __shlibs_plugin_handler_ok FN      status 0 when FN is a plain name and a command that exists
 # __shlibs_plugin_shells_ok LIST     status 0 when LIST is empty or only words of letters and digits
+# __shlibs_plugin_fn NAME OUTVAR     the function for a public name
 # __shlibs_plugin_applies NAME      status 0 when the plugin is enabled and runs in this shell
 # __shlibs_plugin_rebuild            make _before and _after from the plugins; run after every change
 
@@ -42,6 +43,28 @@ __shlibs_plugin_shells_ok() {
         *[!A-Za-z0-9' ']*) return 1 ;;
     esac
     return 0
+}
+
+# __shlibs_plugin_fn NAME OUTVAR     the function for a public name (str.upper -> __str_upper: dots to underscores,
+# __ in front); a name that starts with __ is a function already.  Status 1: not a name.  For the plugins that
+# take the functions they act on by name (shlibs.profile, shlibs.trace)
+__shlibs_plugin_fn() {
+    local __spn_n=$1 __spn_r=
+    case $__spn_n in
+        __*) ;;
+        *)
+            while :; do
+                case $__spn_n in
+                    *.*) __spn_r=${__spn_r}${__spn_n%%.*}_; __spn_n=${__spn_n#*.} ;;
+                    *) __spn_n=__${__spn_r}${__spn_n}; break ;;
+                esac
+            done
+            ;;
+    esac
+    case $__spn_n in
+        ''|__|*[!A-Za-z0-9_]*) return 1 ;;
+    esac
+    eval "$2=\$__spn_n"
 }
 
 # __shlibs_plugin_applies NAME: status 0 when the plugin is enabled and runs in this shell (its handler is in

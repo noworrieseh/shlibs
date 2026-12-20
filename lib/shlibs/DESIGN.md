@@ -54,6 +54,7 @@ imports them, but each name still works when imported explicitly. Use `log.debug
 | `shlibs.plugin.create NAME HANDLER [SHELLS]`, `.read NAME FIELD [OUTVAR]`, `.update NAME FIELD VALUE`, `.delete NAME`, `.list [OUTVAR]` | manage the plugins that run before and after library calls (see "Plugins" below). `HANDLER` is a function; `FIELD` is `handler`, `shells` or `enabled`; `SHELLS` limits a plugin to some `SHLIBS_SHELL` names. Status 1 for a plugin that exists (create) or does not (the others), 2 for bad arguments |
 | `shlibs.profile.enable [NAME...]`, `.disable`, `.reset`, `.get NAME FIELD [OUTVAR]`, `.report [OUTVAR]` | time library functions with a plugin (see "Profiling" below); not imported by `shlibs.import shlibs`: `shlibs.import shlibs.profile`. Status 1 for `disable` when not enabled and for `get` of a function not measured, 2 for bad arguments |
 | `shlibs.stack.enable [SHELLS]`, `.disable`, `.depth [OUTVAR]`, `.get N [OUTVAR]`, `.list [OUTVAR]` | an emulated call stack for shells that have none (see "The emulated stack" below); not imported by `shlibs.import shlibs`: `shlibs.import shlibs.stack`. `SHELLS` defaults to `dash`. `get 0` is the innermost frame. Status 1 for `disable` when not enabled and for `get` past the bottom, 2 for bad arguments |
+| `shlibs.trace.enable [NAME...]`, `.disable`, `.track NAME...`, `.untrack NAME...`, `.list [OUTVAR]`, `.output [PATH]` | log the calls of tracked library functions with a plugin (see "Tracing" below); not imported by `shlibs.import shlibs`: `shlibs.import shlibs.trace`. No names to `enable` means every wrapped function. Status 1 for `disable` when not enabled and for `untrack` of a function that is not on the list, 2 for bad arguments |
 | `setting.define KEY DEFAULT [DESC]`, `setting.set KEY VALUE`, `setting.get KEY [OUTVAR]`, `setting.reset KEY`, `setting.lib [LIB]` (lib/setting) | module defaults a script can change once instead of on every call (see Settings below) |
 | `shell.bashbefore MAJOR [MINOR]` | status 0 when the shell is bash older than MAJOR.MINOR (1 otherwise, and outside bash): the guard every `.bash` file that needs a newer bash starts with, `if shell.bashbefore 4 3; then return 1; fi`, run once at source time; imported right after `is.varname`, before any `.bash` module |
 | `shlibs.export SOURCE SHELL FILE` | write FILE, a standalone script for SHELL (`bash`, `zsh`, `dash`) holding SOURCE (a module, which FILE runs with its arguments, or a script that loads shlibs) and every library file it needs; `-` prints it. Not imported by `__init__`: `cmd.shlibs` imports it for `shlibs export`. See "Standalone scripts" below |
@@ -354,6 +355,46 @@ stack is not kept by default (`SHELLS` is `dash`, the real shell), and the log f
 **Cost.** A wrapped call costs the wrapper and two handler calls: about 30 us more than a plain call of a function
 that does nothing in dash (16 us plain, 48 us wrapped, macOS, measured with other work running). That is why it is opt-in, and why a script enables it only when it uses rules.
 Not decided: enabling it from the library when `SHLIBS_LOG` has rules, in dash.
+
+## Tracing
+
+`shlibs.trace` (lib/shlibs/trace) is a plugin that writes a line when a tracked library function is called and when it
+returns. It is separate from lib/log: it has its own list of functions and its own output, and neither `SHLIBS_LOG`
+nor `log.trace` has any say in it. A script turns it on, and imports what to trace after:
+
+```
+shlibs.import shlibs.trace
+shlibs.trace.enable str.upper str.lower        # no names: every wrapped function
+shlibs.import str.upper str.lower
+shlibs.trace.track net.ip.tohex                # add one; .untrack takes one off
+shlibs.trace.output /tmp/shlibs.trace          # default: stderr
+```
+
+A line is `[trace] ` and two spaces for each traced call the call is inside, then `-> FUNCTION ARG...` for a call or
+`<- FUNCTION rc=STATUS` for its return:
+
+```
+[trace] -> __str_upper 'hello world' r
+[trace] <- __str_upper rc=0
+```
+
+Each argument is shown as a shell word: bare when it is plain, in single quotes (with `'\''` for a quote) when it
+holds anything else or nothing. It is shown whole, however long. The status is the function's own; a handler never
+changes it. The function names are the plugin's (`__str_upper`, not `str.upper`), as in `shlibs.profile`, and
+`enable`, `track` and `untrack` take either (`__shlibs_plugin_fn`, shared with the profiler).
+
+**Several functions at once.** Any number of functions are tracked in one run, and each call is indented by the
+tracked calls it is inside (`__shlibs_trace_depth`): a tracked function that calls another tracked one shows the second
+one level in. An untracked function between them does not indent. Tracing and the other plugins run on the same call:
+the wrapper calls each in turn (test/unit/shlibs/trace.test.sh runs it with `shlibs.profile`).
+
+**List and plugin.** `shlibs.trace.disable` deletes the plugin and keeps the list and the output, so `enable` or `track`
+starts again from them (`enable` replaces the list, `track` adds to it). With no names, `enable` sets "everything"
+(`list` shows `*`), and `untrack` has nothing to take from (status 1). Like any plugin it covers the modules imported
+after it is enabled ("Plugins" above).
+
+**Output.** stderr, or a file appended to a line at a time (it is opened for each line: slow for a hot function, but
+it can be removed or rotated while tracing, and a failed write is ignored).
 
 ## Standalone scripts: `shlibs export`
 
