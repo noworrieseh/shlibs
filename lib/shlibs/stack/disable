@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.plugin shlibs.stack._state
+
+# shlibs.stack.disable   stop keeping the stack: delete the plugin and empty the stack.  Aliases made while it
+# was enabled stay wrapped, and run what plugins remain.  Status 0; 1 when it was not enabled.
+__shlibs_stack_disable() {
+    shlibs.plugin.delete stack || return
+    __shlibs_stack_on=
+    __shlibs_stack=
+    return 0
+}

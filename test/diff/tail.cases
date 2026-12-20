@@ -1,0 +1,33 @@
+# tail: one case per line; see test/cmddiff.sh
+-n 0 f1
+-c 0 f1
+-n 1 f1
+-n 2 f1
+-n 100 f1
+-c 5 f1
+-c +5 f1
+-n +2 f1
+-n +0 f1
+-n+2 f1
+-n 2 nonl
+-n 1 f1 f2
+f1 f2
+-n 2 f1 -n 1
+-n 1 empty
+-n x f1
+-c 3 bin
+-n 1 nofile f1
+-n 1 -- f1
+-n 1 dd
+<f1 -n 2
+<f1 -c 4
+-r f1
+-r -n 2 f1
+--lines=2 f1
+--bytes=3 f1
+#gnu
+-q -n 1 f1 f2
+-v -n 1 f1
+-n 1k f1
+#bsd
+-q -n 1 f1 f2

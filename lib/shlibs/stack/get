@@ -1,0 +1,25 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is.varname shell.retvar shlibs.stack._state
+
+# shlibs.stack.get N [OUTVAR]   frame N, in OUTVAR or printed: 0 is the innermost (the function running), 1
+# the one that called it, and so on.  A frame is a function (__str_upper) or "-", a file being sourced.
+# Status 1 when there is no frame N (OUTVAR is then empty); 2 for a bad N or OUTVAR.
+__shlibs_stack_get() {
+    local __ssg_rest=${__shlibs_stack-} __ssg_f=
+    [ $# -ge 1 ] && [ $# -le 2 ] || return 2
+    case $1 in ''|*[!0-9]*) return 2 ;; esac
+    [ -z "${2-}" ] || is.varname "$2" || return 2
+    # take the frames from the innermost: strip one off the end N times, then read the last
+    set -- "$((${1} + 0))" "${2-}"
+    while [ "$1" -gt 0 ] && [ -n "$__ssg_rest" ]; do
+        case $__ssg_rest in *' '*) __ssg_rest=${__ssg_rest% *} ;; *) __ssg_rest= ;; esac
+        set -- "$(($1 - 1))" "$2"
+    done
+    if [ -z "$__ssg_rest" ]; then
+        [ -z "$2" ] || shell.retvar "$2" ''
+        return 1
+    fi
+    __ssg_f=${__ssg_rest##* }
+    shell.retvar "$2" "$__ssg_f"
+}

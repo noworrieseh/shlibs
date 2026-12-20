@@ -1,0 +1,24 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.plugin shlibs.stack._state
+
+# shlibs.stack.enable [SHELLS]   start keeping the stack: create the plugin "stack" (or enable it again).  The
+# stack is for a shell that has no call stack, so SHELLS, the SHLIBS_SHELL names it runs in, is dash by
+# default; elsewhere this does nothing, and costs nothing (a shell with FUNCNAME or funcstack gives lib/log
+# its caller itself).  Give other names ("bash zsh dash ksh") to keep it in them too, or an empty SHELLS for
+# every shell.
+# Only the calls of modules imported after this are on the stack (lib/shlibs/DESIGN.md, "Plugins"): enable
+# first, import next.  Status 0; 2 for a bad SHELLS or too many arguments.
+__shlibs_stack_enable() {
+    local __sse_s=${1-dash} __sse_x
+    [ $# -le 1 ] || return 2
+    if shlibs.plugin.read stack enabled __sse_x; then
+        shlibs.plugin.update stack shells "$__sse_s" || return 2
+        shlibs.plugin.update stack enabled 1
+    else
+        shlibs.plugin.create stack __shlibs_stack_handler "$__sse_s" || return 2
+    fi
+    __shlibs_stack_on=
+    if __shlibs_plugin_applies stack; then __shlibs_stack_on=1; fi
+    return 0
+}

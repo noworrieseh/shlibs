@@ -8,11 +8,18 @@ shlibs.base dash
 # replaced: a record is written to the descriptor in a forked subshell, which a closed peer's SIGPIPE
 # ends (as in net/tcp/write.ksh: ksh93 ignores a trap of PIPE there and reports success), descriptors never need
 # moving off 4 and 5, and detach closes the descriptor, in a forked subshell when called from one (a
-# virtual subshell's close would close the parent's descriptor).
+# virtual subshell's close would close the parent's descriptor).  __net_tls_rfd and __net_tls_sendwords are the
+# same two steps for the word lists that fillw and send_words read and write.
 __net_tls_sendbytes() {
   ( ulimit -t unlimited 2>/dev/null; data.bytes.write "$2" ) >&"$1" 2>/dev/null || return 1
 }
 
+__net_tls_rfd() {
+  shell.retvar "$2" "$1"
+}
+__net_tls_sendwords() {
+  ( ulimit -t unlimited 2>/dev/null; __net_tls_putwords "$2" ) >&"$1" 2>/dev/null || return 1
+}
 __net_tls_sh_remap() {
   [ $# -eq 2 ] || return 2
   is.varname "$2" || return 2

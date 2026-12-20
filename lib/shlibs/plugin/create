@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is.varname shlibs.plugin._registry
+
+# shlibs.plugin.create NAME HANDLER [SHELLS]   add a plugin, enabled.
+# HANDLER is a function, called around every wrapped library call (lib/shlibs/import, __shlibs_api_call):
+#     HANDLER before FUNCTION [ARG...]
+#     HANDLER after FUNCTION STATUS [ARG...]
+# FUNCTION is the library function (__str_upper) and ARG... what the caller passed it.  SHELLS limits
+# the plugin to some shells: SHLIBS_SHELL names (bash zsh dash ksh), space-separated; empty: every shell.
+# It applies to the modules imported after it exists: an alias made earlier is not wrapped.
+# Status 0; 1 when NAME exists; 2 for a bad NAME, HANDLER (not a name or not a command) or SHELLS, or
+# the wrong number of arguments.
+__shlibs_plugin_create() {
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    is.varname "$1" || return 2
+    __shlibs_plugin_handler_ok "$2" || return 2
+    __shlibs_plugin_shells_ok "${3-}" || return 2
+    if __shlibs_plugin_has "$1"; then return 1; fi
+    __shlibs_plugin_names=${__shlibs_plugin_names:+$__shlibs_plugin_names }$1
+    eval "__shlibs_plugin_${1}_handler=\$2 __shlibs_plugin_${1}_shells=\${3-} __shlibs_plugin_${1}_enabled=1"
+    __shlibs_plugin_rebuild
+}

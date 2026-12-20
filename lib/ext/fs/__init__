@@ -14,6 +14,7 @@
 #   ext.fs.rmdir DIR...                   rmdir
 #   ext.fs.chmod MODE FILE...             chmod
 #   ext.fs.touch FILE...                  touch
+#   ext.fs.settimes [-h] ATIME MTIME FILE...  set the access and modification times of existing files
 #   ext.fs.mkfifo PATH...                 mkfifo
 #   ext.fs.cat [-x] FILE...               cat; -x replaces the calling shell
 #   ext.fs.readlink [-f] PATH [OUTVAR]    readlink
@@ -32,6 +33,7 @@ shlibs.import ext.fs.mkdir
 shlibs.import ext.fs.rmdir
 shlibs.import ext.fs.chmod
 shlibs.import ext.fs.touch
+shlibs.import ext.fs.settimes
 shlibs.import ext.fs.mkfifo
 shlibs.import ext.fs.cat
 shlibs.import ext.fs.readlink

@@ -1,0 +1,22 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import data.array.isarray data.array.length data.array.get
+
+# data.array.eq A B   status 0 when arrays A and B have the same elements in the same order, 1 when
+# they do not, 2 for a bad name or a NAME that is not an array.
+__data_array_eq() {
+    [ $# -eq 2 ] || return 2
+    data.array.isarray "$1" || return 2
+    data.array.isarray "$2" || return 2
+    local __areq_na __areq_nb __areq_i=0 __areq_a __areq_b
+    data.array.length "$1" __areq_na
+    data.array.length "$2" __areq_nb
+    [ "$__areq_na" -eq "$__areq_nb" ] || return 1
+    while [ "$__areq_i" -lt "$__areq_na" ]; do
+        data.array.get "$1" "$__areq_i" __areq_a
+        data.array.get "$2" "$__areq_i" __areq_b
+        [ "$__areq_a" = "$__areq_b" ] || return 1
+        __areq_i=$((__areq_i + 1))
+    done
+    return 0
+}

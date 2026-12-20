@@ -1,0 +1,83 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+# shlibs.profile._state: the plugin's handler and what the functions share (internals)
+#
+# State, global because the handler runs around every call:
+#   __shlibs_profile_only        the functions measured, space-separated; empty: every wrapped function
+#   __shlibs_profile_fns         the functions that have been measured, in the order of their first call
+#   __shlibs_profile_stack       the start times (microseconds) of the measured calls that are running, the
+#                                innermost last: a call that ends takes the last one, so calls that overlap
+#                                (a measured function calling another, or itself) each get their own start
+#   __shlibs_profile_FN_calls, _total, _min, _max     per function FN (__str_upper), microseconds
+#
+# __shlibs_profile_handler PHASE FN [...]   the plugin handler (lib/shlibs/import, __shlibs_api_call)
+# __shlibs_profile_fn NAME OUTVAR           the function for a public name (str.upper -> __str_upper); a name
+#                                           that starts with __ is a function already.  Status 1: not a name
+
+shlibs.import is.varname shell.retvar time.now
+
+__shlibs_profile_only=${__shlibs_profile_only-}
+__shlibs_profile_fns=${__shlibs_profile_fns-}
+__shlibs_profile_stack=${__shlibs_profile_stack-}
+
+__shlibs_profile_fn() {
+    local __spf_n=$1 __spf_r=
+    case $__spf_n in
+        __*) ;;
+        *)
+            while :; do
+                case $__spf_n in
+                    *.*) __spf_r=${__spf_r}${__spf_n%%.*}_; __spf_n=${__spf_n#*.} ;;
+                    *) __spf_n=__${__spf_r}${__spf_n}; break ;;
+                esac
+            done
+            ;;
+    esac
+    case $__spf_n in
+        ''|__|*[!A-Za-z0-9_]*) return 1 ;;
+    esac
+    eval "$2=\$__spf_n"
+}
+
+# The clock is read last in `before` and first in `after`, so the bookkeeping is outside the interval.  What
+# remains inside it is the wrapper and the two clock reads.  Measured on a function that does nothing (the
+# minimum of 20 calls, macOS): bash 5 47 us, zsh 40 us, ksh93 81 us; bash 3.2 3.0 ms and dash 2.0 ms, where
+# time.now starts a process.  Read a result as the function's time plus that.
+__shlibs_profile_handler() {
+    local __shp_t __shp_s __shp_e __shp_n __shp_tot __shp_mn __shp_mx
+    case ${2-} in
+        ''|*[!A-Za-z0-9_]*) return 0 ;;
+    esac
+    if [ -n "${__shlibs_profile_only-}" ]; then
+        case " $__shlibs_profile_only " in
+            *" $2 "*) ;;
+            *) return 0 ;;
+        esac
+    fi
+    case $1 in
+        before)
+            time.now __shp_t
+            case $__shp_t in ''|*[!0-9]*) return 0 ;; esac
+            __shlibs_profile_stack=${__shlibs_profile_stack:+$__shlibs_profile_stack }$__shp_t
+            ;;
+        after)
+            time.now __shp_t
+            [ -n "${__shlibs_profile_stack-}" ] || return 0
+            __shp_s=${__shlibs_profile_stack##* }
+            case $__shlibs_profile_stack in
+                *' '*) __shlibs_profile_stack=${__shlibs_profile_stack% *} ;;
+                *) __shlibs_profile_stack= ;;
+            esac
+            case $__shp_t in ''|*[!0-9]*) return 0 ;; esac
+            __shp_e=$((__shp_t - __shp_s))
+            eval "__shp_n=\${__shlibs_profile_${2}_calls-0} __shp_tot=\${__shlibs_profile_${2}_total-0} __shp_mn=\${__shlibs_profile_${2}_min-} __shp_mx=\${__shlibs_profile_${2}_max-0}"
+            if [ "$__shp_n" = 0 ]; then
+                __shlibs_profile_fns=${__shlibs_profile_fns:+$__shlibs_profile_fns }$2
+            fi
+            [ -n "$__shp_mn" ] && [ "$__shp_e" -ge "$__shp_mn" ] || __shp_mn=$__shp_e
+            [ "$__shp_e" -le "$__shp_mx" ] || __shp_mx=$__shp_e
+            eval "__shlibs_profile_${2}_calls=$((__shp_n + 1)) __shlibs_profile_${2}_total=$((__shp_tot + __shp_e)) __shlibs_profile_${2}_min=$__shp_mn __shlibs_profile_${2}_max=$__shp_mx"
+            ;;
+    esac
+    return 0
+}

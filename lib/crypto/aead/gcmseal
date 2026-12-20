@@ -8,25 +8,19 @@ shlibs.import data.array.isarray
 # native arrays, no $'...', no printf -v, no comma operator in arithmetic.  Byte arrays are
 # data.array.* proxies, read once through data.bytes.valid into a space-separated list and then
 # through the positional parameters.  All working state lives in scalars (__GC_*); expressions are
-# built once in __crypto_aead_gcm_init and run with one eval per GHASH bit (128 evals per block) or
-# one eval per AES round.  crypto.cipher.aes supplies the S-box.
+# built once in __crypto_aead_gcm_init and run with one eval per AES round; GHASH is Shoup's 4-bit
+# method on 32-bit words (no eval).  __crypto_aead_gcm_run works on lists of byte values, not arrays.  crypto.cipher.aes supplies the S-box.
 
-shlibs.import crypto.cipher.aes data.bytes.valid data.array.clear data.array.append
+shlibs.import crypto.cipher.aes data.bytes.valid data.array.clear data.array.append data.array.fill
 
 # The generated expressions.  Each is a string of semicolon-separated assignments; dash has no comma
 # operator, so an eval is the only way to apply a whole step with one command.
 __GCM_SET_X=
 __GCM_SET_IV=
 __GCM_SET_TAG=
-__GCM_ZERO_Y=
-__GCM_ZERO_V=
-__GCM_T_FROM_XY=
-__GCM_Y_FROM_Z=
 __GCM_SET_H=
 __GCM_CRYPT_SEAL=
 __GCM_CRYPT_OPEN=
-__GCM_PUSH_OUT=
-__GCM_PUSH_TAG=
 __GCM_TAG_OUT=
 
 # __crypto_aead_gcm_setexpr PREFIX COUNT   build "__GCM_SETEXPR": assign scalars PREFIX0.. to
@@ -48,28 +42,20 @@ __crypto_aead_gcm_setexpr() {
 
 __crypto_aead_gcm_init() {
     [ -n "$__GCM_SET_X" ] && return 0
-    local __gi_i __gi_j __gi_k __gi_p __gi_arg __gi_e
+    local __gi_j __gi_p __gi_arg
 
     __crypto_aead_gcm_setexpr __GC_X 16; __GCM_SET_X=$__GCM_SETEXPR
     __crypto_aead_gcm_setexpr __GC_IV 12; __GCM_SET_IV=$__GCM_SETEXPR
     __crypto_aead_gcm_setexpr __GC_TAG 16; __GCM_SET_TAG=$__GCM_SETEXPR
 
-    # These pieces are needed separately: Y=0 at the start, T=Y^X and V=H for a multiply, Y=Z at
-    # the end of a multiply, and H=AES(0) once per call.
-    __GCM_ZERO_Y=
-    __GCM_ZERO_V=
-    __GCM_T_FROM_XY=
-    __GCM_Y_FROM_Z=
+    # H = AES(0) is taken once per call (SET_H); the tag is AES(J0) xor GHASH, and GHASH's state is
+    # four 32-bit words __GY0..3, so TAG_OUT takes each of its bytes out of a word.
     __GCM_SET_H=
     __GCM_TAG_OUT=
     __gi_j=0
     while [ $__gi_j -lt 16 ]; do
-        __GCM_ZERO_Y="$__GCM_ZERO_Y __GC_Y$__gi_j=0;"
-        __GCM_ZERO_V="$__GCM_ZERO_V __GC_Z$__gi_j=0; __GC_V$__gi_j=\$__GC_H$__gi_j;"
-        __GCM_T_FROM_XY="$__GCM_T_FROM_XY __GC_T$__gi_j=\$((__GC_Y$__gi_j ^ __GC_X$__gi_j));"
-        __GCM_Y_FROM_Z="$__GCM_Y_FROM_Z __GC_Y$__gi_j=\$__GC_Z$__gi_j;"
         __GCM_SET_H="$__GCM_SET_H __GC_H$__gi_j=\$__GC_O$__gi_j;"
-        __GCM_TAG_OUT="$__GCM_TAG_OUT __GC_TAGOUT$__gi_j=\$((__GC_O$__gi_j ^ __GC_Y$__gi_j));"
+        __GCM_TAG_OUT="$__GCM_TAG_OUT __GC_TAGOUT$__gi_j=\$((__GC_O$__gi_j ^ ((__GY$((__gi_j / 4)) >> $((24 - 8 * (__gi_j % 4)))) & 255)));"
         __gi_j=$((__gi_j + 1))
     done
 
@@ -88,49 +74,12 @@ __crypto_aead_gcm_init() {
         __GCM_CRYPT_OPEN="$__GCM_CRYPT_OPEN __GC_X$__gi_j=$__gi_arg; __GC_OUT$__gi_j=\$(( $__gi_arg ^ __GC_O$__gi_j ));"
         __gi_j=$((__gi_j + 1))
     done
-    __GCM_PUSH_OUT='data.array.append "$__gc_outn"'
-    __GCM_PUSH_TAG='data.array.clear "$__gc_tagn"; data.array.append "$__gc_tagn"'
-    __gi_j=0
-    while [ $__gi_j -lt 16 ]; do
-        __GCM_PUSH_OUT="$__GCM_PUSH_OUT \"\$__GC_OUT$__gi_j\""
-        __GCM_PUSH_TAG="$__GCM_PUSH_TAG \"\$__GC_TAGOUT$__gi_j\""
-        __gi_j=$((__gi_j + 1))
-    done
-
-    # One expression per byte of the GHASH multiplier's input.  Algorithm 1 of the GCM spec:
-    # Z = 0; V = H; for each bit of T (MSB first): if bit, Z ^= V; V = rightshift(V) ^ (LSB ? R : 0).
-    # R's only nonzero byte is 0xe1 = 225 in the high byte; a right shift loses a bit to the next
-    # byte, which the expression picks up from the following byte before it is shifted.
-    __gi_i=0
-    while [ $__gi_i -lt 16 ]; do
-        __gi_e="__GC_B=\$(( (__GC_T$__gi_i >> __GC_BIT_SHIFT) & 1 ));"
-        __gi_j=0
-        while [ $__gi_j -lt 16 ]; do
-            __gi_e="$__gi_e __GC_Z$__gi_j=\$((__GC_Z$__gi_j ^ __GC_B * __GC_V$__gi_j));"
-            __gi_j=$((__gi_j + 1))
-        done
-        __gi_e="$__gi_e __GC_C=\$((__GC_V15 & 1));"
-        # A right shift carries the low bit of the preceding (more significant) byte into the high
-        # bit of the next one; the bit leaving byte 15 reduces through 0xe1 in the high byte.  Update
-        # from the low end so every assignment still reads the old value of the preceding byte.
-        __gi_j=15
-        while [ $__gi_j -ge 1 ]; do
-            __gi_k=$((__gi_j - 1))
-            __gi_e="$__gi_e __GC_V$__gi_j=\$(( (__GC_V$__gi_j >> 1) | ((__GC_V$__gi_k & 1) << 7) ));"
-            __gi_j=$((__gi_j - 1))
-        done
-        __gi_e="$__gi_e __GC_V0=\$(( (__GC_V0 >> 1) ^ (225 * __GC_C) ));"
-        eval "__GCM_BIT_$__gi_i=\$__gi_e"
-        __gi_i=$((__gi_i + 1))
-    done
-    unset __gi_e
 }
 
-# __crypto_aead_gcm_keyinit KEY   expand AES-128's 44 words into 176 round-key bytes in __GC_RK*.
+# __crypto_aead_gcm_keyinit KEYLIST   expand AES-128's 44 words into 176 round-key bytes in __GC_RK*.
 __crypto_aead_gcm_keyinit() {
-    local __gk_list __gk_i __gk_t __gk_b
-    data.bytes.valid "$1" __gk_list || return 2
-    set -- $__gk_list
+    local __gk_i __gk_t __gk_b
+    set -- $1
     [ $# -eq 16 ] || return 2
     __crypto_cipher_aes_init
 
@@ -235,37 +184,95 @@ __crypto_aead_gcm_counter() {
     eval "__GC_CB12=\$(( (__ga_c >> 24) & 255 )); __GC_CB13=\$(( (__ga_c >> 16) & 255 )); __GC_CB14=\$(( (__ga_c >> 8) & 255 )); __GC_CB15=\$(( __ga_c & 255 ));"
 }
 
-# __crypto_aead_gcm_ghash_block   __GC_X0..15 is the block; state __GC_Y0..15, H in __GC_H0..15.
+# __crypto_aead_gcm_ghash_block   Y = (Y xor X) * H.  __GC_X0..15 is the block; the state is four 32-bit
+# words __GY0..3; H is the table built by __crypto_aead_gcm_htable (Shoup's 4-bit method, as in
+# OpenSSL's gcm_gmult_4bit).  32 steps a block, each a few assignments and one case: no eval.
 __crypto_aead_gcm_ghash_block() {
-    local __gm_i __gm_idx __gm_bit __gm_expr
-    eval "$__GCM_T_FROM_XY"
-    eval "$__GCM_ZERO_V"
-    __gm_i=0
-    while [ $__gm_i -lt 128 ]; do
-        __gm_idx=$((__gm_i / 8))
-        __gm_bit=$((7 - __gm_i % 8))
-        __GC_BIT_SHIFT=$__gm_bit
-        # An indirect expansion inside eval would be field-split; copy it in an assignment first.
-        eval "__gm_expr=\$__GCM_BIT_$__gm_idx"
-        eval "$__gm_expr"
-        __gm_i=$((__gm_i + 1))
+    # T = Y ^ X, as four 32-bit words (T0 the first four bytes)
+    __GT0=$(( __GY0 ^ ((__GC_X0 << 24) | (__GC_X1 << 16) | (__GC_X2 << 8) | __GC_X3) ))
+    __GT1=$(( __GY1 ^ ((__GC_X4 << 24) | (__GC_X5 << 16) | (__GC_X6 << 8) | __GC_X7) ))
+    __GT2=$(( __GY2 ^ ((__GC_X8 << 24) | (__GC_X9 << 16) | (__GC_X10 << 8) | __GC_X11) ))
+    __GT3=$(( __GY3 ^ ((__GC_X12 << 24) | (__GC_X13 << 16) | (__GC_X14 << 8) | __GC_X15) ))
+    __GZ0=0 __GZ1=0 __GZ2=0 __GZ3=0
+    # Z = T * H, four bits of T at a time from the least significant end: Z = (Z >> 4) ^ rem ^ HT[nibble].
+    # Shifting Z right by 4 drops its low nibble r; reducing that nibble xors a constant into the top
+    # of Z that is linear in the bits of r (the four constants are the reductions of 1, 2, 4 and 8).
+    # HT[n] is n*H, built by __crypto_aead_gcm_htable; case picks it with no eval.
+    for __GW in $__GT3 $__GT2 $__GT1 $__GT0; do
+        for __GS in 0 4 8 12 16 20 24 28; do
+            __GR=$(( __GZ3 & 15 ))
+            __GZ3=$(( (__GZ3 >> 4) | ((__GZ2 & 15) << 28) ))
+            __GZ2=$(( (__GZ2 >> 4) | ((__GZ1 & 15) << 28) ))
+            __GZ1=$(( (__GZ1 >> 4) | ((__GZ0 & 15) << 28) ))
+            __GZ0=$(( (__GZ0 >> 4) ^ ((__GR & 1) * 0x1C200000) ^ ((__GR >> 1 & 1) * 0x38400000) ^ ((__GR >> 2 & 1) * 0x70800000) ^ ((__GR >> 3) * 0xE1000000) ))
+            case $(( (__GW >> __GS) & 15 )) in
+                0) ;;
+                1) __GZ0=$((__GZ0 ^ __GHT1_0)); __GZ1=$((__GZ1 ^ __GHT1_1)); __GZ2=$((__GZ2 ^ __GHT1_2)); __GZ3=$((__GZ3 ^ __GHT1_3)) ;;
+                2) __GZ0=$((__GZ0 ^ __GHT2_0)); __GZ1=$((__GZ1 ^ __GHT2_1)); __GZ2=$((__GZ2 ^ __GHT2_2)); __GZ3=$((__GZ3 ^ __GHT2_3)) ;;
+                3) __GZ0=$((__GZ0 ^ __GHT3_0)); __GZ1=$((__GZ1 ^ __GHT3_1)); __GZ2=$((__GZ2 ^ __GHT3_2)); __GZ3=$((__GZ3 ^ __GHT3_3)) ;;
+                4) __GZ0=$((__GZ0 ^ __GHT4_0)); __GZ1=$((__GZ1 ^ __GHT4_1)); __GZ2=$((__GZ2 ^ __GHT4_2)); __GZ3=$((__GZ3 ^ __GHT4_3)) ;;
+                5) __GZ0=$((__GZ0 ^ __GHT5_0)); __GZ1=$((__GZ1 ^ __GHT5_1)); __GZ2=$((__GZ2 ^ __GHT5_2)); __GZ3=$((__GZ3 ^ __GHT5_3)) ;;
+                6) __GZ0=$((__GZ0 ^ __GHT6_0)); __GZ1=$((__GZ1 ^ __GHT6_1)); __GZ2=$((__GZ2 ^ __GHT6_2)); __GZ3=$((__GZ3 ^ __GHT6_3)) ;;
+                7) __GZ0=$((__GZ0 ^ __GHT7_0)); __GZ1=$((__GZ1 ^ __GHT7_1)); __GZ2=$((__GZ2 ^ __GHT7_2)); __GZ3=$((__GZ3 ^ __GHT7_3)) ;;
+                8) __GZ0=$((__GZ0 ^ __GHT8_0)); __GZ1=$((__GZ1 ^ __GHT8_1)); __GZ2=$((__GZ2 ^ __GHT8_2)); __GZ3=$((__GZ3 ^ __GHT8_3)) ;;
+                9) __GZ0=$((__GZ0 ^ __GHT9_0)); __GZ1=$((__GZ1 ^ __GHT9_1)); __GZ2=$((__GZ2 ^ __GHT9_2)); __GZ3=$((__GZ3 ^ __GHT9_3)) ;;
+                10) __GZ0=$((__GZ0 ^ __GHT10_0)); __GZ1=$((__GZ1 ^ __GHT10_1)); __GZ2=$((__GZ2 ^ __GHT10_2)); __GZ3=$((__GZ3 ^ __GHT10_3)) ;;
+                11) __GZ0=$((__GZ0 ^ __GHT11_0)); __GZ1=$((__GZ1 ^ __GHT11_1)); __GZ2=$((__GZ2 ^ __GHT11_2)); __GZ3=$((__GZ3 ^ __GHT11_3)) ;;
+                12) __GZ0=$((__GZ0 ^ __GHT12_0)); __GZ1=$((__GZ1 ^ __GHT12_1)); __GZ2=$((__GZ2 ^ __GHT12_2)); __GZ3=$((__GZ3 ^ __GHT12_3)) ;;
+                13) __GZ0=$((__GZ0 ^ __GHT13_0)); __GZ1=$((__GZ1 ^ __GHT13_1)); __GZ2=$((__GZ2 ^ __GHT13_2)); __GZ3=$((__GZ3 ^ __GHT13_3)) ;;
+                14) __GZ0=$((__GZ0 ^ __GHT14_0)); __GZ1=$((__GZ1 ^ __GHT14_1)); __GZ2=$((__GZ2 ^ __GHT14_2)); __GZ3=$((__GZ3 ^ __GHT14_3)) ;;
+                15) __GZ0=$((__GZ0 ^ __GHT15_0)); __GZ1=$((__GZ1 ^ __GHT15_1)); __GZ2=$((__GZ2 ^ __GHT15_2)); __GZ3=$((__GZ3 ^ __GHT15_3)) ;;
+            esac
+        done
     done
-    eval "$__GCM_Y_FROM_Z"
+    __GY0=$__GZ0 __GY1=$__GZ1 __GY2=$__GZ2 __GY3=$__GZ3
 }
 
-# __crypto_aead_gcm_core OPEN KEY IV AAD IN OUT TAG   OPEN=1 also checks TAG (the caller's OK flag is
-# set by __crypto_aead_gcm_decrypt).  OUT may be IN: every input is read before OUT is cleared.
-__crypto_aead_gcm_core() {
-    [ $# -eq 7 ] || return 2
-    local __gc_open=$1 __gc_kn=$2 __gc_ivn=$3 __gc_an=$4 __gc_in=$5 __gc_outn=$6 __gc_tagn=$7
-    local __gc_klist __gc_ivlist __gc_alist __gc_ilist __gc_tglist
-    local __gc_alen __gc_len __gc_i __gc_r __gc_c=2 __gc_diff __gc_v __gc_ab __gc_lb __gc_cmd
+# __crypto_aead_gcm_reduce1   __GV0..3 (a 128-bit value as four words) shifted right one bit, the bit
+# that falls off reduced through the GCM polynomial (0xE1 in the top byte).
+__crypto_aead_gcm_reduce1() {
+    __GVL=$(( __GV3 & 1 ))
+    __GV3=$(( (__GV3 >> 1) | ((__GV2 & 1) << 31) ))
+    __GV2=$(( (__GV2 >> 1) | ((__GV1 & 1) << 31) ))
+    __GV1=$(( (__GV1 >> 1) | ((__GV0 & 1) << 31) ))
+    __GV0=$(( (__GV0 >> 1) ^ (__GVL * 0xE1000000) ))
+}
 
-    data.bytes.valid "$__gc_kn" __gc_klist || return 2
-    data.bytes.valid "$__gc_ivn" __gc_ivlist || return 2
-    data.bytes.valid "$__gc_an" __gc_alist || return 2
-    data.bytes.valid "$__gc_in" __gc_ilist || return 2
-    is.varname "$__gc_outn" "$__gc_tagn" || return 2
+# __crypto_aead_gcm_htable   build __GHT1_0.. __GHT15_3 (n*H, the four words of each) from H in __GC_H0..15.
+# HT[8] is H, HT[4], HT[2] and HT[1] come from it by one reduce each, and every other entry is the xor
+# of the power-of-two entries that make up n.
+__crypto_aead_gcm_htable() {
+    local __gh_n __gh_a __gh_b __gh_k
+    __GV0=$(( (__GC_H0 << 24) | (__GC_H1 << 16) | (__GC_H2 << 8) | __GC_H3 ))
+    __GV1=$(( (__GC_H4 << 24) | (__GC_H5 << 16) | (__GC_H6 << 8) | __GC_H7 ))
+    __GV2=$(( (__GC_H8 << 24) | (__GC_H9 << 16) | (__GC_H10 << 8) | __GC_H11 ))
+    __GV3=$(( (__GC_H12 << 24) | (__GC_H13 << 16) | (__GC_H14 << 8) | __GC_H15 ))
+    __GHT8_0=$__GV0 __GHT8_1=$__GV1 __GHT8_2=$__GV2 __GHT8_3=$__GV3
+    __crypto_aead_gcm_reduce1
+    __GHT4_0=$__GV0 __GHT4_1=$__GV1 __GHT4_2=$__GV2 __GHT4_3=$__GV3
+    __crypto_aead_gcm_reduce1
+    __GHT2_0=$__GV0 __GHT2_1=$__GV1 __GHT2_2=$__GV2 __GHT2_3=$__GV3
+    __crypto_aead_gcm_reduce1
+    __GHT1_0=$__GV0 __GHT1_1=$__GV1 __GHT1_2=$__GV2 __GHT1_3=$__GV3
+    for __gh_n in 3 5 6 7 9 10 11 12 13 14 15; do
+        if [ $__gh_n -ge 8 ]; then __gh_a=8; elif [ $__gh_n -ge 4 ]; then __gh_a=4; else __gh_a=2; fi
+        __gh_b=$((__gh_n - __gh_a))
+        for __gh_k in 0 1 2 3; do
+            eval "__GHT${__gh_n}_$__gh_k=\$((__GHT${__gh_a}_$__gh_k ^ __GHT${__gh_b}_$__gh_k))"
+        done
+    done
+}
+
+# __crypto_aead_gcm_run OPEN KEYLIST IVLIST AADLIST INLIST TAGLIST   AES-128-GCM on space-separated lists
+# of byte values (0 to 255).  OPEN=1 checks TAGLIST; OPEN=0 seals.  The output bytes, as such a list
+# (plaintext when opening, ciphertext when sealing), are left in __GCM_OUTW and, when sealing, the tag in
+# __GCM_TAGW.  Status 0; 1 when opening and the tag does not match (the output is still there); 2 for a
+# list of the wrong length.  No array exists while it runs: under dash every array element is a variable,
+# and each variable in the shell makes every other variable access slower.
+__crypto_aead_gcm_run() {
+    [ $# -eq 6 ] || return 2
+    local __gc_open=$1 __gc_klist=$2 __gc_ivlist=$3 __gc_alist=$4 __gc_ilist=$5 __gc_tglist=$6
+    local __gc_alen __gc_len __gc_i __gc_r __gc_c=2 __gc_diff __gc_v __gc_ab __gc_lb __gc_ow=
 
     set -- $__gc_klist
     [ $# -eq 16 ] || return 2
@@ -275,21 +282,21 @@ __crypto_aead_gcm_core() {
     eval "$__GCM_SET_IV"
 
     if [ "$__gc_open" -eq 1 ]; then
-        data.bytes.valid "$__gc_tagn" __gc_tglist || return 2
         set -- $__gc_tglist
         [ $# -eq 16 ] || return 2
         eval "$__GCM_SET_TAG"
     fi
 
-    __crypto_aead_gcm_keyinit "$__gc_kn" || return 2
+    __crypto_aead_gcm_keyinit "$__gc_klist" || return 2
 
     # H = AES_K(0), needed by the first GHASH block (the AAD, if any).
     set -- 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
     __crypto_aead_gcm_aes_block "$@"
     eval "$__GCM_SET_H"
+    __crypto_aead_gcm_htable
 
     # GHASH over the additional data.
-    eval "$__GCM_ZERO_Y"
+    __GY0=0 __GY1=0 __GY2=0 __GY3=0
     set -- $__gc_alist
     __gc_alen=$#
     while [ $# -ge 16 ]; do
@@ -307,7 +314,6 @@ __crypto_aead_gcm_core() {
     # Counter mode and GHASH over the ciphertext.
     set -- $__gc_ilist
     __gc_len=$#
-    data.array.clear "$__gc_outn" || return 2
     while [ $# -ge 16 ]; do
         __crypto_aead_gcm_counter "$__gc_c"
         __crypto_aead_gcm_aes_block "$__GC_CB0" "$__GC_CB1" "$__GC_CB2" "$__GC_CB3" \
@@ -318,7 +324,7 @@ __crypto_aead_gcm_core() {
         else
             eval "$__GCM_CRYPT_SEAL"
         fi
-        eval "$__GCM_PUSH_OUT"
+        __gc_ow="$__gc_ow $__GC_OUT0 $__GC_OUT1 $__GC_OUT2 $__GC_OUT3 $__GC_OUT4 $__GC_OUT5 $__GC_OUT6 $__GC_OUT7 $__GC_OUT8 $__GC_OUT9 $__GC_OUT10 $__GC_OUT11 $__GC_OUT12 $__GC_OUT13 $__GC_OUT14 $__GC_OUT15"
         __crypto_aead_gcm_ghash_block
         shift 16
         __gc_c=$((__gc_c + 1))
@@ -343,20 +349,22 @@ __crypto_aead_gcm_core() {
             eval "__GC_X$__gc_i=0"
             __gc_i=$((__gc_i + 1))
         done
-        __gc_cmd='data.array.append "$__gc_outn"'
         __gc_i=0
         while [ $__gc_i -lt $__gc_r ]; do
-            __gc_cmd="$__gc_cmd \"\$__GC_OUT$__gc_i\""
+            eval "__gc_v=\$__GC_OUT$__gc_i"
+            __gc_ow="$__gc_ow $__gc_v"
             __gc_i=$((__gc_i + 1))
         done
-        eval "$__gc_cmd"
         __crypto_aead_gcm_ghash_block
     fi
+    __GCM_OUTW=${__gc_ow# }
 
     # Length block: 64-bit AAD bit length, then 64-bit data bit length (both fit in 32 bits here).
     __gc_ab=$((__gc_alen * 8))
     __gc_lb=$((__gc_len * 8))
-    eval "__GC_X0=0; __GC_X1=0; __GC_X2=0; __GC_X3=0; __GC_X4=\$(( (__gc_ab >> 24) & 255 )); __GC_X5=\$(( (__gc_ab >> 16) & 255 )); __GC_X6=\$(( (__gc_ab >> 8) & 255 )); __GC_X7=\$(( __gc_ab & 255 )); __GC_X8=0; __GC_X9=0; __GC_X10=0; __GC_X11=0; __GC_X12=\$(( (__gc_lb >> 24) & 255 )); __GC_X13=\$(( (__gc_lb >> 16) & 255 )); __GC_X14=\$(( (__gc_lb >> 8) & 255 )); __GC_X15=\$(( __gc_lb & 255 ));"
+    __GC_X0=0 __GC_X1=0 __GC_X2=0 __GC_X3=0 __GC_X8=0 __GC_X9=0 __GC_X10=0 __GC_X11=0
+    __GC_X4=$(( (__gc_ab >> 24) & 255 )) __GC_X5=$(( (__gc_ab >> 16) & 255 )) __GC_X6=$(( (__gc_ab >> 8) & 255 )) __GC_X7=$(( __gc_ab & 255 ))
+    __GC_X12=$(( (__gc_lb >> 24) & 255 )) __GC_X13=$(( (__gc_lb >> 16) & 255 )) __GC_X14=$(( (__gc_lb >> 8) & 255 )) __GC_X15=$(( __gc_lb & 255 ))
     __crypto_aead_gcm_ghash_block
 
     # Tag = AES_K(J0) XOR GHASH.
@@ -375,8 +383,38 @@ __crypto_aead_gcm_core() {
         done
         [ $__gc_diff -eq 0 ] || return 1
     else
-        eval "$__GCM_PUSH_TAG"
+        __GCM_TAGW="$__GC_TAGOUT0 $__GC_TAGOUT1 $__GC_TAGOUT2 $__GC_TAGOUT3 $__GC_TAGOUT4 $__GC_TAGOUT5 $__GC_TAGOUT6 $__GC_TAGOUT7 $__GC_TAGOUT8 $__GC_TAGOUT9 $__GC_TAGOUT10 $__GC_TAGOUT11 $__GC_TAGOUT12 $__GC_TAGOUT13 $__GC_TAGOUT14 $__GC_TAGOUT15"
     fi
+}
+
+# __crypto_aead_gcm_core OPEN KEY IV AAD IN OUT TAG   the array form of __crypto_aead_gcm_run (OPEN=1 also
+# checks TAG; the caller's OK flag is set by __crypto_aead_gcm_decrypt).  OUT may be IN: every input is
+# read before OUT is replaced.
+__crypto_aead_gcm_core() {
+    [ $# -eq 7 ] || return 2
+    local __gc_open=$1 __gc_kn=$2 __gc_ivn=$3 __gc_an=$4 __gc_in=$5 __gc_outn=$6 __gc_tagn=$7
+    local __gc_klist __gc_ivlist __gc_alist __gc_ilist __gc_tglist= __gc_rc
+
+    data.bytes.valid "$__gc_kn" __gc_klist || return 2
+    data.bytes.valid "$__gc_ivn" __gc_ivlist || return 2
+    data.bytes.valid "$__gc_an" __gc_alist || return 2
+    data.bytes.valid "$__gc_in" __gc_ilist || return 2
+    is.varname "$__gc_outn" "$__gc_tagn" || return 2
+    if [ "$__gc_open" -eq 1 ]; then
+        data.bytes.valid "$__gc_tagn" __gc_tglist || return 2
+    fi
+
+    __crypto_aead_gcm_run "$__gc_open" "$__gc_klist" "$__gc_ivlist" "$__gc_alist" "$__gc_ilist" "$__gc_tglist"
+    __gc_rc=$?
+    [ "$__gc_rc" -ne 2 ] || return 2
+
+    set -- $__GCM_OUTW
+    data.array.fill "$__gc_outn" "$@" || return 2
+    if [ "$__gc_open" -ne 1 ]; then
+        set -- $__GCM_TAGW
+        data.array.fill "$__gc_tagn" "$@" || return 2
+    fi
+    return $__gc_rc
 }
 
 __crypto_aead_gcm_crypt() {

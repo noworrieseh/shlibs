@@ -51,6 +51,9 @@ imports them, but each name still works when imported explicitly. Use `log.debug
 | `shlibs.hasfunc FILE FN` / `shlibs.getfunc FILE` | whether a file defines a function; list its functions. In bash/zsh a clean sub-shell sources the file; in dash `hasfunc` does the same with `command -v` and `getfunc` lists the POSIX function definitions in the file |
 | `is.varname NAME...` | status 0 when every NAME is a valid variable name (not empty, a letter or `_` first, then letters, digits, `_`), else 1 (also for no NAME). The one name check: every function that takes an OUTVAR, array or map name uses it before the name reaches `eval`. POSIX, about 2.5-4 us a call for one name, and about as much again for each further name (they are checked in `__is_varname_rest`, so a single name pays for no loop); `shlibs/__init__` imports it first |
 | `shlibs.printf OUTVAR FORMAT [ARG...]` | printf whose result goes into OUTVAR (or is printed, with no newline added, when OUTVAR is empty), the same in every shell and without a subshell; see below. OUTVAR comes first, as in `printf -v`, because the arguments are open-ended. Status 1 for an invalid number or conversion, 2 for a bad OUTVAR or no FORMAT |
+| `shlibs.plugin.create NAME HANDLER [SHELLS]`, `.read NAME FIELD [OUTVAR]`, `.update NAME FIELD VALUE`, `.delete NAME`, `.list [OUTVAR]` | manage the plugins that run before and after library calls (see "Plugins" below). `HANDLER` is a function; `FIELD` is `handler`, `shells` or `enabled`; `SHELLS` limits a plugin to some `SHLIBS_SHELL` names. Status 1 for a plugin that exists (create) or does not (the others), 2 for bad arguments |
+| `shlibs.profile.enable [NAME...]`, `.disable`, `.reset`, `.get NAME FIELD [OUTVAR]`, `.report [OUTVAR]` | time library functions with a plugin (see "Profiling" below); not imported by `shlibs.import shlibs`: `shlibs.import shlibs.profile`. Status 1 for `disable` when not enabled and for `get` of a function not measured, 2 for bad arguments |
+| `shlibs.stack.enable [SHELLS]`, `.disable`, `.depth [OUTVAR]`, `.get N [OUTVAR]`, `.list [OUTVAR]` | an emulated call stack for shells that have none (see "The emulated stack" below); not imported by `shlibs.import shlibs`: `shlibs.import shlibs.stack`. `SHELLS` defaults to `dash`. `get 0` is the innermost frame. Status 1 for `disable` when not enabled and for `get` past the bottom, 2 for bad arguments |
 | `setting.define KEY DEFAULT [DESC]`, `setting.set KEY VALUE`, `setting.get KEY [OUTVAR]`, `setting.reset KEY`, `setting.lib [LIB]` (lib/setting) | module defaults a script can change once instead of on every call (see Settings below) |
 | `shell.bashbefore MAJOR [MINOR]` | status 0 when the shell is bash older than MAJOR.MINOR (1 otherwise, and outside bash): the guard every `.bash` file that needs a newer bash starts with, `if shell.bashbefore 4 3; then return 1; fi`, run once at source time; imported right after `is.varname`, before any `.bash` module |
 | `shlibs.export SOURCE SHELL FILE` | write FILE, a standalone script for SHELL (`bash`, `zsh`, `dash`) holding SOURCE (a module, which FILE runs with its arguments, or a script that loads shlibs) and every library file it needs; `-` prints it. Not imported by `__init__`: `cmd.shlibs` imports it for `shlibs export`. See "Standalone scripts" below |
@@ -226,6 +229,131 @@ they all exist already (lib/m/DESIGN.md, Names).
 Code: lib/shlibs/_aliases (`__shlibs_aliases_rows`, `__shlibs_aliases_scan`,
 `__shlibs_aliases_import`, `__shlibs_aliases_find`) and lib/shlibs/aliases. Tests:
 test/unit/shlibs/aliases.test.sh (a fixture table in TEST_DIR) and test/unit/m/names.test.sh.
+
+## Plugins
+
+A plugin is a function that runs before and after the calls of library functions: a profiler, or (in dash,
+which has no `FUNCNAME`) an emulated function stack. `shlibs.plugin.create`, `.read`, `.update`, `.delete` and
+`.list` (lib/shlibs/plugin) keep the registry; the wrapper is in lib/shlibs/import, so it needs nothing the loader has
+not loaded yet.
+
+```
+shlibs.plugin.create prof __my_prof_handler            # every shell
+shlibs.plugin.create stack __my_stack_handler dash     # real dash only (SHLIBS_SHELL)
+```
+
+**The wrapped alias.** `shlibs.import` asks `__shlibs_api_wrap NAME TARGET` for every alias it makes (the table rows of
+`__aliases__` too). With no enabled plugin the answer is no and nothing changes: `str.upper` is `__str_upper`, with no
+extra call. With one, `str.upper` is `__shlibs_api_call __str_upper`, and the call `str.upper abc r` runs
+
+```
+HANDLER before __str_upper abc r          each plugin, in the order created
+__str_upper abc r
+HANDLER after __str_upper STATUS abc r    each plugin, in the reverse order
+```
+
+and returns the status of `__str_upper`. A handler's own status is ignored. `__shlibs_plugin_before` and
+`__shlibs_plugin_after` (lists of handlers, rebuilt by every create, update and delete) are what the wrapper walks; a
+plugin that is disabled, or limited to another shell, is not in them, so a script with none of them pays nothing.
+
+**What is not wrapped.** The loader's own names (`shlibs.*`, `log.*`: the plugins use them), and a target that is
+not a library function (`__name`): some modules set `SHLIBS_ALIAS` to a command such as `exec /bin/sh ...`.
+
+**Decided when the alias is made.** An alias is parsed with the code that uses it, so a plugin applies to the
+modules imported after it exists: create plugins before the imports they should see. Updating or deleting one changes
+what later imports do and what a wrapped alias runs (the lists), but does not turn an existing alias back into the
+plain one.
+
+**No recursion.** While a handler runs, `__shlibs_api_busy` is set, and a wrapped call it makes (a handler that
+formats with `str.*`, say) goes straight to its function. The library call itself runs with it clear, so the calls a
+wrapped function makes are wrapped, and a stack or a profile sees them.
+
+**Locals.** `__shlibs_api_call` is a function between the caller and the library function, so its locals are
+prefixed (`__sac_`): a caller's output variable is set by the library function with `shell.retvar`, and a name like
+its own would be shadowed.
+
+**Bundles.** A bundle (`shlibs export`) has its own loader runtime, not lib/shlibs/import, so it does not wrap: the
+plugin functions are in it (they come with `shlibs/__init__`), but `__shlibs_api_wrap` is not, and `_aliases` asks it
+only when a plugin is enabled.
+
+Not written yet: a way to
+wrap the aliases made before a plugin was created.
+
+## Profiling
+
+`shlibs.profile` (lib/shlibs/profile) is a plugin that measures how long library functions take: the handler
+`__shlibs_profile_handler` reads `time.now` (microseconds) in `before` and in `after`, and keeps the calls, the total, the
+minimum and the maximum of each function. It is not imported with the core; enable it first, import what to measure
+next (the plugin only wraps modules imported after it exists, see "Plugins"):
+
+```
+shlibs.import shlibs.profile
+shlibs.profile.enable str.upper time.sleep     # or no names: every wrapped function
+shlibs.import str.upper time.sleep
+... the script ...
+shlibs.profile.report                           # FUNCTION CALLS TOTAL_US MIN_US MAX_US AVG_US
+shlibs.profile.get time.sleep max               # one number
+```
+
+**Several functions at once.** Each function has its own numbers, and any number can be measured in one run. A
+call's start goes on a stack (`__shlibs_profile_stack`) and the call that ends takes the last one, so calls that
+overlap keep their own start: a measured function that calls another measured one, or itself. A time is the whole
+interval of a call, callees included (an outer function's total holds its inner ones); it is not the time of the
+function alone. test/unit/shlibs/profile.test.sh checks it with `time.sleep`, which cannot return early: two functions
+in one run, a function and its callee (outer is at least its own sleep plus the inner call), and recursion.
+
+**Names.** `str.upper` is the function `__str_upper` (dots to underscores, `__` in front); a name that starts with `__`
+is a function as it is. A public name whose alias is a table row (`m.i32.add` is `__m_fix_arith add chk i32`) is
+measured by its function, `__m_fix_arith`, and that counts every call of it. The report names functions.
+
+**What a result includes.** The wrapper, the handler's tail in `before` and its head in `after`, and the two clock
+reads: the time of a function that does nothing, measured as the minimum of 20 calls (macOS): bash 5 47 us, zsh 40 us,
+ksh93 81 us; bash 3.2 3.0 ms and dash 2.0 ms, because `time.now` starts a process there (lib/time/DESIGN.md). Measure
+functions that run for longer than that, or in a shell where the clock is cheap. The bookkeeping that follows the
+second read is outside the interval of that function and inside its callers'.
+
+**A module already loaded.** An alias made before `shlibs.profile.enable` stays unwrapped: a test or script that needs
+one that something else imported (the test harness loads `time.sleep` through `proc.wait`) drops the alias with `unalias`
+and imports the module again.
+
+## The emulated stack
+
+dash has no `FUNCNAME` and no call stack, so `lib/log` could not name its caller there. `shlibs.stack`
+(lib/shlibs/stack) is a plugin that keeps one: the handler pushes the function of each wrapped call before it runs
+and pops it after (`__shlibs_stack`, space-separated, innermost last). `shlibs.stack.enable` is for dash by default
+(`SHELLS`, the `SHLIBS_SHELL` names it runs in; other shells have the stack already, and it then costs nothing), and
+sets `__shlibs_stack_on`:
+
+```
+shlibs.import shlibs.stack
+shlibs.stack.enable                  # first, like any plugin: only later imports are wrapped
+shlibs.import net.tls ...
+```
+
+`shlibs.stack.list` is a backtrace (innermost first), `.depth` its length and `.get N` frame N.
+
+**What has a frame.** A wrapped library function (a public name made while the plugin existed, see "Plugins"), the
+loader's own `__shlibs_import` and `__shlibs_import_register`, and each file the loader is sourcing (`-`, pushed by
+`__shlibs_frame_push`/`_pop` in lib/shlibs/import). Not a frame: a function a script defines itself, a private
+helper a library function calls without its alias, and the other `shlibs.*` functions, which are never wrapped. A line
+logged by one of those is named for the nearest frame outside it, where bash names the function itself: a helper
+`__net_tls_verify` logs as `__net_tls_fetch`, the public function that called it.
+
+**Files and the loader.** A file's frame is why code at the top of a module is named for the file (`net/ip/__init__`)
+even when an import inside some function loaded it, and the loader's two frames are why its own lines (`Arg ...`,
+`SOURCE ...`) are not taken for the module's: a rule `net.ip=debug` shows the same lines in dash as in bash
+(test/unit/log/stack.test.sh). With the emulation off the loader tests `__shlibs_stack_on` at each of these points and
+does nothing else: an import of a module already loaded costs a few microseconds more than without them
+(bash 173 us against 165, dash 122 against 121, zsh 150 against 144, macOS).
+
+**lib/log.** The dash target (`SHLIBS_SHELL_INT=dash`: dash, and bash in POSIX mode) loads `lib/log/_common.dash`, whose
+`__log_caller` reads the innermost frame when `__shlibs_stack_on` is set, and with it off does what the default did:
+no caller, so `SHLIBS_LOG` rules for a function or a library do not apply (lib/log/DESIGN.md). In bash in POSIX mode the
+stack is not kept by default (`SHELLS` is `dash`, the real shell), and the log file finds no caller as before.
+
+**Cost.** A wrapped call costs the wrapper and two handler calls: about 30 us more than a plain call of a function
+that does nothing in dash (16 us plain, 48 us wrapped, macOS, measured with other work running). That is why it is opt-in, and why a script enables it only when it uses rules.
+Not decided: enabling it from the library when `SHLIBS_LOG` has rules, in dash.
 
 ## Standalone scripts: `shlibs export`
 

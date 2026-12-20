@@ -1,0 +1,38 @@
+# cat: one case per line; see test/cmddiff.sh
+f1
+f1 f2
+ws
+nonl f1
+empty f1
+bin
+-n ws f1 nonl
+-b ws f1 nonl
+-s ws
+-nb ws
+-ns ws
+-bs ws
+-u f1
+-e ws
+-t ws
+-v ws
+-v bin
+-et ws
+-n -b ws
+f1 -n
+-n -- f1
+nofile f1
+f1 nofile
+dd
+<f1
+<f1 -
+<f1 - f2
+<f1 -n
+-n f2 - f2
+--number f2
+--number-nonblank ws
+--squeeze-blank ws
+#gnu
+-A ws
+-E ws
+-T ws
+--show-ends ws

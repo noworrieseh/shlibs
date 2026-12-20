@@ -1,0 +1,45 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# ext.tool.python3.settimes [-h] ATIME MTIME FILE...   set the access and modification times of existing files with os.utime, in exact nanoseconds.  ATIME and
+# MTIME are `now`, `-` (leave that time alone) or epoch seconds with up to nine fraction digits, as ext.fs.settimes checked
+# them.  With -h the time of a symbolic link itself, where the system can do that (otherwise -h is declined).  A FILE that
+# is not there is a failure; all FILEs are tried.
+#
+# Status 0; 1 when python3 is missing, fails, or cannot do -h here; 2 for too few arguments; 3 when a file could not be set.
+__ext_tool_python3_settimes() {
+    local __epss_h=0
+    [ "${1:-}" != -h ] || { __epss_h=1; shift; }
+    [ $# -ge 3 ] || return 2
+    command -v python3 >/dev/null 2>&1 || return 1
+    command python3 -I -W ignore -c '
+import os, sys, time
+h = sys.argv[1] == "1"
+if h and os.utime not in os.supports_follow_symlinks:
+    sys.exit(4)
+now = time.time_ns()
+def ns(t, cur):
+    if t == "now":
+        return now
+    if t == "-":
+        return cur
+    neg = t.startswith("-")
+    if neg:
+        t = t[1:]
+    sec, _, frac = t.partition(".")
+    v = int(sec) * 10**9 + (int((frac + "000000000")[:9]) if frac else 0)
+    return -v if neg else v
+bad = False
+for f in sys.argv[4:]:
+    try:
+        st = os.stat(f, follow_symlinks=not h)
+        os.utime(f, ns=(ns(sys.argv[2], st.st_atime_ns), ns(sys.argv[3], st.st_mtime_ns)), follow_symlinks=not h)
+    except OSError:
+        bad = True
+sys.exit(3 if bad else 0)' "$__epss_h" "$@" 2>/dev/null
+    case $? in
+        0) return 0 ;;
+        3) return 3 ;;
+    esac
+    return 1
+}

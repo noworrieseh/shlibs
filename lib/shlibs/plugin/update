@@ -1,0 +1,22 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is.varname shlibs.plugin._registry
+
+# shlibs.plugin.update NAME FIELD VALUE   change one field of a plugin: handler (a function, as in
+# shlibs.plugin.create), shells (a list, as there) or enabled (0 or 1: a disabled plugin stays, and does
+# not run).  The order the plugins run in is the order they were created in, whatever is updated.
+# Like create, it applies to the modules imported afterwards.
+# Status 0; 1 when there is no plugin NAME; 2 for a bad NAME, FIELD or VALUE.
+__shlibs_plugin_update() {
+    [ $# -eq 3 ] || return 2
+    is.varname "$1" || return 2
+    case $2 in
+        handler) __shlibs_plugin_handler_ok "$3" || return 2 ;;
+        shells) __shlibs_plugin_shells_ok "$3" || return 2 ;;
+        enabled) case $3 in 0|1) ;; *) return 2 ;; esac ;;
+        *) return 2 ;;
+    esac
+    __shlibs_plugin_has "$1" || return 1
+    eval "__shlibs_plugin_${1}_$2=\$3"
+    __shlibs_plugin_rebuild
+}

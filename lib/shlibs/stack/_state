@@ -1,0 +1,33 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+# shlibs.stack._state: the plugin's handler and what the functions share (internals)
+#
+#   __shlibs_stack      the frames, space-separated, the innermost last: the function of each wrapped call that is
+#                       running (__str_upper), and "-" for a file the loader is sourcing
+#                       (__shlibs_frame_push and _pop, lib/shlibs/import).  A name that is not a plain name is "?"
+#   __shlibs_stack_on   1 while the emulation runs in this shell (shlibs.stack.enable sets it, .disable clears
+#                       it); lib/shlibs/import and lib/log/_common.dash read it
+#
+# __shlibs_stack_handler PHASE FN [...]   the plugin handler (lib/shlibs/import, __shlibs_api_call): push FN
+# before the call, pop after it
+
+__shlibs_stack=${__shlibs_stack-}
+__shlibs_stack_on=${__shlibs_stack_on-}
+
+__shlibs_stack_handler() {
+    case $1 in
+        before)
+            case ${2-} in
+                ''|*[!A-Za-z0-9_]*) set -- before '?' ;;
+            esac
+            __shlibs_stack=${__shlibs_stack:+$__shlibs_stack }$2
+            ;;
+        after)
+            case ${__shlibs_stack-} in
+                *' '*) __shlibs_stack=${__shlibs_stack% *} ;;
+                *) __shlibs_stack= ;;
+            esac
+            ;;
+    esac
+    return 0
+}

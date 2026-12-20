@@ -40,7 +40,6 @@ net.tls.close
 # with chunks that span records, until the connection ends, and a request body sent in several records.
 test_large_bodies() {
 only_pure || return 0
-[ "$TEST_SHELL" = dash ] && { skip_on dash 'a 16 KB record costs seconds of data.array copies under dash'; return 0; }
 ka_ready || { skip_on "$TEST_SHELL" "openssl and python3 are needed for the test server" && return 0; }
 python3 -c 'import sys; sys.stdout.buffer.write(bytes(i % 251 for i in range(50000)))' >all
 head -c 40000 all >want40; cp all want50

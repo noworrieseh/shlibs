@@ -26,6 +26,9 @@
 # import: ext.tool.python3.rmdir
 # import: ext.tool.python3.chmod
 # import: ext.tool.python3.touch
+# import: ext.tool.touch.settimes
+# import: ext.tool.perl.settimes
+# import: ext.tool.python3.settimes
 # import: ext.tool.python3.mkfifo
 # import: ext.tool.python3.readlink
 # import: ext.tool.cat.cat
@@ -113,6 +116,48 @@ test_chmod() {
 test_touch() {
     _agree touch touch n; _agree touch touch a; _agree touch touch d/n a
     _agree touch touch nodir/n
+}
+
+# _times: the access and modification time (seconds) of some files, without following links.
+_times() {
+    perl -e 'for (@ARGV) { my @s = lstat($_); print $s[8] // "-", " ", $s[9] // "-", " $_\n" }' a d d/b lnk dangling nothing 2>/dev/null ||
+        python3 -c 'import os,sys
+for f in sys.argv[1:]:
+    try:
+        s=os.lstat(f); print(int(s.st_atime), int(s.st_mtime), f)
+    except OSError: print("- -", f)' a d d/b lnk dangling nothing
+}
+
+# _pin: every file at one fixed time, so that a time a case leaves alone is the same in every run.
+_pin() { touch -t 200101010000 a d d/b d/e 2>/dev/null; touch -h -t 200101010000 lnk dangling 2>/dev/null; }
+
+# _agree_times ARGS...: ext.tool.touch.settimes, the reference, and the perl and python3 ones leave the same times and the
+# same status (a provider that declines with status 1 is not compared).
+_agree_times() {
+    local _t _ref _refrc _rc
+    _fresh; _pin
+    ext.tool.touch.settimes "$@" 2>/dev/null; _refrc=$?
+    [ "$_refrc" != 1 ] || fail "settimes $*: touch declined"
+    _ref=$(_times)
+    for _t in perl python3; do
+        _have "$_t" || continue
+        _fresh; _pin
+        _call "$_t" settimes "$@" 2>/dev/null; _rc=$?
+        [ "$_rc" != 1 ] || continue
+        [ "$_rc" = "$_refrc" ] || fail "settimes $* ($_t): status $_refrc vs $_rc"
+        [ "$(_times)" = "$_ref" ] || fail "settimes $* ($_t): times differ
+$_ref
+---
+$(_times)"
+    done
+}
+test_settimes() {
+    _agree_times 1600000000 1600000100 a; _agree_times 1600000000 1600000100 a d/b d
+    _agree_times - 1500000000 a; _agree_times 1400000000 - a
+    _agree_times 1600000000 1600000100 nothing; _agree_times 1600000000 1600000100 nothing a
+    _agree_times 1600000000 1600000100 lnk; _agree_times 1600000000 1600000100 dangling
+    _agree_times -h 1600000000 1600000100 lnk; _agree_times -h 1600000000 1600000100 dangling
+    _agree_times -86400 -1 a
 }
 test_mkfifo() {
     _agree mkfifo mkfifo f; _agree mkfifo mkfifo a; _agree mkfifo mkfifo d/f empty/g; _agree mkfifo mkfifo nodir/f

@@ -20,6 +20,7 @@ shlibs.import crypto.hash.sha256.bytes crypto.hash.hmac.bytes crypto.hash.hkdf c
 shlibs.import crypto.x509.verify_chain crypto.x509.parse crypto.sig.ecdsa crypto.sig.rsa_pkcs1 crypto.sig.rsa_pss crypto.hash.sha384.bytes
 shlibs.import data.map.local data.map.get net.tcp.open net.tcp.close net.tcp.recv net.tcp.helper.refused
 shlibs.import io.fd.open io.fd.read io.fd.close io.each
+shlibs.import io.fd.readwords data.bytes.valid shell.retvar
 shlibs.import net.tls._proxyconnect
 shlibs.import ext.time.now_sec
 
@@ -648,15 +649,151 @@ __net_tls_open_impl() {
   return 0
 }
 
+# __net_tls_putwords WORDS [LIMIT]   the bytes whose values are the space-separated WORDS (0 to 255), to
+# standard output, at most LIMIT of them.  What data.bytes.write does for an array, from a list: under
+# dash every array element is a variable and each variable makes every other variable access slower, so
+# a 16 KB record is kept as a list of words and never becomes an array on its way to the file or socket.
+__net_tls_putwords() {
+  local _pw_f= _pw_b _pw_k=${2:--1}
+  for _pw_b in $1; do
+    [ "$_pw_k" -ne 0 ] || break
+    _pw_f=$_pw_f\\$((_pw_b / 64))$((_pw_b / 8 % 8))$((_pw_b % 8))
+    _pw_k=$((_pw_k - 1))
+  done
+  printf "$_pw_f"
+}
+
+# __net_tls_rfd HANDLE OUTVAR   the descriptor the connection's bytes are read from.  Here (dash) it is
+# the read end of net.tcp.open's connector helper handle; session.ksh replaces it.
+__net_tls_rfd() {
+  __net_tcp_sh_rfd "$1" "$2"
+}
+
+# __net_tls_sendwords HANDLE WORDS   write the bytes WORDS to the connection, as __net_tls_sendbytes
+# does for an array: the handle is parsed here, and SIGPIPE is ignored in the writing process (a close_notify
+# can land after the peer has closed).  Status 1 when it cannot be written; session.ksh replaces it.
+__net_tls_sendwords() {
+  local _ss_r _ss_w _ss_p _ss_x
+  __net_tcp_sh_parse "$1" _ss_r _ss_w _ss_p _ss_x || return 1
+  ( trap '' PIPE; __net_tls_putwords "$2" ) >&"$_ss_w" 2>/dev/null
+}
+
+# __net_tls_nonce_words IVARRAY SEQ OUTVAR   the record nonce as a list of 12 byte values: the 12-byte
+# IV with the 64-bit sequence number, big-endian, xor-ed into its last eight bytes.
+__net_tls_nonce_words() {
+  local _nw_seq=$2 _nw_out=$3 _nw_l _nw_i=0 _nw_o= _nw_v
+  data.bytes.valid "$1" _nw_l || return 2
+  set -- $_nw_l
+  for _nw_v in "$@"; do
+    if [ "$_nw_i" -ge 4 ]; then _nw_v=$(( _nw_v ^ ((_nw_seq >> (8 * (11 - _nw_i))) & 255) )); fi
+    _nw_o="$_nw_o $_nw_v"
+    _nw_i=$((_nw_i + 1))
+  done
+  shell.retvar "$_nw_out" "${_nw_o# }"
+}
+
+# __net_tls_read_record_w HANDLE   read one TLS record as lists: __TLS_REC_TYPE, __TLS_REC_HDRW (the 5
+# header bytes) and __TLS_REC_PAYW (the payload), all values 0 to 255 one space apart.  Status 1 when
+# the stream ends first.  The same read as __net_tls_read_record (io.fd.readwords never takes a byte
+# past COUNT), without the arrays.
+__net_tls_read_record_w() {
+  local _rr_fd _rr_got _rr_h _rr_len
+  __net_tls_rfd "$1" _rr_fd || return 2
+  io.fd.readwords "$_rr_fd" 5 _rr_h _rr_got
+  [ "$_rr_got" -eq 5 ] || return 1
+  set -- $_rr_h
+  __TLS_REC_TYPE=$1
+  __TLS_REC_HDRW=$_rr_h
+  _rr_len=$(( ($4 << 8) | $5 ))
+  __TLS_REC_PAYW=
+  if [ "$_rr_len" -gt 0 ]; then
+    io.fd.readwords "$_rr_fd" "$_rr_len" __TLS_REC_PAYW _rr_got
+    [ "$_rr_got" -eq "$_rr_len" ] || return 1
+  fi
+  return 0
+}
+
+# __net_tls_fillw   read and decrypt the next application data record: its bytes are the list __TLS_FW,
+# how many of them __TLS_FN, and TLS_GOT counts them.  Status 1 when the connection ends (closed,
+# close_notify or another alert, or a record that fails to decrypt).  Everything here is lists and
+# strings: no array is alive while the record is decrypted (see __crypto_aead_gcm_run).
+__net_tls_fillw() {
+  [ "$__TLS_S_EOF" -eq 0 ] || return 1
+  local _fw_ct _fw_tag _fw_n _fw_i _fw_nonce _fw_klist _fw_p _fw_inner _fw_rc
+  while :; do
+    __net_tls_read_record_w "$__TLS_S_FD" || { __TLS_S_EOF=1; return 1; }
+    [ "$__TLS_REC_TYPE" -eq 20 ] && continue
+    if [ "$__TLS_REC_TYPE" -ne 23 ]; then __TLS_S_EOF=1; return 1; fi
+    set -- $__TLS_REC_PAYW
+    _fw_n=$(( $# - 16 ))
+    if [ "$_fw_n" -lt 0 ]; then __TLS_S_EOF=1; return 1; fi
+    # the ciphertext is all but the last 16 bytes of the payload, the tag is the last 16
+    _fw_ct=$__TLS_REC_PAYW
+    _fw_i=0
+    while [ "$_fw_i" -lt 16 ]; do
+      case $_fw_ct in *' '*) _fw_ct=${_fw_ct% *} ;; *) _fw_ct= ;; esac
+      _fw_i=$((_fw_i + 1))
+    done
+    if [ -n "$_fw_ct" ]; then _fw_tag=${__TLS_REC_PAYW#"$_fw_ct "}; else _fw_tag=$__TLS_REC_PAYW; fi
+    data.bytes.valid __TLS_S_SKEY _fw_klist || { __TLS_S_EOF=1; return 1; }
+    __net_tls_nonce_words __TLS_S_SIV "$__TLS_S_SSEQ" _fw_nonce || { __TLS_S_EOF=1; return 1; }
+    __crypto_aead_gcm_run 1 "$_fw_klist" "$_fw_nonce" "$__TLS_REC_HDRW" "$_fw_ct" "$_fw_tag"
+    _fw_rc=$?
+    [ "$_fw_rc" -eq 0 ] || { __TLS_S_EOF=1; return 1; }
+    __TLS_S_SSEQ=$((__TLS_S_SSEQ + 1))
+    # strip the trailing zero padding; the last non-zero byte is the content type
+    _fw_p=$__GCM_OUTW
+    while :; do
+      case $_fw_p in *' 0') _fw_p=${_fw_p% 0} ;; *) break ;; esac
+    done
+    case $_fw_p in ''|0) __TLS_S_EOF=1; return 1 ;; esac
+    _fw_inner=${_fw_p##* }
+    case $_fw_p in *' '*) _fw_p=${_fw_p% *} ;; *) _fw_p= ;; esac
+    case $_fw_inner in
+      23)
+        __TLS_FW=$_fw_p
+        if [ -n "$_fw_p" ]; then set -- $_fw_p; __TLS_FN=$#; else __TLS_FN=0; fi
+        TLS_GOT=$((TLS_GOT + __TLS_FN))
+        return 0 ;;
+      21) __TLS_S_EOF=1; return 1 ;;      # an alert: close_notify, or an error
+      *) ;;                               # NewSessionTicket and other handshake messages
+    esac
+  done
+}
+
+# __net_tls_send_words WORDS   send the bytes WORDS (a list, at most 16 KB) as one application data
+# record.  Status 1 when it cannot be encrypted, 2 when it cannot be written.
+__net_tls_send_words() {
+  local _sw_k _sw_nonce _sw_n _sw_clen _sw_aad _sw_pt
+  data.bytes.valid __TLS_S_CKEY _sw_k || return 1
+  __net_tls_nonce_words __TLS_S_CIV "$__TLS_S_CSEQ" _sw_nonce || return 1
+  if [ -n "$1" ]; then _sw_pt="$1 23"; else _sw_pt=23; fi
+  set -- $_sw_pt
+  _sw_n=$#
+  # the AAD is the record header, whose length is the ciphertext's: the content, its type and the tag
+  _sw_clen=$((_sw_n + 16))
+  _sw_aad="23 3 3 $(( (_sw_clen >> 8) & 255 )) $(( _sw_clen & 255 ))"
+  __crypto_aead_gcm_run 0 "$_sw_k" "$_sw_nonce" "$_sw_aad" "$_sw_pt" '' || return 1
+  __net_tls_sendwords "$__TLS_S_FD" "$_sw_aad $__GCM_OUTW $__GCM_TAGW" || return 2
+  return 0
+}
+
 # __net_tls_send_impl ARRAY   send the bytes as application data records (16 KB each)
 __net_tls_send_impl() {
-  local _ts_src=$1 _ts_off=0 _ts_total _ts_chunk=16384
-  data.array.local _ts_piece _ts_rec
+  local _ts_src=$1 _ts_off=0 _ts_total _ts_chunk=16384 _ts_w _ts_rc
+  data.array.local _ts_piece
   data.array.length "$_ts_src" _ts_total || return 2
   while [ "$_ts_off" -lt "$_ts_total" ]; do
     data.array.slice "$_ts_src" "$_ts_off" "$_ts_chunk" _ts_piece || return 2
-    __net_tls_record_encrypt __TLS_S_CKEY __TLS_S_CIV "$__TLS_S_CSEQ" _ts_piece 23 _ts_rec || return 1
-    __net_tls_sendbytes "$__TLS_S_FD" _ts_rec || { TLS_ERROR='failed writing application data'; __TLS_S_EOF=1; return 1; }
+    data.bytes.valid _ts_piece _ts_w || return 2
+    data.array.clear _ts_piece                       # no array of the piece while it is encrypted
+    __net_tls_send_words "$_ts_w"
+    _ts_rc=$?
+    case $_ts_rc in
+      0) ;;
+      1) return 1 ;;
+      *) TLS_ERROR='failed writing application data'; __TLS_S_EOF=1; return 1 ;;
+    esac
     __TLS_S_CSEQ=$((__TLS_S_CSEQ + 1))
     _ts_off=$((_ts_off + _ts_chunk))
   done
@@ -666,33 +803,12 @@ __net_tls_send_impl() {
 # __net_tls_fill   decrypt the next application data record onto __TLS_S_BUF.  Status 1 when the
 # connection ends (closed, close_notify or another alert, or a record that fails to decrypt).
 __net_tls_fill() {
-  [ "$__TLS_S_EOF" -eq 0 ] || return 1
-  data.array.local _tf_ct _tf_ctonly _tf_tag _tf_content _tf_hdr
-  local _tf_clen _tf_inner=0 _tf_ok=0
-  while :; do
-    __net_tls_read_record "$__TLS_S_FD" || { __TLS_S_EOF=1; return 1; }
-    [ "$__TLS_REC_TYPE" -eq 20 ] && continue
-    if [ "$__TLS_REC_TYPE" -ne 23 ]; then __TLS_S_EOF=1; return 1; fi
-    data.array.slice __TLS_REC_PAYLOAD 0 '' _tf_ct || return 2
-    data.array.length _tf_ct _tf_clen
-    _tf_clen=$((_tf_clen - 16))
-    if [ "$_tf_clen" -lt 0 ]; then __TLS_S_EOF=1; return 1; fi
-    data.array.slice _tf_ct 0 "$_tf_clen" _tf_ctonly || return 2
-    data.array.slice _tf_ct "$_tf_clen" 16 _tf_tag || return 2
-    data.array.slice __TLS_REC_HDR 0 '' _tf_hdr || return 2
-    _tf_inner=0 _tf_ok=0
-    __net_tls_record_decrypt __TLS_S_SKEY __TLS_S_SIV "$__TLS_S_SSEQ" _tf_hdr _tf_ctonly _tf_tag _tf_content _tf_inner _tf_ok || { __TLS_S_EOF=1; return 1; }
-    __TLS_S_SSEQ=$((__TLS_S_SSEQ + 1))
-    case $_tf_inner in
-      23)
-        data.array.concat __TLS_S_BUF _tf_content || return 2
-        data.array.length _tf_content _tf_clen
-        TLS_GOT=$((TLS_GOT + _tf_clen))
-        return 0 ;;
-      21) __TLS_S_EOF=1; return 1 ;;      # an alert: close_notify, or an error
-      *) ;;                               # NewSessionTicket and other handshake messages
-    esac
-  done
+  __net_tls_fillw || return 1
+  if [ "$__TLS_FN" -gt 0 ]; then
+    set -- $__TLS_FW
+    data.array.append __TLS_S_BUF "$@" || return 2
+  fi
+  return 0
 }
 
 # __net_tls_b2s ARRAY START END OUTVAR   bytes START..END-1 of ARRAY as text (header lines)
@@ -766,18 +882,30 @@ __net_tls_flush() {
 }
 
 # __net_tls_stream COUNT FILE   the next COUNT bytes of the connection to FILE, a record at a time;
-# status 1 when the connection ends first, 2 when FILE cannot be written
+# status 1 when the connection ends first, 2 when FILE cannot be written.  Bytes already in
+# __TLS_S_BUF go first; after that a record's bytes go from its list to FILE without becoming an array,
+# and only the bytes of a record that run past COUNT are put in __TLS_S_BUF.
 __net_tls_stream() {
   local _tst_left=$1 _tst_k
   while [ "$_tst_left" -gt 0 ]; do
     data.array.length __TLS_S_BUF _tst_k
-    if [ "$_tst_k" -eq 0 ]; then
-      __net_tls_fill || return 1
-      data.array.length __TLS_S_BUF _tst_k
+    if [ "$_tst_k" -gt 0 ]; then
+      [ "$_tst_k" -le "$_tst_left" ] || _tst_k=$_tst_left
+      __net_tls_flush "$_tst_k" "$2" || return 2
+      _tst_left=$((_tst_left - _tst_k))
+      continue
     fi
-    [ "$_tst_k" -le "$_tst_left" ] || _tst_k=$_tst_left
-    __net_tls_flush "$_tst_k" "$2" || return 2
-    _tst_left=$((_tst_left - _tst_k))
+    __net_tls_fillw || return 1
+    if [ "$__TLS_FN" -le "$_tst_left" ]; then
+      __net_tls_putwords "$__TLS_FW" 2>/dev/null >>"$2" || return 2
+      _tst_left=$((_tst_left - __TLS_FN))
+    else
+      __net_tls_putwords "$__TLS_FW" "$_tst_left" 2>/dev/null >>"$2" || return 2
+      set -- $__TLS_FW
+      shift "$_tst_left"
+      data.array.append __TLS_S_BUF "$@" || return 2
+      _tst_left=0
+    fi
   done
   return 0
 }
@@ -789,35 +917,36 @@ __net_tls_drain() {
   while :; do
     data.array.length __TLS_S_BUF _tdr_n
     __net_tls_flush "$_tdr_n" "$1" || return 1
-    __net_tls_fill || return 0
+    __net_tls_fillw || return 0
+    __net_tls_putwords "$__TLS_FW" 2>/dev/null >>"$1" || return 1
   done
 }
 
-# __net_tls_sendfile_piece PIECE   io.each's callback for __net_tls_sendfile: one chunk of the file as
-# one application data record.  Its own TLS_ERROR says why it failed (io.each only reports status 4).
-# io.each's chunk is one global in sh, so nothing here may call io.each.
-__net_tls_sendfile_piece() {
-  data.array.local _tsp_rec
-  __net_tls_record_encrypt __TLS_S_CKEY __TLS_S_CIV "$__TLS_S_CSEQ" "$1" 23 _tsp_rec ||
-    { TLS_ERROR='failed encrypting application data'; return 1; }
-  __net_tls_sendbytes "$__TLS_S_FD" _tsp_rec ||
-    { TLS_ERROR='failed writing application data'; __TLS_S_EOF=1; return 1; }
-  __TLS_S_CSEQ=$((__TLS_S_CSEQ + 1))
-}
-
 # __net_tls_sendfile FILE   send the bytes of FILE as application data records, 16 KB read at a time
-# with io.fd and io.each; status 1 with TLS_ERROR when FILE cannot be read or the connection fails
+# with io.fd.readwords; status 1 with TLS_ERROR when FILE cannot be read or the connection fails
 __net_tls_sendfile() {
-  local _tsf_fd _tsf_rc
+  local _tsf_fd _tsf_rc _tsf_w _tsf_got
   io.fd.open _tsf_fd r "$1" || { TLS_ERROR="cannot read $1"; return 1; }
-  io.each io.fd.read "$_tsf_fd" 16384 __net_tls_sendfile_piece
-  _tsf_rc=$?
+  while :; do
+    io.fd.readwords "$_tsf_fd" 16384 _tsf_w _tsf_got
+    _tsf_rc=$?
+    case $_tsf_rc in
+      0) ;;
+      1) break ;;                                  # the end of the file, nothing more read
+      *) io.fd.close "$_tsf_fd"; TLS_ERROR="cannot read $1"; return 1 ;;
+    esac
+    __net_tls_send_words "$_tsf_w"
+    _tsf_rc=$?
+    case $_tsf_rc in
+      0) ;;
+      1) io.fd.close "$_tsf_fd"; TLS_ERROR='failed encrypting application data'; return 1 ;;
+      *) io.fd.close "$_tsf_fd"; TLS_ERROR='failed writing application data'; __TLS_S_EOF=1; return 1 ;;
+    esac
+    __TLS_S_CSEQ=$((__TLS_S_CSEQ + 1))
+    [ "$_tsf_got" -ge 16384 ] || break             # a short read is the end of the file
+  done
   io.fd.close "$_tsf_fd"
-  case $_tsf_rc in
-    0) return 0 ;;
-    4) return 1 ;;                                 # the callback failed and set TLS_ERROR
-    *) TLS_ERROR="cannot read $1"; return 1 ;;    # the reader failed (2, 3)
-  esac
+  return 0
 }
 
 # __net_tls_no_ws STRING OUTVAR   STRING with spaces and tabs removed (chunk size lines)

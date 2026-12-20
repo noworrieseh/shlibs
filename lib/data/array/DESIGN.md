@@ -35,6 +35,7 @@ assign; without it the result is printed (a subshell costs about 750 us, an outp
 | `data.array.remove_at NAME INDEX [OUTVAR]` | remove the element at INDEX (negative counts from the end) into OUTVAR, or print it; the later elements move down one. Status 1 for an INDEX out of range (OUTVAR emptied, array unchanged). bash and zsh rebuild the array from two slices in one assignment; the default copies each later element down one variable, so it costs the most near the front |
 | `data.array.join NAME SEP [OUTVAR]` | the elements joined with SEP |
 | `data.array.print [--pretty] NAME [OUTVAR]` | the value of each element, one per line (an empty array prints nothing); with `--pretty`, NAME as text for a person to read: `NAME = [`, one `INDEX = VALUE` line per element, `]`, and `NAME = []` when empty (see "Print"). Status 2 for a NAME that is not an array, a bad OUTVAR or the wrong argument count |
+| `data.array.eq A B` | status 0 when arrays A and B have the same length and the same elements in the same order, 1 when they do not, 2 for a bad name or a NAME that is not an array |
 | `data.array.reverse NAME` | reverse in place |
 | `data.array.rmdups NAME` | remove duplicates in place, keeping the first of each |
 | `data.array.randelement NAME [OUTVAR]` | a random element |

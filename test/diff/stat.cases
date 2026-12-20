@@ -1,0 +1,19 @@
+# stat (the system's own syntax, chosen by flavor): one case per line; see test/cmddiff.sh
+f1
+f1 f2
+nofile
+lnk
+dd
+#bsd
+-f %z f1
+-f '%N %Sp' lnk
+-L -f %N lnk
+-s f1
+-x f1
+-q nofile
+#gnu
+-c %s f1
+-c '%n %A' lnk
+-L -c %N lnk
+-t f1
+--printf='%n\n' f1

@@ -4,10 +4,12 @@
 #
 #   ext.tool.touch.avail          status 0 when touch is available
 #   ext.tool.touch.touch
+#   ext.tool.touch.settimes
 
 log.debug "Entered"
 
 shlibs.import ext.tool.touch.avail
 shlibs.import ext.tool.touch.touch
+shlibs.import ext.tool.touch.settimes
 
 log.debug "Done"

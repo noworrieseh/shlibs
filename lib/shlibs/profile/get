@@ -1,0 +1,24 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is.varname shell.retvar shlibs.profile._state
+
+# shlibs.profile.get NAME FIELD [OUTVAR]   one number for a function, in OUTVAR or printed.  NAME is a public
+# name or a function, as in shlibs.profile.enable; FIELD is calls, total, min, max or avg (the others are
+# microseconds, from the start of each call to its end, so a call's own callees are in it; avg is whole
+# microseconds).  Status 1 when the function has not been measured; 2 for a bad NAME, FIELD or OUTVAR.
+__shlibs_profile_get() {
+    local __spg_f __spg_v __spg_c
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    __shlibs_profile_fn "$1" __spg_f || return 2
+    case $2 in calls|total|min|max|avg) ;; *) return 2 ;; esac
+    [ -z "${3-}" ] || is.varname "$3" || return 2
+    eval "__spg_c=\${__shlibs_profile_${__spg_f}_calls-0}"
+    [ "$__spg_c" != 0 ] || return 1
+    if [ "$2" = avg ]; then
+        eval "__spg_v=\$__shlibs_profile_${__spg_f}_total"
+        __spg_v=$((__spg_v / __spg_c))
+    else
+        eval "__spg_v=\$__shlibs_profile_${__spg_f}_$2"
+    fi
+    shell.retvar "${3-}" "$__spg_v"
+}

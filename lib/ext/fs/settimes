@@ -1,0 +1,59 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import ext.try ext.order setting.define
+shlibs.import ext.tool.touch.avail ext.tool.touch.settimes
+shlibs.import ext.tool.perl.avail ext.tool.perl.settimes
+shlibs.import ext.tool.python3.avail ext.tool.python3.settimes
+
+setting.define ext.fs.settimes 'touch python3 perl' 'the tool order for ext.fs.settimes'
+
+# __ext_fs_settimes_ok TIME   status 0 when TIME is `now`, `-` or epoch seconds: an optional minus, digits (at most twelve), and
+# optionally a point and one to nine digits.
+__ext_fs_settimes_ok() {
+    local __efso_s=${1#-} __efso_i __efso_f
+    case $1 in
+        now|-) return 0 ;;
+    esac
+    case $__efso_s in
+        ''|*[!0123456789.]*|.*|*.|*.*.*) return 1 ;;
+    esac
+    __efso_i=${__efso_s%%.*}
+    [ ${#__efso_i} -le 12 ] || return 1
+    case $__efso_s in
+        *.*) __efso_f=${__efso_s#*.}; [ ${#__efso_f} -le 9 ] || return 1 ;;
+    esac
+    return 0
+}
+
+# ext.fs.settimes [-h] ATIME MTIME FILE...   set the access and modification times of existing files.  ATIME and MTIME are `now`, `-` (leave
+# that time as it is; not both) or epoch seconds, negative for before 1970, with a fraction of up to nine digits.  With -h
+# the time of a symbolic link itself instead of its target (a provider that cannot do that declines).  A FILE that is not
+# there is an error and is not created (ext.fs.touch creates).  All FILEs are tried.
+#
+# The tools are tried in the order of the setting ext.fs.settimes (SHLIBS_CFG_ext_fs_settimes), touch, python3, perl by
+# default.  touch sets whole seconds only and declines a fraction, python3 is exact, and perl keeps a fraction to about a
+# tenth of a microsecond, so it comes last.  Status 0; 1 when the tool failed (a file could not be set); 2 for fewer than
+# three arguments, a bad time, both times `-`, another option or a bad setting (no process is started); 3 when no tool
+# could answer.
+__ext_fs_settimes() {
+    local __efs_h= __efs_rc __efs_tools
+    case ${1:-} in
+        -h) __efs_h=1; shift ;;
+    esac
+    [ $# -ge 3 ] || return 2
+    __ext_fs_settimes_ok "$1" || return 2
+    __ext_fs_settimes_ok "$2" || return 2
+    [ "$1$2" != -- ] || return 2
+    ext.order "${SHLIBS_CFG_ext_fs_settimes-}" 'touch python3 perl' __efs_tools || return 2
+    if [ -n "$__efs_h" ]; then
+        __ext_try settimes "$__efs_tools" -h "$@"
+    else
+        __ext_try settimes "$__efs_tools" "$@"
+    fi
+    __efs_rc=$?
+    case $__efs_rc in
+        3) return 1 ;;
+        1) return 3 ;;
+    esac
+    return "$__efs_rc"
+}

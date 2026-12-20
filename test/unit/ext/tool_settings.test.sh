@@ -21,7 +21,7 @@ test_every_topic_order_is_declared() {
         ext.time.isdst ext.time.monotonic ext.time.parse ext.time.parse_iso \
         ext.bytes.dump ext.bytes.read ext.bytes.copy ext.bytes.random \
         ext.tcp.connect ext.tcp.connect_h ext.tcp.forward \
-        ext.fs.remove ext.fs.move ext.fs.copy ext.fs.mkdir ext.fs.rmdir ext.fs.chmod ext.fs.touch \
+        ext.fs.remove ext.fs.move ext.fs.copy ext.fs.mkdir ext.fs.rmdir ext.fs.chmod ext.fs.touch ext.fs.settimes \
         ext.fs.mkfifo ext.fs.cat ext.fs.readlink ext.fs.size ext.fs.mtime ext.fs.atime ext.fs.ctime \
         ext.fs.mode ext.fs.uid ext.fs.gid ext.fs.nlink ext.fs.file_info ext.fs.paths \
         ext.proc.sleep ext.proc.sleepbg ext.proc.exists ext.proc.comm ext.proc.state ext.proc.children \
@@ -56,7 +56,7 @@ test_a_bad_setting_is_status_2_and_starts_nothing() {
     local SHLIBS_CFG_ext_fs_remove='bad tool' SHLIBS_CFG_ext_fs_move='bad tool'
     local SHLIBS_CFG_ext_fs_copy='bad tool' SHLIBS_CFG_ext_fs_mkdir='bad tool'
     local SHLIBS_CFG_ext_fs_rmdir='bad tool' SHLIBS_CFG_ext_fs_chmod='bad tool'
-    local SHLIBS_CFG_ext_fs_touch='bad tool' SHLIBS_CFG_ext_fs_mkfifo='bad tool'
+    local SHLIBS_CFG_ext_fs_touch='bad tool' SHLIBS_CFG_ext_fs_settimes='bad tool' SHLIBS_CFG_ext_fs_mkfifo='bad tool'
     local SHLIBS_CFG_ext_fs_cat='bad tool' SHLIBS_CFG_ext_fs_readlink='bad tool'
     local SHLIBS_CFG_ext_fs_size='bad tool' SHLIBS_CFG_ext_fs_mtime='bad tool'
     local SHLIBS_CFG_ext_fs_atime='bad tool' SHLIBS_CFG_ext_fs_ctime='bad tool'
@@ -122,6 +122,7 @@ test_a_bad_setting_is_status_2_and_starts_nothing() {
     ext.fs.rmdir "$TEST_DIR/d"; _record
     ext.fs.chmod 644 "$TEST_DIR/f"; _record
     ext.fs.touch "$TEST_DIR/f"; _record
+    ext.fs.settimes 1 2 "$TEST_DIR/f"; _record
     ext.fs.mkfifo "$TEST_DIR/p"; _record
     ext.fs.cat "$TEST_DIR/f" >"$TEST_DIR/out"; _record
     ext.fs.readlink "$TEST_DIR/f" t; _record

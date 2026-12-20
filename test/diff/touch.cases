@@ -1,0 +1,59 @@
+# touch: one case per line; see test/cmddiff.sh (each side starts from fresh fixtures; times within 2 minutes of now print as NOW)
+new1
+new1 new2
+old
+old f1
+-c nope
+-c old
+-a old
+-m old
+-am old
+-ca old
+-t 202101010000 old
+-t 202101010000.30 old
+-t 2101010000 old
+-t 202101010000 -a old
+-t 202101010000 -m old
+-t 202101010000 nope
+-c -t 202101010000 nope
+-r f1 old
+-r f1 new1
+-r nofile old
+-r f1 -a old
+-h lnk
+-h dangling
+lnk
+dangling
+-t 202101010000 lnk
+-t 202101010000 -h lnk
+''
+/nonexistdir/x
+dd
+-- new1
+new1 -c
+old -a
+-t 999999999999 old
+-t xyz old
+-t
+-r
+-x old
+#bsd
+-A 0100 old
+-A -0030 old
+-A 010000 -a old
+-d 2021-06-15T12:00:00 old
+-d 2021-06-15T12:00:00 -m old
+-d 2021-06-15 old
+#gnu
+-d '2021-06-15 12:00:00' old
+-d @1600000000 old
+-d '2021-06-15 12:00:00' -a old
+--date='2021-06-15 12:00:00' old
+--no-create nope
+--no-create old
+--reference=f1 old
+--time=atime old
+--time=mtime old
+--no-dereference lnk
+-d 'garbage' old
+-d '2021-06-15 12:00:00' -r f1 old

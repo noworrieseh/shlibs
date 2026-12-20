@@ -1,0 +1,34 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# ext.tool.perl.settimes [-h] ATIME MTIME FILE...   set the access and modification times of existing files with Time::HiRes::utime.  ATIME and
+# MTIME are `now`, `-` (leave that time alone) or epoch seconds with up to nine fraction digits, as ext.fs.settimes checked
+# them.  perl keeps a time as a floating point number, so a fraction is exact only to about a tenth of a microsecond.  perl
+# cannot set the time of a symbolic link itself, so -h is declined, and Time::HiRes cannot do a time before 1970, which is
+# declined too.  A FILE that is not there is a failure; all FILEs are tried.
+#
+# Status 0; 1 when perl is missing, fails, or is asked for -h or a negative time; 2 for too few arguments; 3 when a file could
+# not be set.
+__ext_tool_perl_settimes() {
+    [ "${1:-}" != -h ] || return 1
+    [ $# -ge 3 ] || return 2
+    case $1 in -?*) return 1 ;; esac
+    case $2 in -?*) return 1 ;; esac
+    command -v perl >/dev/null 2>&1 || return 1
+    command perl -MTime::HiRes=utime,stat,time -e '
+        my ($ta, $tm) = (shift, shift);
+        my $now = time;
+        my $conv = sub { my $t = shift; $t eq "now" ? $now : ($t eq "-" ? undef : $t + 0) };
+        my ($na, $nm) = ($conv->($ta), $conv->($tm));
+        my $bad = 0;
+        for my $f (@ARGV) {
+            my @s = stat($f) or do { $bad = 1; next };
+            utime(defined $na ? $na : $s[8], defined $nm ? $nm : $s[9], $f) == 1 or $bad = 1;
+        }
+        exit($bad ? 3 : 0)' -- "$@" 2>/dev/null
+    case $? in
+        0) return 0 ;;
+        3) return 3 ;;
+    esac
+    return 1
+}

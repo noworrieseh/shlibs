@@ -1,0 +1,78 @@
+# grep: one case per line; see test/cmddiff.sh
+foo g1
+-i foo g1
+-w foo g1
+-o foo g1
+-oi foo g1
+-c foo g1
+-n foo g1
+-v foo g1
+-vc foo g1
+-x bar g1
+-F foo-bar g1
+-E 'fo+|ba' g1
+'fo\+' g1
+'fo\{2\}' g1
+'a\|b' g1
+-m1 foo g1
+-m1 -c foo g1
+-l foo g1 f1
+-L foo g1 f1
+-c foo g1 f1
+-h foo g1 f1
+-H foo g1
+-q foo g1
+-q zzz g1
+-s foo nofile
+foo nofile g1
+-e foo -e bar g1
+-ie FOO g1
+-ne foo g1
+-E -w 'foo|bar' g1
+-x -F foo-bar g1
+-c '^$' g1
+-e a -e '' g1
+'' g1
+-- -x g1
+foo g1 -n
+foo g1 -c
+-e foo g1 -n
+-nH foo g1
+-bo foo g1
+-A1 two f1
+-nA1 two f1
+-B1 three f1
+-C 1 three f1
+-A 1 -B 1 three f1
+-C1 -n three f1
+-r foo dd
+-r foo .
+--color=never foo g1
+--color=always foo g1
+--count foo g1
+--ignore-case foo g1
+--invert-match foo g1
+--line-number foo g1
+--regexp=foo g1
+--max-count=1 foo g1
+--files-with-matches foo g1 f1
+--quiet foo g1
+--no-messages foo nofile
+--extended-regexp 'fo+' g1
+--fixed-strings foo-bar g1
+--word-regexp foo g1
+--line-regexp bar g1
+--only-matching foo g1
+--with-filename foo g1
+--no-filename foo g1 f1
+-a foo bin
+foo bin
+-I foo bin
+-f f2 f1
+-E 'a|c' f2
+-G 'a' f2
+<f1 two
+<f1 -c two
+<f1 -H two -
+<f1 two - g1
+foo dd

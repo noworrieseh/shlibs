@@ -1,0 +1,75 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import data.array.local data.array.get time.partsutc
+
+# ext.tool.touch.settimes [-h] ATIME MTIME FILE...   set the access and modification times of existing files with `touch -c`.  ATIME and
+# MTIME are `now`, `-` (leave that time alone) or epoch seconds, as ext.fs.settimes checked them; with -h the time of a
+# symbolic link itself.  touch takes whole seconds only, so a time with a fraction other than zero is declined (status 1) for
+# another provider.  A FILE that is not there is a failure, as for the other providers (touch -c would skip it silently).
+# All FILEs are tried.
+#
+# Status 0; 1 when touch is missing or cannot give the time exactly; 2 for too few arguments; 3 when a file could not be
+# set.
+__ext_tool_touch_settimes_stamp() {    # TIME OUTVAR   now, keep, or the UTC stamp CCYYMMDDhhmm.ss; status 1 when touch cannot say it
+    local __etss_t=$1 __etss_s __etss_i __etss_f __etss_y __etss_mo __etss_d __etss_h __etss_mi __etss_se
+    data.array.local __etss_p
+    case $__etss_t in
+        now) eval "$2=now"; return 0 ;;
+        -) eval "$2=keep"; return 0 ;;
+        *.*)
+            __etss_f=${__etss_t#*.}
+            case $__etss_f in *[!0]*) return 1 ;; esac
+            __etss_t=${__etss_t%%.*}
+            ;;
+    esac
+    time.partsutc "$__etss_t" __etss_p || return 1
+    data.array.get __etss_p 0 __etss_y
+    data.array.get __etss_p 1 __etss_mo
+    data.array.get __etss_p 2 __etss_d
+    data.array.get __etss_p 3 __etss_h
+    data.array.get __etss_p 4 __etss_mi
+    data.array.get __etss_p 5 __etss_se
+    [ "$__etss_y" -ge 1000 ] && [ "$__etss_y" -le 9999 ] || return 1
+    for __etss_i in __etss_mo __etss_d __etss_h __etss_mi __etss_se; do
+        eval "__etss_s=\$$__etss_i"
+        case $__etss_s in ?) eval "$__etss_i=0$__etss_s" ;; esac
+    done
+    eval "$2=\${__etss_y}\${__etss_mo}\${__etss_d}\${__etss_h}\${__etss_mi}.\${__etss_se}"
+}
+
+__ext_tool_touch_settimes_run() {    # WHICH(-a|-m|-) STAMP|now [-h] FILE...   one touch -c
+    local __etsr_w=$1 __etsr_s=$2 __etsr_h=$3
+    shift 3
+    if [ "$__etsr_s" = now ]; then
+        command touch -c ${__etsr_h:+-h} ${__etsr_w:+"$__etsr_w"} -- "$@"
+    else
+        TZ=UTC0 command touch -c ${__etsr_h:+-h} ${__etsr_w:+"$__etsr_w"} -t "$__etsr_s" -- "$@"
+    fi
+}
+
+__ext_tool_touch_settimes() {
+    local __ets_h= __ets_a __ets_m __ets_sa __ets_sm __ets_f __ets_bad=
+    [ "${1:-}" != -h ] || { __ets_h=-h; shift; }
+    [ $# -ge 3 ] || return 2
+    command -v touch >/dev/null 2>&1 || return 1
+    __ets_a=$1
+    __ets_m=$2
+    shift 2
+    __ext_tool_touch_settimes_stamp "$__ets_a" __ets_sa || return 1
+    __ext_tool_touch_settimes_stamp "$__ets_m" __ets_sm || return 1
+    for __ets_f in "$@"; do
+        if [ -n "$__ets_h" ]; then
+            [ -e "$__ets_f" ] || [ -L "$__ets_f" ] || __ets_bad=1
+        else
+            [ -e "$__ets_f" ] || __ets_bad=1
+        fi
+    done
+    if [ "$__ets_sa" = "$__ets_sm" ]; then
+        __ext_tool_touch_settimes_run '' "$__ets_sa" "$__ets_h" "$@" || __ets_bad=1
+    else
+        [ "$__ets_sa" = keep ] || __ext_tool_touch_settimes_run -a "$__ets_sa" "$__ets_h" "$@" || __ets_bad=1
+        [ "$__ets_sm" = keep ] || __ext_tool_touch_settimes_run -m "$__ets_sm" "$__ets_h" "$@" || __ets_bad=1
+    fi
+    [ -z "$__ets_bad" ] || return 3
+    return 0
+}

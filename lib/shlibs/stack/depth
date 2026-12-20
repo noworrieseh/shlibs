@@ -1,0 +1,16 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is.varname shell.retvar shlibs.stack._state
+
+# shlibs.stack.depth [OUTVAR]   the number of frames: the wrapped calls that are running, and the files the
+# loader is sourcing, in OUTVAR or printed.  0 when the stack is empty, or off.  Status 0; 2 for a bad OUTVAR.
+__shlibs_stack_depth() {
+    local __ssd_rest=${__shlibs_stack-} __ssd_n=0
+    [ $# -le 1 ] || return 2
+    [ -z "${1-}" ] || is.varname "$1" || return 2
+    while [ -n "$__ssd_rest" ]; do
+        __ssd_n=$((__ssd_n + 1))
+        case $__ssd_rest in *' '*) __ssd_rest=${__ssd_rest#* } ;; *) __ssd_rest= ;; esac
+    done
+    shell.retvar "${1-}" "$__ssd_n"
+}

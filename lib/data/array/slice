@@ -42,14 +42,31 @@ __data_array_slice() {
     [ $# -eq 4 ] || return 2
     data.array.isarray "$1" || return 2
     data.array.isarray "$4" || return 2     # DST: made by data.array.global or data.array.local
-    local __arsl_n __arsl_s __arsl_l __arsl_i __arsl_src=$1 __arsl_dst=$4
+    local __arsl_n __arsl_s __arsl_l __arsl_i __arsl_j __arsl_dn __arsl_src=$1 __arsl_dst=$4
     eval "__arsl_n=\${${1}__a_n:-0}"
     __data_array_slice_range "$__arsl_n" "$2" "$3" __arsl_s __arsl_l || return 2
-    set --
-    __arsl_i=$__arsl_s
-    while [ "$__arsl_i" -lt $((__arsl_s + __arsl_l)) ]; do
-        eval "set -- \"\$@\" \"\$${__arsl_src}__a_$__arsl_i\""
-        __arsl_i=$((__arsl_i + 1))
+    if [ "$__arsl_src" = "$__arsl_dst" ]; then
+        __arsl_dn=$__arsl_n
+    else
+        eval "__arsl_dn=\${${__arsl_dst}__a_n:-0}"
+    fi
+    # One assignment per element, straight from SRC to DST: no argument list is built (set -- "$@" x
+    # copies the whole list each time, so a slice cost the square of its length under dash).  In place
+    # (DST is SRC) every element moves down, so a forward copy never overwrites one not yet read.
+    __arsl_j=0
+    if [ "$__arsl_src" != "$__arsl_dst" ] || [ "$__arsl_s" -ne 0 ]; then
+        __arsl_i=$__arsl_s
+        while [ "$__arsl_j" -lt "$__arsl_l" ]; do
+            eval "${__arsl_dst}__a_$__arsl_j=\$${__arsl_src}__a_$__arsl_i"
+            __arsl_i=$((__arsl_i + 1))
+            __arsl_j=$((__arsl_j + 1))
+        done
+    else
+        __arsl_j=$__arsl_l
+    fi
+    while [ "$__arsl_j" -lt "$__arsl_dn" ]; do     # DST's old elements past the new end
+        eval "unset ${__arsl_dst}__a_$__arsl_j"
+        __arsl_j=$((__arsl_j + 1))
     done
-    data.array.fill "$__arsl_dst" "$@"
+    eval "${__arsl_dst}__a_n=$__arsl_l"
 }

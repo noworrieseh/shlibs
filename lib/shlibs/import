@@ -4,7 +4,89 @@
 
 #shlibs.import str.startswith
 
+# Plugins around the library's calls (lib/shlibs/plugin, lib/shlibs/DESIGN.md, "Plugins").  The loader
+# sources this file before the library exists, so everything here depends on nothing but the shell and
+# on two variables the plugin functions keep: __shlibs_plugin_before and __shlibs_plugin_after, the
+# handler functions of the enabled plugins in the order they run before and after a call (empty: no
+# plugin, and no alias is wrapped).
+
+# __shlibs_api_wrap NAME TARGET   does the alias NAME for TARGET (a function and the arguments filled in
+# for it) go through __shlibs_api_call?  Status 0 when it does: a plugin is enabled, NAME is not one of
+# the loader's own names (shlibs.*, log.*: the plugins run on them) and TARGET starts with a library
+# function (__lib_name; not a command such as the `exec ...` some modules set SHLIBS_ALIAS to).
+__shlibs_api_wrap() {
+    [ -n "${__shlibs_plugin_before-}" ] || return 1
+    case $1 in
+        ''|shlibs.*|log.*) return 1 ;;
+    esac
+    case ${2%% *} in
+        __?*) ;;
+        *) return 1 ;;
+    esac
+    case ${2%% *} in
+        *[!A-Za-z0-9_]*) return 1 ;;
+    esac
+    return 0
+}
+
+# __shlibs_api_call FUNCTION [ARG...]   run FUNCTION with the arguments, the plugins around it.
+# A wrapped name is the alias `str.upper='__shlibs_api_call __str_upper'` (made by shlibs.import when a
+# plugin is enabled), so a call `str.upper abc r` is `__shlibs_api_call __str_upper abc r`.  Each plugin's
+# handler is called as
+#     HANDLER before FUNCTION [ARG...]            in the order the plugins were created
+#     HANDLER after FUNCTION STATUS [ARG...]      in the reverse order
+# its status is ignored, and FUNCTION's status is this function's.  A call a handler makes goes straight
+# through (__shlibs_api_busy): a plugin that used a wrapped module would call itself.  Locals are
+# prefixed: FUNCTION may store a result in a variable of the caller's whose name is its own to choose.
+__shlibs_api_call() {
+    if [ -n "${__shlibs_api_busy-}" ]; then "$@"; return; fi
+    local __sac_fn=$1 __sac_rest __sac_h __sac_rc
+    shift
+    __shlibs_api_busy=1
+    __sac_rest=${__shlibs_plugin_before-}
+    while [ -n "$__sac_rest" ]; do
+        __sac_h=${__sac_rest%% *}
+        case $__sac_rest in *' '*) __sac_rest=${__sac_rest#* } ;; *) __sac_rest= ;; esac
+        "$__sac_h" before "$__sac_fn" "$@" || :
+    done
+    __shlibs_api_busy=
+    "$__sac_fn" "$@"
+    __sac_rc=$?
+    __shlibs_api_busy=1
+    __sac_rest=${__shlibs_plugin_after-}
+    while [ -n "$__sac_rest" ]; do
+        __sac_h=${__sac_rest%% *}
+        case $__sac_rest in *' '*) __sac_rest=${__sac_rest#* } ;; *) __sac_rest= ;; esac
+        "$__sac_h" after "$__sac_fn" "$__sac_rc" "$@" || :
+    done
+    __shlibs_api_busy=
+    return "$__sac_rc"
+}
+
+# The stack emulation (lib/shlibs/stack) keeps a frame for the loader's own functions (__shlibs_import,
+# __shlibs_import_register) and for a file it is sourcing, "-": so a log line is named for what wrote it, as
+# bash's FUNCNAME names it, not for the function that happened to import the module.  Both do nothing unless
+# the emulation is on: the callers test __shlibs_stack_on themselves, so with it off a call costs one test,
+# not a function call (about 15 us a pair).  A pop takes the top frame only when it is NAME, so a pop whose
+# push did not happen (the emulation was enabled while the function ran) takes no other frame, and it
+# returns the status it was called with, so `cmd; __shlibs_frame_pop X; return` returns cmd's.
+__shlibs_frame_push() {
+    [ -z "${__shlibs_stack_on-}" ] || __shlibs_stack=${__shlibs_stack:+$__shlibs_stack }$1
+}
+
+__shlibs_frame_pop() {
+    local __sfp_rc=$?
+    if [ -n "${__shlibs_stack_on-}" ]; then
+        case ${__shlibs_stack-} in
+            "$1") __shlibs_stack= ;;
+            *" $1") __shlibs_stack=${__shlibs_stack% "$1"} ;;
+        esac
+    fi
+    return "$__sfp_rc"
+}
+
 __shlibs_import_register() {
+    [ -z "${__shlibs_stack_on-}" ] || __shlibs_frame_push __shlibs_import_register
     log.debug "Arg $*"
     local FILE=$1
     local LIBN=$2
@@ -34,11 +116,15 @@ __shlibs_import_register() {
     # `return 1`, and under set -e a failing `.` on its own line would end the script there
     # (every script with set -e stopped at its first import in bash 3.2).  Read with shlibs.source, `.`
     # except in ksh93 (lib/shlibs/source.ksh)
+    [ -z "${__shlibs_stack_on-}" ] || __shlibs_frame_push -
     if ! __shlibs_source "${FILE}"; then
         #echo "LOAD FAILED $LIBN"
+        [ -z "${__shlibs_stack_on-}" ] || __shlibs_frame_pop -
+        [ -z "${__shlibs_stack_on-}" ] || __shlibs_frame_pop __shlibs_import_register
         SHLIBS_MODULE=$__sir_mod SHLIBS_MODULE_FILE=$__sir_file __shlibs_load_stem=$__sir_stem
         return 1
     fi
+    [ -z "${__shlibs_stack_on-}" ] || __shlibs_frame_pop -
     SHLIBS_MODULE=$__sir_mod SHLIBS_MODULE_FILE=$__sir_file __shlibs_load_stem=$__sir_stem
     if [ -n "$SHLIBS_ALIAS" ]; then
         FN="$SHLIBS_ALIAS"
@@ -49,10 +135,19 @@ __shlibs_import_register() {
         unset SHLIBS_ALIAS
     fi
 
+    # a plugin is enabled and FN is a library function: the alias runs it through the plugins
+    if __shlibs_api_wrap "${LIBN}" "${FN}"; then
+        log.debug "CREATE ${LIBN}=__shlibs_api_call ${FN}"
+        [ -z "${__shlibs_stack_on-}" ] || __shlibs_frame_pop __shlibs_import_register
+        alias "${LIBN}"="__shlibs_api_call ${FN}"
+        return
+    fi
+
     log.debug "CREATE ${LIBN}=${FN}"
 
     #if [[ "$FN" != "__"* ]]; then
     #    log.debug "Make ALIAS ${LIBN}=${FN}"
+        [ -z "${__shlibs_stack_on-}" ] || __shlibs_frame_pop __shlibs_import_register
         alias "${LIBN}"="${FN}"
         return
     #fi
@@ -64,6 +159,7 @@ __shlibs_import_register() {
 }
 
 __shlibs_import() {
+    [ -z "${__shlibs_stack_on-}" ] || __shlibs_frame_push __shlibs_import
     log.debug "Arg $*"
     local __sib_pre __sib_post __sib_chars __sib_rest __sib_mod __sib_file __sib_stem __sib_al
 	while [ $# -gt 0 ]; do
@@ -143,7 +239,9 @@ __shlibs_import() {
 			    __sib_mod=${SHLIBS_MODULE-} __sib_file=${SHLIBS_MODULE_FILE-} __sib_stem=${__shlibs_load_stem-}
 			    __shlibs_store_name "$LIBPATH"
 			    SHLIBS_MODULE=$LIB SHLIBS_MODULE_FILE=$__shlibs_store_p/__init__ __shlibs_load_stem=
+			    [ -z "${__shlibs_stack_on-}" ] || __shlibs_frame_push -
 			    __shlibs_source "${LIBPATH}/__init__"
+			    [ -z "${__shlibs_stack_on-}" ] || __shlibs_frame_pop -
 			    SHLIBS_MODULE=$__sib_mod SHLIBS_MODULE_FILE=$__sib_file __shlibs_load_stem=$__sib_stem
 			else
 			    log.debug "Missing __init__: ${LIBPATH}"
@@ -180,4 +278,5 @@ __shlibs_import() {
 
 	done
 
+    [ -z "${__shlibs_stack_on-}" ] || __shlibs_frame_pop __shlibs_import
 }

@@ -144,7 +144,9 @@ with `${x%% *}`, not word splitting, which zsh does not do.
 **Rules need the caller's name**, which only the bash, zsh and ksh files can get: bash and zsh read the
 call stack, and ksh93, which has none, has the caller name itself (see 'How a call decides'). Under the
 `dash` target (dash and bash in POSIX mode; `SHLIBS_SHELL_INT=dash`) each logger applies only its default,
-and lines have no caller.
+and lines have no caller, unless the emulated stack is on (`shlibs.stack.enable`, lib/shlibs/DESIGN.md, "The
+emulated stack"): then `_common.dash` names the caller from it, and the rules apply to the wrapped library functions
+and to the files the loader sources, not to a function that has no frame.
 
 ### Why the functions change SHLIBS_LOG instead of keeping loggers of their own
 
@@ -199,6 +201,7 @@ the `local` in a function that runs a few times.
 | `error`, `warn`, `info`, `debug`, `trace` | all | step 1: the cache check and the `__log_max` `case`, then `__log_at LEVEL LABEL MESSAGE` |
 | `_common` | sh (and sourced by the others) | `__log_parse`, `__log_sync`, `__log_levelof`, `__log_lvl_find`, `__log_dispatch`, `__log_write`, `__log_decode`, `__log_find`, `__log_complain` (the configuration warnings), `__log_stamp` (through `time.stamp`), `__log_at` (finds the caller through `__log_caller`, and makes a library file's rule key from `SHLIBS_MODULE_FILE`), and defaults of `__log_caller` (none: dash) and `__log_lvl_for` (no cache). Parses once when sourced |
 | `_common.bash` | bash 3.2+ | sources `_common`, replaces `__log_caller` (`FUNCNAME`/`BASH_SOURCE`) and `__log_lvl_for` (cache through `${!var}` and `printf -v`) |
+| `_common.dash` | the dash target | sources `_common`, replaces `__log_caller` with one that reads the innermost frame of `__shlibs_stack` (the emulated stack) when `__shlibs_stack_on` is set, and fails (no caller) when it is not |
 | `_common.zsh` | zsh | the same with `funcstack`, `${(P)var}` and `typeset -g`; `noksharrays` because `shell.compat` code may call it with `ksh_arrays` on |
 | `_common.ksh` | ksh93 | the same with `__log_who` (the caller's name, see below) and a cache through `eval` |
 | `error.ksh`, `warn.ksh`, `info.ksh`, `debug.ksh`, `trace.ksh` | ksh93 | the default file, then `SHLIBS_ALIAS='__log_who=${.sh.fun-} __log_<level>'`: the alias that names the caller |

@@ -1,0 +1,15 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.profile._state
+
+# shlibs.profile.reset   forget every measurement (the calls running now still end correctly).  Status 0.
+__shlibs_profile_reset() {
+    local __shr_rest=${__shlibs_profile_fns-} __shr_f
+    while [ -n "$__shr_rest" ]; do
+        __shr_f=${__shr_rest%% *}
+        case $__shr_rest in *' '*) __shr_rest=${__shr_rest#* } ;; *) __shr_rest= ;; esac
+        eval "unset __shlibs_profile_${__shr_f}_calls __shlibs_profile_${__shr_f}_total __shlibs_profile_${__shr_f}_min __shlibs_profile_${__shr_f}_max"
+    done
+    __shlibs_profile_fns=
+    return 0
+}

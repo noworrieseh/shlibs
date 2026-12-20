@@ -1,0 +1,14 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# shlibs.profile: time library functions, with a plugin (lib/shlibs/plugin).  Not imported by
+# shlibs/__init__: a script that profiles imports it, enables it, and only then imports the modules to
+# measure.  See lib/shlibs/DESIGN.md, "Profiling".
+
+shlibs.import shlibs.plugin
+shlibs.import shlibs.profile._state
+shlibs.import shlibs.profile.enable
+shlibs.import shlibs.profile.disable
+shlibs.import shlibs.profile.reset
+shlibs.import shlibs.profile.get
+shlibs.import shlibs.profile.report

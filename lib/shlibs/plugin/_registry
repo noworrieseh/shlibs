@@ -1,0 +1,79 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+# shlibs.plugin._registry: what the plugin functions share (internals)
+#
+# State, all global because the wrapper (lib/shlibs/import) reads it on every call:
+#   __shlibs_plugin_names            the plugins' names, space-separated, in the order they were created
+#   __shlibs_plugin_NAME_handler     the function that runs for plugin NAME
+#   __shlibs_plugin_NAME_shells      the shells it runs in (SHLIBS_SHELL values, space-separated), empty: all
+#   __shlibs_plugin_NAME_enabled     1 or 0
+#   __shlibs_plugin_before           handlers of the enabled plugins that apply to this shell, in creation
+#   __shlibs_plugin_after            order and in the reverse order: what __shlibs_api_call walks.  Empty
+#                                    when there is none, and then shlibs.import wraps nothing
+#
+# __shlibs_plugin_has NAME           status 0 when the plugin exists
+# __shlibs_plugin_handler_ok FN      status 0 when FN is a plain name and a command that exists
+# __shlibs_plugin_shells_ok LIST     status 0 when LIST is empty or only words of letters and digits
+# __shlibs_plugin_applies NAME      status 0 when the plugin is enabled and runs in this shell
+# __shlibs_plugin_rebuild            make _before and _after from the plugins; run after every change
+
+shlibs.import is.varname shell.retvar
+
+__shlibs_plugin_names=${__shlibs_plugin_names-}
+__shlibs_plugin_before=${__shlibs_plugin_before-}
+__shlibs_plugin_after=${__shlibs_plugin_after-}
+
+__shlibs_plugin_has() {
+    case " ${__shlibs_plugin_names-} " in
+        *" $1 "*) return 0 ;;
+    esac
+    return 1
+}
+
+__shlibs_plugin_handler_ok() {
+    case $1 in
+        ''|*[!A-Za-z0-9_]*) return 1 ;;
+    esac
+    command -v "$1" >/dev/null 2>&1
+}
+
+__shlibs_plugin_shells_ok() {
+    case $1 in
+        *[!A-Za-z0-9' ']*) return 1 ;;
+    esac
+    return 0
+}
+
+# __shlibs_plugin_applies NAME: status 0 when the plugin is enabled and runs in this shell (its handler is in
+# the lists the wrapper walks), 1 when it does not exist, is disabled or is for another shell
+__shlibs_plugin_applies() {
+    local __spa_h
+    __shlibs_plugin_has "$1" || return 1
+    eval "__spa_h=\${__shlibs_plugin_${1}_handler-}"
+    case " ${__shlibs_plugin_before-} " in
+        *" $__spa_h "*) return 0 ;;
+    esac
+    return 1
+}
+
+__shlibs_plugin_rebuild() {
+    local __spr_rest=${__shlibs_plugin_names-} __spr_n __spr_h __spr_s __spr_e
+    __shlibs_plugin_before=
+    __shlibs_plugin_after=
+    while [ -n "$__spr_rest" ]; do
+        __spr_n=${__spr_rest%% *}
+        case $__spr_rest in *' '*) __spr_rest=${__spr_rest#* } ;; *) __spr_rest= ;; esac
+        eval "__spr_e=\${__shlibs_plugin_${__spr_n}_enabled-1} __spr_h=\${__shlibs_plugin_${__spr_n}_handler-} __spr_s=\${__shlibs_plugin_${__spr_n}_shells-}"
+        [ "$__spr_e" = 1 ] || continue
+        [ -n "$__spr_h" ] || continue
+        if [ -n "$__spr_s" ]; then
+            case " $__spr_s " in
+                *" ${SHLIBS_SHELL} "*) ;;
+                *) continue ;;
+            esac
+        fi
+        __shlibs_plugin_before=${__shlibs_plugin_before:+$__shlibs_plugin_before }$__spr_h
+        __shlibs_plugin_after=$__spr_h${__shlibs_plugin_after:+ $__shlibs_plugin_after}
+    done
+    return 0
+}

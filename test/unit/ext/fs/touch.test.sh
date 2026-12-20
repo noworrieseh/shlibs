@@ -38,20 +38,6 @@ test_status_2_and_no_process_for_no_argument() {
 
 # ---- performance ------------------------------------------------------------
 
-test_t_sets_the_mtime_in_utc() {
-    : > "$TEST_DIR/t"
-    ext.fs.touch -t 200001020304.05 "$TEST_DIR/t"; _rc=$?
-    assert_eq 0 "$_rc"
-    _m=$(TZ=UTC0 ls -l "$TEST_DIR/t")
-    case $_m in *"Jan  2  2000"*|*"Jan 2 2000"*) ;; *) fail "mtime: $_m" ;; esac
-}
-
-test_t_without_a_stamp_or_file_is_status_2() {
-    ext.fs.touch -t; _a=$?
-    ext.fs.touch -t 200001020304; _b=$?
-    assert_eq 2 "$_a"; assert_eq 2 "$_b"
-}
-
 test_perf() {
     assert_perf 12000 30 'ext.fs.touch "$TEST_DIR/pf"'
 }

@@ -1,0 +1,79 @@
+# gnustat (against a GNU stat): one case per line; see test/cmddiff.sh
+-c %a f1
+-c %A f1
+-c %f f1
+-c %F f1
+-c %s f1
+-c %b f1
+-c %B f1
+-c %o f1
+-c %u f1
+-c %U f1
+-c %g f1
+-c %G f1
+-c %h f1
+-c %i f1
+-c %d f1
+-c %n f1
+-c %N f1
+-c %X f1
+-c %Y f1
+-c %Z f1
+-c %W f1
+-c %x f1
+-c %y f1
+-c %z f1
+-c %w f1
+-c %t f1
+-c %T f1
+-c %D f1
+-c %C f1
+-c %e f1
+-c %m f1
+-c %l f1
+-c %% f1
+-c '%n:%s' f1
+-c '%10s|' f1
+-c '%-10s|' f1
+-c '%010s|' f1
+-c '%5n' f1
+-c '%.3s' f1
+-c %N lnk
+-L -c %N lnk
+-Lc %N lnk
+-c %N dangling
+-L -c %N dangling
+-c %F dd
+-c %F lnk
+-L -c %F lnk
+-c %s dd
+-c %n f1 f2
+-c %n nofile f1
+-c %n -- f1
+-c%n f1
+-c %n f1 -L
+-c
+-c %n
+--format=%n f1
+--format %n f1
+--dereference --format=%F lnk
+--printf='%n\n' f1
+--printf='%n\0' f1
+--printf='a\x41\101\e|\a|' f1
+--printf='%n %%\n' f1
+--printf '%s\t%n\n' f1
+--printf='\q' f1
+-t f1
+--terse f1
+-f f1
+--file-system f1
+f1
+f1 f2
+lnk
+dd
+-L lnk
+nofile
+--bogus f1
+-c '%Q' f1
+-c '%' f1
+-c '%s %' f1

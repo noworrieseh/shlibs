@@ -52,6 +52,7 @@ shlibs.import ext.tool.python3.mkdir
 shlibs.import ext.tool.python3.rmdir
 shlibs.import ext.tool.python3.chmod
 shlibs.import ext.tool.python3.touch
+shlibs.import ext.tool.python3.settimes
 shlibs.import ext.tool.python3.mkfifo
 shlibs.import ext.tool.python3.cat
 shlibs.import ext.tool.python3.readlink

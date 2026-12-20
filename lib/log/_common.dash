@@ -1,0 +1,22 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# lib/log/_common.dash: the caller's name under the dash target (dash, and bash in POSIX mode), from the
+# emulated stack (lib/shlibs/stack).  Everything else is the default's.
+shlibs.base
+
+# __log_caller   (see _common) the caller of __log_<level>.  dash has no call stack: with the emulation on
+# (shlibs.stack.enable, which keeps __shlibs_stack_on), the caller is the innermost frame of
+# __shlibs_stack, the library function whose wrapped call is running.  A file the loader is sourcing (its
+# frame, "-") and a script's top level (no frame) are outside a function: __log_cn is empty, and __log_at
+# names the file by SHLIBS_MODULE_FILE.  Status 1 with the emulation off: no caller, as in the default.
+# lib/log is not wrapped (log.* is never wrapped), and a function that is not a wrapped library function
+# has no frame: its log lines are named by the function that called it, or by nothing.
+__log_caller() {
+    [ -n "${__shlibs_stack_on-}" ] || return 1
+    __log_cn=${__shlibs_stack##* }
+    case $__log_cn in
+        -) __log_cn= ;;
+    esac
+    return 0
+}

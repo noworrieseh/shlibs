@@ -1,0 +1,15 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# shlibs.stack: an emulated function call stack, for the shells that have none (dash), as a plugin
+# (lib/shlibs/plugin).  lib/log reads it to name the caller under the dash target.  Not imported by
+# shlibs/__init__: a script enables it first, and only then imports the modules whose calls it tracks.
+# See lib/shlibs/DESIGN.md, "The emulated stack".
+
+shlibs.import shlibs.plugin
+shlibs.import shlibs.stack._state
+shlibs.import shlibs.stack.enable
+shlibs.import shlibs.stack.disable
+shlibs.import shlibs.stack.depth
+shlibs.import shlibs.stack.get
+shlibs.import shlibs.stack.list

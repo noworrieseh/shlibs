@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.plugin shlibs.profile._state
+
+# shlibs.profile.disable   stop timing: delete the plugin.  The numbers stay (shlibs.profile.get, .report);
+# aliases made while it was enabled stay wrapped, and go on running what plugins remain.
+# Status 0; 1 when it was not enabled.
+__shlibs_profile_disable() {
+    shlibs.plugin.delete profile
+}

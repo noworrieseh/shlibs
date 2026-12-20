@@ -1,0 +1,40 @@
+# md5sum: one case per line; see test/cmddiff.sh
+f1
+f1 f2
+empty
+bin
+nofile f1
+-b f1
+-t f1
+-b -t f1
+-t -b f1
+--binary f1
+--text f1
+--tag f1
+-z f1
+-- f1
+<f1
+<f1 -
+<f1 - f2
+dd
+-c sums
+-c sums_ok
+-c sums_mixed
+-c allbad
+-c tagged
+-c nofile
+-c --quiet sums
+-c --quiet sums_mixed
+-c --status sums
+-c --status sums_mixed
+-c --warn sums_mixed
+-c --strict sums_mixed
+-c --strict sums_ok
+-c --ignore-missing sums_mixed
+-cw sums_mixed
+-cq sums_mixed
+-c sums sums_ok
+<sums -c
+<sums -c -
+--check sums
+--bogus f1

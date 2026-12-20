@@ -1,0 +1,20 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is.varname shlibs.plugin._registry
+
+# shlibs.plugin.delete NAME   remove a plugin.  Aliases already wrapped stay wrapped, and then run the
+# remaining plugins, or none.  Status 0; 1 when there is no plugin NAME; 2 for a bad NAME or arguments.
+__shlibs_plugin_delete() {
+    local __spd_all __spd_pre __spd_post
+    [ $# -eq 1 ] || return 2
+    is.varname "$1" || return 2
+    __shlibs_plugin_has "$1" || return 1
+    __spd_all=" $__shlibs_plugin_names "
+    __spd_pre=${__spd_all%%" $1 "*}
+    __spd_post=${__spd_all#*" $1 "}
+    __spd_all="$__spd_pre $__spd_post"
+    __spd_all=${__spd_all# }
+    __shlibs_plugin_names=${__spd_all% }
+    eval "unset __shlibs_plugin_${1}_handler __shlibs_plugin_${1}_shells __shlibs_plugin_${1}_enabled"
+    __shlibs_plugin_rebuild
+}

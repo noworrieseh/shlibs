@@ -52,6 +52,7 @@ shlibs.import ext.tool.perl.mkdir
 shlibs.import ext.tool.perl.rmdir
 shlibs.import ext.tool.perl.chmod
 shlibs.import ext.tool.perl.touch
+shlibs.import ext.tool.perl.settimes
 shlibs.import ext.tool.perl.mkfifo
 shlibs.import ext.tool.perl.cat
 shlibs.import ext.tool.perl.readlink

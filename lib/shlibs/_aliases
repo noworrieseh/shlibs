@@ -75,7 +75,12 @@ __shlibs_aliases_one() {
     fi
     alias "$1" >/dev/null 2>&1 && return 0
     [ "$2" = - ] || shlibs.import "$2"
-    alias "$1=$3"
+    # a bundle has no loader import (and no plugins): the variable is empty there, and __shlibs_api_wrap is not asked
+    if [ -n "${__shlibs_plugin_before-}" ] && __shlibs_api_wrap "$1" "$3"; then
+        alias "$1=__shlibs_api_call $3"
+    else
+        alias "$1=$3"
+    fi
 }
 
 __shlibs_aliases_rows() {

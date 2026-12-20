@@ -1,0 +1,74 @@
+# bsdstat (against the BSD stat): one case per line; see test/cmddiff.sh
+-f %z f1
+-f %N f1
+-f %N lnk
+-L -f %N lnk
+-f %N dangling
+-f %Y lnk
+-f %Sp f1
+-f %Sp dd
+-f %Su f1
+-f %Sg f1
+-f %u f1
+-f %g f1
+-f %Sm f1
+-f %Sa f1
+-f %Sc f1
+-f %SB f1
+-f %m f1
+-f %a f1
+-f %c f1
+-f %B f1
+-f %Fm f1
+-f %d f1
+-f %i f1
+-f %l f1
+-f %r f1
+-f %k f1
+-f %b f1
+-f %HT f1
+-f %HT dd
+-f %HT lnk
+-f %Hp f1
+-f %Lp f1
+-f %Mp f1
+-f %T f1
+-f %T dd
+-f %T lnk
+-f %% f1
+-f '%N %z' f1
+-f '%-8N|' f1
+-f '%8z|' f1
+-f '%08z|' f1
+-t %Y-%m-%d -f %Sm f1
+-t '%Y-%m-%d %H:%M:%S' -f %Sm f1
+-t %s -f %Sm f1
+-f %Sm -t %Y f1
+-n -f %N f1
+-n -f %z f1
+-q nofile
+-q -f %z nofile
+-f %z nofile
+-f %z f1 f2
+-f %z nofile f1
+-f %z -- f1
+-f%z f1
+-f
+-f %z
+-s f1
+-s lnk
+-r f1
+-l f1
+-x f1
+-x lnk
+-x dd
+-L f1
+-L lnk
+-L -s lnk
+f1
+f1 f2
+lnk
+dd
+nofile
+-z f1
+--bogus f1

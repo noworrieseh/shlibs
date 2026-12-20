@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import shlibs.plugin shlibs.profile._state
+
+# shlibs.profile.enable [NAME...]   start timing library functions: create the plugin "profile" (or enable
+# it again).  NAME... are the functions to measure, as their public names (str.upper, time.sleep) or as
+# functions (__str_upper); with none, every function that is wrapped.  Calling it again replaces the list;
+# what was measured before is kept (shlibs.profile.reset clears it).
+# Only modules imported after this are measured (lib/shlibs/DESIGN.md, "Plugins"): enable first, import
+# next.  Status 0; 2 for a name that is not one.
+__shlibs_profile_enable() {
+    local __spe_only= __spe_n __spe_f
+    for __spe_n in "$@"; do
+        __shlibs_profile_fn "$__spe_n" __spe_f || return 2
+        __spe_only=${__spe_only:+$__spe_only }$__spe_f
+    done
+    __shlibs_profile_only=$__spe_only
+    if shlibs.plugin.read profile enabled __spe_f; then
+        shlibs.plugin.update profile enabled 1
+    else
+        shlibs.plugin.create profile __shlibs_profile_handler
+    fi
+}

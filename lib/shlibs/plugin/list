@@ -1,0 +1,11 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is.varname shell.retvar shlibs.plugin._registry
+
+# shlibs.plugin.list [OUTVAR]   the plugins' names, space-separated in the order they were created, stored
+# in OUTVAR or printed.  Status 0 (the text is empty when there is none); 2 for a bad OUTVAR.
+__shlibs_plugin_list() {
+    [ $# -le 1 ] || return 2
+    [ -z "${1-}" ] || is.varname "$1" || return 2
+    shell.retvar "${1-}" "${__shlibs_plugin_names-}"
+}

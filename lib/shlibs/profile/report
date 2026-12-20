@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is.varname shell.retvar shlibs.profile._state
+
+# shlibs.profile.report [OUTVAR]   every measured function, one line each in the order of its first call, in
+# OUTVAR or printed, after a header line:
+#     FUNCTION CALLS TOTAL_US MIN_US MAX_US AVG_US
+# (FUNCTION is the function, __str_upper, not the public name).  Status 0; 2 for a bad OUTVAR.
+__shlibs_profile_report() {
+    local __spp_rest=${__shlibs_profile_fns-} __spp_f __spp_c __spp_t __spp_mn __spp_mx __spp_out __spp_nl
+    [ $# -le 1 ] || return 2
+    [ -z "${1-}" ] || is.varname "$1" || return 2
+    __spp_nl='
+'
+    __spp_out='FUNCTION CALLS TOTAL_US MIN_US MAX_US AVG_US'
+    while [ -n "$__spp_rest" ]; do
+        __spp_f=${__spp_rest%% *}
+        case $__spp_rest in *' '*) __spp_rest=${__spp_rest#* } ;; *) __spp_rest= ;; esac
+        eval "__spp_c=\$__shlibs_profile_${__spp_f}_calls __spp_t=\$__shlibs_profile_${__spp_f}_total __spp_mn=\$__shlibs_profile_${__spp_f}_min __spp_mx=\$__shlibs_profile_${__spp_f}_max"
+        __spp_out=$__spp_out$__spp_nl$__spp_f' '$__spp_c' '$__spp_t' '$__spp_mn' '$__spp_mx' '$((__spp_t / __spp_c))
+    done
+    shell.retvar "${1-}" "$__spp_out"
+}

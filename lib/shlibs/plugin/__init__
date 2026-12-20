@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+# shlibs.plugin: plugins that run before and after every call of a library function (the CRUD functions;
+# the wrapper itself, __shlibs_api_call, is in lib/shlibs/import).  See lib/shlibs/DESIGN.md, "Plugins".
+
+shlibs.import shlibs.plugin._registry
+shlibs.import shlibs.plugin.create
+shlibs.import shlibs.plugin.read
+shlibs.import shlibs.plugin.update
+shlibs.import shlibs.plugin.delete
+shlibs.import shlibs.plugin.list

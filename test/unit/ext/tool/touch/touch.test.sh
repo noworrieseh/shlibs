@@ -2,16 +2,18 @@
 # SPDX-License-Identifier: MIT
 # import: ext.tool.touch.touch
 
-test_creates_and_with_t_sets_the_time_in_utc() {
+test_creates_a_missing_file_and_updates_an_existing_one() {
     ext.tool.touch.touch "$TEST_DIR/a"; _a=$?
-    ext.tool.touch.touch -t 200001010000 "$TEST_DIR/b"; _b=$?
-    assert_eq 00 "$_a$_b"
-    [ -e "$TEST_DIR/a" ] && [ -e "$TEST_DIR/b" ] || fail "not created"
+    assert_eq 0 "$_a"
+    [ -e "$TEST_DIR/a" ] || fail "not created"
+    command touch -t 200001010000 "$TEST_DIR/a"
+    ext.tool.touch.touch "$TEST_DIR/a"; _b=$?
+    assert_eq 0 "$_b"
     case $(uname) in
-        Darwin) _m=$(stat -f %m "$TEST_DIR/b") ;;
-        *) _m=$(stat -c %Y "$TEST_DIR/b") ;;
+        Darwin) _m=$(stat -f %m "$TEST_DIR/a") ;;
+        *) _m=$(stat -c %Y "$TEST_DIR/a") ;;
     esac
-    assert_eq 946684800 "$_m"
+    [ "$_m" -gt 946684800 ] || fail "mtime not updated"
 }
 
 test_no_touch_is_1() {
@@ -23,8 +25,7 @@ test_no_touch_is_1() {
 
 test_status_2_for_no_file() {
     ext.tool.touch.touch; _a=$?
-    ext.tool.touch.touch -t 200001010000; _b=$?
-    assert_eq 22 "$_a$_b"
+    assert_eq 2 "$_a"
 }
 
 test_perf() {

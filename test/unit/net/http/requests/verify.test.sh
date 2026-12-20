@@ -7,9 +7,8 @@
 teardown() { net.http.requests.close S 2>/dev/null; rq_stop; }
 g() { data.map.get r "$1" v; }
 body() { net.http.requests.text r v; v=${v%"$RQ_NL"}; }
-# the shell TLS engine's checks take seconds in shell code: bash and zsh only
+# the shell TLS engine checks take seconds in shell code; they run in every shell
 need_tls() {
-    case $TEST_SHELL in bash|zsh) ;; *) skip_on "$TEST_SHELL" "the shell TLS engine's checks are slow here"; return 0 ;; esac
     have_openssl && net_have_python && net.tls.available && rq_https_server && return 1
     skip_on "$TEST_SHELL" "openssl, python3 and the shell TLS engine are needed"; return 0
 }

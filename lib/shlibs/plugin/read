@@ -1,0 +1,16 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is.varname shell.retvar shlibs.plugin._registry
+
+# shlibs.plugin.read NAME FIELD [OUTVAR]   a plugin's FIELD (handler, shells or enabled), stored in
+# OUTVAR or printed.  Status 1 when there is no plugin NAME; 2 for a bad NAME, FIELD or OUTVAR.
+__shlibs_plugin_read() {
+    local __sprd_v
+    [ $# -ge 2 ] && [ $# -le 3 ] || return 2
+    is.varname "$1" || return 2
+    case $2 in handler|shells|enabled) ;; *) return 2 ;; esac
+    [ -z "${3-}" ] || is.varname "$3" || return 2
+    __shlibs_plugin_has "$1" || return 1
+    eval "__sprd_v=\${__shlibs_plugin_${1}_$2-}"
+    shell.retvar "${3-}" "$__sprd_v"
+}

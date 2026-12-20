@@ -11,16 +11,22 @@ shlibs.import data.array.append
 __data_array_concat() {
     [ $# -ge 2 ] || return 2
     data.array.isarray "$1" || return 2
-    local __adc_dst=$1 __adc_src __adc_n __adc_i __adc_v
+    local __adc_dst=$1 __adc_src __adc_n __adc_dn __adc_i
     shift
     for __adc_src in "$@"; do
         data.array.isarray "$__adc_src" || return 2
-        data.array.length "$__adc_src" __adc_n || return 2
+    done
+    # One assignment per element, with no call to get or append (each costs a function call and, under
+    # dash, grows with the number of variables).  NAME's length is read again for every source, so NAME
+    # may also be one of them.
+    for __adc_src in "$@"; do
+        eval "__adc_n=\${${__adc_src}__a_n:-0}"
+        eval "__adc_dn=\${${__adc_dst}__a_n:-0}"
         __adc_i=0
         while [ "$__adc_i" -lt "$__adc_n" ]; do
-            data.array.get "$__adc_src" "$__adc_i" __adc_v || return 2
-            data.array.append "$__adc_dst" "$__adc_v" || return 2
+            eval "${__adc_dst}__a_$((__adc_dn + __adc_i))=\$${__adc_src}__a_$__adc_i"
             __adc_i=$((__adc_i + 1))
         done
+        eval "${__adc_dst}__a_n=$((__adc_dn + __adc_n))"
     done
 }

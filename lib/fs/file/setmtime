@@ -1,25 +1,21 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import data.array.local
+shlibs.import ext.fs.settimes
 
-shlibs.import time.partsutc data.array.get shlibs.printf ext.fs.touch
-
-# fs.file.setmtime FILE EPOCH   set FILE's modification (and access) time to EPOCH seconds, as wget does
-# with a download's Last-Modified time.  Status 0; 1 when FILE does not exist or touch fails; 2 for a
-# bad EPOCH.  Shell code cannot set a file's times: this runs touch -t (POSIX) once, with TZ=UTC0 so
-# the parts it is given are UTC.
+# fs.file.setmtime FILE EPOCH   set FILE's modification and access times to EPOCH seconds, as wget does with a
+# download's Last-Modified time.  EPOCH is whole seconds (a minus sign is fine).  Status 0; 1 when FILE does not
+# exist or its times could not be set; 2 for a bad EPOCH.  Shell code cannot set a file's times: this asks
+# ext.fs.settimes, which starts one process.
 __fs_file_setmtime() {
-    data.array.local __fs_file_smt_p
     [ $# -eq 2 ] || return 2
+    case $2 in
+        ''|-|*[!0123456789-]*|?*-*) return 2 ;;
+    esac
     [ -e "$1" ] || return 1
-    time.partsutc "$2" __fs_file_smt_p || return 2
-    data.array.get __fs_file_smt_p 0 __fs_file_smt_y
-    data.array.get __fs_file_smt_p 1 __fs_file_smt_mo
-    data.array.get __fs_file_smt_p 2 __fs_file_smt_d
-    data.array.get __fs_file_smt_p 3 __fs_file_smt_h
-    data.array.get __fs_file_smt_p 4 __fs_file_smt_mi
-    data.array.get __fs_file_smt_p 5 __fs_file_smt_s
-    shlibs.printf __fs_file_smt_t '%04d%02d%02d%02d%02d.%02d' "$__fs_file_smt_y" "$__fs_file_smt_mo" "$__fs_file_smt_d" \
-        "$__fs_file_smt_h" "$__fs_file_smt_mi" "$__fs_file_smt_s"
-    ext.fs.touch -t "$__fs_file_smt_t" "$1" 2>/dev/null || return 1
+    ext.fs.settimes "$2" "$2" "$1" 2>/dev/null
+    case $? in
+        0) return 0 ;;
+        2) return 2 ;;
+    esac
+    return 1
 }

@@ -160,6 +160,13 @@ shlibs.import array path str.trim     # a whole library, or one module
   alias, and importing a prefix (`m.i32`) makes the names under it. `shlibs.aliases LIB [PREFIX]` in an
   `__init__` makes the library's share. `shlibs export` bundles the table and what the rows need.
   Details: lib/shlibs/DESIGN.md, "Names from a table".
+- Plugins (`shlibs.plugin.create NAME HANDLER [SHELLS]`, and `.read`, `.update`, `.delete`, `.list`) run a handler before
+  and after library calls. While one is enabled, `shlibs.import` makes the alias `str.upper` as
+  `__shlibs_api_call __str_upper` (lib/shlibs/import) instead of `__str_upper`; create plugins before the imports they
+  should see. Details: lib/shlibs/DESIGN.md, "Plugins".
+- dash has no call stack: `shlibs.stack.enable` (before the imports) keeps one as a plugin, and `lib/log` names its
+  caller from it (`lib/log/_common.dash`). Only wrapped library functions, the loader's functions and the files it
+  sources have a frame. `shlibs.profile.enable` times library functions the same way (lib/shlibs/DESIGN.md).
 - **Imports go at the top of a script.** Public names are aliases, and an alias only
   exists for code parsed after the import. A library that calls another module's
   alias inside a function must import that module first (this was the cause of the

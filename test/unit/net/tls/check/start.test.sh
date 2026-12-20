@@ -9,9 +9,8 @@
 . "$TEST_ROOT/test/unit/net/tls/_helpers.sh"
 
 teardown() { net.tls.close; servers_stop; }
-# a full check takes seconds in shell code: bash and zsh only
+# a full check takes seconds in shell code; it runs in every shell
 need() {
-    case $TEST_SHELL in bash|zsh) ;; *) skip_on "$TEST_SHELL" "slow here"; return 0 ;; esac
     ka_ready && return 1; skip_on "$TEST_SHELL" "openssl and python3 are needed"; return 0
 }
 

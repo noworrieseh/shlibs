@@ -464,8 +464,11 @@ dash has no `FUNCNAME` and no call stack, so the portable default of `lib/log` (
 do not take effect in dash: only the global level does. Skipped under `dash`: `log._common
 test_rules_per_logger`, `log.debug test_caller_name`, `test_function_rule_beats_library_rule`,
 `test_library_rule`, `test_library_rule_covers_its_init` and `test_rule_can_silence_and_order_does_not_matter`.
-Emulating a stack (each public function pushing its name)
-would cost every call; not decided whether to do that or to document that rules are global in dash.
+Emulating a stack (each public function pushing its name) costs every call, so it is a plugin you turn on:
+`shlibs.stack.enable` (lib/shlibs/DESIGN.md, "The emulated stack") before the imports, and `lib/log` then names the
+caller in dash too, for wrapped library functions and the files the loader sources; a function a script defines has
+no frame. Off, the above holds. The skips below stay: they run with it off (test/unit/log/stack.test.sh runs the
+same rules with it on).
 
 ### `data.array.local` and `data.map.local` are global in dash
 

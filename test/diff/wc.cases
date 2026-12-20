@@ -1,0 +1,36 @@
+# wc: one case per line; see test/cmddiff.sh
+f1
+ws
+f1 f2
+nonl
+empty
+bin
+-l f1
+-l ws
+-w f1
+-w ws
+-c f1
+-c ws
+-c bin
+-m f1
+-m bin
+-L f1
+-L ws
+-lw ws
+-wl ws
+-lc ws
+-clw ws
+-lwc f1 f2
+-l f1 f2
+-l nofile f1
+-l f1 -w
+-l -- f1
+-l dd
+<f1
+<f1 -l
+<f1 -l -
+<ws -w
+--lines f1
+--words f1
+--bytes f1
+--chars f1

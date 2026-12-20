@@ -1,0 +1,41 @@
+# mktemp: one case per line; see test/cmddiff.sh
+# names are random: the normaliser keeps the length of the random part and hides the characters
+#norm s/\.[A-Za-z0-9]{10}/.R10/g; s/\.[A-Za-z0-9]{8}/.R8/g; s/\.[A-Za-z0-9]{6}/.R6/g; s/\.[A-Za-z0-9]{4}/.R4/g
+-u
+-u -t foo
+foo.XXXXXX
+foo.XXXXXXXX
+foo.XXXX
+-u foo.XXXXXX
+-d foo.XXXXXX
+-q foo.XXXXXX
+-q /nonexistdir/x.XXXXXX
+/nonexistdir/x.XXXXXX
+foo
+foo.XXXXXX bar.XXXXXX
+-p . bar.XXXXXX
+-p dd bar.XXXXXX
+-p dd
+-p nonexist bar.XXXXXX
+-dp dd
+-dp dd bar.XXXXXX
+-d -p dd bar.XXXXXX
+-t
+-t foo
+-d -t foo
+-u -d foo.XXXXXX
+-- foo.XXXXXX
+dd/foo.XXXXXX
+./foo.XXXXXX
+f1.XXXXXX
+-x
+-p
+#gnu
+--suffix=.x foo.XXXXXX
+--suffix=.x -u foo.XXXXXX
+--tmpdir=dd foo.XXXXXX
+--tmpdir foo.XXXXXX
+-t --suffix=.x foo.XXXXXX
+--directory foo.XXXXXX
+--dry-run foo.XXXXXX
+--quiet /nonexistdir/x.XXXXXX

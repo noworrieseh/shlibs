@@ -1,0 +1,17 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+shlibs.import is.varname shell.retvar shlibs.stack._state
+
+# shlibs.stack.list [OUTVAR]   the frames, space-separated, the innermost first (a backtrace), in OUTVAR or
+# printed; empty when the stack is empty, or off.  Status 0; 2 for a bad OUTVAR.
+__shlibs_stack_list() {
+    local __ssl_rest=${__shlibs_stack-} __ssl_f __ssl_out=
+    [ $# -le 1 ] || return 2
+    [ -z "${1-}" ] || is.varname "$1" || return 2
+    while [ -n "$__ssl_rest" ]; do
+        __ssl_f=${__ssl_rest%% *}
+        case $__ssl_rest in *' '*) __ssl_rest=${__ssl_rest#* } ;; *) __ssl_rest= ;; esac
+        __ssl_out=$__ssl_f${__ssl_out:+ $__ssl_out}
+    done
+    shell.retvar "${1-}" "$__ssl_out"
+}
