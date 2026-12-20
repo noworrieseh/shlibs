@@ -463,8 +463,8 @@ dash has no `FUNCNAME` and no call stack, so the portable default of `lib/log` (
 `shlibs.log` cannot name the caller, and the `SHLIBS_LOG` rules that apply to one function or one library (`lib=level`, `function=level`)
 do not take effect in dash: only the global level does. Skipped under `dash`: `log._common
 test_rules_per_logger`, `log.debug test_caller_name`, `test_function_rule_beats_library_rule`,
-`test_library_rule`, `test_library_rule_covers_its_init`, `test_rule_can_silence_and_order_does_not_matter`,
-and `shlibs.log test_names_the_real_caller`. Emulating a stack (each public function pushing its name)
+`test_library_rule`, `test_library_rule_covers_its_init` and `test_rule_can_silence_and_order_does_not_matter`.
+Emulating a stack (each public function pushing its name)
 would cost every call; not decided whether to do that or to document that rules are global in dash.
 
 ### `data.array.local` and `data.map.local` are global in dash

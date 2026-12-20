@@ -18,8 +18,7 @@ shlibs.base
 # other top-level code: __log_cf stays empty.
 # The prefix assignment of the alias outlives the call in ksh93, so __log_who is unset once it is read: a
 # call that did not come through the alias (a direct __log_debug) never names a stale caller once a line
-# has been written.  The deprecated shlibs.log (lib/deprecated/shlibs/log.ksh) hands its caller's name on
-# the same way.
+# has been written.
 __log_caller() {
     __log_cn=${__log_who-}
     unset __log_who

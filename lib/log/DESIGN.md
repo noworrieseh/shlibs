@@ -229,8 +229,6 @@ name the last caller. Details:
 - Aliases are read when code is parsed: a script's function defined above its `shlibs.import log` calls
   `__log_debug` with no name of its own (the loader's functions are read again when `log.debug` is imported,
   and name themselves as in bash).
-- The deprecated `shlibs.log` has a `log.ksh` of its own with the same alias; its wrapper hands the name to
-  `__log_debug`, so the line names the code that called `shlibs.log`.
 
 The cache variables (`__log_src`, `__log_gen`, `__log_cnt`, `__log_max`,
 `__log_name<I>`, `__log_tgt<I>`, `__log_raw<I>`, `__log_def<I>`, `__log_rul<I>`, `__log_ent<I>`,
@@ -256,10 +254,10 @@ first parse), and each type imports `register`, which keeps the registry and imp
 them needs another core module, which is what lets `log.debug` be imported before them.
 
 `lib/shlibs/log` is deprecated: `__shlibs_log() { log.debug "$@"; }` lives in
-`lib/deprecated/shlibs/log` and is made only by an explicit `shlibs.import shlibs.log`. That wrapper
-is one frame deeper than a direct `log.debug`, so `__log_caller` skips a `__shlibs_log` frame and names
-the code that called the old name. Direct calls name their own caller. The deprecated wrapper costs
-one function call on the silent path; nothing in the library uses it.
+`lib/deprecated/shlibs/log` and is made only by an explicit `shlibs.import shlibs.log`. Its lines
+name `__shlibs_log`, the wrapper, as the caller, not the code that called `shlibs.log`: nothing in the
+library uses it, and `__log_caller` makes no exception for it. The wrapper costs one function call on the
+silent path.
 
 ## Performance
 

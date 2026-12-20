@@ -24,16 +24,6 @@ test_perf() {
     assert_perf 50 1000 'shlibs.log hello' 'debug off'
 }
 
-# the line names the function that called shlibs.log, not shlibs.log's own function
-__t_shlibs_log_caller() { shlibs.log "named"; }
-test_names_the_real_caller() {
-    skip_on dash "the portable default does not name the caller (dash has no call stack)" && return 0
-    SHLIBS_DEBUG=1
-    run '__t_shlibs_log_caller'
-    assert_contains "$ERR" "DEBUG __t_shlibs_log_caller: named"
-    SHLIBS_DEBUG=0
-}
-
 test_keeps_the_callers_status() {
     SHLIBS_DEBUG=0
     assert_rc 3 '(exit 3); shlibs.log x'

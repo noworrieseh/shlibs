@@ -4,8 +4,8 @@
 # Deprecated: use log.debug directly.
 #
 # shlibs.log MESSAGE...   a debug message; forwards to log.debug.  Silent unless SHLIBS_LOG enables
-# debug for the caller (or SHLIBS_DEBUG is set and not 0).  The caller's name in the line is the
-# function that called shlibs.log: log.debug skips this wrapper.
+# debug for the caller (or SHLIBS_DEBUG is set and not 0).  The caller's name in the line is
+# __shlibs_log, this wrapper, not the code that called shlibs.log.
 
 shlibs.import log.debug
 

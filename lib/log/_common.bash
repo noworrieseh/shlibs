@@ -8,14 +8,10 @@ shlibs.base
 # __log_caller   (see _common) the caller of __log_<level>.  Called as caller -> __log_<level> -> __log_at ->
 # __log_caller, so the caller is FUNCNAME[3].  Code outside a function (a library's __init__, a script's
 # top level) shows as "source" or "main": it has no name, and __log_cf is the file BASH_SOURCE reports.
-# The deprecated shlibs.log is a function that calls log.debug: its frame is skipped, so the caller
-# named is the code that called shlibs.log, not the wrapper.
 __log_caller() {
-    local __log_d=3
-    [ "${FUNCNAME[3]-}" != __shlibs_log ] || __log_d=4
-    __log_cn=${FUNCNAME[$__log_d]-}
+    __log_cn=${FUNCNAME[3]-}
     case $__log_cn in source|main) __log_cn= ;; esac
-    [ -n "$__log_cn" ] || __log_cf=${BASH_SOURCE[$__log_d]-}
+    [ -n "$__log_cn" ] || __log_cf=${BASH_SOURCE[3]-}
     return 0
 }
 

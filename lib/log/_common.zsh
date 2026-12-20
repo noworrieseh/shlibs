@@ -8,13 +8,10 @@ shlibs.base
 # __log_caller   (see _common) the caller of __log_<level>.  Called as caller -> __log_<level> -> __log_at ->
 # __log_caller, so the caller is funcstack[4]: a function's name, or the path of a sourced file (no name:
 # __log_cf is that path), or nothing at a script's top level.
-# The deprecated shlibs.log is a function that calls log.debug: its frame is skipped, so the caller
-# named is the code that called shlibs.log, not the wrapper.
 # noksharrays: shell.compat code may call this with ksh_arrays on, which would shift the index.
 __log_caller() {
     setopt localoptions noksharrays
     __log_cn=${funcstack[4]-}
-    [ "$__log_cn" != __shlibs_log ] || __log_cn=${funcstack[5]-}
     case $__log_cn in
         */*) __log_cf=$__log_cn __log_cn= ;;
     esac
