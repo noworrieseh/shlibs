@@ -2,13 +2,15 @@
 # SPDX-License-Identifier: MIT
 shlibs.import is.varname shell.retvar
 
-# ext.tool.python3.file_info [-L] FILE OUTVAR   OUTVAR gets every field of FILE as one line of sixteen words, from
+# ext.tool.python3.file_info [-L] FILE OUTVAR   OUTVAR gets every field of FILE as one line of twenty words, from
 # os.lstat (os.stat with -L): type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks
-# the same answer as ext.tool.gnustat.file_info and ext.tool.bsdstat.file_info (see ext.fs.file_info).  The topic function has checked
-# FILE.
+# atime_ns mtime_ns ctime_ns btime_ns, the same answer as ext.tool.gnustat.file_info and ext.tool.bsdstat.file_info (see
+# ext.fs.file_info).  The topic function has checked FILE.
 #
 # Only where python3 knows the birth time (st_birthtime: macOS, FreeBSD) and the owner and group have names; anywhere
-# else the status is 1, so a tool that can give the real answer does.  Times are whole seconds.
+# else the status is 1, so a tool that can give the real answer does.  Times are whole seconds rounded down and the
+# nanoseconds within that second; the birth time's nanoseconds come from st_birthtime_ns (Python 3.12 on) or else from the
+# floating point st_birthtime, which is exact to about a tenth of a microsecond.
 #
 # Status 0; 1 when python3 is missing or cannot give every field (OUTVAR cleared); 2 for a wrong argument count;
 # 3 when there is no such file (OUTVAR cleared).
@@ -19,7 +21,7 @@ __ext_tool_python3_file_info() {
     [ $# -eq 1 ] || [ -z "$2" ] || is.varname "$2" || return 2
     command -v python3 >/dev/null 2>&1 || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
     __epl_v=$(command python3 -I -W ignore -c '
-import grp, os, pwd, stat, sys
+import grp, math, os, pwd, stat, sys
 l, p = sys.argv[1] == "1", sys.argv[2]
 try: s = os.stat(p) if l else os.lstat(p)
 except OSError: sys.exit(3)
@@ -30,8 +32,13 @@ m = s.st_mode
 t = ("fifo" if stat.S_ISFIFO(m) else "char" if stat.S_ISCHR(m) else "dir" if stat.S_ISDIR(m) else "block" if stat.S_ISBLK(m)
      else "file" if stat.S_ISREG(m) else "link" if stat.S_ISLNK(m) else "socket" if stat.S_ISSOCK(m) else "other")
 perm = "%d%d%d%d" % ((m >> 9) & 7, (m >> 6) & 7, (m >> 3) & 7, m & 7)
-w = (s.st_size, int(s.st_atime), int(s.st_mtime), int(s.st_ctime), int(s.st_birthtime), s.st_uid, s.st_gid)
-sys.stdout.write("%s %s %d %d %d %d %d %d %d %s %s %d %d %d %d %d." % (t, perm, *w, u, g, s.st_nlink, s.st_ino, s.st_dev, s.st_blksize, s.st_blocks))' "$__epl_l" "$1" 2>/dev/null)
+b = getattr(s, "st_birthtime_ns", None)
+if b is None:
+    bt = s.st_birthtime; bs = math.floor(bt); b = bs * 10**9 + min(999999999, max(0, int(round((bt - bs) * 10**9))))
+N = 10**9
+w = (s.st_size, s.st_atime_ns // N, s.st_mtime_ns // N, s.st_ctime_ns // N, b // N, s.st_uid, s.st_gid)
+x = (s.st_atime_ns % N, s.st_mtime_ns % N, s.st_ctime_ns % N, b % N)
+sys.stdout.write("%s %s %d %d %d %d %d %d %d %s %s %d %d %d %d %d %d %d %d %d." % (t, perm, *w, u, g, s.st_nlink, s.st_ino, s.st_dev, s.st_blksize, s.st_blocks, *x))' "$__epl_l" "$1" 2>/dev/null)
     case $? in
         0) shell.retvar "${2:-}" "${__epl_v%.}" ;;
         3) [ -z "${2:-}" ] || shell.retvar "$2" ''; return 3 ;;

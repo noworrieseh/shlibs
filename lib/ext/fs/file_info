@@ -5,12 +5,14 @@ shlibs.import ext.tool.gnustat ext.tool.bsdstat ext.tool.python3
 
 setting.define ext.fs.file_info 'gnustat bsdstat python3' 'the provider order for a whole file record'
 
-# ext.fs.file_info [-L] FILE [OUTVAR]   every field of FILE from one stat-like operation, as one line of sixteen
+# ext.fs.file_info [-L] FILE [OUTVAR]   every field of FILE from one stat-like operation, as one line of twenty
 # words, in OUTVAR or printed, the same on every system:
-#   type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks
+#   type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks atime_ns mtime_ns ctime_ns btime_ns
 # type is file, dir, link, fifo, socket, char, block or other; perm is four octal digits (0644); the times are
-# seconds since the epoch (btime is 0 where the system does not record it).  With -L a symlink is followed.
-# A user or group name with a blank breaks the word count; the callers split on blanks.
+# seconds since the epoch, rounded down (btime is 0 where the system does not record it), and the last four words are the
+# nanoseconds within those seconds, 0 to 999999999 with no leading zeros (the full time is atime + atime_ns / 10^9; a time
+# before 1970 has a negative second and a positive nanosecond part).  With -L a symlink is followed.  A user or group name
+# with a blank breaks the word count; the callers split on blanks.  The first sixteen words are the record's older shape.
 #
 # Status 0; 1 when a provider ran and failed (OUTVAR cleared); 2 for an empty FILE, bad OUTVAR name, wrong
 # argument count or bad setting (no process is started); 3 when no provider could answer.

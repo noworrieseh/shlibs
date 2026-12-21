@@ -31,7 +31,8 @@ __fs_file_statfield() {
 }
 
 # __fs_file_statall for zsh: see the default.  zstat fills the fields with no
-# process (birth time is not available through zstat: 0).
+# process (birth time is not available through zstat: 0, and neither are the nanoseconds: the four
+# __fst_*_ns are empty; __fs_file_statns, the default's version, reads them from one process).
 __fs_file_statall() {
     emulate -L zsh
     [[ -n "$1" ]] && [[ -e "$1" || -L "$1" ]] || return 1
@@ -65,5 +66,6 @@ __fs_file_statall() {
     typeset -g __fst_size=$__fst_h[size] __fst_atime=$__fst_h[atime] __fst_mtime=$__fst_h[mtime] \
         __fst_ctime=$__fst_h[ctime] __fst_btime=0 __fst_uid=$__fst_h[uid] __fst_gid=$__fst_h[gid] \
         __fst_nlink=$__fst_h[nlink] __fst_ino=$__fst_h[inode] __fst_dev=$__fst_h[device] \
-        __fst_blksize=$__fst_h[blksize] __fst_blocks=$__fst_h[blocks]
+        __fst_blksize=$__fst_h[blksize] __fst_blocks=$__fst_h[blocks] \
+        __fst_atime_ns= __fst_mtime_ns= __fst_ctime_ns= __fst_btime_ns=
 }

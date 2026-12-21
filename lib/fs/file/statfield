@@ -28,12 +28,13 @@ __fs_file_statfield() {
     esac
 }
 
-# __fs_file_statall FILE [L]   every field of FILE in __fst_*, from one stat process: type (file, dir,
+# __fs_file_statns FILE [L]   every field of FILE in __fst_*, from one stat process: type (file, dir,
 # link, fifo, socket, char, block), perm (four octal digits, 0644), size, atime, mtime, ctime, btime
-# (birth; 0 when the system does not record it), uid, gid, user, group, nlink, ino, dev, blksize,
-# blocks.  With L a symlink is followed.  Status 1 when FILE does not exist.  Internal: cmd.bsdstat
+# (birth; 0 when the system does not record it; seconds, rounded down), uid, gid, user, group, nlink, ino,
+# dev, blksize, blocks, and the nanoseconds within the four times: atime_ns, mtime_ns, ctime_ns, btime_ns
+# (0 to 999999999).  With L a symlink is followed.  Status 1 when FILE does not exist.  Internal: cmd.bsdstat
 # and cmd.gnustat format foreign stat syntax from these.
-__fs_file_statall() {
+__fs_file_statns() {
     [ -n "$1" ] || return 1
     [ -e "$1" ] || [ -L "$1" ] || return 1
     if [ -n "$2" ]; then
@@ -48,7 +49,17 @@ __fs_file_statall() {
     __fst_uid=$8 __fst_gid=$9
     shift 9
     __fst_user=$1 __fst_group=$2 __fst_nlink=$3 __fst_ino=$4 __fst_dev=$5 __fst_blksize=$6 __fst_blocks=$7
+    __fst_atime_ns=$8 __fst_mtime_ns=$9
+    shift 9
+    __fst_ctime_ns=$1 __fst_btime_ns=$2
     unset __fst_o
+}
+
+# __fs_file_statall FILE [L]   the same fields as __fs_file_statns.  zsh reads them with zstat and no process, which
+# has no nanoseconds: there __fst_atime_ns, __fst_mtime_ns, __fst_ctime_ns and __fst_btime_ns are empty, and a caller that
+# needs them uses __fs_file_statns (cmd.gnustat does, for %x %y %z %w).  Everywhere else the two are the same.
+__fs_file_statall() {
+    __fs_file_statns "$@"
 }
 
 # __fs_file_symmode   the ls-style permission string of __fst_type and __fst_perm (-rw-r--r--,

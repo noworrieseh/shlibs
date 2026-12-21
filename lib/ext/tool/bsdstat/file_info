@@ -2,8 +2,24 @@
 # SPDX-License-Identifier: MIT
 shlibs.import is.varname shell.retvar
 
-# ext.tool.bsdstat.file_info [-L] FILE OUTVAR   OUTVAR gets every field of FILE from one BSD stat process, as one line of sixteen words:
-#   type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks
+# __ext_tool_bsdstat_file_info_time TOKEN SECVAR NSVAR   split a time printed by BSD stat's %Fa (SEC.NNNNNNNNN; a stat without
+# fractions prints SEC) into whole seconds, rounded down, and the nanoseconds within that second, both plain decimal
+# numbers.  BSD stat prints the seconds rounded down and the nanoseconds apart, so a time before 1970 needs no repair.
+# SECVAR and NSVAR are this file's own names.
+__ext_tool_bsdstat_file_info_time() {
+    local __ebt_s __ebt_n
+    case $1 in
+        ''|-) __ebt_s=0; __ebt_n=0 ;;
+        *.*) __ebt_s=${1%%.*}; __ebt_n=${1#*.} ;;
+        *) __ebt_s=$1; __ebt_n=0 ;;
+    esac
+    __ebt_n=${__ebt_n#"${__ebt_n%%[!0]*}"}
+    [ -n "$__ebt_n" ] || __ebt_n=0
+    eval "$2=\$__ebt_s $3=\$__ebt_n"
+}
+
+# ext.tool.bsdstat.file_info [-L] FILE OUTVAR   OUTVAR gets every field of FILE from one BSD stat process, as one line of twenty words:
+#   type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks atime_ns mtime_ns ctime_ns btime_ns
 # (see ext.fs.file_info).  The topic function has checked FILE.  With -L, BSD stat describes a symlink itself when it
 # cannot follow it (a missing target, a loop); that is status 3, as GNU stat and python3 give it.
 #
@@ -12,6 +28,7 @@ shlibs.import is.varname shell.retvar
 __ext_tool_bsdstat_file_info() {
     local __ebl_l= __ebl_o __ebl_t
     local __ebl_1 __ebl_2 __ebl_3 __ebl_4 __ebl_5 __ebl_6 __ebl_7 __ebl_8 __ebl_9 __ebl_10 __ebl_11 __ebl_12 __ebl_13 __ebl_14 __ebl_15 __ebl_16
+    local __ebl_4n __ebl_5n __ebl_6n __ebl_7n
     if [ "${1:-}" = -L ]; then
         __ebl_l=-L
         shift
@@ -19,7 +36,7 @@ __ext_tool_bsdstat_file_info() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     [ $# -eq 1 ] || [ -z "$2" ] || is.varname "$2" || return 2
     ext.tool.bsdstat.avail || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
-    __ebl_o=$(command stat $__ebl_l -f '%Hp %Mp%Lp %z %a %m %c %B %u %g %Su %Sg %l %i %d %k %b' -- "$1" 2>/dev/null) || __ebl_o=
+    __ebl_o=$(command stat $__ebl_l -f '%Hp %Mp%Lp %z %Fa %Fm %Fc %FB %u %g %Su %Sg %l %i %d %k %b' -- "$1" 2>/dev/null) || __ebl_o=
     [ -n "$__ebl_o" ] || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 3; }
     read -r __ebl_1 __ebl_2 __ebl_3 __ebl_4 __ebl_5 __ebl_6 __ebl_7 __ebl_8 __ebl_9 __ebl_10 __ebl_11 __ebl_12 __ebl_13 __ebl_14 __ebl_15 __ebl_16 <<__EXT_BSDSTAT_STATALL_EOF__
 $__ebl_o
@@ -32,5 +49,9 @@ __EXT_BSDSTAT_STATALL_EOF__
         [ -z "${2:-}" ] || shell.retvar "$2" ''
         return 3
     fi
-    shell.retvar "${2:-}" "$__ebl_t $__ebl_2 $__ebl_3 $__ebl_4 $__ebl_5 $__ebl_6 $__ebl_7 $__ebl_8 $__ebl_9 $__ebl_10 $__ebl_11 $__ebl_12 $__ebl_13 $__ebl_14 $__ebl_15 $__ebl_16"
+    __ext_tool_bsdstat_file_info_time "$__ebl_4" __ebl_4 __ebl_4n
+    __ext_tool_bsdstat_file_info_time "$__ebl_5" __ebl_5 __ebl_5n
+    __ext_tool_bsdstat_file_info_time "$__ebl_6" __ebl_6 __ebl_6n
+    __ext_tool_bsdstat_file_info_time "$__ebl_7" __ebl_7 __ebl_7n
+    shell.retvar "${2:-}" "$__ebl_t $__ebl_2 $__ebl_3 $__ebl_4 $__ebl_5 $__ebl_6 $__ebl_7 $__ebl_8 $__ebl_9 $__ebl_10 $__ebl_11 $__ebl_12 $__ebl_13 $__ebl_14 $__ebl_15 $__ebl_16 $__ebl_4n $__ebl_5n $__ebl_6n $__ebl_7n"
 }

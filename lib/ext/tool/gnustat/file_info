@@ -2,15 +2,41 @@
 # SPDX-License-Identifier: MIT
 shlibs.import is.varname shell.retvar
 
+# __ext_tool_gnustat_file_info_time TOKEN SECVAR NSVAR   split a time printed by GNU stat's %.9X (SEC.NNNNNNNNN, or - or
+# nothing when the system does not know it) into whole seconds, rounded down, and the nanoseconds within that second, both
+# plain decimal numbers.  GNU prints a time before 1970 as the decimal value (-86400.5 for second -86401 and 500000000
+# nanoseconds), so a negative time with a fraction is rebuilt here.  SECVAR and NSVAR are this file's own names.
+__ext_tool_gnustat_file_info_time() {
+    local __egt_s __egt_n
+    case $1 in
+        ''|-) __egt_s=0; __egt_n=0 ;;
+        *.*) __egt_s=${1%%.*}; __egt_n=${1#*.} ;;
+        *) __egt_s=$1; __egt_n=0 ;;
+    esac
+    __egt_n=${__egt_n#"${__egt_n%%[!0]*}"}
+    [ -n "$__egt_n" ] || __egt_n=0
+    case $__egt_s in
+        -*)
+            if [ "$__egt_n" != 0 ]; then
+                __egt_s=${__egt_s#-}
+                __egt_s=$(( -(__egt_s + 1) ))
+                __egt_n=$(( 1000000000 - __egt_n ))
+            fi
+            ;;
+    esac
+    eval "$2=\$__egt_s $3=\$__egt_n"
+}
+
 # ext.tool.gnustat.file_info [-L] FILE OUTVAR   OUTVAR gets every field of FILE from one GNU stat process, as one line
-# of sixteen words: type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks
-# (see ext.fs.file_info).  The topic function has checked FILE.
+# of twenty words: type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks atime_ns
+# mtime_ns ctime_ns btime_ns (see ext.fs.file_info).  The topic function has checked FILE.
 #
 # Status 0; 1 when stat is missing or not the GNU one (OUTVAR cleared); 2 for a wrong argument count; 3 when stat ran and
 # failed (no such file; OUTVAR cleared).
 __ext_tool_gnustat_file_info() {
     local __egl_l= __egl_o __egl_t __egl_p __egl_m
     local __egl_1 __egl_2 __egl_3 __egl_4 __egl_5 __egl_6 __egl_7 __egl_8 __egl_9 __egl_10 __egl_11 __egl_12 __egl_13 __egl_14 __egl_15
+    local __egl_3n __egl_4n __egl_5n __egl_6n
     if [ "${1:-}" = -L ]; then
         __egl_l=-L
         shift
@@ -18,7 +44,7 @@ __ext_tool_gnustat_file_info() {
     [ $# -ge 1 ] && [ $# -le 2 ] || return 2
     [ $# -eq 1 ] || [ -z "$2" ] || is.varname "$2" || return 2
     ext.tool.gnustat.avail || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 1; }
-    __egl_o=$(command stat $__egl_l -c '%f %s %X %Y %Z %W %u %g %U %G %h %i %d %o %b' -- "$1" 2>/dev/null) || __egl_o=
+    __egl_o=$(command stat $__egl_l -c '%f %s %.9X %.9Y %.9Z %.9W %u %g %U %G %h %i %d %o %b' -- "$1" 2>/dev/null) || __egl_o=
     [ -n "$__egl_o" ] || { [ -z "${2:-}" ] || shell.retvar "$2" ''; return 3; }
     read -r __egl_1 __egl_2 __egl_3 __egl_4 __egl_5 __egl_6 __egl_7 __egl_8 __egl_9 __egl_10 __egl_11 __egl_12 __egl_13 __egl_14 __egl_15 <<__EXT_GNUSTAT_STATALL_EOF__
 $__egl_o
@@ -29,6 +55,9 @@ __EXT_GNUSTAT_STATALL_EOF__
         8) __egl_t=file ;; 10) __egl_t=link ;; 12) __egl_t=socket ;; *) __egl_t=other ;;
     esac
     __egl_p=$(( (__egl_m >> 9) & 7 ))$(( (__egl_m >> 6) & 7 ))$(( (__egl_m >> 3) & 7 ))$(( __egl_m & 7 ))
-    case $__egl_6 in ''|-) __egl_6=0 ;; esac
-    shell.retvar "${2:-}" "$__egl_t $__egl_p $__egl_2 $__egl_3 $__egl_4 $__egl_5 $__egl_6 $__egl_7 $__egl_8 $__egl_9 $__egl_10 $__egl_11 $__egl_12 $__egl_13 $__egl_14 $__egl_15"
+    __ext_tool_gnustat_file_info_time "$__egl_3" __egl_3 __egl_3n
+    __ext_tool_gnustat_file_info_time "$__egl_4" __egl_4 __egl_4n
+    __ext_tool_gnustat_file_info_time "$__egl_5" __egl_5 __egl_5n
+    __ext_tool_gnustat_file_info_time "$__egl_6" __egl_6 __egl_6n
+    shell.retvar "${2:-}" "$__egl_t $__egl_p $__egl_2 $__egl_3 $__egl_4 $__egl_5 $__egl_6 $__egl_7 $__egl_8 $__egl_9 $__egl_10 $__egl_11 $__egl_12 $__egl_13 $__egl_14 $__egl_15 $__egl_3n $__egl_4n $__egl_5n $__egl_6n"
 }
