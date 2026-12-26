@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 # import: ext.tool.gnustat
+# import: ext.fs.settimes
 
 # _stub_tool NAME BODY: an executable $TEST_DIR/bin/NAME that runs BODY.  Call it before PATH is changed.
 _stub_tool() {
@@ -9,13 +10,13 @@ _stub_tool() {
     chmod +x "$TEST_DIR/bin/$1"
 }
 
-test_sixteen_words() {
+test_twenty_words() {
     ext.tool.gnustat.avail || return 0
     printf 12345 > "$TEST_DIR/f"; chmod 640 "$TEST_DIR/f"
     ext.tool.gnustat.file_info "$TEST_DIR/f" v; _rc=$?
     assert_eq 0 "$_rc"
     eval "set -- $v"
-    assert_eq 16 "$#"
+    assert_eq 20 "$#"
     assert_eq file "$1"; assert_eq 0640 "$2"; assert_eq 5 "$3"
 }
 
@@ -46,6 +47,21 @@ test_status_2_for_bad_arguments_and_no_process() {
     PATH=$_p
     assert_eq 222 "$_a$_b$_c"
     [ ! -e "$TEST_DIR/bin/stat.ran" ] || fail "stat was started for a bad argument"
+}
+
+test_nanoseconds_and_times_before_1970() {
+    ext.tool.gnustat.avail || return 0
+    : > "$TEST_DIR/n"
+    ext.fs.settimes 1600000000.25 1600000100.5 "$TEST_DIR/n" || return 0    # no tool here sets a fraction
+    ext.tool.gnustat.file_info "$TEST_DIR/n" v
+    eval "set -- $v"
+    assert_eq 1600000000 "$4"; assert_eq 1600000100 "$5"
+    assert_eq 250000000 "${17}"; assert_eq 500000000 "${18}"
+    ext.fs.settimes -86400.5 -1.25 "$TEST_DIR/n" || return 0               # needs python3
+    ext.tool.gnustat.file_info "$TEST_DIR/n" v
+    eval "set -- $v"
+    assert_eq -86401 "$4"; assert_eq -2 "$5"
+    assert_eq 500000000 "${17}"; assert_eq 750000000 "${18}"
 }
 
 test_perf() {

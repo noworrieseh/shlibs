@@ -19,6 +19,21 @@ test_elements_keep_any_text() {
     data.array.concat C S
     assert_eq "a b|*||\$(x)|" "$(contents C)"
 }
+test_a_source_may_be_repeated_and_the_destination_a_source_twice() {
+    data.array.global C; data.array.clear C
+    data.array.concat C A B A; assert_eq "a|b|c|d e|a|b|" "$(contents C)"
+    data.array.concat A A A; assert_eq "a|b|a|b|a|b|a|b|" "$(contents A)" "NAME's length is read again for each source"
+}
+test_empty_sources_among_others() {
+    data.array.global C; data.array.declare E; data.array.clear C
+    data.array.concat C E A E B E; assert_eq "a|b|c|d e|" "$(contents C)"
+}
+# every source is checked before anything is copied: a bad one leaves the destination as it was, in every shell
+test_a_bad_later_source_changes_nothing() {
+    data.array.declare C x
+    assert_rc 2 'data.array.concat C A NOPE'
+    assert_eq "x|" "$(contents C)"
+}
 test_missing_source_is_status_2() { data.array.global C; data.array.clear C; assert_rc 2 'data.array.concat C NOPE'; }
 test_bad_arguments() {
     assert_rc 2 'data.array.concat C'
@@ -47,10 +62,19 @@ test_not_an_array_is_status_2() {
 test_perf() {
     data.array.global C
     case $TEST_SHELL in
-        dash) _budget=2500 ;;   # one call per element in the portable emulation: about 1000 us
         bash3) _budget=500 ;; # about 250 us
-        *) _budget=250 ;;     # about 190 us in bash, 100 us in zsh
+        *) _budget=250 ;;     # about 190 us in bash, 100 us in zsh, 54 us in dash (one assignment per element)
     esac
     data.array.clear C
     assert_perf "$_budget" 200 'data.array.concat C A B'
+}
+
+# The cost grows with the number of elements, not with its square: two arrays of 4096 took about 2 s in the
+# portable default (one function call per element, each slower as the array grew), about 0.3 s now (measured
+# on a busy host).
+test_perf_long() {
+    data.array.global C; data.array.global L; data.array.global M
+    data.array.repeat L 4096 x
+    data.array.repeat M 4096 y
+    assert_perf 700000 2 'data.array.clear C; data.array.concat C L M'
 }

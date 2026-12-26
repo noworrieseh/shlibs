@@ -285,6 +285,10 @@ shlibs.import array path str.trim     # a whole library, or one module
   us with a few hundred, 34 us with 10000 arrays; each `data.*` call from 36 to 154 us). A design
   with one global per item (a map or array per record) slows the whole script; lib/json keeps a
   document in one map in zsh for this (`lib/json/_store.zsh`).
+- dash slows every variable access with the number of variables in the shell, and an emulated array element is
+  a variable: a `data.array.get` is 33 us with a few variables and 100 us with 16,384 (an AES block: 1.4 ms and
+  16 ms). Large data, such as a TLS record, stays a string or a list of words (lib/net/tls/DESIGN.md, "Records
+  as lists").
 - bash 3.2: an unquoted assignment `v=${a[@]:i:1}` turns a newline in the element into a space;
   read one element as `${a[i]}` (lib/data/array/remove_at.bash).
 - bash 3.2 copies a caller's positional parameters at every function call: a loop that calls

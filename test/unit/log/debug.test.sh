@@ -118,7 +118,7 @@ test_library_rule_covers_its_init() {
     assert_contains "$ERR" "DEBUG net/ip/__init__: Entered"
 }
 
-test_sh_uses_the_default_only() {
+test_dash_uses_the_default_only() {
     case $TEST_SHELL in dash) ;; *) return 0 ;; esac
     SHLIBS_LOG="off data.array=debug"
     run '__data_array_zz_t'

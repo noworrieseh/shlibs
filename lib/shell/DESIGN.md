@@ -22,6 +22,7 @@ shell.option.done
 | isinteractive, islogin | status 0 for an interactive shell (`i` in `$-`); for a login shell: bash's `login_shell` when `shopt` exists, zsh's `[[ -o login ]]` (`islogin.zsh`), or `$0` starting with `-` (dash has no `shopt`, so it uses only `$0`) | this file |
 | parent | `shell.parent [OUTVAR]`: the shell that started this process | this file |
 | option | `shell.option.enable`, `shell.option.disable`, `shell.option.names`, `shell.option.state`, `shell.option.done`: a stack of shell options, and the options a shell has | `lib/shell/option/DESIGN.md` |
+| addpath | `shell.addpath DIR`: put DIR at the front of `PATH`, moving it there if already listed (`fs.pathlist.prepend PATH DIR`); status 2 unless given exactly one non-empty DIR | this file |
 | retvar | `shell.retvar VAR VALUE [FLAG]`: assign VAR (validated name; status 2 if invalid), or print the value when VAR is empty; the helper every output-variable function uses. Default is POSIX; `.bash` uses `printf -v`, `.zsh` `typeset -g` | this file |
 
 ## `shell.compat`

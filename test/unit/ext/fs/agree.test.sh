@@ -204,13 +204,30 @@ test_stat_fields() {
     done
 }
 
+# _same_info ARGS...: the three ext.tool.*.file_info providers give the same record.  python3 may know the birth time
+# only as a floating point number (to about a tenth of a microsecond), so the last word, btime_ns, is compared within 1000.
+_same_info() {
+    local _t _rc _o _ref= _reft= _head _bt _refbt= _d
+    for _t in gnustat bsdstat python3; do
+        _o=; _call "$_t" file_info "$@" _o 2>/dev/null; _rc=$?
+        [ "$_rc" != 127 ] || fail "ext.tool.$_t.file_info not found"
+        case $_rc in 0|3) ;; *) continue ;; esac
+        if [ "$_rc" = 3 ]; then _head=3/; _bt=0; else _head="0/${_o% *}"; _bt=${_o##* }; fi
+        if [ -z "$_reft" ]; then _ref=$_head; _refbt=$_bt; _reft=$_t; continue; fi
+        [ "$_head" = "$_ref" ] || fail "file_info $* ($_reft vs $_t): [$_ref] vs [$_head]"
+        _d=$(( _bt - _refbt ))
+        [ "$_d" -ge -1000 ] && [ "$_d" -le 1000 ] || fail "file_info $* ($_reft vs $_t): btime_ns $_refbt vs $_bt"
+    done
+    [ -n "$_reft" ] || fail "file_info $*: no tool answered"
+}
+
 test_file_info() {
     local _p
     _fresh
     touch -t 200101020304 a; mkfifo f; ln a hard
     for _p in a hard d empty f lnk dangling nothing; do
-        _same file_info 'gnustat bsdstat python3' "$_p"
-        _same file_info 'gnustat bsdstat python3' -L "$_p"
+        _same_info "$_p"
+        _same_info -L "$_p"
     done
 }
 

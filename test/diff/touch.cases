@@ -9,6 +9,7 @@ old f1
 -m old
 -am old
 -ca old
+-ac old
 -t 202101010000 old
 -t 202101010000.30 old
 -t 2101010000 old
@@ -16,12 +17,25 @@ old f1
 -t 202101010000 -m old
 -t 202101010000 nope
 -c -t 202101010000 nope
+-t202101010000 old
+-ct 202101010000 nope
+-act 202101010000 old
+-t 6901010000 old
+-t 6801010000 old
+-t 0615120000 old
+-t 06151200 old
+-t 202101010000.60 old
+-t 202102300000 old
 -r f1 old
 -r f1 new1
 -r nofile old
 -r f1 -a old
+-r f1 -m old
+-hr f1 lnk
 -h lnk
 -h dangling
+-h nope
+-h -t 202101010000 lnk
 lnk
 dangling
 -t 202101010000 lnk
@@ -29,31 +43,90 @@ dangling
 ''
 /nonexistdir/x
 dd
+-t 202101010000 dd
 -- new1
-new1 -c
 old -a
--t 999999999999 old
+-a -- -a
+f1 -c
+#bsd
+-t 202101010000 -r f1 old
+-r f1 -t 202101010000 old
+-A 0100 old
+-A -0030 old
+-A 90 old
+-A 010000 -a old
+-A 0100 -t 202101010000 old
+-A 0100 -r f1 old
+-A 0100 nofile
+-A 0100 -c nofile
+-A 0100 f1 f2
+-A -0100 -m f1
+-d 2021-06-15T12:00:00 old
+-d 2021-06-15T12:00:00Z old
+-d '2021-06-15 12:00:00' old
+-d 2021-06-15T12:00:00.5 old
+-d 2021-06-15T12:00:00.123456789Z old
+-d 2021-06-15T12:00:00 -m old
+-d 2021-06-15T12:00:00Z -t 202101010000 old
+-t 202101010000 -d 2021-06-15T12:00:00Z old
+-d 2021-06-15T12:00:00Z -A 0100 old
+-d 1969-12-31T23:59:58.25Z old
+#msg
+-t 202113010000 old
+-t 20210101000 old
 -t xyz old
 -t
 -r
 -x old
-#bsd
--A 0100 old
--A -0030 old
--A 010000 -a old
--d 2021-06-15T12:00:00 old
--d 2021-06-15T12:00:00 -m old
 -d 2021-06-15 old
+-d 2021-06-15T12:00:00+02:00 old
+-A abc old
+--no-create nope
+--date=2021-06-15T12:00:00 old
+--help
+#exact
 #gnu
 -d '2021-06-15 12:00:00' old
+-d '2021-06-15 12:00:00Z' old
+-d '2021-06-15T12:00:00Z' old
+-d '2021-06-15 12:00' old
+-d 2021-06-15 old
 -d @1600000000 old
+-d @1600000000.5 old
+-d @-86400.5 old
+-d now old
+-d '2021-06-15 12:00:00.25' old
 -d '2021-06-15 12:00:00' -a old
 --date='2021-06-15 12:00:00' old
 --no-create nope
 --no-create old
 --reference=f1 old
+--reference f1 -a old
 --time=atime old
 --time=mtime old
+--time=access old
+--time=modify old
+--time=use old
+-a --time=mtime old
 --no-dereference lnk
--d 'garbage' old
+--no-dereference -d @1600000000 lnk
+-h dangling
+-f old
+-fc nope
+f1 -a
+old -t 202101010000
+old -c
 -d '2021-06-15 12:00:00' -r f1 old
+#msg
+-t 202101010000 -r f1 old
+-r f1 -t 202101010000 old
+-d '2021-06-15 12:00:00' -t 202101010000 old
+-d '2021-06-15 12:00:00 +0200' old
+-t xyz old
+-t 202113010000 old
+-A 0100 old
+--time=bogus old
+-t
+--bogus old
+#exact
+#all

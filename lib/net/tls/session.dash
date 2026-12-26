@@ -867,9 +867,10 @@ __net_tls_need() {
 }
 
 # The response goes to its file as it is parsed, and the request is read from its file a record at a
-# time (IO.md section 7.1), as in session.bash: __TLS_S_BUF holds a header block or a record.  Under
-# dash this matters most: every data.array.slice of the buffer costs one call per element, so a
-# buffer that held the whole response made each slice cost the response's size.
+# time (IO.md section 7.1), as in session.bash: __TLS_S_BUF holds a header block or the tail of a
+# record.  Under dash this matters most: a record's bytes never become an array at all (they are
+# lists of byte values, see __net_tls_fillw), because each array element is a variable and the more
+# variables there are the slower every variable access is (lib/net/tls/DESIGN.md, "Records as lists").
 
 # __net_tls_flush COUNT FILE   append the first COUNT bytes of __TLS_S_BUF to FILE and drop them from
 # the buffer; status 1 when FILE cannot be written

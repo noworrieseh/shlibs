@@ -19,6 +19,14 @@ only_pure() {
 }
 h() { data.array.isarray "$2" || data.array.global "$2"; data.bytes.fromhex "$1" "$2"; }   # NAME is made here: a test fixture
 hx() { data.bytes.tohex "$1"; }
+# pat NAME COUNT MUL ADD: NAME (made here) holds COUNT bytes, byte i being (i*MUL+ADD) % 256: input of any
+# length without a hex literal.  The test file imports str.words.
+pat() {
+    local _pt_n=$1 _pt_i=0 _pt_w=
+    while [ "$_pt_i" -lt "$2" ]; do _pt_w="$_pt_w $(( (_pt_i * $3 + $4) % 256 ))"; _pt_i=$((_pt_i + 1)); done
+    data.array.isarray "$_pt_n" || data.array.global "$_pt_n"
+    str.words "${_pt_w# }" "$_pt_n"       # not set -- $_pt_w: zsh does not split an unquoted variable
+}
 xh() {
     h "$1" "$2" || return
     [ "$TEST_SHELL" = dash ] && return 0

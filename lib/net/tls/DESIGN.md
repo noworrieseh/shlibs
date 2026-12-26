@@ -59,7 +59,8 @@ P-256 and P-384, RSA-PSS and RSA PKCS#1 with SHA-256.
   the framed part out and write it at the end (in memory twice), and to read the whole request file into
   one array and slice 16 KB records out of it (each slice costs the array's size: 12 s for 1 MB in
   bash). Now the request goes out a record at a time (`__net_tls_sendfile`: the request file is opened
-  on a descriptor with `io.fd.open` and read 16 KB at a time with `io.each io.fd.read`; it is a
+  on a descriptor with `io.fd.open` and read 16 KB at a time (`io.each io.fd.read` in bash and zsh,
+  `io.fd.readwords` in `session.dash`, which ksh shares); it is a
   sequential read of a file this call just wrote, so `fs.stream`'s check for a file that changed is not
   needed and net.tls does not depend on lib/fs for it), and the
   response file is written as the framing is parsed: the header block once it is complete
@@ -68,10 +69,29 @@ P-256 and P-384, RSA-PSS and RSA PKCS#1 with SHA-256.
   The framing rules did not change; the response file is truncated first, so after a failure it holds
   what came. `fetch` streams through `__net_tls_drain` into its `.part` file. The same change is in
   `session.bash`, `.zsh` and `.dash`; `test_large_bodies` (exchange) covers 40 KB with a length, 50 KB
-  chunked with chunks across records, 40 KB until the close and a 40 KB request, in bash, bash 3.2 and
-  zsh. Under dash a 16 KB record still costs seconds of `data.array` copies in `__net_tls_fill` (one
-  call per element), so the test skips there; taking record payloads as words (`io.fd.readwords`) would
-  be the next step for sh.
+  chunked with chunks across records, 40 KB until the close and a 40 KB request, in every shell. It took
+  over 15 minutes under dash and was skipped there until the records became lists (next entry); it runs
+  in about 2.5 minutes now.
+
+- **Records as lists (dash and ksh).** In `session.dash`, which ksh shares, a record is never an array. A
+  40 KB `GET /big` under dash once took 322 s: 173 s decrypting (67 s for the first 16 KB record), 102 s in
+  `__net_tls_fill` slicing and concatenating the record between arrays, 45 s in `__net_tls_flush`, under 2 s
+  reading. Both causes come from dash's emulation of arrays with one variable per element. The portable
+  `data.array.slice` and `concat` were quadratic (16 KB took 7.4 s; fixed, see lib/data/array/DESIGN.md), and
+  dash slows every variable access as more variables exist (with 16,384 other variables a `data.array.get`
+  goes from 33 to 100 us and an AES block from 1.4 to 16 ms; lib/crypto/DESIGN.md). So a record is read with
+  `io.fd.readwords` as a list of byte values (`__net_tls_read_record_w`: its type, header and payload as
+  strings), split into ciphertext and tag with string operations, decrypted by `__crypto_aead_gcm_run`
+  (lists in, lists out) and stripped of its zero padding and content-type byte as a string
+  (`__net_tls_fillw`). `__net_tls_stream` and `__net_tls_drain` write a record's list to the response file with
+  `__net_tls_putwords` (a `printf` of octal escapes, as `data.bytes.write` does); only the bytes of a record
+  that run past a length go into `__TLS_S_BUF`, and `__net_tls_fill`, used to find the end of a header block,
+  appends a record to it. A request goes out the same way: `__net_tls_sendfile` reads 16 KB lists and
+  `__net_tls_send_words` encrypts and writes each. The handshake still uses arrays, being small. The steps
+  that differ in ksh, the descriptor to read and the write (dash goes through the connector handle), are
+  `__net_tls_rfd` and `__net_tls_sendwords`, replaced in `session.ksh`. Measured after the change, with a
+  host load of about 5: exchange.test.sh took 154 s under dash and 27 s under ksh. Tests: words.test.sh
+  (`__net_tls_putwords`, `__net_tls_nonce_words`, the ksh closed-peer write) and the exchange tests.
 
 - **Certificates are checked after the socket is closed.** Verification used to take longer than
   servers wait (11 s and more per signature; now seconds for a whole chain, see Costs); the chain and

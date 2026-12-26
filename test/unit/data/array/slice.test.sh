@@ -54,15 +54,57 @@ test_huge_and_zero_padded_positions() {
     data.array.slice ix_A 0 -99999999999999999999 ix_B;  assert_eq "" "$(contents ix_B)" "-huge LEN"
 }
 
+# DST is SRC: the elements move down in place, so none is read after it is overwritten, and no element of the
+# old end is left behind (the next append must land right after the slice)
+test_in_place_from_the_middle_leaves_no_stale_tail() {
+    data.array.slice A 2 3 A
+    assert_eq "c|d|e|" "$(contents A)"
+    data.array.append A z
+    assert_eq "c|d|e|z|" "$(contents A)"
+    data.array.length A n; assert_eq 4 "$n"
+}
+test_in_place_from_the_start_only_truncates() {
+    data.array.slice A 0 2 A
+    assert_eq "a|b|" "$(contents A)"
+    data.array.append A z; assert_eq "a|b|z|" "$(contents A)"
+    data.array.slice A 0 100 A; assert_eq "a|b|z|" "$(contents A)" "a slice of everything changes nothing"
+}
+test_in_place_with_a_negative_start() { data.array.slice A -2 '' A; assert_eq "e|f|" "$(contents A)"; data.array.length A n; assert_eq 2 "$n"; }
+test_a_shorter_slice_leaves_no_old_elements_in_the_destination() {
+    data.array.declare B 1 2 3 4 5 6 7 8 9 10
+    data.array.slice A 0 2 B
+    data.array.length B n; assert_eq 2 "$n"
+    data.array.append B z; assert_eq "a|b|z|" "$(contents B)"
+}
+test_a_longer_slice_grows_a_shorter_destination() { data.array.declare B x; data.array.slice A 0 '' B; assert_eq "a|b|c|d|e|f|" "$(contents B)"; }
+test_an_empty_slice_empties_the_destination() {
+    data.array.declare B 1 2 3
+    data.array.slice A 3 0 B; assert_eq "" "$(contents B)"
+    data.array.append B z; assert_eq "z|" "$(contents B)"
+}
+
 # ---- performance ------------------------------------------------------------
 
 test_perf() {
     case $TEST_SHELL in
-        dash) _budget=1000 ;;     # one eval per element: about 320 us
         bash3) _budget=200 ;;   # about 136 us
-        *) _budget=150 ;;       # about 93 us in bash, 74 us in zsh
+        *) _budget=150 ;;       # about 93 us in bash, 74 us in zsh, 28 us in dash (one assignment per element)
     esac
     assert_perf "$_budget" 200 "data.array.slice A 1 3 B"
+}
+
+# The cost grows with the length of the slice, not with its square.  The portable default once built its result
+# with set -- "$@" x, which copies the whole list every time: 8192 elements took 1.8 s in dash (16 KB, one TLS
+# record, 7.4 s) against 0.2 to 0.3 s now (measured on a busy host).
+test_perf_long() {
+    data.array.global L; data.array.global M
+    data.array.repeat L 8192 x
+    assert_perf 700000 2 "data.array.slice L 0 '' M"
+}
+test_perf_long_in_place() {
+    data.array.global L
+    data.array.repeat L 8192 x
+    assert_perf 700000 2 "data.array.slice L 1 '' L"
 }
 
 # DST must be an array made by data.array.global or data.array.local

@@ -45,18 +45,16 @@ trap 'rm -rf "$TEST_TMP"' EXIT
 
 # dash cannot tell where a sourced file is: name the loader (see __shlibs_locate in shlibs)
 SHLIBS_SRC=$PWD/shlibs
-. ./shlibs
-shlibs.import time.now      # the clock for perf / assert_perf (test/framework/assert.sh)
-# the harness's own processes: the test job (proc.wait, proc.stop -t), what t_track registered (proc.stop)
-shlibs.import proc.wait proc.stop
 
-sed -n 's/^# *import: *//p' "$TEST_FILE" > "$TEST_TMP/imports"
 # Import the test's modules together; repeated import calls can crash ksh93's source/locals machinery.
+sed -n 's/^# *import: *//p' "$TEST_FILE" > "$TEST_TMP/imports"
 set --
 while IFS= read -r __t_mod; do
     [ -n "$__t_mod" ] && set -- "$@" "$__t_mod"
 done < "$TEST_TMP/imports"
-shlibs.import "$@"
+
+. ./shlibs
+shlibs.import time.now proc.wait proc.stop "$@"
 
 . ./test/framework/assert.sh
 # ksh93 reads a test file through shlibs.source (__t_source, framework/compat.sh); the others with `.`

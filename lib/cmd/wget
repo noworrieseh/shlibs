@@ -39,11 +39,10 @@
 # and ext the external client's trust store.  Without -O, the final URL's last path part is saved in the
 # current directory (index.html for none); with -r, each file is saved as host/path under it.
 
-shlibs.import ext.fs.mkdir
+#shlibs.import ext.fs.mkdir
 shlibs.import net.http.requests data.array fs.file.copyout
-shlibs.import net.http.url.parts net.http.date.format net.http.date.parse fs.file.mtime fs.file.setmtime
-shlibs.import net.tcp.deadline
-shlibs.import data.map.get data.map.set data.map.ismap str.lower
+#shlibs.import net.http.url.parts net.http.date.format net.http.date.parse fs.file.mtime fs.file.setmtime
+shlibs.import data.map.get data.map.set data.map.ismap str.lower net.tcp.deadline net.http.url.parts net.http.date.format net.http.date.parse fs.file.mtime fs.file.setmtime ext.fs.mkdir
 shlibs.import docopt docopt.enabled docopt.iter docopt.next docopt.validation data.map.local data.map.undeclare data.array.local data.array.undeclare data.array.each data.array.get shell.retvar
 
 # cmd.wget [OPTIONS] URL   a small wget, on net.http.requests (from bashcurl).  Messages go to stderr

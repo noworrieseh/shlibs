@@ -10,6 +10,8 @@ __data_array_concat() {
     shift
     for __adc_src in "$@"; do
         data.array.isarray "$__adc_src" || return 2
+    done
+    for __adc_src in "$@"; do
         __adc_srcname=$__adc_src
         eval "$__adc_dst+=(\"\${(@P)__adc_srcname}\")"
     done

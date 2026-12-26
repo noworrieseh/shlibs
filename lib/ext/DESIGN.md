@@ -376,8 +376,14 @@ File facts are questions, each with a setting: `ext.fs.size FILE [OUTVAR]`, `mti
 bits without leading zeros (the setuid digit is kept).  The defaults try `gnustat bsdstat perl python3`: the GNU and
 BSD stat flavours and the two interpreters answer the same questions, and only an internal `_stat` file knows
 `%s`, `%Y`, `%z`, `st_size` or the `lstat` indexes.  `ext.fs.file_info [-L] FILE [OUTVAR]` gives the whole record
-in sixteen words (`type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks`), the
-answer of one stat process; `ext.fs.paths [-t f|d|l] [-n GLOB] [-0] DIR` lists the paths below DIR.  No caller
+in twenty words (`type perm size atime mtime ctime btime uid gid user group nlink ino dev blksize blocks atime_ns
+mtime_ns ctime_ns btime_ns`), the answer of one stat process: the times are seconds rounded down and the last four
+words are the nanoseconds within them (0 to 999999999; a time before 1970 has a negative second and a positive
+nanosecond part).  GNU stat prints such a time as a decimal (`%.9X` gives -86400.5 for second -86401 and 500000000
+nanoseconds), so `ext.tool.gnustat.file_info` rebuilds it; BSD stat (`%Fa`) and python3 already give seconds rounded
+down.  python3 knows the birth time as a float before Python 3.12, so its `btime_ns` is exact only to about 0.1 us.
+The first sixteen words are the older shape of the record.  `ext.fs.settimes [-h] ATIME MTIME FILE...` is the
+matching write: epoch seconds with a fraction, `now`, or `-` to leave a time alone, on files that exist; `ext.fs.paths [-t f|d|l] [-n GLOB] [-0] DIR` lists the paths below DIR.  No caller
 writes a stat field format or a `find` expression.  The providers call the file's uid `owner_id`: `ext.tool.perl.uid`
 and `ext.tool.python3.uid` already answer the different question of the effective user id, so `ext.fs.uid` maps to
 `owner_id` before calling `ext.try`.  `fs.file.statfield` and `fs.file.find` call these, and `cmd.stat` formats

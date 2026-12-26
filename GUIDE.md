@@ -247,6 +247,10 @@ miss, and they made the first versions of `lib/json` and `str.split` quadratic:
 - In zsh every function call gets slower with the number of variables in the shell (an empty
   function: 8 us with a few hundred, 34 us with 10000 arrays), so a design that makes one global per
   item slows down every shlibs call; keep many items in one map (`lib/json/_store.zsh`).
+- In dash every array element is a variable, and every variable access slows down as more exist (a
+  `data.array.get`: 33 us with a few variables in the shell, 100 us with 16,384; one AES block: 1.4 ms and 16 ms).
+  Keep large data as a string or a list of words, not an array, wherever it need not be indexed (SHELLS.md,
+  "Byte arrays and maps in sh").
 - Where your own code made the names, `data.map.get_fast`, `data.map.set_fast`, `data.array.get_fast`
   and `data.array.set_fast` skip the checks (2 to 4 times faster in bash and zsh). Never give them
   names or indexes that come from outside text.

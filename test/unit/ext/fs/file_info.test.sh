@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 # import: ext.fs
+# import: ext.fs.settimes
 
 # _stub_tool NAME BODY: an executable $TEST_DIR/bin/NAME that leaves a mark when it is started.
 _stub_tool() {
@@ -16,11 +17,11 @@ _f() { printf hello > "$TEST_DIR/f"; chmod 640 "$TEST_DIR/f"; }
 # _w N LINE: the Nth word of LINE
 _w() { printf '%s\n' "$2" | cut -d' ' -f"$1"; }
 
-test_sixteen_words_for_a_file() {
+test_twenty_words_for_a_file() {
     _f
     ext.fs.file_info "$TEST_DIR/f" v; _rc=$?
     assert_eq 0 "$_rc"
-    assert_eq 16 "$(printf '%s\n' "$v" | wc -w | tr -d ' ')"
+    assert_eq 20 "$(printf '%s\n' "$v" | wc -w | tr -d ' ')"
     assert_eq file "$(_w 1 "$v")"
     assert_eq 0640 "$(_w 2 "$v")"
     assert_eq 5 "$(_w 3 "$v")"
@@ -54,6 +55,19 @@ test_times_are_epoch_seconds_and_btime_is_a_number() {
     _m=$(_w 5 "$v")
     [ "$_m" -gt 900000000 ] && [ "$_m" -lt 1000000000 ] || fail "mtime $_m"
     assert_match "$(_w 7 "$v")" '^[0-9]+$'
+}
+
+test_nanoseconds_and_times_before_1970() {
+    : > "$TEST_DIR/n"
+    ext.fs.settimes 1600000000.25 1600000100.5 "$TEST_DIR/n" || return 0    # no tool here sets a fraction
+    ext.fs.file_info "$TEST_DIR/n" v
+    assert_eq 1600000000 "$(_w 4 "$v")"; assert_eq 1600000100 "$(_w 5 "$v")"
+    assert_eq 250000000 "$(_w 17 "$v")"; assert_eq 500000000 "$(_w 18 "$v")"
+    assert_match "$(_w 19 "$v")" '^[0-9]+$'; assert_match "$(_w 20 "$v")" '^[0-9]+$'
+    ext.fs.settimes -86400.5 -1.25 "$TEST_DIR/n" || return 0               # needs python3
+    ext.fs.file_info "$TEST_DIR/n" v
+    assert_eq -86401 "$(_w 4 "$v")"; assert_eq -2 "$(_w 5 "$v")"
+    assert_eq 500000000 "$(_w 17 "$v")"; assert_eq 750000000 "$(_w 18 "$v")"
 }
 
 test_printed_when_there_is_no_outvar() {

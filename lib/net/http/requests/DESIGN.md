@@ -285,8 +285,9 @@ included), zsh or sh with a TCP connector. The accessor tests use a canned respo
 `net.http.requests.json`'s included; `-j` with a document and a reference is checked against `/echo` in
 `request.test.sh`. `/conns` (connections the server accepted) shows the reuse. `crawl.test.sh` uses
 test/support/http_server.py's `/site/` tree, as net.http.client's crawl tests do; its shell-engine cases and
-`verify.test.sh`'s explicit background-check cases run in bash and zsh only, because full certificate
-checks in shell code take seconds. The ksh, bash 3.2 and `dash` requests paths exercise background
+`verify.test.sh`'s explicit background-check cases run in every shell (a full certificate check in shell
+code takes seconds, which is no reason to skip it; the crawl ones need openssl to make their certificates
+and skip without it). The ksh, bash 3.2 and `dash` requests paths also exercise background
 verification automatically. `cmd.curl`'s dash tests also force the pre-request Finished-record error
 and check that the external-engine retry returns a verified local response.
 `request.test.sh`'s connect time limit over ext uses net_fixture.py's

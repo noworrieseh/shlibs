@@ -205,6 +205,15 @@ that proxy form. `lib/crypto/util.dash` names the bridge used by the portable cr
 `__crypto_na_in`/`out` copy proxies, `__crypto_na_sync` is a no-op, and `__crypto_na_fromhex`,
 `__crypto_na_tohex` and `__crypto_na_eq` wrap `data.bytes.*`.
 
+Every array element is a variable, and that costs more than the array's own operations: dash keeps its variables
+in a small table, so every variable access slows down as variables are added, and the number of variables alive
+slows everything else. With 16,384 other variables in the shell, a `data.array.get` on a small array takes 100 us
+instead of 33, and one AES block 16 ms instead of 1.4 ms (39.8 ms with 49,152). Keep large data in a string or
+a list of words (`set -- $words`, `for x in $words`) and make an array only for what must be indexed: `net.tls`
+decrypts its records as lists and never makes a 16 KB array (lib/net/tls/DESIGN.md, "Records as lists"). The
+portable `data.array.slice` and `concat` copy one element per assignment, which is linear, where `set -- "$@" x`
+in a loop copies the whole list each time (GUIDE.md).
+
 `data.array.local` cannot make several proxy variables local in dash; it creates or clears a global
 array with the same name. Working arrays therefore use fixed, module-prefixed names and are cleared
 on every call. In every shell, only `data.array.global` and `data.array.local` create an array; every
@@ -276,7 +285,8 @@ Crypto has four implementation styles:
 - zsh: `.zsh` files, often with `__crypto_zchunk` for long generated expressions;
 - bash 3.2: extensionless defaults, full pure-shell ports using `eval` copies and native arrays
   where bash's POSIX mode allows them;
-- dash: `.dash` variants using `data.array.*` proxies and generated `eval`'d assignment strings.
+- dash: `.dash` variants using `data.array.*` proxies and generated `eval`'d assignment strings; AES-GCM runs
+  on lists of byte values (`__crypto_aead_gcm_run`) with a 4-bit GHASH on 32-bit words (lib/crypto/DESIGN.md).
 
 No crypto function shells out to openssl. Tests may use openssl to *make* certificates or reference
 vectors; that is a test dependency, not a library one.
@@ -290,7 +300,9 @@ Most `lib/net` defaults were already POSIX: they use `data.array.*`, `data.map.*
   descriptor: dash cannot make a bidirectional socket fd. `nc`, `ncat` or `socat` carries the bytes;
   `open.dash` prefers `ncat`/`socat` with `auto`, because GNU `nc` resets instead of half-closing.
 - `net.tls` is a real shell TLS 1.3 engine in dash too: `session.dash`, `fetch.dash` and `available.dash`
-  use the TCP handle and the portable crypto defaults; no openssl call is in the engine. `available.dash`
+  use the TCP handle and the portable crypto defaults; no openssl call is in the engine. A record is a list of byte values from the socket to the response file,
+  never an array (lib/net/tls/DESIGN.md, "Records as lists"), which took the 40 KB exchange tests from over
+  15 minutes to a few. `available.dash`
   says yes when a TCP connector is installed. Plain HTTP, https with `-T shell`, `net.http.requests` and
   `cmd.curl`/`cmd.wget --tls=shell` all work under sh; `ext.tls` with an external client remains the
   other https transport.

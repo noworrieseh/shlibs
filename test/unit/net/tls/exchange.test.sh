@@ -86,7 +86,7 @@ net.tls.open 127.0.0.1 "$HTTPS_PORT" localhost '' 1 || { fail "$TLS_ERROR"; retu
 rq GET /
 _budget=100000
 case $TEST_SHELL in
-    dash) _budget=2000000 ;;  # sh: proxy arrays and dd|od reads; about 0.5 s for one exchange
+    dash) _budget=2000000 ;;  # dash: lists of words, no arrays, and dd|od reads; about 0.5 s for one exchange
     ksh) _budget=1000000 ;; # ksh93: the POSIX client (session.ksh), about 0.2 s
 esac
 assert_perf "$_budget" 3 'net.tls.exchange req resp'   # a 60-byte request, a 160-byte response: about 15 ms

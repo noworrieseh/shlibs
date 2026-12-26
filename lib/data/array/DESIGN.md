@@ -165,15 +165,27 @@ nothing. `get_fast` and `set_fast` check nothing.
   end-of-array operations are `append` (add values in order) and `remove_at NAME -1` (take the last
   element). Callers that needed the old order were moved to those names when the stack semantics
   were introduced, so this was a breaking change to `push`/`pop`, not to the arrays they build.
-  One `push a x` on a growing array measured 132/190/88/1117 us in bash 5, bash 3.2, zsh and sh
-  (500 calls, best of 3); the sh default shifts every existing element up, so it is linear in the
+  One `push a x` on a growing array measured 132/190/88/1117 us in bash 5, bash 3.2, zsh and dash
+  (500 calls, best of 3); the dash default shifts every existing element up, so it is linear in the
   length. `append` measured 22-48 us in the same four shells: adding at the end is constant time.
 - **`concat` appends**, so use `clear` first to replace; NAME must be an array, and NAME may be one of the sources (the elements are duplicated). A source that is not an
-  array is an error, like `copy`'s SRC, so a typo is not silently treated as an empty array.
+  array is an error, like `copy`'s SRC, so a typo is not silently treated as an empty array; every source
+  is checked before anything is copied, in every shell, so a bad one leaves NAME as it was.
 - **Measured hot paths:** `slice` went from 121/143/107 us to 93/136/74 us in bash 5, bash 3.2 and
   zsh by dropping the range helper call and using one arithmetic command for each range; `isarray`
-  in bash 3.2 went from 873 us to 42 us with `compgen`. `concat` costs 190/249/101/1017 us in
-  bash 5, bash 3.2, zsh and sh for two sources of two elements; the default is one call per element.
+  in bash 3.2 went from 873 us to 42 us with `compgen`. `concat` costs about 190/249/101/54 us in
+  bash 5, bash 3.2, zsh and dash for two sources of two elements (the dash default took 1017 us while it
+  called `get` and `append` for every element).
+- **The portable `slice` and `concat` copy one element per assignment.** Each element goes from SRC to DST with
+  one `eval "dst__a_j=\$src__a_i"`: no argument list and no function call. The first versions built a
+  `slice` with `set -- "$@" x`, which copies the whole list at every step, so the cost grew with the
+  square of the length: 2048, 4096, 8192 and 16384 elements took 0.12, 0.46, 1.8 and 7.4 s in dash
+  (16384 is one TLS record), against about 0.3 s for 8192 now. `concat` went the same way, through a `get`
+  and an `append` per element. With DST the same array as SRC the elements move down in place (a forward
+  copy never overwrites one it has not read yet); either way only DST's elements past the new end are
+  unset. `test_perf_long` in slice.test.sh and concat.test.sh guard the growth. An array's size also
+  slows everything else in dash, because every element is a variable (SHELLS.md, "Byte arrays and
+  maps in sh").
 - **No per-array aliases** (`NAME.get`): like maps (which dropped theirs), they would add alias-ordering problems for
   little gain.
 - **`sort`:** the native versions use an insertion sort (zsh uses its own `(o)` flag) with

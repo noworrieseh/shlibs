@@ -1,0 +1,14 @@
+# Copyright (c) 2026 Andrew Selkirk
+# SPDX-License-Identifier: MIT
+
+shlibs.import fs.pathlist.prepend
+
+# shell.addpath DIR
+#
+# Put DIR at the front of PATH.  A DIR already in PATH is moved, not repeated (as in
+# fs.pathlist.prepend).  DIR is taken as given: it need not exist.
+# Status 0; 2 for no DIR, an empty DIR or more than one.
+__shell_addpath() {
+    [ $# -eq 1 ] || return 2
+    fs.pathlist.prepend PATH "$1"
+}

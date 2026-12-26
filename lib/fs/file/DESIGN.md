@@ -74,6 +74,11 @@ check `__fs_file_writable` (in `write`) first.
   are passed to `ext.fs.touch`: that is the only process this function starts. Use `fs.file.setmtime` (whole
   seconds) or `ext.fs.settimes` (fractions, access and modification time separately, a link itself) when a
   specific time is needed.
+- **Whole stat record, with nanoseconds.** `__fs_file_statns FILE [L]` (internal, for `cmd.bsdstat` and `cmd.gnustat`) fills
+  `__fst_*` from one `ext.fs.file_info` record: the sixteen older fields and `__fst_atime_ns`, `__fst_mtime_ns`,
+  `__fst_ctime_ns`, `__fst_btime_ns` (the nanoseconds within the second, 0 to 999999999). `__fs_file_statall` is the same
+  everywhere except zsh, where it reads the fields with `zstat` and no process; `zstat` has no nanoseconds, so there
+  the four `_ns` variables are empty and a caller that needs them calls `__fs_file_statns`, which costs one process.
 - **Exact text.** `read` keeps trailing newlines and `write` adds none, so `fs.file.read f s; fs.file.write g
   "$s"` copies a text file exactly. `lines`/`writelines` are the line-oriented pair.
 - **atomicwrite** creates its temporary name itself (`.NAME.<pid>.<rand>.tmp` beside FILE, made with

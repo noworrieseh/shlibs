@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
 # import: ext.tool.python3
+# import: ext.fs.settimes
 
 # _stub_tool NAME BODY: an executable $TEST_DIR/bin/NAME that runs BODY.  Call it before PATH is changed.
 _stub_tool() {
@@ -11,13 +12,13 @@ _stub_tool() {
 
 _have() { command -v python3 >/dev/null 2>&1 && python3 -c 'import os; os.stat(".").st_birthtime' >/dev/null 2>&1; }
 
-test_sixteen_words_for_a_file() {
+test_twenty_words_for_a_file() {
     _have || return 0
     printf 12345 > "$TEST_DIR/a"; chmod 640 "$TEST_DIR/a"
     ext.tool.python3.file_info "$TEST_DIR/a" _o; _rc=$?
     assert_eq 0 "$_rc"
     eval "set -- $_o"
-    assert_eq 16 "$#"; assert_eq file "$1"; assert_eq 0640 "$2"; assert_eq 5 "$3"
+    assert_eq 20 "$#"; assert_eq file "$1"; assert_eq 0640 "$2"; assert_eq 5 "$3"
 }
 
 test_a_symlink_is_described_itself_unless_L() {
@@ -35,7 +36,7 @@ test_a_directory_and_a_fifo() {
 }
 
 test_no_such_file_is_status_3_and_clears_outvar() {
-    command -v python3 >/dev/null 2>&1 || return 0
+    _have || return 0
     _o=stale
     ext.tool.python3.file_info "$TEST_DIR/none" _o; _rc=$?
     assert_eq 3 "$_rc"; assert_eq '' "$_o"
@@ -60,6 +61,21 @@ test_status_2_for_bad_arguments_and_no_process() {
     PATH=$_p
     assert_eq 222 "$_a$_b$_c"
     [ ! -e "$TEST_DIR/bin/python3.ran" ] || fail "python3 was started for a bad argument"
+}
+
+test_nanoseconds_and_times_before_1970() {
+    _have || return 0
+    : > "$TEST_DIR/n"
+    ext.fs.settimes 1600000000.25 1600000100.5 "$TEST_DIR/n" || return 0    # no tool here sets a fraction
+    ext.tool.python3.file_info "$TEST_DIR/n" v
+    eval "set -- $v"
+    assert_eq 1600000000 "$4"; assert_eq 1600000100 "$5"
+    assert_eq 250000000 "${17}"; assert_eq 500000000 "${18}"
+    ext.fs.settimes -86400.5 -1.25 "$TEST_DIR/n" || return 0               # needs python3
+    ext.tool.python3.file_info "$TEST_DIR/n" v
+    eval "set -- $v"
+    assert_eq -86401 "$4"; assert_eq -2 "$5"
+    assert_eq 500000000 "${17}"; assert_eq 750000000 "${18}"
 }
 
 test_perf() {

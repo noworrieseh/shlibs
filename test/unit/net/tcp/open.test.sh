@@ -20,9 +20,9 @@ need() {
     return 1
 }
 
-test_sh_has_a_connector() {
+test_dash_has_a_connector() {
     [ "$TEST_SHELL" = dash ] || return 0
-    net.tcp.tool 127.0.0.1 1 cmd || { skip_on dash "nc, ncat or socat is needed for sh sockets"; return 0; }
+    net.tcp.tool 127.0.0.1 1 cmd || { skip_on dash "nc, ncat or socat is needed for dash sockets"; return 0; }
     assert_nonempty "$cmd"
 }
 test_open_send_capture() {

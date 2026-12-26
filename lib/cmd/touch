@@ -1,56 +1,556 @@
 # Copyright (c) 2026 Andrew Selkirk
 # SPDX-License-Identifier: MIT
-shlibs.import cmd._helpers shell.retvar
-
-# cmd.touch [--var VAR] [-c] FILE...
+# Usage: cmd.touch [options] [--] [<file>...]
 #
-# touch(1) as far as shell code can go: create each FILE that does not exist, empty (`: >>`, no
-# process); -c does not create missing files.  No shell can set the times of a file, so a FILE that
-# already exists gives status 2 with a message, as does any option other than -c (-a, -m, -r, -t, -d
-# ...).  touch prints nothing, so --var VAR is set to the empty string (accepted so that every cmd.*
-# takes it).
-# Status 0; 1 when a FILE could not be created (the others still are); 2 for an existing FILE, a bad
-# option or VAR, or no FILE.
+# touch(1) in shell code: create the files that do not exist and set the times of the ones that do.
+# Options are the system's: BSD (macOS) and GNU differ and cmd.touch follows the one it runs on.
+#
+# Options:
+#   -a                       Change the access time only
+#   -m                       Change the modification time only
+#   -c, --no-create          Do not create a file that does not exist
+#   -h, --no-dereference     Change a symbolic link itself, not what it points to (BSD: implies -c)
+#   -r, --reference FILE     Use the times of FILE instead of the current time
+#   -t STAMP                 Use the time [[CC]YY]MMDDhhmm[.SS], local time
+#   -d, --date STRING        Use the time in STRING (BSD: YYYY-MM-DDThh:mm:SS[.frac][Z]; GNU: @SECONDS,
+#                            YYYY-MM-DD[ hh:mm[:ss[.frac]]][Z] or now)
+#   -A ADJUST                Add [-][[hh]mm]SS to the times (BSD)
+#   -f                       Ignored (GNU)
+#   --time WORD              atime, access or use is -a; mtime or modify is -m (GNU)
+#   --help                   Show this help (GNU)
+#   --version                Show the version (GNU)
+
+shlibs.import cmd._helpers docopt docopt.enabled docopt.iter docopt.next data.map.local data.map.undeclare
+shlibs.import data.array.local data.array.undeclare data.array.get data.array.each shell.retvar
+shlibs.import fs.file.touch fs.file.statfield ext.fs.settimes time.epoch time.epochutc time.date
+
+# cmd.touch [--var VAR] [OPTIONS] FILE...   Messages go to stderr as "cmd.touch: ...".  Status 0; 1 for what the
+# real touch gives 1: a file that cannot be created or set, a bad time, a missing reference file, a bad option or no
+# FILE (a usage error is docopt's message); 2 for a bad VAR or for what this implementation cannot do: a GNU -d string
+# that is not one of the forms above, or setting the time of a symbolic link itself where no tool here can.  touch prints
+# nothing, so --var VAR is set to the empty string (accepted so that every cmd.* takes it).
+#
+# Times: with none of -r, -t and -d the files get the current time.  Of -r, -t and -d the last one wins on BSD (GNU
+# refuses more than one); -A adds to that time, or, with no source, to each file's own times.  -a or -m chooses which of the
+# two times change.  The times are exact: -r copies the nanoseconds, -d keeps its fraction.  Every time is set by
+# ext.fs.settimes (one process): touch itself sets whole seconds only, python3 exact times (see lib/ext/DESIGN.md).
+#
+# BSD stops reading options at the first operand (`touch f -a` makes a file named -a); GNU reads options anywhere.
+#
+# docopt parses the options from the usage text above, which is also what --help prints.  Plain operands, no word that starts
+# with -, need no parsing: that is the one path with no process for a file that is not there yet.
+
+docopt.read -m cmd.touch __cmd_touch_doc
+
+__cmd_touch_err() { printf 'cmd.touch: %s\n' "$*" >&2; }
+
+# __cmd_touch_fail KIND FILE REASON   what the real touch says of a file: GNU "cannot touch 'F': REASON" (KIND create) or
+# "setting times of 'F': REASON" (set); BSD "F: REASON"
+__cmd_touch_fail() {
+    if [ "$__SHLIBS_CMD_FLAVOR" = gnu ]; then
+        case $1 in
+            create) __cmd_touch_err "cannot touch '$2': $3" ;;
+            *) __cmd_touch_err "setting times of '$2': $3" ;;
+        esac
+    else
+        __cmd_touch_err "$2: $3"
+    fi
+}
+
+# __cmd_touch_tok SECONDS NANOSECONDS OUTVAR   the time as ext.fs.settimes reads it: SECONDS (rounded down, maybe
+# negative) and NANOSECONDS within it as one decimal, SECONDS.NNNNNNNNN, a time before 1970 as its decimal value
+__cmd_touch_tok() {
+    __ctt_s=$1 __ctt_n=$2
+    if [ -z "$__ctt_n" ] || [ "$__ctt_n" = 0 ]; then
+        eval "$3=\$__ctt_s"
+    else
+        case $__ctt_s in
+            -*) __ctt_s=-$(( -__ctt_s - 1 )); __ctt_n=$(( 1000000000 - __ctt_n )) ;;
+        esac
+        shlibs.printf __ctt_f '%09d' "$__ctt_n"
+        eval "$3=\$__ctt_s.\$__ctt_f"
+    fi
+    unset __ctt_s __ctt_n __ctt_f
+}
+
+# __cmd_touch_num VAR   VAR's digits without a leading zero, as a number (08 and 00 are 8 and 0, not octal)
+__cmd_touch_num() {
+    eval "__ctn_v=\$$1"
+    __ctn_v=${__ctn_v#0}
+    eval "$1=\${__ctn_v:-0}"
+    unset __ctn_v
+}
+
+# __cmd_touch_civil UTC Y MO D H MI S   the epoch of that date and time (UTC when UTC is 1, else local) in
+# __cmd_touch_ts, 0 for the nanoseconds.  The fields are checked (month 1-12, day 1-31 and in the month, hour 0-23, minute
+# 0-59, second 0-61): status 1 when one is out of range.  Except that with __cmd_touch_lenient set (BSD -t, which hands the
+# fields to mktime) a field out of range carries into the next: month 13 is January of the next year, day 31 of February
+# is the 3rd of March, hour 25 is 1 o'clock the next day.
+__cmd_touch_civil() {
+    __cct_u=$1 __cct_y=$2 __cct_mo=$3 __cct_d=$4 __cct_h=$5 __cct_mi=$6 __cct_s=$7
+    __cmd_touch_num __cct_mo; __cmd_touch_num __cct_d; __cmd_touch_num __cct_h; __cmd_touch_num __cct_mi; __cmd_touch_num __cct_s
+    __cct_ok=1
+    if [ "$__cct_mo" -lt 1 ] || [ "$__cct_mo" -gt 12 ] || [ "$__cct_d" -lt 1 ] || [ "$__cct_d" -gt 31 ] ||
+       [ "$__cct_h" -gt 23 ] || [ "$__cct_mi" -gt 59 ] || [ "$__cct_s" -gt 61 ]; then
+        __cct_ok=0
+    fi
+    __cct_rc=1
+    if [ "$__cct_ok" = 1 ]; then
+        if [ "$__cct_u" = 1 ]; then
+            time.epochutc "$__cct_y" "$__cct_mo" "$__cct_d" "$__cct_h" "$__cct_mi" 0 __cmd_touch_ts 2>/dev/null
+        else
+            time.epoch "$__cct_y" "$__cct_mo" "$__cct_d" "$__cct_h" "$__cct_mi" 0 __cmd_touch_ts 2>/dev/null
+        fi
+        __cct_rc=$?
+        [ "$__cct_rc" -ne 0 ] || __cmd_touch_ts=$(( __cmd_touch_ts + __cct_s ))
+    fi
+    if [ "$__cct_rc" -ne 0 ] && [ -n "${__cmd_touch_lenient:-}" ]; then
+        # carry what is out of range into the next field on the calendar (days from civil and back, in shell arithmetic), then
+        # let the clock settle the rest once, so that a day past a daylight saving change keeps its wall clock
+        if [ "$__cct_mo" -eq 0 ]; then
+            __cct_y=$(( __cct_y - 1 )); __cct_mo=12
+        elif [ "$__cct_mo" -gt 12 ]; then
+            __cct_y=$(( __cct_y + (__cct_mo - 1) / 12 )); __cct_mo=$(( (__cct_mo - 1) % 12 + 1 ))
+        fi
+        __cct_sod=$(( __cct_h * 3600 + __cct_mi * 60 + __cct_s ))
+        __cct_dd=$(( __cct_d - 1 + __cct_sod / 86400 ))
+        __cct_sod=$(( __cct_sod % 86400 ))
+        __cct_a=$__cct_y
+        if [ "$__cct_mo" -le 2 ]; then __cct_a=$(( __cct_a - 1 )); __cct_k=$(( __cct_mo + 9 )); else __cct_k=$(( __cct_mo - 3 )); fi
+        if [ "$__cct_a" -ge 0 ]; then __cct_e=$(( __cct_a / 400 )); else __cct_e=$(( (__cct_a - 399) / 400 )); fi
+        __cct_yoe=$(( __cct_a - __cct_e * 400 ))
+        __cct_z=$(( __cct_e * 146097 + __cct_yoe * 365 + __cct_yoe / 4 - __cct_yoe / 100 + (153 * __cct_k + 2) / 5 + __cct_dd - 719468 + 719468 ))
+        if [ "$__cct_z" -ge 0 ]; then __cct_e=$(( __cct_z / 146097 )); else __cct_e=$(( (__cct_z - 146096) / 146097 )); fi
+        __cct_doe=$(( __cct_z - __cct_e * 146097 ))
+        __cct_yoe=$(( (__cct_doe - __cct_doe / 1460 + __cct_doe / 36524 - __cct_doe / 146096) / 365 ))
+        __cct_y=$(( __cct_yoe + __cct_e * 400 ))
+        __cct_doy=$(( __cct_doe - (365 * __cct_yoe + __cct_yoe / 4 - __cct_yoe / 100) ))
+        __cct_k=$(( (5 * __cct_doy + 2) / 153 ))
+        __cct_d=$(( __cct_doy - (153 * __cct_k + 2) / 5 + 1 ))
+        if [ "$__cct_k" -lt 10 ]; then __cct_mo=$(( __cct_k + 3 )); else __cct_mo=$(( __cct_k - 9 )); fi
+        [ "$__cct_mo" -gt 2 ] || __cct_y=$(( __cct_y + 1 ))
+        if [ "$__cct_u" = 1 ]; then
+            time.epochutc "$__cct_y" "$__cct_mo" "$__cct_d" $(( __cct_sod / 3600 )) $(( __cct_sod % 3600 / 60 )) $(( __cct_sod % 60 )) __cmd_touch_ts 2>/dev/null
+        else
+            time.epoch "$__cct_y" "$__cct_mo" "$__cct_d" $(( __cct_sod / 3600 )) $(( __cct_sod % 3600 / 60 )) $(( __cct_sod % 60 )) __cmd_touch_ts 2>/dev/null
+        fi
+        __cct_rc=$?
+    fi
+    __cmd_touch_tn=0
+    unset __cct_u __cct_y __cct_mo __cct_d __cct_h __cct_mi __cct_s __cct_ok __cct_sod __cct_dd __cct_a __cct_k __cct_e __cct_yoe __cct_z __cct_doe __cct_doy
+    set -- "$__cct_rc"
+    unset __cct_rc
+    return "$1"
+}
+
+# __cmd_touch_stamp STAMP   -t: [[CC]YY]MMDDhhmm[.SS] in local time (eight digits have no year: this one; ten have two
+# year digits, 69 to 99 are 19YY and 00 to 68 are 20YY).  Sets __cmd_touch_ts and __cmd_touch_tn.  Status 1 for a bad one.
+__cmd_touch_stamp() {
+    __cst_b=$1 __cst_sec=0
+    case $__cst_b in
+        *.*) __cst_sec=${__cst_b#*.}; __cst_b=${__cst_b%%.*}
+             case $__cst_sec in [0123456789][0123456789]) ;; *) unset __cst_b __cst_sec; return 1 ;; esac ;;
+    esac
+    case $__cst_b in ''|*[!0123456789]*) unset __cst_b __cst_sec; return 1 ;; esac
+    case ${#__cst_b} in
+        12) __cst_y=${__cst_b%????????}; __cst_r=${__cst_b#????} ;;
+        10) __cst_yy=${__cst_b%????????}; __cst_r=${__cst_b#??}
+            __cmd_touch_num __cst_yy
+            if [ "$__cst_yy" -ge 69 ]; then __cst_y=$((1900 + __cst_yy)); else __cst_y=$((2000 + __cst_yy)); fi ;;
+        8)  time.date %Y __cst_y; __cst_r=$__cst_b ;;
+        *)  unset __cst_b __cst_sec; return 1 ;;
+    esac
+    __cst_mo=${__cst_r%??????}; __cst_r=${__cst_r#??}
+    __cst_d=${__cst_r%????}; __cst_r=${__cst_r#??}
+    __cst_h=${__cst_r%??}; __cst_mi=${__cst_r#??}
+    if [ "$__SHLIBS_CMD_FLAVOR" = bsd ]; then __cmd_touch_lenient=1; else __cmd_touch_lenient=; fi
+    __cmd_touch_civil 0 "$__cst_y" "$__cst_mo" "$__cst_d" "$__cst_h" "$__cst_mi" "$__cst_sec"
+    set -- $?
+    __cmd_touch_lenient=
+    unset __cst_b __cst_sec __cst_y __cst_yy __cst_r __cst_mo __cst_d __cst_h __cst_mi
+    return "$1"
+}
+
+# __cmd_touch_frac TEXT   TEXT is empty or a point (or comma) and one or more digits: the nanoseconds in
+# __cmd_touch_tn (more than nine digits are cut).  Status 1 for anything else.
+__cmd_touch_frac() {
+    __cmd_touch_tn=0
+    case $1 in
+        '') return 0 ;;
+        [.,]*[!0123456789]*|[.,]) return 1 ;;
+        [.,]*)
+            __ctf_f=${1#?}000000000
+            __ctf_f=${__ctf_f%"${__ctf_f#?????????}"}
+            __cmd_touch_tn=$__ctf_f
+            __cmd_touch_num __cmd_touch_tn
+            unset __ctf_f
+            return 0 ;;
+    esac
+    return 1
+}
+
+# __cmd_touch_date STRING   -d: sets __cmd_touch_ts and __cmd_touch_tn.  BSD: YYYY-MM-DDThh:mm:SS[.frac][Z] (a space may
+# stand for the T; without Z it is local time).  GNU: @SECONDS[.frac], now, YYYY-MM-DD (midnight) or YYYY-MM-DD hh:mm[:ss[.frac]],
+# the last two with an optional Z or UTC for UTC; a GNU string of another shape is status 2.  Status 1 for a bad date.
+__cmd_touch_date() {
+    __cdt_s=$1 __cdt_u=0 __cdt_off=0
+    case $__SHLIBS_CMD_FLAVOR in
+        bsd)
+            case $__cdt_s in
+                [0123456789][0123456789][0123456789][0123456789]-[0123456789][0123456789]-[0123456789][0123456789][T\ ][0123456789][0123456789]:[0123456789][0123456789]:[0123456789][0123456789]*) ;;
+                *) unset __cdt_s __cdt_u; return 1 ;;
+            esac
+            __cdt_r=${__cdt_s#???????????????????}
+            __cdt_s=${__cdt_s%"$__cdt_r"}
+            case $__cdt_r in *Z) __cdt_u=1; __cdt_r=${__cdt_r%Z} ;; esac
+            ;;
+        *)
+            case $__cdt_s in
+                now) __cmd_touch_now; unset __cdt_s __cdt_u; return 0 ;;
+                @*)
+                    __cdt_r=${__cdt_s#@}
+                    __cdt_i=${__cdt_r#-}
+                    __cdt_i=${__cdt_i%%[.,]*}
+                    case $__cdt_i in ''|*[!0123456789]*) unset __cdt_s __cdt_u __cdt_r __cdt_i; return 1 ;; esac
+                    __cmd_touch_epochdec "${__cdt_r%%[.,]*}" "${__cdt_r#"${__cdt_r%%[.,]*}"}"
+                    set -- $?
+                    unset __cdt_s __cdt_u __cdt_r __cdt_i
+                    return "$1" ;;
+            esac
+            # a zone as a numeric offset: +hh:mm or +hhmm (with or without a space before it)
+            __cdt_t=${__cdt_s%[+-][0123456789][0123456789]:[0123456789][0123456789]}
+            [ "$__cdt_t" != "$__cdt_s" ] || __cdt_t=${__cdt_s%[+-][0123456789][0123456789][0123456789][0123456789]}
+            if [ "$__cdt_t" != "$__cdt_s" ] && [ -n "$__cdt_t" ]; then
+                __cdt_o=${__cdt_s#"$__cdt_t"}
+                __cdt_s=${__cdt_t% }
+                __cdt_sg=${__cdt_o%"${__cdt_o#?}"}
+                __cdt_o=${__cdt_o#?}
+                case $__cdt_o in
+                    *:*) __cdt_oh=${__cdt_o%%:*}; __cdt_om=${__cdt_o#*:} ;;
+                    *) __cdt_oh=${__cdt_o%??}; __cdt_om=${__cdt_o#??} ;;
+                esac
+                __cmd_touch_num __cdt_oh; __cmd_touch_num __cdt_om
+                __cdt_off=$(( __cdt_oh * 3600 + __cdt_om * 60 ))
+                [ "$__cdt_sg" = + ] || __cdt_off=$(( -__cdt_off ))
+                __cdt_u=1
+            fi
+            case $__cdt_s in *Z) __cdt_u=1; __cdt_s=${__cdt_s%Z} ;; *\ UTC) __cdt_u=1; __cdt_s=${__cdt_s% UTC} ;; esac
+            case $__cdt_s in
+                [0123456789][0123456789][0123456789][0123456789]-[0123456789][0123456789]-[0123456789][0123456789])
+                    __cdt_s=$__cdt_s' 00:00:00' ;;
+                [0123456789][0123456789][0123456789][0123456789]-[0123456789][0123456789]-[0123456789][0123456789][T\ ][0123456789][0123456789]:[0123456789][0123456789])
+                    __cdt_s=$__cdt_s':00' ;;
+                [0123456789][0123456789][0123456789][0123456789]-[0123456789][0123456789]-[0123456789][0123456789][T\ ][0123456789][0123456789]:[0123456789][0123456789]:[0123456789][0123456789]*) ;;
+                *) unset __cdt_s __cdt_u; return 2 ;;
+            esac
+            __cdt_r=${__cdt_s#???????????????????}
+            __cdt_s=${__cdt_s%"$__cdt_r"}
+            ;;
+    esac
+    __cmd_touch_frac "$__cdt_r" || { unset __cdt_s __cdt_u __cdt_r; return 1; }
+    __cdt_n=$__cmd_touch_tn
+    __cdt_y=${__cdt_s%%-*}; __cdt_t=${__cdt_s#*-}
+    __cdt_mo=${__cdt_t%%-*}; __cdt_t=${__cdt_t#*-}
+    __cdt_d=${__cdt_t%%[T ]*}; __cdt_t=${__cdt_t#*[T ]}
+    __cdt_h=${__cdt_t%%:*}; __cdt_t=${__cdt_t#*:}
+    __cdt_mi=${__cdt_t%%:*}; __cdt_se=${__cdt_t#*:}
+    __cmd_touch_civil "$__cdt_u" "$__cdt_y" "$__cdt_mo" "$__cdt_d" "$__cdt_h" "$__cdt_mi" "$__cdt_se"
+    set -- $?
+    [ "$1" -ne 0 ] || __cmd_touch_ts=$(( __cmd_touch_ts - __cdt_off ))
+    __cmd_touch_tn=$__cdt_n
+    unset __cdt_s __cdt_u __cdt_r __cdt_n __cdt_y __cdt_t __cdt_mo __cdt_d __cdt_h __cdt_mi __cdt_se __cdt_off __cdt_o __cdt_sg __cdt_oh __cdt_om
+    return "$1"
+}
+
+# __cmd_touch_epochdec SECONDS FRACTION   a GNU @SECONDS[.frac] (maybe negative: the decimal value) as seconds rounded down
+# and nanoseconds in __cmd_touch_ts and __cmd_touch_tn.  Status 1 for a bad fraction.
+__cmd_touch_epochdec() {
+    __cmd_touch_frac "$2" || return 1
+    __cmd_touch_ts=$1
+    case $1 in
+        -*) if [ "$__cmd_touch_tn" != 0 ]; then
+                __cmd_touch_ts=$(( $1 - 1 )); __cmd_touch_tn=$(( 1000000000 - __cmd_touch_tn ))
+            fi ;;
+    esac
+    return 0
+}
+
+# __cmd_touch_now   the current time in __cmd_touch_ts and __cmd_touch_tn, as the word `now`: ext.fs.settimes reads it itself
+__cmd_touch_now() { __cmd_touch_ts=now; __cmd_touch_tn=0; }
+
+# __cmd_touch_adjust SPEC   -A: [-][[hh]mm]SS as a number of seconds in __cmd_touch_adj (SS is not limited to 59).  Status 1
+# for a bad one.
+__cmd_touch_adjust() {
+    __cad_s=$1 __cad_neg=
+    case $__cad_s in -*) __cad_neg=-; __cad_s=${__cad_s#-} ;; esac
+    case $__cad_s in ''|*[!0123456789]*) unset __cad_s __cad_neg; return 1 ;; esac
+    case ${#__cad_s} in
+        1|2) __cad_h=0; __cad_m=0; __cad_x=$__cad_s ;;
+        3|4) __cad_h=0; __cad_m=${__cad_s%??}; __cad_x=${__cad_s#"$__cad_m"} ;;
+        5|6) __cad_h=${__cad_s%????}; __cad_r=${__cad_s#"$__cad_h"}; __cad_m=${__cad_r%??}; __cad_x=${__cad_r#??} ;;
+        *) unset __cad_s __cad_neg; return 1 ;;
+    esac
+    __cmd_touch_num __cad_h; __cmd_touch_num __cad_m; __cmd_touch_num __cad_x
+    __cmd_touch_adj=$(( __cad_h * 3600 + __cad_m * 60 + __cad_x ))
+    [ -z "$__cad_neg" ] || __cmd_touch_adj=-$__cmd_touch_adj
+    unset __cad_s __cad_neg __cad_h __cad_m __cad_x __cad_r
+}
+
+# __cmd_touch_apply FILE   do what the options say to one FILE: create it, or set its times.  A failure is reported and
+# __ct_rc becomes 1 (2 when no tool here can set the time); the other files still get theirs.
+__cmd_touch_apply() {
+    __cta_f=$1 __cta_ex=0
+    if [ -z "$__cta_f" ]; then
+        __cmd_touch_fail create "$__cta_f" 'No such file or directory'
+        __ct_rc=1
+        unset __cta_f __cta_ex
+        return 0
+    fi
+    if [ -n "$__ct_h" ]; then
+        if [ -e "$__cta_f" ] || [ -L "$__cta_f" ]; then __cta_ex=1; fi
+    elif [ -e "$__cta_f" ]; then
+        __cta_ex=1
+    fi
+    if [ "$__cta_ex" = 0 ]; then
+        # BSD -h implies -c; -A with nothing else needs the file's own times, so a missing file has none
+        if [ -n "$__ct_c" ] || [ -n "$__ct_adjnow" ] || { [ -n "$__ct_h" ] && [ "$__SHLIBS_CMD_FLAVOR" = bsd ]; }; then
+            unset __cta_f __cta_ex
+            return 0
+        fi
+        # GNU -h does not create: it fails on a file that is not there
+        if [ -n "$__ct_h" ]; then
+            __cmd_touch_fail set "$__cta_f" 'No such file or directory'
+            __ct_rc=1
+            unset __cta_f __cta_ex
+            return 0
+        fi
+        if ! fs.file.touch "$__cta_f" >/dev/null 2>&1; then
+            case $__cta_f in
+                */*) __cta_d=${__cta_f%/*}; __cta_d=${__cta_d:-/} ;;
+                *) __cta_d=. ;;
+            esac
+            if [ -d "$__cta_d" ]; then __cmd_touch_fail create "$__cta_f" 'Permission denied'; else __cmd_touch_fail create "$__cta_f" 'No such file or directory'; fi
+            __ct_rc=1
+            unset __cta_f __cta_ex __cta_d
+            return 0
+        fi
+        # a new file has the current time in both; that is all there is to do unless the time is another
+        if [ "$__ct_src" = now ]; then
+            unset __cta_f __cta_ex
+            return 0
+        fi
+    elif [ "$__ct_src" = now ] && [ -z "$__ct_adjnow" ] && [ -z "$__ct_h" ] && [ -n "$__ct_sa" ] && [ -n "$__ct_sm" ]; then
+        if ! fs.file.touch "$__cta_f" >/dev/null 2>&1; then
+            __cmd_touch_fail set "$__cta_f" 'Permission denied'
+            __ct_rc=1
+        fi
+        unset __cta_f __cta_ex
+        return 0
+    fi
+    if [ -n "$__ct_adjnow" ]; then
+        if [ -n "$__ct_h" ]; then __fs_file_statns "$__cta_f"; else __fs_file_statns "$__cta_f" L; fi ||
+            { __cmd_touch_fail set "$__cta_f" 'No such file or directory'; __ct_rc=1; unset __cta_f __cta_ex; return 0; }
+        __cmd_touch_tok $(( __fst_atime + __ct_adj )) "$__fst_atime_ns" __cta_ta
+        __cmd_touch_tok $(( __fst_mtime + __ct_adj )) "$__fst_mtime_ns" __cta_tm
+    elif [ "$__ct_src" = now ]; then
+        __cta_ta=now __cta_tm=now
+    else
+        __cta_ta=$__ct_ta __cta_tm=$__ct_tm
+    fi
+    [ -n "$__ct_sa" ] || __cta_ta=-
+    [ -n "$__ct_sm" ] || __cta_tm=-
+    if [ -n "$__ct_h" ]; then
+        ext.fs.settimes -h "$__cta_ta" "$__cta_tm" "$__cta_f" >/dev/null 2>&1
+    else
+        ext.fs.settimes "$__cta_ta" "$__cta_tm" "$__cta_f" >/dev/null 2>&1
+    fi
+    case $? in
+        0) ;;
+        3) __cmd_unsupported touch "setting the times of $__cta_f"; __ct_rc=2 ;;
+        *) __cmd_touch_fail set "$__cta_f" 'Permission denied'; [ "$__ct_rc" = 2 ] || __ct_rc=1 ;;
+    esac
+    unset __cta_f __cta_ex __cta_d __cta_ta __cta_tm
+    return 0
+}
+
+# __cmd_touch_bad WHAT   the message for a time the real touch refuses (status 1 comes from the caller)
+__cmd_touch_bad() {
+    case $__SHLIBS_CMD_FLAVOR:$1 in
+        bsd:t) __cmd_touch_err 'out of range or illegal time specification: [[CC]YY]MMDDhhmm[.SS]' ;;
+        bsd:d) __cmd_touch_err 'out of range or illegal time specification: YYYY-MM-DDThh:mm:SS[.frac][tz]' ;;
+        bsd:A) __cmd_touch_err 'out of range or illegal time specification: [-][[hh]mm]SS' ;;
+        *) __cmd_touch_err "invalid date format '$2'" ;;
+    esac
+}
+
+# __cmd_touch_main ARG...   the options (docopt), then each FILE; the state is the wrapper's locals
+__cmd_touch_main() {
+    local SHLIBS_CFG_docopt_repeat=last DOCOPT_NO_HELP=1 DOCOPT_OPTIONS_FIRST=0
+    [ "$__SHLIBS_CMD_FLAVOR" != bsd ] || DOCOPT_OPTIONS_FIRST=1
+    docopt.parse --var __cmd_touch_args "$__cmd_touch_doc" "$@" || return 1
+    # the options of the other family are illegal here, as for the real touch
+    __ct_x=
+    case $__SHLIBS_CMD_FLAVOR in
+        bsd)
+            for __ct_w in "$@"; do
+                case $__ct_w in --) break ;; --*) __ct_x=$__ct_w; break ;; -*) ;; *) break ;; esac
+            done
+            ;;
+    esac
+    __ct_ref= __ct_stamp= __ct_date= __ct_adjtext= __ct_timeword= __ct_help= __ct_version= __ct_a= __ct_m= __ct_c= __ct_h= __ct_hasfiles=
+    docopt.iter --var __cmd_touch_args __cmd_touch_c
+    while docopt.next __cmd_touch_c __cmd_touch_k __cmd_touch_t __cmd_touch_vals; do
+        __cmd_touch_v=
+        [ "$__cmd_touch_t" != str ] || data.array.get __cmd_touch_vals 0 __cmd_touch_v
+        case $__cmd_touch_k in
+            -a) __ct_a=1 ;;
+            -m) __ct_m=1 ;;
+            --no-create) __ct_c=1 ;;
+            --no-dereference) __ct_h=1 ;;
+            --reference) __ct_ref=$__cmd_touch_v ;;
+            -t) __ct_stamp=$__cmd_touch_v ;;
+            --date) __ct_date=$__cmd_touch_v ;;
+            -A) __ct_adjtext=$__cmd_touch_v; [ "$__SHLIBS_CMD_FLAVOR" = bsd ] || __ct_x=-A ;;
+            -f) [ "$__SHLIBS_CMD_FLAVOR" = gnu ] || __ct_x=-f ;;
+            --time) __ct_timeword=$__cmd_touch_v; [ "$__SHLIBS_CMD_FLAVOR" = gnu ] || __ct_x=--time ;;
+            --help) __ct_help=1; [ "$__SHLIBS_CMD_FLAVOR" = gnu ] || __ct_x=--help ;;
+            --version) __ct_version=1; [ "$__SHLIBS_CMD_FLAVOR" = gnu ] || __ct_x=--version ;;
+            '<file>') __ct_hasfiles=1 ;;
+        esac
+    done
+    if [ -n "$__ct_x" ]; then
+        __cmd_touch_err "illegal option -- ${__ct_x#-}"
+        docopt.usage "$__cmd_touch_doc" >&2
+        return 1
+    fi
+    if [ -n "$__ct_help" ]; then docopt.usage "$__cmd_touch_doc"; return 0; fi
+    if [ -n "$__ct_version" ]; then printf 'cmd.touch 1.0 (shlibs)\n'; return 0; fi
+    if [ -z "$__ct_hasfiles" ]; then
+        __cmd_touch_err 'missing file operand'
+        docopt.usage "$__cmd_touch_doc" >&2
+        return 1
+    fi
+
+    # which of the two times change
+    __ct_sa=$__ct_a __ct_sm=$__ct_m
+    case $__ct_timeword in
+        '') ;;
+        atime|access|use) __ct_sa=1 ;;
+        mtime|modify) __ct_sm=1 ;;
+        *) __cmd_touch_err "invalid argument '$__ct_timeword' for '--time'"; return 1 ;;
+    esac
+    if [ -z "$__ct_sa" ] && [ -z "$__ct_sm" ]; then __ct_sa=1 __ct_sm=1; fi
+
+    # the time: the current one, or that of the one source of -r, -t and -d (the last one on BSD)
+    __ct_n=0
+    [ -z "$__ct_ref" ] || __ct_n=$((__ct_n + 1))
+    [ -z "$__ct_stamp" ] || __ct_n=$((__ct_n + 1))
+    [ -z "$__ct_date" ] || __ct_n=$((__ct_n + 1))
+    __ct_src=now
+    __ct_which=
+    if [ "$__ct_n" -gt 1 ]; then
+        if [ "$__SHLIBS_CMD_FLAVOR" = gnu ]; then
+            if [ -n "$__ct_stamp" ]; then
+                __cmd_touch_err 'cannot specify times from more than one source'
+                return 1
+            fi
+            # -d with -r: GNU reads the date relative to the file; a date that is not relative is the time itself,
+            # and the file still has to be there
+            if ! __fs_file_statns "$__ct_ref" L; then
+                __cmd_touch_err "failed to get attributes of '$__ct_ref': No such file or directory"
+                return 1
+            fi
+            __ct_which=d
+        else
+            __cmd_lastopt __ct_which rtd rtdA first "$@"
+        fi
+    elif [ -n "$__ct_ref" ]; then __ct_which=r
+    elif [ -n "$__ct_stamp" ]; then __ct_which=t
+    elif [ -n "$__ct_date" ]; then __ct_which=d
+    fi
+    __ct_ta= __ct_tm=
+    case $__ct_which in
+        r)
+            if [ -n "$__ct_h" ]; then __fs_file_statns "$__ct_ref"; else __fs_file_statns "$__ct_ref" L; fi || {
+                if [ "$__SHLIBS_CMD_FLAVOR" = gnu ]; then
+                    __cmd_touch_err "failed to get attributes of '$__ct_ref': No such file or directory"
+                else
+                    __cmd_touch_err "$__ct_ref: No such file or directory"
+                fi
+                return 1
+            }
+            __ct_src=ref
+            __ct_ta_s=$__fst_atime __ct_ta_n=$__fst_atime_ns __ct_tm_s=$__fst_mtime __ct_tm_n=$__fst_mtime_ns
+            ;;
+        t)
+            __cmd_touch_stamp "$__ct_stamp" || { __cmd_touch_bad t "$__ct_stamp"; return 1; }
+            __ct_src=fixed
+            __ct_ta_s=$__cmd_touch_ts __ct_ta_n=$__cmd_touch_tn __ct_tm_s=$__cmd_touch_ts __ct_tm_n=$__cmd_touch_tn
+            ;;
+        d)
+            __cmd_touch_date "$__ct_date"
+            case $? in
+                0) ;;
+                2) __cmd_unsupported touch "-d $__ct_date"; return 2 ;;
+                *) __cmd_touch_bad d "$__ct_date"; return 1 ;;
+            esac
+            if [ "$__cmd_touch_ts" = now ]; then
+                __ct_src=now
+            else
+                __ct_src=fixed
+                __ct_ta_s=$__cmd_touch_ts __ct_ta_n=$__cmd_touch_tn __ct_tm_s=$__cmd_touch_ts __ct_tm_n=$__cmd_touch_tn
+            fi
+            ;;
+    esac
+    __ct_adj=0 __ct_adjnow=
+    if [ -n "$__ct_adjtext" ]; then
+        __cmd_touch_adjust "$__ct_adjtext" || { __cmd_touch_bad A "$__ct_adjtext"; return 1; }
+        __ct_adj=$__cmd_touch_adj
+        if [ "$__ct_src" = now ]; then __ct_adjnow=1; fi
+    fi
+    if [ "$__ct_src" != now ]; then
+        __cmd_touch_tok $(( __ct_ta_s + __ct_adj )) "$__ct_ta_n" __ct_ta
+        __cmd_touch_tok $(( __ct_tm_s + __ct_adj )) "$__ct_tm_n" __ct_tm
+    fi
+
+    # the files
+    docopt.iter --var __cmd_touch_args __cmd_touch_c
+    while docopt.next __cmd_touch_c __cmd_touch_k __cmd_touch_t __cmd_touch_vals; do
+        case $__cmd_touch_k in
+            '<file>') data.array.each __cmd_touch_vals __cmd_touch_apply ;;
+        esac
+    done
+    return "$__ct_rc"
+}
+
+# cmd.touch keeps nothing between calls: its variables are locals of this function (the helpers see them: shells
+# scope dynamically), and the maps and arrays of the docopt results are made here and removed before it returns (in
+# bash 3.2 and sh data.map.local and data.array.local make globals, which the undeclares remove).
 __cmd_touch() {
+    local __ct_rc __ct_c __ct_h __ct_a __ct_m __ct_sa __ct_sm __ct_ta __ct_tm __ct_ta_s __ct_ta_n __ct_tm_s __ct_tm_n
+    local __ct_src __ct_adj __ct_adjnow __ct_adjtext __ct_ref __ct_stamp __ct_date __ct_timeword __ct_help __ct_version
+    local __ct_which __ct_n __ct_x __ct_w __ct_f __ct_hasfiles
+    local __cmd_touch_ts __cmd_touch_tn __cmd_touch_adj __cmd_touch_k __cmd_touch_t __cmd_touch_v __cmd_touch_c __cmd_touch_lenient
     __cmd_takevar "$@" || return 2
     shift "$__cmd_shift"
     [ -z "$__cmd_var" ] || shell.retvar "$__cmd_var" ""
-    __ctc_c=0
-    __ctc_k=0
-    for __ctc_a in "$@"; do
-        case $__ctc_a in
-            --) __ctc_k=$((__ctc_k + 1)); break ;;
-            -c) __ctc_c=1 ;;
-            -?*) __cmd_unsupported touch "$__ctc_a"; unset __ctc_c __ctc_k __ctc_a; return 2 ;;
-            *) break ;;
-        esac
-        __ctc_k=$((__ctc_k + 1))
+    __cmd_flavor
+    __ct_rc=0 __ct_c= __ct_h= __ct_src=now __ct_adjnow= __ct_sa=1 __ct_sm=1
+    # no word starts with -: no options to parse, only files (and none is a usage error, which docopt words)
+    __ct_f=1
+    for __ct_w in "$@"; do
+        case $__ct_w in -*) __ct_f=0; break ;; esac
     done
-    shift "$__ctc_k"
-    if [ $# -eq 0 ]; then
-        printf 'cmd.touch: missing file operand\n' >&2
-        unset __ctc_c __ctc_k __ctc_a
-        return 2
+    if [ $# -gt 0 ] && [ "$__ct_f" = 1 ]; then
+        for __ct_w in "$@"; do __cmd_touch_apply "$__ct_w"; done
+        return "$__ct_rc"
     fi
-    __ctc_rc=0
-    for __ctc_f in "$@"; do
-        if [ -e "$__ctc_f" ] || [ -L "$__ctc_f" ]; then
-            __cmd_unsupported touch "setting the times of an existing file ($__ctc_f)"
-            __ctc_rc=2
-        elif [ "$__ctc_c" = 0 ]; then
-            case $__ctc_f in
-                */*) __ctc_d=${__ctc_f%/*}; __ctc_d=${__ctc_d:-/} ;;
-                *)   __ctc_d=. ;;
-            esac
-            if [ -d "$__ctc_d" ] && [ -w "$__ctc_d" ]; then
-                : >> "$__ctc_f" || { [ "$__ctc_rc" = 2 ] || __ctc_rc=1; }
-            else
-                printf 'cmd.touch: %s: No such file or directory\n' "$__ctc_f" >&2
-                [ "$__ctc_rc" = 2 ] || __ctc_rc=1
-            fi
-        fi
-    done
-    set -- "$__ctc_rc"
-    unset __ctc_c __ctc_k __ctc_a __ctc_rc __ctc_f __ctc_d
-    return "$1"
+    data.array.local __cmd_touch_args_NAMES __cmd_touch_vals
+    data.map.local __cmd_touch_args
+    data.map.local __cmd_touch_args_TYPE
+    __cmd_touch_main "$@"
+    __ct_rc=$?
+    data.map.undeclare __cmd_touch_args __cmd_touch_args_TYPE 2>/dev/null
+    data.array.undeclare __cmd_touch_args_NAMES __cmd_touch_vals 2>/dev/null
+    return "$__ct_rc"
 }

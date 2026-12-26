@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 # Shell library: which shell this is (shell.name, shell.version, shell.isbash, shell.isbash3, shell.iszsh,
-# shell.isinteractive, shell.islogin), which shell started this process (shell.parent), and shell features
+# shell.isinteractive, shell.islogin), which shell started this process (shell.parent), adding to PATH (shell.addpath), and shell features
 # this code changes and must put back (shell.option, see lib/shell/option/DESIGN.md).
 
 log.debug "Entered"
@@ -22,5 +22,6 @@ shlibs.import shell.islogin
 shlibs.import shell.option
 shlibs.import shell.retvar
 shlibs.import shell.info
+shlibs.import shell.addpath
 
 log.debug "Done"

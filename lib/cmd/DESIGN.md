@@ -39,9 +39,9 @@ Only in two cases:
 2. **The stat translators.** `cmd.stat`, `cmd.bsdstat` and `cmd.gnustat` exist to translate stat's two
    syntaxes, and run the system stat (below).
 
-Where no shell can do the job at all, the option gives status 2: `touch` on an existing file (no shell can
-set file times) and `mktemp -d` outside zsh (no shell can make a directory without mkdir; zsh has
-`zf_mkdir` in zsh/files).
+Where no shell can do the job at all, the option gives status 2: `mktemp -d` outside zsh (no shell can make a
+directory without mkdir; zsh has `zf_mkdir` in zsh/files). Setting a file's times is not such a case: no shell can do
+it, but `cmd.touch` asks `ext.fs.settimes`, the one action in `lib/ext` that does (see below).
 
 ## Commands
 
@@ -54,7 +54,7 @@ set file times) and `mktemp -d` outside zsh (no shell can make a directory witho
 | `cmd.tail [--var VAR] [-n [+]N \| -c [+]N \| -N \| +N] [-q \| -v] [FILE...]` | last N lines or bytes, or from N on with `+N`; headers as head. `-f -F -r -b` give 2 | ring of variables; `-c` runs tail | builtins only |
 | `cmd.grep [--var VAR] [OPTION...] PATTERN [FILE...]` | `-G -E -F -e -i -y -v -x -w -c -l -L -n -h -H -o -q -s -m NUM`; BRE by default. `-r -A -B -C -f -P -z`, back references and the GNU escapes `\< \> \b \w \s` give 2, as does `-o` with `-v` or `-w` | one file for every shell, on lib/regex; fixed strings without `-i -w -o` use case patterns | |
 | `cmd.mktemp [--var VAR] [-dqu] [-p DIR] [-t ...] [TEMPLATE...]` | trailing X's replaced by random characters; `-p ''` means `$TMPDIR`; `-t` as the system has it | options and messages over `fs.file.mktemp`; `-d` gives 2 | `.zsh`: `-d` allowed (`fs.file.mktemp` uses `zf_mkdir`) |
-| `cmd.touch [--var VAR] [-c] FILE...` | creates missing files with `: >>`; `-c` does not create. An existing FILE, or any other option, gives 2 | one file for every shell | |
+| `cmd.touch [--var VAR] [OPTION...] FILE...` | docopt, with the usage text at the top of the file as `--help`. Both: `-a -m -c -h -r FILE -t STAMP -d STRING`; BSD adds `-A ADJUST`, GNU `-f --time --no-create --reference --date --no-dereference --help --version`, and the options of the other family are illegal (status 1). Missing files are created with `: >>`; every time is set by `ext.fs.settimes` (one process; exact to the nanosecond: `-r` copies them, `-d` keeps its fraction). BSD reads options only before the first operand, and the last of `-r -t -d` wins (`__cmd_lastopt`); GNU reads them anywhere and refuses two sources (a `-d` with `-r` is allowed). BSD `-t` carries a field out of range into the next, as `mktime` does; GNU `-t` and every `-d` refuse it. `-d`: BSD `YYYY-MM-DDThh:mm:SS[.frac][Z]`; GNU `@SECONDS[.frac]`, `now`, `YYYY-MM-DD[ hh:mm[:ss[.frac]]]` with an optional `Z`, `UTC` or `+hhmm` / `+hh:mm`: any other GNU date string is status 2. Status 1 for what the real touch gives 1 (a failure, a bad time, a usage error); 2 for the unsupported or a link time no tool here can set | a plain operand list skips docopt (about 0.2 ms, no process for a new file); an option costs one docopt parse (5 to 25 ms by shell) | |
 | `cmd.which [--var VAR] [-a] [-s] NAME...` | the executable each NAME runs, from `$PATH`; `-a` all matches, `-s` silent | one file, `[ -f ]` and `[ -x ]`, no process | |
 | `cmd.stat [--var VAR] ARG...` | exactly the system's stat: `cmd.bsdstat` on macOS and the BSDs, `cmd.gnustat` elsewhere | runs stat | |
 | `cmd.bsdstat [--var VAR] [-L] [-n] [-q] [-t FMT] -f FORMAT FILE...` | BSD syntax everywhere. Native: the real stat, every option. Elsewhere: `%p %Hp %Mp %Lp %Sp %HT %T %z %b %k %l %i %d %u %Su %g %Sg %N %Y %a %m %c %B` (`S` forms through `-t`), `%%` | runs stat (native) or formats one `__fs_file_statall` | |
@@ -108,6 +108,11 @@ name, the same on every system and with no process in zsh, use `fs.file.statfiel
 - `__cmd_binary VAR NAME [ARG...]`: runs a binary and captures its output exactly (trailing newlines
   kept), into VAR or to stdout. The only way a `cmd.*` runs one.
 - `__cmd_unsupported NAME WHAT`: the status-2 message.
+- `__cmd_lastopt OUTVAR CHOICES VALUED MODE ARG...`: the one of the short options CHOICES (letters) that comes last among the
+  ARGs, for options that override each other, which docopt cannot say (it returns which options were given, in usage
+  order, not argument order). VALUED are the letters of the options that take a value, so that a value is not read as
+  options; MODE `first` stops at the first operand (BSD getopt), `any` goes on (GNU); `--` stops; `--long` words are skipped.
+  Used by `cmd.touch` for `-r -t -d` on BSD.
 
 `cmd.real` (run the real command past a shlibs link) was removed; `__cmd_binary` replaces it inside lib/cmd.
 
@@ -263,3 +268,15 @@ name, the same on every system and with no process in zsh, use `fs.file.statfiel
 Tests: `test/unit/cmd` (the links in `shlibs.test.sh`; `head`, `tail`, `grep` and `stat` share the fixtures
 in `_file_fixtures.sh`). All `cmd` tests run under `dash`; the `curl` and `wget` network tests need
 python3 for the local server and a TCP connector in sh, and run both HTTPS engines there.
+
+## Checking against the real commands (`test/cmddiff.sh`)
+
+The unit tests pin what each command does; `test/cmddiff.sh [-f bsd|gnu] [-s SHELL] [-q] [-n] [CMD...]` checks that it does
+what the real command does. For each line of `test/diff/CMD.cases` (arguments, in shell quoting) it runs `cmd.CMD` and the
+real command in fresh copies of the same fixtures and compares stdout, stderr, the status and the directory afterwards (names,
+sizes, access and modification times to the microsecond). `-f gnu` compares with the GNU tools under their `g` prefix
+(`gtouch`, `gstat`, ...) where the system's own are BSD. Only the differences are printed. A `#msg` line in a case file marks
+cases whose usage-error wording may differ (a usage error is docopt's message), and `#bsd` / `#gnu` sections run in that
+flavor only. A command is done when its cases show no difference that is not listed here as intended: for `touch`, a GNU
+`-d` string outside the forms above (the real touch takes any `date(1)` string; here it is status 2) and the wording of usage
+errors. The harness takes a minute or two a flavor and runs in the background in a shell with a short tool timeout.

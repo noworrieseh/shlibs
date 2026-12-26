@@ -30,6 +30,27 @@ __fs_file_statfield() {
     fi
 }
 
+# __fs_file_statns for zsh: the default's work (every field, nanoseconds included, from one ext.fs.file_info record); zsh
+# does not split an unquoted variable, so the record is split with ${=...}.
+__fs_file_statns() {
+    emulate -L zsh
+    [[ -n "$1" ]] && [[ -e "$1" || -L "$1" ]] || return 1
+    local __fst_o
+    if [[ -n "$2" ]]; then
+        ext.fs.file_info -L "$1" __fst_o || return 1
+    else
+        ext.fs.file_info "$1" __fst_o || return 1
+    fi
+    set -- ${=__fst_o}
+    __fst_type=$1 __fst_perm=$2 __fst_size=$3 __fst_atime=$4 __fst_mtime=$5 __fst_ctime=$6 __fst_btime=$7
+    __fst_uid=$8 __fst_gid=$9
+    shift 9
+    __fst_user=$1 __fst_group=$2 __fst_nlink=$3 __fst_ino=$4 __fst_dev=$5 __fst_blksize=$6 __fst_blocks=$7
+    __fst_atime_ns=$8 __fst_mtime_ns=$9
+    shift 9
+    __fst_ctime_ns=$1 __fst_btime_ns=$2
+}
+
 # __fs_file_statall for zsh: see the default.  zstat fills the fields with no
 # process (birth time is not available through zstat: 0, and neither are the nanoseconds: the four
 # __fst_*_ns are empty; __fs_file_statns, the default's version, reads them from one process).

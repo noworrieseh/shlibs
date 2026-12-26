@@ -37,7 +37,7 @@ crypto.aead.gcmseal`).
 | `crypto.hash.hkdf SALT IKM INFO LENGTH OUT` | HKDF-SHA256 (RFC 5869) | `hash/hkdf.bash` (every bash), `.zsh`; the default: POSIX sh over the sh HMAC |
 | `crypto.hash.md_pad ARRAY BLOCK LENBYTES [TOTALBYTES]` | append Merkle-Damgard padding (BLOCK 64/128, LENBYTES 8/16); TOTALBYTES, for `crypto.hash.sha256.final`, is the whole message's length when ARRAY holds only its last partial block | `hash/md_pad.bash` (every bash), `.zsh`; the default: POSIX sh on proxies |
 | `crypto.cipher.aes KEY BLOCK OUT` | AES-128, one 16-byte block, encryption only | `cipher/aes.bash` (every bash: T-tables, one expression per block), `.zsh`; the default: POSIX sh, a scalar S-box version |
-| `crypto.aead.gcmseal KEY IV AAD PT OUT TAG` | AES-128-GCM encryption; 16-byte tag in TAG | `aead/gcmseal.bash` (every bash, on `cipher/aes.bash`), `.zsh`; the default: POSIX sh, bit-at-a-time GHASH over scalars |
+| `crypto.aead.gcmseal KEY IV AAD PT OUT TAG` | AES-128-GCM encryption; 16-byte tag in TAG | `aead/gcmseal.bash` (every bash, on `cipher/aes.bash`), `.zsh`; the default (dash and ksh): scalar AES and a 4-bit GHASH on 32-bit words, on a list engine, `__crypto_aead_gcm_run` |
 | `crypto.aead.gcmopen KEY IV AAD CT TAG OUT` | AES-128-GCM decryption; status 1 for a bad tag | `aead/gcmopen`: one file for every shell, on gcmseal's decrypt helper |
 | `crypto.kx.x25519 SCALAR U OUT` | X25519 (RFC 7748), 32 bytes each | `kx/x25519.bash` (every bash), `.zsh`; the default: POSIX sh, eval'd assignment templates |
 | `crypto.sig.ecdsa QX QY SIG DIGEST` | ECDSA P-256 / P-384 check; status 1 for an invalid signature | `sig/ecdsa.bash` (every bash), `.zsh`; the default: POSIX sh, generated arithmetic compiled to `eval`'d assignments |
@@ -75,7 +75,8 @@ the state parser of the incremental hashes in hash/_state (`__crypto_hash_state_
 hash/_stream (`__crypto_hash_stream_update`, `__crypto_hash_stream_final`), the expression fragments of
 the hash generators in `crypto._expr` (`lib/crypto/_expr`, below),
 `__crypto_cipher_aes_expandw` (key schedule as 44 words), and
-`__crypto_aead_gcm_crypt` and `__crypto_aead_gcm_decrypt` (both through `__crypto_aead_gcm_core`).
+`__crypto_aead_gcm_crypt` and `__crypto_aead_gcm_decrypt` (both through `__crypto_aead_gcm_core`) and, in the
+default `gcmseal` (dash and ksh), `__crypto_aead_gcm_run`, the list engine under them, which session.dash calls directly.
 
 ## Decisions
 
@@ -245,6 +246,23 @@ the hash generators in `crypto._expr` (`lib/crypto/_expr`, below),
   inline, so a block is two commands. About 30 times faster: roughly 0.5 ms per block plus 1.5 ms per
   call. An 8-bit table would halve the steps but costs 256 entries per key, too much for the short
   records of a handshake.
+- **gcm under dash and ksh: the same 4-bit method on 32-bit words, and lists instead of arrays.** The default
+  `gcmseal` (the file dash and ksh use) multiplies by H with Shoup's 4-bit method as the bash and zsh files do,
+  on four 32-bit words instead of two 64-bit integers: ksh93's arithmetic loses precision above 2^53, and with
+  32-bit words every intermediate (the largest, a nibble shifted up 28 bits, is below 2^32) is exact in both
+  shells. A block is 32 steps of a few assignments and one `case` that picks the table entry, parsed once, so
+  there is no `eval` in it. The table is 15 entries of four scalars (`__GHT1_0` to `__GHT15_3`), built per call
+  from H; the reduction of the nibble shifted out is linear in its four bits, so four constants replace a
+  16-entry table. The old default did 128 eval'd bit steps per block over 16 byte scalars, 9.4 ms a block.
+  The engine, `__crypto_aead_gcm_run OPEN KEY IV AAD IN TAG`, takes and returns lists of byte values
+  (`__GCM_OUTW`, `__GCM_TAGW`); `gcmseal` and `__crypto_aead_gcm_decrypt` convert arrays to and from lists
+  around it. The reason is how dash keeps variables: an emulated array element is a variable, dash's variable
+  table is small and fixed in size, and every variable access slows down as variables are added. One GCM
+  block operation, measured with other variables alive: AES 1.4 ms with none, 16 ms with 16,384 and 39.8 ms
+  with 49,152; the old GHASH 9.4, 12.5 and 16.2 ms. A 16 KB TLS record decrypted with its payload, ciphertext
+  and output as arrays took 67 s; session.dash now decrypts with lists and no array alive (lib/net/tls/DESIGN.md,
+  "Records as lists"). Tests: `test_the_list_engine_*` in gcmseal.test.sh, and vectors from Python's
+  `cryptography` for 100 bytes with 37 of additional data and for 4096 bytes.
 - **x25519: ten limbs of 25.5 bits, one command per ladder step.** Ten alternating 26/25-bit limbs is
   the fewest whose products fit signed 64-bit arithmetic (100 limb products per multiplication, against
   256 with sixteen 16-bit limbs), each limb a scalar variable. A ladder step (18 field operations) is one
@@ -375,7 +393,7 @@ rejects both comma expressions and expression-valued arithmetic.
 | group | sh files | note |
 |---|---|---|
 | hash | the defaults `md_pad`, `hmac/bytes`, `hkdf`, `_expr` (crypto); `_state.dash`, `_stream.dash`, `sha256/_blocks.dash`, `sha384/_blocks.dash`, `md5/_blocks.dash`, `sha1/_blocks.dash` | the SHA-256, SHA-1 and MD5 block expressions over positional parameters (MD5's length field is little-endian, so `_stream.dash`'s final builds its padding with `le`); HMAC and HKDF chain through the sh SHA-256 |
-| cipher / aead | the defaults `cipher/aes`, `aead/gcmseal`, `aead/gcmopen` | scalar AES; `gcmopen` uses the decrypt helper of gcmseal, whose GHASH is bit-at-a-time |
+| cipher / aead | the defaults `cipher/aes`, `aead/gcmseal`, `aead/gcmopen` | scalar AES; `gcmopen` uses the decrypt helper of gcmseal; GHASH is the 4-bit method on 32-bit words |
 | kx | the default `kx/x25519` | the same ten-limb field arithmetic; ladder and inversion templates are eval'd assignments |
 | asn1 | the defaults `asn1/der_read`, `oid_text` | `data.array.*` proxies throughout |
 | sig | the defaults `sig/_common`, `ecdsa`, `rsa_pkcs1`, `rsa_pss` | the same curve/RSA arithmetic, compiled to `eval`'d assignments; `__crypto_sig_sh_compile` replaces `#` placeholders with limb indices |
@@ -395,15 +413,17 @@ Measured under dash on the same machine (`test/run.sh -v`):
 | `sha1`, 3 bytes | 3.2 ms |
 | `hmac` / `hkdf` | 19.1 ms / 40.9 ms |
 | `aes`, key schedule + one block | 1.9 ms |
-| `gcmseal` / `gcmopen`, one block | 27.7 ms / 45.1 ms |
+| `gcmseal` / `gcmopen`, one block | 9.8 ms / 10.4 ms (27.7 / 45.1 ms with the bit-at-a-time GHASH) |
+| `gcmseal`, 4 KB | 1.4 s |
 | `x25519` | 272 ms |
 | `der_read` / `oid_text` | 57 us / 301 us |
 | `ecdsa`, P-256 | 0.84 s |
 | `rsa_pkcs1` / `rsa_pss`, RSA-2048 | 2.25 s / 2.42 s |
 | `x509.verify` / `x509.parse` | 0.62 s / 109 ms |
 
-The GCM cost is 128 eval'd GHASH bit steps per block, since dash has neither the 64-bit word pairs
-nor comma expressions. The sh SHA-256 was checked against Python `hashlib` over 225 inputs including
+A 4 KB message takes 1.4 s under dash (about 5.6 ms a block with the message and ciphertext alive as arrays,
+measured on a host with a load of about 5); the old GHASH alone took 9.4 ms a block with an empty variable
+table. The sh SHA-256 was checked against Python `hashlib` over 225 inputs including
 in-place output and the block boundaries, AES-GCM against Python `cryptography` on 14 random cases,
 and the x509 parse/hostmatch output against bash on the generated P-256, P-384 and RSA fixtures.
 

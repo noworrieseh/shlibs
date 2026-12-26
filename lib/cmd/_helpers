@@ -57,3 +57,37 @@ __cmd_binary() {
 __cmd_unsupported() {
     printf 'cmd.%s: not supported: %s\n' "$1" "$2" >&2
 }
+
+# __cmd_lastopt OUTVAR CHOICES VALUED MODE ARG...   OUTVAR gets the one of the short options CHOICES (their letters, as
+# in 'rtd') that comes last among the ARGs, or nothing when none is there.  docopt says which options were given but not in
+# what order, and for options that override each other the last one wins (touch -r/-t/-d, md5sum -b/-t, grep -E/-F/-G),
+# so a command asks here.  VALUED are the letters of the short options that take a value: the rest of that word, or else
+# the next word, is the value and is not read as options (touch -t -r is -t with the value -r).  Short options, alone or in a
+# bundle (-ab, -tSTAMP, -ct STAMP).  A word that does not start with - is an operand: MODE first stops the scan there (BSD
+# getopt), any goes on past it (GNU); -- stops it too; --long words are skipped.  Status 0; 2 for a bad OUTVAR.
+__cmd_lastopt() {
+    is.varname "$1" || return 2
+    __clo_o=$1 __clo_c=$2 __clo_w=$3 __clo_m=$4 __clo_l=
+    shift 4
+    while [ $# -gt 0 ]; do
+        __clo_a=$1
+        shift
+        case $__clo_a in
+            --) break ;;
+            --*) continue ;;
+            -?*) ;;
+            *) if [ "$__clo_m" = first ]; then break; fi; continue ;;
+        esac
+        __clo_r=${__clo_a#-}
+        while [ -n "$__clo_r" ]; do
+            __clo_k=${__clo_r%"${__clo_r#?}"}
+            __clo_r=${__clo_r#?}
+            case $__clo_c in *"$__clo_k"*) __clo_l=$__clo_k ;; esac
+            case $__clo_w in
+                *"$__clo_k"*) [ -n "$__clo_r" ] || { [ $# -eq 0 ] || shift; }; break ;;
+            esac
+        done
+    done
+    eval "$__clo_o=\$__clo_l"
+    unset __clo_o __clo_c __clo_w __clo_m __clo_l __clo_a __clo_r __clo_k
+}

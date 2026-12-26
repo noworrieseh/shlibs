@@ -6,7 +6,7 @@
 
 setup() { net_have_python && rq_server; }
 teardown() { rq_stop; }
-
+echo TEST1
 test_close_ends_the_connections() {
     rq_need && return 0
     net.http.requests.session S

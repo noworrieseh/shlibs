@@ -87,8 +87,8 @@ y"
     assert_no_file cmdsub; assert_no_file bt
 }
 
-test_sh_has_no_native_format() {
-    skip_on "bash bash3 zsh ksh" "sh only: the other shells have native arrays" && return 0
+test_dash_has_no_native_format() {
+    skip_on "bash bash3 zsh ksh" "dash only: the other shells have native arrays" && return 0
     data.array.global s a b
     nt_x=keep
     assert_rc 1 'data.array.native s nt_x'

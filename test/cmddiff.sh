@@ -18,7 +18,9 @@
 # A case is one line of test/diff/CMD.cases: the arguments, in shell quoting, run in a fresh copy of the
 # fixtures (mkfix below), once by cmd.CMD and once by the real command.  A leading <FILE redirects stdin from
 # FILE (it is /dev/null otherwise).  A line `#norm SED-E-EXPRESSION` applies that expression to both outputs
-# from then on (for random names).  The lines after `#gnu` (or `#bsd`) run only in that flavor, until `#all`.
+# from then on (for random names).  The lines after `#gnu` (or `#bsd`) run only in that flavor, until `#all`.  The lines
+# after `#msg` are compared without the wording of stderr (a usage error is docopt's message, the real command's is its
+# own usage text: same status, same effect), until `#exact`.
 # Compared: stdout, stderr (the `cmd.NAME:` or `gNAME:` prefix is dropped),
 # the exit status and the directory listing afterwards.  Cases that agree print nothing; a DIFF shows both
 # sides.  Each side has a time limit.
@@ -102,10 +104,10 @@ real_tool() {
 # listing   what the directory holds afterwards: name, type, size (regular files), atime and mtime; a time within
 # two minutes of now prints as NOW
 listing() {
-    (cd "$W" && perl -e 'opendir(D, "."); my $now = time;
+    (cd "$W" && perl -MTime::HiRes=lstat,time -e 'opendir(D, "."); my $now = time;
         for my $n (sort grep { $_ ne "." && $_ ne ".." } readdir(D)) {
             my @s = lstat($n); my $t = (-l $n) ? "l" : ((-d $n) ? "d" : "f");
-            my $f = sub { my $x = shift; abs($x - $now) < 120 ? "NOW" : $x };
+            my $f = sub { my $x = shift; return "NOW" if abs($x - $now) < 120; my $v = sprintf("%.6f", $x); $v =~ s/(\.\d*?)0+$/$1/; $v =~ s/\.$//; $v };
             printf "./%s %s %s %s %s\n", $n, $t, ($t eq "f" ? $s[7] : "-"), $f->($s[8]), $f->($s[9]);
         }')
 }
@@ -169,7 +171,7 @@ show() { # SIDE
 total_diff=0
 fresh=
 run_cmd() {
-    local cmdname=$1 cases=$ROOT/test/diff/$1.cases realtool line in norm= only= same=0 diff=0 n=0
+    local cmdname=$1 cases=$ROOT/test/diff/$1.cases realtool line in norm= only= msg= same=0 diff=0 n=0
     [ -f "$cases" ] || return 0
     realtool=$(real_tool "$cmdname") || { echo "== $cmdname: skipped (no $flavor tool to compare with)"; return 0; }
     # a command that changes the directory starts each side from fresh fixtures; the others share one set, so
@@ -182,6 +184,8 @@ run_cmd() {
             '#norm '*) norm=${line#'#norm '}; continue ;;
             '#gnu'|'#bsd') only=${line#'#'}; continue ;;
             '#all') only=; continue ;;
+            '#msg') msg=1; continue ;;
+            '#exact') msg=; continue ;;
             '#'*) continue ;;
         esac
         [ -z "$only" ] || [ "$only" = "$flavor" ] || continue
@@ -193,6 +197,7 @@ run_cmd() {
         run_side real "$in" "$@"
         normalise cmd
         normalise real
+        if [ -n "$msg" ]; then : >"$T/cmd.err.n"; : >"$T/real.err.n"; fi
         if cmp -s "$T/cmd.out.n" "$T/real.out.n" && cmp -s "$T/cmd.err.n" "$T/real.err.n" &&
            cmp -s "$T/cmd.rc" "$T/real.rc" && cmp -s "$T/cmd.dir.n" "$T/real.dir.n"; then
             same=$((same + 1))
