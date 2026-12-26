@@ -224,6 +224,17 @@ test_unknown_source_fails() {
     assert_contains "$ERR" "no such module or script"
 }
 
+test_deprecated_is_not_bundled() {
+    run 'shlibs.export math.round bash out'
+    assert_eq 1 "$RC"
+    printf '%s\n' '#!/bin/sh' ". \"$TEST_ROOT/shlibs\"" 'shlibs.import math.round' > "$TEST_DIR/old"
+    run 'shlibs.export "$TEST_DIR/old" bash out'
+    assert_eq 0 "$RC"
+    assert_contains "$ERR" 'math.round: deprecated, not bundled'
+    fs.file.read out text
+    case $text in *'deprecated/math'*) fail 'a deprecated file is in the bundle' ;; esac
+}
+
 test_usage_errors() {
     assert_rc 2 'shlibs.export str.upper fish "$TEST_DIR/x" 2>/dev/null'
     assert_rc 2 'shlibs.export str.upper bash'

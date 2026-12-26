@@ -27,6 +27,8 @@ shlibs.import ext.fs.chmod shell.retvar
 #   - a script that loads shlibs (a line `. .../shlibs`): FILE is the script with that line replaced
 #     by the bundle.  The lines before it (a usage comment for docopt.read "$0") stay first.
 # A name that starts with `.` or `/`, or that is no module, is a script.
+# Deprecated libraries (lib/deprecated) are never bundled: an import of one is reported on stderr, and
+# one as SOURCE is no module.
 #
 # Which modules: those named by `shlibs.import` in SOURCE, then in each file brought in, recursively,
 # with the files a library file sources (`. "${SHLIBS_LIB}/..."`) or reads ("$SHLIBS_LIB/cmd/curl").
@@ -71,7 +73,7 @@ __shlibs_export() {
                     *) break ;;
                 esac
             done
-            __shlibs_export_path "$__sx_mod" __sx_p "$__sx_shell"
+            __shlibs_export_path "$__sx_mod" __sx_p
             if [ -d "$__sx_lib/$__sx_p" ]; then
                 __sx_mode=library
             elif [ -f "$__sx_lib/$__sx_p.$__sx_shell" ] || [ -f "$__sx_lib/$__sx_p" ]; then
@@ -106,7 +108,7 @@ __shlibs_export() {
                 __sx_mod=${__sx_item#m:}
                 case $__sx_seenm in *" $__sx_mod "*) continue ;; esac
                 __sx_seenm="$__sx_seenm$__sx_mod "
-                __shlibs_export_path "$__sx_mod" __sx_p "$__sx_shell"
+                __shlibs_export_path "$__sx_mod" __sx_p
                 if [ -d "$__sx_lib/$__sx_p" ]; then
                     if [ -f "$__sx_lib/$__sx_p/__aliases__" ]; then
                         # the library's names table, and what all its rows need: its __init__ may
@@ -119,7 +121,7 @@ __shlibs_export() {
                          __shlibs_aliases_rows "$__sx_r" "$__sx_mod" prefix list __sx_w; then
                         # a library under one with a table (m.fix in lib/m/__aliases__): the table,
                         # and what the rows under its name need
-                        __shlibs_export_path "$__sx_r" __sx_e "$__sx_shell"
+                        __shlibs_export_path "$__sx_r" __sx_e
                         __sx_q="$__sx_q f:$__sx_e/__aliases__"
                         __shlibs_export_queue m "$__sx_w" __sx_q
                     fi
@@ -137,9 +139,11 @@ __shlibs_export() {
                          __shlibs_aliases_rows "$__sx_r" "$__sx_mod" prefix list __sx_w; }; then
                     # a name from a library's __aliases__ table: the table (read at run time through
                     # shlibs.bundled) and the modules its rows need
-                    __shlibs_export_path "$__sx_r" __sx_p "$__sx_shell"
+                    __shlibs_export_path "$__sx_r" __sx_p
                     __sx_q="$__sx_q f:$__sx_p/__aliases__"
                     __shlibs_export_queue m "$__sx_w" __sx_q
+                elif [ -e "$__sx_lib/deprecated/$__sx_p" ] || [ -e "$__sx_lib/deprecated/$__sx_p.$__sx_shell" ]; then
+                    printf 'shlibs.export: %s: deprecated, not bundled\n' "$__sx_mod" >&2
                 else
                     printf 'shlibs.export: %s: no such module (imported, but not in %s)\n' "$__sx_mod" "$__sx_lib" >&2
                 fi
@@ -193,7 +197,7 @@ __shlibs_export() {
                 # whole directory
                 case $__sx_p:$__sx_dyn in
                     */__init__:?*)
-                        __shlibs_export_path "${__sx_p%/__init__}" __sx_r "$__sx_shell"
+                        __shlibs_export_path "${__sx_p%/__init__}" __sx_r
                         fs.file.list -t f "$__sx_lib/${__sx_p%/__init__}" __sx_ents
                         data.array.length __sx_ents __sx_len
                         __sx_i=0
@@ -321,21 +325,15 @@ $__sx_root \"\$@\"
     return 0
 }
 
-# __shlibs_export_path NAME VAR [SHELL]   lib.func -> lib/func; a deprecated module with no normal
-# path resolves under deprecated/ (its public name does not change)
+# __shlibs_export_path NAME VAR   lib.func -> lib/func
 __shlibs_export_path() {
-    local __sxp_r=$1 __sxp_p= __sxp_shell=${3:-$SHLIBS_SHELL_INT}
+    local __sxp_r=$1 __sxp_p=
     while :; do
         case $__sxp_r in
             *.*) __sxp_p=$__sxp_p${__sxp_r%%.*}/ __sxp_r=${__sxp_r#*.} ;;
             *) __sxp_p=$__sxp_p$__sxp_r; break ;;
         esac
     done
-    if [ ! -e "$SHLIBS_LIB/$__sxp_p" ] && [ ! -e "$SHLIBS_LIB/$__sxp_p.$__sxp_shell" ]; then
-        if [ -e "$SHLIBS_LIB/deprecated/$__sxp_p" ] || [ -e "$SHLIBS_LIB/deprecated/$__sxp_p.$__sxp_shell" ]; then
-            __sxp_p="deprecated/$__sxp_p"
-        fi
-    fi
     shell.retvar "$2" "$__sxp_p"
 }
 

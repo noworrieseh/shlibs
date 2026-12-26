@@ -29,9 +29,9 @@ There is deliberately no `deprecated.*` API. A deprecated library keeps its old 
 and imports: `shlibs.import math`, `shlibs.import math.round` and `shlibs.import data.float` still
 work and make the old aliases. When the normal path under `lib/` is absent, `shlibs.import` falls back
 to `lib/deprecated/<path>`; it never uses a deprecated file if a module of that name still exists.
-`shlibs.install` treats a deprecated library as installed. `shlibs.export` carries those files under
-`deprecated/...`, and a bundle's `shlibs.import` applies the same fallback, so a bundle made for an old
-caller still runs.
+`shlibs.install` treats a deprecated library as installed. Builds and installs leave them out: `install.sh` (and so
+`mkinstaller.sh`) does not copy `lib/deprecated`, and `shlibs.export` does not bundle it (it reports an
+import of a deprecated name), so the old names work only from a source tree.
 
 `shlibs.import data` no longer imports `data.float`; callers that still need the old decimal math must
 ask for `data.float` explicitly. New code should import `m` instead (lib/m/DESIGN.md). Likewise

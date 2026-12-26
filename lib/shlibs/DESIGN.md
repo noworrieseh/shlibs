@@ -31,8 +31,7 @@ retired to `lib/deprecated/token`.
 Deprecated libraries live under `lib/deprecated` but keep their old public names (`math.*`,
 `data.float.*`). When a name has no file at its normal path, `shlibs.import` tries
 `lib/deprecated/<path>` before reporting the name unknown; an existing module is never shadowed by a
-deprecated one. `shlibs.export` and a bundle's `shlibs.import` do the same, carrying those files under
-`deprecated/...`. See `lib/deprecated/DESIGN.md`. `shlibs.compat` is one of them: use `shell.compat`
+deprecated one. Installs and `shlibs.export` bundles leave them out. See `lib/deprecated/DESIGN.md`. `shlibs.compat` is one of them: use `shell.compat`
 (`lib/shell`), which the deprecated name forwards to. `shlibs.list`, `shlibs.remove`, `shlibs.clean`,
 `shlibs.register`, `shlibs.map` and `shlibs.log` are deprecated too: `shlibs.import shlibs` no longer
 imports them, but each name still works when imported explicitly. Use `log.debug` (`lib/log`), which
@@ -435,7 +434,7 @@ not reported, because the walk follows the rows instead.
 **How it loads.** Each file is a single-quoted string, `__shlibs_bundle_tN`, found by its path under
 lib/ (`__shlibs_bundle_id`, a generated `case`). `shlibs.import` resolves a name as lib/shlibs/import
 does (alias already there, bootstrapped aliases replaced once, `__init__`, `FUNC.$SHLIBS_SHELL_INT` then
-`FUNC`, the `deprecated/` fallback for a name with no normal path, `SHLIBS_ALIAS`) and evaluates the text
+`FUNC`, `SHLIBS_ALIAS`) and evaluates the text
 with `eval` inside a function, where sourcing would have
 run it inside `__shlibs_import_register`: the same scope. `. "${SHLIBS_LIB}/x"` in a file is rewritten
 to `__shlibs_bundle_source "${SHLIBS_LIB}/x"`, and a `return` at the top of a file returns from that
